@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { availableHitDice } from 'rules-engine/rest';
-import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
+import type { ChatEntry, IntentData, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { SidebarSection } from './SidebarSection';
 import { signed } from './sheet-labels';
@@ -95,7 +95,14 @@ export function RestPanel({ state }: { state: SessionState }) {
 }
 
 /** Dados de Vida na ficha: quantos restam de cada tamanho e, no descanso curto, o botão de gastar. */
-export function HitDiceControl({ character, hitDice, state, canEdit }: { character: SessionCharacter; hitDice: { die: number; count: number }[]; state: SessionState; canEdit: boolean }) {
+export function HitDiceControl({ character, hitDice, state, canEdit, prepareManual, fixedMaximum = false }: {
+  character: SessionCharacter;
+  hitDice: { die: number; count: number }[];
+  state: SessionState;
+  canEdit: boolean;
+  prepareManual?: (data: IntentData<'hit_dice.spend'>) => void;
+  fixedMaximum?: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
   const resting = state.rest?.kind === 'short' && state.rest.characterIds.includes(character.id);
   const pools = availableHitDice(hitDice, character.hitDiceSpent);
@@ -106,6 +113,7 @@ export function HitDiceControl({ character, hitDice, state, canEdit }: { charact
         <span key={die} className="hit-die-pool">
           {available}/{count} d{die}
           {resting && canEdit && (die === 6 || die === 8 || die === 10 || die === 12) && (
+            <>
             <button
               type="button"
               className="small"
@@ -117,6 +125,17 @@ export function HitDiceControl({ character, hitDice, state, canEdit }: { charact
             >
               Gastar
             </button>
+            {prepareManual && !fixedMaximum && <button
+              type="button"
+              className="secondary small"
+              disabled={available === 0}
+              aria-label={'Arremessar Dado de Vida d' + String(die)}
+              onClick={() => {
+                setError(null);
+                prepareManual({ characterId: character.id, die });
+              }}
+            >Arremessar</button>}
+            </>
           )}
         </span>
       ))}
@@ -158,7 +177,7 @@ export function HitDieBody({ entry, header }: { entry: Extract<ChatEntry, { kind
         <span className="roll-label">Dado de Vida</span> · {entry.characterName}
       </p>
       <p className="roll-result">
-        <span className="die" title={`d${entry.die}`}>
+        <span className="die" title={entry.fixedMaximum ? `d${entry.die} (máximo fixo)` : `d${entry.die}`}>
           {entry.roll}
         </span>
         <span className="modifier" title="Modificador de Constituição">

@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { applyHitPointChange, currentHitPoints, type MonsterBoost, rollDice, sizeAtMost, type Swallow } from 'rules-engine';
 import { type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionAdjustment, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { forceSave, makeAttack } from './attacks';
@@ -76,12 +77,12 @@ export function monsterAct(ctx: SessionContext, playerId: string, role: Role, da
   const useOps = spendMonsterUse(ctx, token, action.id);
   const notes: string[] = [];
   const ops: PatchOp[] = [];
-  const extra: { tempHp?: NonNullable<Extract<ChatEntry, { kind: 'monster_action' }>['tempHp']>; healed?: number } = {};
+  const extra: ActionVitals = {};
 
   if (boost.tempHp !== undefined) {
     const roll = rollDice(boost.tempHp, ctx.deps.rng);
     const amount = Math.max(0, roll.total);
-    extra.tempHp = { dice: boost.tempHp, rolls: roll.rolls.map((r) => ({ sides: r.sides, value: r.value })), total: amount };
+    extra.tempHp = { dice: boost.tempHp, rolls: roll.rolls, total: amount, ...recordedDiceTerms(roll.expression, roll.rolls) };
     ops.push(...gainTemp(ctx, playerId, target, amount, notes));
   }
   if (boost.effects && boost.until) ops.push(...lasting(ctx, token, target, `${action.name} (${token.name})`, boost.effects, boost.until, notes));
@@ -94,6 +95,7 @@ export function monsterAct(ctx: SessionContext, playerId: string, role: Role, da
     const healed = heal(ctx, token, boost.selfHeal, notes);
     ops.push(...healed.ops);
     extra.healed = healed.amount;
+    if (healed.roll) extra.healingRoll = healed.roll;
   }
   if (boost.note !== undefined) notes.push(boost.note);
   const done = [entry(ctx, playerId, token, action.name, target.id !== token.id ? target : undefined, notes, extra), ...useOps, ...ops];
@@ -155,8 +157,10 @@ function lasting(ctx: SessionContext, token: Token, target: Token, name: string,
   return [{ op: 'replace', path: toPointer('tokens', target.id, 'spellEffects'), value: [...target.spellEffects, adjustment].slice(-MAX_ADJUSTMENTS) }];
 }
 
+type ActionVitals = Pick<Extract<ChatEntry, { kind: 'monster_action' }>, 'tempHp' | 'healed' | 'healingRoll'>;
+
 /** A cura do próprio monstro (Psychic Drain). */
-function heal(ctx: SessionContext, token: Token, dice: string, notes: string[]): { ops: PatchOp[]; amount: number } {
+function heal(ctx: SessionContext, token: Token, dice: string, notes: string[]): { ops: PatchOp[]; amount: number; roll?: NonNullable<ActionVitals['healingRoll']> } {
   const blocked = healingBlocked(ctx, token);
   if (blocked !== undefined || !token.hp) {
     notes.push(blocked !== undefined ? `${blocked}: não recupera PV` : `${token.name} não tem PV (o mestre aplica a cura)`);
@@ -168,7 +172,11 @@ function heal(ctx: SessionContext, token: Token, dice: string, notes: string[]):
   notes.push(`${token.name}: +${result.hpChange} PV (${dice})`);
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }];
   if (token.dead && currentHitPoints(hp.max, hp) > 0) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: false });
-  return { ops, amount: result.hpChange };
+  return {
+    ops,
+    amount: result.hpChange,
+    ...(roll.rolls.length > 0 && roll.rolls.length <= 200 ? { roll: { rolls: roll.rolls, total: roll.total, ...recordedDiceTerms(roll.expression, roll.rolls) } } : {}),
+  };
 }
 
 function entry(
@@ -178,7 +186,7 @@ function entry(
   actionName: string,
   target: Token | undefined,
   notes: readonly string[],
-  extra: Pick<Extract<ChatEntry, { kind: 'monster_action' }>, 'tempHp' | 'healed'>,
+  extra: ActionVitals,
 ): PatchOp {
   return ctx.appendChat({
     kind: 'monster_action',
@@ -189,6 +197,7 @@ function entry(
     ...(target ? { target: { tokenId: target.id, name: target.name } } : {}),
     ...(extra.tempHp ? { tempHp: extra.tempHp } : {}),
     ...(extra.healed !== undefined ? { healed: extra.healed } : {}),
+    ...(extra.healingRoll ? { healingRoll: extra.healingRoll } : {}),
     notes: notes.map((n) => n.slice(0, 200)).slice(0, 50),
   });
 }

@@ -41,7 +41,7 @@ function sensesOf(ctx: SessionContext, token: Token): string[] {
  * mais em algum, a duplicata leva o golpe e some. Quem ataca Cego ou com
  * Blindsight ou Truesight não é enganado. Sem o efeito, `undefined`.
  */
-export function mirrorImage(ctx: SessionContext, playerId: string, attacker: Token | undefined, target: Token): { diverted: boolean; ops: PatchOp[]; notes: string[] } | undefined {
+export function mirrorImage(ctx: SessionContext, playerId: string, attacker: Token | undefined, target: Token): { diverted: boolean; ops: PatchOp[]; notes: string[]; dice?: number[] } | undefined {
   const holder = holderOf(ctx, target);
   const adjustment = holder.list.find((a) => a.effects.some((e) => e.type === 'mirror_image'));
   const effect = adjustment?.effects.find((e) => e.type === 'mirror_image');
@@ -53,12 +53,12 @@ export function mirrorImage(ctx: SessionContext, playerId: string, attacker: Tok
   const diverted = mirrorImageDiverts(rolls, effect.hitOn);
   const left = diverted ? effect.images - 1 : effect.images;
   const note = `Mirror Image: d6 = ${rolls.join(', ')}${diverted ? `, uma duplicata leva o golpe (restam ${left})` : ', acerta o alvo'}`;
-  if (!diverted) return { diverted, ops: [], notes: [note] };
+  if (!diverted) return { diverted, ops: [], notes: [note], dice: rolls };
   const ops =
     left === 0
       ? endEffect(ctx, playerId, holder, adjustment, 'triggered')
       : [{ op: 'replace' as const, path: holder.path, value: holder.list.map((a) => (a.id === adjustment.id ? { ...a, effects: a.effects.map((e) => (e === effect ? { ...effect, images: left } : e)) } : a)) }];
-  return { diverted, ops, notes: [note] };
+  return { diverted, ops, notes: [note], dice: rolls };
 }
 
 /** O Sanctuary do token, com a CD posta ao aplicar. */

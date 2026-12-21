@@ -184,7 +184,7 @@ export function untilNextTurn(ctx: SessionContext, at: TurnExpiry['at'], tokenId
  * Sear Undead do mesmo Turn Undead). `prior`: as operações da mesma mudança,
  * para partir das condições já mudadas (Inconsciente ao cair a 0 PV).
  */
-export function damageEndsConditions(ctx: SessionContext, playerId: string, token: Token | undefined, characterId: string | undefined, root: string | undefined, prior: readonly PatchOp[]): PatchOp[] {
+export function damageEndsConditions(ctx: SessionContext, playerId: string, token: Token | undefined, characterId: string | undefined, root: string | undefined, prior: readonly PatchOp[], revealWith?: string): PatchOp[] {
   const character = characterId !== undefined ? ctx.current.characters[characterId] : token?.characterId != null ? ctx.current.characters[token.characterId] : undefined;
   let path: string;
   let state: ConditionState;
@@ -210,7 +210,7 @@ export function damageEndsConditions(ctx: SessionContext, playerId: string, toke
   const removed = state.active.filter((c) => !kept.includes(c));
   return [
     { op: 'replace', path, value: { ...state, active: kept } },
-    ...removed.map((c) => ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition: c.condition }, notes: ['Sofreu dano'] })),
+    ...removed.map((c) => ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition: c.condition }, ...(revealWith ? { revealWith } : {}), notes: ['Sofreu dano'] })),
   ];
 }
 

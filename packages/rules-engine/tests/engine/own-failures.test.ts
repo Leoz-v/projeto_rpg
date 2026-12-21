@@ -23,7 +23,7 @@ describe('applyOwnUse', () => {
   const failed = { mode: 'normal' as const, natural: 4, total: 9 };
 
   it('adds the die to the total', () => {
-    expect(applyOwnUse(failed, { use: 'die', dice: '1d10', bonus: 0 }, rng([7]))).toEqual({ total: 16, natural: 4, value: 7, dice: [], expression: '1d10' });
+    expect(applyOwnUse(failed, { use: 'die', dice: '1d10', bonus: 0 }, rng([7]))).toEqual({ total: 16, natural: 4, value: 7, dice: [], expression: '1d10', faces: [{ sides: 10, value: 7 }] });
   });
 
   it('rerolls the d20 with the same mode, keeps the other modifiers and adds the bonus', () => {

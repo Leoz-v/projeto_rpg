@@ -39,7 +39,7 @@ export function creatureDefenses(creature: Creature): { defenses: Defenses; remi
 
 /** `2d6+1d4+3` → `4d6+2d4+3`: o crítico dobra os dados, não os números fixos. */
 export function criticalDice(expression: string): string {
-  return expression.replace(/(\d+)d(\d+)/g, (_, count: string, sides: string) => `${Number(count) * 2}d${sides}`);
+  return expression.replace(/(\d+)d(\d+|[abeg-z])/gu, (_, count: string, sides: string) => `${Number(count) * 2}d${sides}`);
 }
 
 /** Dano de uma ação de monstro: cada parte com a sua expressão (o fixo já vem nela, ex.: `1d6+2`). */

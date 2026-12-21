@@ -76,10 +76,14 @@ describe('Savage Attacker', () => {
     expect(once.twice).toBeUndefined();
     const twice = rollWeaponDamage(rapier, { twice: true }, rng([3, 7]));
     expect(twice.groups[0]?.total).toBe(7);
-    expect(twice.twice).toEqual({ kept: 7, discarded: 3 });
+    expect(twice.twice).toEqual({ kept: 7, discarded: 3, discardedRolls: [{ sides: 8, value: 3 }] });
     // Um crítico rola os dados dobrados nas duas vezes.
     const critical = rollWeaponDamage(rapier, { twice: true, critical: true }, rng([8, 8, 1, 1]));
-    expect(critical.twice).toEqual({ kept: 16, discarded: 2 });
+    expect(critical.twice).toEqual({ kept: 16, discarded: 2, discardedRolls: [{ sides: 8, value: 1 }, { sides: 8, value: 1 }] });
+    const minimum = { ...rapier, damage: { ...rapier.damage, dieMinimum: { value: 3, source: { kind: 'rule' as const, id: 'minimum', name: 'Minimum' } } } };
+    const tie = rollWeaponDamage(minimum, { twice: true }, rng([1, 2]));
+    expect(tie.groups[0]?.rolls).toEqual([{ sides: 8, value: 3, rolled: 1 }]);
+    expect(tie.twice).toEqual({ kept: 3, discarded: 3, discardedRolls: [{ sides: 8, value: 3, rolled: 2 }] });
   });
 });
 

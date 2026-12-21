@@ -114,9 +114,9 @@ export function applyCounter(ctx: SessionContext, playerId: string, counter: Cou
     notes.push(using.slot === 'pact' ? 'O Espaço de Pacto não é gasto' : `O espaço de ${using.slot.level}º círculo não é gasto`);
   }
   if (entry.concentration && entry.spellId !== undefined) {
-    if (character && concentrationMatchesCast(character.concentration, entry.spellId, entry.id)) ops.push(...endConcentration(ctx, playerId, character, 'countered'));
+    if (character && concentrationMatchesCast(character.concentration, entry.spellId, entry.id)) ops.push(...endConcentration(ctx, playerId, character, 'countered', [], saveEntryId));
     const token = entry.tokenId !== undefined ? ctx.current.tokens[entry.tokenId] : undefined;
-    if (token && concentrationMatchesCast(token.concentration, entry.spellId, entry.id)) ops.push(...endTokenConcentration(ctx, playerId, token, 'countered'));
+    if (token && concentrationMatchesCast(token.concentration, entry.spellId, entry.id)) ops.push(...endTokenConcentration(ctx, playerId, token, 'countered', undefined, saveEntryId));
   }
   return [
     ctx.appendChat({

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { AttackRider, DamageType, DerivedSheet, WeaponMastery } from 'rules-engine';
-import type { AttackUse, SheetRollTarget } from '../../../shared/protocol';
+import type { AttackUse, IntentData, SheetRollTarget } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import type { ManualThrowPresentation, ManualThrowRequest } from './ManualSheetThrow';
 import { DAMAGE_LABEL, MASTERY_LABEL } from './sheet-labels';
 
 /**
@@ -14,7 +15,9 @@ export interface Roller {
   roll: (target: SheetRollTarget, mode?: Declared) => void;
   /** Ataque com a arma: contra o alvo escolhido (CA, dano proposto) ou, sem alvo, só a rolagem. */
   attack: (attack: DerivedSheet['attacks'][number]) => void;
+  attackManual?: (attack: DerivedSheet['attacks'][number]) => void;
   damage: (instanceId: string, critical: boolean) => void;
+  damageManual?: (instanceId: string, critical: boolean, name: string) => void;
 }
 
 /** Um token que pode ser alvo. */
@@ -53,7 +56,7 @@ export interface RollState {
   error: string | null;
 }
 
-export function useRoller(characterId: string): RollState {
+export function useRoller(characterId: string, prepareManual?: (request: ManualThrowRequest, presentation: ManualThrowPresentation) => void): RollState {
   const [declared, setDeclared] = useState<Declared>('normal');
   const [secret, setSecret] = useState(false);
   const [versatile, setVersatile] = useState(false);
@@ -70,44 +73,53 @@ export function useRoller(characterId: string): RollState {
     ...(declared === 'advantage' ? { advantage: true } : {}),
     ...(declared === 'disadvantage' ? { disadvantage: true } : {}),
   };
-  const roller: Roller = {
-    attack: ({ instanceId, riders: available, damageTypes, mastery: weaponMastery }) => {
-      if (targetId === null) {
-        roller.roll({ kind: 'attack', instanceId });
-        return;
-      }
-      // Só o que este ataque tem; sem tipo escolhido, vai o primeiro.
-      const chosen = available
-        .filter((r) => r.mode === 'choice' && riders.has(r.id))
-        .map((r) => {
-          const options = (riderOptions.get(r.id) ?? []).filter((id) => r.options?.list.some((o) => o.id === id) === true);
-          return { id: r.id, ...(r.types.length > 1 ? { damageType: riders.get(r.id) ?? r.types[0] } : {}), ...(options.length > 0 ? { options: [...options] } : {}) };
-        });
-      // Só o que este ataque permite: o tipo entre os dele, a troca numa arma de maestria.
-      const otherType = damageType !== null && damageTypes?.includes(damageType) === true ? damageType : undefined;
-      const swap = mastery !== null && weaponMastery?.available === true ? mastery : undefined;
-      void sendIntent({
-        kind: 'attack.make',
-        data: {
-          attacker: { characterId, instanceId },
-          targetTokenId: targetId,
-          ...declaredFlags,
-          visibility,
-          ...(chosen.length > 0 ? { riders: chosen } : {}),
-          ...(use !== 'attack' ? { use } : {}),
-          ...(otherType !== undefined ? { damageType: otherType } : {}),
-          ...(swap !== undefined ? { mastery: swap } : {}),
-        },
-      }).then((refused) => {
-        setError(refused);
-        if (refused) return;
-        setDeclared('normal');
-        setUse('attack');
-        setMastery(null);
-        setRiders(new Map());
-        setRiderOptions(new Map());
+  const performAttack = ({ instanceId, name, riders: available, damageTypes, mastery: weaponMastery }: DerivedSheet['attacks'][number], manual = false): void => {
+    const stage = manual ? prepareManual : undefined;
+    if (targetId === null) {
+      const target = { kind: 'attack', instanceId } as const;
+      if (stage) stage({ characterId, target, ...declaredFlags, visibility }, { label: name, onRolled: () => { setDeclared('normal'); } });
+      else roller.roll(target);
+      return;
+    }
+    // Só o que este ataque tem; sem tipo escolhido, vai o primeiro.
+    const chosen = available
+      .filter((r) => r.mode === 'choice' && riders.has(r.id))
+      .map((r) => {
+        const options = (riderOptions.get(r.id) ?? []).filter((id) => r.options?.list.some((o) => o.id === id) === true);
+        return { id: r.id, ...(r.types.length > 1 ? { damageType: riders.get(r.id) ?? r.types[0] } : {}), ...(options.length > 0 ? { options: [...options] } : {}) };
       });
-    },
+    // Só o que este ataque permite: o tipo entre os dele, a troca numa arma de maestria.
+    const otherType = damageType !== null && damageTypes?.includes(damageType) === true ? damageType : undefined;
+    const swap = mastery !== null && weaponMastery?.available === true ? mastery : undefined;
+    const data = {
+        attacker: { characterId, instanceId },
+        targetTokenId: targetId,
+        ...declaredFlags,
+        visibility,
+        ...(chosen.length > 0 ? { riders: chosen } : {}),
+        ...(use !== 'attack' ? { use } : {}),
+        ...(otherType !== undefined ? { damageType: otherType } : {}),
+        ...(swap !== undefined ? { mastery: swap } : {}),
+    } satisfies IntentData<'attack.make'>;
+    const onRolled = () => {
+      setError(null);
+      setDeclared('normal');
+      setUse('attack');
+      setMastery(null);
+      setRiders(new Map());
+      setRiderOptions(new Map());
+    };
+    if (stage) stage(data, { label: name, onRolled });
+    else void sendIntent({ kind: 'attack.make', data }).then(refused => {
+      if (refused) setError(refused);
+      else onRolled();
+    });
+  };
+  const damageData = (instanceId: string, critical: boolean): IntentData<'roll.damage'> =>
+    ({ characterId, instanceId, ...(critical ? { critical } : {}), ...(versatile ? { versatile } : {}), visibility });
+  const roller: Roller = {
+    attack: (attack) => { performAttack(attack); },
+    ...(prepareManual ? { attackManual: (attack: DerivedSheet['attacks'][number]) => { performAttack(attack, true); } } : {}),
     roll: (target, mode = declared) => {
       const flags = mode === 'advantage' ? { advantage: true } : mode === 'disadvantage' ? { disadvantage: true } : {};
       void sendIntent({
@@ -125,8 +137,13 @@ export function useRoller(characterId: string): RollState {
       });
     },
     damage: (instanceId, critical) => {
-      void sendIntent({ kind: 'roll.damage', data: { characterId, instanceId, ...(critical ? { critical } : {}), ...(versatile ? { versatile } : {}), visibility } }).then(setError);
+      void sendIntent({ kind: 'roll.damage', data: damageData(instanceId, critical) }).then(setError);
     },
+    ...(prepareManual ? { damageManual: (instanceId: string, critical: boolean, name: string) => {
+      prepareManual(damageData(instanceId, critical), {
+        label: (critical ? 'Dano crítico: ' : 'Dano: ') + name, onRolled: () => { setError(null); },
+      });
+    } } : {}),
   };
   const setRider = (id: string, on: boolean, damageType?: DamageType): void => {
     const next = new Map(riders);

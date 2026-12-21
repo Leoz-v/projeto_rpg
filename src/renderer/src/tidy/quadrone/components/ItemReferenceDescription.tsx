@@ -1,9 +1,44 @@
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import type { TidyConditionReference } from '../host-api';
 import { descriptionReferences } from '../features/description-references';
+import { inlineRolls, type InlineDescriptionRoll } from '../../../../../shared/protocol/inline-rolls';
+
+function InlineRollButton({ action, request }: { action: InlineDescriptionRoll; request: (marker: string) => Promise<string | null> }) {
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      setError(await request(action.marker));
+    } catch {
+      setError('Não foi possível rolar os dados. Tente novamente.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  const secret = action.visibility === 'gm';
+  const hint = (secret ? 'Rolar em segredo: ' : 'Rolar: ') + action.label + ' (' + action.formula + ')';
+  return <>
+    <button type="button" className="content-link tidy-inline-roll" title={hint} aria-label={hint} aria-disabled={busy}
+      onClick={() => { void submit(); }}>
+      <i aria-hidden="true" className={secret ? 'fas fa-lock' : 'fas fa-dice'} /> {action.label}
+    </button>
+    {error && <span role="alert" className="error"> {error}</span>}
+  </>;
+}
 
 /** Host dictionaries replace Foundry enrichers; description content stays React text. */
-export function ItemReferenceDescription({ text, conditions }: { text: string; conditions?: readonly TidyConditionReference[] }) {
+export function ItemReferenceDescription({ text, conditions, rollDescription, rollMarkers }: {
+  text: string;
+  conditions?: readonly TidyConditionReference[];
+  rollMarkers?: ReadonlySet<string> | undefined;
+  rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
+}) {
   const targetId = useId();
   const [openId, setOpenId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -14,8 +49,7 @@ export function ItemReferenceDescription({ text, conditions }: { text: string; c
   }, [selected]);
 
   const seen = new Set<string>();
-  const paragraphs = text.trim().split(/\n+/).filter(paragraph => paragraph.trim()).map(paragraph =>
-    descriptionReferences(paragraph.trim(), conditions ?? []));
+  const paragraphs = text.trim().split(/\n+/).map(paragraph => paragraph.trim()).filter(Boolean);
   const show = (event: MouseEvent<HTMLButtonElement>, reference: TidyConditionReference) => {
     triggerRef.current = event.currentTarget;
     setOpenId(reference.id);
@@ -31,11 +65,22 @@ export function ItemReferenceDescription({ text, conditions }: { text: string; c
       onClick={event => show(event, reference)}>
       <i className="fas fa-book" aria-hidden="true" /> {label}
     </button>;
-  const content = paragraphs.map((parts, index) => <p key={index}>{parts.map((part, i) => {
+  const prose = (value: string) => descriptionReferences(value, conditions ?? []).map((part, i) => {
     if (!part.reference) return part.text;
     seen.add(part.reference.id);
     return button(part.reference, part.text, i);
-  })}</p>);
+  });
+  const content = paragraphs.map((paragraph, index) => {
+    let offset = 0;
+    const actions = inlineRolls(paragraph).filter(action => !rollMarkers || rollMarkers.has(action.marker)).map(action => {
+      const before = paragraph.slice(offset, action.offset);
+      offset = action.offset + action.marker.length;
+      return <Fragment key={action.offset}>{prose(before)}
+        {rollDescription ? <InlineRollButton key={action.marker} action={action} request={rollDescription} /> : action.label}
+      </Fragment>;
+    });
+    return <p key={index}>{actions}{prose(paragraph.slice(offset))}</p>;
+  });
   const remaining = conditions?.filter(condition => !seen.has(condition.id)) ?? [];
 
   return <>

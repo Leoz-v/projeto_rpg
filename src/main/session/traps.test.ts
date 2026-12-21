@@ -3,7 +3,7 @@ import { loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import fighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
-import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -92,7 +92,11 @@ describe('HostSession: traps (note 0128)', () => {
     expect(applied(t.walk('Herói', 2, 0))).toBe(true);
     expect(t.last('trap_triggered')).toBeUndefined();
     expect(applied(t.walk('Herói', 3, 0))).toBe(true);
-    expect(t.last('trap_triggered')).toMatchObject({ trapName: 'Hidden Pit', hidden: true, triggeredBy: 'Herói', results: [{ total: 4 }] });
+    expect(t.last('trap_triggered')).toMatchObject({
+      trapName: 'Hidden Pit', hidden: true, triggeredBy: 'Herói',
+      results: [{ total: 4, damageRoll: [{ rolls: [{ sides: 6, value: 4 }] }] }],
+    });
+    expect(t.session.viewFor(ANA.playerId).chat.findLast(entry => entry.kind === 'trap_triggered')?.results[0]?.damageRoll).toBeUndefined();
     expect(Object.values(t.session.state.proposals)).toHaveLength(1);
     expect(t.traps()[0]).toMatchObject({ armed: false, triggered: 1 });
     t.walk('Herói', 2, 0);
@@ -140,6 +144,21 @@ describe('HostSession: traps (note 0128)', () => {
     expect(t.traps()).toEqual([]);
   });
 
+  it('projects exact public pit dice without changing the damage application', () => {
+    const t = table();
+    t.queue.push(5);
+    const before = t.session.viewFor(ANA.playerId);
+    const { change } = t.session.handle(GM.playerId, {
+      kind: 'trap.trigger', data: { trapId: 'hidden_pit', tier: 0, targetTokenIds: [t.token('Herói')] },
+    });
+    if (!change) throw new Error('Expected public trap change');
+    const patch = t.session.patchFor(change, ANA.playerId);
+    expect(applyPatch(before, patch.ops).chat.at(-1)).toMatchObject({
+      kind: 'trap_triggered', hidden: false, results: [{ total: 5, damageRoll: [{ rolls: [{ sides: 6, value: 5 }] }] }],
+    });
+    expect(t.queue).toHaveLength(0);
+  });
+
   it('a collapsing roof hits every token beneath it; the darts reset; the rolling stone only warns', () => {
     const t = table();
     t.hide('collapsing_roof', 0, 0);
@@ -152,6 +171,8 @@ describe('HostSession: traps (note 0128)', () => {
     d.queue.push(3, 1);
     d.walk('Herói', 5, 5);
     expect(d.last('trap_triggered')?.notes.join(' ')).toContain('3 acerto(s)');
+    expect(d.last('trap_triggered')?.setupRoll).toMatchObject({ total: 3, rolls: [{ sides: 3, value: 3 }] });
+    expect(d.session.viewFor(ANA.playerId).chat.findLast(entry => entry.kind === 'trap_triggered')?.setupRoll).toBeUndefined();
     expect(d.last('save_roll')?.damage?.groups[0]?.dice).toBe('3d6');
     expect(d.traps()[0]?.armed).toBe(true);
 

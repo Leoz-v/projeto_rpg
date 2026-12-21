@@ -4,6 +4,8 @@ import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
 import { castNpcItemSpell } from './casting';
 import { changeNpcCharges } from './npc-charge-state';
+import { createEnvironmentRollBudget, recordDice } from './environment-rolls';
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { applyHealing, applyRestoration } from './spell-effects';
 import { healingBlocked } from './monster-damage';
 import { mutateInventoryContainers } from './containers';
@@ -41,8 +43,10 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     ctx.requireGm(role);
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);
     if (!entry) throw violation('Item não encontrado na raiz');
-    const notes = changeNpcCharges(ctx, inventory, entry, action.amount, action.change);
-    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: 'Cargas de item', privateInventory: true, notes })];
+    const { notes, roll } = changeNpcCharges(ctx, inventory, entry, action.amount, action.change);
+    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id,
+      monsterName: token.name, actionName: 'Cargas de item', privateInventory: true, notes,
+      ...(roll ? { inventoryRolls: [roll] } : {}) })];
   }
   if (action.kind === 'scroll.read') {
     if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de conjurar');
@@ -61,9 +65,18 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const notes = ['Pergaminho consumido.'];
     if (reading.checkDc !== undefined) {
       const check = creatureD20({ label: 'Atributo de conjuração', modifier: reading.modifier }, ctx.conditionsOf(token), { kind: 'check' }, {}, token.spellEffects);
-      const result = rollD20({ ...check.input, dc: reading.checkDc }, ctx.deps.rng);
+      const recorded = recordDice(ctx.deps.rng);
+      const result = rollD20({ ...check.input, dc: reading.checkDc }, recorded.rng);
+      const terms = recordedSheetDiceTerms(result, check.input.mode);
+      // Match the PC playback order: final d20s, then bonus/penalty faces. Replaced d20s are carried by the terms.
+      const physical = terms.diceTerms
+        ? [...result.dice.map(value => ({ sides: 20, value })), ...(modifierDiceFields(result.steps).modifierDice ?? []).flatMap(group => group.rolls)]
+        : recorded.rolls;
+      const playback = createEnvironmentRollBudget().roll({ rolls: physical, total: result.total });
+      const scrollRoll = playback ? { ...playback, ...terms } : undefined;
       const success = result.success === true;
-      costs.push(ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: ('Teste de pergaminho: ' + spell.name).slice(0, 100), notes: [
+      costs.push(ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: ('Teste de pergaminho: ' + spell.name).slice(0, 100),
+        ...(scrollRoll ? { scrollRoll } : {}), notes: [
         `CD ${reading.checkDc} · dados ${result.dice.join(', ')} · modificador ${check.input.modifier} · total ${result.total} · ${success ? 'Sucesso' : 'Falha: pergaminho perdido'}`,
         ...check.advantage.map(reason => ('Vantagem: ' + reason).slice(0, 200)),
         ...check.disadvantage.map(reason => ('Desvantagem: ' + reason).slice(0, 200)),
@@ -89,7 +102,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     if (!consumed && current?.armorLoadout && npcArmorDefense(creature, inventory, current.armorLoadout, id => ctx.deps.item(id)).untrained) throw violation('Armadura sem treinamento impede conjuração');
     const itemName = usedItemName(item, entry.variantId).slice(0, 100);
     const caster = npcItemCaster(creature, item);
-    const notes = item.charges ? changeNpcCharges(ctx, inventory, entry, choice.charges, 'spend') : [];
+    const { notes, roll } = item.charges ? changeNpcCharges(ctx, inventory, entry, choice.charges, 'spend') : { notes: [] };
     if (consumed) {
       if (entry.quantity === 1) inventory.items = inventory.items.filter(e => e.instanceId !== entry.instanceId);
       else entry.quantity--;
@@ -100,7 +113,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     return castNpcItemSpell(ctx, playerId, token, {
       known: { spellId: spell.id, ...caster, level: choice.level, noConcentration: known.noConcentration === true, ...(known.note !== undefined ? { note: known.note } : {}) },
       spell, cr: creature.cr,
-    }, { itemName, notes }, costs);
+    }, { itemName, notes, ...(roll ? { chargeRoll: roll } : {}) }, costs);
   }
   if (action.kind === 'weapon.attack') {
     if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de atacar');

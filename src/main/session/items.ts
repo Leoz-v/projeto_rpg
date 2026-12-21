@@ -1,6 +1,8 @@
+import { withRecordedDamageTerms } from './damage-playback';
 import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { modifierDiceFields } from './d20-playback';
 import { mirrorImage } from './spell-defenses';
-import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
+import { damagePenaltyOf, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
 import { homebrewAdvancement, homebrewTimedBuff, homebrewSlotRecovery, homebrewWeaponOil, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { destroyCreature, rollItemTable } from './item-wonders';
@@ -236,7 +238,7 @@ function directDamage(ctx: SessionContext, using: Using, part: Extract<ItemUsePa
   const proposals: PatchOp[] = [];
   const results = using.targets.map((target) => {
     const defender = targetOf(ctx, target);
-    const groups = rollActionDamage(part.damage, false, ctx.deps.rng);
+    const groups = rollActionDamage(part.damage, false, ctx.deps.rng).map(withRecordedDamageTerms);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId !== undefined) {
@@ -365,12 +367,12 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
     const d20 = spellAttackD20(sheet, { ability: 'int', saveDc: 8, attack: { total: bonus, parts: [{ label: using.name, value: bonus }] } });
     const damage = part.perCharge ? part.damage.map((d) => ({ ...d, dice: multiplyDice(d.dice, using.charges) })) : part.damage;
     // Ray of Enfeeblement (nota 0142): −1d8 no dano de quem usa.
-    const penaltyNotes: string[] = [];
+    const penaltyLog = createDamagePenaltyLog();
     let result = resolveAttack(
       {
         d20: d20.input,
         targetAc: defender.ac,
-        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken, { weapon: false }) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }), penaltyNotes),
+        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken, { weapon: false }) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }), penaltyLog),
         defenses: defender.defenses,
         noCritical: defender.critImmune,
       },
@@ -384,7 +386,8 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
     let damageField: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
     if (result.hit && result.damage && result.damage.groups.length > 0) {
       const proposalId = ctx.deps.newId();
-      damageField = { groups: result.damage.groups, bonus: result.damage.bonus, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
+      damageField = { groups: result.damage.groups, bonus: result.damage.bonus, total: result.damage.applied.total,
+        defenses: damageNotes(result.damage.applied), proposalId, ...(penaltyLog.rolls.length ? { penaltyRolls: penaltyLog.rolls } : {}) };
       proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
     }
     const imposed = result.hit && part.onHitConditions.length > 0 ? imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, { origin: ITEM_ORIGIN }, using.name) : { ops: [], notes: [] };
@@ -403,6 +406,7 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
         visibility: 'public',
         mode: d20.input.mode,
         dice: result.roll.dice,
+        ...modifierDiceFields(result.roll.steps),
         natural: result.roll.natural,
         modifier: d20.input.modifier,
         total: result.roll.total,
@@ -410,9 +414,10 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
         fumble: result.roll.fumble,
         advantage: d20.advantage,
         disadvantage: d20.disadvantage,
-        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(mirror?.notes ?? []), ...(damageField ? penaltyNotes : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
+        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(mirror?.notes ?? []), ...(damageField ? penaltyLog.notes : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
         reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
         hit: result.hit,
+        ...(mirror?.dice ? { mirrorDice: mirror.dice } : {}),
         ...(damageField ? { damage: damageField } : {}),
       }),
       ...proposals,

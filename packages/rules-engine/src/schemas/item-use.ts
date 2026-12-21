@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, SizeSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, EffectDiceSchema, SizeSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
@@ -18,7 +18,7 @@ export const ItemTableRowSchema = TableRowSchema.extend({ sub: z.strictObject({ 
 
 export const ItemUsePartSchema = z.discriminatedUnion('kind', [
   /** Cura, ou PV temporários, rolados pelo Host e aplicados direto. */
-  z.strictObject({ kind: z.literal('heal'), dice: DiceSchema, temporary: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal('heal'), dice: EffectDiceSchema, temporary: z.literal(true).optional() }),
   /** Condições que terminam, e a Exaustão (Elixir of Health, Potion of Vitality). */
   z.strictObject({ kind: z.literal('restore'), conditions: z.array(ConditionSchema.exclude(['exhaustion'])).default([]), exhaustion: z.literal(true).optional() }),
   /** Condição sem salvaguarda (Potion of Invisibility). */

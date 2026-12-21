@@ -95,7 +95,7 @@ export const ChatHistorySchema = reply('ChatHistory', z.strictObject({ from: z.i
 export const StatePatchSchema = message(
   'StatePatch',
   z
-    .strictObject({ rev: RevSchema, baseRev: RevSchema, ops: z.array(PatchOpSchema) })
+    .strictObject({ rev: RevSchema, baseRev: RevSchema, ops: z.array(PatchOpSchema), chatViewChanged: z.literal(true).optional() })
     .refine((p) => p.rev === p.baseRev + 1, { message: 'rev deve ser baseRev + 1' }),
 );
 export const StateTransferChunkSchema = message(

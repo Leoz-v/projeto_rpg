@@ -36,6 +36,7 @@ export interface DockProps {
 interface PortraitProps extends DockProps {
   token: Token;
   entry: Combatant;
+  initiativePending: boolean;
   maxima: Record<string, number>;
   prefs: ReturnType<typeof useDockPreferences>['prefs'];
   pass: boolean;
@@ -45,7 +46,7 @@ interface PortraitProps extends DockProps {
   manage: () => void;
 }
 
-export function CombatPortrait({ view, token, entry, prefs, maxima, pass, controlled, busy, send, manage,
+export function CombatPortrait({ view, token, entry, initiativePending, prefs, maxima, pass, controlled, busy, send, manage,
   onSelect, onOpen, onHover, onTarget, targeted, selected }: PortraitProps) {
   const { state, info } = view;
   const gm = info.role === 'gm';
@@ -100,7 +101,10 @@ export function CombatPortrait({ view, token, entry, prefs, maxima, pass, contro
       </div>}
       {numbers && <div className="life"><em>{value}</em>/{max}{pool ? <strong title={pool.name}> {pool.value}/{secondaryMax}</strong> : temp > 0 && <strong> +{temp}</strong>}</div>}
     </>}
-    {!entry.pendingRoll && prefs.initiative && entry.initiative !== null && <span className="initiative">{prefs.initiativeImage ? <img alt="" src={'vtt-asset://' + prefs.initiativeImage} /> : <i aria-hidden className="fa-solid fa-dice-d20" />}<b>{entry.initiative}</b></span>}
+    {initiativePending && prefs.initiative && <span className="initiative" role="status" aria-label={`Iniciativa de ${name} em andamento`}>
+      <i aria-hidden className="fa-solid fa-hourglass-half" />
+    </span>}
+    {!initiativePending && !entry.pendingRoll && prefs.initiative && entry.initiative !== null && <span className="initiative">{prefs.initiativeImage ? <img alt="" src={'vtt-asset://' + prefs.initiativeImage} /> : <i aria-hidden className="fa-solid fa-dice-d20" />}<b>{entry.initiative}</b></span>}
     {prefs.effects && <div className="dock-effects">
       {effects.slice(0, 8).map(effect => {
         const action = effect.action;
@@ -151,7 +155,7 @@ export function CombatPortrait({ view, token, entry, prefs, maxima, pass, contro
         onClick={e => { onTarget(id, e.shiftKey); }}><i className="fa-solid fa-bullseye" /></button>}
     </div>
     {hover && createPortal(<div role="tooltip" ref={setFloating} style={floatingStyles} className="portrait-tip">
-      <strong>{name} {!entry.pendingRoll && entry.initiative !== null && <span>⚄ {entry.initiative}</span>}</strong>
+      <strong>{name} {!initiativePending && !entry.pendingRoll && entry.initiative !== null && <span>⚄ {entry.initiative}</span>}</strong>
       {max && value !== null && <div>♥ {value}/{max} PV {temp > 0 && '+' + String(temp)}</div>}
       {prefs.details && stats && <div>
         {prefs.showAc && <span>CA {stats.ac}</span>}

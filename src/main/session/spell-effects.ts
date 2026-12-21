@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { type Ability, applyHitPointChange, CONDITION_NAME, type Condition, type ConditionOrigin, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, nextTurnRound, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { healingBlocked } from './monster-damage';
 import { lifeBond } from './summons';
@@ -10,6 +11,7 @@ import { tokenConcentrationBreaks } from './monster-concentration';
 import { changeCharacterHp, concentrationBreaks } from './vitality';
 import { linkOrigin, originOf, wardedNote } from './spell-modifiers';
 import { addRepeat } from './repeat-saves';
+import { createEnvironmentRollBudget } from './environment-rolls';
 
 /**
  * Cura e condições das magias estruturadas (nota 0058). O Host aplica direto:
@@ -109,6 +111,7 @@ export function imposeConditions(
     with?: TableCondition;
     endsOnDamage?: { entryId: string };
     fromSave?: string | undefined;
+    revealWith?: string;
     by?: string;
     swallowed?: true;
     /** De onde vem a condição (nota 0142); sem ela, a da magia ligada ou de quem impõe (`by`). */
@@ -150,7 +153,7 @@ export function imposeConditions(
   const ops: PatchOp[] = [
     { op: 'replace', path: holder.path, value: state },
     ...added.map((condition) =>
-      ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: holder.logTarget, targetName: holder.name, change: { kind: 'added', condition }, notes: [source] }),
+      ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: holder.logTarget, targetName: holder.name, change: { kind: 'added', condition }, notes: [source], ...(timing.revealWith ? { revealWith: timing.revealWith } : {}) }),
     ),
   ];
   if (holder.character) ops.push(...concentrationBreaks(ctx, playerId, holder.character, state, holder.character.deathSaves));
@@ -265,12 +268,18 @@ export function applyHealing(
     if (problem !== undefined) throw violation(problem);
   }
   // Beacon of Hope (nota 0140): os dados no máximo para quem tem `max_healing`.
-  const maxed = full ? 0 : Math.max(options.minimum ?? 0, Number(maxDice(options.healing)));
-  const amountFor = (index: number, maxHealing: boolean, all: number): { amount: number; note?: string } => {
-    if (options.amounts) return { amount: options.amounts[index] ?? 0 };
-    if (full) return { amount: all };
-    return maxHealing && !options.temporary && maxed > rolled ? { amount: maxed, note: 'Cura máxima' } : { amount: rolled };
+  const maxed = full ? 0 : Math.max(options.minimum ?? 0, Number(maxDice(options.healing, ctx.deps.rng)));
+  const amountFor = (index: number, maxHealing: boolean, all: number): { amount: number; usesRoll: boolean; note?: string } => {
+    if (options.amounts) return { amount: options.amounts[index] ?? 0, usesRoll: true };
+    if (full) return { amount: all, usesRoll: false };
+    if (maxHealing && !options.temporary) {
+      return { amount: Math.max(maxed, rolled), usesRoll: false, ...(maxed > rolled ? { note: 'Cura máxima' } : {}) };
+    }
+    return { amount: rolled, usesRoll: true };
   };
+  // A cura dividida também usa a rolagem para validar o teto da distribuição.
+  const base = ctx.entryBase(playerId);
+  let usesRoll = options.amounts !== undefined;
   const ledger = new ConditionLedger(ctx);
   const ops: PatchOp[] = [];
   const results: Extract<ChatEntry, { kind: 'spell_applied' }>['results'] = [];
@@ -282,9 +291,11 @@ export function applyHealing(
       if (!character || !sheet) notes.push('O personagem ainda não tem ficha');
       else if (character.deathSaves.dead) notes.push('Morto: o mestre o revive antes de curar');
       else {
-        const { amount, note } = amountFor(index, sheet.maxHealing === true, sheet.hpMax.total);
+        const { amount, note, usesRoll: targetUsesRoll } = amountFor(index, sheet.maxHealing === true, sheet.hpMax.total);
+        usesRoll ||= targetUsesRoll;
         if (note !== undefined) notes.push(note);
-        const changed = changeCharacterHp(ctx, playerId, character, sheet, { kind: options.temporary ? 'temp' : 'healing', amount });
+        const changed = changeCharacterHp(ctx, playerId, character, sheet, { kind: options.temporary ? 'temp' : 'healing', amount },
+          false, true, false, targetUsesRoll && roll?.rolls.length ? base.id : undefined);
         ops.push(...changed.ops);
         ledger.set(toPointer('characters', character.id, 'conditions'), changed.after.conditions);
         notes.push(options.temporary ? `${amount} PV temporários` : `+${changed.result.hpChange} PV`);
@@ -302,7 +313,8 @@ export function applyHealing(
       // Swarm (nota 0094): não recupera PV nem ganha PV temporários.
       notes.push(`${healingBlocked(ctx, target) ?? ''}: não recupera PV`);
     } else {
-      const { amount, note } = amountFor(index, target.spellEffects.some((a) => a.effects.some((e) => e.type === 'max_healing')), target.hp.max);
+      const { amount, note, usesRoll: targetUsesRoll } = amountFor(index, target.spellEffects.some((a) => a.effects.some((e) => e.type === 'max_healing')), target.hp.max);
+      usesRoll ||= targetUsesRoll;
       if (note !== undefined) notes.push(note);
       const result = applyHitPointChange(target.hp.max, target.hp, { kind: options.temporary ? 'temp' : 'healing', amount });
       ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { max: target.hp.max, ...result.state } });
@@ -323,13 +335,15 @@ export function applyHealing(
   }
   const entry: ChatEntry = {
     kind: 'spell_applied',
-    ...ctx.entryBase(playerId),
+    ...base,
     spellOf: options.spellOf,
     casterName: options.casterName,
     label,
     healing: {
       ...(roll ? { dice: options.healing } : {}),
-      rolls: roll ? roll.rolls.map((r) => ({ sides: r.sides, value: r.value })) : [],
+      rolls: roll?.rolls ?? [],
+      ...(roll && usesRoll ? recordedDiceTerms(roll.expression, roll.rolls) : {}),
+      ...(roll && roll.rolls.length > 0 && !usesRoll ? { rollUnused: true } : {}),
       total: rolled,
       full,
       temporary: options.temporary,
@@ -423,6 +437,8 @@ function liftFromOthers(ctx: SessionContext, playerId: string, link: SpellLink, 
   return ops;
 }
 
+type HpMaxRoll = NonNullable<Extract<ChatEntry, { kind: 'spell_applied' }>['results'][number]['hpMaxRoll']>;
+
 /** Bônus ou penalidade de magia sem salvaguarda, com as condições que ela termina. */
 export function applyBuff(
   ctx: SessionContext,
@@ -443,7 +459,9 @@ export function applyBuff(
   },
 ): PatchOp[] {
   const ledger = new ConditionLedger(ctx);
-  const { ops, notes: putNotes } = options.hpMax === undefined ? putSpellEffects(ctx, { ...options, until: options.timing.until, playerId }) : rolledHpMax(ctx, playerId, { ...options, hpMax: options.hpMax });
+  const { ops, notes: putNotes, rolls } = options.hpMax === undefined
+    ? { ...putSpellEffects(ctx, { ...options, until: options.timing.until, playerId }), rolls: undefined }
+    : rolledHpMax(ctx, playerId, { ...options, hpMax: options.hpMax });
   const results = options.targets.map((target) => {
     const notes = [...(putNotes.get(target.id) ?? []), ...(options.timing.note !== undefined ? [options.timing.note] : [])];
     if (options.endConditions.length > 0) {
@@ -451,7 +469,8 @@ export function applyBuff(
       ops.push(...lifted.ops);
       notes.push(...lifted.notes);
     }
-    return { targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50) };
+    const hpMaxRoll = rolls?.get(target.id);
+    return { targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50), ...(hpMaxRoll ? { hpMaxRoll } : {}) };
   });
   return [ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf: options.spellOf, casterName: options.casterName, label: options.label, results }), ...ops];
 }
@@ -465,11 +484,15 @@ function rolledHpMax(
   ctx: SessionContext,
   playerId: string,
   options: { name: string; effects: readonly Effect[]; link: SpellLink; targets: Token[]; weapon?: string | undefined; timing: { until?: TurnExpiry }; hpMax: string },
-): { ops: PatchOp[]; notes: Map<string, string[]> } {
+): { ops: PatchOp[]; notes: Map<string, string[]>; rolls: Map<string, HpMaxRoll> } {
   const ops: PatchOp[] = [];
   const notes = new Map<string, string[]>();
+  const rolls = new Map<string, HpMaxRoll>();
+  const budget = createEnvironmentRollBudget();
   for (const target of options.targets) {
     const roll = rollDice(options.hpMax, ctx.deps.rng);
+    const playback = budget.roll(roll);
+    if (playback) rolls.set(target.id, playback);
     const bonus = Math.max(0, roll.total);
     const character = target.characterId !== null;
     const effects: Effect[] = character ? [...options.effects, { type: 'flat_bonus', target: 'hp_max', value: bonus }] : [...options.effects];
@@ -478,7 +501,7 @@ function rolledHpMax(
     const own = put.notes.get(target.id) ?? [];
     notes.set(target.id, [...own, character ? `+${bonus} PV máximos e PV (${options.hpMax})` : `+${bonus} PV máximos (${options.hpMax}): o mestre ajusta no monstro`]);
   }
-  return { ops, notes };
+  return { ops, notes, rolls };
 }
 
 /** Encerra um efeito de magia num token: o mestre, ou quem controla o token (salvaguarda repetida do Slow). */
@@ -499,7 +522,7 @@ export function removeTokenEffect(ctx: SessionContext, playerId: string, role: R
  * `own`: as condições atuais de quem conjurou, quando a mesma ação acabou de
  * mudá-las (caiu Inconsciente).
  */
-export function liftSpellConditions(ctx: SessionContext, playerId: string, link: SpellLink, spellName: string, own?: ConditionState): PatchOp[] {
+export function liftSpellConditions(ctx: SessionContext, playerId: string, link: SpellLink, spellName: string, own?: ConditionState, revealWith?: string): PatchOp[] {
   const ops: PatchOp[] = [];
   const matches = (c: ConditionState['active'][number]): boolean => sameSpellLink(c.spell, link);
   const lift = (path: string, state: ConditionState, name: string, logTarget: { characterId: string } | { tokenId: string }): void => {
@@ -509,7 +532,7 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
     ops.push({ op: 'replace', path, value: { ...state, active: withoutDependents(state.active.filter((c) => !matches(c))), ...(repeats !== undefined ? { repeats } : {}) } });
     for (const { condition } of removed) {
       ops.push(
-        ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition }, notes: [`Fim de ${spellName}`.slice(0, 200)] }),
+        ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition }, ...(revealWith ? { revealWith } : {}), notes: [`Fim de ${spellName}`.slice(0, 200)] }),
       );
     }
   };
@@ -528,6 +551,7 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
           characterName: character.name,
           effectName: (linked[0]?.name ?? spellName).slice(0, 100),
           reason: 'concentration',
+          ...(revealWith ? { revealWith } : {}),
         }),
       );
     }
@@ -538,7 +562,7 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
     if (linked.length > 0) {
       ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'spellEffects'), value: token.spellEffects.filter((e) => !linked.includes(e)) });
       ops.push(
-        ctx.appendChat({ kind: 'spell_effect_ended', ...ctx.entryBase(playerId), tokenId: token.id, characterName: token.name, effectName: (linked[0]?.name ?? spellName).slice(0, 100), reason: 'concentration' }),
+        ctx.appendChat({ kind: 'spell_effect_ended', ...ctx.entryBase(playerId), tokenId: token.id, characterName: token.name, effectName: (linked[0]?.name ?? spellName).slice(0, 100), reason: 'concentration', ...(revealWith ? { revealWith } : {}) }),
       );
     }
   }

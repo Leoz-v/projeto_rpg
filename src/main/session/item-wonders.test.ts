@@ -150,7 +150,12 @@ describe('HostSession: items reviewed from the GM backlog (note 0147)', () => {
     // d100 = 7 (a magia), d10 = 5 (Fireball).
     t.queue.push(7, 5);
     expect(applied(t.useItem(wand, [], { self: true }))).toBe(true);
-    expect(t.last('item_used')?.table).toMatchObject({ roll: 7, sub: { roll: 5, text: 'Fireball' } });
+    expect(t.last('item_used')?.table).toMatchObject({
+      roll: 7, rolls: [{ sides: 100, value: 7 }],
+      diceTerms: [{ sides: 100, count: 1, total: 7, results: [{ face: 7, status: 'kept' }] }],
+      sub: { roll: 5, text: 'Fireball', rolls: [{ sides: 10, value: 5 }],
+        diceTerms: [{ sides: 10, count: 1, total: 5, results: [{ face: 5, status: 'kept' }] }] },
+    });
     expect(t.spent(wand)).toBe(1);
   });
 });

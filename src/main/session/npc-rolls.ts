@@ -1,3 +1,4 @@
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { abilityModifier, creatureD20, d20StepNotes, rollD20, SKILL_ABILITY, ABILITIES, SKILLS, type ConditionRoll } from 'rules-engine';
 import type { ChatEntry, IntentData, Role, Token, NpcRollTarget } from '../../shared/protocol';
 import type { NpcRollPreview } from '../../shared/ipc';
@@ -68,7 +69,7 @@ export function rollNpcD20(ctx: SessionContext, playerId: string, role: Role, da
   const automatic = automaticNotes(roll);
   return {
     kind: 'npc_d20_roll', ...ctx.entryBase(playerId), tokenId: token.id, actorName: token.name,
-    target, visibility: data.visibility, mode: roll.input.mode, dice: result.dice,
+    target, visibility: data.visibility, mode: roll.input.mode, dice: result.dice, ...modifierDiceFields(result.steps), ...recordedSheetDiceTerms(result, roll.input.mode),
     natural: result.natural, modifier: roll.input.modifier, total: result.total,
     critical: false, fumble: false,
     parts: roll.parts.slice(0, 50).map(part => ({ label: part.label.slice(0, 200), value: part.value })),

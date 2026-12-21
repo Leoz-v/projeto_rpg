@@ -168,6 +168,14 @@ export const SheetRollTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type SheetRollTarget = z.infer<typeof SheetRollTargetSchema>;
 
+export const MANUAL_SHEET_ROLL_TTL_MS = 60_000;
+export const ManualSheetRollTargetSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('attack'), instanceId: z.string().min(1).max(64) }),
+  z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
+  z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+  z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
+]);
+
 /** Testes avulsos do bloco de um token de monstro. */
 export const NpcRollTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),

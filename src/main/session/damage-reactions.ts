@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { applyDamage, applyDamageReaction, UNDERWATER_RESISTANCE, availableUses, type DamageReactionResult, damageNotes, damageReactionProblem, type Defenses, effectiveConditions, rollActionDamage, type SheetDamageReaction } from 'rules-engine';
 import { type Combat, type IntentData, type PatchOp, type Role, type TimedEffect, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, proposalOf, targetOf } from './attacks';
@@ -94,7 +95,7 @@ export function reactToDamage(ctx: SessionContext, playerId: string, role: Role,
       reactionName: reaction.name.slice(0, 100),
       before: result.before,
       after: result.after,
-      ...(result.roll ? { roll: { dice: result.roll.expression, values: result.roll.rolls.map((r) => r.value), total: result.roll.total } } : {}),
+      ...(result.roll ? { roll: { dice: result.roll.expression, values: result.roll.rolls.map((r) => r.value), total: result.roll.total, ...recordedDiceTerms(result.roll.expression, result.roll.rolls) } } : {}),
       ...(result.damageType !== undefined ? { damageType: result.damageType } : {}),
       notes: notes.slice(0, 50),
     }),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, RepeatStageSchema, SpellSchoolSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, IdSchema, RepeatStageSchema, SpellSchoolSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 import { ShapeSchema } from './form';
@@ -18,10 +18,10 @@ export { SpellSchoolSchema } from './common';
  * truque). `type` com mais de um tipo: quem conjura escolhe (Chromatic Orb).
  */
 export const SpellDamageSchema = z.strictObject({
-  dice: DiceSchema,
+  dice: EffectDiceSchema,
   type: z.union([DamageTypeSchema, z.array(DamageTypeSchema).min(2)]),
   /** Dados somados por círculo acima do da magia ("increases by 1d6 for each spell slot level above 3"). */
-  perSlot: DiceSchema.optional(),
+  perSlot: EffectDiceSchema.optional(),
   /** Soma o modificador do atributo de conjuração ("plus your spellcasting ability modifier"). */
   addModifier: z.literal(true).optional(),
 });
@@ -124,8 +124,8 @@ export const SpellDamagePartSchema = z.strictObject({
 
 /** Quantidade de cura: dados no círculo da magia, acréscimo por círculo acima e o modificador de conjuração. */
 export const SpellAmountSchema = z.strictObject({
-  dice: DiceSchema,
-  perSlot: DiceSchema.optional(),
+  dice: EffectDiceSchema,
+  perSlot: EffectDiceSchema.optional(),
   addModifier: z.literal(true).optional(),
 });
 

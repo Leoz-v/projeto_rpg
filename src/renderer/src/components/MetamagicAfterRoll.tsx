@@ -72,7 +72,7 @@ type CastEntry = Extract<ChatEntry, { kind: 'spell_cast' }>;
 type DamageEntry = Extract<ChatEntry, { kind: 'attack_roll' | 'save_roll' | 'spell_damage' }>;
 
 /** Os grupos de dano de cada rolagem da entrada (um projétil por resultado no dano direto). */
-function damageRolls(entry: DamageEntry): { label?: string; groups: { dice: string; type: DamageType; rolls: { sides: number; value: number }[] }[] }[] {
+function damageRolls(entry: DamageEntry): { label?: string; groups: { dice: string; type: DamageType; rolls: Extract<ChatEntry, { kind: 'spell_damage' }>['results'][number]['groups'][number]['rolls'] }[] }[] {
   if (entry.kind === 'spell_damage') return entry.results.map((r) => ({ label: r.targetName, groups: r.groups }));
   return entry.damage ? [{ groups: entry.damage.groups }] : [];
 }
@@ -82,7 +82,12 @@ const pickKey = (p: Pick): string => `${p.result}:${p.group}:${p.die}`;
 
 /** Os dados abaixo da média, os menores primeiro, até o limite: a escolha que a janela já traz marcada. */
 function lowestBelowAverage(rolls: ReturnType<typeof damageRolls>, limit: number): Pick[] {
-  const all = rolls.flatMap((r, result) => r.groups.flatMap((g, group) => g.rolls.map((d, die) => ({ result, group, die, value: d.value, below: d.value < (d.sides + 1) / 2 }))));
+  const all = rolls.flatMap((r, result) => r.groups.flatMap((g, group) => g.rolls.map((d, die) => {
+    const value = d.custom?.effectiveScore ?? d.custom?.score ?? d.value;
+    const faces = d.custom?.values;
+    const average = faces?.length ? faces.reduce((sum, face) => sum + face, 0) / faces.length : (d.sides + 1) / 2;
+    return { result, group, die, value, below: !d.fixed && value < average };
+  })));
   return all
     .filter((d) => d.below)
     .sort((a, b) => a.value - b.value)
@@ -127,12 +132,13 @@ function EmpoweredPicker({ entry, caster, option, onClose }: { entry: DamageEntr
                   type="button"
                   className={`die die-pick${on ? ' picked' : ''}`}
                   aria-pressed={on}
-                  title={`d${d.sides} de ${DAMAGE_LABEL[g.type].toLowerCase()}`}
+                  disabled={d.fixed}
+                  title={`d${d.custom?.denomination ?? d.sides} de ${DAMAGE_LABEL[g.type].toLowerCase()}`}
                   onClick={() => {
                     toggle(p);
                   }}
                 >
-                  {d.value}
+                  {d.custom?.effectiveScore ?? d.custom?.score ?? d.value}
                 </button>
               );
             }),
@@ -225,7 +231,7 @@ export function MetamagicRollBody({ entry, header }: { entry: Extract<ChatEntry,
       <p className="roll-result">
         {entry.rerolled.map((d, i) => (
           <span key={i} className="die" title={`d${d.sides}: era ${d.before}`}>
-            {d.before}→{d.after}
+            {d.beforeScore ?? d.before}→{d.custom?.score ?? d.after}
           </span>
         ))}
       </p>

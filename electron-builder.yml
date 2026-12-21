@@ -10,6 +10,14 @@ files:
 extraResources:
   - from: resources/3d-assets
     to: 3d-assets
+  - from: node_modules/cannon-es
+    to: licenses/cannon-es
+    filter:
+      - LICENSE
+  - from: node_modules/three
+    to: licenses/three
+    filter:
+      - LICENSE
   - from: src/renderer/src/tidy
     to: licenses/tidy5e-sheet
     filter:

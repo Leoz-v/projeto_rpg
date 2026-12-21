@@ -3,10 +3,11 @@ import { inventoryEntryProblems, loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { itemDrafts, DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { itemDrafts, ChatEntrySchema, DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
 import { HostSession, type IntentOutcome } from './executor';
+import { redactEntry } from './visibility';
 
 /**
  * Invocar criaturas (nota 0119): o Find Familiar e o Animate Dead do mago de
@@ -143,8 +144,22 @@ describe('HostSession: items that summon (note 0119)', () => {
     const bag = t.give('bag_of_tricks', 'gray');
     t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.token('Goblin')?.id ?? '', t.token('Elara')?.id ?? ''] } });
     expect(reason(t.place({ characterId: t.id, instanceId: bag }, [{ monsterId: 'panther', at: cell(7, 5) }]))).toBe('Bag of Tricks (Gray) sorteia a criatura');
-    t.queue.push(5);
-    expect(applied(t.place({ characterId: t.id, instanceId: bag }, [{ at: cell(7, 5) }]))).toBe(true);
+    t.queue.push(5, 8);
+    const placement = t.place({ characterId: t.id, instanceId: bag }, [{ at: cell(7, 5) }]);
+    expect(applied(placement)).toBe(true);
+    expect(t.queue).toEqual([8]);
+    t.queue.length = 0;
+    const draw = { sourceTokenId: t.token('Elara')?.id, die: { sides: 8, value: 5 } };
+    const summoned = t.last('summoned');
+    expect(summoned?.randomDraw).toEqual(draw);
+    if (!summoned) throw new Error('Registro de invocação ausente');
+    const withoutCreature = redactEntry(summoned, { playerId: BIA.playerId, role: 'player' }, t.session.state.tokens, id => id === draw.sourceTokenId);
+    expect(withoutCreature).not.toHaveProperty('randomDraw');
+    if (!placement.change) throw new Error('Invocação sem alteração');
+    const projected = t.session.patchFor(placement.change, BIA.playerId).ops
+      .flatMap(op => op.op === 'add' && op.path.startsWith('/chat/') ? [ChatEntrySchema.parse(op.value)] : [])
+      .find(row => row.id === summoned.id);
+    expect(projected?.kind === 'summoned' && projected.randomDraw).toEqual(draw);
     expect(t.token('Panther')).toMatchObject({ monsterId: 'panther', summon: { source: 'Bag of Tricks (Gray)', vanish: true } });
     expect(t.last('summoned')?.notes).toContain('Sorteio (d8): Panther');
     const order = t.session.state.combat?.combatants.map((c) => t.session.state.tokens[c.tokenId]?.name);
@@ -159,11 +174,37 @@ describe('HostSession: items that summon (note 0119)', () => {
     expect(t.valid()).toBe(true);
   });
 
+  it('keeps the draw out of player updates and history when the summoner was hidden', () => {
+    const t = table();
+    const bag = t.give('bag_of_tricks', 'gray');
+    const tokenId = t.token('Elara')?.id ?? '';
+    const visibility = (hidden: boolean) => t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId, hidden } });
+    expect(applied(visibility(true))).toBe(true);
+    t.queue.push(5);
+    const placement = t.place({ characterId: t.id, instanceId: bag }, [{ at: cell(7, 5) }], GM.playerId);
+    if (!placement.change) throw new Error('Invocação sem alteração');
+    const entry = t.last('summoned');
+    expect(entry?.randomDraw).toEqual({ sourceTokenId: tokenId, die: { sides: 8, value: 5 }, gmOnly: true });
+    const patch = t.session.patchFor(placement.change, BIA.playerId);
+    const projected = patch.ops.flatMap(op => op.op === 'add' && op.path.startsWith('/chat/') ? [ChatEntrySchema.parse(op.value)] : [])
+      .find(row => row.id === entry?.id);
+    expect(projected?.kind).toBe('summoned');
+    expect(projected).not.toHaveProperty('randomDraw');
+    expect(applied(visibility(false))).toBe(true);
+    for (const chat of [t.session.snapshotFor(BIA.playerId).state.chat, t.session.chatHistory(BIA.playerId, t.session.state.chat.length, 25).entries]) {
+      const shown = chat.find(row => row.id === entry?.id);
+      expect(shown?.kind).toBe('summoned');
+      expect(shown?.kind === 'summoned' && shown.notes).toContain('Sorteio (d8): Panther');
+      expect(shown).not.toHaveProperty('randomDraw');
+    }
+  });
+
   it('Elemental Gem: breaks on use; the Golden Lions come in pairs', () => {
     const t = table();
     const gem = t.give('elemental_gem', 'red_corundum');
     expect(applied(t.place({ characterId: t.id, instanceId: gem }, [{ monsterId: 'fire_elemental', at: cell(6, 5) }]))).toBe(true);
     expect(t.character().inventory.items.some((e) => e.instanceId === gem)).toBe(false);
+    expect(t.last('summoned')).not.toHaveProperty('randomDraw');
     const lions = t.give('figurine_of_wondrous_power', 'golden_lions');
     expect(applied(t.place({ characterId: t.id, instanceId: lions }, [{ monsterId: 'lion', at: cell(12, 5) }, { monsterId: 'lion', at: cell(5, 12) }]))).toBe(true);
     expect(t.summoned().map((s) => s.name).sort()).toEqual(['Fire Elemental', 'Lion 1', 'Lion 2']);

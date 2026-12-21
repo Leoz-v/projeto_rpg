@@ -1,3 +1,4 @@
+import { modifierDiceFields, recordedSheetDiceTerms, type ModifierDice } from './d20-playback';
 import { applyHitPointChange, clampHitPoints, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
 import { type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
@@ -80,7 +81,7 @@ export function rollDeathSave(ctx: SessionContext, playerId: string, state: Sess
     ...(roll.disadvantage.length > 0 ? [`Desvantagem: ${roll.disadvantage.join(', ')}`] : []),
     ...d20StepNotes(result.steps),
   ];
-  const rolled: DeathRoll = { mode: roll.input.mode, dice: result.dice, natural: result.natural, modifier: roll.input.modifier, total: result.total, natural1: result.fumble, natural20: result.critical };
+  const rolled: DeathRoll = { mode: roll.input.mode, dice: result.dice, natural: result.natural, modifier: roll.input.modifier, total: result.total, natural1: result.fumble, natural20: result.critical, ...modifierDiceFields(result.steps), ...recordedSheetDiceTerms(result, roll.input.mode) };
   // A falha com algo à mão que mude o resultado espera o dono (nota 0080); o 1 natural, só um uso que muda o d20 (nota 0087).
   const { outcome } = resolveDeathSave(character.deathSaves, rolled);
   if ((outcome === 'failure' || outcome === 'two_failures') && canInspire(character, sheet, 'save', result, true)) {
@@ -90,7 +91,8 @@ export function rollDeathSave(ctx: SessionContext, playerId: string, state: Sess
         characterName: character.name,
         label: 'Salvaguarda contra a Morte',
         dc: DEATH_SAVE_DC,
-        roll: { mode: rolled.mode, dice: rolled.dice, natural: rolled.natural, modifier: rolled.modifier, total: rolled.total, notes: notes.slice(0, 50) },
+        roll: { mode: rolled.mode, dice: rolled.dice, natural: rolled.natural, modifier: rolled.modifier, total: rolled.total,
+          ...modifierDiceFields(result.steps), ...(rolled.diceTerms ? { diceTerms: rolled.diceTerms } : {}), notes: notes.slice(0, 50) },
         wait: { kind: 'death' },
       }),
     ];
@@ -107,6 +109,8 @@ export interface DeathRoll {
   total: number;
   natural1: boolean;
   natural20: boolean;
+  modifierDice?: ModifierDice;
+  diceTerms?: Extract<ChatEntry, { kind: 'death_save' }>['diceTerms'];
 }
 
 /** Aplica o resultado da Salvaguarda contra a Morte pelo motor e publica o `death_save`. */
@@ -115,8 +119,9 @@ export function applyDeathSave(ctx: SessionContext, playerId: string, character:
   const notes = [...rollNotes];
   let ops: PatchOp[];
   let deathSaves = resolved.state;
+  const base = ctx.entryBase(playerId);
   if (resolved.outcome === 'revived') {
-    const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: 1 }, false, false);
+    const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: 1 }, false, false, false, base.id);
     ops = healed.ops;
     deathSaves = healed.after.deathSaves;
     notes.push('20: recupera 1 PV');
@@ -129,11 +134,13 @@ export function applyDeathSave(ctx: SessionContext, playerId: string, character:
   return [
     ctx.appendChat({
       kind: 'death_save',
-      ...ctx.entryBase(playerId),
+      ...base,
       characterId: character.id,
       characterName: character.name,
       mode: rolled.mode,
       dice: rolled.dice,
+      ...(rolled.modifierDice ? { modifierDice: rolled.modifierDice } : {}),
+      ...(rolled.diceTerms ? { diceTerms: rolled.diceTerms } : {}),
       natural: rolled.natural,
       modifier: rolled.modifier,
       total: rolled.total,
@@ -145,8 +152,8 @@ export function applyDeathSave(ctx: SessionContext, playerId: string, character:
   ];
 }
 
-export function deathStateEntry(ctx: SessionContext, playerId: string, character: SessionCharacter, cause: Extract<ChatEntry, { kind: 'death_state' }>['cause'], deathSaves: DeathSaveState, notes: string[]): PatchOp {
-  return ctx.appendChat({ kind: 'death_state', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, cause, deathSaves, notes });
+export function deathStateEntry(ctx: SessionContext, playerId: string, character: SessionCharacter, cause: Extract<ChatEntry, { kind: 'death_state' }>['cause'], deathSaves: DeathSaveState, notes: string[], revealWith?: string): PatchOp {
+  return ctx.appendChat({ kind: 'death_state', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, cause, deathSaves, notes, ...(revealWith ? { revealWith } : {}) });
 }
 
 /**
@@ -167,6 +174,7 @@ export function changeCharacterHp(
   log = true,
   /** A cura do mestre pela tela passa por cima da maldição (o override manual). */
   gmHealing = false,
+  revealWith?: string,
 ): { ops: PatchOp[]; result: HitPointResult; after: SessionCharacter } {
   if (change.kind === 'healing' && character.deathSaves.dead) throw violation(`${character.name} está morto: o mestre o revive antes de curar`);
   const max = sheet.hpMax.total;
@@ -227,17 +235,18 @@ export function changeCharacterHp(
         target: { characterId: character.id },
         targetName: character.name,
         change: { kind: condition.kind, condition: 'unconscious' },
+        ...(revealWith ? { revealWith } : {}),
         notes: [condition.note],
       }),
     );
   }
   if (deathChanged) {
     ops.push({ op: 'replace', path: toPointer('characters', character.id, 'deathSaves'), value: deathSaves });
-    if (log && notes.length > 0) ops.push(deathStateEntry(ctx, playerId, character, change.kind === 'damage' ? 'damage' : 'healing', deathSaves, notes));
+    if (log && notes.length > 0) ops.push(deathStateEntry(ctx, playerId, character, change.kind === 'damage' ? 'damage' : 'healing', deathSaves, notes, revealWith));
   }
   // Concentração: Inconsciente ou morto encerra; senão, dano pede a salvaguarda de Constituição.
   let concentration = character.concentration;
-  const broken = concentrationBreaks(ctx, playerId, character, conditions, deathSaves);
+  const broken = concentrationBreaks(ctx, playerId, character, conditions, deathSaves, revealWith);
   if (broken.length > 0) {
     ops.push(...broken);
     concentration = null;
@@ -276,14 +285,17 @@ export function endConcentration(
   character: SessionCharacter,
   reason: Exclude<Extract<ChatEntry, { kind: 'concentration' }>['reason'], undefined>,
   notes: string[] = [],
+  revealWith?: string,
 ): PatchOp[] {
   if (!character.concentration) return [];
   const { spellId, name, castingId } = character.concentration;
+  const base = ctx.entryBase(playerId);
   return [
     { op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: null },
     ctx.appendChat({
       kind: 'concentration',
-      ...ctx.entryBase(playerId),
+      ...base,
+      ...(revealWith ? { revealWith } : {}),
       characterId: character.id,
       characterName: character.name,
       spellName: character.concentration.name,
@@ -292,17 +304,17 @@ export function endConcentration(
       notes,
     }),
     // As condições que a magia pôs caem junto (Hold Person, nota 0058).
-    ...liftSpellConditions(ctx, playerId, { characterId: character.id, spellId, ...(castingId !== undefined ? { castingId } : {}) }, name, character.conditions),
+    ...liftSpellConditions(ctx, playerId, { characterId: character.id, spellId, ...(castingId !== undefined ? { castingId } : {}) }, name, character.conditions, revealWith ? base.id : undefined),
   ];
 }
 
 /** A Concentração termina se o personagem morreu ou está Incapacitado (ou com o que o inclui). */
-export function concentrationBreaks(ctx: SessionContext, playerId: string, character: SessionCharacter, conditions: ConditionState, deathSaves: DeathSaveState): PatchOp[] {
+export function concentrationBreaks(ctx: SessionContext, playerId: string, character: SessionCharacter, conditions: ConditionState, deathSaves: DeathSaveState, revealWith?: string): PatchOp[] {
   if (!character.concentration) return [];
   // As condições novas (a mesma ação pode tê-las mudado) valem para o que cai junto com a magia.
   const current = { ...character, conditions };
-  if (deathSaves.dead) return endConcentration(ctx, playerId, current, 'dead');
-  if (effectiveConditions(conditions.active.map((c) => c.condition)).has('incapacitated')) return endConcentration(ctx, playerId, current, 'incapacitated');
+  if (deathSaves.dead) return endConcentration(ctx, playerId, current, 'dead', [], revealWith);
+  if (effectiveConditions(conditions.active.map((c) => c.condition)).has('incapacitated')) return endConcentration(ctx, playerId, current, 'incapacitated', [], revealWith);
   return [];
 }
 
@@ -336,6 +348,8 @@ export function concentrationSave(
       dc,
       mode: roll.input.mode,
       dice: result.dice,
+      ...modifierDiceFields(result.steps),
+      ...recordedSheetDiceTerms(result, roll.input.mode),
       natural: result.natural,
       modifier: roll.input.modifier,
       total: result.total,
@@ -360,6 +374,6 @@ export function concentrationSave(
     );
     return { ops, kept: true };
   }
-  ops.push(...endConcentration(ctx, playerId, character, 'failed_save'));
+  ops.push(...endConcentration(ctx, playerId, character, 'failed_save', [], base.id));
   return { ops, kept: false };
 }

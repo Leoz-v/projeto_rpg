@@ -3,7 +3,7 @@ export * from './types';
 export { pruneSelections, resolveBuild, type ResolvedBuild, type SourcedEffect } from './build';
 export { deriveSheet, evaluatePredicate, type PredicateContext, type RollContext, type SheetInput, TABLE_CONDITION_SOURCE, type TableConditions, UNARMED_INSTANCE_ID } from './sheet';
 export { applyDamage, damageNotes, type AppliedDamage, type DamageInstance, type DamageResult, type DamageStep } from './damage';
-export { type DiceRoll, MAX_RNG, type Rng, type RollDiceOptions, rollDice, seededRng } from './dice';
+export { type DiceRoll, type ScoredDie, InvalidCampaignDice, maximumDiceRng, MAX_RNG, type Rng, type RollDiceOptions, rollDice, seededRng } from './dice';
 export { type D20RollInput, type D20RollResult, type D20Step, rollD20 } from './d20';
 export { cellDistanceFeet, distanceFeet, FEET_PER_SQUARE, type Footprint, type GridCell, sizeAtMost, SPACE_FEET, spaceSquares } from './space';
 export { isConsumed, itemSaveApplies, itemSaveDc, itemUse, itemUseDamages, itemUseOptions, usedItemName } from './item-use';

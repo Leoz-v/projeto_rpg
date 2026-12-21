@@ -93,7 +93,10 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
     effect: {
       spellId, ability: previewCaster.ability, saveDc: previewCaster.saveDc, attackBonus: previewCaster.attack.total,
       parts: (() => {
-        const { parts } = applySpellBoosts(definition, resolveSpellParts(definition, { slotLevel: previewLevel, characterLevel: sheet.level, modifier: sheet.abilities[previewCaster.ability].modifier }), sheet.spellBoosts, { classIds: previewClassIds, slotLevel: typeof way.using === 'object' ? previewLevel : undefined });
+        const { parts } = applySpellBoosts(definition, resolveSpellParts(definition, { slotLevel: previewLevel, characterLevel: sheet.level, modifier: sheet.abilities[previewCaster.ability].modifier }), sheet.spellBoosts, {
+          classIds: previewClassIds, slotLevel: typeof way.using === 'object' ? previewLevel : undefined,
+          campaignDice: { customFaces: denomination => state?.customDiceTerms?.find(term => term.denomination === denomination)?.values ?? [] },
+        });
         return transmuting && transmuteTo !== '' ? transmuteParts(parts, transmuteTo) : parts;
       })(),
       ...(definition.area ? { area: definition.area } : {}),
@@ -816,12 +819,14 @@ export function SpellAppliedBody({ entry, header }: { entry: SpellAppliedEntry; 
         <p className="roll-result">
           {healing.full ? (
             <span className="hint">todos os PV</span>
+          ) : healing.rollUnused ? (
+            <span className="hint">A rolagem não foi usada</span>
           ) : (
             <>
               {healing.dice && <code>{healing.dice}</code>}
               {healing.rolls.map((r, i) => (
                 <span key={i} className="die">
-                  {r.value}
+                  {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
                 </span>
               ))}
               <span className="total">
@@ -857,7 +862,7 @@ export function SpellDamageBody({ entry, header, proposals }: { entry: SpellDama
                 <code>{g.dice}</code>
                 {g.rolls.map((roll, ri) => (
                   <span key={ri} className="die">
-                    {roll.value}
+                    {roll.custom?.effectiveScore ?? roll.custom?.score ?? roll.value}
                   </span>
                 ))}
                 <span className="hint">{DAMAGE_LABEL[g.type].toLowerCase()}</span>

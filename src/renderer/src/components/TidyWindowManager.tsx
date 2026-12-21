@@ -44,11 +44,12 @@ const DEFAULT_HEIGHT = 760;
 export function useTidyWindowManager() {
   const [windows, setWindows] = useState<ManagedWindow[]>([]);
   const nextZRef = useRef(70);
+  const reserveZIndex = useCallback(() => ++nextZRef.current, []);
 
   const openWindow = useCallback((spec: TidyWindowSpec) => {
+    const z = reserveZIndex();
     setWindows((prev) => {
       const existing = prev.find((w) => w.spec.id === spec.id);
-      const z = ++nextZRef.current;
       if (existing) {
         return prev.map((w) =>
           w.spec.id === spec.id ? { ...w, zIndex: z, minimized: false } : w,
@@ -72,18 +73,16 @@ export function useTidyWindowManager() {
         },
       ];
     });
-  }, []);
+  }, [reserveZIndex]);
 
   const closeWindow = useCallback((id: string) => {
     setWindows((prev) => prev.filter((w) => w.spec.id !== id));
   }, []);
 
   const focusWindow = useCallback((id: string) => {
-    setWindows((prev) => {
-      const z = ++nextZRef.current;
-      return prev.map((w) => (w.spec.id === id ? { ...w, zIndex: z } : w));
-    });
-  }, []);
+    const z = reserveZIndex();
+    setWindows((prev) => prev.map((w) => (w.spec.id === id ? { ...w, zIndex: z } : w)));
+  }, [reserveZIndex]);
 
   const moveWindow = useCallback((id: string, x: number, y: number) => {
     setWindows((prev) => prev.map((w) => (w.spec.id === id ? { ...w, x, y } : w)));
@@ -131,6 +130,7 @@ export function useTidyWindowManager() {
 
   return {
     windows,
+    reserveZIndex,
     openWindow,
     openFaction,
     openVehicle,
@@ -260,6 +260,9 @@ function FloatingFrame({
         boxShadow: isOver ? '0 0 0 3px #d5b76c, 0 18px 48px rgba(0, 0, 0, 0.72)' : '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
       }}
       onPointerDown={onFocus}
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onFocus();
+      }}
     >
       {/* Draggable Floating Window Chrome */}
       <div

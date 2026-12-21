@@ -7,6 +7,7 @@ import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.j
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
+import { redactEntry } from './visibility';
 
 /**
  * Cura e restauração (nota 0140): a Ana controla a clériga (Lesser
@@ -35,7 +36,7 @@ const healer: Creature = {
   name: 'Curandeiro',
   actions: priest.actions.map((a) =>
     a.kind === 'spellcasting'
-      ? { ...a, spells: [...a.spells, ...['mass_heal', 'vampiric_touch', 'heroes_feast', 'greater_restoration', 'beacon_of_hope', 'remove_curse'].map((spellId) => ({ spellId, uses: 'at_will' as const }))] }
+      ? { ...a, spells: [...a.spells, ...['mass_heal', 'mass_healing_word', 'vampiric_touch', 'heroes_feast', 'greater_restoration', 'beacon_of_hope', 'remove_curse'].map((spellId) => ({ spellId, uses: 'at_will' as const }))] }
       : a,
   ),
 };
@@ -147,6 +148,31 @@ describe('HostSession: healing (note 0140)', () => {
     // Disciple of Life: +2 + o círculo (3), já na expressão da cura.
     expect(t.hp(t.wizardId)).toBe(Math.min(t.max(t.wizardId), before + 16 + wis + 3));
     expect(t.last('spell_applied')?.results[0]?.notes).toContain('Cura máxima');
+    expect(t.last('spell_applied')?.healing).toMatchObject({ rollUnused: true, rolls: [{ sides: 8, value: 1 }, { sides: 8, value: 1 }] });
+    expect(t.last('spell_applied')?.healing?.diceTerms).toBeUndefined();
+    expect(t.valid()).toBe(true);
+  });
+
+  it('keeps one shared healing roll when only one target has guaranteed maximum healing', () => {
+    const t = table();
+    expect(applied(t.heal('beacon_of_hope'))).toBe(true);
+    t.damage(t.wizardId, 30);
+    t.damage(t.clericId, 25);
+    const before = { wizard: t.hp(t.wizardId), cleric: t.hp(t.clericId) };
+    expect(applied(t.heal('mass_healing_word', {}, [t.token('Elara'), t.token('Clara')]))).toBe(true);
+    const result = t.last('spell_applied');
+    if (!result) throw new Error('cura ausente');
+    expect(result.healing).not.toHaveProperty('rollUnused');
+    expect(result.healing?.diceTerms).toMatchObject([{ sides: 4, count: 2, total: 2 }]);
+    const viewer = { role: 'player' as const, playerId: randomUUID() };
+    const hidden = { ...result, concealed: [{ tokenId: t.token('Clara'), name: 'Clara' }] };
+    expect(redactEntry(hidden, viewer, t.session.state.tokens, () => true)).not.toHaveProperty('healing.diceTerms');
+    expect(redactEntry(result, viewer, t.session.state.tokens, () => true)).toHaveProperty('healing.diceTerms', result.healing?.diceTerms);
+    expect(result.results[0]?.notes).toContain('Cura máxima');
+    expect(result.results[1]?.notes).not.toContain('Cura máxima');
+    expect(t.hp(t.clericId) - before.cleric).toBe(result.healing?.total);
+    expect(t.hp(t.wizardId) - before.wizard).toBeGreaterThan(t.hp(t.clericId) - before.cleric);
+    expect(t.valid()).toBe(true);
   });
 
   it("Heroes' Feast raises the HP maximum by a roll per target, with the same HP", () => {
@@ -156,7 +182,18 @@ describe('HostSession: healing (note 0140)', () => {
     expect(applied(t.heal('heroes_feast'))).toBe(true);
     expect(t.max(t.wizardId)).toBe(before.max + 7);
     expect(t.hp(t.wizardId)).toBe(before.hp + 7);
-    expect(t.last('spell_applied')?.results[0]?.notes).toContain('+7 PV máximos e PV (2d10)');
+    const logged = t.last('spell_applied');
+    expect(logged?.results[0]?.notes).toContain('+7 PV máximos e PV (2d10)');
+    expect(logged?.results[0]?.hpMaxRoll).toEqual({ rolls: [{ sides: 10, value: 3 }, { sides: 10, value: 4 }], total: 7 });
+    const mapId = t.session.state.activeMapId ?? '';
+    expect(applied(t.session.handle(GM.playerId, {
+      kind: 'fog.manual.paint', data: { mapId, mode: 'cover', cells: [{ x: 6, y: 5 }] },
+    }))).toBe(true);
+    const forAna = t.session.viewFor(ANA.playerId).chat.findLast(e => e.kind === 'spell_applied');
+    expect(forAna?.results[0]?.notes).toEqual(logged?.results[0]?.notes);
+    expect(forAna?.results[0]).not.toHaveProperty('hpMaxRoll');
+    expect(t.session.viewFor(BIA.playerId).chat.findLast(e => e.kind === 'spell_applied')?.results[0])
+      .toHaveProperty('hpMaxRoll');
   });
 
   it('Mass Heal divides up to 700 HP among the targets and ends Blinded, Deafened and Poisoned', () => {
@@ -186,6 +223,31 @@ describe('HostSession: healing (note 0140)', () => {
     expect(proposal).toBeDefined();
     t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: proposal?.id ?? '', amount: 9 } });
     expect(t.session.state.tokens[healerId]?.hp?.damage).toBe(16);
+    const attack = t.last('attack_roll');
+    const damage = t.last('damage_applied');
+    const healing = t.last('spell_applied');
+    if (!attack || !damage || !healing) throw new Error('Expected attack, damage and healing');
+    expect(damage).toMatchObject({ revealWith: attack.id });
+    expect(healing).toMatchObject({ revealWith: attack.id });
+    const viewer = { playerId: ANA.playerId, role: 'player' } as const;
+    const project = (entry: ChatEntry, source: ChatEntry | undefined) =>
+      redactEntry(entry, viewer, t.session.state.tokens, () => true, undefined, id => id === source?.id ? source : undefined);
+    for (const row of [damage, healing]) {
+      expect(project(row, attack)).toMatchObject({ revealWith: attack.id });
+      expect(project(row, undefined)).not.toHaveProperty('revealWith');
+      expect(project(row, { ...attack, visibility: 'gm' })).not.toHaveProperty('revealWith');
+      expect(project(row, { ...attack, concealed: [{ tokenId: attack.targetTokenId, name: attack.targetName }] })).not.toHaveProperty('revealWith');
+    }
+    expect(project(damage, attack)).not.toHaveProperty('damageSource');
+    const notice: Extract<ChatEntry, { kind: 'death_state' }> = { kind: 'death_state', id: randomUUID(), at: damage.at, authorId: damage.authorId,
+      characterId: t.wizardId, characterName: 'Elara', cause: 'damage', revealWith: damage.id,
+      deathSaves: { successes: 0, failures: 3, stable: false, dead: true }, notes: [],
+    };
+    const projectNotice = (source: typeof attack) => redactEntry(notice, viewer, t.session.state.tokens, () => true, undefined,
+      id => id === damage.id ? damage : id === source.id ? source : undefined);
+    expect(projectNotice(attack)).toMatchObject({ revealWith: damage.id });
+    expect(projectNotice({ ...attack, visibility: 'gm' })).not.toHaveProperty('revealWith');
+    expect(t.valid()).toBe(true);
     expect(t.last('spell_applied')).toMatchObject({ label: 'Vampiric Touch: metade do dano', results: [{ targetName: 'Curandeiro', notes: ['+4 PV'] }] });
   });
 });

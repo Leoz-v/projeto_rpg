@@ -15,7 +15,7 @@ import {
   type DamageType,
   damageNotes,
   effectiveConditions,
-  MAX_RNG,
+  maximumDiceRng,
   monsterSpells,
   OVERCHANNEL_COUNTER,
   overchannelBacklash,
@@ -36,7 +36,7 @@ import {
   transmuteParts,
 } from 'rules-engine';
 import { alreadyChanged, recheckAttack } from './roll-reactions';
-import { isReactionCastingTime, spellReactionProfile, type Ability, type Shape, type Spell, type Summon } from 'rules-engine/schemas';
+import { CampaignDiceFormulaSchema, isReactionCastingTime, spellReactionProfile, type Ability, type Shape, type Spell, type Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { concentrationMatchesCast, type Concentration, type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -52,8 +52,10 @@ import { changeSpellSlot } from './spell-slots';
 import { counterSave, counterTarget, requireNotCountered } from './counterspell';
 import { applyRevive } from './revival';
 import { applyCure } from './restoration';
+import { recordedDiceTerms, withRecordedDamageTerms } from './damage-playback';
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSpellDc } from './spell-defenses';
-import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, linkOrigin, retaliationNotes, withDamagePenalty } from './spell-modifiers';
+import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, linkOrigin, retaliationNotes, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
 import { requireCombatTargets } from './combat-targets';
@@ -116,6 +118,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   let ops: PatchOp[] = [];
   /** Círculo em que a magia foi conjurada (o do espaço; sem espaço, o da magia). */
   let castLevel = castable.level;
+  let slotRefundDie: CastEntry['slotRefundDie'];
   const { using } = data;
   if (using === 'ritual') {
     if (!castable.ritual || castable.level === 0) throw violation(`${spell.name} não é um ritual`);
@@ -141,6 +144,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     const refund = sheet.slotRefund;
     const refunded = refund !== undefined && slotLevel <= refund.maxSlotLevel ? ctx.deps.rng.roll(refund.die) : undefined;
     const kept = refunded === slotLevel;
+    if (refund && refunded !== undefined) slotRefundDie = { sides: refund.die, value: refunded };
     if (refund && refunded !== undefined) notes.push(`${refund.name}: d${refund.die} = ${refunded}${kept ? ', o espaço não é gasto' : ''}`);
     if (kept) ops = ops.filter((op) => op.path !== toPointer('characters', character.id, 'spellSlotsSpent'));
     if (pool) notes.push(`${label}: ${kept ? pool.available : pool.available - 1}/${pool.total}`);
@@ -167,8 +171,21 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   const boosted = applySpellBoosts(spell, resolveSpellParts(spell, { slotLevel: partsLevel, characterLevel: sheet.level, modifier: sheet.abilities[caster.ability].modifier }), sheet.spellBoosts, {
     classIds,
     slotLevel: typeof using === 'object' ? partsLevel : undefined,
+    campaignDice: ctx.deps.rng,
   });
   const parts = meta?.transmute !== undefined ? transmuteParts(boosted.parts, meta.transmute) : boosted.parts;
+  // Reject missing dice before committing a slot or use, even when the effect is applied later.
+  for (const part of parts) {
+    const formulas = part.kind === 'heal' ? [part.healing] : 'damage' in part && Array.isArray(part.damage) ? part.damage.map(group => group.dice) : [];
+    for (const formula of formulas) {
+      if (/d[abeg-z]/u.test(formula) && !CampaignDiceFormulaSchema.safeParse(formula).success) {
+        throw violation('A fórmula ampliada ultrapassou os limites dos dados de campanha.');
+      }
+      for (const [, denomination] of formula.matchAll(/\d+d([abeg-z])/gu)) {
+        if (denomination !== undefined) ctx.deps.rng.customFaces?.(denomination);
+      }
+    }
+  }
   notes.push(...boosted.notes.map((n) => n.slice(0, 200)));
 
   // Cada conjuração de Concentração substitui a anterior, mesmo para a mesma magia.
@@ -197,6 +214,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       notes: notes.slice(0, 50),
       ...(data.metamagic ? { metamagic: data.metamagic.options } : {}),
       ...(over ? { overchannel: over.field } : {}),
+      ...(slotRefundDie ? { slotRefundDie } : {}),
       // As criaturas que a magia cria, no círculo usado (nota 0119).
       ...(spell.summon ? { summon: castSummon(ctx, spell.summon, spell.id, { cast: castLevel, spell: spell.level }, { attackBonus: caster.attack.total, saveDc: caster.saveDc, abilityModifier: sheet.abilities[caster.ability].modifier }) } : {}),
       // A forma que a magia dá (nota 0121): o ND máximo pelo nível de quem conjura.
@@ -492,7 +510,7 @@ function castOverchannel(
       ops.push(proposalOp(proposalId, entryId, token, applied));
     }
   } else notes.push(`${overchannel.name}: sem token no mapa, o mestre aplica o dano`);
-  field.backlash = { dice, type, rolls: roll.rolls.map((r) => ({ sides: r.sides, value: r.value })), total: Math.max(0, roll.total), ...(proposalId !== undefined ? { proposalId } : {}) };
+  field.backlash = { dice, type, rolls: roll.rolls, total: Math.max(0, roll.total), ...recordedDiceTerms(roll.expression, roll.rolls), ...(proposalId !== undefined ? { proposalId } : {}) };
   return { ops, notes, field };
 }
 
@@ -531,6 +549,12 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
   );
 }
 
+interface NpcItemSpellSource {
+  itemName: string;
+  notes: string[];
+  chargeRoll?: CastEntry['itemChargeRoll'];
+}
+
 /** Uma magia do monstro no chat, com a Concentração dela. */
 function monsterCast(
   ctx: SessionContext,
@@ -538,7 +562,7 @@ function monsterCast(
   token: Token,
   cast: { known: ReturnType<typeof monsterSpells>[number]; spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>; cr: number },
   order: string | undefined,
-  source?: { itemName: string; notes: string[] },
+  source?: NpcItemSpellSource,
 ): PatchOp[] {
   const { known, spell } = cast;
   const current = ctx.token(token.id);
@@ -557,6 +581,7 @@ function monsterCast(
       spellName: spell.name.slice(0, 100),
       level: spell.level,
       using: source ? { item: source.itemName } : 'free',
+      ...(source?.chargeRoll ? { itemChargeRoll: source.chargeRoll } : {}),
       castingTime: spell.castingTime.slice(0, 100),
       range: spell.range.slice(0, 100),
       duration: spell.duration.slice(0, 100),
@@ -589,7 +614,7 @@ function monsterCast(
 }
 
 /** Usa o mesmo registro e resolução de partes do monstro, sem gastar usos do bloco. */
-export function castNpcItemSpell(ctx: SessionContext, playerId: string, token: Token, cast: Parameters<typeof monsterCast>[3], source: { itemName: string; notes: string[] }, costs: PatchOp[]): PatchOp[] {
+export function castNpcItemSpell(ctx: SessionContext, playerId: string, token: Token, cast: Parameters<typeof monsterCast>[3], source: NpcItemSpellSource, costs: PatchOp[]): PatchOp[] {
   return ctx.inSequence([...costs, ...sanctuaryBroken(ctx, playerId, token)], [() => monsterCast(ctx, playerId, token, cast, undefined, source)]);
 }
 
@@ -802,7 +827,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
   // Overchannel (nota 0110): o dano da magia no máximo, no turno em que foi conjurada.
   const over = overchannelNow(ctx, entry);
-  const damageRng = over.max ? MAX_RNG : ctx.deps.rng;
+  const damageRng = over.max ? maximumDiceRng(ctx.deps.rng) : ctx.deps.rng;
 
   if (part.kind === 'save') {
     let conditions = part.onFailConditions;
@@ -979,8 +1004,8 @@ function spellFailure(ctx: SessionContext, playerId: string, failure: SpellFailu
       const token = ctx.current.tokens[target.id];
       if (!token) return [];
       const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
-      if (character) return endConcentration(ctx, playerId, character, 'failed_save');
-      return token.concentration ? endTokenConcentration(ctx, playerId, token, 'failed_save') : [];
+      if (character) return endConcentration(ctx, playerId, character, 'failed_save', [], fromSave);
+      return token.concentration ? endTokenConcentration(ctx, playerId, token, 'failed_save', undefined, fromSave) : [];
     }),
   );
 }
@@ -1040,7 +1065,7 @@ function spellFailureEffects(
   for (const target of failed) {
     const timing = conditionTiming(ctx, part.conditionsEnd, user.link, target);
     // Sleep (nota 0145): as condições acabam se o alvo sofrer dano.
-    const done = imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave, origin, ...(repeat?.stage?.endsOnDamage ? { endsOnDamage: { entryId: fromSave } } : {}) }, label);
+    const done = imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave, origin, revealWith: fromSave, ...(repeat?.stage?.endsOnDamage ? { endsOnDamage: { entryId: fromSave } } : {}) }, label);
     ops.push(...done.ops);
     if (done.warded.length > 0) results.push({ targetTokenId: target.id, targetName: target.name, notes: done.warded });
   }
@@ -1121,7 +1146,7 @@ function spellAttack(
   playerId: string,
   shared: SpellAttackShared,
   target: Token,
-  options: { first: boolean; spent: Set<string>; reroll?: { of: AttackEntry; notes: string[] }; unaffected?: string[]; notes?: string[] },
+  options: { first: boolean; spent: Set<string>; reroll?: { of: AttackEntry; notes: string[] }; unaffected?: string[]; notes?: string[]; reflectionDie?: AttackEntry['reflectionDie'] },
 ): { entry: PatchOp; proposals: PatchOp[]; imposed: PatchOp[] } {
   const { user, effect, part, label, spellOf, damage, declared, ledger } = shared;
   const { reroll } = options;
@@ -1140,7 +1165,7 @@ function spellAttack(
   // Seeking: só o d20 muda; o resto do total (o modificador, os dados do Bless) fica.
   const again = reroll ? rollD20({ mode: reroll.of.mode, modifier: reroll.of.total - reroll.of.natural }, ctx.deps.rng) : undefined;
   // Ray of Enfeeblement (nota 0142): −1d8 no dano de quem conjura sob ele.
-  const penaltyNotes: string[] = [];
+  const penaltyLog = createDamagePenaltyLog();
   let result = resolveAttack(
     {
       d20: d20.input,
@@ -1153,7 +1178,7 @@ function spellAttack(
           // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.
           return { groups: hit && 'characterId' in user.link ? [...groups, ...natural20Groups(ctx, user.link.characterId, natural, groups)] : groups, bonus: 0 };
         },
-        penaltyNotes,
+        penaltyLog,
       ),
       defenses: defender.defenses,
       autoCritical: around.autoCritical.length > 0,
@@ -1169,19 +1194,20 @@ function spellAttack(
   const mirror = result.hit ? mirrorImage(ctx, playerId, attackerToken, target) : undefined;
   if (mirror?.diverted) result = { roll: result.roll, hit: false, critical: false };
   // No acerto, as condições entram direto (nota 0058).
+  const entryId = ctx.deps.newId();
   let conditionNotes: string[] = [];
   const imposed: PatchOp[] = [];
   if (result.hit && part.onHitConditions.length > 0) {
-    const done = imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, { ...shared.timing, origin: linkOrigin(ctx, user.link) }, label);
+    const done = imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, { ...shared.timing, origin: linkOrigin(ctx, user.link), revealWith: entryId }, label);
     imposed.push(...done.ops);
     conditionNotes = done.notes.map((n) => `No acerto: ${n}`);
   }
-  const entryId = ctx.deps.newId();
   const proposals: PatchOp[] = [];
   let damageField: AttackEntry['damage'];
   if (result.damage && result.damage.groups.length > 0) {
     const proposalId = ctx.deps.newId();
-    damageField = { groups: result.damage.groups, bonus: result.damage.bonus, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
+    damageField = { groups: result.damage.groups.map(withRecordedDamageTerms), bonus: result.damage.bonus, total: result.damage.applied.total,
+      defenses: damageNotes(result.damage.applied), proposalId, ...(penaltyLog.rolls.length ? { penaltyRolls: penaltyLog.rolls } : {}) };
     proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
   }
   // O dano em quem acerta o monstro corpo a corpo (Corrosive Form; nota 0094).
@@ -1204,6 +1230,8 @@ function spellAttack(
     visibility: 'public',
     mode: d20.input.mode,
     dice: result.roll.dice,
+    ...recordedSheetDiceTerms(result.roll, d20.input.mode),
+    ...modifierDiceFields(result.roll.steps),
     natural: result.roll.natural,
     modifier: d20.input.modifier,
     total: result.roll.total,
@@ -1220,11 +1248,13 @@ function spellAttack(
       ...around.miss.map((m) => `Erra sozinho: ${m}`),
       ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []),
       ...(mirror?.notes ?? []),
-      ...(result.damage ? penaltyNotes : []),
+      ...(result.damage ? penaltyLog.notes : []),
       ...conditionNotes,
     ].slice(0, 50),
     reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders, ...retaliationReminders].slice(0, 50),
     hit: result.hit,
+    ...(mirror?.dice ? { mirrorDice: mirror.dice } : {}),
+    ...(options.reflectionDie ? { reflectionDie: options.reflectionDie } : {}),
     ...(damageField ? { damage: damageField } : {}),
     spellOf,
     ...(reroll ? { rerollOf: reroll.of.id } : {}),
@@ -1244,7 +1274,10 @@ function spellAttacks(ctx: SessionContext, playerId: string, options: Omit<Spell
   for (const [index, target] of targets.entries()) {
     // Reflective Carapace (nota 0138): sem efeito no alvo; no 6, o ataque vai contra quem conjurou.
     const reflected = reflect(target);
-    const done = spellAttack(ctx, playerId, shared, target, { first: index === 0, spent, ...(reflected ? { unaffected: [reflected.note] } : {}) });
+    const done = spellAttack(ctx, playerId, shared, target, {
+      first: index === 0, spent,
+      ...(reflected ? { unaffected: [reflected.note], reflectionDie: reflected.die } : {}),
+    });
     ops.push(done.entry);
     proposals.push(...done.proposals);
     imposed.push(...done.imposed);
@@ -1294,7 +1327,7 @@ export function seekSpellAttack(ctx: SessionContext, playerId: string, role: Rol
     declared: {},
     timing: part.onHitConditions.length > 0 ? conditionTiming(ctx, part.conditionsEnd, user.link) : {},
     ledger: new ConditionLedger(ctx),
-    damageRng: over.max ? MAX_RNG : ctx.deps.rng,
+    damageRng: over.max ? maximumDiceRng(ctx.deps.rng) : ctx.deps.rng,
     notes: over.note !== undefined ? [over.note] : [],
   };
   const done = spellAttack(ctx, playerId, shared, target, { first: first?.id === of.id, spent: new Set(), reroll: { of, notes } });
@@ -1348,10 +1381,11 @@ function directDamage(
   const results = targets.flatMap((target, index) => {
     // Reflective Carapace (nota 0138): o projétil não afeta o alvo; no 6, vai em quem conjurou.
     const reflected = reflect(target);
-    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, options.damageRng);
+    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, options.damageRng).map(withRecordedDamageTerms);
     if (!reflected) return [hit(target, groups, [])];
-    const missed = { targetTokenId: target.id, targetName: target.name, groups, total: 0, defenses: [reflected.note] };
     const caster = reflected.back ? options.user.tokenOn(target.mapId) : undefined;
+    const missed = { targetTokenId: target.id, targetName: target.name, groups, total: 0, defenses: [reflected.note],
+      ...(reflected.die ? { reflectionDie: reflected.die } : {}), ...(caster ? { duplicateDamage: true as const } : {}) };
     return caster ? [missed, hit(caster, groups, [`Refletido por ${target.name}`.slice(0, 200)])] : [missed];
   });
   return [ctx.appendChat({ kind: 'spell_damage', ...base, spellOf, casterName: user.name, label, visibility: 'public', results }), ...proposals];
@@ -1362,7 +1396,7 @@ function directDamage(
  * dado rolado uma vez por uso (os raios e os projéteis no mesmo alvo dividem
  * a rolagem). `back`: no `reflectOn`, a magia vai para quem conjurou.
  */
-function reflections(ctx: SessionContext, spellId: string, attackRange: 'melee' | 'ranged' | undefined): (target: Token) => { note: string; back: boolean } | undefined {
+function reflections(ctx: SessionContext, spellId: string, attackRange: 'melee' | 'ranged' | undefined): (target: Token) => { note: string; back: boolean; die?: AttackEntry['reflectionDie'] } | undefined {
   const rolled = new Map<string, { note: string; back: boolean } | undefined>();
   return (target) => {
     if (rolled.has(target.id)) return rolled.get(target.id);
@@ -1373,6 +1407,7 @@ function reflections(ctx: SessionContext, spellId: string, attackRange: 'melee' 
         ? { back: spellReflected(reflection, roll), note: `${reflection.name}: d${reflection.die} = ${roll}, ${spellReflected(reflection, roll) ? 'a magia volta para quem conjurou' : 'sem efeito'}`.slice(0, 200) }
         : undefined;
     rolled.set(target.id, result);
-    return result;
+    // O resultado é compartilhado pelos projéteis, mas só o primeiro registra o dado.
+    return result && reflection && roll !== undefined ? { ...result, die: { sides: reflection.die, value: roll } } : result;
   };
 }

@@ -19,7 +19,7 @@ function gp(cp: number): string {
   return `${Number.isInteger(value) ? value.toLocaleString('pt-BR') : value.toFixed(2).replace('.', ',')} PO`;
 }
 
-function entry(ctx: SessionContext, playerId: string, character: SessionCharacter, itemName: string, event: Entry['event'], notes: readonly string[], progress?: Entry['progress']): PatchOp {
+function entry(ctx: SessionContext, playerId: string, character: SessionCharacter, itemName: string, event: Entry['event'], notes: readonly string[], progress?: Entry['progress'], materialsRoll?: Entry['materialsRoll']): PatchOp {
   return ctx.appendChat({
     kind: 'crafting',
     ...ctx.entryBase(playerId),
@@ -28,6 +28,7 @@ function entry(ctx: SessionContext, playerId: string, character: SessionCharacte
     itemName: itemName.slice(0, 200),
     event,
     ...(progress ? { progress } : {}),
+    ...(materialsRoll !== undefined ? { materialsRoll } : {}),
     notes: notes.slice(0, 50).map((n) => n.slice(0, 200)),
   });
 }
@@ -74,12 +75,14 @@ export function startCrafting(ctx: SessionContext, playerId: string, role: Role,
     baseCp = 0;
   }
   // Os materiais do item mágico: 75% na cidade, 25% nos outros povoados (o mestre pode liberar).
+  let materialsRoll: Entry['materialsRoll'];
   if (plan.kind === 'magic' && !data.override) {
     if (!data.place) throw violation('Diga onde procurar os materiais: na cidade ou noutro povoado');
     const chance = MATERIALS_CHANCE[data.place];
     const roll = ctx.deps.rng.roll(100);
+    materialsRoll = roll;
     const note = `Materiais ${PLACE_NAME[data.place]}: d100 = ${roll} (até ${chance} acha)`;
-    if (roll > chance) return [entry(ctx, playerId, character, plan.name, 'unavailable', [note, 'Sem os materiais: espere pelo menos 7 dias antes de procurar de novo. Nada foi pago.'])];
+    if (roll > chance) return [entry(ctx, playerId, character, plan.name, 'unavailable', [note, 'Sem os materiais: espere pelo menos 7 dias antes de procurar de novo. Nada foi pago.'], undefined, roll)];
     notes.push(note);
   }
   const price = plan.costCp + baseCp;
@@ -112,7 +115,7 @@ export function startCrafting(ctx: SessionContext, playerId: string, role: Role,
     ...ops,
     { op: 'replace', path: toPointer('characters', character.id, 'inventory', 'currency'), value: purse },
     { op: 'add', path: toPointer('characters', character.id, 'crafting', '-'), value: project },
-    entry(ctx, playerId, character, plan.name, 'started', notes, { done: 0, total: plan.days }),
+    entry(ctx, playerId, character, plan.name, 'started', notes, { done: 0, total: plan.days }, materialsRoll),
   ];
 }
 

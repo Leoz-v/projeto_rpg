@@ -422,6 +422,190 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+
+  it('persists character and NPC dice finishes through incremental campaign saves', () => {
+    const s = state();
+    const path = join(tempDir(), 'actor-dice.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    const hero = s.characters[HERO], npc = s.tokens[TOKEN];
+    if (!hero || !npc) throw new Error('Expected a character and an NPC');
+    db.save(s);
+    db.save({ ...s,
+      characters: { ...s.characters, [HERO]: { ...hero, diceFinish: 'jade', diceStyles: { global: { texture: 'marble' } } } },
+      tokens: { ...s.tokens, [TOKEN]: { ...npc, diceFinish: 'ember', diceStyles: { d20: { diceColor: '#123456' } } } },
+    }, [
+      { op: 'add', path: toPointer('characters', HERO, 'diceFinish'), value: 'jade' },
+      { op: 'add', path: toPointer('tokens', TOKEN, 'diceFinish'), value: 'ember' },
+    ]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try {
+      const loaded = reopened.load();
+      expect(loaded.characters[HERO]?.diceFinish).toBe('jade');
+      expect(loaded.characters[HERO]?.diceStyles).toEqual({ global: { texture: 'marble' } });
+      expect(loaded.tokens[TOKEN]?.diceStyles).toEqual({ d20: { diceColor: '#123456' } });
+      expect(loaded.tokens[TOKEN]?.diceFinish).toBe('ember');
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('persists shared dice and restores moves through incremental campaign saves', () => {
+    const s = state();
+    const path = join(tempDir(), 'dice.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().sharedDice).toBeUndefined();
+    expect(db.load().sharedDiceAccess).toBeUndefined();
+    expect(db.load().sharedDiceDefaultFinish).toBeUndefined();
+    expect(db.load().sharedDiceDefaultEffect).toBeUndefined();
+    const die = { id: randomUUID(), ownerId: GM, sides: 6 as const, face: 4, revision: 2, position: { x: .8, y: .4 } };
+    const sharedDice = [die, { ...die, id: randomUUID(), sides: 100 as const, face: 100, finish: 'jade' as const, effect: 'max_confetti' as const }];
+    db.save({ ...s, sharedDice }, [{ op: 'add', path: '/sharedDice', value: sharedDice }]);
+    db.save({ ...s, sharedDice, sharedDiceAccess: 'gm', sharedDiceDefaultFinish: 'jade', sharedDiceDefaultEffect: 'max_confetti' }, [
+      { op: 'add', path: '/sharedDiceAccess', value: 'gm' },
+      { op: 'add', path: '/sharedDiceDefaultFinish', value: 'jade' },
+      { op: 'add', path: '/sharedDiceDefaultEffect', value: 'max_confetti' },
+    ]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try {
+      expect(reopened.load().sharedDice).toEqual(sharedDice);
+      expect(reopened.load().sharedDiceAccess).toBe('gm');
+      expect(reopened.load().sharedDiceDefaultFinish).toBe('jade');
+      expect(reopened.load().sharedDiceDefaultEffect).toBe('max_confetti');
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('round-trips a published player finish and clears it with an incremental save', () => {
+    const s = state();
+    const path = join(tempDir(), 'player-dice-finish.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    const player = s.players[GM];
+    if (!player) throw new Error('Mestre ausente');
+    const field = '/players/' + GM + '/sharedRollFinish';
+    db.save({ ...s, players: { ...s.players, [GM]: { ...player, sharedRollFinish: 'ivory' } } },
+      [{ op: 'add', path: field, value: 'ivory' }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try {
+      expect(reopened.load().players[GM]?.sharedRollFinish).toBe('ivory');
+      reopened.save(s, [{ op: 'remove', path: field }]);
+      expect(reopened.load().players[GM]?.sharedRollFinish).toBeUndefined();
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('persists campaign roll effects in an incremental save', () => {
+    const s = state();
+    const path = join(tempDir(), 'campaign-roll-effects.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().diceRollEffects).toBeUndefined();
+    const diceRollEffects = { attack: 'max_confetti', free: 'always_sparkles' } as const;
+    db.save({ ...s, diceRollEffects }, [{ op: 'add', path: '/diceRollEffects', value: diceRollEffects }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try { expect(reopened.load().diceRollEffects).toEqual(diceRollEffects); }
+    finally { reopened.close(); }
+  });
+
+  it('reopens published dice styles after an incremental save', () => {
+    const s = state();
+    const path = join(tempDir(), 'dice-role-styles.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().diceRoleStyles).toBeUndefined();
+    const diceRoleStyles = { free: { d6: { material: 'wood', outlineColor: '' } } } as const;
+    db.save({ ...s, diceRoleStyles }, [{ op: 'add', path: '/diceRoleStyles', value: diceRoleStyles }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try { expect(reopened.load().diceRoleStyles).toEqual(diceRoleStyles); }
+    finally { reopened.close(); }
+  });
+
+  it('persists an unfinished tray result for the Host to settle after restart', () => {
+    const s = state();
+    const path = join(tempDir(), 'pending-tray-rolls.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    const id = randomUUID();
+    const pendingTrayRolls = [{
+      id, authorId: ANA, formula: '1d6', slots: [{ sides: 6, thrown: false }], expiresAt: 60_000,
+      result: { id, authorId: ANA, at: 0, kind: 'roll' as const, formula: '1d6', visibility: 'public' as const, rolls: [{ sides: 6, value: 4 }], total: 4 },
+    }];
+    db.save({ ...s, pendingTrayRolls }, [{ op: 'add', path: '/pendingTrayRolls', value: pendingTrayRolls }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try { expect(reopened.load().pendingTrayRolls).toEqual(pendingTrayRolls); }
+    finally { reopened.close(); }
+  });
+
+  it('persists the interactive dice policy after an incremental save', () => {
+    const s = state();
+    const path = join(tempDir(), 'interactive-dice.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().interactiveDicePolicy).toBeUndefined();
+    db.save({ ...s, interactiveDicePolicy: 'opt_out' }, [{ op: 'add', path: '/interactiveDicePolicy', value: 'opt_out' }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try { expect(reopened.load().interactiveDicePolicy).toBe('opt_out'); }
+    finally { reopened.close(); }
+  });
+
+  it('reopens the shared dice design library after an incremental save', () => {
+    const s = state();
+    const path = join(tempDir(), 'world-dice-designs.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().worldDiceDesigns).toBeUndefined();
+    const worldDiceDesigns = [{ alias: 'sun', name: 'Sol', sides: 6 as const, style: { diceColor: '#aa4400' } }];
+    db.save({ ...s, worldDiceDesigns }, [{ op: 'add', path: '/worldDiceDesigns', value: worldDiceDesigns }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try { expect(reopened.load().worldDiceDesigns).toEqual(worldDiceDesigns); }
+    finally { reopened.close(); }
+  });
+
+  it('reopens the campaign palette after an incremental save', () => {
+    const s = state();
+    const path = join(tempDir(), 'dice-roll-colors.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().diceRollFinishes).toBeUndefined();
+    const diceRollFinishes = { attack: 'ember', save: 'jade' } as const;
+    db.save({ ...s, diceRollFinishes }, [{ op: 'add', path: '/diceRollFinishes', value: diceRollFinishes }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try {
+      expect(reopened.load().diceRollFinishes).toEqual(diceRollFinishes);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('reopens campaign dice definitions and preserves zero and repeated scores', () => {
+    const s = state();
+    const path = join(tempDir(), 'custom-dice.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    expect(db.load().customDiceTerms).toBeUndefined();
+    const customDiceTerms = [{ denomination: 'w', label: 'Runas', values: [0, -2, -2, 1] }];
+    db.save({ ...s, customDiceTerms }, [{ op: 'add', path: '/customDiceTerms', value: customDiceTerms }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    try {
+      expect(reopened.load().customDiceTerms).toEqual(customDiceTerms);
+    } finally {
+      reopened.close();
+    }
+  });
+
   it('writes one token row for a move and skips writes for session-only changes', () => {
     const file = join(tempDir(), 'campaign.db');
     const s = state();

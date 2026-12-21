@@ -93,7 +93,7 @@ export function drainOnDamage(ctx: SessionContext, playerId: string, sourceEntry
   if (amount <= 0) return [];
   const label = `${cast.spellName}: metade do dano`.slice(0, 100);
   const entry = (name: string, tokenId: string, notes: string[]): PatchOp =>
-    ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, casterName: cast.characterName, label, results: [{ targetTokenId: tokenId, targetName: name, notes }] });
+    ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, revealWith: source.id, casterName: cast.characterName, label, results: [{ targetTokenId: tokenId, targetName: name, notes }] });
   if (cast.characterId !== undefined) {
     const character = ctx.current.characters[cast.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;

@@ -3,7 +3,7 @@ import { loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import fighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
-import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -74,8 +74,60 @@ describe('HostSession: hazards (note 0132)', () => {
     const t = table();
     t.queue.push(6, 6, 20);
     t.hazard('falling', ['Herói'], { feet: 20, water: true });
-    expect(t.last('hazard_applied')?.results[0]?.total).toBe(6);
+    expect(t.last('hazard_applied')?.results[0]).toMatchObject({
+      total: 6, checkRoll: { dice: [20, 1] },
+      damageRoll: [{ type: 'bludgeoning', total: 12, rolls: [{ sides: 6, value: 6 }, { sides: 6, value: 6 }] }],
+    });
     expect(t.last('hazard_applied')?.notes.join(' ')).toContain('metade do dano');
+  });
+
+  it('keeps new faces off the wire for manually concealed targets in snapshots and patches', () => {
+    const t = table();
+    const goblin = t.token('Goblin');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: goblin, hidden: true } }))).toBe(true);
+    const before = t.session.viewFor(ANA.playerId);
+    t.queue.push(2, 5);
+    const { change } = t.hazard('falling', ['Herói', 'Goblin'], { feet: 10 });
+    if (!change) throw new Error('Expected hazard change');
+    expect(t.last('hazard_applied')?.results.map(result => result.damageRoll?.[0]?.rolls[0]?.value)).toEqual([2, 5]);
+    const patchView = applyPatch(before, t.session.patchFor(change, ANA.playerId).ops);
+    for (const view of [t.session.viewFor(ANA.playerId), patchView]) {
+      const entry = view.chat.findLast(entry => entry.kind === 'hazard_applied');
+      expect(entry?.results).toHaveLength(1);
+      expect(entry?.results[0]).toMatchObject({
+        targetTokenId: t.token('Herói'), damageRoll: [{ rolls: [{ sides: 6, value: 2 }] }],
+      });
+    }
+  });
+
+  it('keeps faces out of live and snapshot views for targets covered by fog', () => {
+    const t = table();
+    const goblin = t.token('Goblin');
+    const mapId = t.session.state.tokens[goblin]?.mapId;
+    if (!mapId) throw new Error('Missing goblin map');
+    expect(applied(t.session.handle(GM.playerId, {
+      kind: 'fog.manual.paint', data: { mapId, mode: 'cover', cells: [{ x: 1, y: 0 }] },
+    }))).toBe(true);
+    const before = t.session.viewFor(ANA.playerId);
+    expect(before.tokens[goblin]).toBeUndefined();
+    t.queue.push(5);
+    const { change } = t.hazard('falling', ['Goblin'], { feet: 10 });
+    if (!change) throw new Error('Expected hazard change');
+    expect(t.last('hazard_applied')?.results[0]?.damageRoll?.[0]?.rolls[0]?.value).toBe(5);
+    const patch = t.session.patchFor(change, ANA.playerId);
+    for (const view of [applyPatch(before, patch.ops), t.session.viewFor(ANA.playerId)]) {
+      const entry = view.chat.findLast(entry => entry.kind === 'hazard_applied');
+      expect(entry?.results[0]?.damageRoll).toBeUndefined();
+    }
+  });
+
+  it('records the actual thin-ice dice separately from the weight multiplier', () => {
+    const t = table();
+    t.queue.push(3, 6, 8);
+    expect(applied(t.hazard('thin_ice', []))).toBe(true);
+    expect(t.session.viewFor(ANA.playerId).chat.findLast(entry => entry.kind === 'hazard_applied')?.setupRoll).toEqual({
+      total: 170, rolls: [{ sides: 10, value: 3 }, { sides: 10, value: 6 }, { sides: 10, value: 8 }],
+    });
   });
 
   it('extreme cold: a failed save gives Exhaustion; resisting cold passes on its own', () => {
@@ -135,7 +187,7 @@ describe('HostSession: hazards (note 0132)', () => {
     expect(t.character().conditions.ongoing).toEqual(['burning']);
     t.queue.push(3, 3, 3, 3);
     t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.token('Herói')] } });
-    expect(t.last('hazard_applied')).toMatchObject({ hazardName: 'Burning', results: [{ targetName: 'Herói', total: 3 }] });
+    expect(t.last('hazard_applied')).toMatchObject({ hazardName: 'Burning', results: [{ targetName: 'Herói', total: 3, damageRoll: [{ type: 'fire', rolls: [{ sides: 4, value: 3 }] }] }] });
     expect(Object.values(t.session.state.proposals)).toHaveLength(1);
     expect(applied(t.end('burning', { roll: true }))).toBe(true);
     expect(t.character().conditions.ongoing).toBeUndefined();

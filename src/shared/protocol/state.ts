@@ -1,5 +1,7 @@
-import { teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
+import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
+import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
@@ -59,6 +61,7 @@ export const PlayerSchema = z.strictObject({
   displayName: NameSchema,
   role: RoleSchema,
   connected: z.boolean(),
+  sharedRollFinish: SharedDieFinishSchema.optional(),
 });
 export type Player = z.infer<typeof PlayerSchema>;
 
@@ -73,13 +76,52 @@ const entryBase = {
 /** Textos curtos do log de uma rolagem (rótulos da conta, fontes, notas). */
 const LogText = z.string().min(1).max(200);
 const LogList = z.array(LogText).max(50);
-const DieSchema = z.strictObject({ sides: z.int().positive(), value: z.int().positive(), rolled: z.int().positive().optional() });
+const RecordedDiceTermSchema = z.strictObject({
+  sides: z.int().min(2).max(100),
+  count: z.int().min(1).max(200),
+  total: z.int(),
+  sign: z.union([z.literal(1), z.literal(-1)]).optional(),
+  keep: z.enum(['kh1', 'kl1']).optional(),
+  results: z.array(z.strictObject({
+    face: z.int().min(1).max(100),
+    status: z.enum(['kept', 'discarded', 'rerolled']),
+    effective: z.int().min(1).max(100).optional(),
+  })).min(1).max(200),
+});
+const RecordedDiceTermsSchema = z.array(RecordedDiceTermSchema).max(100);
+export type RecordedDiceTerm = z.infer<typeof RecordedDiceTermSchema>;
+
+const DieSchema = z.strictObject({
+  sides: z.int().positive(), value: z.int().positive(), rolled: z.int().positive().optional(),
+  custom: CustomRollFaceSchema.optional(),
+  /** Face determinada pela regra, não pelo gerador aleatório. */
+  fixed: z.literal(true).optional(),
+});
 const DamageGroupSchema = z.strictObject({
   dice: z.string().min(1).max(100),
   type: DamageTypeSchema,
   source: LogText.optional(),
   rolls: z.array(DieSchema).max(200),
   total: z.int(),
+  diceTerms: RecordedDiceTermsSchema.optional(),
+});
+const PlaybackRollSchema = z.strictObject({
+  rolls: z.array(DieSchema).min(1).max(200),
+  total: z.int(),
+  diceTerms: RecordedDiceTermsSchema.optional(),
+});
+const D20ModifierDiceSchema = z.array(z.strictObject({
+  rolls: z.array(DieSchema).min(1).max(200),
+  subtract: z.boolean(),
+})).min(1).max(50).optional();
+const EnvironmentRollSchema = PlaybackRollSchema.extend({
+  targetTokenIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).optional(),
+});
+const EnvironmentResultSchema = z.strictObject({
+  targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(),
+  defenses: LogList, proposalId: UuidSchema.optional(),
+  damageRoll: z.array(DamageGroupSchema.pick({ type: true, rolls: true, total: true })).min(1).max(20).optional(),
+  checkRoll: z.strictObject({ dice: z.array(z.int().min(1).max(20)).min(1).max(2), total: z.int() }).optional(),
 });
 /**
  * Uma parte da magia já calculada para quem conjurou (notas 0055 e 0056):
@@ -87,7 +129,7 @@ const DamageGroupSchema = z.strictObject({
  * direto) ou o máximo de alvos (salvaguarda, cura, condição; sem ele, sem
  * limite).
  */
-const SpellEffectDamageSchema = z.array(z.strictObject({ dice: DiceSchema, type: z.union([DamageTypeSchema, z.array(DamageTypeSchema).min(2).max(13)]) })).max(10);
+const SpellEffectDamageSchema = z.array(z.strictObject({ dice: EffectDiceSchema, type: z.union([DamageTypeSchema, z.array(DamageTypeSchema).min(2).max(13)]) })).max(10);
 const SpellEffectCountSchema = z.int().min(1).max(MAX_SAVE_TARGETS);
 const SpellEffectConditionsSchema = z.array(ConditionSchema).max(15);
 export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
@@ -147,7 +189,7 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     kind: z.literal('heal'),
     count: SpellEffectCountSchema.optional(),
     /** Expressão de dados já calculada, ou `full` (todos os PV). */
-    healing: z.union([DiceSchema, z.literal('full')]),
+    healing: z.union([EffectDiceSchema, z.literal('full')]),
     temporary: z.literal(true).optional(),
     endConditions: SpellEffectConditionsSchema,
     /** O total dividido entre os alvos (`amounts` no `spell.effect`; Mass Heal, nota 0140). */
@@ -270,6 +312,7 @@ export type SaveFailure = z.infer<typeof SaveFailureSchema>;
 const SpellOfSchema = z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) });
 /** O d20 de uma rolagem, no log. */
 const d20Fields = {
+  modifierDice: D20ModifierDiceSchema,
   mode: z.enum(['normal', 'advantage', 'disadvantage']),
   dice: z.array(z.int().min(1).max(20)).min(1).max(4),
   natural: z.int().min(1).max(20),
@@ -323,16 +366,42 @@ export type SummonOffer = z.infer<typeof SummonOfferSchema>;
 export const MasteryActionSchema = z.enum(['cleave', 'graze', 'topple']);
 export type MasteryActionKind = z.infer<typeof MasteryActionSchema>;
 
-export const ChatEntrySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('message'), ...entryBase, text: ChatTextSchema }),
-  z.strictObject({
+const ChatFreeRollDieSchema = z.strictObject({ sides: z.int().positive(), value: z.int().positive(),
+  custom: CustomRollFaceSchema.optional(), worldStyle: DiceStyleSchema.optional() });
+const ChatFreeRollSchema = z.strictObject({
     kind: z.literal('roll'),
     ...entryBase,
     formula: z.string().min(1),
     label: LabelSchema.optional(),
     visibility: VisibilitySchema,
-    rolls: z.array(z.strictObject({ sides: z.int().positive(), value: z.int().positive() })),
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    sharedThrow: SharedDiePlaybackSchema.optional(),
+    sharedGroup: SharedDiceGroupPlaybackSchema.optional(),
+    rolls: z.array(ChatFreeRollDieSchema),
     total: z.int(),
+    trayPresented: z.literal(true).optional(),
+    revealWith: UuidSchema.optional(),
+});
+const PendingTrayRollSchema = z.strictObject({
+  id: UuidSchema, authorId: UuidSchema, formula: z.string().min(1).max(100), label: LabelSchema.optional(),
+  slots: z.array(z.strictObject({ sides: z.int().positive(), thrown: z.boolean() })).min(1).max(MAX_SHARED_THROW_DICE),
+  expiresAt: z.int().nonnegative(), lastThrowId: UuidSchema.optional(),
+  // Saved only by the Host. Neither the network nor the Host's renderer receives it.
+  result: ChatFreeRollSchema.optional(),
+});
+export type PendingTrayRoll = z.infer<typeof PendingTrayRollSchema>;
+export function publicTrayRoll(pending: PendingTrayRoll): Omit<PendingTrayRoll, 'result'> {
+  const copy = { ...pending };
+  delete copy.result;
+  return copy;
+}
+
+export const ChatEntrySchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('message'), ...entryBase, text: ChatTextSchema }),
+  ChatFreeRollSchema,
+  z.strictObject({ kind: z.literal('tray_throw'), ...entryBase,
+    rolls: z.array(ChatFreeRollDieSchema).min(1).max(MAX_SHARED_THROW_DICE), flick: SharedDieFlickSchema.optional(),
+    sharedThrow: SharedDiePlaybackSchema.optional(), sharedGroup: SharedDiceGroupPlaybackSchema.optional(),
   }),
   /** Rolagem do mestre vista por um jogador (seção 2.12): sem fórmula, rótulo nem resultado. */
   z.strictObject({
@@ -345,12 +414,17 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('d20_roll'),
     ...entryBase,
+    sheetLaunch: SharedDieFlickSchema.optional(),
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    diceFinish: SharedDieFinishSchema.optional(),
+    diceStyles: ActorDiceStylesSchema.optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     target: SheetRollTargetSchema,
     /** Nome do ataque (arma), quando o alvo é um ataque. */
     label: LabelSchema.optional(),
     visibility: VisibilitySchema,
+    modifierDice: D20ModifierDiceSchema,
     mode: z.enum(['normal', 'advantage', 'disadvantage']),
     dice: z.array(z.int().min(1).max(20)).min(1).max(4),
     natural: z.int().min(1).max(20),
@@ -371,17 +445,23 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('npc_d20_roll'),
     ...entryBase,
+    diceFinish: SharedDieFinishSchema.optional(),
+    diceStyles: ActorDiceStylesSchema.optional(),
     tokenId: UuidSchema,
     actorName: NameSchema,
     target: NpcRollTargetSchema,
     visibility: VisibilitySchema,
     ...d20Fields,
+    diceTerms: RecordedDiceTermsSchema.optional(),
     parts: z.array(z.strictObject({ label: LogText, value: z.int() })).max(50),
   }),
   /** Dano de uma arma da ficha (`roll.damage`). */
   z.strictObject({
     kind: z.literal('damage_roll'),
     ...entryBase,
+    sheetLaunch: SharedDieFlickSchema.optional(),
+    diceFinish: SharedDieFinishSchema.optional(),
+    diceStyles: ActorDiceStylesSchema.optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     label: LabelSchema,
@@ -396,6 +476,10 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('attack_roll'),
     ...entryBase,
+    sheetLaunch: SharedDieFlickSchema.optional(),
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    diceFinish: SharedDieFinishSchema.optional(),
+    diceStyles: ActorDiceStylesSchema.optional(),
     attackerName: NameSchema,
     /** O token de quem atacou, se estava no mapa, e se o ataque foi corpo a corpo ou à distância (as reações dos monstros; nota 0095). */
     attackerTokenId: UuidSchema.optional(),
@@ -407,9 +491,13 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     visibility: VisibilitySchema,
     ...d20Fields,
     hit: z.boolean(),
+    mirrorDice: z.array(z.int().min(1).max(6)).min(1).max(10).optional(),
+    reflectionDie: DieSchema.optional(),
     damage: z
       .strictObject({
         groups: z.array(DamageGroupSchema).min(1).max(20),
+        penaltyRolls: z.array(PlaybackRollSchema).min(1).max(50).optional(),
+        discardedWeaponRoll: z.strictObject({ type: DamageTypeSchema, rolls: z.array(DieSchema).min(1).max(200), diceTerms: RecordedDiceTermsSchema.optional() }).optional(),
         bonus: z.int(),
         /** Dano depois de imunidades, resistências e vulnerabilidades do alvo. */
         total: z.int().nonnegative(),
@@ -461,6 +549,10 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           targetName: NameSchema,
           mode: d20Fields.mode,
           dice: d20Fields.dice,
+          diceFinish: SharedDieFinishSchema.optional(),
+          diceStyles: ActorDiceStylesSchema.optional(),
+          diceTerms: RecordedDiceTermsSchema.optional(),
+          modifierDice: D20ModifierDiceSchema,
           natural: d20Fields.natural,
           modifier: z.int(),
           total: z.int(),
@@ -511,6 +603,9 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           total: z.int().nonnegative(),
           defenses: LogList,
           proposalId: UuidSchema.optional(),
+          reflectionDie: DieSchema.optional(),
+          /** Estes mesmos dados já aparecem no resultado ao qual o projétil foi redirecionado. */
+          duplicateDamage: z.literal(true).optional(),
         }),
       )
       .min(1)
@@ -555,16 +650,17 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     kind: z.literal('spell_applied'),
     ...entryBase,
     spellOf: SpellOfSchema,
+    revealWith: UuidSchema.optional(),
     casterName: NameSchema,
     label: LabelSchema,
     /** Marca uma resolução de teleporte confirmada; não contém coordenadas. */
     teleportAnimation: z.union([z.literal(true),TeleportAnimationSchema]).optional(),
     /** A cura: os dados (ausentes em `full`), o total e se são PV temporários. */
     healing: z
-      .strictObject({ dice: z.string().min(1).max(100).optional(), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), full: z.boolean(), temporary: z.boolean() })
+      .strictObject({ dice: z.string().min(1).max(100).optional(), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), full: z.boolean(), temporary: z.boolean(), rollUnused: z.literal(true).optional(), diceTerms: RecordedDiceTermsSchema.optional() })
       .optional(),
     results: z
-      .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, notes: LogList }))
+      .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, notes: LogList, hpMaxRoll: PlaybackRollSchema.optional() }))
       .min(1)
       .max(MAX_SAVE_TARGETS),
   }),
@@ -590,6 +686,11 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     total: z.int(),
     /** Contra a CD (salvaguarda que esperava, nota 0080): passou com o dado. */
     success: z.boolean().optional(),
+    /** Apenas as faces novas, incluindo d20 descartado numa nova rolagem. */
+    recordedDice: z.array(DieSchema.extend({ discarded: z.literal(true).optional() })).min(1).max(200).optional(),
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    /** Alvo da salvaguarda original, usado apenas pelo Host ao filtrar as faces. */
+    rollTargetTokenId: UuidSchema.optional(),
     /** O uso não somou um dado: rolou de novo (`value` é o novo d20) ou virou 20 (nota 0087). */
     effect: z.enum(['reroll', 'twenty']).optional(),
     notes: LogList,
@@ -618,6 +719,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('spell_effect_ended'),
     ...entryBase,
+    revealWith: UuidSchema.optional(),
     /** Ausente quando o efeito estava num token sem personagem (`tokenId`). */
     characterId: UuidSchema.optional(),
     tokenId: UuidSchema.optional(),
@@ -641,6 +743,10 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           name: NameSchema,
           mode: d20Fields.mode,
           dice: d20Fields.dice,
+          diceFinish: SharedDieFinishSchema.optional(),
+          diceStyles: ActorDiceStylesSchema.optional(),
+          diceTerms: RecordedDiceTermsSchema.optional(),
+          modifierDice: D20ModifierDiceSchema,
           natural: d20Fields.natural,
           modifier: z.int(),
           total: z.int(),
@@ -654,6 +760,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('condition_changed'),
     ...entryBase,
+    /** Resultado que causou a condição; usado só para sincronizar o chat com a animação. */
+    revealWith: UuidSchema.optional(),
     /** O token ou o personagem que mudou (token de personagem grava no personagem). */
     target: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
     targetName: NameSchema,
@@ -695,6 +803,9 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     level: z.int().min(0).max(9),
     /** `item`: pelo item, com as cargas dele (nota 0075). */
     using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual'), z.strictObject({ item: LabelSchema })]),
+    /** Última carga de um item de NPC; só o mestre e o dono recebem os dados. */
+    itemChargeRoll: PlaybackRollSchema.optional(),
+    slotRefundDie: DieSchema.optional(),
     castingTime: LabelSchema,
     range: LabelSchema,
     duration: LabelSchema,
@@ -714,7 +825,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
         use: z.int().min(1).max(1000),
         turn: z.strictObject({ round: z.int().positive(), turnTokenId: UuidSchema }).optional(),
         backlash: z
-          .strictObject({ dice: DiceSchema, type: DamageTypeSchema, rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), proposalId: UuidSchema.optional() })
+          .strictObject({ dice: DiceSchema, type: DamageTypeSchema, rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), proposalId: UuidSchema.optional(), diceTerms: RecordedDiceTermsSchema.optional() })
           .optional(),
       })
       .optional(),
@@ -749,7 +860,16 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     description: z.string().min(1).max(6000),
     /** A linha rolada na tabela do item (Wand of Wonder; nota 0147), e a da sub-rolagem. */
     table: z
-      .strictObject({ roll: z.int().min(1).max(100), text: z.string().min(1).max(600), sub: z.strictObject({ roll: z.int().min(1).max(100), text: z.string().min(1).max(600) }).optional() })
+      .strictObject({
+        roll: z.int().min(1).max(100),
+        text: z.string().min(1).max(600),
+        rolls: z.array(DieSchema).max(200).optional(),
+        diceTerms: RecordedDiceTermsSchema.optional(),
+        sub: z.strictObject({
+          roll: z.int().min(1).max(100), text: z.string().min(1).max(600), rolls: z.array(DieSchema).max(200).optional(),
+          diceTerms: RecordedDiceTermsSchema.optional(),
+        }).optional(),
+      })
       .optional(),
   }),
   /** Característica usada (nota 0078). O que ela faz vai nas entradas seguintes (`spellOf` aponta para esta). */
@@ -778,6 +898,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     dc: z.int().min(10).max(30),
     mode: d20Fields.mode,
     dice: d20Fields.dice,
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    modifierDice: D20ModifierDiceSchema,
     natural: d20Fields.natural,
     modifier: z.int(),
     total: z.int(),
@@ -799,6 +921,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     max: z.int().positive(),
     /** O d20 da última carga. */
     d20: z.int().min(1).max(20).optional(),
+    diceTerms: RecordedDiceTermsSchema.optional(),
     notes: LogList,
   }),
   /** Amanhecer: as cargas que cada item recuperou (nota 0075). */
@@ -813,6 +936,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           itemName: LabelSchema,
           dice: z.string().min(1).max(100),
           rolled: z.int().nonnegative(),
+          roll: PlaybackRollSchema.optional(),
           available: z.int().nonnegative(),
           max: z.int().positive(),
         }),
@@ -861,12 +985,16 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('hit_die'),
     ...entryBase,
+    sheetLaunch: SharedDieFlickSchema.optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     die: HitDieSchema,
     roll: z.int().min(1).max(12),
     conModifier: z.int(),
     healed: z.int().nonnegative(),
+    /** A regra concedeu o máximo sem rolar o dado. */
+    fixedMaximum: z.literal(true).optional(),
+    diceTerms: RecordedDiceTermsSchema.optional(),
     /** Metade da cura: a Weakness da Sewer Plague (nota 0133). */
     halved: z.literal(true).optional(),
   }),
@@ -874,6 +1002,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('concentration'),
     ...entryBase,
+    revealWith: UuidSchema.optional(),
     /** O personagem, ou o token do monstro (nota 0068). */
     characterId: UuidSchema.optional(),
     tokenId: UuidSchema.optional(),
@@ -897,6 +1026,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     dc: z.int().min(10).max(30),
     mode: d20Fields.mode,
     dice: d20Fields.dice,
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    modifierDice: D20ModifierDiceSchema,
     natural: d20Fields.natural,
     modifier: z.int(),
     total: z.int(),
@@ -913,9 +1044,11 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     characterName: NameSchema,
     mode: d20Fields.mode,
     dice: d20Fields.dice,
+    modifierDice: D20ModifierDiceSchema,
     natural: d20Fields.natural,
     modifier: z.int(),
     total: z.int(),
+    diceTerms: RecordedDiceTermsSchema.optional(),
     outcome: z.enum(['success', 'failure', 'two_failures', 'revived']),
     /** O estado depois da rolagem. */
     deathSaves: DeathSavesSchema,
@@ -926,6 +1059,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('death_state'),
     ...entryBase,
+    revealWith: UuidSchema.optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     cause: z.enum(['damage', 'healing', 'gm', 'exhaustion', 'destroyed']),
@@ -948,6 +1082,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           text: z.string().min(1).max(500).optional(),
           /** PV recuperados de fato pela cura do início do turno. */
           healed: z.int().positive().optional(),
+          /** Dados de um traço rolado pelo Host no início do turno. */
+          roll: PlaybackRollSchema.optional(),
         }),
       )
       .min(1)
@@ -967,6 +1103,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     targetTokenId: UuidSchema,
     targetName: NameSchema,
     amount: z.int().nonnegative(),
+    revealWith: UuidSchema.optional(),
     /** Atribuição interna, capturada pelo Host ao aplicar a proposta; nunca enviada aos jogadores. */
     damageSource: z.strictObject({ entryId: UuidSchema, tokenId: UuidSchema, turn: z.strictObject({ round: z.int().positive(), tokenId: UuidSchema }).optional() }).optional(),
     /** O valor proposto, quando o mestre aplicou outro. */
@@ -992,7 +1129,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     before: z.int().nonnegative(),
     after: z.int().nonnegative(),
     /** A rolagem da redução (Deflect Attacks, Stone's Endurance). */
-    roll: z.strictObject({ dice: DiceSchema, values: z.array(z.int().positive()).max(20), total: z.int() }).optional(),
+    roll: z.strictObject({ dice: DiceSchema, values: z.array(z.int().positive()).max(20), total: z.int(), diceTerms: RecordedDiceTermsSchema.optional() }).optional(),
     /** O tipo que ganhou Resistência (Superior Hunter's Defense). */
     damageType: DamageTypeSchema.optional(),
     notes: LogList,
@@ -1017,11 +1154,14 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     ...entryBase,
     /** Correções e recuperação de cargas: log visível somente ao mestre e dono do NPC. */
     privateInventory: z.literal(true).optional(),
+    inventoryRolls: z.array(PlaybackRollSchema).min(1).max(50).optional(),
+    scrollRoll: PlaybackRollSchema.optional(),
+    healingRoll: PlaybackRollSchema.optional(),
     tokenId: UuidSchema,
     monsterName: NameSchema,
     actionName: LabelSchema,
     target: z.strictObject({ tokenId: UuidSchema, name: NameSchema }).optional(),
-    tempHp: z.strictObject({ dice: z.string().min(1).max(100), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative() }).optional(),
+    tempHp: z.strictObject({ dice: z.string().min(1).max(100), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), diceTerms: RecordedDiceTermsSchema.optional() }).optional(),
     healed: z.int().nonnegative().optional(),
     notes: LogList,
   }),
@@ -1083,6 +1223,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     summonerName: NameSchema,
     sourceName: LabelSchema,
     creatures: z.array(z.strictObject({ tokenId: UuidSchema, name: NameSchema })).min(1).max(MAX_SUMMONED),
+    randomDraw: z.strictObject({ sourceTokenId: UuidSchema, die: DieSchema, gmOnly: z.literal(true).optional() }).optional(),
     notes: LogList,
   }),
   /** A forma de um personagem (nota 0121): começou, trocou ou acabou, com os PV temporários e o motivo do fim. */
@@ -1112,10 +1253,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     levels: LabelSchema,
     hidden: z.boolean(),
     triggeredBy: NameSchema.optional(),
-    results: z
-      .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(), defenses: LogList, proposalId: UuidSchema.optional() }))
-      .max(MAX_COMBATANTS)
-      .default([]),
+    setupRoll: EnvironmentRollSchema.optional(),
+    results: z.array(EnvironmentResultSchema).max(MAX_COMBATANTS).default([]),
     notes: LogList,
   }),
   /** Um perigo aplicado (nota 0132): o nome, as notas e, sem salvaguarda, o dano de cada alvo (a salvaguarda vem numa `save_roll`). */
@@ -1123,10 +1262,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     kind: z.literal('hazard_applied'),
     ...entryBase,
     hazardName: NameSchema,
-    results: z
-      .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(), defenses: LogList, proposalId: UuidSchema.optional() }))
-      .max(MAX_COMBATANTS)
-      .default([]),
+    setupRoll: EnvironmentRollSchema.optional(),
+    results: z.array(EnvironmentResultSchema).max(MAX_COMBATANTS).default([]),
     notes: LogList,
   }),
   /**
@@ -1139,6 +1276,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     characterId: UuidSchema,
     characterName: NameSchema,
     afflictionName: NameSchema,
+    roll: PlaybackRollSchema.optional(),
     event: z.enum(['infected', 'resisted', 'symptoms', 'fight', 'care', 'seized', 'regained', 'laughter_ended', 'ended']),
     notes: LogList,
   }),
@@ -1153,6 +1291,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     event: z.enum(['started', 'changed', 'ended', 'advanced', 'encounter', 'check']),
     label: LabelSchema,
     notes: LogList,
+    /** Faces e total antes de converter para distância em pés. */
+    encounterRoll: PlaybackRollSchema.optional(),
     checks: z
       .array(
         z.strictObject({
@@ -1160,6 +1300,9 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           characterName: NameSchema,
           skill: SkillSchema,
           dice: z.array(z.int().min(1).max(20)).min(1).max(3),
+          natural: d20Fields.natural.optional(),
+          diceTerms: RecordedDiceTermsSchema.optional(),
+          modifierDice: D20ModifierDiceSchema,
           total: z.int(),
           dc: z.int().min(1).max(40),
           success: z.boolean(),
@@ -1186,6 +1329,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     characterName: NameSchema,
     itemName: z.string().min(1).max(200),
     event: z.enum(['started', 'worked', 'completed', 'cancelled', 'unavailable']),
+    materialsRoll: z.int().min(1).max(100).optional(),
     progress: z.strictObject({ done: z.int().nonnegative(), total: z.int().positive() }).optional(),
     notes: LogList,
   }),
@@ -1195,6 +1339,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     ...entryBase,
     characterName: NameSchema,
     roll: z.int().min(1).max(100),
+    diceTerms: RecordedDiceTermsSchema.optional(),
     itemName: z.string().min(1).max(200),
   }),
   /** Um personagem pagou um serviço (nota 0130): quantos dias, milhas ou vezes e o total na moeda do preço. */
@@ -1224,8 +1369,9 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     characterName: NameSchema,
     name: LabelSchema,
     visibility: VisibilitySchema,
+    diceTerms: RecordedDiceTermsSchema.optional(),
     rerolled: z
-      .array(z.strictObject({ result: z.int().nonnegative().optional(), group: z.int().nonnegative(), die: z.int().nonnegative(), sides: z.int().positive(), before: z.int().positive(), after: z.int().positive() }))
+      .array(z.strictObject({ result: z.int().nonnegative().optional(), group: z.int().nonnegative(), die: z.int().nonnegative(), sides: z.int().positive(), before: z.int().positive(), after: z.int().positive(), custom: CustomRollFaceSchema.optional(), beforeScore: CustomDieScoreSchema.optional() }))
       .min(1)
       .max(20),
     targets: z.array(z.strictObject({ tokenId: UuidSchema, name: NameSchema, before: z.int().nonnegative(), after: z.int().nonnegative() })).max(MAX_SAVE_TARGETS),
@@ -1246,6 +1392,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     visibility: VisibilitySchema,
     dice: DiceSchema,
     rolled: z.array(z.int().positive()).max(20),
+    diceTerms: RecordedDiceTermsSchema.optional(),
+    modifierDice: D20ModifierDiceSchema,
     value: z.int(),
     before: z.int(),
     after: z.int(),
@@ -1264,7 +1412,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     featureName: LabelSchema.optional(),
     used: z.boolean(),
     save: z
-      .strictObject({ ability: AbilitySchema, dc: z.int().min(1).max(30), mode: z.enum(['normal', 'advantage', 'disadvantage']), dice: z.array(z.int().min(1).max(20)).min(1).max(2), natural: z.int().min(1).max(20), modifier: z.int(), total: z.int(), success: z.boolean() })
+      .strictObject({ ability: AbilitySchema, dc: z.int().min(1).max(30), mode: z.enum(['normal', 'advantage', 'disadvantage']), dice: z.array(z.int().min(1).max(20)).min(1).max(2), natural: z.int().min(1).max(20), modifier: z.int(), total: z.int(), success: z.boolean(), modifierDice: D20ModifierDiceSchema, diceTerms: RecordedDiceTermsSchema.optional() })
       .optional(),
     /** Os PV depois do uso (sem eles, a salvaguarda falhou). */
     hp: z.int().min(1).optional(),
@@ -1482,6 +1630,8 @@ export const BiographyEditsSchema = z.array(z.strictObject({
 
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
+  diceFinish: SharedDieFinishSchema.optional(),
+  diceStyles: ActorDiceStylesSchema.optional(),
   mapId: UuidSchema,
   name: NameSchema,
   position: PointSchema,
@@ -1598,6 +1748,8 @@ export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparat
 
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
+  diceFinish: SharedDieFinishSchema.optional(),
+  diceStyles: ActorDiceStylesSchema.optional(),
   ownerId: UuidSchema,
   name: NameSchema,
   baseScores: BaseScoresSchema.nullable(),
@@ -1694,6 +1846,7 @@ export type PendingSave = z.infer<typeof PendingSaveSchema>;
  */
 export const PendingAttackSchema = z.strictObject({
   id: UuidSchema,
+  sheetLaunch: SharedDieFlickSchema.optional(),
   /** Quem pediu o ataque e com que papel: a resolução segue como se fosse ele. */
   authorId: UuidSchema,
   role: RoleSchema,
@@ -1718,10 +1871,12 @@ export const PendingAttackSchema = z.strictObject({
   roll: z.strictObject({
     mode: z.enum(['normal', 'advantage', 'disadvantage']),
     dice: z.array(z.int().min(1).max(20)).min(1).max(4),
+    modifierDice: D20ModifierDiceSchema,
     natural: z.int().min(1).max(20),
     die: z.int(),
     total: z.int(),
     notes: LogList,
+    diceTerms: RecordedDiceTermsSchema.optional(),
   }),
 });
 export type PendingAttack = z.infer<typeof PendingAttackSchema>;
@@ -1740,10 +1895,12 @@ export const PendingInspirationSchema = z.strictObject({
   roll: z.strictObject({
     mode: z.enum(['normal', 'advantage', 'disadvantage']),
     dice: z.array(z.int().min(1).max(20)).min(1).max(4),
+    modifierDice: D20ModifierDiceSchema,
     natural: z.int().min(1).max(20),
     modifier: z.int(),
     total: z.int(),
     notes: LogList,
+    diceTerms: RecordedDiceTermsSchema.optional(),
   }),
   wait: z.discriminatedUnion('kind', [
     /** Salvaguarda forçada (`save.force`, magia, item): as consequências da falha, como na Resistência Lendária. */
@@ -2065,6 +2222,17 @@ export const BankedInspirationSchema = z.strictObject({
 export type BankedInspiration = z.infer<typeof BankedInspirationSchema>;
 
 export const SessionStateSchema = z.strictObject({
+  sharedDice: SharedDiceSchema.optional(),
+  sharedDiceAccess: SharedDiceAccessSchema.optional(),
+  interactiveDicePolicy: InteractiveDicePolicySchema.optional(),
+  sharedDiceDefaultFinish: SharedDieFinishSchema.optional(),
+  sharedDiceDefaultEffect: SharedDieEffectSchema.optional(),
+  customDiceTerms: CustomDiceTermsSchema.optional(),
+  diceRollFinishes: DiceRollFinishesSchema.optional(),
+  diceRoleStyles: DiceRoleStylesSchema.optional(),
+  worldDiceDesigns: WorldDiceDesignsSchema.optional(),
+  pendingTrayRolls: z.array(PendingTrayRollSchema).max(MAX_PENDING_TRAY_ROLLS).optional(),
+  diceRollEffects: DiceRollEffectsSchema.optional(),
   content: ContentCatalogSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),

@@ -1,4 +1,4 @@
-import { ChatTextSchema, FormulaSchema, type Intent, LabelSchema } from '../../../shared/protocol';
+import { ChatTextSchema, StyledChatDiceFormulaSchema, type Intent, LabelSchema } from '../../../shared/protocol';
 
 /**
  * O que o jogador digita no chat vira um `Intent`:
@@ -21,13 +21,21 @@ export function parseChatInput(input: string): ChatCommand {
   }
 
   const [command = '', formula = '', ...rest] = text.split(/\s+/);
-  const visibility = command === '/r' ? 'public' : command === '/gr' ? 'gm' : undefined;
+  const tray = command === '/tray';
+  const visibility = command === '/r' || tray ? 'public' : command === '/gr' ? 'gm' : undefined;
   if (!visibility) return { ok: false, message: `Comando desconhecido. ${CHAT_HELP}` };
 
-  const parsedFormula = FormulaSchema.safeParse(formula.toLowerCase());
-  if (!parsedFormula.success) return { ok: false, message: 'Fórmula inválida: use algo como 2d6+3 (dados d3, d4, d6, d8, d10, d12, d20 e d100, até 100 dados)' };
+  const parsedFormula = StyledChatDiceFormulaSchema.safeParse(formula.toLowerCase());
+  if (!parsedFormula.success) return { ok: false, message: 'Fórmula inválida: use algo como 2d6+3 (até 100 dados comuns ou da campanha)' };
 
   const label = rest.join(' ');
+  if (tray) {
+    if (label === '') return { ok: true, intent: { kind: 'dice.tray_roll_start', data: { formula: parsedFormula.data } } };
+    const parsedLabel = LabelSchema.safeParse(label);
+    return parsedLabel.success
+      ? { ok: true, intent: { kind: 'dice.tray_roll_start', data: { formula: parsedFormula.data, label: parsedLabel.data } } }
+      : { ok: false, message: 'Rótulo longo demais (até 100 caracteres)' };
+  }
   if (label === '') return { ok: true, intent: { kind: 'dice.roll', data: { formula: parsedFormula.data, visibility } } };
   const parsedLabel = LabelSchema.safeParse(label);
   if (!parsedLabel.success) return { ok: false, message: 'Rótulo longo demais (até 100 caracteres)' };

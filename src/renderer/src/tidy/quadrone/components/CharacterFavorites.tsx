@@ -185,7 +185,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
       use: canEdit ? () => actions.rollSkill(skill.key) : undefined,
       inspect,
       menu: characterSkillMenu({ skill: skill.key, label: skill.label, canRoll: canEdit && visible,
-        roll: actions.rollSkill, rollWithMode: ctx.roller?.rollWithMode, inspect, isFavorite: true,
+        roll: actions.rollSkill, rollWithMode: ctx.roller?.rollWithMode, rollManual: ctx.roller?.rollManual, inspect, isFavorite: true,
         toggleFavorite: () => ctx.toggleFavorite(id) }),
       primary: <Modifier total={skill.stat.total} />, secondary: <span className="passive">({skill.passive})</span> });
   }

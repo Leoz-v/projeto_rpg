@@ -1,0 +1,39 @@
+.manual-sheet-throw {
+  inline-size: min(31rem, 92vw);
+  background: var(--panel, #23242c);
+  color: var(--text, #f3eee7);
+  border: 1px solid var(--field-border, #65616b);
+  border-radius: .6rem;
+}
+.manual-sheet-throw::backdrop { background: #0009; }
+.manual-sheet-tray {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 10rem;
+  touch-action: none;
+  background: #202b26;
+  border: 1px solid #829083;
+  border-radius: .55rem;
+  cursor: grab;
+}
+.manual-sheet-tray:active { cursor: grabbing; }
+.manual-sheet-die {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  inline-size: 3rem;
+  block-size: 3rem;
+  clip-path: polygon(50% 0%, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+  background: #d6ab68;
+  color: #222127;
+  font-weight: 700;
+  pointer-events: none;
+}
+.manual-sheet-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+
+.pending-tray-slots { display: flex; flex-wrap: wrap; gap: .4rem; padding-block: .35rem; }
+.pending-tray-slot { touch-action: none; cursor: grab; min-width: 2.8rem; }
+.pending-tray-slot:active { cursor: grabbing; }

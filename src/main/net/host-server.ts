@@ -459,6 +459,8 @@ export class HostServer {
 
   /** Manda `Ping` a todos e derruba quem não respondeu dentro do prazo. */
   private checkPeers(): void {
+    const trayChange = this.options.session.settleExpiredTrayRolls();
+    if (trayChange) this.broadcast(trayChange);
     const now = Date.now();
     for (const peer of this.peers) {
       if (peer.playerId === undefined) continue;

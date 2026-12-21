@@ -148,7 +148,14 @@ describe('HostSession: travel (note 0134)', () => {
     t.set({}, ['Herói', 'Bia']);
     t.queue.push(3, 5);
     t.roll('encounter');
-    expect(t.last('travel')).toMatchObject({ event: 'encounter', notes: ['Distância do encontro: 2d8 × 10 ft = [3, 5] × 10 = 80 ft'] });
+    const encounter = t.last('travel');
+    expect(encounter).toMatchObject({
+      event: 'encounter',
+      notes: ['Distância do encontro: 2d8 × 10 ft = [3, 5] × 10 = 80 ft'],
+      encounterRoll: { rolls: [{ sides: 8, value: 3 }, { sides: 8, value: 5 }], total: 8,
+        diceTerms: [{ sides: 8, count: 2, total: 8, results: [{ face: 3, status: 'kept' }, { face: 5, status: 'kept' }] }] },
+    });
+    expect(t.session.viewFor(ANA.playerId).chat.find(e => e.id === encounter?.id)).toEqual(encounter);
     t.queue.push(20, 1);
     t.roll('forage');
     const check = t.last('travel');
@@ -162,6 +169,31 @@ describe('HostSession: travel (note 0134)', () => {
     t.roll('search', ['Bia']);
     expect(t.last('travel')?.checks).toMatchObject([{ characterName: 'Bia', skill: 'perception', dc: 15, dice: [1, 20], success: true, mode: 'advantage' }]);
     expect(t.last('travel')?.notes).toEqual(['Buscar: Sabedoria (Percepção) CD 15', 'Ritmo Lento: Vantagem']);
+  });
+
+  it('records the kept face, reroll and modifier of a travel check for both views', () => {
+    const t = table();
+    const id = t.ids.Bia;
+    if (!id) throw new Error('Missing traveler');
+    expect(applied(t.set({ mode: { kind: 'pace', pace: 'slow' } }, ['Bia']))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: { characterId: id, name: 'Ensaio', effects: [
+      { type: 'd20_rule', rule: 'reroll', on: 1, target: 'skill.perception' },
+      { type: 'd20_bonus', dice: '1d4', target: 'skill.perception' },
+    ] } }))).toBe(true);
+    t.queue.push(1, 5, 18, 3);
+    expect(applied(t.roll('search'))).toBe(true);
+    expect(t.queue).toEqual([]);
+    const entry = t.last('travel');
+    expect(entry?.checks?.[0]).toMatchObject({ natural: 18, mode: 'advantage',
+      diceTerms: [
+        { sides: 20, count: 2, keep: 'kh1', results: [
+          { face: 18, status: 'kept' }, { face: 5, status: 'discarded' }, { face: 1, status: 'rerolled' },
+        ] },
+        { sides: 4, sign: 1, results: [{ face: 3, status: 'kept' }] },
+      ],
+    });
+    expect(t.session.viewFor(ANA.playerId).chat.find(row => row.id === entry?.id)).toEqual(entry);
+    expect(t.valid()).toBe(true);
   });
 
   it('drops a removed character from the journey and ends it', () => {

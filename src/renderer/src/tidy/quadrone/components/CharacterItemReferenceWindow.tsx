@@ -23,9 +23,12 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
     { title: 'Seções', rows: [{ label: item.subtype === 'spell' ? 'Magias' : 'Características', value: section }] },
   ] } } : item;
   const preparationClass = item.reference?.preparationClass;
+  const source = item.inlineRollSource;
+  const rollDescription = ctx.canEdit && source ? (marker: string) =>
+    ctx.adapter.dispatch({ kind: 'dice.inline_roll', data: { characterId: ctx.character.id, source, marker } }) : undefined;
   return <>
     <TidyItemSheet item={live} themeParent={{ id: ctx.character.id, documentName: 'Actor', type: 'character' }}
-      api={ctx.api} canEdit={false} onClose={onClose} referenceEditor={editable && assignmentId ? {
+      api={ctx.api} rollDescription={rollDescription} canEdit={false} onClose={onClose} referenceEditor={editable && assignmentId ? {
         onExit: () => setChangeSection(false),
         controls: <>
           <button type="button" className="button button-secondary" onClick={() => setChangeSection(true)}>Escolher seção…</button>

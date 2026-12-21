@@ -1,5 +1,6 @@
 /* O mesmo autor assina conversas e jogadas, inclusive no papel claro. */
 .chat .entry { overflow-wrap: anywhere; }
+.chat-dice-pending { color: var(--muted); }
 .chat-author {
   --tone: #ded6c8;
   --dye: #463f37;

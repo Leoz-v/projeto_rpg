@@ -1,10 +1,12 @@
+import { recordedDiceTerms, withRecordedDamageTerms } from './damage-playback';
 import { tokenEquipmentRollEffects } from './token-block';
 import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
+import { recordedSheetDiceTerms, mergedModifierDice, modifierDiceFields, type ModifierDice } from './d20-playback';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
-import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty } from './spell-modifiers';
+import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
 import { drainOnDamage } from './restoration';
 import { damageSourceFor } from './damage-events';
-import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
+import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type SharedDieFlick, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
 import { damageEndsConditions } from './conditions';
@@ -36,7 +38,7 @@ import { requireCombatTargets } from './combat-targets';
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
 /** Teste d20 a partir da ficha: modificador, Vantagem/Desvantagem e regras do d20 vêm do motor; o dado, do RNG do Host. */
-export function rollFromSheet(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.d20'>): ChatEntry {
+export function prepareSheetD20(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.d20'>) {
   const requested = data.target.kind === 'tool' && (data.target.ability !== undefined || data.target.skill !== undefined) ? data.target : undefined;
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId, requested);
   // O ritmo da viagem nos testes de perícia de quem viaja (nota 0134).
@@ -44,6 +46,13 @@ export function rollFromSheet(ctx: SessionContext, playerId: string, role: Role,
   const travel = skill === undefined ? {} : travelDeclared(ctx, character.id, skill);
   const roll = sheetD20(sheet, data.target, { advantage: data.advantage, disadvantage: data.disadvantage, ...travel });
   if (!roll) throw violation(data.target.kind === 'tool' ? 'Esta ferramenta não está na ficha' : 'Este ataque não está na ficha (a arma precisa estar equipada)');
+  return { character, sheet, roll };
+}
+
+export function rollFromSheet(
+  ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.d20'>,
+): Extract<ChatEntry, { kind: 'd20_roll' }> {
+  const { character, sheet, roll } = prepareSheetD20(ctx, playerId, role, data);
   const result = rollD20(roll.input, ctx.deps.rng);
   const { target } = data;
   const attack = target.kind === 'attack' ? sheet.attacks.find((a) => a.instanceId === target.instanceId) : undefined;
@@ -59,6 +68,8 @@ export function rollFromSheet(ctx: SessionContext, playerId: string, role: Role,
     visibility: data.visibility,
     mode: roll.input.mode,
     dice: result.dice,
+    ...recordedSheetDiceTerms(result, roll.input.mode),
+    ...modifierDiceFields(result.steps),
     natural: result.natural,
     modifier: roll.input.modifier,
     total: result.total,
@@ -73,21 +84,27 @@ export function rollFromSheet(ctx: SessionContext, playerId: string, role: Role,
   };
 }
 
-/** Dano de uma arma equipada (crítico dobra os dados, Versatile com as duas mãos). */
-export function rollDamage(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.damage'>): ChatEntry {
+export function prepareSheetDamage(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.damage'>) {
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
   const attack = sheet.attacks.find((a) => a.instanceId === data.instanceId);
   if (!attack) throw violation('Este ataque não está na ficha (a arma precisa estar equipada)');
+  return { character, attack };
+}
+
+/** Dano de uma arma equipada (crítico dobra os dados, Versatile com as duas mãos). */
+export function rollDamage(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.damage'>, sheetLaunch?: SharedDieFlick): ChatEntry {
+  const { character, attack } = prepareSheetDamage(ctx, playerId, role, data);
   const result = rollWeaponDamage(attack, { critical: data.critical, versatile: data.versatile }, ctx.deps.rng);
   return {
     kind: 'damage_roll',
     ...ctx.entryBase(playerId),
+    ...(sheetLaunch ? { sheetLaunch } : {}),
     characterId: character.id,
     characterName: character.name,
     label: attack.name.slice(0, 100),
     visibility: data.visibility,
     critical: data.critical === true,
-    groups: result.groups.map((g) => ({ dice: g.dice, type: g.type, ...(g.source ? { source: g.source } : {}), rolls: g.rolls, total: g.total })),
+    groups: result.groups.map((g) => ({ dice: g.dice, type: g.type, ...(g.source ? { source: g.source } : {}), rolls: g.rolls, total: g.total, ...recordedDiceTerms(g.dice, g.rolls) })),
     bonus: result.bonus,
     total: result.total,
     ...(result.dieMinimum ? { dieMinimum: result.dieMinimum } : {}),
@@ -417,6 +434,27 @@ export function natural20Groups(ctx: SessionContext, characterId: string, natura
   return [{ dice: String(extra.amount), type, source: extra.name, rolls: [], total: extra.amount }];
 }
 
+type AttackDiceTerms = Extract<ChatEntry, { kind: 'attack_roll' }>['diceTerms'];
+
+export function prepareCharacterWeapon(
+  ctx: SessionContext, playerId: string, role: Role,
+  attacker: { characterId: string; instanceId: string }, data: IntentData<'attack.make'>,
+) {
+  const { character, sheet } = ctx.sheetOf(playerId, role, attacker.characterId);
+  const { instanceId } = attacker;
+  const attack = sheet.attacks.find(a => a.instanceId === instanceId);
+  const roll = sheetD20(sheet, { kind: 'attack', instanceId }, { advantage: data.advantage, disadvantage: data.disadvantage });
+  if (!attack || !roll) throw violation('Este ataque não está na ficha (a arma precisa estar equipada)');
+  const use = data.use ?? 'attack';
+  if (use === 'light' && !attack.light) throw violation('O ataque extra é de uma arma Light');
+  const pactType = data.damageType;
+  if (pactType !== undefined && attack.damageTypes?.includes(pactType) !== true) throw violation('Este ataque não causa esse tipo de dano');
+  const swap = data.mastery;
+  if (swap !== undefined && attack.mastery?.available !== true) throw violation('Só troca a maestria de uma arma cuja maestria você usa');
+  if (swap !== undefined && !sheet.masterySwap.includes(swap)) throw violation(`${character.name} não troca a maestria por ${MASTERY_NAME[swap]}`);
+  return { character, sheet, instanceId, attack, roll, use, pactType, swap };
+}
+
 export function makeAttack(
   ctx: SessionContext,
   playerId: string,
@@ -424,20 +462,21 @@ export function makeAttack(
   data: IntentData<'attack.make'>,
   cleaveOf?: string,
   /** O ataque que esperou a inspiração (nota 0079): o d20 já rolado, com as notas da rolagem. */
-  resume?: { roll: D20RollResult; notes: string[]; /** Acerta mesmo errando (Peerless Aim; nota 0105). */ hit?: boolean },
+  resume?: { roll: D20RollResult; notes: string[]; modifierDice?: ModifierDice; diceTerms?: AttackDiceTerms; /** Acerta mesmo errando (Peerless Aim; nota 0105). */ hit?: boolean },
   /** O ataque de uma magia com a arma (True Strike; nota 0143): a parte da magia, na entrada. */
   spellOf?: { entryId: string; part: number },
   /** Ação de arma derivada exclusivamente pelo Host após validar o inventário do NPC. */
   npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
+  sheetLaunch?: SharedDieFlick,
 ): PatchOp[] {
   requireCombatTargets(ctx, playerId, role, [data.targetTokenId], data.attacker);
-  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf, npcWeapon);
+  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf, npcWeapon, sheetLaunch);
   const target = ctx.token(data.targetTokenId);
   const attacker = 'tokenId' in data.attacker ? ctx.current.tokens[data.attacker.tokenId] : characterTokenOn(ctx, data.attacker.characterId, target.mapId);
   // Sanctuary (nota 0141): quem ataca a criatura protegida faz a salvaguarda; quem está protegido e ataca perde a proteção.
   const sanctuary = sanctuaryCheck(ctx, playerId, attacker, target, data.visibility);
   if (!sanctuary.passed) return sanctuary.ops;
-  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf, undefined, spellOf, npcWeapon)]);
+  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf, undefined, spellOf, npcWeapon, sheetLaunch)]);
 }
 
 /** O token do personagem no mapa, se houver. */
@@ -450,9 +489,10 @@ function rollAttack(
   role: Role,
   data: IntentData<'attack.make'>,
   cleaveOf?: string,
-  resume?: { roll: D20RollResult; notes: string[]; hit?: boolean },
+  resume?: { roll: D20RollResult; notes: string[]; modifierDice?: ModifierDice; diceTerms?: AttackDiceTerms; hit?: boolean },
   spellOf?: { entryId: string; part: number },
   npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
+  sheetLaunch?: SharedDieFlick,
 ): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
   const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
@@ -473,7 +513,7 @@ function rollAttack(
   /** Personagem que pode somar um dado de inspiração se errar (nota 0079). */
   let inspirable: { character: SessionCharacter; sheet: DerivedSheet; instanceId: string } | undefined;
   /** Savage Attacker (nota 0086): os dois totais dos dados da arma, se rolou duas vezes. */
-  let savage: { name: string; kept: number; discarded: number; oncePerTurn: boolean } | undefined;
+  let savage: (NonNullable<ReturnType<typeof rollWeaponDamage>['twice']> & { name: string; type: DamageType; oncePerTurn: boolean }) | undefined;
   /** Arma da ficha: o que a maestria dela permite depois do resultado. */
   let weapon: { ref: { characterId: string; instanceId: string }; swapped?: string; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
   /** O dano extra que abre mão da Vantagem (Brutal Strike; nota 0105). */
@@ -493,19 +533,7 @@ function rollAttack(
   const extraNotes: string[] = [];
 
   if ('characterId' in data.attacker) {
-    const { character, sheet } = ctx.sheetOf(playerId, role, data.attacker.characterId);
-    const instanceId = data.attacker.instanceId;
-    const attack = sheet.attacks.find((a) => a.instanceId === instanceId);
-    const roll = sheetD20(sheet, { kind: 'attack', instanceId }, declared);
-    if (!attack || !roll) throw violation('Este ataque não está na ficha (a arma precisa estar equipada)');
-    const use = data.use ?? 'attack';
-    if (use === 'light' && !attack.light) throw violation('O ataque extra é de uma arma Light');
-    const pactType = data.damageType;
-    if (pactType !== undefined && attack.damageTypes?.includes(pactType) !== true) throw violation('Este ataque não causa esse tipo de dano');
-    // Tactical Master: a maestria trocada neste ataque (nota 0105).
-    const swap = data.mastery;
-    if (swap !== undefined && attack.mastery?.available !== true) throw violation('Só troca a maestria de uma arma cuja maestria você usa');
-    if (swap !== undefined && !sheet.masterySwap.includes(swap)) throw violation(`${character.name} não troca a maestria por ${MASTERY_NAME[swap]}`);
+    const { character, sheet, instanceId, attack, roll, use, pactType, swap } = prepareCharacterWeapon(ctx, playerId, role, data.attacker, data);
     // Conta na hora do d20; o ataque que esperou a inspiração e o segundo do Cleave já contaram ou não contam.
     if (!resume && cleaveOf === undefined) counted = countAttack(ctx, character, use, attacksPerAction(sheet.attackAction, attack));
     d20 = roll;
@@ -535,7 +563,7 @@ function rollAttack(
     const twiceNow = twice !== undefined && !(twice.oncePerTurn && riders.used.has(DAMAGE_TWICE));
     rollDamage = (critical) => {
       const rolled = rollWeaponDamage(attack, { critical, twice: twiceNow }, ctx.deps.rng);
-      if (twice && rolled.twice) savage = { name: twice.source.name, ...rolled.twice, oncePerTurn: twice.oncePerTurn };
+      if (twice && rolled.twice) savage = { name: twice.source.name, type: pactType ?? attack.damage.type, ...rolled.twice, oncePerTurn: twice.oncePerTurn };
       // O tipo do pacto troca o da arma, no primeiro grupo (os dados da arma).
       const groups = pactType === undefined ? rolled.groups : rolled.groups.map((g, i) => (i === 0 ? { ...g, type: pactType } : g));
       // Cleave e o ataque extra da Light: sem o modificador de atributo, a menos que seja negativo (a Light o mantém com Two-Weapon Fighting).
@@ -621,8 +649,8 @@ function rollAttack(
     return { ...rolled, groups: hit && 'characterId' in data.attacker ? [...groups, ...natural20Groups(ctx, data.attacker.characterId, natural, groups)] : groups };
   };
   // Ray of Enfeeblement (nota 0142): −1d8 no dano dos ataques de quem falhou; Reduce (nota 0143): −1d4, mínimo 1.
-  const penaltyNotes: string[] = [];
-  rollDamage = withDamagePenalty(ctx, damagePenaltyOf(ctx, attackerToken, { weapon: true }), rollDamage, penaltyNotes);
+  const penaltyLog = createDamagePenaltyLog();
+  rollDamage = withDamagePenalty(ctx, damagePenaltyOf(ctx, attackerToken, { weapon: true }), rollDamage, penaltyLog);
   around.reminders.push(...extra.reminders, ...extraNotes);
   const against = advantageAgainst?.(target);
   if (against) {
@@ -648,6 +676,7 @@ function rollAttack(
       pendingAttack(ctx, {
         authorId: playerId,
         role,
+        ...(sheetLaunch ? { sheetLaunch } : {}),
         characterId: inspirable.character.id,
         characterName: inspirable.character.name,
         instanceId: inspirable.instanceId,
@@ -662,7 +691,8 @@ function rollAttack(
         ...(data.damageType !== undefined ? { damageType: data.damageType } : {}),
         ...(data.mastery !== undefined ? { mastery: data.mastery } : {}),
         ...(spellOf ? { spellOf } : {}),
-        roll: { mode: d20.input.mode, dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total, notes: d20StepNotes(rolled.steps).slice(0, 50) },
+        roll: { mode: d20.input.mode, dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total,
+          ...modifierDiceFields(rolled.steps), ...recordedSheetDiceTerms(rolled, d20.input.mode), notes: d20StepNotes(rolled.steps).slice(0, 50) },
       }),
     ];
   }
@@ -727,7 +757,11 @@ function rollAttack(
   if (result.damage && result.damage.groups.length > 0) {
     const proposalId = ctx.deps.newId();
     damage = {
-      groups: result.damage.groups,
+      groups: result.damage.groups.map(withRecordedDamageTerms),
+      ...(penaltyLog.rolls.length ? { penaltyRolls: penaltyLog.rolls } : {}),
+      ...(savage && savage.discardedRolls.length > 0 && savage.discardedRolls.length <= 200
+        ? { discardedWeaponRoll: { type: savage.type, rolls: savage.discardedRolls, ...recordedDiceTerms(result.damage.groups[0]?.dice, savage.discardedRolls, true) } }
+        : {}),
       bonus: result.damage.bonus,
       total: result.damage.applied.total,
       defenses: damageNotes(result.damage.applied),
@@ -737,6 +771,7 @@ function rollAttack(
   }
   const entry: ChatEntry = {
     kind: 'attack_roll',
+    ...(sheetLaunch ? { sheetLaunch } : {}),
     id: entryId,
     at: ctx.deps.now(),
     authorId: playerId,
@@ -749,6 +784,8 @@ function rollAttack(
     visibility: data.visibility,
     mode: d20.input.mode,
     dice: result.roll.dice,
+    ...mergedModifierDice(resume?.modifierDice, modifierDiceFields(result.roll.steps).modifierDice),
+    ...(resume ? (resume.diceTerms ? { diceTerms: resume.diceTerms } : {}) : recordedSheetDiceTerms(result.roll, d20.input.mode)),
     natural: result.roll.natural,
     modifier: d20.input.modifier,
     total: result.roll.total,
@@ -768,11 +805,12 @@ function rollAttack(
       ...imposed.notes.map((n) => `No acerto: ${n}`),
       ...sneakWarning,
       ...(mirror?.notes ?? []),
-      ...(result.damage ? penaltyNotes : []),
+      ...(result.damage ? penaltyLog.notes : []),
       ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
     ].slice(0, 50),
     reminders: [...counted.reminders, ...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders, ...retaliationReminders].slice(0, 50),
     hit: result.hit,
+    ...(mirror?.dice ? { mirrorDice: mirror.dice } : {}),
     ...(damage ? { damage } : {}),
     ...(weapon ? { weapon: weapon.ref } : {}),
     ...(mastery && (mastery.action || mastery.notes.length > 0)
@@ -915,6 +953,8 @@ export function useMastery(ctx: SessionContext, playerId: string, role: Role, da
           targetName: target.name,
           mode: save.input.mode,
           dice: result.roll.dice,
+          ...recordedSheetDiceTerms(result.roll, save.input.mode),
+          ...modifierDiceFields(result.roll.steps),
           natural: result.roll.natural,
           modifier: save.input.modifier,
           total: result.roll.total,
@@ -935,6 +975,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   const token = ctx.current.tokens[proposal.targetTokenId];
   if (!token) throw violation('O alvo não está mais no mapa');
   const amount = override ?? proposal.amount;
+  const base = ctx.entryBase(playerId);
   let result: Pick<HitPointResult, 'absorbed' | 'droppedToZero' | 'massiveDamage' | 'damagedAtZero'>;
   let ops: PatchOp[];
   let traitNotes: string[] = [];
@@ -947,7 +988,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     // Dano de um Acerto Crítico com 0 PV conta duas falhas.
     const source = ctx.current.chat.find((e) => e.id === proposal.entryId);
     const critical = source?.kind === 'attack_roll' && source.critical;
-    ({ result, ops } = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'damage', amount }, critical));
+    ({ result, ops } = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'damage', amount }, critical, true, false, base.id));
   } else {
     if (!token.hp) throw violation('O alvo não tem PV (defina os PV máximos no painel)');
     // Os traços do monstro que reagem ao dano (absorção, Undead Fortitude, Aversion to Fire; nota 0094).
@@ -966,7 +1007,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   if (amount > 0) {
     const source = ctx.current.chat.find((e) => e.id === proposal.entryId);
     const root = source && 'spellOf' in source && source.spellOf ? source.spellOf.entryId : source?.id;
-    ops = [...ops, ...damageEndsConditions(ctx, playerId, token, undefined, root, ops)];
+    ops = [...ops, ...damageEndsConditions(ctx, playerId, token, undefined, root, ops, base.id)];
   }
   const notes = [
     ...(result.absorbed > 0 ? [`${result.absorbed} absorvido(s) pelos PV temporários`] : []),
@@ -981,10 +1022,11 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     { op: 'remove', path: toPointer('proposals', proposalId) },
     ctx.appendChat({
       kind: 'damage_applied',
-      ...ctx.entryBase(playerId),
+      ...base,
       targetTokenId: token.id,
       targetName: token.name,
       amount,
+      revealWith: proposal.entryId,
       ...(damageSource ? { damageSource } : {}),
       ...(override !== undefined && override !== proposal.amount ? { proposed: proposal.amount } : {}),
       notes,
@@ -1184,6 +1226,8 @@ export function rollSaves(
       targetName: target.name,
       mode: save.input.mode,
       dice: result.roll.dice,
+      ...recordedSheetDiceTerms(result.roll, save.input.mode),
+      ...modifierDiceFields(result.roll.steps),
       natural: result.roll.natural,
       modifier: save.input.modifier,
       total: result.roll.total,
@@ -1212,7 +1256,7 @@ export function rollSaves(
     dc: effect.dc,
     onSuccess: effect.onSuccess,
     visibility: options.visibility,
-    ...(groups.length > 0 ? { damage: { groups, total: rolled.reduce((sum, d) => sum + d.amount, 0) } } : {}),
+    ...(groups.length > 0 ? { damage: { groups: groups.map(withRecordedDamageTerms), total: rolled.reduce((sum, d) => sum + d.amount, 0) } } : {}),
     conditions: effect.conditions,
     ...(options.spellOf ? { spellOf: options.spellOf } : {}),
     ...(against ? { against } : {}),

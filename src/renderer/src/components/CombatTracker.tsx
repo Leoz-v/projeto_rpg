@@ -3,11 +3,13 @@ import { Icon } from './Icon';
 import { useAnchoredPopover } from './useAnchoredPopover';
 import { CombatPortrait, type DockProps } from './CombatPortrait';
 import { DockPreferences, useDockPreferences } from './DockPreferences';
-import { type CSSProperties, useId, useLayoutEffect, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useContext, useSyncExternalStore, useId, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { type Intent, MAX_INITIATIVE, MIN_INITIATIVE, type Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { SidebarSection } from './SidebarSection';
+import { initiativeRoster } from '../dice/chat-reveal';
+import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 
 /**
  * Combate: ordem de turnos, rodada e o combatente da vez. O mestre inicia
@@ -140,8 +142,13 @@ function InitiativeInput({ tokenId, value, name }: { tokenId: string; value: num
 }
 
 
+const noInitiativeMask = () => null;
+const noInitiativeSubscription = () => () => {};
+
 export function CombatTracker(props: DockProps) {
   const { view } = props;
+  const diceReveal = useContext(DiceChatRevealContext);
+  const initiativeMask = useSyncExternalStore(diceReveal?.subscribe ?? noInitiativeSubscription, diceReveal?.initiativeSnapshot ?? noInitiativeMask);
   const { state, info } = view;
   const combat = state.combat;
   const gm = info.role === 'gm';
@@ -162,6 +169,7 @@ export function CombatTracker(props: DockProps) {
   const [available, setAvailable] = useState(0);
   const [maxima, setMaxima] = useState<Record<string, number>>({});
   const current = combat && !combat.preparing && !combat.hiddenTurn ? combat.combatants[combat.turn] : undefined;
+  const shownCurrent = initiativeMask?.showCurrent === false ? undefined : current;
   const hasActors = combat?.combatants.some(c => state.tokens[c.tokenId]?.characterId);
   const running = !!combat;
   useLayoutEffect(() => {
@@ -180,7 +188,7 @@ export function CombatTracker(props: DockProps) {
       }
     }
     positions.current = after;
-  }, [current?.tokenId, combat?.combatants, vertical, prefs.order, prefs.hideDead]);
+  }, [shownCurrent?.tokenId, combat?.combatants, initiativeMask, vertical, prefs.order, prefs.hideDead]);
   useEffect(() => {
     if (!hasActors) return;
     let alive = true;
@@ -227,7 +235,7 @@ export function CombatTracker(props: DockProps) {
   }, [vertical, running]);
   useEffect(() => {
     active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [current?.tokenId, combat?.round, prefs.order, available]);
+  }, [shownCurrent?.tokenId, combat?.round, initiativeMask, prefs.order, available]);
 
   if (!combat) {
     if (!gm) return null;
@@ -239,8 +247,9 @@ export function CombatTracker(props: DockProps) {
   }
 
   const outside = mapTokens.filter(t => !combat.combatants.some(c => c.tokenId === t.id));
-  const roster = combat.combatants.filter(c => c === current || !prefs.hideDead || !c.defeated);
-  const turn = current ? roster.indexOf(current) : -1;
+  const orderedRoster = initiativeRoster(combat.combatants, initiativeMask);
+  const roster = orderedRoster.filter(c => c === current || !prefs.hideDead || !c.defeated);
+  const turn = shownCurrent ? roster.indexOf(shownCurrent) : -1;
   const start = turn < 0 || prefs.order === 'fixed' ? 0 :
     (turn + roster.length - (prefs.order === 'center' ? Math.floor(roster.length / 2) : 0)) % roster.length;
   const fit = (available - (vertical ? 52 : 72)) / ((roster.length * 1.2 + .2) * (vertical ? prefs.aspect : 1));
@@ -294,20 +303,21 @@ export function CombatTracker(props: DockProps) {
         onWheel={e => { if (!vertical && list.current) list.current.scrollLeft += e.deltaY; }}>
         {roster.map((c, i) => {
           const token = state.tokens[c.tokenId];
-          const isCurrent = c === current;
+          const isCurrent = c === shownCurrent;
+          const initiativePending = initiativeMask?.tokens.has(c.tokenId) === true && c.initiative !== null;
           return <li key={c.tokenId} data-id={c.tokenId} ref={isCurrent ? active : null} className={isCurrent ? 'current' : undefined}
             style={{ order: (i + roster.length - start) % roster.length, animationDelay: String(Math.min(8, (i + roster.length - start) % roster.length) * 35) + 'ms' }} aria-current={isCurrent ? 'step' : undefined}
-            draggable={gm && !c.follows} onDragStart={e => { dragged.current = c.tokenId; e.dataTransfer.effectAllowed = 'move'; }}
+            draggable={gm && !initiativeMask && !c.follows} onDragStart={e => { dragged.current = c.tokenId; e.dataTransfer.effectAllowed = 'move'; }}
             onDragEnd={() => { dragged.current = ''; }}
-            onDragOver={e => { if (gm && dragged.current && !c.follows) e.preventDefault(); }}
+            onDragOver={e => { if (gm && !initiativeMask && dragged.current && !c.follows) e.preventDefault(); }}
             onDrop={e => {
               e.preventDefault();
               const tokenId = dragged.current;
-              if (gm && tokenId && tokenId !== c.tokenId && !c.follows) send({ kind: 'combat.reorder', data: { tokenId, destination: c.tokenId } });
+              if (gm && !initiativeMask && tokenId && tokenId !== c.tokenId && !c.follows) send({ kind: 'combat.reorder', data: { tokenId, destination: c.tokenId } });
             }}>
             {c.event && <EventPortrait entry={c} round={combat.round} gm={gm} busy={busy} send={send}
               manage={() => { manage('[data-token="' + c.tokenId + '"] input'); }} />}
-            {token && <CombatPortrait {...props} token={token} entry={c} prefs={prefs} maxima={maxima}
+            {token && <CombatPortrait {...props} token={token} entry={c} initiativePending={initiativePending} prefs={prefs} maxima={maxima}
               send={send} busy={busy} controlled={controls(view, token)} pass={!gm && isCurrent && controls(view, token)}
               manage={() => { manage('[data-token="' + token.id + '"] input'); }} />}
           </li>;
@@ -340,12 +350,14 @@ export function CombatTracker(props: DockProps) {
         {gm && <>
           <h3>Iniciativa</h3>
           <ul>
-            {combat.combatants.map((c) => {
+            {orderedRoster.map((c) => {
               const name = c.event?.name ?? state.tokens[c.tokenId]?.name ?? 'Fora da visão';
               return (
                 <li key={c.tokenId} data-token={c.tokenId}>
                   <span>{name}</span>
-                  {c.initiative !== null && <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />}
+                  {c.initiative !== null && (initiativeMask?.tokens.has(c.tokenId)
+                    ? <span aria-label={`Iniciativa de ${name} em andamento`}><i aria-hidden className="fa-solid fa-hourglass-half" /></span>
+                    : <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />)}
                   <button type="button" className="secondary danger" disabled={busy}
                     title="Tirar do combate" aria-label={`Tirar ${name} do combate`}
                     onClick={() => { send({ kind: 'combat.remove', data: { tokenId: c.tokenId } }); }}>

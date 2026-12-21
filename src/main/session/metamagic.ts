@@ -1,5 +1,5 @@
 import { applyDamage, availableUses, checkAfterRoll, type DamageGroup, damageNotes, damagePartsOf, type DiePick, empoweredDice, rerollDamageDice, saveDamage } from 'rules-engine';
-import { type ChatEntry, type DamageProposal, type IntentData, type PatchOp, type Role, type Token, toPointer } from '../../shared/protocol';
+import { type ChatEntry, type DamageProposal, type IntentData, type PatchOp, type RecordedDiceTerm, type Role, type Token, toPointer } from '../../shared/protocol';
 import { saveOf, targetOf } from './attacks';
 import { activeFeatures, freeMetamagic, seekSpellAttack } from './casting';
 import { type SessionContext, violation } from './context';
@@ -76,6 +76,7 @@ export function useMetamagicAfterRoll(ctx: SessionContext, playerId: string, rol
       name: checked.name.slice(0, 100),
       visibility: 'visibility' in entry ? entry.visibility : 'public',
       rerolled: done.rerolled,
+      ...empoweredPlayback(entry, done.rerolled),
       targets: done.targets,
       notes: [...notes, ...done.notes].map((n) => n.slice(0, 200)).slice(0, 50),
     }),
@@ -100,10 +101,48 @@ function seeking(ctx: SessionContext, playerId: string, role: Role, entry: Attac
 }
 
 interface Empowered {
-  rerolled: { result?: number; group: number; die: number; sides: number; before: number; after: number }[];
+  rerolled: (Extract<ReturnType<typeof rerollDamageDice>, { ok: true }>['rerolled'][number] & { result?: number })[];
   targets: { tokenId: string; name: string; before: number; after: number }[];
   ops: PatchOp[];
   notes: string[];
+}
+
+/** Group only the replacement dice, in the order actually rolled. Never count untouched dice in this throw. */
+function empoweredPlayback(
+  entry: ChatEntry,
+  picks: Empowered['rerolled'],
+): { diceTerms?: RecordedDiceTerm[] } {
+  const diceTerms: RecordedDiceTerm[] = [];
+  const seen = new Set<string>();
+  let previous: string | undefined;
+  for (const pick of picks) {
+    const groups = entry.kind === 'attack_roll' || entry.kind === 'save_roll' ? entry.damage?.groups
+      : entry.kind === 'spell_damage' ? entry.results[pick.result ?? 0]?.groups : undefined;
+    const group = groups?.[pick.group];
+    const terms = group?.diceTerms;
+    if (!group || !terms || group.rolls.some(die => die.fixed) || terms.reduce((count, term) => count + term.count, 0) !== group.rolls.length) return {};
+    let offset = 0;
+    const termIndex = terms.findIndex(term => {
+      offset += term.count;
+      return pick.die < offset;
+    });
+    const source = terms[termIndex];
+    if (source?.sides !== pick.sides || source.keep !== undefined) return {};
+    const key = `${pick.result ?? 0}:${pick.group}:${termIndex}`;
+    if (key !== previous) {
+      // Non-contiguous terms would require reordering physical faces. Keep plain playback instead.
+      if (seen.has(key)) return {};
+      seen.add(key);
+      previous = key;
+      diceTerms.push({ sides: source.sides, count: 0, total: 0, ...(source.sign === -1 ? { sign: -1 } : {}), results: [] });
+    }
+    const term = diceTerms.at(-1);
+    if (!term) return {};
+    term.count++;
+    term.total += pick.custom?.score ?? pick.after;
+    term.results.push({ face: pick.after, status: 'kept' });
+  }
+  return diceTerms.length ? { diceTerms } : {};
 }
 
 /** Empowered Spell: rola de novo os dados escolhidos e troca as propostas pendentes pelo dano novo, pelas defesas de cada alvo. */
@@ -123,7 +162,14 @@ function onlyFirst(picks: NonNullable<IntentData<'spell.metamagic'>['dice']>): D
 }
 
 function reroll(ctx: SessionContext, groups: readonly DamageGroup[], picks: readonly DiePick[]): Extract<ReturnType<typeof rerollDamageDice>, { ok: true }> {
-  const done = rerollDamageDice(groups, picks, ctx.deps.rng);
+  // A later metamagic choice is a separate event. Its amended groups must not
+  // reuse the structured terms from the original throw.
+  const clean = (group: DamageGroup & { diceTerms?: unknown }): DamageGroup => {
+    const copy = { ...group };
+    delete copy.diceTerms;
+    return copy;
+  };
+  const done = rerollDamageDice(groups.map(clean), picks, ctx.deps.rng);
   if (!done.ok) throw violation(done.error);
   return done;
 }

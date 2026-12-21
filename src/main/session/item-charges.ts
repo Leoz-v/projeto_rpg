@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { npcDawnChargeRecovery } from './npc-charge-state';
@@ -6,6 +7,7 @@ import { travelAtDawn } from './travel';
 import { inventoryEntry } from './characters';
 import { type InventoryEntry, type SessionContext, violation } from './context';
 import { concentrate } from './vitality';
+import { createEnvironmentRollBudget } from './environment-rolls';
 
 /** Cargas e magias de itens (nota 0075). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -28,7 +30,9 @@ function chargedEntry(ctx: SessionContext, character: SessionCharacter, instance
 const setSpent = (c: Charged, spent: number): PatchOp => ({ op: c.entry.chargesSpent === undefined ? 'add' : 'replace', path: `${c.path}/chargesSpent`, value: spent });
 
 const chargesEntry = (ctx: SessionContext, playerId: string, c: Charged, change: Pick<Extract<ChatEntry, { kind: 'item_charges' }>, 'event' | 'amount' | 'available'> & { d20?: number; notes?: string[] }): PatchOp =>
-  ctx.appendChat({ kind: 'item_charges', ...ctx.entryBase(playerId), characterId: c.character.id, characterName: c.character.name, itemName: c.name, max: c.charged.max, notes: [], ...change });
+  ctx.appendChat({ kind: 'item_charges', ...ctx.entryBase(playerId), characterId: c.character.id, characterName: c.character.name, itemName: c.name, max: c.charged.max, notes: [], ...change,
+    ...(change.d20 === undefined ? {} : recordedDiceTerms('1d20', [{ sides: 20, value: change.d20 }])),
+  });
 
 /** As cargas que o uso de um item gasta (Mace of Terror; nota 0102), com o registro no chat. */
 export function spendUseCharges(ctx: SessionContext, playerId: string, character: SessionCharacter, instanceId: string, amount: number): PatchOp[] {
@@ -75,19 +79,24 @@ export function changeCharges(ctx: SessionContext, playerId: string, role: Role,
 export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
   const ops: PatchOp[] = [];
   const items: Extract<ChatEntry, { kind: 'dawn' }>['items'] = [];
+  const budget = createEnvironmentRollBudget();
   for (const character of Object.values(ctx.current.characters)) {
     for (const entry of character.inventory.items) {
       const charged = chargedItem(ctx.deps.item(entry.itemId));
       if (charged?.regain === undefined || (entry.chargesSpent ?? 0) === 0) continue;
       const c = chargedEntry(ctx, character, entry.instanceId);
-      const rolled = Math.max(0, rollDice(charged.regain, ctx.deps.rng).total);
+      const result = rollDice(charged.regain, ctx.deps.rng);
+      const rolled = Math.max(0, result.total);
       const available = Math.min(charged.max, availableCharges(charged.max, entry) + rolled);
       ops.push(setSpent(c, charged.max - available));
-      items.push({ characterId: character.id, characterName: character.name, itemName: c.name, dice: charged.regain, rolled, available, max: charged.max });
+      if (items.length < 200) {
+        const roll = budget.roll(result);
+        items.push({ characterId: character.id, characterName: character.name, itemName: c.name, dice: charged.regain, rolled, available, max: charged.max, ...(roll ? { roll: { ...roll, ...recordedDiceTerms(result.expression, result.rolls) } } : {}) });
+      }
     }
   }
   // Os contágios e as maldições (nota 0133): a incubação, as salvaguardas do amanhecer, a pomada e a recuperação.
-  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items: items.slice(0, 200) }), ...ops, ...npcDawnChargeRecovery(ctx, playerId), ...afflictionsAtDawn(ctx, playerId), ...travelAtDawn(ctx)];
+  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items }), ...ops, ...npcDawnChargeRecovery(ctx, playerId, budget), ...afflictionsAtDawn(ctx, playerId), ...travelAtDawn(ctx)];
 }
 
 /** A magia conjurada por um item no chat (`spell_cast`), com as partes no círculo e a CD dadas. */

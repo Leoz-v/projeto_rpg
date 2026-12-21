@@ -37,6 +37,8 @@ export interface TidyItemSheetProps {
   /** Native progression controls, separate from editable compendium definitions. */
   advancementPanel?: ReactNode;
   initialTab?: 'description' | 'advancement';
+  rollMarkers?: ReadonlySet<string> | undefined;
+  rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
   onUseActivity?: (activityId: string) => void;
   /** Optional row-level host controls (targets, resource costs, rolls). Independent of definition editing. */
   renderActivityControls?: (activity: TidyItemActivity) => ReactNode;
@@ -132,6 +134,8 @@ function ItemSheetInstance({
   instancePanel,
   advancementPanel,
   initialTab = 'description',
+  rollDescription,
+  rollMarkers,
   onUseActivity,
   renderActivityControls,
   referenceEditor,
@@ -292,8 +296,8 @@ function ItemSheetInstance({
                       />
                     ) : (
                       <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
-                        {item.reference
-                          ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference.conditionReferences} />
+                        {item.reference || rollDescription
+                          ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
                           : item.description?.trim() ? item.description : 'Sem descrição cadastrada.'}
                       </div>
                     )}

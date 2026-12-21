@@ -1,3 +1,5 @@
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
+import { recordedDiceTerms } from './damage-playback';
 import {
   type DeclaredRoll,
   exertionPerHour,
@@ -57,14 +59,14 @@ function label(travel: SessionTravel): string {
   return `${TERRAIN_NAME[travel.terrainId] ?? travelTerrain(travel.terrainId)?.name ?? travel.terrainId}, ${modeLabel(travel.mode)}`.slice(0, 100);
 }
 
-function entry(ctx: SessionContext, playerId: string, travel: SessionTravel, event: Entry['event'], notes: readonly string[], checks?: Entry['checks']): PatchOp {
+function entry(ctx: SessionContext, playerId: string, travel: SessionTravel, event: Entry['event'], notes: readonly string[], detail: Pick<Entry, 'checks' | 'encounterRoll'> = {}): PatchOp {
   return ctx.appendChat({
     kind: 'travel',
     ...ctx.entryBase(playerId),
     event,
     label: label(travel),
     notes: notes.slice(0, 50).map((n) => n.slice(0, 200)),
-    ...(checks ? { checks } : {}),
+    ...detail,
   });
 }
 
@@ -189,7 +191,10 @@ export function rollTravel(ctx: SessionContext, playerId: string, role: Role, da
   if (!terrain) throw violation('Terreno desconhecido');
   if (data.roll === 'encounter') {
     const roll = rollDice(terrain.encounterDistance, ctx.deps.rng);
-    return [entry(ctx, playerId, travel, 'encounter', [`Distância do encontro: ${terrain.encounterDistance} × 10 ft = [${roll.rolls.map((r) => r.value).join(', ')}] × 10 = ${roll.total * 10} ft`])];
+    return [entry(ctx, playerId, travel, 'encounter',
+      [`Distância do encontro: ${terrain.encounterDistance} × 10 ft = [${roll.rolls.map((r) => r.value).join(', ')}] × 10 = ${roll.total * 10} ft`],
+      { encounterRoll: { rolls: roll.rolls, total: roll.total, ...recordedDiceTerms(roll.expression, roll.rolls) } },
+    )];
   }
   const check = TRAVEL_CHECK[data.roll];
   const dc = check.dc(terrain);
@@ -203,13 +208,14 @@ export function rollTravel(ctx: SessionContext, playerId: string, role: Role, da
     const d20 = sheet && sheetD20(sheet, { kind: 'skill', skill: check.skill }, travelDeclared(ctx, id, check.skill));
     if (!d20) continue;
     const result = rollD20({ ...d20.input, dc }, ctx.deps.rng);
-    checks.push({ characterId: id, characterName: character.name, skill: check.skill, dice: result.dice.slice(0, 3), total: result.total, dc, success: result.success === true, mode: d20.input.mode });
+    checks.push({ characterId: id, characterName: character.name, skill: check.skill, dice: result.dice.slice(0, 3), natural: result.natural,
+      ...modifierDiceFields(result.steps), ...recordedSheetDiceTerms(result, d20.input.mode), total: result.total, dc, success: result.success === true, mode: d20.input.mode });
   }
   const pace = travelPaceOf(travel.mode);
   const effect = pace ? travelPaceCheck(pace, check.skill) : undefined;
   if (pace && effect?.advantage) notes.push(`Ritmo ${PACE_NAME[pace]}: Vantagem`);
   if (pace && effect?.disadvantage) notes.push(`Ritmo ${PACE_NAME[pace]}: Desvantagem`);
-  return [entry(ctx, playerId, travel, 'check', notes, checks)];
+  return [entry(ctx, playerId, travel, 'check', notes, { checks })];
 }
 
 /** O ritmo da viagem num teste de perícia de quem viaja, como circunstância com nome. */

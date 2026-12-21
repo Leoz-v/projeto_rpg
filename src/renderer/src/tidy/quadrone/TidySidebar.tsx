@@ -68,7 +68,7 @@ export function CharacterSkillsCards({ ctx, showFiligree = false, visible = true
     if (!menusEnabled) { event.preventDefault(); inspectSkill(skill); return; }
     openMenu(event, characterSkillMenu({
       skill: skill.key, label: skill.label, canRoll: canEdit, roll: actions.rollSkill,
-      rollWithMode: ctx.roller?.rollWithMode, inspect: () => inspectSkill(skill),
+      rollWithMode: ctx.roller?.rollWithMode, rollManual: ctx.roller?.rollManual, inspect: () => inspectSkill(skill),
       isFavorite: ctx.favorites.has('skill:' + skill.key), toggleFavorite: () => ctx.toggleFavorite('skill:' + skill.key),
     }), theme);
   };

@@ -1,3 +1,4 @@
+import { createEnvironmentRollBudget } from './environment-rolls';
 import { applyDamage, damageNotes, rollActionDamage, rollDice, spaceSquares, timesDice, type Trap, trapEffect, trapLevels } from 'rules-engine';
 import { type ChatEntry, type GameMap, type IntentData, type MapTrap, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { rollSaves, targetOf } from './attacks';
@@ -39,6 +40,8 @@ function fire(ctx: SessionContext, playerId: string, trap: Trap, tier: number, t
   const effect = trapEffect(trap, tier);
   const base = ctx.entryBase(playerId);
   const notes: string[] = [];
+  const budget = createEnvironmentRollBudget();
+  let setupRoll: Extract<ChatEntry, { kind: 'trap_triggered' }>['setupRoll'];
   const entry = (results: Extract<ChatEntry, { kind: 'trap_triggered' }>['results'] = []): ChatEntry => ({
     kind: 'trap_triggered',
     ...base,
@@ -47,6 +50,7 @@ function fire(ctx: SessionContext, playerId: string, trap: Trap, tier: number, t
     hidden: options.hidden,
     ...(options.by ? { triggeredBy: options.by.name } : {}),
     results,
+    ...(setupRoll ? { setupRoll } : {}),
     notes: notes.slice(0, 50),
   });
   // A pedra que rola: escondida, só avisa; o mestre conduz pelo painel.
@@ -61,7 +65,9 @@ function fire(ctx: SessionContext, playerId: string, trap: Trap, tier: number, t
   // O dano que entra várias vezes (os dardos: 1d3), rolado uma vez para todos.
   let damage = effect.damage;
   if (effect.hits !== undefined) {
-    const hits = Math.max(1, rollDice(effect.hits, ctx.deps.rng).total);
+    const rolled = rollDice(effect.hits, ctx.deps.rng);
+    const hits = Math.max(1, rolled.total);
+    if (budget.take(rolled.rolls.length)) setupRoll = { rolls: rolled.rolls, total: hits, targetTokenIds: targets.map(t => t.id) };
     damage = damage.map((d) => ({ ...d, dice: timesDice(d.dice, hits) }));
     notes.push(`${hits} acerto(s) na falha (${effect.hits})`);
   }
@@ -85,10 +91,11 @@ function fire(ctx: SessionContext, playerId: string, trap: Trap, tier: number, t
   const results = targets.map((target) => {
     const defender = targetOf(ctx, target);
     const groups = rollActionDamage(damage, false, ctx.deps.rng);
+    const damageRoll = budget.damage(groups);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId !== undefined) proposals.push(proposalOp(proposalId, base.id, target, applied));
-    return { targetTokenId: target.id, targetName: target.name, total: applied.total, defenses: [...damageNotes(applied), ...defender.reminders].slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) };
+    return { targetTokenId: target.id, targetName: target.name, total: applied.total, ...(damageRoll ? { damageRoll } : {}), defenses: [...damageNotes(applied), ...defender.reminders].slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) };
   });
   return [ctx.appendChat(entry(results)), ...proposals];
 }

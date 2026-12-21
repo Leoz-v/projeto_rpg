@@ -158,7 +158,10 @@ describe('HostSession: Ray of Enfeeblement (note 0142)', () => {
     const hit = t.attack('Goblin', 'scimitar');
     expect(hit?.notes).toContain('Ray of Enfeeblement (Sacerdote): −3 no dano (1d8)');
     expect(hit?.reminders).toContain('Desvantagem possível: Ray of Enfeeblement (Sacerdote) (ataque com Força)');
-    expect(hit?.damage).toMatchObject({ bonus: -3, total: (hit?.damage?.groups[0]?.total ?? 0) - 3 });
+    expect(hit?.damage).toMatchObject({
+      bonus: -3, total: (hit?.damage?.groups[0]?.total ?? 0) - 3,
+      penaltyRolls: [{ rolls: [{ sides: 8, value: 3 }], total: 3 }],
+    });
   });
 
   it('on a success: Disadvantage on its next attack until the start of the caster\'s next turn', () => {

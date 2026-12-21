@@ -13,6 +13,7 @@ describe('parseChatInput', () => {
   });
 
   it('turns /r and /gr into public and secret rolls, with an optional label', () => {
+    expect(parseChatInput('/tray 2d6 Teste')).toEqual({ ok: true, intent: { kind: 'dice.tray_roll_start', data: { formula: '2d6', label: 'Teste' } } });
     expect(parseChatInput('/r 2d6+3')).toEqual({ ok: true, intent: { kind: 'dice.roll', data: { formula: '2d6+3', visibility: 'public' } } });
     expect(parseChatInput('/r 1D20+5 Ataque com espada')).toEqual({
       ok: true,

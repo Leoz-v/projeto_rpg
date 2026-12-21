@@ -93,8 +93,8 @@ export class TableController {
   view(): TableView | null {
     const table = this.table;
     if (!table) return null;
-    if (table.mode === 'host') return { info: table.info, rev: table.session.rev, ...chatWindow(table.session.state), persistence: table.persistence };
-    return { info: table.info, rev: table.client.rev, ...chatWindow(table.client.state, table.client.chatFrom) };
+    if (table.mode === 'host') return { info: table.info, rev: table.session.rev, ...chatWindow(table.session.viewFor(table.info.playerId)), persistence: table.persistence };
+    return { info: table.info, rev: table.client.rev, ...chatWindow(table.client.state, table.client.chatFrom), ...(table.client.chatEpoch ? { chatEpoch: table.client.chatEpoch } : {}) };
   }
 
   /** Inclui abertura/encerramento, inclusive enquanto a rede está sendo fechada. */
@@ -224,7 +224,7 @@ export class TableController {
 
   private publishHostState(table: HostedTable): void {
     // Só a janela do chat vai à tela (nota 0047). O status nunca vai pela rede.
-    this.deps.emit({ kind: 'state', rev: table.session.rev, ...chatWindow(table.session.state), persistence: table.persistence });
+    this.deps.emit({ kind: 'state', rev: table.session.rev, ...chatWindow(table.session.viewFor(table.info.playerId)), persistence: table.persistence });
   }
 
   retryPersistence(): void {
@@ -292,7 +292,7 @@ export class TableController {
       opening.abort.signal.throwIfAborted();
       const info: TableInfo = { mode: 'player', role: connected.welcome.role, playerId, campaignName: connected.welcome.campaignName };
       const view = { info, rev: connected.rev, ...chatWindow(connected.state, connected.chatFrom) };
-      stopState = connected.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, connected.chatFrom) }); });
+      stopState = connected.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, connected.chatFrom), ...(connected.chatEpoch ? { chatEpoch: connected.chatEpoch } : {}) }); });
       stopClose = connected.onClose((message) => {
         // Uma mesa encerrada (ou substituída) não aceita eventos do cliente anterior.
         const table = this.table;

@@ -1,5 +1,5 @@
 import { type Ability, addInspirationDie, applyOwnUse, availableUses, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
-import { type IntentData, type PatchOp, type PendingAttack, type PendingInspiration, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { type ChatEntry, type IntentData, type PatchOp, type PendingAttack, type PendingInspiration, type RecordedDiceTerm, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, targetOf } from './attacks';
 import { requireCombatTargets } from './combat-targets';
 import { notAllowed, type SessionContext, violation } from './context';
@@ -7,6 +7,8 @@ import { settleSave } from './legendary';
 import { changeResource } from './resources';
 import { changeCharges } from './item-charges';
 import { applyDeathSave, endConcentration } from './vitality';
+import { mergedModifierDice, type ModifierDice } from './d20-playback';
+import { recordedDiceTerms } from './damage-playback';
 
 /**
  * Dados de inspiração (nota 0079): Bardic Inspiration guardado por quem
@@ -135,6 +137,28 @@ function usedNote(taken: Taken, result: OwnRollResult): string {
 /** Na entrada `inspiration_roll`: o uso que não soma um dado. */
 const effectOf = (use: Exclude<SelfUse, 'hit'>): { effect?: 'reroll' | 'twenty' } => (use === 'reroll' || use === 'twenty' ? { effect: use } : {});
 
+type InspirationDice = NonNullable<Extract<ChatEntry, { kind: 'inspiration_roll' }>['recordedDice']>;
+
+function inspirationDiceFields(result: OwnRollResult, mode: OwnRoll['mode']): { recordedDice?: InspirationDice; diceTerms?: RecordedDiceTerm[] } {
+  if (result.dice.length > 0) {
+    const kept = result.dice.indexOf(result.value);
+    const recordedDice: InspirationDice = result.dice.map((value, index) => ({
+      sides: 20, value, ...(kept >= 0 && index !== kept ? { discarded: true } : {}),
+    }));
+    const expectedCount = mode === 'normal' ? 1 : 2;
+    if (kept < 0 || recordedDice.length !== expectedCount) return { recordedDice };
+    return { recordedDice, diceTerms: [{
+      sides: 20, count: recordedDice.length, total: result.value,
+      ...(mode === 'normal' ? {} : { keep: mode === 'advantage' ? 'kh1' : 'kl1' }),
+      results: result.dice.map((face, index) => ({ face, status: index === kept ? 'kept' : 'discarded' })),
+    }] };
+  }
+  if (result.faces?.length && result.faces.length <= 200) {
+    return { recordedDice: result.faces, ...recordedDiceTerms(result.expression, result.faces) };
+  }
+  return {};
+}
+
 /** Usa o dado ou o uso próprio numa rolagem da ficha (`d20_roll`): o total novo vai no chat; quem julga o resultado é a mesa. */
 export function useInspiration(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inspiration.use'>): PatchOp[] {
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
@@ -164,6 +188,7 @@ export function useInspiration(ctx: SessionContext, playerId: string, role: Role
       ...(taken.giverName !== undefined ? { giverName: taken.giverName } : {}),
       visibility: entry.visibility,
       dice: result.expression,
+      ...inspirationDiceFields(result, entry.mode),
       value: result.value,
       total: result.total,
       ...effectOf(use),
@@ -214,6 +239,8 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
   if (role !== 'gm' && character.ownerId !== playerId && pending.authorId !== playerId) throw notAllowed('Só quem atacou (ou o mestre) decide');
   requireCombatTargets(ctx, pending.authorId, pending.role, [pending.targetTokenId], { characterId: pending.characterId });
   const ops: PatchOp[] = [{ op: 'remove', path: toPointer('pendingAttacks', pending.id) }];
+  let diceTerms = pending.roll.diceTerms;
+  let sheetLaunch = pending.sheetLaunch;
   let roll: D20RollResult = { dice: pending.roll.dice, natural: pending.roll.natural, die: pending.roll.die, total: pending.roll.total, critical: false, fumble: pending.roll.natural === 1, steps: [] };
   const notes = [...pending.roll.notes];
   let forcedHit = false;
@@ -231,12 +258,22 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
     } else if (taken.use === 'die') {
       // O dado vira um passo do d20, com a fonte nas notas da rolagem (nota 0079).
       roll = addInspirationDie(roll, taken.dice ?? '0', inspirationSource(taken.giverName !== undefined ? `${taken.name} (${taken.giverName})` : taken.name), ctx.deps.rng);
+      const bonus = roll.steps.at(-1);
+      if (diceTerms && bonus?.kind === 'bonus_dice' && bonus.faces.length > 0) {
+        const added = recordedDiceTerms(bonus.dice, bonus.faces).diceTerms;
+        diceTerms = added ? [...diceTerms, ...added] : undefined;
+      }
     } else {
       const result = taken.apply({ mode: pending.roll.mode, natural: pending.roll.natural, total: pending.roll.total });
       // Rolar de novo vale como rolagem (o 20 é crítico, o 1 erra); o 20 do Stroke of Luck é só o valor.
       roll = { ...roll, total: result.total, natural: result.natural ?? roll.natural, dice: result.dice.length > 0 ? result.dice : roll.dice, critical: result.natural === 20, fumble: result.natural === 1 };
+      const replacement = inspirationDiceFields(result, pending.roll.mode).diceTerms;
+      // An automatic replacement is not another throw by the player.
+      sheetLaunch = undefined;
+      diceTerms = diceTerms && replacement ? [...replacement, ...diceTerms.slice(1)] : undefined;
       notes.push(usedNote(taken, result));
     }
+    if (diceTerms && diceTerms.reduce((count, term) => count + term.results.length, 0) > 100) diceTerms = undefined;
     const hit = forcedHit || roll.critical || (!roll.fumble && roll.total >= targetOf(ctx, ctx.token(pending.targetTokenId)).ac);
     if (hit || taken.self?.keepOnFailure !== true) ops.push(...taken.spend());
     else notes.push(`${taken.name}: ainda errou, o uso não foi gasto`);
@@ -257,8 +294,10 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
       ...(pending.mastery !== undefined ? { mastery: pending.mastery } : {}),
     },
     pending.cleaveOf,
-    { roll, notes, ...(forcedHit ? { hit: true } : {}) },
+    { roll, notes, ...(pending.roll.modifierDice ? { modifierDice: pending.roll.modifierDice } : {}), ...(diceTerms ? { diceTerms } : {}), ...(forcedHit ? { hit: true } : {}) },
     pending.spellOf,
+    undefined,
+    sheetLaunch,
   );
   return [...attack, ...ops];
 }
@@ -311,6 +350,9 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
   /** O d20 que vale para o 1 e o 20 naturais (Salvaguarda contra a Morte); o 20 do Stroke of Luck não é natural. */
   let natural: number | undefined = pending.roll.natural;
   let dice = pending.roll.dice;
+  let addedDice: ModifierDice | undefined;
+  let deathDiceTerms = pending.roll.diceTerms;
+  let inspirationEntryId: string | undefined;
   if (data.inspiration) {
     // O atributo da salvaguarda: o da entrada, a CON da Concentração; na Morte, nenhum.
     const wait = pending.wait;
@@ -326,22 +368,41 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
     total = result.total;
     natural = result.natural;
     if (result.dice.length > 0) dice = result.dice;
+    if (death) {
+      if (result.faces?.length) addedDice = [{ rolls: result.faces, subtract: false }];
+      const terms = inspirationDiceFields(result, pending.roll.mode).diceTerms;
+      // The original save was never thrown while pending. Its bonus dice still apply, but the replaced d20 does not.
+      if (deathDiceTerms?.length && terms?.length) {
+        const updated = result.dice.length ? [...terms, ...deathDiceTerms.slice(1)] : [...deathDiceTerms, ...terms];
+        deathDiceTerms = updated.reduce((count, term) => count + term.results.length, 0) <= 100 ? updated : undefined;
+      } else {
+        deathDiceTerms = undefined;
+      }
+    }
     // Ring of Evasion (nota 0116): a salvaguarda passa, sem mudar o d20.
     success = taken.use === 'succeed' || total >= pending.dc;
     notes.push(usedNote(taken, result));
     const entryOf = pending.wait.kind === 'save' ? pending.wait.save.entryId : pending.wait.kind === 'concentration' ? pending.wait.entryId : undefined;
     if (entryOf !== undefined) {
+      const source = ctx.current.chat.find(e => e.id === entryOf);
+      const targetTokenId = wait.kind === 'save' ? wait.save.targetTokenId : undefined;
+      const concealed = targetTokenId !== undefined && source?.concealed?.some(token => token.tokenId === targetTokenId);
+      const secret = !source || (source.kind === 'save_roll' && source.visibility === 'gm') || concealed;
+      const base = ctx.entryBase(playerId);
+      inspirationEntryId = base.id;
       ops.push(
         ctx.appendChat({
           kind: 'inspiration_roll',
-          ...ctx.entryBase(playerId),
+          ...base,
           entryOf,
           characterId: character.id,
           characterName: character.name,
           featureName: taken.name.slice(0, 100),
           ...(taken.giverName !== undefined ? { giverName: taken.giverName } : {}),
-          visibility: 'public',
+          visibility: secret ? 'gm' : 'public',
           dice: result.expression,
+          ...inspirationDiceFields(result, pending.roll.mode),
+          ...(targetTokenId ? { rollTargetTokenId: targetTokenId } : {}),
           value: result.value,
           total,
           success,
@@ -357,11 +418,13 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
       return [...ops, ...settleSave(ctx, playerId, wait.save, success)];
     case 'concentration':
       // A magia pode ter trocado enquanto a falha esperava.
-      return [...ops, ...(!success && character.concentration?.spellId === wait.spellId && character.concentration.castingId === wait.castingId ? endConcentration(ctx, playerId, character, 'failed_save') : [])];
+      return [...ops, ...(!success && character.concentration?.spellId === wait.spellId && character.concentration.castingId === wait.castingId ? endConcentration(ctx, playerId, character, 'failed_save', [], inspirationEntryId ?? wait.entryId) : [])];
     case 'death': {
       // Aceita com o 1 natural, conta duas falhas: só um uso que muda o d20 fazia esperar (nota 0087).
       const { mode, modifier } = pending.roll;
-      return [...ops, ...applyDeathSave(ctx, playerId, character, sheet, { mode, dice, natural: natural ?? 20, modifier, total, natural1: natural === 1, natural20: natural === 20 }, notes)];
+      return [...ops, ...applyDeathSave(ctx, playerId, character, sheet, { mode, dice, natural: natural ?? 20, modifier, total, natural1: natural === 1, natural20: natural === 20,
+        ...mergedModifierDice(pending.roll.modifierDice, addedDice),
+        ...(deathDiceTerms ? { diceTerms: deathDiceTerms } : {}) }, notes)];
     }
   }
 }

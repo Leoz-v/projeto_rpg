@@ -2,6 +2,8 @@ import { type SyntheticEvent, type KeyboardEvent, useRef, useState } from 'react
 import { sendIntent } from '../store/table';
 import { DiceTray } from './DiceTray';
 import { Icon } from './Icon';
+import { createNativeDicePreferences } from '../dice/native/table-preferences';
+
 import { parseChatInput } from './chat-command';
 
 const tools = [
@@ -13,7 +15,7 @@ const tools = [
 ];
 
 /** O rascunho muda a cada tecla sem renderizar o histórico de novo. */
-export function ChatComposer() {
+export function ChatComposer({ campaignId, playerId }: { campaignId: string; playerId: string }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +57,16 @@ export function ChatComposer() {
       return;
     }
     setBusy(true);
-    const refused = await sendIntent(command.intent);
+    const intent = command.intent;
+    const presentation = () => {
+      const profile = createNativeDicePreferences(campaignId, playerId, localStorage);
+      return { interactive: profile.getInteractive() };
+    };
+    const refused = await sendIntent(
+      intent.kind === 'dice.tray_roll_start' ? { ...intent, data: { ...intent.data, ...presentation() } }
+        : intent.kind === 'dice.roll' && intent.data.visibility === 'public'
+          ? { ...intent, data: { ...intent.data, ...presentation() } } : intent,
+    );
     setBusy(false);
     setError(refused);
     if (!refused && !quickRoll) setInput((draft) => draft === input ? '' : draft);

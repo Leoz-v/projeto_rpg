@@ -8,6 +8,7 @@ export function characterSkillMenu(params: {
   canRoll: boolean;
   roll: (skill: Skill) => void;
   rollWithMode: Roller['rollWithMode'];
+  rollManual?: Roller['rollManual'];
   inspect: () => void;
   isFavorite: boolean;
   toggleFavorite: () => void;
@@ -19,6 +20,7 @@ export function characterSkillMenu(params: {
     onRollNormal: () => { if (params.canRoll) params.roll(params.skill); },
     onRollAdvantage: rollMode ? () => rollMode({ kind: 'skill', skill: params.skill }, 'advantage') : undefined,
     onRollDisadvantage: rollMode ? () => rollMode({ kind: 'skill', skill: params.skill }, 'disadvantage') : undefined,
+    onRollManual: params.canRoll && params.rollManual ? () => params.rollManual?.({ kind: 'skill', skill: params.skill }) : undefined,
     onInspect: params.inspect,
     isFavorite: params.isFavorite,
     onToggleFavorite: params.toggleFavorite,

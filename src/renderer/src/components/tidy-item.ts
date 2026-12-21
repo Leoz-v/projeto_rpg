@@ -1,5 +1,6 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { TidyItemSheetData } from '../tidy';
+import { inventoryDefinitionProse } from '../../../shared/inventory-definition-prose';
 import type { InventoryItemDetail } from '../../../shared/ipc';
 import { toolDetails } from './tidy-tool';
 import { inventoryActivities } from './tidy-item-activities';
@@ -53,9 +54,7 @@ export function toTidyItemSheetData(
   const purchase = item?.perPurchase ?? base?.perPurchase;
   const rarity = variant?.rarity ?? magic?.rarity;
   const description = [
-    item?.description,
-    metadata?.base?.description,
-    base?.kind === 'tool' ? base.utilize : undefined,
+    ...inventoryDefinitionProse(item, metadata?.base),
     line.scroll?.spell ? `Magia: ${line.scroll.spell}` : undefined,
     line.scroll?.problem,
     purchase ? `Preço do compêndio por lote de ${purchase} unidades; peso exibido por unidade.` : undefined,

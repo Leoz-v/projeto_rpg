@@ -1,7 +1,7 @@
 import type { DamageType } from '../schemas/common';
 import type { MetamagicOption } from '../schemas/effect';
 import type { Spell } from '../schemas/spell';
-import type { Rng } from './dice';
+import type { Rng, ScoredDie } from './dice';
 import type { DamageGroup } from './sheet-roll';
 import { type ResolvedSpellPart, type SpellBoostCast, spellMatches } from './spells';
 import type { SheetMetamagic, SheetOverchannel } from './types';
@@ -241,7 +241,7 @@ export interface DiePick {
 
 export type RerollResult =
   | { ok: false; error: string }
-  | { ok: true; groups: DamageGroup[]; rerolled: { group: number; die: number; sides: number; before: number; after: number }[] };
+  | { ok: true; groups: DamageGroup[]; rerolled: { group: number; die: number; sides: number; before: number; after: number; custom?: ScoredDie; beforeScore?: number }[] };
 
 /** Rola de novo os dados escolhidos (Empowered Spell): vale o novo valor, e o total do grupo muda pela diferença. */
 export function rerollDamageDice(groups: readonly DamageGroup[], picks: readonly DiePick[], rng: Rng): RerollResult {
@@ -252,10 +252,24 @@ export function rerollDamageDice(groups: readonly DamageGroup[], picks: readonly
     const group = next[pick.group];
     const die = group?.rolls[pick.die];
     if (!group || !die) return fail('Esse dado não está na rolagem');
+    if (die.fixed) return fail('Esse dado não pode ser rolado de novo');
+    if (die.custom && die.custom.values?.length !== die.sides) return fail('As faces originais do dado não estão disponíveis');
     const after = rng.roll(die.sides);
-    group.rolls[pick.die] = { sides: die.sides, value: after };
-    group.total = Math.max(0, group.total + after - die.value);
-    rerolled.push({ group: pick.group, die: pick.die, sides: die.sides, before: die.value, after });
+    const beforeScore = die.custom?.effectiveScore ?? die.custom?.score ?? die.value;
+    const afterScore = die.custom?.values?.[after - 1] ?? after;
+    const custom = die.custom ? { denomination: die.custom.denomination, score: afterScore, values: die.custom.values } : undefined;
+    group.rolls[pick.die] = { sides: die.sides, value: after, ...(custom ? { custom } : {}) };
+    let offset = 0;
+    let sign = 1;
+    if (custom) {
+      for (const [, op, count] of group.dice.matchAll(/([+-]?)(\d+)d(?:\d+|[abeg-z])/gu)) {
+        offset += Number(count);
+        if (pick.die < offset) { sign = op === '-' ? -1 : 1; break; }
+      }
+    }
+    group.total += sign * (afterScore - beforeScore);
+    if (!custom) group.total = Math.max(0, group.total);
+    rerolled.push({ group: pick.group, die: pick.die, sides: die.sides, before: die.value, after, ...(custom ? { custom, beforeScore } : {}) });
   }
   return { ok: true, groups: next, rerolled };
 }

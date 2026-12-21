@@ -254,6 +254,8 @@ test('the player ends only the own turn, and a new round starts', async ({ table
   await combat.gm.getByRole('button', { name: 'Iniciar combate' }).click();
   await expect(combat.player.locator('.turn-order li')).toHaveCount(2);
 
+  // Initiative playback can temporarily display the previous order on either client.
+  await expect(combat.gm.locator('.turn-order .initiative > b')).toHaveCount(2);
   const order = await combat.gm.locator('.turn-order li .link').first().innerText();
   const end = combat.player.getByRole('button', { name: 'Encerrar meu turno' });
   for (const name of order === 'Lobo' ? ['Lobo', 'Goblin'] : ['Goblin', 'Lobo']) {
@@ -628,6 +630,8 @@ test('combat carousel keeps its size and proportions across viewer replacements'
 
 test('combat carousel reorders turns, synchronizes events and rolls initiatives', async ({ table: { gm, player } }) => {
   const { page } = gm;
+  // Exercise combat controls without waiting on WebGL dice playback in both Electron windows.
+  await Promise.all([page, player.page].map(client => client.emulateMedia({ reducedMotion: 'reduce' })));
   await page.setViewportSize({ width: 1600, height: 900 });
   await createMap(gm, 'Passagem');
   await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: player.name });
@@ -638,6 +642,8 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   const dock = page.locator('.battle-dock');
   await expect(dock.locator('.portrait')).toHaveCount(3);
   const order = dock.locator('.turn-order li');
+  await expect(dock.locator('.turn-order .initiative > b')).toHaveCount(3);
+  await expect(order.first()).toHaveAttribute('draggable', 'true');
   const first = await order.first().getAttribute('data-id');
   await order.first().dragTo(order.last());
   await expect(order.last()).toHaveAttribute('data-id', first ?? '');
@@ -655,9 +661,9 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   const roll = player.page.getByRole('button', { name: 'Rolar iniciativa de Lobo', exact: true });
   await roll.click();
   await expect(roll).toHaveCount(0);
-  await expect(dock.locator('.initiative')).toHaveCount(1);
+  await expect(dock.locator('.initiative > b')).toHaveCount(1);
   await dock.getByRole('button', { name: 'Rolar todas as iniciativas' }).click();
-  await expect(dock.locator('.initiative')).toHaveCount(3);
+  await expect(dock.locator('.initiative > b')).toHaveCount(3);
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
   const appearance = dock.locator('details.dock-settings').filter({
     has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),

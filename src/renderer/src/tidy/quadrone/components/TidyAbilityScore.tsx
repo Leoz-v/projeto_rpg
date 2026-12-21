@@ -1,6 +1,9 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Ability } from '../host-api';
+import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { buildSkillRollContextMenu } from '../context-menu/builders';
+import { useTidySetting } from '../settings/store';
 import type { TidyAbilityEntry, TidyCharacterContext } from '../types';
 
 interface Props {
@@ -21,6 +24,8 @@ export function TidyAbilityScore({
   ctx, ability, swap, inlineEditable, pending, sourceSnapshot, onScoreChanged, onOpenScoreEditor,
 }: Props) {
   const { canEdit, unlocked, actions, setDetail } = ctx;
+  const { openMenu } = useTidyContextMenu();
+  const [menusEnabled] = useTidySetting('useContextMenu');
   const uniqueId = useId();
   const inputId = `ability-score-${ability.key}-${uniqueId}`;
   const sourceValue = ctx.character.baseScores?.scores[ability.key] ?? ability.score;
@@ -82,7 +87,13 @@ export function TidyAbilityScore({
             data-tidy-sheet-part="ability-roller" title={rollTitle} disabled={!canEdit} onClick={roll}
             onContextMenu={(e) => {
               e.preventDefault();
-              setDetail({ title: ability.label, stat: ability.stat, signedTotal: false });
+              const inspect = () => setDetail({ title: ability.label, stat: ability.stat, signedTotal: false });
+              const manual = ctx.roller?.rollManual;
+              if (!menusEnabled || !manual || !canEdit) { inspect(); return; }
+              openMenu(e, buildSkillRollContextMenu({
+                label: ability.label, canRoll: canEdit, onRollNormal: roll, onInspect: inspect,
+                onRollManual: () => manual({ kind: 'ability', ability: ability.key }),
+              }), ctx.theme);
             }}>
             <span className="ability-abbr color-text-gold">{ability.abbr}</span>
             <span className="ability-label-container">
@@ -136,7 +147,13 @@ export function TidyAbilityScore({
             data-tidy-sheet-part="ability-roller" title={rollTitle} disabled={!canEdit || editingScore}
             onClick={roll} onContextMenu={(e) => {
               e.preventDefault();
-              setDetail({ title: ability.label, stat: ability.stat, signedTotal: false });
+              const inspect = () => setDetail({ title: ability.label, stat: ability.stat, signedTotal: false });
+              const manual = ctx.roller?.rollManual;
+              if (!menusEnabled || !manual || !canEdit) { inspect(); return; }
+              openMenu(e, buildSkillRollContextMenu({
+                label: ability.label, canRoll: canEdit, onRollNormal: roll, onInspect: inspect,
+                onRollManual: () => manual({ kind: 'ability', ability: ability.key }),
+              }), ctx.theme);
             }}>
             <span className="modifier font-default-large color-text-lightest" data-tidy-sheet-part="ability-mod">{ability.mod.sign}</span>
             <span className="font-label-large color-text-default" data-tidy-sheet-part="ability-value">{ability.mod.value}</span>

@@ -21,6 +21,7 @@ function SavingThrowRow({ ctx, ability }: { ctx: TidyCharacterContext; ability: 
     if (!menusEnabled || !ctx.canEdit) { event.preventDefault(); inspect(); return; }
     openMenu(event, buildSkillRollContextMenu({
       label, canRoll: ctx.canEdit, onRollNormal: roll, onInspect: inspect,
+      onRollManual: ctx.roller?.rollManual ? () => ctx.roller?.rollManual?.({ kind: 'save', ability: ability.key }) : undefined,
       onRollAdvantage: rollMode ? () => rollMode({ kind: 'save', ability: ability.key }, 'advantage') : undefined,
       onRollDisadvantage: rollMode ? () => rollMode({ kind: 'save', ability: ability.key }, 'disadvantage') : undefined,
     }), ctx.theme);

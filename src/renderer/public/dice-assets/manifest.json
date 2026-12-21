@@ -1,0 +1,1958 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "path": "audio/dicehit/coinhit1.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/coinhit1.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/coinhit1.wav",
+      "gitBlob": "f8ee4ac6e128867188c8e17bab0585bac98b79ae",
+      "sha256": "70655d22ff06901f4efb9e5e36029cf89ecd73b4bbb4c18fbb8c8ca197b3f83c",
+      "bytes": 20268
+    },
+    {
+      "path": "audio/dicehit/coinhit2.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/coinhit2.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/coinhit2.wav",
+      "gitBlob": "341c2432bfd4e9675bcb056fad75b227cd050a76",
+      "sha256": "3fef1bc01f3141e71c76079bacecfc1030558ece794461c96dd0a626cc56f60b",
+      "bytes": 18476
+    },
+    {
+      "path": "audio/dicehit/coinhit3.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/coinhit3.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/coinhit3.wav",
+      "gitBlob": "32f5ba1fcec9b9ab143ca4b6301d0fa7e07fcb55",
+      "sha256": "6961592a49a8118ee4ff76012266a1390101c4a598ccdfbd46e223444693bc3c",
+      "bytes": 18476
+    },
+    {
+      "path": "audio/dicehit/coinhit4.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/coinhit4.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/coinhit4.wav",
+      "gitBlob": "1ab4ea1752b6be888b67dfb84fb12c017e5f492a",
+      "sha256": "89137295540904a0206cfd1903780cf0e63d907ff89ed4045e4e02634f2fb2e0",
+      "bytes": 20268
+    },
+    {
+      "path": "audio/dicehit/coinhit5.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/coinhit5.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/coinhit5.wav",
+      "gitBlob": "59cf2c78ac0fc3699af59d2b83c1a0fe51bb6098",
+      "sha256": "3dd6f9a3fd456afca723711c1f55de3c027615513a62cefb56b765364597a9f1",
+      "bytes": 18476
+    },
+    {
+      "path": "audio/dicehit/coinhit6.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/coinhit6.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/coinhit6.wav",
+      "gitBlob": "90ff7e773563579316a161df15713976d3ad8ebd",
+      "sha256": "975bb12afb16a73c8abe44194b912f7c5d8b2d63ec852c04e3a815c85cd2396e",
+      "bytes": 18476
+    },
+    {
+      "path": "audio/dicehit/dicehit1_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit1_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit1_metal.wav",
+      "gitBlob": "cb123af73ce631b60c8a67f0e1ac5bf34df377c7",
+      "sha256": "49a5b39a4603d3081a020537625dc8ab3eccff3a1c9c8c0673b08fa887b19cdb",
+      "bytes": 4924
+    },
+    {
+      "path": "audio/dicehit/dicehit1_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit1.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit1_plastic.wav",
+      "gitBlob": "a7c84e3752fd95bae6b968f17c7f037a778c1ffc",
+      "sha256": "d8dbf93a661a76f62dca2dd4c40744243ccfe9f6e909829ebd6c001c8b5a9766",
+      "bytes": 5584
+    },
+    {
+      "path": "audio/dicehit/dicehit1_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit1_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit1_wood.wav",
+      "gitBlob": "ab9569330b05881a2c06d8f1ab0b5e000ef96a4c",
+      "sha256": "727cea53e90e50f92239e1340e912ea02b59e3f5d621f2a6ed4b38613431b0c6",
+      "bytes": 7388
+    },
+    {
+      "path": "audio/dicehit/dicehit10_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit10_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit10_metal.wav",
+      "gitBlob": "9ec8da03c9568733970c9c66dac3d65273b4c1e8",
+      "sha256": "35e7531b5021b0d5227dd2cf71de3ff80b8c0e0da697fa000bab501df9ac2a50",
+      "bytes": 5052
+    },
+    {
+      "path": "audio/dicehit/dicehit10_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit10.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit10_plastic.wav",
+      "gitBlob": "83d32f6d779ccc858964fe40b1a456e85d8e5e33",
+      "sha256": "7f339515b1c7b48daae99fb62c51c94bce7d7b74cab288caad56d50be8867e91",
+      "bytes": 16936
+    },
+    {
+      "path": "audio/dicehit/dicehit10_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit10_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit10_wood.wav",
+      "gitBlob": "8e559b7fc2c0a19780b8f97895ce64d41c43a99e",
+      "sha256": "968e6c7d2dbdfd43d9b3a7ac4e87ead25375e0864d1e45f62a5f2aa29a282e13",
+      "bytes": 1164
+    },
+    {
+      "path": "audio/dicehit/dicehit11_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit11_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit11_metal.wav",
+      "gitBlob": "dd598cd3bb4f6ddae304bf796089ba30b84da937",
+      "sha256": "e2690964605b7b8819f9bccd2054307d1ebe7d4cdb4a820e369cfbf3c014bb7a",
+      "bytes": 3644
+    },
+    {
+      "path": "audio/dicehit/dicehit11_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit11.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit11_plastic.wav",
+      "gitBlob": "80696c18d5c734b4132c8d4b89571055448b483c",
+      "sha256": "9035cd57f47a384496bd9c8b60a4560ca8c16418877ebd4c1c3d3620f195969b",
+      "bytes": 18960
+    },
+    {
+      "path": "audio/dicehit/dicehit11_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit11_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit11_wood.wav",
+      "gitBlob": "8596afeea340f745a718089f7db6df93500b62ea",
+      "sha256": "7ae5c468302e07be21c6156ea1ec9895cf3c40b8f59180aed6b01180aa9bc837",
+      "bytes": 460
+    },
+    {
+      "path": "audio/dicehit/dicehit12_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit12_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit12_metal.wav",
+      "gitBlob": "a0fccdceee92b76abdb60ad9f91f01268943f140",
+      "sha256": "419a0017e39874fb564a2fdd1ded226a5c921633e7d2c4806ba35f209207d596",
+      "bytes": 1756
+    },
+    {
+      "path": "audio/dicehit/dicehit12_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit12.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit12_plastic.wav",
+      "gitBlob": "b5d3dade2070fa3936398fa9d0d34218a0601278",
+      "sha256": "29ac743850b47766336b5fcb12e8d1762a9ebeb2501978df9499a22a294f6d48",
+      "bytes": 12196
+    },
+    {
+      "path": "audio/dicehit/dicehit12_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit12_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit12_wood.wav",
+      "gitBlob": "195d377621c675ca2c31c636b778f73df6ec0877",
+      "sha256": "10acb6c4c66be3dd2d60e7a33746d15ef7c0313997c404582048ca2ef7788812",
+      "bytes": 2060
+    },
+    {
+      "path": "audio/dicehit/dicehit13_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit13.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit13_plastic.wav",
+      "gitBlob": "9a2b75cc1bf785606e6be174e70cced7296bdc0d",
+      "sha256": "867777726ea91d98aaaf306f5d49a53f3543d06e8de965b6687d551dfa85e7cf",
+      "bytes": 8788
+    },
+    {
+      "path": "audio/dicehit/dicehit14_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit14.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit14_plastic.wav",
+      "gitBlob": "16bbde79b95d4a7b2c8513eae11685a3f6dab7f6",
+      "sha256": "00001d67b2653ac515d53c9c6d169f0a34ac5d265c06aca31c2812d0b0dcb9e8",
+      "bytes": 6688
+    },
+    {
+      "path": "audio/dicehit/dicehit15_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit15.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit15_plastic.wav",
+      "gitBlob": "8a21e9f9674745a0e3b09b857321adef64d78141",
+      "sha256": "642d4dc3edf281d0f6d69509d5fba160cb8c4f2f02bd95ff1a22705d51c2a770",
+      "bytes": 4948
+    },
+    {
+      "path": "audio/dicehit/dicehit2_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit2_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit2_metal.wav",
+      "gitBlob": "dd71733c45ed3515e0faaa51e46090fc2ae9b329",
+      "sha256": "b3fa64d879564c6738d0fe04f2abdf2bdfd1ca0c01b524a146473a72f1bf3440",
+      "bytes": 5884
+    },
+    {
+      "path": "audio/dicehit/dicehit2_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit2.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit2_plastic.wav",
+      "gitBlob": "95308cea1c9646279f026e68b0dd028a476f6f2a",
+      "sha256": "b257495f951db121d45dbe3765120b49bc741a15ae00659343ab15094df67f5d",
+      "bytes": 3596
+    },
+    {
+      "path": "audio/dicehit/dicehit2_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit2_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit2_wood.wav",
+      "gitBlob": "d7ee732bf15d32fd1e82e1c5fd1f72988633e91f",
+      "sha256": "1c73506adbb3d53c17cb8a8cb842aa0ac2052720302ab6feaf2f3c5315f4df99",
+      "bytes": 4124
+    },
+    {
+      "path": "audio/dicehit/dicehit3_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit3_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit3_metal.wav",
+      "gitBlob": "7df70d4207c8284328a9281beaf49ed9f6f1959f",
+      "sha256": "8fb89d7983bacbf2665b8ddebd22d667c5490cd8763604b79e80a509b6e344ac",
+      "bytes": 4236
+    },
+    {
+      "path": "audio/dicehit/dicehit3_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit3.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit3_plastic.wav",
+      "gitBlob": "8ae0a8a2b67bbc6ed8e5e7eda4c80eabe6b4a211",
+      "sha256": "55520e87c21fc98e726a4d9f140f07f007ed43a555d1d6f4bc72cf3e00ebe71c",
+      "bytes": 4452
+    },
+    {
+      "path": "audio/dicehit/dicehit3_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit3_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit3_wood.wav",
+      "gitBlob": "fecd827ddfd3805ad9883203b8d444a762a64e66",
+      "sha256": "72fa04818315d4c661ba9a3dd8956549448f5788e8e76bd573a15d126509fdff",
+      "bytes": 4108
+    },
+    {
+      "path": "audio/dicehit/dicehit4_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit4_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit4_metal.wav",
+      "gitBlob": "8499876ef53611c764cd52ebe20b50b722aaa9bb",
+      "sha256": "7a38ac5675a2bdecd054a5eba767e4920ace8a789e3d7130af5676fc72e069e9",
+      "bytes": 3068
+    },
+    {
+      "path": "audio/dicehit/dicehit4_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit4.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit4_plastic.wav",
+      "gitBlob": "e8207b7c1185d473f752f650e6e0320378d2d2b1",
+      "sha256": "cb390ab8768c465e7f3148cb9e1ae6fbd8e24a1826faaf7a306db1997bb2eccb",
+      "bytes": 3792
+    },
+    {
+      "path": "audio/dicehit/dicehit4_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit4_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit4_wood.wav",
+      "gitBlob": "5683ebff0b963755ef0c5f3987ae0084e45877bf",
+      "sha256": "5d624a54e25968c5307a7bcfd0e400a44f9b1c2797633117a0d46c7e27313d9e",
+      "bytes": 2012
+    },
+    {
+      "path": "audio/dicehit/dicehit5_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit5_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit5_metal.wav",
+      "gitBlob": "e24af1a371dbe2841a15ece22f1c3d79eec86d5f",
+      "sha256": "99e6839f20ea2e978fb2f736a4fdbdb6c61dd5b7eac04edee86ba540b4268072",
+      "bytes": 796
+    },
+    {
+      "path": "audio/dicehit/dicehit5_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit5.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit5_plastic.wav",
+      "gitBlob": "49418640264e5f5618c1f1e8770b268d3703af07",
+      "sha256": "80abf532f080631a9c876f2413dbabe9f8009fc0b229a0c720f9e59b9fe36802",
+      "bytes": 4444
+    },
+    {
+      "path": "audio/dicehit/dicehit5_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit5_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit5_wood.wav",
+      "gitBlob": "b4a4126927a571beca29d899056d7c975870c184",
+      "sha256": "8954af01c296c766e0eaf67dd05079f5c105d817bdc145914d6a9e98fee20f76",
+      "bytes": 1564
+    },
+    {
+      "path": "audio/dicehit/dicehit6_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit6_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit6_metal.wav",
+      "gitBlob": "36097029a8bda7132d87723a2b820f664f0e6c25",
+      "sha256": "09d2112458ee56d5a391f25eafe4359651008d3f1b2534f11963be527a69d3bf",
+      "bytes": 1772
+    },
+    {
+      "path": "audio/dicehit/dicehit6_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit6.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit6_plastic.wav",
+      "gitBlob": "670fb684af64943eabe2e3b3a90393f252839ad6",
+      "sha256": "eafc99a5169c8906dcd091e0b161917d4a454427cb1c2116d6c51f55d5bbb5b5",
+      "bytes": 3564
+    },
+    {
+      "path": "audio/dicehit/dicehit6_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit6_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit6_wood.wav",
+      "gitBlob": "1a24c6019374e101b557988303f167ca24389bb3",
+      "sha256": "be47efa6c8df994193b5ac20ecad92c738bb87b5078ce11cd57af5afa2b263dd",
+      "bytes": 5548
+    },
+    {
+      "path": "audio/dicehit/dicehit7_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit7_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit7_metal.wav",
+      "gitBlob": "09afb200ee66e2765ad0ba55730366516d1077c8",
+      "sha256": "c738310810ceeed27ca8f867604b991c0a7ffaef6c1fbddeef5b63d33fbfcf9a",
+      "bytes": 2476
+    },
+    {
+      "path": "audio/dicehit/dicehit7_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit7.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit7_plastic.wav",
+      "gitBlob": "cba3abbfee25c92cb3f25466f305e2beefa7d064",
+      "sha256": "a99cbebde9b68d9bbcb3d5a09c6a02918e9da4f6ea323a05659b2db7c56b38f6",
+      "bytes": 3748
+    },
+    {
+      "path": "audio/dicehit/dicehit7_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit7_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit7_wood.wav",
+      "gitBlob": "ec45fc92e2baf1a6d28aac2d5a38672c8983230e",
+      "sha256": "1659ef76b81bd5b60fdae82a2aa258ea84f246de3896135091b562f1490b433f",
+      "bytes": 716
+    },
+    {
+      "path": "audio/dicehit/dicehit8_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit8_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit8_metal.wav",
+      "gitBlob": "50e47dd71e16d4f4ff8f8e9079a5ca61efd21df3",
+      "sha256": "adc1eb109703eabc9a78a947274bcd94ea15d3715c004bc3434a3080d78af64d",
+      "bytes": 2924
+    },
+    {
+      "path": "audio/dicehit/dicehit8_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit8.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit8_plastic.wav",
+      "gitBlob": "e6df29483584fc212375b91cdbcaa89c7e03fb83",
+      "sha256": "b33e0ac324ec8c3acf589704d29d2b604157cd2b25afdb12459dec3c954e1390",
+      "bytes": 25496
+    },
+    {
+      "path": "audio/dicehit/dicehit8_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit8_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit8_wood.wav",
+      "gitBlob": "ba84496fb5f4d295c458fef3066e966602b1351c",
+      "sha256": "5a78a48a01f7fd483f784b914ae799078e2ded0389813409a87e7b1d5a6433d2",
+      "bytes": 1820
+    },
+    {
+      "path": "audio/dicehit/dicehit9_metal.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit9_metal.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit9_metal.wav",
+      "gitBlob": "3190f92cc7a55af02cb7b1733fad58318e4cd2f8",
+      "sha256": "d37afccee33c85ec6395e629f8df2926664124c7ca8f940e9f924575b90057f2",
+      "bytes": 1308
+    },
+    {
+      "path": "audio/dicehit/dicehit9_plastic.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/dicehit9.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit9_plastic.wav",
+      "gitBlob": "e7cf956a76724271389f1cbedad16a41af27c0e2",
+      "sha256": "1cf00cc68ea1c8eec18099b97f3b579f63ece8e6691abdae0d00c77d778aad35",
+      "bytes": 21500
+    },
+    {
+      "path": "audio/dicehit/dicehit9_wood.wav",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit9_wood.wav",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/dicehit/dicehit9_wood.wav",
+      "gitBlob": "db16549e55bf27237e070f5baea72f95dcfb3dc6",
+      "sha256": "91feaf9b39978da9f7b8c7e07f51373b62e0d0047250177dfc696a33ee7fefc2",
+      "bytes": 11276
+    },
+    {
+      "path": "audio/felt/surface_felt1.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt1.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt1.wav",
+      "gitBlob": "292bea5b9f3dbf1906755663a0e3af68bd850a01",
+      "sha256": "dd273099408655933b072ee7c740ba02d22a96bad7198b37ddce9ee03c1307c1",
+      "bytes": 12416
+    },
+    {
+      "path": "audio/felt/surface_felt2.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt2.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt2.wav",
+      "gitBlob": "cbc90b682e962a1cba888a77f0276412869f03ae",
+      "sha256": "957b00d7be8f37bb4c0c8acf616fc7961e87c201ce48662f81d053b7a9464418",
+      "bytes": 7092
+    },
+    {
+      "path": "audio/felt/surface_felt3.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt3.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt3.wav",
+      "gitBlob": "73fe1aa3bbf53d53484e0f9d31a32476cde836fd",
+      "sha256": "19ce314801f888de0d3d6d7a4a67b6041cedd1498fa978af779d784e86c83e40",
+      "bytes": 9552
+    },
+    {
+      "path": "audio/felt/surface_felt4.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt4.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt4.wav",
+      "gitBlob": "88ef416e33964533f90ad358194c1d837883b401",
+      "sha256": "565698cda359d7fd704f204d840e99440a2394b37a5ede44baf68c4473597f49",
+      "bytes": 7956
+    },
+    {
+      "path": "audio/felt/surface_felt5.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt5.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt5.wav",
+      "gitBlob": "b503f8d5ee6be16471cf76c96726b3f46f608815",
+      "sha256": "af7ede97c532c27ac51bceffb7ac4cbf1b55b620f7790aa01ebcc39edfed90b4",
+      "bytes": 19608
+    },
+    {
+      "path": "audio/felt/surface_felt6.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt6.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt6.wav",
+      "gitBlob": "f72256d00178a88771e3a95e9513021a232ff9d6",
+      "sha256": "8a9c4124df00d22ee4d59f3ce053c3307550c169ce8e102d17062c9b2c459e59",
+      "bytes": 12012
+    },
+    {
+      "path": "audio/felt/surface_felt7.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/felt/surface_felt7.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/felt/surface_felt7.wav",
+      "gitBlob": "1a7ad299bb28b18b8231e09b62bc070b127ea617",
+      "sha256": "1852a286914d429aeeffb30cdd5ca8df1e42d7a65fb8953cf7416e502b209fe4",
+      "bytes": 11560
+    },
+    {
+      "path": "audio/metal/surface_metal1.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal1.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal1.wav",
+      "gitBlob": "249f21a0dbeadf6e85ee30dda6568f70187f6c9a",
+      "sha256": "93768a6d80b53fc2a4bdf19f17c4b5e8ff3c6dfcf9da3a7ac8f3de1b0a173fc5",
+      "bytes": 96838
+    },
+    {
+      "path": "audio/metal/surface_metal2.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal2.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal2.wav",
+      "gitBlob": "f94a300b4baf4b78a086f59bdefdcc796dae0f8e",
+      "sha256": "35ddc47f4a1ee82ddb3f802381713297c45f279dbe3dfd2297daab62a674dc84",
+      "bytes": 106054
+    },
+    {
+      "path": "audio/metal/surface_metal3.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal3.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal3.wav",
+      "gitBlob": "117b7ba7206dd2f3bde8ada0213a88f445a71c6c",
+      "sha256": "1f6e1129081f06543fd1a4aa98489393eceb47fe325eac86c7d47a40451631fb",
+      "bytes": 78406
+    },
+    {
+      "path": "audio/metal/surface_metal4.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal4.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal4.wav",
+      "gitBlob": "0b73ea74f9cd25b15d96da2177d4204a63769b02",
+      "sha256": "0b46fea88be05c4edab300261bf739a83be29eaee4ccb4254b0707158b30d7e3",
+      "bytes": 73798
+    },
+    {
+      "path": "audio/metal/surface_metal5.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal5.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal5.wav",
+      "gitBlob": "84877255da62122292fbf3da0cd430345681f4e1",
+      "sha256": "4a6ce55c6ba57240801c3f952ced288d8f2f8804354bfe5a5cc5af353baeb474",
+      "bytes": 55366
+    },
+    {
+      "path": "audio/metal/surface_metal6.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal6.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal6.wav",
+      "gitBlob": "4b0516890b3b9df888fbae8983e035b67f673b6d",
+      "sha256": "7cd3d4e7068c6ec16dad3894d738c1ee6b78c0df1eb93f640db0aabfbcd6ffd4",
+      "bytes": 41542
+    },
+    {
+      "path": "audio/metal/surface_metal7.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal7.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal7.wav",
+      "gitBlob": "44328872c45d46ebfc80f41cf6cf39c07264e94e",
+      "sha256": "eacbc779256b110c30ce5296f70a5205a1442643035a2622db93158b16e610bf",
+      "bytes": 92230
+    },
+    {
+      "path": "audio/metal/surface_metal8.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal8.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal8.wav",
+      "gitBlob": "4f2f924678d178bd547dc996767969a9f62bf51a",
+      "sha256": "5884ee8eccc00a4ba405b873f35d96d9a72d61d25eb9bc0cfcf4eba00f9489ee",
+      "bytes": 83014
+    },
+    {
+      "path": "audio/metal/surface_metal9.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/metal/surface_metal9.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/metal/surface_metal9.wav",
+      "gitBlob": "4b2a73df8935707f7184c6da73c6fc1d2bded8d3",
+      "sha256": "e332873cfa002e7479f6acd8629c88cd94026da185ead2d80984cda39d6aabfb",
+      "bytes": 55366
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table1.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table1.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table1.wav",
+      "gitBlob": "dca5581af68b47545fae0c7db822757eaef7056c",
+      "sha256": "d7cd57645eaa338232a792013d20c9f7dd22abbdce580739a055fb7125897bd9",
+      "bytes": 13236
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table2.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table2.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table2.wav",
+      "gitBlob": "09a7025ef4700e1a426378895f4880844bae4a2e",
+      "sha256": "721358e1257bbb2e10283fe9da5bbcee0bd6bf2d779d1e46d349de7f72c3b168",
+      "bytes": 9036
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table3.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table3.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table3.wav",
+      "gitBlob": "6c4310b2ec2a612886e411294d29151209dd04a3",
+      "sha256": "029d95ef8a871942380e06382f1208bf6f5cb8aeaadd3cd543e020165019665d",
+      "bytes": 6372
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table4.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table4.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table4.wav",
+      "gitBlob": "23ddf88c184215c39ac53a273ed13a30ca96884d",
+      "sha256": "502a555c913bade15383979690386c6751ca363b36c2e99841050610939fdd4d",
+      "bytes": 7556
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table5.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table5.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table5.wav",
+      "gitBlob": "1042580b7d4924f3f51e8b5f3d5884db62f7e65a",
+      "sha256": "e8dc0d274e23d6cb81f3c41038f13cf34c5b6f31fd550e7eb133e125c26786d6",
+      "bytes": 8496
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table6.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table6.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table6.wav",
+      "gitBlob": "34960710acd1bfe7ba4f82a2c5a498c2f2eaa684",
+      "sha256": "bc248bfe3f964e49181d2aa0248e52af285c9261f8a16b264f5d090dd0d4d3d9",
+      "bytes": 9028
+    },
+    {
+      "path": "audio/wood_table/surface_wood_table7.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_table/surface_wood_table7.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_table/surface_wood_table7.wav",
+      "gitBlob": "d939bb803b0dde5019151c9a034bf925fe372075",
+      "sha256": "2abb4e3b1dc41616b1c3d11ac1b64554a83125e5faf8f96f5cd0a4022f87d842",
+      "bytes": 7272
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray1.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray1.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray1.wav",
+      "gitBlob": "483e7f41813d1eeb7c2a203154057b66bfc1e0d6",
+      "sha256": "2730b7c50bbac8db8722fc9cdbcb8b536e496a5392b18125e948750e4c8c8521",
+      "bytes": 16656
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray2.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray2.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray2.wav",
+      "gitBlob": "5f721c8b0a84116c917b7ee5613f28b426a7ac2a",
+      "sha256": "e0b290b241e87b48f51ec6e53eacc989f2c2829bf36c691123699bdf9ddb7c82",
+      "bytes": 29144
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray3.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray3.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray3.wav",
+      "gitBlob": "02d6e8efcdd80d175b42504a97a0bb7139a5eb5e",
+      "sha256": "ff4d68625f31481e711713da40fd9fd169f9bd7c43a1753a3c04b14445adaa27",
+      "bytes": 25404
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray4.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray4.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray4.wav",
+      "gitBlob": "a8ea4a0fe008041e7323a76b67aea2a1a77fc6fe",
+      "sha256": "044a57bef6e8904aed3dd514685a24f1ef53819cdde0c09ee126e132f1000052",
+      "bytes": 18732
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray5.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray5.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray5.wav",
+      "gitBlob": "9b9d723f6c1e34be3204c1f0c66a4990faaef6f6",
+      "sha256": "bb258af9118589a2fa15b26eaee15e0012ca3f9de30df78977d4cdb446d985a2",
+      "bytes": 6000
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray6.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray6.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray6.wav",
+      "gitBlob": "f14723e6e50d540ecce66caf6425cf41d7fa3416",
+      "sha256": "a1945e0556035a69bcc43fe8dce54da3c9c8a32d45834af9afd480744f65b5a8",
+      "bytes": 7964
+    },
+    {
+      "path": "audio/wood_tray/surface_wood_tray7.wav",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/sounds/wood_tray/surface_wood_tray7.wav",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/sounds/wood_tray/surface_wood_tray7.wav",
+      "gitBlob": "52ceb59fa1671670f94bb36dca2495ed05c3d29a",
+      "sha256": "09503ae5bca2d5b47910607c1b844ced65459d1afec6697de3f1e448d7fb1c52",
+      "bytes": 6544
+    },
+    {
+      "path": "effects/audio/dsn/bright.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/bright.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "f06c6e878e266af817e399475d56f1324e8539da",
+      "sha256": "bbf4a6cf90b84618086606b333a6a7a4d48d2b2244801be6cc1b0615b630c9e0",
+      "bytes": 22445
+    },
+    {
+      "path": "effects/audio/dsn/darkness.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/darkness.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "c66cd15902ae601bdf142282e3c1d342b0dab3ea",
+      "sha256": "ebb885eb23d9fafa4d77232ac63810d0130e3f6aff0b5f2e9675e320b6ba205a",
+      "bytes": 44196
+    },
+    {
+      "path": "effects/audio/dsn/doublespiral.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/doublespiral.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "f6dcce90ee0a63ac399bb9689327d0085f73d07d",
+      "sha256": "893659bdc95c1d060a279bdba990294935ad5a4d545526f5222329b65b6e53be",
+      "bytes": 42719
+    },
+    {
+      "path": "effects/audio/dsn/epic_fail.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_fail.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "0e08116819402eecb802efeaee057e0af61538ce",
+      "sha256": "d476fe574e70ca8fdb760a25c6bd24230ae04aeb6178d3a8cb9835ec338b8c12",
+      "bytes": 120056
+    },
+    {
+      "path": "effects/audio/dsn/epic_win.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_win.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "93a6d8167dbe93a30b1f482b5851542ade28715d",
+      "sha256": "a1a03252a044a3ce7286fa75d676abe0e8a31075653e9e14bed59fd9cbe2268a",
+      "bytes": 82496
+    },
+    {
+      "path": "effects/audio/dsn/hit_glass.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/hit_glass.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "e4e5383b436f828993c0e8155282473d7d474193",
+      "sha256": "ad1fb028fe03feb0b9deb7c741701f04fe391590cfa33368fc7c8a57055b2d12",
+      "bytes": 10784
+    },
+    {
+      "path": "effects/audio/dsn/sparkles.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/sparkles.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "55e8cb2143607e95172cfa25fc8746a35db9c6dc",
+      "sha256": "c61d549ea0473adb63bf73cdc731af10418b67734d078154523432690140c726",
+      "bytes": 95984
+    },
+    {
+      "path": "effects/audio/dsn/thormund.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/thormund.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "89c6747cd52fdc7b4daf034a5316a4e9e95af80e",
+      "sha256": "a88bfeae913fe99977bad16c43c1f60123e6f5b5407f367a2385ced08c7a5398",
+      "bytes": 67208
+    },
+    {
+      "path": "effects/audio/dsn/vortex.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/vortex.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "a2dd5d06f5e4c3e7917010dd45bb52e22be5615e",
+      "sha256": "5b270de6abdc9f3cdd8f0b132aaa5a530679750ac1ff010885aa9968b94e8c88",
+      "bytes": 72416
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_000.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_000.ogg",
+      "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f",
+      "bytes": 13915
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_001.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_001.ogg",
+      "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+      "bytes": 15577
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_002.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_002.ogg",
+      "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5",
+      "bytes": 9252
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_003.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_003.ogg",
+      "sha256": "5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514",
+      "bytes": 9429
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_004.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_004.ogg",
+      "sha256": "49fe4fafa2001bd0d312976796824571ca8429851f285997e1327d17bb34fd00",
+      "bytes": 6529
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_000.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_000.ogg",
+      "sha256": "d750cf88097d0c3e69920e6e14496e1444e1a9da01aa4cca8f5ec8cb44c57b4f",
+      "bytes": 6526
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_001.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_001.ogg",
+      "sha256": "05e513fbd42829060eb37855f8c3866722ec5c39a8937c9bfde518cc609effa2",
+      "bytes": 6544
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_002.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_002.ogg",
+      "sha256": "710db7451bb7857b9140dfe6afe4621ea2188ad65eda3919c569d1bb285b933d",
+      "bytes": 6562
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_003.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_003.ogg",
+      "sha256": "765290ce32fa108c939a0dbd6fbacbcd05abde622b57b708eb8a64058ef4225a",
+      "bytes": 6618
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_004.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_004.ogg",
+      "sha256": "f535b7cb7835400d8d28bcf9e1cf047ce3c0eb7a6456bdb1a4a27acbec1ed2cb",
+      "bytes": 6641
+    },
+    {
+      "path": "effects/particles/light_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/light_01.png",
+      "sha256": "caedcc5df5bcac4470244d2520d6a64b45b20c1ccf4d918da516c55e3fa365a6",
+      "bytes": 93470
+    },
+    {
+      "path": "effects/particles/light_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/light_02.png",
+      "sha256": "f1bdb57478703fec539f7b8eeceb494c4a23664652b296389f310104be80cfe0",
+      "bytes": 93415
+    },
+    {
+      "path": "effects/particles/light_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/light_03.png",
+      "sha256": "b68627734d08aab3eaf3f94718521553628c75aace1de6c74de28501c1a4c147",
+      "bytes": 100114
+    },
+    {
+      "path": "effects/particles/magic_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/magic_01.png",
+      "sha256": "398479ea280c8161d0b6d509ca97eefb27e989c7832b404abcb65faae3e922ff",
+      "bytes": 81687
+    },
+    {
+      "path": "effects/particles/magic_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/magic_02.png",
+      "sha256": "6443e90834abcae4c3848d7ebca99ff0d9fcad19a07f49f77ad64710a3e39b36",
+      "bytes": 86500
+    },
+    {
+      "path": "effects/particles/magic_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/magic_03.png",
+      "sha256": "c2ef5fe86cd2fd08e5b9768389ab6580b346c391db3c7c09fc9b0a63e00ec4ce",
+      "bytes": 58093
+    },
+    {
+      "path": "effects/particles/magic_04.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/magic_04.png",
+      "sha256": "8255a4a3bd9209a0d3a45f0636524ff0d2953adc7d6819041703107379ab63ba",
+      "bytes": 50082
+    },
+    {
+      "path": "effects/particles/magic_05.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/magic_05.png",
+      "sha256": "92fb8c7a1d9bc14e052526c0505502c3e5b37d27502fa3d36d2c80b4565b62ef",
+      "bytes": 74794
+    },
+    {
+      "path": "effects/particles/scorch_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/scorch_01.png",
+      "sha256": "ea72697696638786ccd4795a346d177b1b6a904331b5536a7e85a7ed927b93a5",
+      "bytes": 60598
+    },
+    {
+      "path": "effects/particles/scorch_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/scorch_02.png",
+      "sha256": "b36daaabbe0480b74e1e8d6b0b2e9a2d01974109b42b8a39c430af7739a953a1",
+      "bytes": 74485
+    },
+    {
+      "path": "effects/particles/scorch_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/scorch_03.png",
+      "sha256": "531956355c8adcf6fbe0111788e68630c4b16209f9d7a6136978361a308202ec",
+      "bytes": 91921
+    },
+    {
+      "path": "effects/particles/scratch_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/scratch_01.png",
+      "sha256": "7dc0b16a5240738273684bfdf423eefd8a135356af1fee759217cdd560a4a935",
+      "bytes": 65462
+    },
+    {
+      "path": "effects/particles/smoke_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_01.png",
+      "sha256": "e8724c219e8d35859167fc0a7e207e13c72ccf0c29704909b9bb3d3dc71c6cf7",
+      "bytes": 97452
+    },
+    {
+      "path": "effects/particles/smoke_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_02.png",
+      "sha256": "c405cc0ceb31a239dfd873fffdfdfe3ff2056eebd5fcc77dfba1d9fdfed585c7",
+      "bytes": 96825
+    },
+    {
+      "path": "effects/particles/smoke_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_03.png",
+      "sha256": "a71f8abcac64f8d73a94625cc9a10033dbeafa7eaea750560cba0daa73fe8752",
+      "bytes": 39737
+    },
+    {
+      "path": "effects/particles/smoke_04.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_04.png",
+      "sha256": "2db2f69874cdb1e5203f2f86803d5debde30402590cf50a810afaba882184616",
+      "bytes": 97568
+    },
+    {
+      "path": "effects/particles/smoke_05.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_05.png",
+      "sha256": "e88c8416bd8da1b3f9f19e615dcebdf42f71045799cb4c41f545cb16dd835e35",
+      "bytes": 83445
+    },
+    {
+      "path": "effects/particles/smoke_06.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_06.png",
+      "sha256": "d988b03bb46797be913333f06b26ff2aad55ec082cfb7d3d18ce86ccb71559b5",
+      "bytes": 62156
+    },
+    {
+      "path": "effects/particles/smoke_07.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_07.png",
+      "sha256": "f7419fa4f11e346d0fb36a17ecbf616083c6962633c7847d92119c994ed9b4e4",
+      "bytes": 77838
+    },
+    {
+      "path": "effects/particles/smoke_08.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_08.png",
+      "sha256": "eae1d92c205a2654254281d470ee70cce86cf4e8e849db29e4d5edff0f67c695",
+      "bytes": 90424
+    },
+    {
+      "path": "effects/particles/smoke_09.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_09.png",
+      "sha256": "7c66cf05c52aefb1f3e37c54917289a11d9268a995dbc4effc8ca80242a4122b",
+      "bytes": 87963
+    },
+    {
+      "path": "effects/particles/smoke_10.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/smoke_10.png",
+      "sha256": "35d1082a87de7558aeeab210fecb43997c958e162ede896587d1930f66e6ae67",
+      "bytes": 90497
+    },
+    {
+      "path": "effects/particles/spark_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_01.png",
+      "sha256": "5902da3a324cad0a4b5a88ce1e3c9cc18fee50922c358ce93d8c9f1ad7708f0a",
+      "bytes": 95070
+    },
+    {
+      "path": "effects/particles/spark_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_02.png",
+      "sha256": "f7c5f1f849657eed79fd7b663be5a57829450a1e4fdc4a062049a05b9a406e89",
+      "bytes": 101613
+    },
+    {
+      "path": "effects/particles/spark_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_03.png",
+      "sha256": "90f322bebe5facea2f60afe88d98dd80a21479ed3212e605d61e88a896f3e1db",
+      "bytes": 79574
+    },
+    {
+      "path": "effects/particles/spark_04.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_04.png",
+      "sha256": "3cba35b80a97c12283a8ecd41780a0412194de14562cbffc7f04e9157183f772",
+      "bytes": 83811
+    },
+    {
+      "path": "effects/particles/spark_05.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_05.png",
+      "sha256": "9624ea2017b8b2767a9d3b82e978b7fdf5154d83e6756cd919da51447bb97138",
+      "bytes": 64808
+    },
+    {
+      "path": "effects/particles/spark_06.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_06.png",
+      "sha256": "fe6d473393d3b9350c7a654b7cb5fbd343766b5b5b11d3e4aba476832d4a6d3f",
+      "bytes": 46347
+    },
+    {
+      "path": "effects/particles/spark_07.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/spark_07.png",
+      "sha256": "216101e7b54c627b4aa780649a21f0ef9146d2566f52699284d091ef00825a26",
+      "bytes": 40968
+    },
+    {
+      "path": "effects/particles/star_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_01.png",
+      "sha256": "3ba3999c944a0767677449412d306c1f230daa1743b31f929533cf77a22ecf5d",
+      "bytes": 42118
+    },
+    {
+      "path": "effects/particles/star_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_02.png",
+      "sha256": "a0b7624a2e6f6825a3e93ddec685728c4d3de03b77bbf2a2e425b7a6d3d0215b",
+      "bytes": 49897
+    },
+    {
+      "path": "effects/particles/star_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_03.png",
+      "sha256": "dac75aa35e5191de1917ec076d47f3b43a47b80d9aae6eefffb920c5ceba3601",
+      "bytes": 56622
+    },
+    {
+      "path": "effects/particles/star_04.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_04.png",
+      "sha256": "6485ac16c773663bd39346f3bedae04465ac14c661eb47cc5cfa935cdbf6c2ec",
+      "bytes": 30613
+    },
+    {
+      "path": "effects/particles/star_05.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_05.png",
+      "sha256": "1e8ab968178e507824ab28353c0ffffa918ae3adbcf89513d3db50a17b7bc8a2",
+      "bytes": 62216
+    },
+    {
+      "path": "effects/particles/star_06.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_06.png",
+      "sha256": "65d3ff5aa87ec0770c11fe1293fdc70cdc5ccf0eabc2e2fd6a1ead922051035e",
+      "bytes": 35453
+    },
+    {
+      "path": "effects/particles/star_07.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_07.png",
+      "sha256": "d3bc9b8f1960baab452e8a5e816b9edeee4420dbed5ddd7ebe174519860a451a",
+      "bytes": 32369
+    },
+    {
+      "path": "effects/particles/star_08.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_08.png",
+      "sha256": "05f24d1ee76c1464074cbca58155e4be517fefd34a7001bb012561647cc3dec3",
+      "bytes": 26479
+    },
+    {
+      "path": "effects/particles/star_09.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/star_09.png",
+      "sha256": "4255985e312a0058dc0c4f8b5befc902da17e6be5e5252007f3c7b02bb150157",
+      "bytes": 50142
+    },
+    {
+      "path": "effects/particles/twirl_01.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/twirl_01.png",
+      "sha256": "ba3f4996a5a91ea3cba6817a9b4770a385a82ef0b9350cbda5c0f140d182af7e",
+      "bytes": 51060
+    },
+    {
+      "path": "effects/particles/twirl_02.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/twirl_02.png",
+      "sha256": "3963633f6b2395a3fa95b9f4f65f22a4d38a2c561d9312dfff4646b71c7aa6e2",
+      "bytes": 76886
+    },
+    {
+      "path": "effects/particles/twirl_03.png",
+      "origin": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "reference": "PNG (Transparent)/twirl_03.png",
+      "sha256": "69baaab4bc68473e9f926dc249a1d1b58f759c88906e10ac859bf43ac3cfbc8b",
+      "bytes": 81463
+    },
+    {
+      "path": "environments/shanghai_bund_1k.hdr",
+      "origin": "https://polyhaven.com/a/shanghai_bund",
+      "license": "CC0-1.0",
+      "reference": "Greg Zaal",
+      "sha256": "77276a6b67cbf09611efc46e55871eead34e1fc6fa107db412207b91cf74697e",
+      "bytes": 1640377
+    },
+    {
+      "path": "environments/warm_restaurant_night_1k.hdr",
+      "origin": "https://polyhaven.com/a/warm_restaurant_night",
+      "license": "CC0-1.0",
+      "reference": "Greg Zaal and Jarod Guest",
+      "sha256": "a2100b4a4be021707604e7e839833c7ce9e77d6bf23243b2e85c0ef13ef3230f",
+      "bytes": 1454358
+    },
+    {
+      "path": "fonts/vtt-symbols.woff2",
+      "origin": "https://github.com/googlefonts/Signika",
+      "license": "OFL-1.1",
+      "reference": "Prior VTT independent symbol subset and original compass glyph; script in feat/dice-so-nice",
+      "sha256": "cf829b65ada6b125de2e2f368431b380d2332bab6c9a23bfc21b299feb831ffe",
+      "bytes": 3520
+    },
+    {
+      "path": "textures/astral.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/astral.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/astral.png",
+      "gitBlob": "59140363bd44df815e39bc0afc93e64668417cb2",
+      "sha256": "3aa1f3a7027842ad435f91c1da2c02bdafd88f569e2e32e65dbfca3427d2196d",
+      "bytes": 13040
+    },
+    {
+      "path": "textures/cheetah.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/cheetah.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/cheetah.png",
+      "gitBlob": "1d6d4b4db35c94ab23b61f433b2b0b757ca5cd69",
+      "sha256": "f705c1495807e5aa9b58001dc46a86fc6a817215e03258a47c758321e5d4f1d5",
+      "bytes": 42588
+    },
+    {
+      "path": "textures/cloudy.alt.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/cloudy.alt.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/cloudy.alt.png",
+      "gitBlob": "4c6e265843255155e92976ab41516266e5726c5e",
+      "sha256": "91830bb850d64fd223ddcd11268ee6456670c8970969d943f29a1e45a650f09f",
+      "bytes": 25609
+    },
+    {
+      "path": "textures/cloudy.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/cloudy.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/cloudy.png",
+      "gitBlob": "e311aaa38559284c6f6fd54aaab3936f37d02285",
+      "sha256": "1271bb214dfb3c55ba7b39dbc0e7a975f82a004c5ac1062a27a4f151701bf3be",
+      "bytes": 76758
+    },
+    {
+      "path": "textures/coin/heads_bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/coin/heads_bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/coin/heads_bump.png",
+      "gitBlob": "21c6fe02004dbbb623e050145c301911ac579073",
+      "sha256": "367e7631a07c006963169640935926ff118b9156a9b84ffb19bdc6c8446d5eb1",
+      "bytes": 18049
+    },
+    {
+      "path": "textures/coin/heads.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/coin/heads.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/coin/heads.png",
+      "gitBlob": "de62ef7f0ed16703f88d33b6d53b1a61b8da7868",
+      "sha256": "3b05f0fd6b9b596da91b0b243e6dd7398a31cc94ebeaef329d24d183309c39e4",
+      "bytes": 134303
+    },
+    {
+      "path": "textures/coin/tail_bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/coin/tail_bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/coin/tail_bump.png",
+      "gitBlob": "3a10644c5100333599c2a33c24f9adaabbdbef0c",
+      "sha256": "a9d153ec04939ea37ade5f78e689a4e59e50f93465a6bda8162f0e446aa9323c",
+      "bytes": 16700
+    },
+    {
+      "path": "textures/coin/tail.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/coin/tail.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/coin/tail.png",
+      "gitBlob": "a3bf5832c3723f5dd38e1bee1b7bfe95a42a8c48",
+      "sha256": "5dc2a122906e5ffdcb0e22d556e45cd43bcbb01c0ed43a12c6876df293417695",
+      "bytes": 132969
+    },
+    {
+      "path": "textures/dragon-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/dragon-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dragon-bump.png",
+      "gitBlob": "f2ab9a45ffb81af6717132c625dc3044f21ca9b6",
+      "sha256": "b99ba39fca3f172e19c0314f243651a35ad98d7f1a9b29c6ab51bf390d1602e2",
+      "bytes": 11099
+    },
+    {
+      "path": "textures/dragon.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/dragon.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dragon.png",
+      "gitBlob": "a7422d77538f09349f01b8a76ec33115e2afe8a6",
+      "sha256": "bed634b02308be2b74641313f39903e5d7b762dcb8ca6add40ba0820ef27d851",
+      "bytes": 15465
+    },
+    {
+      "path": "textures/feather-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/feather-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/feather-bump.png",
+      "gitBlob": "12b938c150a13427f1ea268e8e7a43d4e2cb3b50",
+      "sha256": "497baabc37df43a70bf5bafdefadd58e76cd5810c5a98eb92ab57351d3881062",
+      "bytes": 138184
+    },
+    {
+      "path": "textures/feather.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/feather.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/feather.png",
+      "gitBlob": "4b66f76719c019465dfa2d3bdca5e6f63492c6c2",
+      "sha256": "2d3deadd354e6d3a03863996ebe79001b8abad939f202b6ed1acbec802f213ee",
+      "bytes": 190620
+    },
+    {
+      "path": "textures/fire.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/fire.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/fire.png",
+      "gitBlob": "a7aed237f37ed6949799cf92ddadcc4c381aa962",
+      "sha256": "a3b2ae9e4f12316e04fa83697170db84158adcdc7a261964514d3a64e2be8370",
+      "bytes": 36023
+    },
+    {
+      "path": "textures/glitter-alpha.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/glitter-alpha.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/glitter-alpha.png",
+      "gitBlob": "140f7ff40192ec1cd2f3333558c7f0cd0303b511",
+      "sha256": "ac8346140796f45a92ab990334f7871f4da11d34368d35db4ac2d00e2028d09c",
+      "bytes": 7771
+    },
+    {
+      "path": "textures/glitter-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/glitter-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/glitter-bump.png",
+      "gitBlob": "946162eceaaf7392b83fc15d084ce4a97faed624",
+      "sha256": "da86724af37e92d2943d7f8d68cc4816bc1fe384f182d02223dbf11f13142968",
+      "bytes": 5047
+    },
+    {
+      "path": "textures/glitter.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/glitter.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/glitter.png",
+      "gitBlob": "69696b19231956ff3d2742fc33a6cb37a9f13d6d",
+      "sha256": "3fab3781da878020dea59ab249add9a2fcba4a9c8df99de5a6618fa39fec65b5",
+      "bytes": 3852
+    },
+    {
+      "path": "textures/ice.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/ice.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/ice.png",
+      "gitBlob": "58d7a2602d3e1a753804d13631cec4640419e2f1",
+      "sha256": "2b056bf13182fe99e67f30783bd68e24ab04f0ab9407dd0146d59f88e646e41a",
+      "bytes": 97273
+    },
+    {
+      "path": "textures/leopard.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/leopard.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/leopard.png",
+      "gitBlob": "c0088101971d364c90a06e9f2d7be2a6078b3ffa",
+      "sha256": "8ee19ef55216fa18d10fa3a1f7b059364cb96193a55ea5233aaf0b1ff15642ac",
+      "bytes": 46670
+    },
+    {
+      "path": "textures/lizard-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/lizard-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/lizard-bump.png",
+      "gitBlob": "879f7a3d00ae937abd900f8282836e38d522dd02",
+      "sha256": "98e98c2146b646378d0f9ff288c0029347950d012c4f70e61c9953b4a53a5611",
+      "bytes": 59977
+    },
+    {
+      "path": "textures/lizard.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/lizard.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/lizard.png",
+      "gitBlob": "47ae7bae3872a2014aa67eab636389c01fbd822d",
+      "sha256": "5e7199eff0e394c0f278c24c86ec4003174da7a8a9f33b62f37f536683432f50",
+      "bytes": 59976
+    },
+    {
+      "path": "textures/marble.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/marble.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/marble.png",
+      "gitBlob": "22d31ed964b9265e1975cd1e5f70f010a7fd3860",
+      "sha256": "9129c296e4f13402e33eb75fcda4282ffb0f3ed19e9d75d889134ec00ff4f56a",
+      "bytes": 40203
+    },
+    {
+      "path": "textures/metal-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/metal-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/metal-bump.png",
+      "gitBlob": "241376846e68bc2a9e605eddd2698256b8556b72",
+      "sha256": "8aac1166058be694181d320a2522cdaf2545fa52c95d234e4ed9dc212eb24f82",
+      "bytes": 66964
+    },
+    {
+      "path": "textures/metal.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/metal.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/metal.png",
+      "gitBlob": "e13354427af1a6470442b2f6cac70b2b05644633",
+      "sha256": "d3743c4b124441e01bc7e9d6e6e6e8bd3407a80e4f0caf7b86d5d7c4e48be606",
+      "bytes": 69101
+    },
+    {
+      "path": "textures/noise.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/noise.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/noise.png",
+      "gitBlob": "5c5162bf69382549af3b3e4a7899882b920c7197",
+      "sha256": "b6e09ab944e7695f77226d13ec63b9d3e40d6fa2dd31116f4c49051d7db50a9d",
+      "bytes": 33797
+    },
+    {
+      "path": "textures/paper-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/paper-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/paper-bump.png",
+      "gitBlob": "d1378d3d4937fefa4dae8ae86b15ce5d176c9065",
+      "sha256": "22e2d2f4af360258f3fafdff57fa04e9a0e07d62371f0d186d82f8fbec99b757",
+      "bytes": 36210
+    },
+    {
+      "path": "textures/paper.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/paper.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/paper.png",
+      "gitBlob": "58a8b3c617414df97122fd4c981373b7de217090",
+      "sha256": "b9b02b456edb2eb560786e24ebf21b6420870e6b986fe6ddaa13a6ca3538d53c",
+      "bytes": 33022
+    },
+    {
+      "path": "textures/pips/d6-1-b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-1-b.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "6678b6d5be1870d766f5d5e44c48682e5ac732c6",
+      "sha256": "e686a5c897dde08d02cc4c810aa294d2b498f883556f80135089386d6b8e6e39",
+      "bytes": 3103
+    },
+    {
+      "path": "textures/pips/d6-1-black.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-1-black.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "5bbf20d1fa8582d290660b6fad22cf0fd2b332db",
+      "sha256": "ad9bcba98ff489f7a8ef719f86ea20a78643f1625373b088751c14218e23afa1",
+      "bytes": 2120
+    },
+    {
+      "path": "textures/pips/d6-1.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-1.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "737eaaed2599b63e48cf1fa26a2337f38824c078",
+      "sha256": "20c0d7a69bd3e61993502200a4e1bdeeb396412a844f7b85c8365db91efc10cd",
+      "bytes": 2625
+    },
+    {
+      "path": "textures/pips/d6-2-b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-2-b.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "983d9a34a70e5e0d42d6300c01f767c306693bb7",
+      "sha256": "96d698e43fe2f0dff5104186a9ceb7b3df643bcea0bf393899ae3707bafc915f",
+      "bytes": 5080
+    },
+    {
+      "path": "textures/pips/d6-2-black.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-2-black.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "ea65feeaf08174665912eaa40058601709ab71f5",
+      "sha256": "fd1bd0da3715d3d36654d362cf06ff7f5523b76dd504852b9f190903bb1b1c47",
+      "bytes": 3969
+    },
+    {
+      "path": "textures/pips/d6-2.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-2.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "54d0ced66b262da7015e1cdfe87c04017437688e",
+      "sha256": "4df931f9d4196a88c304c451fe15d0c18c17aacb42718c68817aac9e805c53f0",
+      "bytes": 4955
+    },
+    {
+      "path": "textures/pips/d6-3-b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-3-b.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "0dcb846225e25f88a08ec583ba249b7939b330ae",
+      "sha256": "1ae3438d91745dfcd22ac0e049a9e6c92aeb217ad7523669543a8539e35acb95",
+      "bytes": 6735
+    },
+    {
+      "path": "textures/pips/d6-3-black.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-3-black.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "ae4955dfc34ced768321e39977871120838a8420",
+      "sha256": "ab0ddc610cccf7d9c7f88736188e0df171cc089188af39aa454de6ed56f2dbe8",
+      "bytes": 5555
+    },
+    {
+      "path": "textures/pips/d6-3.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-3.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "7dd036911d9a7f1c182da4f41a7479a1171c5a89",
+      "sha256": "0dc139d752f99794fe72fc8c1b7083e101a03cdccb850c9dc22809e4d449301e",
+      "bytes": 6603
+    },
+    {
+      "path": "textures/pips/d6-4-b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-4-b.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "cfa90254b3afa5a06bfcb38714bba36c1609a7ea",
+      "sha256": "e3efa0eb7af70b2a257227a7755ae4c13f4a839ff67fc99ca55ba4758f062c21",
+      "bytes": 5408
+    },
+    {
+      "path": "textures/pips/d6-4-black.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-4-black.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "f7fd7e0019da1fdd0d4b69c92f696f0bbbd5334c",
+      "sha256": "b19a45332fdbe8b8ab779e3ff992e925a70b712d6b889e35480f9ce93518fa07",
+      "bytes": 5499
+    },
+    {
+      "path": "textures/pips/d6-4.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-4.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "b48668f65858c485d89e7e262c1fe3cac0da5ba1",
+      "sha256": "80407c6c28b3d63f66bc90933dc95370a9e5fcc41b7b08f9dea2f611e732e751",
+      "bytes": 7127
+    },
+    {
+      "path": "textures/pips/d6-5-b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-5-b.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "b7517fba11f993ba3acfcb54af2cca0c2b93c692",
+      "sha256": "82a9b8f233e4d3ea7b35406cc9d048a7618e535b1e407a1671d68920089edce7",
+      "bytes": 7059
+    },
+    {
+      "path": "textures/pips/d6-5-black.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-5-black.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "1e319ff79e66184ab85023551fd94a68f8004a93",
+      "sha256": "6c9d247186ba20aab3554a34715c9827b524160a9040f9537ecc96de6088e21c",
+      "bytes": 7028
+    },
+    {
+      "path": "textures/pips/d6-5.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-5.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "a3dbdad5f4abbbee905d3fec559258c177d252d0",
+      "sha256": "0746fb599fcd7855d0a674ef1544a67d9770f6efd7ef4cdd8cabdaa50723b4a3",
+      "bytes": 8673
+    },
+    {
+      "path": "textures/pips/d6-6-b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-6-b.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "d6290a2581a53539ad20f86ed952830678976025",
+      "sha256": "39fa1fd93f86165e7d05a0da2da05d9317e9f8324cbb4ef994e5dcd247e490db",
+      "bytes": 5667
+    },
+    {
+      "path": "textures/pips/d6-6-black.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-6-black.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "8388d409946ae4a5d2e044c1407935982cc9f336",
+      "sha256": "e5e3236ba615fc44e954a31a07291b71faef14577dd8183fe4c3457377a47960",
+      "bytes": 6834
+    },
+    {
+      "path": "textures/pips/d6-6.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/dot/d6-6.png",
+      "license": "CC-BY-4.0 (historical project grant)",
+      "reference": "Classic d6 pip faces; 2020 original artwork",
+      "gitBlob": "7314cf8de29dcce5d44d57eaff503730394636c0",
+      "sha256": "1cef826a108501c31a072bba85e868cfae58f3bfaa96267cbc4c4d331c63a4c8",
+      "bytes": 8816
+    },
+    {
+      "path": "textures/skulls.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/skulls.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/skulls.png",
+      "gitBlob": "bd2f697e8f1b159a85dab4acd46ebb4aaaca905a",
+      "sha256": "d99e15e1d95b70cfe3d514f636bba6f4a24858fc00b467598497805d3ab04678",
+      "bytes": 10174
+    },
+    {
+      "path": "textures/speckles.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/speckles.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/speckles.png",
+      "gitBlob": "78821e416e899d42d9921907e9d7ad5ac00666ad",
+      "sha256": "f78b689f061cd09fc0467e0629c94834d2cac9bb5562d8f6432f4a780b002699",
+      "bytes": 4677
+    },
+    {
+      "path": "textures/stainedglass-bump.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/stainedglass-bump.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/stainedglass-bump.png",
+      "gitBlob": "ae0bbca3d95d176e4904039e941d76fbfcc9ddf0",
+      "sha256": "a9174d00db5f4faba3169cf6f71404e9149834adf6521a811bec4585ec75fa6b",
+      "bytes": 10279
+    },
+    {
+      "path": "textures/stainedglass.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/stainedglass.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/stainedglass.png",
+      "gitBlob": "448c7b5fab098bb8db7e86b973985dab949c1227",
+      "sha256": "c85894b704329c185b32968f48bd8cd28f68afca4bac460419840eb84e61552e",
+      "bytes": 7342
+    },
+    {
+      "path": "textures/stars.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/stars.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/stars.png",
+      "gitBlob": "f5db5ceb6c73c31611367421a1cb0092478ca925",
+      "sha256": "51b0359d724169230f1319621c040da6717b8944d28ee9ad49230062d0526e0f",
+      "bytes": 9234
+    },
+    {
+      "path": "textures/tiger.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/tiger.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/tiger.png",
+      "gitBlob": "c38c1ad9e40c043cf80d8d8f43df99ef87a9758a",
+      "sha256": "5a9e9b17e587c9fbaf7d6d56319fc67aa5479a8f6daffa5ebe6cb6514a0848b7",
+      "bytes": 43183
+    },
+    {
+      "path": "textures/water.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/water.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/water.png",
+      "gitBlob": "c50bbba16e39207ab2bfc5d2182e54e2bebbd368",
+      "sha256": "c9fb9c485e416cafd56ecf5be97c9c8ab6afd65d772d8861114840f499170dcb",
+      "bytes": 58480
+    },
+    {
+      "path": "textures/wood.png",
+      "origin": "https://github.com/MajorVictory/3DDiceRoller/blob/6cfd2191e18b02997a78495b6b301bc72fac9e85/textures/wood.png",
+      "license": "Unlicense (repository grant)",
+      "reference": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/wood.png",
+      "gitBlob": "acb1db260c0195542106e97cd9bda3b3d150d559",
+      "sha256": "b86059a0ff4851c631526b3bb4dbe13aa887a48053a333ce9d36f207346917a2",
+      "bytes": 89322
+    },
+    {
+      "path": "textures/noise-thin-film.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/noise-thin-film.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "62c78bbf2cf81d360862e138f0f318265af7385f",
+      "sha256": "4125e92093be25bff4f164accfc5686c72da65e58050a5517452f0cb59a1d837",
+      "bytes": 15908
+    },
+    {
+      "path": "textures/atlases/pbr-maps.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/pbr-maps.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "ca6dcea78a9bd74caaca10c0d0ab4f0180ebc8da",
+      "sha256": "d730422a9cd9f1105a73d81e75920526589d7efa533e38e9fc67bf91c6853754",
+      "bytes": 4361
+    },
+    {
+      "path": "textures/atlases/pbr-maps.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/pbr-maps.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "02d2b5ab64f872e234010b90b32f31d6ef6aae29",
+      "sha256": "31687b1b0034edbdc6074dc6b9b8b548d741d4650fae292b670410ecf0dd70a9",
+      "bytes": 1455402
+    },
+    {
+      "path": "textures/atlases/spectrum-0.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-0.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "4b07654ee14e514158b1b2b17d651483791bf7c1",
+      "sha256": "c4af7e39e577637801622d17c3da13dbf5c455fb4b4915c1e8157cae44efe7cb",
+      "bytes": 9549
+    },
+    {
+      "path": "textures/atlases/spectrum-0.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-0.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "ab1554146f48667cffa3e1192e94821a576b8a88",
+      "sha256": "e16a43faa9b2fb85774410f4e2616b7fe30cf0059e0f44fbd42c4a52b7a8584e",
+      "bytes": 180778
+    },
+    {
+      "path": "textures/atlases/spectrum-1.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-1.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "fcfae8658f5426e7fc0839360e679bb879f0eff6",
+      "sha256": "fc5837d5476a9da63ff0da0d4e32643fb960d2b83de1124e464259bab1f5d85a",
+      "bytes": 5641
+    },
+    {
+      "path": "textures/bronze/bronze01.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze01.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "f1a871d1d8c10ec6b67bd4c7b30505e843b8e903",
+      "sha256": "4cfd37aac6ab71e7112f3a252797892bbd1d269f51a8c542b995cbbb212f34d4",
+      "bytes": 706831
+    },
+    {
+      "path": "textures/atlases/standard.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/standard.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "678c0ad1ad7f35bd068322a9db53e3fd12e21e94",
+      "sha256": "9b240f3f20a554f930e1b80247d50360fad3c58378f593aa9cc55e4a67e1b2f5",
+      "bytes": 10788
+    },
+    {
+      "path": "textures/atlases/standard.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/standard.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "b23e1ba1fdb6db6be2508fa1bffa59fe7682f595",
+      "sha256": "561fff1b7a41dfac92a9acd3c442c55e78ca74e3590013134b4627d8d4606419",
+      "bytes": 928636
+    },
+    {
+      "path": "environments/foyer_1k.hdr",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/equirectangular/foyer_1k.hdr",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Joost Vanhoutte (Foyer HDRI), credited by Dice So Nice; exact redistribution grant not verified",
+      "gitBlob": "4d32567e161656d93c7385c2e43745d2e9c9b0ba",
+      "sha256": "ca5256fcedc2d1a026e1a09c315cc8b4c6efbf60976adc4442352b678602cf01",
+      "bytes": 1749955
+    },
+    {
+      "path": "textures/bronze/bronze02.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze02.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "d7519fcdb657fa8453aae16c1f96185178e768dc",
+      "sha256": "43ac254540d7e2cb6bb9b3a882cbca7e574741071ba97d65527009d633eff31b",
+      "bytes": 678774
+    },
+    {
+      "path": "textures/bronze/bronze03.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze03.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "541841039981fc0ae03f24b838710ecdf8c45f71",
+      "sha256": "b02cd3213efcbb3b070b7c7c92bcf89a569b16b381f1a153e0c867fc5b9f1965",
+      "bytes": 697833
+    },
+    {
+      "path": "textures/bronze/bronze03a.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze03a.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "2c4b4e7362e5ec46692bb6a0791c9826acaf2747",
+      "sha256": "b4ab93ed494ec12f1fbec48827e09485bbf549d1f34c03f0e2456c6710dedd52",
+      "bytes": 672140
+    },
+    {
+      "path": "textures/atlases/spectrum-1.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-1.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "d4de897487357a6abc65c7e7d05a874af48f41e5",
+      "sha256": "3f3835bbf6ebf658cb8299cb34c6f80a0874b7ae7428c0637e7187b38654f616",
+      "bytes": 119416
+    },
+    {
+      "path": "textures/atlases/dot.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/dot.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "2ea375c9a3fcac75c0118fddf981a7efc9b72706",
+      "sha256": "2b6e42fba4e6b4d687ffcb1590b92241702d0c70ccbed76e01486c7c4dde3c2b",
+      "bytes": 22002
+    },
+    {
+      "path": "textures/cubemap/nz.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/nz.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "d160c548fcf69d9d931f37568405a179a0ff0c68",
+      "sha256": "dba34328a78d9a9d1e89554661e108f383e78e03743f2a200e3d3728e9f0f412",
+      "bytes": 3772
+    },
+    {
+      "path": "textures/cubemap/pz.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/pz.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "d45bd1a1d6c543e969485aac43901403c88b71cc",
+      "sha256": "fc3cb78d5fa919f759d7d545e2a52802f16a19cbed0fa31571483fec6544ef25",
+      "bytes": 2854
+    },
+    {
+      "path": "textures/bronze/bronze03b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze03b.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "0124098b13fb068103c526822f16b27e41dd6e97",
+      "sha256": "4f9724f7c4c5fa79109365d39702370f8d16dc18ce95bdc1495ad3098ff10cec",
+      "bytes": 620884
+    },
+    {
+      "path": "effects/models/dsn/thormund.glb",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/models/thormund.glb",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "7135b3bcacd01a15edf51b9c652dbd12d0010e40",
+      "sha256": "ddea21e189e5f74ee3bd6f57fc59cb9982de45fff0e696a180e77f58294a7056",
+      "bytes": 1367848
+    },
+    {
+      "path": "effects/textures/dsn/glassimpact_color.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/glassimpact_color.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "920338b47fc86ce9ba422e7addafbe487bbf83a0",
+      "sha256": "f46573d203b502e7953012bb4113e508b1955de3159addcc79318c112d9ce6a8",
+      "bytes": 103780
+    },
+    {
+      "path": "effects/textures/dsn/glow_point_red_gold.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/glow_point_red_gold.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "51c56f3c7d5872fddd1e881e52f0a80e33d58e7a",
+      "sha256": "fc4829fc20f2f5f15842ceb523ecc9d309f975a2ddfd059f8dea3817b2464f0a",
+      "bytes": 3188
+    },
+    {
+      "path": "effects/textures/dsn/magic01.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/magic01.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "d7dbda68429d5ae1a06c95e83d57a16cb3bb0111",
+      "sha256": "1245b39b835608aa6bb614d9b259ba1b594e3b2d40fcc5787dd1d33d83afa080",
+      "bytes": 2690
+    },
+    {
+      "path": "effects/textures/dsn/sparks_core.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/sparks_core.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "51896ba0928e2f2d441dc6ea1a0f126082472b57",
+      "sha256": "7e9a2a961c43ff573c69c18d7f634e23f54716420be5a22b68b4afff68152e78",
+      "bytes": 734
+    },
+    {
+      "path": "textures/atlases/dot.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/dot.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "a249b2b428c84ee257d37c83a535afe4900d53c1",
+      "sha256": "905ceaa4139df7afaf2c9dbe2924c83703deda25e0e7fd0404d38ceb8f6cb66d",
+      "bytes": 3718
+    },
+    {
+      "path": "textures/coin/heads.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/heads.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "ff2fc84d6535a30e52eb395627a361e407a2f004",
+      "sha256": "15126ef0420167a353c1b952eb8be71580b85f2632ccc88f3b04204234d010af",
+      "bytes": 21850
+    },
+    {
+      "path": "textures/coin/tail.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/tail.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "0426a4d5b9c5ee8747f8cd2d989598230f74f101",
+      "sha256": "ddf3d9fffb7076e2d203d120be952002fd892c19b0895e3b7182fceb221e88dd",
+      "bytes": 20294
+    },
+    {
+      "path": "textures/coin/tail_bump.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/tail_bump.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "94cb937dfc23cebd25fcb9e6886379084fa834f9",
+      "sha256": "af3e80ee7ebeb0f7ef391c6900eb3830f112984c50235379dbc86712192546ac",
+      "bytes": 4748
+    },
+    {
+      "path": "textures/cubemap/nx.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/nx.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "b05702d8e6014729a2a5d766baa67a986e3d7bcb",
+      "sha256": "bdf395c2b9ead43055d6c55fa81076feae9219e6252ca85ffbffcaea41dcbdf5",
+      "bytes": 1432
+    },
+    {
+      "path": "textures/cubemap/ny.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/ny.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "38ea1aa6426eb80634b7ebb3e19e7c183f57e85e",
+      "sha256": "cc1dbc6dd06f84ef09ca2bc110910b889d3546286b62e05b2a88dc4a421f5596",
+      "bytes": 4960
+    },
+    {
+      "path": "textures/cubemap/px.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/px.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "211c540aca2e9ef478632dba9ccc10340c5fe5f1",
+      "sha256": "d2ddd263295215fa677af6b660e68044467bb5cf43ae02c7e6809fca90603d25",
+      "bytes": 2842
+    },
+    {
+      "path": "textures/cubemap/py.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/py.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "8bbe01042b27fba10c2c1f1c4b3cc98e9cd8494b",
+      "sha256": "fd57d5835f744bf05f7c4b190ab352d08a2a8d1e4026c185196266b7ee5090b4",
+      "bytes": 5352
+    },
+    {
+      "path": "textures/coin/heads_bump.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/heads_bump.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "099e2b153de724a976b61076f1ca721973c3b752",
+      "sha256": "1e84f3049b05c6ad3a13f1fa0e210a79cd22c3770d7c1f4830dd5d1eaf8bdad7",
+      "bytes": 3396
+    },
+    {
+      "path": "textures/bronze/bronze04.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze04.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "22db83900a99fa24d073240446ea3fa8269975f1",
+      "sha256": "e6472d564d6d803de7586edfbf6cadb7458d091e8fb523a59e4169d5296ebf9e",
+      "bytes": 698726
+    }
+  ]
+}

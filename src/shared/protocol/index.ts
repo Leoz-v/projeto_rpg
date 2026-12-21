@@ -7,6 +7,8 @@ export * from './intents';
 export * from './messages';
 export * from './patch';
 export * from './state';
+export * from './shared-dice';
+export * from './custom-dice';
 export * from '../collision';
 export * from '../lighting';
 export * from '../lighting-vision';

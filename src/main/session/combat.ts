@@ -1,5 +1,6 @@
 import { tokenEquipmentRollEffects } from './token-block';
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, resourcesAtTurnStart, rollD20, sheetD20, sortWithFollowers, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
 import { hazardTurn } from './hazards';
@@ -63,6 +64,8 @@ export function rollInitiatives(ctx: SessionContext, data: IntentData<'combat.st
         name: token.name,
         mode: input.mode,
         dice: result.dice,
+        ...modifierDiceFields(result.steps),
+        ...recordedSheetDiceTerms(result, input.mode),
         natural: result.natural,
         modifier,
         total,

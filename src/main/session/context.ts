@@ -36,7 +36,7 @@ export interface SessionDeps {
   /** Item do compêndio (usar um item, nota 0074). */
   item(itemId: string, state?: Pick<SessionState, 'content'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */
-  spell(spellId: string): Spell | undefined;
+  spell(spellId: string, state?: Pick<SessionState, 'content'>): Spell | undefined;
 }
 
 export type InventoryEntry = SessionCharacter['inventory']['items'][number];
@@ -47,6 +47,8 @@ export interface StateChange {
   rev: number;
   baseRev: number;
   ops: PatchOp[];
+  /** Only in a player projection, to invalidate older, paginated chat. */
+  chatViewChanged?: true;
 }
 
 export interface IntentOutcome {
@@ -104,9 +106,18 @@ export class SessionContext {
     };
     this.deps = {
       ...deps,
+      rng: {
+        roll: sides => deps.rng.roll(sides),
+        customFaces: denomination => {
+          const term = this.current.customDiceTerms?.find(entry => entry.denomination === denomination);
+          if (!term) throw violation('O dado d' + denomination + ' não existe nesta campanha.');
+          return term.values;
+        },
+      },
       pruneSteps: steps => deps.pruneSteps(steps, this.current),
       itemProblems: entry => deps.itemProblems(entry, this.current),
       item: id => deps.item(id, this.current),
+      spell: id => deps.spell(id, this.current),
       characterSheet: (character, _state, requestedToolCheck) => {
         const adjusted = withAllyAuras(this.current, raw, character);
         return requestedToolCheck === undefined ? raw(adjusted) : deps.characterSheet(adjusted, this.current, requestedToolCheck);
@@ -163,7 +174,34 @@ export class SessionContext {
     return { id: this.deps.newId(), at: this.deps.now(), authorId: playerId };
   }
 
+  private actorLook(actor: Token | SessionCharacter | undefined) {
+    const finish = actor?.diceFinish;
+    const styles = actor?.diceStyles;
+    return { ...(finish ? { diceFinish: finish } : {}), ...(styles ? { diceStyles: structuredClone(styles) } : {}) };
+  }
+
+  private actorLookForToken(tokenId: string | undefined, fallbackCharacterId?: string) {
+    const token = tokenId ? this.current.tokens[tokenId] : undefined;
+    const characterId = token?.characterId ?? fallbackCharacterId;
+    return this.actorLook(characterId ? this.current.characters[characterId] : token);
+  }
+
   appendChat(entry: ChatEntry): PatchOp {
+    // Capture the finish when the Host resolves the roll, not from mutable preferences on arrival.
+    if (entry.kind === 'd20_roll' || entry.kind === 'damage_roll') {
+      entry = { ...entry, ...this.actorLook(this.current.characters[entry.characterId]) };
+    } else if (entry.kind === 'npc_d20_roll' || entry.kind === 'attack_roll') {
+      const tokenId = entry.kind === 'npc_d20_roll' ? entry.tokenId : entry.attackerTokenId;
+      entry = { ...entry, ...this.actorLookForToken(tokenId, entry.kind === 'attack_roll' ? entry.weapon?.characterId : undefined) };
+    } else if (entry.kind === 'initiative_roll') {
+      entry = { ...entry, results: entry.results.map(result => {
+        return result.dice.length > 0 ? { ...result, ...this.actorLookForToken(result.tokenId) } : result;
+      }) };
+    } else if (entry.kind === 'save_roll') {
+      entry = { ...entry, results: entry.results.map(result => {
+        return result.dice.length > 0 ? { ...result, ...this.actorLookForToken(result.targetTokenId) } : result;
+      }) };
+    }
     return { op: 'add', path: '/chat/-', value: entry };
   }
 
