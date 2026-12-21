@@ -32,7 +32,7 @@ export interface SessionDeps {
   /** PV médios do bloco de estatísticas de um monstro do compêndio. */
   monsterHpMax(monsterId: string): number | undefined;
   /** Bloco de estatísticas de um monstro do compêndio. */
-  creature(monsterId: string): Creature | undefined;
+  creature(monsterId: string, state?: Pick<SessionState, 'content'>): Creature | undefined;
   /** Item do compêndio (usar um item, nota 0074). */
   item(itemId: string, state?: Pick<SessionState, 'content'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */

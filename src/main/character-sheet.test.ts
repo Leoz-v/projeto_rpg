@@ -32,6 +32,18 @@ const draft = (overrides: Partial<SessionCharacter> = {}): SessionCharacter => (
 });
 
 describe('characterSheet', () => {
+  it('keeps the sheet of an unchanged record, per compendium, and derives a new record again', () => {
+    const record = draft();
+    const view = characterSheet(record, compendium);
+    expect(characterSheet(record, compendium)).toBe(view);
+    expect(characterSheet(record, { ...compendium })).not.toBe(view);
+    const changed = draft({ baseScores: { method: 'standard_array', scores: { str: 8, dex: 13, con: 14, int: 15, wis: 12, cha: 10 } } });
+    expect(characterSheet({ ...record, baseScores: changed.baseScores }, compendium).sheet?.abilities.str.total).toBe(8);
+    // Um teste de ferramenta pedido na hora não troca a ficha guardada.
+    expect(characterSheet(record, compendium, { kind: 'tool', toolId: 'thieves_tools', ability: 'dex' })).not.toBe(view);
+    expect(characterSheet(record, compendium)).toBe(view);
+  });
+
   it('has no sheet until the ability scores are set', () => {
     expect(characterSheet(draft({ baseScores: null }), compendium)).toEqual({ sheet: null, names: {}, details: {} });
   });

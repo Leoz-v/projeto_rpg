@@ -107,7 +107,10 @@ const getCompendium = (state: Pick<SessionState, 'content'> | undefined = table?
   campaignCompendium(compendium ??= loadSrdCompendium(), state?.content);
 let monsterIds: Set<string> | undefined;
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
-const creatureOf = (id: string) => resolveCreature(getCompendium().creatures, getCompendium().spells, id);
+const creatureOf = (id: string, state?: Pick<SessionState, 'content'>) => {
+  const { creatures, spells } = getCompendium(state);
+  return resolveCreature(creatures, spells, id);
+};
 const monsterExists = (id: string): boolean => {
   monsterIds ??= new Set(getCompendium().creatures.map((c) => c.id));
   return monsterIds.has(id) || creatureOf(id) !== undefined;

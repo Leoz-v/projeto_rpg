@@ -27,14 +27,13 @@ import {
   type Role,
   type SessionCharacter,
   type SessionState,
-  type TerrainHeightfield,
   type Token,
   TokenSchema,
   toPointer,
   NO_MONSTER_USES,
   type WallSegment,
 } from '../../shared/protocol';
-import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
+import { createSessionVisionResolver, type Scene3dVisionData, type SessionVisionResolver } from './vision';
 
 /**
  * Visibilidade por cliente (docs/network-protocol.md, seção 2.12): o mestre vê
@@ -64,12 +63,20 @@ const FALLBACK_VISION = createSessionVisionResolver({
 });
 
 interface MapVisionContext {
-  readonly lightGrid: MapLightGrid;
+  /** Tudo de que a detecção neste mapa depende: enquanto for igual, o contexto vale. */
+  readonly map: GameMap;
+  readonly tokens: readonly Token[];
+  readonly characters: SessionState['characters'];
+  readonly content: SessionState['content'];
+  readonly scene: Scene3dVisionData | undefined;
+
+  readonly lightGrid?: MapLightGrid;
   readonly manualFogBits: Uint8Array;
-  readonly heightfield: TerrainHeightfield | null;
   readonly profiles: Map<string, VisionProfile>;
   readonly targets: Map<string, TargetVisionActor>;
   readonly observerIdsByPlayer: Map<string, ReadonlySet<string>>;
+  /** Por jogador e token; as prévias por um só observador não entram. */
+  readonly detectionsByPlayer: Map<string, Map<string, TargetDetectionResult>>;
 }
 
 /** Os campos de uma entrada do log que citam tokens, sejam quais forem os tipos. */
@@ -683,45 +690,72 @@ function redactMap(
 }
 
 /**
- * Grades de iluminação já calculadas, por resolvedor e por estado: o estado
- * é imutável (cada patch gera outro), então todos os jogadores de um patch
- * usam a mesma (revisão de 28/11/2026). Os perfis de visão são por token, não
- * por jogador, e também se compartilham.
+ * Contextos de visão já calculados, por resolvedor e por estado: o estado é
+ * imutável (cada patch gera outro), então todos os jogadores de um patch usam
+ * os mesmos (revisão de 28/11/2026). Entre estados, o contexto de um mapa é
+ * reaproveitado enquanto nada do que ele usa mudar (nota 0265).
  */
-const visionCaches = new WeakMap<SessionVisionResolver, WeakMap<SessionState, Map<string, MapVisionContext>>>();
+interface VisionCaches {
+  readonly byState: WeakMap<SessionState, Map<string, MapVisionContext>>;
+  latest: Map<string, MapVisionContext>;
+}
 
-/** Pré-calcula a grade de iluminação e contexto de visão por mapa com névoa automática ativa. */
+const visionCaches = new WeakMap<SessionVisionResolver, VisionCaches>();
+
+/** Contexto de visão de cada mapa; a grade de luz só existe com névoa automática ativa. */
 function visionCacheFor(state: SessionState, vision: SessionVisionResolver): Map<string, MapVisionContext> {
-  let byState = visionCaches.get(vision);
-  if (!byState) {
-    byState = new WeakMap();
-    visionCaches.set(vision, byState);
+  let caches = visionCaches.get(vision);
+  if (!caches) {
+    caches = { byState: new WeakMap(), latest: new Map() };
+    visionCaches.set(vision, caches);
   }
-  const known = byState.get(state);
+  const known = caches.byState.get(state);
   if (known) return known;
-  const cache = computeVisionCache(state, vision);
-  byState.set(state, cache);
+  const cache = computeVisionCache(state, vision, caches.latest);
+  caches.byState.set(state, cache);
+  caches.latest = cache;
   return cache;
 }
 
-function computeVisionCache(state: SessionState, vision: SessionVisionResolver): Map<string, MapVisionContext> {
+const sameTokens = (a: readonly Token[], b: readonly Token[]): boolean =>
+  a.length === b.length && a.every((token, i) => token === b[i]);
+
+function computeVisionCache(
+  state: SessionState,
+  vision: SessionVisionResolver,
+  previous: ReadonlyMap<string, MapVisionContext>,
+): Map<string, MapVisionContext> {
+  const tokensByMap = new Map<string, Token[]>();
+  for (const token of Object.values(state.tokens)) {
+    const list = tokensByMap.get(token.mapId);
+    if (list) list.push(token);
+    else tokensByMap.set(token.mapId, [token]);
+  }
   const cache = new Map<string, MapVisionContext>();
-  const allTokens = Object.values(state.tokens);
   for (const map of Object.values(state.maps)) {
-    if (!map.fog.autoEnabled) continue;
-    const scene = vision.sceneFor(map);
-    const lightGrid = computeMapLightGrid(map, allTokens, {
-      heightfield: scene.heightfield,
-      bakedPropLights: scene.bakedPropLights,
-    });
-    const manualFogBits = decodeFogBits(map.fog.manual, map.width, map.height);
+    const tokens = tokensByMap.get(map.id) ?? [];
+    // Consultada sempre: a cena de um asset que ainda não chegou pode aparecer depois.
+    const scene = map.fog.autoEnabled ? vision.sceneFor(map) : undefined;
+    const old = previous.get(map.id);
+    if (old?.map === map && old.scene === scene && old.characters === state.characters &&
+        old.content === state.content && sameTokens(old.tokens, tokens)) {
+      cache.set(map.id, old);
+      continue;
+    }
     cache.set(map.id, {
-      lightGrid,
-      manualFogBits,
-      heightfield: scene.heightfield,
+      map,
+      tokens,
+      characters: state.characters,
+      content: state.content,
+      scene,
+      manualFogBits: decodeFogBits(map.fog.manual, map.width, map.height),
+      ...(scene ? {
+        lightGrid: computeMapLightGrid(map, tokens, { heightfield: scene.heightfield, bakedPropLights: scene.bakedPropLights }),
+      } : {}),
       profiles: new Map(),
       targets: new Map(),
       observerIdsByPlayer: new Map(),
+      detectionsByPlayer: new Map(),
     });
   }
   return cache;
@@ -755,7 +789,31 @@ function tokenDetectionInState(
   if (token.hidden && token.id !== previewObserverId) return HIDDEN_RESULT;
   const map = state.maps[token.mapId];
   const ctx = map ? visionCache.get(map.id) : undefined;
+  if (!ctx || previewObserverId !== undefined) return detectToken(state, allTokens, token, viewer, map, ctx, vision, previewObserverId);
 
+  let detections = ctx.detectionsByPlayer.get(viewer.playerId);
+  if (!detections) {
+    detections = new Map();
+    ctx.detectionsByPlayer.set(viewer.playerId, detections);
+  }
+  let detection = detections.get(token.id);
+  if (!detection) {
+    detection = detectToken(state, allTokens, token, viewer, map, ctx, vision);
+    detections.set(token.id, detection);
+  }
+  return detection;
+}
+
+function detectToken(
+  state: SessionState,
+  allTokens: readonly Token[],
+  token: Token,
+  viewer: Viewer,
+  map: GameMap | undefined,
+  ctx: MapVisionContext | undefined,
+  vision: SessionVisionResolver,
+  previewObserverId?: string,
+): TargetDetectionResult {
   let observerIds: ReadonlySet<string> | undefined;
   if (previewObserverId !== undefined) {
     observerIds = new Set([previewObserverId]);
@@ -804,9 +862,9 @@ function tokenDetectionInState(
     },
     ctx
       ? {
-          lightGrid: ctx.lightGrid,
+          ...(ctx.lightGrid ? { lightGrid: ctx.lightGrid } : {}),
           manualFogBits: ctx.manualFogBits,
-          heightfield: ctx.heightfield,
+          heightfield: ctx.scene?.heightfield ?? null,
         }
       : undefined,
   );
@@ -1417,6 +1475,10 @@ export function opsFor(
   const targetsBefore = redactTargets(prevState.targets, wasVisible);
   const targetsAfter = redactTargets(state.targets, isVisible);
   if (JSON.stringify(targetsBefore) !== JSON.stringify(targetsAfter)) filtered.push({ op: 'replace', path: '/targets', value: targetsAfter });
+
+  // Chat, combate e filas não mudam a visão: sem isso, luzes, tokens e o log já enviado continuam iguais.
+  if (prevState.tokens === state.tokens && prevState.maps === state.maps &&
+      prevState.characters === state.characters && prevState.content === state.content) return filtered;
 
   // A projeção muda também com movimento, névoa, sentidos ou oclusão, sem edição da luz.
   for (const map of Object.values(state.maps)) {
