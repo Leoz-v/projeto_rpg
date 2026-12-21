@@ -144,7 +144,8 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await expectAnchored(options, 'below');
   await gm.page.setViewportSize({ width: 1100, height: 700 });
   await expectAnchored(options, 'below');
-  const initiative = gm.page.getByLabel('Iniciativa de Companheiro');
+  // Exato: enquanto o dado rola, o rótulo é "Iniciativa de Companheiro em andamento" e não há campo.
+  const initiative = gm.page.getByLabel('Iniciativa de Companheiro', { exact: true });
   await initiative.fill('24');
   await initiative.press('Enter');
   await expect(gm.page.locator('.turn-order .initiative')).toHaveText('24');

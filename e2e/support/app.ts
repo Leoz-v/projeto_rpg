@@ -60,9 +60,18 @@ async function launch(name: string, profile: string): Promise<Person> {
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
   // O app precisa abrir o build, não o servidor do `pnpm dev`.
   delete env['ELECTRON_RENDERER_URL'];
+  // As janelas abrem fora do monitor; `E2E_SHOW=1` mostra, para acompanhar um teste. Na CI ninguém está olhando.
+  const offscreen = env['E2E_SHOW'] === undefined && env['CI'] === undefined;
+  if (offscreen) env['VTT_OFFSCREEN_WINDOW'] = '1';
+  // Sem isto, o Chromium pausa a tela que ninguém vê.
+  const background = offscreen ? ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [];
   // O Linux da CI não tem o sandbox SUID do Chromium nem GPU.
   const ci = process.platform === 'linux' && process.env['CI'] !== undefined ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
-  const app = await electron.launch({ args: [ROOT, `--user-data-dir=${profile}`, ...ci], cwd: ROOT, env });
+  const app = await electron.launch({ args: [ROOT, `--user-data-dir=${profile}`, ...background, ...ci], cwd: ROOT, env });
+  if (offscreen) {
+    // O Electron desenha o `confirm` da tela com esta função, no meio do monitor. Quem responde é o `page.on('dialog')`.
+    await app.evaluate(({ dialog }) => { dialog.showMessageBox = () => new Promise(() => undefined); });
+  }
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
