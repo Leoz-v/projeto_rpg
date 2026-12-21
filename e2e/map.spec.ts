@@ -630,6 +630,8 @@ test('combat carousel keeps its size and proportions across viewer replacements'
 
 test('combat carousel reorders turns, synchronizes events and rolls initiatives', async ({ table: { gm, player } }) => {
   const { page } = gm;
+  // Exercise combat controls without waiting on WebGL dice playback in both Electron windows.
+  await Promise.all([page, player.page].map(client => client.emulateMedia({ reducedMotion: 'reduce' })));
   await page.setViewportSize({ width: 1600, height: 900 });
   await createMap(gm, 'Passagem');
   await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: player.name });

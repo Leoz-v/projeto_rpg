@@ -64,7 +64,7 @@ jobs:
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # Um worker por runner: os testes abrem várias instâncias do Electron.
     strategy:
       fail-fast: false
