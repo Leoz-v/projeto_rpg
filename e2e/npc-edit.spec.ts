@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
-import type { Intent } from '../src/shared/protocol';
+import type { Intent, IntentData } from '../src/shared/protocol';
 import { expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
@@ -193,9 +194,12 @@ test('NPC skill and legendary edit controls preserve published instance resource
   await expect(skills.locator('[data-action="roll"]')).toHaveCount(0);
   await skills.getByRole('button', { name: 'Configurar Acrobacia', exact: true }).click();
   const acrobatics = gm.page.getByRole('dialog', { name: 'Configurar Acrobacia' });
+  await acrobatics.getByRole('combobox', { name: 'Atributo da perícia' }).selectOption('wis');
+  await acrobatics.getByRole('combobox', { name: 'Proficiência da perícia' }).selectOption('2');
   await acrobatics.getByRole('spinbutton', { name: 'Bônus total publicado' }).fill('0');
   await acrobatics.getByRole('button', { name: 'Concluir' }).click();
   await expect(skills.locator('li[data-key="acrobatics"] .modifier')).toHaveText('+0');
+  await expect(skills.locator('li[data-key="acrobatics"] [data-proficiency]')).toHaveAttribute('data-proficiency', '2');
   await skills.getByRole('button', { name: 'Configurar Percepção', exact: true }).click();
   const perception = gm.page.getByRole('dialog', { name: 'Configurar Percepção' });
   await perception.getByRole('spinbutton', { name: 'Bônus total publicado' }).fill('12');
@@ -224,7 +228,7 @@ test('NPC skill and legendary edit controls preserve published instance resource
   if (!changed?.monsterId) throw new Error('Missing saved variant');
   expect(changed.uses.spent.legendary_actions).toBe(1);
   const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
-  expect(block).toMatchObject({ ok: true, value: { creature: { skills: { acrobatics: 0, perception: 12 },
+  expect(block).toMatchObject({ ok: true, value: { creature: { skills: { acrobatics: 0, perception: 12 }, skillProficiencies: { acrobatics: 2 }, skillAbilities: { acrobatics: 'wis' },
     passivePerception: 22, legendaryActionUses: { count: 5, lairCount: 4 }, lairXp: 12000,
     traits: expect.arrayContaining([expect.objectContaining({ id: 'legendary_resistance', limit: expect.objectContaining({ count: 6 }) })]) } } });
 });
@@ -319,7 +323,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
 });
 
 
-test('NPC biography and journal respect edit mode and preserve private drafts across variants and concurrent edits', async ({ table: { gm, player } }, testInfo) => {
+test('NPC biography and journal pages preserve private drafts across variants and concurrent edits', async ({ table: { gm, player } }, testInfo) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena biografia');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -348,11 +352,13 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
 
   await sheet.locator('button[data-tab="journal"]').click();
-  await journal.getByRole('textbox', { name: 'Diário do NPC' }).fill('First private note');
-  await journal.getByRole('button', { name: 'Salvar diário' }).click();
-  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toEqual({ text: 'First private note', revision: 1 });
-  await journal.getByRole('textbox', { name: 'Diário do NPC' }).fill('Local unsaved journal');
-  await journal.locator('.tab-content').evaluate(el => { el.scrollTop = 0; });
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Primeira página');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('First private note');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([{ title: 'Primeira página', content: 'First private note', revision: 1, visibility: 'private' }]);
+  await journal.getByRole('button', { name: 'Editar: Primeira página', exact: true }).click();
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Local unsaved journal');
   await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-edit.png') });
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
@@ -360,7 +366,7 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   const updated = (await stateOf(gm)).tokens[token.id];
   if (!updated?.monsterId) throw new Error('Missing saved variant');
   expect(updated.npcBiography).toEqual({ age: '42', biography: '**Secret** history' });
-  expect(updated.npcJournal).toEqual({ text: 'First private note', revision: 1 });
+  expect(updated.npcJournal).toMatchObject([{ title: 'Primeira página', content: 'First private note', revision: 1 }]);
   const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), updated.monsterId);
   expect(block).toMatchObject({ ok: true, value: { creature: { alignment: 'Lawful Neutral' } } });
   expect(JSON.stringify(block)).not.toContain('Secret');
@@ -374,36 +380,44 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   await bio.getByRole('button', { name: 'Descartar rascunho' }).click();
   await sheet.getByTitle('Alternar para Modo Jogo').click();
   await sheet.locator('button[data-tab="journal"]').click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveCount(0);
-  await expect(journal.locator('[data-target="npcJournal.text"]')).toContainText('First private note');
-  await expect(journal).toContainText('rascunho privado não salvo');
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-locked.png') });
-  await journal.getByRole('button', { name: 'Editar: Diário', exact: true }).click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveValue('Local unsaved journal');
-  await journal.getByRole('textbox', { name: 'Diário do NPC' }).fill('GM private draft');
-  await sheet.getByTitle('Alternar para Modo Jogo').click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveCount(0);
-  await expect(journal.locator('[data-target="npcJournal.text"]')).toContainText('First private note');
-  await expect(journal).not.toContainText('GM private draft');
-  await expect(journal).toContainText('rascunho privado não salvo');
-  await journal.getByRole('button', { name: 'Editar: Diário', exact: true }).click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveValue('GM private draft');
+  // Like the PC journal, this editor is independent of the statblock lock.
+  await expect(journal.getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue('Local unsaved journal');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('GM private draft');
 
   await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
   const owner = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
   await expect(owner.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await owner.locator('button[data-tab="journal"]').click();
   const ownerJournal = owner.locator('.tidy-tab[data-tab="journal"]');
-  await ownerJournal.getByRole('button', { name: 'Editar: Diário', exact: true }).click();
-  await ownerJournal.getByRole('textbox', { name: 'Diário do NPC' }).fill('Owner revision');
-  await ownerJournal.getByRole('button', { name: 'Salvar diário' }).click();
-  await expect(journal.getByRole('alert')).toContainText('O diário mudou');
-  await expect(journal.getByRole('button', { name: 'Salvar diário' })).toBeDisabled();
-  await journal.getByRole('button', { name: 'Manter rascunho sobre a versão atual' }).click();
-  await journal.getByRole('button', { name: 'Salvar diário' }).click();
-  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toEqual({ text: 'GM private draft', revision: 3 });
-  await ownerJournal.getByRole('button', { name: 'Encerrar edição privada' }).click();
-  await expect(ownerJournal.getByRole('textbox')).toHaveCount(0);
+  await ownerJournal.getByRole('button', { name: 'Editar: Primeira página', exact: true }).click();
+  await ownerJournal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Owner revision');
+  await ownerJournal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(journal.getByRole('alert')).toContainText('A anotação foi alterada');
+  await expect(journal.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  await journal.getByRole('button', { name: 'Salvar como nova anotação' }).click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Rascunho mestre');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([
+    { title: 'Rascunho mestre', content: 'GM private draft', revision: 1 },
+    { title: 'Primeira página', content: 'Owner revision', revision: 2 },
+  ]);
+  const sourceRow = journal.locator('[data-tidy-journal-id]').filter({ hasText: 'Rascunho mestre' });
+  const targetRow = journal.locator('[data-tidy-journal-id]').filter({ hasText: 'Primeira página' });
+  await sourceRow.dragTo(targetRow);
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página', 'Rascunho mestre']);
+  await journal.getByRole('button', { name: 'Rascunho mestre', exact: true }).click();
+  await journal.getByRole('button', { name: 'Mover página para cima' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Rascunho mestre', 'Primeira página']);
+  await journal.getByRole('button', { name: 'Mover página para baixo' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página', 'Rascunho mestre']);
+  const selectorBox = await journal.locator('.journal-entry-selector').boundingBox();
+  const viewerBox = await journal.locator('.journal-entry-viewer').boundingBox();
+  if (!selectorBox || !viewerBox) throw new Error('Missing journal layout');
+  expect(viewerBox.x).toBeGreaterThanOrEqual(selectorBox.x + selectorBox.width - 1);
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-pages.png') });
+  await journal.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página']);
 
   await owner.locator('button[data-tab="biography"]').click();
   const ownerBio = owner.locator('.tidy-tab[data-tab="biography"]');
@@ -424,6 +438,63 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
 });
 
 
+test('NPC public biography is deliberate, editable, and readable without private sheet access', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Praça');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Observador', owner: 'Ana' });
+  const observer = await tokenOf(gm, 'Observador');
+  if (!observer) throw new Error('Missing observer');
+  await gm.page.evaluate(tokenId => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'token.move', data: { tokenId, to: { x: 100, y: 100 } },
+  }), observer.id);
+  await placeMonster(gm, 'Mage', { name: 'Vigia público' });
+  const token = await tokenOf(gm, 'Vigia público');
+  if (!token) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Vigia público')).toBeDefined();
+  const hud = await openHud(gm, 'Vigia público');
+  await hud.getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia público', exact: true });
+  await sheet.locator('button[data-tab="biography"]').click();
+  const bio = sheet.locator('.tidy-tab[data-tab="biography"]');
+  await bio.getByRole('button', { name: 'Editar biografia', exact: true }).click();
+  await bio.getByRole('button', { name: 'Editar: Biografia privada' }).click();
+  await bio.getByRole('textbox', { name: 'Biografia privada', exact: true }).fill('Identidade secreta');
+  await bio.getByRole('button', { name: 'Salvar biografia', exact: true }).click();
+  await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
+  await bio.getByRole('button', { name: 'Editar: Biografia pública' }).click();
+  await bio.getByRole('textbox', { name: 'Biografia pública', exact: true }).fill('Conhecido na cidade como vigia.');
+  expect((await stateOf(player)).tokens[token.id]?.npcPublicBiography).toBeUndefined();
+  await bio.getByRole('button', { name: 'Salvar biografia pública' }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Publicar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcPublicBiography).toBe('Conhecido na cidade como vigia.');
+  expect((await stateOf(player)).tokens[token.id]?.npcBiography).toBeUndefined();
+  await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-public-biography-edit.png') });
+  await sheet.locator('button[data-tab="journal"]').click();
+  const journal = sheet.locator('.tidy-tab[data-tab="journal"]');
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Privada');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Segredo do diário');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcJournal?.length).toBe(1);
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Rumor');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Vigia da praça.');
+  await journal.getByLabel('Visibilidade').selectOption('shared');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Compartilhar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([{ title: 'Rumor', content: 'Vigia da praça.', visibility: 'shared' }]);
+
+  await (await openHud(player, 'Vigia público')).getByRole('button', { name: 'Ver informações', exact: true }).click();
+  const limited = player.page.getByRole('dialog', { name: 'Vigia público', exact: true });
+  await expect(limited).toContainText('Conhecido na cidade como vigia.');
+  await expect(limited).not.toContainText('Identidade secreta');
+  await expect(limited).toContainText('Vigia da praça.');
+  await expect(limited).not.toContainText('Segredo do diário');
+  await expect(limited.getByRole('button', { name: 'Editar biografia' })).toHaveCount(0);
+  await player.page.screenshot({ path: testInfo.outputPath('npc-public-biography-limited.png') });
+});
+
 test('NPC effects edit declarations separately from live conditions and reject publication when combat starts', async ({ table: { gm, player } }, testInfo) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena efeitos NPC');
@@ -441,6 +512,12 @@ test('NPC effects edit declarations separately from live conditions and reject p
   const live = tab.locator('[data-tidy-sheet-part="actor-effect-tables"]');
   await expect(live).toContainText('Visão no Escuro 60 ft');
   await expect(live).toContainText('Efeitos inativos');
+  const conditions = tab.locator('.tidy-effects-conditions');
+  await expect(conditions.locator('li').nth(3)).toHaveAttribute('data-condition-id', 'exhaustion');
+  await tab.getByRole('button', { name: 'Recolher condições' }).click();
+  await expect(conditions).toHaveCount(0);
+  await tab.getByRole('button', { name: 'Expandir condições' }).click();
+  await expect(conditions.locator('li')).toHaveCount(15);
   await expect(tab.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
   await sheet.getByTitle('Alternar para Modo Edição').click();
   await expect(tab).toBeVisible();
@@ -485,4 +562,211 @@ test('NPC effects edit declarations separately from live conditions and reject p
   await expect(tab.locator('[data-condition-id="blinded"]').getByRole('checkbox')).toBeChecked();
   await expect(tab.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
   await gm.page.screenshot({ path: testInfo.outputPath('npc-effects-locked.png') });
+});
+
+test('NPC statblock play menus, pins and custom sections persist through edit mode', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena NPC');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Goblin');
+  if (!token) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Goblin')).toBeDefined();
+  await (await openHud(gm, 'Goblin')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Goblin', exact: true });
+  const rows = sheet.locator('[data-tidy-section-key="feature:npc:action"]');
+  const menu = gm.page.getByRole('menu');
+  await sheet.getByRole('button', { name: 'Configurar aba', exact: true }).click();
+  const layout = gm.page.getByRole('dialog', { name: 'Configurar aba' });
+  const featureActions = layout.locator('.sortable-listbox').filter({ has: gm.page.locator('[data-section-key="spend"]') });
+  await featureActions.locator('[data-section-key="pin"]').click();
+  await featureActions.getByRole('button', { name: 'Mover para cima' }).click();
+  await featureActions.getByRole('button', { name: 'Mover para cima' }).click();
+  await layout.getByRole('button', { name: 'Salvar', exact: true }).click();
+  const scimitar = rows.locator('[data-item-id="feature:npc:action:scimitar"]');
+  await expect(scimitar.locator('[data-tidy-column-key="row-actions"] > button').first()).toHaveAttribute('aria-label', 'Fixar Scimitar');
+  expect(await scimitar.locator('.tidy-table-actions').evaluate(cell => {
+    const bounds = cell.getBoundingClientRect();
+    return Array.from(cell.querySelectorAll('button')).every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+    });
+  })).toBe(true);
+  await scimitar.locator('.item-name').focus();
+  await gm.page.keyboard.press('Shift+F10');
+  await menu.getByRole('menuitem', { name: 'Ver detalhes' }).click();
+  const reference = gm.page.getByRole('dialog', { name: 'Scimitar', exact: true });
+  await expect(reference).toBeVisible();
+  await expect(reference).toContainText('Acerto / CD');
+  await reference.getByTitle(/Alternar para Modo Edi/).click();
+  await expect(reference.getByRole('button', { name: 'Editar no rascunho' })).toBeVisible();
+  await expect(reference.getByRole('button', { name: /Escolher se/ })).toBeVisible();
+  await reference.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await rows.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
+  await menu.getByRole('menuitem', { name: 'Exibir no chat' }).click();
+  await expect.poll(async () => (await stateOf(player)).chat.some(entry => entry.kind === 'message' && entry.text.includes('Scimitar'))).toBe(true);
+  await rows.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
+  await menu.getByRole('menuitem', { name: 'Fixar nos favoritos' }).click();
+  await rows.getByRole('button', { name: 'Fixar Scimitar', exact: true }).click();
+  const pins = sheet.locator('[data-tidy-sheet-part="npc-feature-pins"]');
+  await expect(pins).toContainText('Scimitar');
+  await pins.getByRole('button', { name: 'Executar fixada: Scimitar' }).click();
+  await expect(sheet.locator('[data-action-id="scimitar"]')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Fechar ação fixada' }).click();
+  await sheet.getByRole('button', { name: 'Pode usar', exact: true }).click();
+  await expect(sheet.locator('[data-tidy-section-key="feature:npc:bonus_action"]')).not.toBeVisible();
+  await sheet.getByRole('button', { name: 'Pode usar', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Configurar características fixadas' }).click();
+  await sheet.getByRole('textbox', { name: 'Apelido de Scimitar' }).fill('Lâmina');
+  await expect(pins).toContainText('Lâmina');
+  await sheet.getByRole('button', { name: 'Configurar características fixadas' }).click();
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  await sheet.locator('button[data-tab="statblock"]').click();
+  await expect(pins).toContainText('Lâmina');
+  await (await openHud(player, 'Goblin')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const playerSheet = player.page.getByRole('dialog', { name: 'Goblin', exact: true });
+  await expect(playerSheet.locator('[data-tidy-sheet-part="npc-feature-pins"]')).toHaveCount(0);
+  await playerSheet.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
+  await expect(player.page.getByRole('menuitem', { name: 'Editar', exact: true })).toHaveCount(0);
+  await player.page.keyboard.press('Escape');
+  await sheet.getByRole('group', { name: 'Filtrar ações', exact: true }).getByRole('button', { name: 'Ações Bônus', exact: true }).click();
+  await expect(rows).not.toBeVisible();
+  await expect(sheet.locator('[data-tidy-section-key="feature:npc:bonus_action"]')).toContainText('Nimble Escape');
+  await sheet.getByRole('group', { name: 'Filtrar ações', exact: true }).getByRole('button', { name: 'Ações Bônus', exact: true }).click();
+  await rows.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
+  await menu.getByRole('menuitem', { name: /Escolher se/ }).click();
+  const sectionDialog = gm.page.getByRole('dialog', { name: 'Escolher seção' });
+  await sectionDialog.getByRole('textbox', { name: 'Nome da nova seção' }).fill('Ataques próximos');
+  await sectionDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
+  const custom = sheet.locator('[data-tidy-section-key="custom:feature:Ataques próximos"]');
+  await expect(custom).toContainText('Scimitar');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-statblock-interactions.png') });
+  await custom.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
+  await menu.getByRole('menuitem', { name: 'Editar', exact: true }).click();
+  await expect(custom.locator('[data-npc-draft-feature]')).toBeVisible();
+  await expect(custom.getByRole('button', { name: 'Editar Scimitar', exact: true })).toBeVisible();
+  await expect(custom.getByRole('button', { name: 'Executar Scimitar', exact: true })).toHaveCount(0);
+  expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+});
+
+
+test('NPC save proficiency is explicit and published totals remain authoritative', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena salvaguardas');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token?.monsterId) throw new Error('Missing NPC');
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  const dex = sheet.locator('.ability.dex');
+  const con = sheet.locator('.ability.con');
+  await expect(dex).toHaveAttribute('data-save-proficiency', 'unknown');
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  const dexSave = dex.getByRole('spinbutton', { name: /Salvaguarda de Destreza/ });
+  await dexSave.fill('4');
+  await expect(dex).toHaveAttribute('data-save-proficiency', 'unknown');
+  await expect(dex).not.toHaveClass(/has-proficiency/);
+  await dex.getByRole('button', { name: /Proficiência de salvaguarda de Destreza/ }).click();
+  await expect(dex).toHaveAttribute('data-save-proficiency', 'proficient');
+  await expect(dexSave).toHaveValue('4');
+  await sheet.getByRole('combobox', { name: 'Nível de desafio' }).selectOption('5');
+  await expect(dexSave).toHaveValue('4');
+  await dexSave.fill('');
+  await expect(dexSave).toHaveAttribute('placeholder', '+5');
+  await expect(dex).toHaveAttribute('data-save-source', 'derived');
+  await con.getByRole('spinbutton', { name: /Salvaguarda de Constituição/ }).fill('0');
+  const conProficiency = con.getByRole('button', { name: /Proficiência de salvaguarda de Constituição/ });
+  await conProficiency.click();
+  await conProficiency.click();
+  await expect(con).toHaveAttribute('data-save-proficiency', 'none');
+  await expect(con.getByRole('spinbutton', { name: /Salvaguarda de Constituição/ })).toHaveValue('0');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-save-proficiency-edit.png') });
+  expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const changed = (await stateOf(gm)).tokens[token.id];
+  if (!changed?.monsterId) throw new Error('Missing variant');
+  const variant = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
+  expect(variant).toMatchObject({ ok: true, value: { creature: { saveProficiencies: { dex: true, con: false }, saves: { con: 0 } }, abilities: { dex: { save: 5 }, con: {save: 0} } } });
+  await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const ownerSheet = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  const ownerDex = ownerSheet.locator('.ability.dex');
+  await expect(ownerDex).toHaveAttribute('data-save-proficiency', 'proficient');
+  await expect(ownerDex).toHaveClass(/has-proficiency/);
+  await expect(ownerDex.locator('.ability-save .value')).toHaveText('5');
+  await expect(ownerSheet.locator('.ability.con')).toHaveAttribute('data-save-proficiency', 'none');
+  await ownerDex.locator('[data-tidy-sheet-part="ability-save-roller"]').click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'npc_d20_roll')).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, modifier: 5,
+    parts: [{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }] });
+  await player.page.screenshot({path:testInfo.outputPath('npc-save-proficiency-play.png')});
+});
+
+test('character journal pages retain their native shared editor after NPC integration', async ({ table: { gm } }) => {
+  await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Escriba' } }));
+  const character = Object.values((await stateOf(gm)).characters).find(entry => entry.name === 'Escriba');
+  if (!character) throw new Error('Missing character');
+  const fixture = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/dwarf-fighter-5.json', 'utf8')) as {
+    character: Pick<IntentData<'character.update'>, 'baseScores' | 'steps'>;
+  };
+  const result = await gm.page.evaluate(async data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.update', data }), {
+    characterId: character.id, baseScores: fixture.character.baseScores, steps: fixture.character.steps,
+  });
+  expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await gm.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Escriba', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Escriba', exact: true });
+  await sheet.locator('button[data-tab="journal"]').click();
+  const journal = sheet.locator('.tidy-tab[data-tab="journal"]');
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Registro');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('PC private note');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[character.id]?.journal).toMatchObject([{ title: 'Registro', content: 'PC private note', visibility: 'private' }]);
+  await expect(journal.getByRole('button', { name: 'Mover página para baixo' })).toHaveCount(0);
+});
+
+test('NPC tools configure draft-only training and use Host tool checks', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena ferramentas');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Vigia')).toBeDefined();
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await expect(sheet.locator('[data-npc-tools]')).toHaveCount(0);
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await sheet.getByRole('button', { name: 'Configurar ferramentas do NPC' }).click();
+  const config = gm.page.getByRole('dialog', { name: 'Configurar ferramentas do NPC' });
+  await config.getByRole('searchbox', { name: 'Buscar ferramenta' }).fill('thieves');
+  await config.getByRole('button', { name: "Adicionar treinamento: Thieves' Tools" }).click();
+  await config.getByRole('button', { name: 'Concluir' }).click();
+  const row = sheet.locator('[data-npc-tools] [data-key="thieves_tools"]');
+  await row.getByRole('combobox', { name: "Atributo: Thieves' Tools" }).selectOption('wis');
+  await row.getByRole('button', { name: "Thieves' Tools: Proficiente" }).click();
+  await expect(row.locator('[data-proficiency]')).toHaveAttribute('data-proficiency', '2');
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-tool-edit.png') });
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const saved = (await stateOf(gm)).tokens[token.id];
+  if (!saved?.monsterId) throw new Error('Missing variant');
+  const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), saved.monsterId);
+  expect(block).toMatchObject({ ok: true, value: { creature: { toolTraining: [{ toolId: 'thieves_tools', proficiency: 2, ability: 'wis' }] } } });
+  const sidebarToggle = sheet.locator('.sidebar-toggle');
+  if (await sidebarToggle.getAttribute('aria-expanded') !== 'true') await sidebarToggle.click();
+  const roller = row.getByRole('button', { name: "Rolar Thieves' Tools" });
+  await expect(roller).toBeEnabled();
+  await roller.click();
+  await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, label: "Thieves' Tools", modifier: 3 });
+  await row.getByRole('button', { name: "Configurar teste: Thieves' Tools" }).click();
+  const check = gm.page.getByRole('dialog', { name: "Teste de Thieves' Tools" });
+  await expect(check).toBeVisible();
+  await check.getByRole('combobox', { name: 'Atributo', exact: true }).selectOption('dex');
+  await check.getByLabel('Modo de rolagem').selectOption('advantage');
+  await check.getByRole('button', { name: 'Rolar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 6, mode: 'advantage',
+    target: { kind: 'tool', toolId: 'thieves_tools', ability: 'dex' } });
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-tool-roll.png') });
 });

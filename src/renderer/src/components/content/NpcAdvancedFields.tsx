@@ -5,6 +5,7 @@ import { CREATURE_EDITOR } from './content-kinds';
 import { useContentRefs } from './ContentWorkspace';
 import { SchemaField } from './SchemaForm';
 import { isObject, itemsOf, issuesByPath, resolve, type JsonSchema, type JsonValue } from './schema-form';
+import type { ItemTableControls } from '../../tidy/quadrone/components/TidyItemTable';
 import { NpcDraftFeatureTables } from '../../tidy/quadrone/components/NpcDraftFeatureTables';
 import type { NpcDraftFeatureRef } from '../../tidy/quadrone/components/npc-statblock-draft';
 import type { TidyTheme } from '../../tidy/quadrone/types';
@@ -17,8 +18,8 @@ const GROUPS = [
 
 /** The same declarative form controls as the campaign creature editor,
  * arranged in NPC sheet sections rather than a second standalone editor. */
-export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, theme }: {
-  view: TableView; tokenId: string; draft: Creature; change: (next: Creature) => void; disabled: boolean; theme: TidyTheme;
+export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, theme, controls, initialFeature }: {
+  view: TableView; tokenId: string; draft: Creature; change: (next: Creature) => void; disabled: boolean; theme: TidyTheme; controls: ItemTableControls; initialFeature?: NpcDraftFeatureRef;
 }) {
   const refs = useContentRefs(view.state.content, true);
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
@@ -65,7 +66,7 @@ export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, them
       </details>;
     })}
   </fieldset></div>;
-  return <NpcDraftFeatureTables draft={draft} change={change} sheetId={tokenId} theme={theme} disabled={disabled}
+  return <NpcDraftFeatureTables draft={draft} change={change} controls={controls} initialFeature={initialFeature} theme={theme} disabled={disabled}
     renderEditor={renderFeature} advanced={advanced} />;
 }
 

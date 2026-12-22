@@ -476,7 +476,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     // A definição em edição: inválida ou grande demais vira `null`, como um bloco que não existe.
     const creature = CreatureSchema.safeParse(payload);
     if (!creature.success || contentDefinitionProblem(creature.data) !== undefined) return null;
-    return presentMonsterBlock(creature.data, getCompendium().spells);
+    const catalog = getCompendium();
+    return presentMonsterBlock(creature.data, catalog.spells, catalog.items);
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));

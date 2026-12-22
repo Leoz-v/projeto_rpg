@@ -118,6 +118,7 @@ export class SessionContext {
       },
       pruneSteps: steps => deps.pruneSteps(steps, this.current),
       itemProblems: entry => deps.itemProblems(entry, this.current),
+      creature: id => deps.creature(id, this.current),
       item: id => deps.item(id, this.current),
       spell: id => deps.spell(id, this.current),
       characterSheet: (character, _state, requestedToolCheck) => {

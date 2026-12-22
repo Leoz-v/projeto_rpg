@@ -152,10 +152,23 @@ export interface GroupSheetSnapshot {
 
 export interface InventoryLabelRef { itemId: string; variantId?: string; baseItemId?: string; spellId?: string }
 
+export interface NpcToolDefinition {
+  id: string;
+  name: string;
+  ability: Ability;
+  utilize: string;
+}
+export interface NpcToolEntry extends NpcToolDefinition {
+  checkAbility: Ability;
+  proficiency: 0 | 0.5 | 1 | 2;
+  bonus: number;
+  held: boolean;
+}
 export interface ItemSummary {
   id: string;
   name: string;
   kind: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';
+  tool?: NpcToolDefinition;
   /** Raridades possíveis (as das variantes, em ordem), só para itens mágicos. */
   rarity?: string[];
   attunement: boolean;
@@ -195,6 +208,7 @@ export interface NpcResolvedBlock {
 
 export interface NpcRollPreview {
   target: NpcRollTarget;
+  label?: string;
   modifier: number;
   mode: 'normal' | 'advantage' | 'disadvantage';
   parts: { label: string; value: number }[];
@@ -234,7 +248,8 @@ export interface MonsterBlockView {
   };
   abilities: Record<Ability, { modifier: number; save: number }>;
   /** Published totals or base ability modifiers, not contextual token checks. */
-  skillEntries?: { key: Skill; ability: Ability; bonus: number; listed: boolean; passive?: number }[];
+  toolEntries?: NpcToolEntry[];
+  skillEntries?: { key: Skill; ability: Ability; bonus: number; listed: boolean; proficiency?: 0 | 0.5 | 1 | 2; passive?: number }[];
   /** Magias do bloco (nota 0067), com o nome e o que a mesa resolve. */
   spells: {
     spellId: string;

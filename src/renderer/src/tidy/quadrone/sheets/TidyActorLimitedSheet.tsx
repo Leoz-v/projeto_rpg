@@ -84,7 +84,13 @@ function ActorLimitedSheetInstance({
               </div>
             )}
 
-            {actor.sharedJournal === undefined && <div className="tidy5e-embedded-panel">
+            {actor.publicBiography !== undefined && <div className="tidy5e-embedded-panel">
+              <h4 className="font-title-small color-text-gold">Biografia pública</h4>
+              <p className="font-default-longform color-text-default" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                {actor.publicBiography.trim() || 'Nenhuma informação pública disponível.'}
+              </p>
+            </div>}
+            {actor.sharedJournal === undefined && actor.publicBiography === undefined && <div className="tidy5e-embedded-panel">
               <h4 className="font-title-small color-text-gold">Biografia</h4>
               <p className="font-default-longform color-text-default" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
                 {actor.biography && actor.biography.trim() !== ''

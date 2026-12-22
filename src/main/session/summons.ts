@@ -202,7 +202,7 @@ export function lifeBond(ctx: SessionContext, characterId: string, from: Token |
     if (distance === undefined || distance > 5) continue;
     const result = applyHitPointChange(token.hp.max, token.hp, { kind: 'healing', amount });
     if (result.hpChange <= 0) continue;
-    ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { max: token.hp.max, ...result.state } });
+    ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, ...result.state } });
     notes.push(`Life Bond: ${token.name} +${result.hpChange} PV`);
   }
   return { ops, notes };

@@ -107,6 +107,6 @@ export function drainOnDamage(ctx: SessionContext, playerId: string, sourceEntry
   const result = applyHitPointChange(token.hp.max, token.hp, { kind: 'healing', amount });
   return [
     entry(token.name, token.id, [`+${result.hpChange} PV`]),
-    { op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { max: token.hp.max, ...result.state } },
+    { op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, ...result.state } },
   ];
 }

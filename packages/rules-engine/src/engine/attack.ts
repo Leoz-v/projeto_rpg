@@ -2,7 +2,7 @@ import type { Ability, Damage, DamageType } from '../schemas/common';
 import type { Creature } from '../schemas/creature';
 import { type D20RollInput, type D20RollResult, rollD20 } from './d20';
 import { applyDamage, type DamageInstance, type DamageResult } from './damage';
-import { abilityModifier } from './math';
+import { monsterSaveBreakdown, monsterSaveBonus } from './math';
 import { type Rng, rollDice } from './dice';
 import type { DamageGroup } from './sheet-roll';
 import type { DerivedSheet, Defenses, SourceLabel, WeaponAttack } from './types';
@@ -96,7 +96,15 @@ export function resolveAttack(input: AttackInput, rng: Rng): AttackResult {
 
 /** Bônus de salvaguarda de um monstro: o publicado no bloco ou o modificador do atributo. */
 export function creatureSaveBonus(creature: Creature, ability: Ability): number {
-  return creature.saves[ability] ?? abilityModifier(creature.abilities[ability]);
+  return monsterSaveBonus(creature, ability);
+}
+
+/** The Host records real components for newly declared proficiency, retaining
+ * the original opaque published total for legacy and explicitly overridden saves. */
+export function creatureSaveContributions(creature: Creature, ability: Ability): { label: string; value: number }[] {
+  const save = monsterSaveBreakdown(creature, ability);
+  if (save.published !== undefined || save.declared !== true) return [{ label: 'Salvaguarda do bloco', value: save.total }];
+  return [{ label: 'Modificador do atributo', value: save.base }, { label: 'Proficiência', value: save.proficiency }];
 }
 
 export interface SaveInput {

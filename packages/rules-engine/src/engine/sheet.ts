@@ -39,6 +39,8 @@ import {
   pactMagicSlots,
   MAX_EXHAUSTION,
   proficiencyBonus,
+  monsterSaveBonus,
+  monsterSkillBreakdown,
   spellSlots,
 } from './math';
 import type {
@@ -478,11 +480,14 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   // Na forma, a salvaguarda ou perícia do bloco vale quando é maior que a calculada (Wild Shape; nota 0121).
   if (form && formSource) {
     for (const a of ABILITIES) {
-      const published = form.creature.saves[a];
+      const declared = form.creature.saveProficiencies?.[a] === true;
+      const published = form.creature.saves[a] !== undefined || declared ? monsterSaveBonus(form.creature, a) : undefined;
       if (published !== undefined && published > saves[a].total) saves[a] = { ...saves[a], ...stat([{ label: `Forma: ${form.creature.name}`, value: published, source: formSource }]) };
+      if (declared) saves[a] = { ...saves[a], proficient: true };
     }
     for (const skill of SKILLS) {
-      const published = form.creature.skills[skill];
+      const formSkill = monsterSkillBreakdown(form.creature, skill);
+      const published = formSkill.listed ? formSkill.total : undefined;
       if (published !== undefined && published > skills[skill].total) skills[skill] = { ...skills[skill], ...stat([{ label: `Forma: ${form.creature.name}`, value: published, source: formSource }]) };
     }
   }

@@ -423,6 +423,12 @@ async function loadNpcSpellCatalog(level: number) {
   return result.value;
 }
 
+async function loadNpcToolCatalog(query: string) {
+  const result = await window.vtt.searchItems('tool:' + query);
+  if (!result.ok) throw new Error(result.error.message);
+  return result.value.flatMap(entry => entry.tool ? [entry.tool] : []);
+}
+
 export function TidyNpcSheetHost({
   token,
   view,
@@ -468,7 +474,7 @@ export function TidyNpcSheetHost({
       return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
     },
     renderGear: (draft, index, change, disabled) => <NpcGearField view={view} tokenId={token.id} draft={draft} index={index} change={change} disabled={disabled} />,
-    renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} />,
+    renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme, controls, initialFeature) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} controls={controls} initialFeature={initialFeature} />,
   } : undefined;
   const actions = resolved?.actions ?? [];
   const compound = block ? multiattackRows(block.creature.actions) : [];
@@ -502,6 +508,7 @@ export function TidyNpcSheetHost({
       definitionEdit={definitionEdit}
       portraitEdit={portraitEdit}
       loadSpellCatalog={loadNpcSpellCatalog}
+      loadToolCatalog={loadNpcToolCatalog}
       renderSpellTargets={combatEnabled ? request => <NpcSpellTargetOptions tokenId={token.id} {...request} /> : undefined}
       createSpellScroll={control && token.characterId === null && token.monsterId !== null && !token.summon && !token.form && !token.shift ? entry => {
         const level = entry.presentation?.level;
@@ -510,6 +517,7 @@ export function TidyNpcSheetHost({
           action: { kind: 'add', itemId: 'spell_scroll', variantId: level === 0 ? 'cantrip' : 'level_' + String(level), spellId: entry.spellId, quantity: 1 } } });
       } : undefined}
       token={toTidyNpcToken(token)}
+      conditionTokens={view.state.tokens}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} {...options} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {

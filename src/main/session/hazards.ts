@@ -1,5 +1,5 @@
 import {
-  abilityModifier,
+  monsterSkillBreakdown,
   applyDamage,
   damageNotes,
   d20StepNotes,
@@ -11,7 +11,6 @@ import {
   rollD20,
   rollDice,
   sheetD20,
-  SKILL_ABILITY,
   type Skill,
 } from 'rules-engine';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_EXHAUSTION_LEVEL, type PatchOp, type Role, type Token } from '../../shared/protocol';
@@ -80,7 +79,7 @@ function skillCheck(ctx: SessionContext, token: Token, skill: Skill): { modifier
     return d20 ? { modifier: d20.input.modifier, mode: d20.input.mode } : undefined;
   }
   const creature = ctx.blockOf(token);
-  return creature ? { modifier: creature.skills[skill] ?? abilityModifier(creature.abilities[SKILL_ABILITY[skill]]), mode: 'normal' } : undefined;
+  return creature ? { modifier: monsterSkillBreakdown(creature, skill).total, mode: 'normal' } : undefined;
 }
 
 /** O deslocamento de natação do token (a ficha ou o bloco). */

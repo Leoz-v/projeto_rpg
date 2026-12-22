@@ -1,7 +1,7 @@
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, NpcLoyaltySchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, NpcLoyaltySchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_PARTY_TRANSFER_TOKENS, MAX_ROUTE_WAYPOINTS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, LightTintPercentSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
@@ -11,7 +11,7 @@ import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominatio
 import { InlineRollRequestSchema } from './inline-rolls';
 import { ContentPayloadSchema } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
-import { PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -227,9 +227,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         elevationMode: z.enum(['fly', 'climb']).optional(),
         image: Sha256Schema.nullable().optional(),
         expectedImage: Sha256Schema.nullable().optional(),
+        npcPortrait: Sha256Schema.nullable().optional(),
+        expectedNpcPortrait: Sha256Schema.nullable().optional(),
       })
-      .refine((d) => d.rotation !== undefined || d.elevation !== undefined || d.image !== undefined, { message: 'nada para alterar' })
+      .refine((d) => d.rotation !== undefined || d.elevation !== undefined || d.image !== undefined || d.npcPortrait !== undefined, { message: 'nada para alterar' })
       .refine((d) => (d.image === undefined) === (d.expectedImage === undefined), { message: 'a imagem exige o retrato anterior' })
+      .refine((d) => (d.npcPortrait === undefined) === (d.expectedNpcPortrait === undefined), { message: 'o retrato exige o valor anterior' })
       .refine((d) => d.elevationMode === undefined || d.elevation !== undefined, { message: 'o modo exige elevação' }),
   }),
   z.strictObject({
@@ -312,8 +315,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('spell.prepare_druid'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
   z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
   z.strictObject({ kind: z.literal('npc.biography'), data: z.strictObject({ tokenId: UuidSchema, edits: BiographyEditsSchema }) }),
+  z.strictObject({ kind: z.literal('npc.public_biography'), data: z.strictObject({ tokenId: UuidSchema, expected: z.string().max(4000), value: z.string().max(4000) }) }),
   z.strictObject({ kind: z.literal('npc.inventory'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), action: NpcInventoryActionSchema }) }),
-  z.strictObject({ kind: z.literal('token.journal'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), text: z.string().max(4000) }) }),
+  z.strictObject({ kind: z.literal('npc.journal.create'), data: z.strictObject({ tokenId: UuidSchema, entry: JournalDraftSchema }) }),
+  z.strictObject({ kind: z.literal('npc.journal.update'), data: z.strictObject({ tokenId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive(), entry: JournalDraftSchema }) }),
+  z.strictObject({ kind: z.literal('npc.journal.remove'), data: z.strictObject({ tokenId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('npc.journal.reorder'), data: z.strictObject({ tokenId: UuidSchema, expectedOrder: JournalOrderSchema, order: JournalOrderSchema }) }),
   z.strictObject({ kind: z.literal('journal.create'), data: z.strictObject({ characterId: UuidSchema, entry: JournalDraftSchema }) }),
   z.strictObject({ kind: z.literal('journal.update'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive(), entry: JournalDraftSchema }) }),
   z.strictObject({ kind: z.literal('journal.remove'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive() }) }),
@@ -463,13 +470,18 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('monster.hp_reset'), data: z.strictObject({
     tokenId: UuidSchema, monsterId: IdSchema, mode: z.enum(['roll', 'average']),
-    expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS) }),
+    expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS), tempMax: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS).optional() }),
   }) }),
+  z.strictObject({ kind: z.literal('monster.hp_temp_max'), data: z.strictObject({ tokenId: UuidSchema, value: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS), expected: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS), expectedBase: z.int().min(1).max(MAX_HIT_POINTS) }) }),
   z.strictObject({ kind: z.literal('monster.death_saves'), data: z.strictObject({ tokenId: UuidSchema, enabled: z.boolean() }) }),
   z.strictObject({ kind: z.literal('monster.loyalty'), data: z.strictObject({ tokenId: UuidSchema, value: NpcLoyaltySchema.nullable(), expected: NpcLoyaltySchema.nullable() }) }),
   z.strictObject({ kind: z.literal('monster.death_roll'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.death_set'), data: z.strictObject({ tokenId: UuidSchema, successes: z.int().min(0).max(3), failures: z.int().min(0).max(3) }) }),
-  z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema, kind: z.enum(['short', 'long', 'refresh']).optional() }) }),
+  z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({
+    tokenId: UuidSchema, kind: z.enum(['short', 'long', 'refresh']).optional(),
+    hitDice: z.strictObject({ count: z.int().min(1).max(200), die: NpcHitDieSchema,
+      expectedCount: z.int().min(1).max(200), expectedSpent: NpcHitDiceSpentSchema }).optional(),
+  }).refine(data => !data.hitDice || data.kind === 'short', 'Dados de Vida exigem descanso curto') }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('adjustment.set_enabled'), data: z.strictObject({

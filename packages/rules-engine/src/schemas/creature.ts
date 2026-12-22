@@ -68,7 +68,19 @@ export const CreatureSchema = z.strictObject({
   abilities: AbilityScoresSchema,
   /** Bônus totais publicados no bloco (só os que diferem do modificador). */
   saves: z.partialRecord(AbilitySchema, z.int()).default({}),
+  /** Proficiência declarada (sem inferência a partir de um bônus publicado).
+   * Ausente = não informada; o total publicado em saves tem prioridade. */
+  saveProficiencies: z.partialRecord(AbilitySchema, z.boolean()).optional(),
   skills: z.partialRecord(SkillSchema, z.int()).default({}),
+  /** Metadados declarados; totais publicados continuam prioritários. */
+  skillProficiencies: z.partialRecord(SkillSchema, z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)])).optional(),
+  skillAbilities: z.partialRecord(SkillSchema, AbilitySchema).optional(),
+  /** Treinamento declarado em ferramentas do compêndio, não inferido do equipamento. */
+  toolTraining: z.array(z.strictObject({
+    toolId: IdSchema,
+    proficiency: z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)]),
+    ability: AbilitySchema.optional(),
+  })).max(100).refine(rows => new Set(rows.map(row => row.toolId)).size === rows.length, 'Ferramentas repetidas').optional(),
   passivePerception: z.int().min(0),
   /** Idiomas como publicados (ex.: `Understands Common but can't speak`); ausente = nenhum. */
   languages: z.string().optional(),

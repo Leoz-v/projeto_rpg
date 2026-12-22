@@ -3,6 +3,7 @@ import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { IntentSchema, SessionStateSchema } from '../../shared/protocol';
 import { HostSession } from './executor';
+import { sessionAssets } from '../assets/session-assets';
 
 const creature = loadSrdCompendium().creatures.find(c => c.id === 'goblin_warrior');
 const GM = { playerId: randomUUID(), displayName: 'Mestre' };
@@ -32,7 +33,7 @@ function setup() {
   session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mapa', width: 10, height: 10 } });
   const mapId = session.state.activeMapId ?? '';
   for (const [name, x] of [['A', 0], ['B', 100]] as const) {
-    expect(session.handle(GM.playerId, { kind: 'token.create', data: { name, mapId, position: { x, y: 0 }, size: 'small', monsterId: source.id, ownerIds: [OWNER.playerId] } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'token.create', data: { name, mapId, position: { x, y: 0 }, size: 'small', monsterId: source.id, image: IMAGE_B, ownerIds: [name === 'A' ? OWNER.playerId : STRANGER.playerId] } }).result.status).toBe('applied');
   }
   expect(session.handle(OWNER.playerId, { kind: 'character.create', data: { name: 'Personagem' } }).result.status).toBe('applied');
   const characterId = Object.keys(session.state.characters)[0] ?? '';
@@ -55,12 +56,15 @@ describe('NPC portrait token update', () => {
     expect(parse({ expectedImage: IMAGE, image: null })).toBe(true);
     expect(parse({ expectedImage: 'invalid', image: IMAGE })).toBe(false);
     expect(parse({ rotation: 40 })).toBe(true);
+    expect(parse({ npcPortrait: IMAGE })).toBe(false);
+    expect(parse({ expectedNpcPortrait: null })).toBe(false);
+    expect(parse({ npcPortrait: null, expectedNpcPortrait: IMAGE })).toBe(true);
   });
 
   it('changes and clears only the selected NPC token and publishes its image to its owner', () => {
     const { session, id, update, characterId } = setup();
     const before = session.state;
-    expect(update(GM.playerId, id('A'), null, IMAGE).status).toBe('applied');
+    expect(update(GM.playerId, id('A'), IMAGE_B, IMAGE).status).toBe('applied');
     expect(session.state.tokens[id('A')]?.image).toBe(IMAGE);
     expect(session.viewFor(OWNER.playerId).tokens[id('A')]?.image).toBe(IMAGE);
     expect(session.state.tokens[id('B')]).toBe(before.tokens[id('B')]);
@@ -73,18 +77,53 @@ describe('NPC portrait token update', () => {
   it('rejects non-GMs, linked characters, generic tokens, missing assets, and JSON assets without mutating state', () => {
     const { session, id, update } = setup();
     const before = session.state;
-    expect(update(OWNER.playerId, id('A'), null, IMAGE, 40)).toMatchObject({ status: 'rejected', code: 'not_allowed' });
-    expect(update(STRANGER.playerId, id('A'), null, IMAGE)).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(update(OWNER.playerId, id('A'), IMAGE_B, IMAGE, 40)).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(update(STRANGER.playerId, id('A'), IMAGE_B, IMAGE)).toMatchObject({ status: 'rejected', code: 'not_allowed' });
     expect(update(GM.playerId, id('PC'), null, IMAGE)).toMatchObject({ status: 'rejected', code: 'not_allowed' });
     expect(update(GM.playerId, id('Generic'), null, IMAGE)).toMatchObject({ status: 'rejected', code: 'not_allowed' });
-    expect(update(GM.playerId, id('A'), null, MISSING, 40)).toMatchObject({ status: 'rejected', code: 'rule_violation' });
-    expect(update(GM.playerId, id('A'), null, JSON_ASSET, 40)).toMatchObject({ status: 'rejected', code: 'rule_violation' });
+    expect(update(GM.playerId, id('A'), IMAGE_B, MISSING, 40)).toMatchObject({ status: 'rejected', code: 'rule_violation' });
+    expect(update(GM.playerId, id('A'), IMAGE_B, JSON_ASSET, 40)).toMatchObject({ status: 'rejected', code: 'rule_violation' });
     expect(session.state).toBe(before);
+  });
+
+  it('stores sheet artwork independently and filters portrait patches and asset access', () => {
+    const { session, id, update } = setup();
+    const npc = id('A');
+    const before = session.state;
+    const portrait = (who: string, expectedNpcPortrait: string | null, npcPortrait: string | null, tokenId = npc) =>
+      session.handle(who, { kind: 'token.update', data: { tokenId, expectedNpcPortrait, npcPortrait } });
+    for (const who of [OWNER.playerId, STRANGER.playerId]) {
+      expect(portrait(who, IMAGE_B, IMAGE).result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    }
+    expect(portrait(GM.playerId, null, IMAGE, id('PC')).result.status).toBe('rejected');
+    expect(portrait(GM.playerId, IMAGE_B, MISSING).result.status).toBe('rejected');
+    expect(portrait(GM.playerId, IMAGE_B, JSON_ASSET).result.status).toBe('rejected');
+    expect(session.state).toBe(before);
+    const result = portrait(GM.playerId, IMAGE_B, IMAGE);
+    expect(result.result.status).toBe('applied');
+    if (!result.change) throw new Error('Missing portrait patch');
+    expect(session.state.tokens[npc]).toMatchObject({ image: IMAGE_B, npcPortrait: IMAGE });
+    expect(session.state.tokens[id('B')]).toBe(before.tokens[id('B')]);
+    expect(session.patchFor(result.change, OWNER.playerId).ops).toContainEqual({ op: 'add', path: '/tokens/' + npc + '/npcPortrait', value: IMAGE });
+    expect(session.patchFor(result.change, STRANGER.playerId).ops).not.toContainEqual(expect.objectContaining({ path: '/tokens/' + npc + '/npcPortrait' }));
+    expect(session.viewFor(OWNER.playerId).tokens[npc]?.npcPortrait).toBe(IMAGE);
+    expect(session.viewFor(STRANGER.playerId).tokens[npc]?.image).toBe(IMAGE_B);
+    expect(session.viewFor(STRANGER.playerId).tokens[npc]?.npcPortrait).toBeUndefined();
+    expect(sessionAssets(session.snapshotFor(OWNER.playerId).state)).toContain(IMAGE);
+    expect(sessionAssets(session.snapshotFor(STRANGER.playerId).state)).not.toContain(IMAGE);
+    expect(portrait(GM.playerId, IMAGE_B, null).result.status).toBe('rejected');
+    expect(update(GM.playerId, npc, IMAGE_B, null).status).toBe('applied');
+    expect(session.state.tokens[npc]?.npcPortrait).toBe(IMAGE);
+    expect(portrait(GM.playerId, IMAGE, null).result.status).toBe('applied');
+    expect(session.state.tokens[npc]).toMatchObject({ image: null, npcPortrait: null });
+    expect(update(GM.playerId, npc, null, IMAGE_B).status).toBe('applied');
+    expect(session.state.tokens[npc]).toMatchObject({ image: IMAGE_B, npcPortrait: null });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
   it('rejects stale selection atomically; ordinary owner rotation remains available', () => {
     const { session, id, update } = setup();
-    expect(update(GM.playerId, id('A'), null, IMAGE).status).toBe('applied');
+    expect(update(GM.playerId, id('A'), IMAGE_B, IMAGE).status).toBe('applied');
     const before = session.state;
     expect(update(GM.playerId, id('A'), null, IMAGE_B, 90)).toMatchObject({ status: 'rejected', code: 'rule_violation' });
     expect(session.state).toBe(before);

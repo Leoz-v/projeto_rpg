@@ -6,6 +6,19 @@
 
 /** Dados de Vida gastos, pelo tamanho do dado ("10" → quantos d10 foram gastos). */
 export type HitDiceSpent = Readonly<Record<string, number>>;
+export const MAX_NPC_HIT_DICE = 200;
+export type NpcHitDie = 4 | 6 | 8 | 10 | 12 | 20;
+
+/** O bloco declara os Dados de Vida na fórmula de PV, não no ND.
+ * Fórmulas compostas ou fixas não permitem inferir uma reserva. */
+export function npcHitDice(formula: string, spent = 0): { die: NpcHitDie; count: number; available: number } | undefined {
+  const match = /^(\d+)d(4|6|8|10|12|20)(?:[+-]\d+)?$/.exec(formula.trim());
+  if (!match) return undefined;
+  const count = Number(match[1]);
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_NPC_HIT_DICE) return undefined;
+  const die = Number(match[2]) as NpcHitDie;
+  return { die, count, available: Math.max(0, count - spent) };
+}
 
 /** Quantos dados de cada tamanho ainda podem ser gastos (a ficha diz o total; gastos a mais, depois de desfazer um nível, contam como 0). */
 export function availableHitDice(hitDice: readonly { die: number; count: number }[], spent: HitDiceSpent): { die: number; available: number; count: number }[] {

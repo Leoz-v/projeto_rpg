@@ -64,7 +64,7 @@ export function applyRevive(
       }
       const hp = revivedHp(part.hp ?? 1, target.hp.max);
       ops.push(
-        { op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { max: target.hp.max, damage: target.hp.max - hp, temp: 0 } },
+        { op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { ...target.hp, damage: target.hp.max - hp, temp: 0 } },
         { op: 'replace', path: toPointer('tokens', target.id, 'dead'), value: false },
       );
       notes.push(`Volta com ${hp} PV`);

@@ -41,7 +41,7 @@ export function D20RollBody({ entry, header }: { entry: D20Entry; header: ReactN
     <li className={`entry roll${entry.visibility === 'gm' ? ' secret' : ''}${entry.critical ? ' critical' : ''}`}>
       {header}
       <p>
-        <span className="roll-label">{rollTargetLabel(entry.target, entry.kind === 'd20_roll' ? entry.label : undefined)}</span> · {entry.kind === 'npc_d20_roll' ? entry.actorName : entry.characterName}
+        <span className="roll-label">{rollTargetLabel(entry.target, entry.label)}</span> · {entry.kind === 'npc_d20_roll' ? entry.actorName : entry.characterName}
         {entry.mode !== 'normal' && <span className="tag">{MODE_LABEL[entry.mode]}</span>}
         {entry.visibility === 'gm' && <span className="tag">secreta</span>}
       </p>

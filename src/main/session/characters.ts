@@ -121,6 +121,14 @@ export function updateBiography(ctx: SessionContext, playerId: string, role: Rol
   return [{ op: 'add', path: toPointer('characters', character.id, 'biography'), value: applyBiographyEdits(character.biography, data.edits) }];
 }
 
+export function updateNpcPublicBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.public_biography'>): PatchOp[] {
+  const token = ctx.token(data.tokenId);
+  if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
+  if (token.characterId !== null || token.monsterId === null) throw violation('Biografia disponível apenas para criaturas independentes');
+  if ((token.npcPublicBiography ?? '') !== data.expected) throw violation('Biografia pública alterada por outro editor; revise o texto atual.');
+  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcPublicBiography'), value: data.value }];
+}
+
 export function updateNpcBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.biography'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');

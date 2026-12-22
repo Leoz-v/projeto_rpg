@@ -1,10 +1,10 @@
 import { modifierDiceFields, recordedSheetDiceTerms, type ModifierDice } from './d20-playback';
-import { applyHitPointChange, clampHitPoints, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
-import { type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
+import { applyHitPointChange, clampHitPoints, withInstanceMaximum, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
+import { MAX_HIT_POINTS, type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { damageEndsConditions } from './conditions';
 import { canInspire, pendingInspiration } from './inspiration';
-import { tokenDamaged } from './monster-concentration';
+import { endTokenConcentration, tokenDamaged } from './monster-concentration';
 import { liftSpellConditions } from './spell-effects';
 import { zeroHpWait } from './zero-hp';
 import { zeroHpWard } from './protector';
@@ -35,17 +35,22 @@ export function changeHp(ctx: SessionContext, playerId: string, role: Role, data
   const path = toPointer('tokens', token.id, 'hp');
   if (change.kind === 'max') {
     if (change.amount < 1) throw violation('PV máximos precisam ser pelo menos 1');
-    const state = clampHitPoints(change.amount, token.hp ?? { damage: 0, temp: 0 });
-    const ops: PatchOp[] = [{ op: 'replace', path, value: { max: change.amount, ...state } }];
-    if (currentHitPoints(change.amount, state) === 0 && !token.dead && !token.npcDeathSaves) {
+    const adjustment = token.hp?.tempMax ?? 0;
+    const max = change.amount + adjustment;
+    if (max < 1 || max > MAX_HIT_POINTS) throw violation('PV máximos efetivos fora do limite');
+    const state = token.hp && adjustment !== 0 ? withInstanceMaximum(token.hp, change.amount, adjustment)
+      : { max, ...clampHitPoints(max, token.hp ?? { damage: 0, temp: 0 }) };
+    const ops: PatchOp[] = [{ op: 'replace', path, value: state }];
+    if (currentHitPoints(max, state) === 0 && !token.dead && !token.npcDeathSaves) {
       ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
+      if (token.concentration) ops.push(...endTokenConcentration(ctx, playerId, token, 'dead'));
     }
     return ops;
   }
   if (token.hp === null) throw violation(token.characterId ? 'Mude os PV no personagem' : 'Este token não tem PV (defina os PV máximos)');
   if (token.npcDeathSaves && token.dead && change.kind === 'healing') throw violation('O mestre precisa reviver o PdM antes de curar');
   const result = applyHitPointChange(token.hp.max, token.hp, { kind: change.kind, amount: change.amount });
-  const hp = { max: token.hp.max, ...result.state };
+  const hp = { ...token.hp, ...result.state };
   const current = currentHitPoints(token.hp.max, result.state);
   const ops: PatchOp[] = [{ op: 'replace', path, value: hp }];
   if (token.npcDeathSaves) {

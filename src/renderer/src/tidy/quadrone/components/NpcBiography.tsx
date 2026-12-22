@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { confirmAction } from '../../../store/confirm';
 import type { BiographyField, CharacterBiography, CreatureData } from '../host-api';
 import type { BiographyEditor } from '../biography';
 import { biographyLimit, normalizeBiography } from '../biography';
@@ -8,8 +9,9 @@ import { DescriptionControls } from './DescriptionControls';
 import { useTabPanelActive } from './TidyPersistentTab';
 import type { TidyTheme } from '../types';
 
-type Entry = { field: BiographyField; label: string; icon: string };
+type Entry = { field: BiographyField; label: string; icon: string; public?: true };
 const BIOGRAPHY: Entry = { field: 'biography', label: 'Biografia privada', icon: 'fa-book' };
+const PUBLIC_BIOGRAPHY: Entry = { field: 'biography', label: 'Biografia pública', icon: 'fa-book-user', public: true };
 const PERSONALITY: readonly Entry[] = [
   { field: 'appearance', label: 'Aparência', icon: 'fa-head-side' },
   { field: 'trait', label: 'Traços de Personalidade', icon: 'fa-puzzle-piece' },
@@ -45,10 +47,12 @@ export function EnrichedNpcDescription({ value }: { value: string }) {
   </div>;
 }
 
-export function NpcBiography({ creature, editor, committed, canEdit, theme, unlocked, onUnlock, onFinish, definition }: {
+export function NpcBiography({ creature, editor, committed, publicEditor, publicBiography, canEdit, theme, unlocked, onUnlock, onFinish, definition }: {
   creature: CreatureData;
   editor: BiographyEditor;
   committed?: CharacterBiography;
+  publicEditor: BiographyEditor;
+  publicBiography: string;
   canEdit: boolean;
   theme: TidyTheme;
   unlocked: boolean;
@@ -63,10 +67,13 @@ export function NpcBiography({ creature, editor, committed, canEdit, theme, unlo
   const panelActive = useTabPanelActive();
   const editable = canEdit && editor.supported;
   const showAll = editable && unlocked;
-  const editing = panelActive && showAll && !editor.busy;
+  const editing = panelActive && showAll && !editor.busy && !publicEditor.busy;
   if (field && (!panelActive || !editable || !unlocked)) setField(null);
   const currentField = panelActive && editable && unlocked ? field : null;
   const values = unlocked && editable ? editor.values : normalizeBiography(committed);
+  const publicText = unlocked && editable ? publicEditor.values.biography : publicBiography;
+  const currentEditor = currentField?.public ? publicEditor : editor;
+  const busy = editor.busy || publicEditor.busy;
   const alignment = definition ? definition.value.alignment : creature.alignment;
   const notes = definition ? definition.value.notes : creature.notes;
   const toggle = (key: string) => setCollapsed(previous => {
@@ -76,7 +83,7 @@ export function NpcBiography({ creature, editor, committed, canEdit, theme, unlo
   });
   const section = (key: string, label: string, icon: string, value: string, entry?: Entry) => {
     const expanded = !collapsed.has(key);
-    const edit = entry && panelActive && editable && !editor.busy ? () => {
+    const edit = entry && panelActive && editable && !busy ? () => {
       if (!unlocked) onUnlock();
       setField(entry);
     } : undefined;
@@ -96,6 +103,11 @@ export function NpcBiography({ creature, editor, committed, canEdit, theme, unlo
   };
   const privateEntries = [BIOGRAPHY, ...PERSONALITY];
   const anyPrivate = privateEntries.some(entry => values[entry.field]) || CHARACTERISTICS.some(entry => values[entry.field]);
+  async function savePublic() {
+    if (!editing || !publicEditor.dirty || publicEditor.conflicts.length) return;
+    if (publicText && !(await confirmAction({ title: 'Publicar a biografia para quem puder identificar este NPC?', action: 'Publicar' }))) return;
+    await publicEditor.save();
+  }
   return <div className="tab-content">
     {editor.supported && <div className="flexcol">
       <p className="color-text-lighter">Biografia privada deste token, sincronizada com o Host. Apenas o mestre e seus donos têm acesso. {unlocked && 'Salve os campos privados separadamente da variante.'}</p>
@@ -111,18 +123,33 @@ export function NpcBiography({ creature, editor, committed, canEdit, theme, unlo
         <button type="button" disabled={editor.busy} onClick={editor.discard}>Descartar rascunho</button>
       </div>}
     </div>}
+    {publicEditor.supported && <div className="flexcol">
+      {unlocked && editable && <p className="color-text-lighter">A biografia pública é visível a quem puder identificar este NPC no mapa. Os campos privados e as notas do bloco não serão publicados.</p>}
+      {unlocked && editable && publicEditor.conflicts.length > 0 && <div role="alert">
+        <p>Outro editor alterou a biografia pública. Revise antes de publicar.</p>
+        <details><summary>Biografia pública: texto atual</summary><EnrichedNpcDescription value={publicBiography} /></details>
+        <button type="button" disabled={busy} onClick={publicEditor.rebase}>Manter rascunho público sobre a versão atual</button>
+      </div>}
+      {publicEditor.error && <p role="alert">{publicEditor.error}</p>}
+      {editable && !unlocked && publicEditor.dirty && <p className="color-text-lighter">Há um rascunho público não publicado. Abra a edição para continuar.</p>}
+      {editable && unlocked && publicEditor.dirty && <div className="flexrow">
+        <button type="button" className="button button-primary" disabled={busy || publicEditor.conflicts.length > 0} onClick={() => { void savePublic(); }}>Salvar biografia pública</button>
+        <button type="button" disabled={busy} onClick={publicEditor.discard}>Descartar rascunho público</button>
+      </div>}
+    </div>}
     {copyError && <p role="alert">{copyError}</p>}
-    {editable && !unlocked && !anyPrivate && <div className="biography-empty empty-state-container">
+    {editable && !unlocked && !anyPrivate && !publicText && <div className="biography-empty empty-state-container">
       <button type="button" className="button button-tertiary" onClick={onUnlock}><i className="fas fa-feather" /> Modo Edição</button>
     </div>}
     {currentField ? <article className="flexible-editor-container singleton">
       <label htmlFor={id + '-long'}>{currentField.label}</label>
       <textarea id={id + '-long'} rows={12} maxLength={biographyLimit(currentField.field)} disabled={!editing}
-        value={values[currentField.field]} onChange={event => { if (editing) editor.change(currentField.field, event.target.value); }} />
-      <div className="flexrow"><button type="button" disabled={editor.busy} onClick={() => setField(null)}>Voltar à biografia</button></div>
+        value={currentEditor.values[currentField.field]} onChange={event => { if (editing) currentEditor.change(currentField.field, event.target.value); }} />
+      <div className="flexrow"><button type="button" disabled={busy} onClick={() => setField(null)}>Voltar à biografia</button></div>
     </article> : <>
       <div className="tidy-tab-column flexcol">
         {editor.supported && (values.biography || showAll) && section('biography', BIOGRAPHY.label, BIOGRAPHY.icon, values.biography, BIOGRAPHY)}
+        {(publicText || showAll) && section('public-biography', PUBLIC_BIOGRAPHY.label, PUBLIC_BIOGRAPHY.icon, publicText, PUBLIC_BIOGRAPHY)}
         {notes?.length ? section('catalog-notes', 'Notas do bloco (compêndio)', 'fa-book-open', notes.join('\n\n')) : null}
       </div>
       <div className="tidy-tab-row flexrow">

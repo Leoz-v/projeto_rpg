@@ -475,7 +475,7 @@ export function redactEntry(
     if (viewer.role === 'gm') return entry;
     return { ...entry, results: entry.results.filter((r) => seesInitiative(tokens[r.tokenId], viewer)) };
   }
-  if (entry.kind === 'recharge_roll' || (entry.kind === 'monster_action' && entry.privateInventory)) {
+  if (entry.kind === 'npc_hit_die' || entry.kind === 'recharge_roll' || (entry.kind === 'monster_action' && entry.privateInventory)) {
     const token = tokens[entry.tokenId];
     if (viewer.role === 'gm' || (token && seesTokenHp(token, viewer))) return entry;
     return { kind: 'hidden_roll', id: entry.id, at: entry.at, authorId: entry.authorId };
@@ -570,7 +570,9 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
   }
   if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
     token = { ...token };
-    delete token.npcJournal;
+    delete token.npcHitDiceSpent;
+    delete token.npcPortrait;
+    if (token.npcJournal !== undefined) token.npcJournal = token.npcJournal.filter(entry => entry.visibility === 'shared');
     delete token.npcBiography;
     delete token.npcDeathSaves;
     delete token.npcInventory;
@@ -579,6 +581,8 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
     token = { ...token };
     delete token.diceFinish;
     delete token.diceStyles;
+    delete token.npcPublicBiography;
+    delete token.npcJournal;
     return {
       ...token,
       name: UNKNOWN_ACTOR,
@@ -1244,7 +1248,7 @@ function combatQueueOps(key: (typeof COMBAT_QUEUES)[number], before: CombatQueue
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
-const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory|npcBiography|npcDeathSaves)(?:\/|$)/;
+const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcPortrait|npcHitDiceSpent|npcInventory|npcBiography|npcDeathSaves)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
@@ -1452,6 +1456,14 @@ export function opsFor(
       if (op.op !== 'remove' && TOKEN_PATH.test(op.path)) {
         const token = TokenSchema.safeParse(op.value);
         return [token.success ? { ...op, value: redactToken(token.data, viewer, afterDet) } : op];
+      }
+      if (/^\/tokens\/[^/]+\/npcJournal(?:\/|$)/.test(op.path)) {
+        const token = state.tokens[tokenId];
+        if (!token || seesTokenHp(token, viewer)) return [op];
+        const journal = token.npcJournal?.filter(entry => entry.visibility === 'shared') ?? [];
+        const previous = prevState?.tokens[tokenId]?.npcJournal?.filter(entry => entry.visibility === 'shared');
+        if (previous && JSON.stringify(previous) === JSON.stringify(journal)) return [];
+        return [{ op: 'add', path: toPointer('tokens', tokenId, 'npcJournal'), value: journal }];
       }
       const hp = TOKEN_HP_PATH.exec(op.path);
       if (hp?.[1] !== undefined) {

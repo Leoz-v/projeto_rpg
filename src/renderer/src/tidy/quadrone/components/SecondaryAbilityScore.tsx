@@ -7,11 +7,12 @@ import { useTidySetting } from '../settings/store';
 
 /** Read-only source data variant of AbilityScore.svelte. The caller supplies
  * only supported rolls. No score edit, inferred proficiency or fake save. */
-export function SecondaryAbilityScore({ ability, score, save, proficient = false, onCheck, onSave, onCheckMenu, onSaveMenu, contextual = false, checkPreview, savePreview }: {
+export function SecondaryAbilityScore({ ability, score, save, proficient = false, saveMetadata, onCheck, onSave, onCheckMenu, onSaveMenu, contextual = false, checkPreview, savePreview }: {
   ability: Ability;
   score?: number;
   save?: number;
   proficient?: boolean;
+  saveMetadata?: { declared: boolean | undefined; published: boolean };
   onCheck?: () => void;
   onSave?: () => void;
   onCheckMenu?: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -28,10 +29,13 @@ export function SecondaryAbilityScore({ ability, score, save, proficient = false
   const mod = checkValue === undefined ? undefined : splitModifier(checkValue);
   const saveParts = saveValue === undefined ? undefined : splitModifier(saveValue);
   const checkTitle = `Teste de ${label} — ${contextual ? 'rolagem contextual pelo Host; modificador do bloco: ' + (baseMod ?? '—') : 'modificador do bloco'}`;
+  const source = saveMetadata ? (saveMetadata.published ? 'Bônus publicado do bloco' : 'Bônus calculado do bloco') +
+    '; ' + (saveMetadata.declared === true ? 'Proficiente' : saveMetadata.declared === false ? 'Sem proficiência declarada' : 'Proficiência não informada') : 'modificador do bloco';
   const saveTitle = save === undefined ? `Salvaguarda de ${label}: não disponibilizada pelo Host`
-    : `Salvaguarda de ${label} — modificador do bloco: ${save >= 0 ? '+' : ''}${save}${contextual ? '; rolagem contextual pelo Host' : ''}`;
+    : `Salvaguarda de ${label} — ${source}: ${save >= 0 ? '+' : ''}${save}${contextual ? '; rolagem contextual pelo Host' : ''}`;
   const indicator = proficient ? <span className="ability-proficiency-indicator" /> : null;
-  return <div className={`ability aux-config ${ability}${proficient ? ' has-proficiency' : ''}`} data-tidy-sheet-part="ability-container">
+  return <div className={`ability aux-config ${ability}${proficient ? ' has-proficiency' : ''}`} data-tidy-sheet-part="ability-container" data-save-proficiency={saveMetadata ? saveMetadata.declared === undefined ? 'unknown' : saveMetadata.declared ? 'proficient' : 'none' : undefined}
+    data-save-source={saveMetadata ? saveMetadata.published ? 'published' : 'derived' : undefined}>
     <div className={`ability-bonus-container${proficient ? ' proficient' : ''}`} data-tidy-sheet-part="ability-mod-container">
       {swap ? <div className="button-borderless ability-roll-button modifier-swapped" data-tidy-sheet-part="ability-score" title={label}>
         <span className="ability-abbr color-text-gold">{ABILITY_LABEL[ability].short}</span>

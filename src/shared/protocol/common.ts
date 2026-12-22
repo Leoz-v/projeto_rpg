@@ -1,6 +1,6 @@
 import { AbilitySchema, AfflictionStateSchema, ConditionSchema, DamageTypeSchema, DiceSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, RepeatStageSchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { MAX_AFFLICTION_GUARDS, MAX_AFFLICTIONS, MAX_CELL_PX, MAX_MAP_CELLS, MAX_REPEAT_SAVES } from './constants';
+import { MAX_AFFLICTION_GUARDS, MAX_AFFLICTIONS, MAX_CELL_PX, MAX_HIT_POINTS, MAX_MAP_CELLS, MAX_REPEAT_SAVES } from './constants';
 
 /** Ids de mensagens, jogadores, campanhas e de tudo o que o Host gera. */
 export const UuidSchema = z.uuid();
@@ -30,6 +30,11 @@ export const ChosenRiderSchema = z.strictObject({ id: IdSchema, damageType: Dama
 
 /** PV sofridos e temporários (os PV atuais são o máximo menos o dano; o máximo é derivado). */
 export const HitPointStateSchema = z.strictObject({ damage: z.int().nonnegative(), temp: z.int().nonnegative() });
+/** max é sempre o máximo efetivo; tempMax é o ajuste manual assinado da instância. */
+export const TokenHitPointStateSchema = HitPointStateSchema.extend({
+  max: z.int().min(1).max(MAX_HIT_POINTS),
+  tempMax: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS).optional(),
+}).refine(hp => hp.max - (hp.tempMax ?? 0) >= 1 && hp.max - (hp.tempMax ?? 0) <= MAX_HIT_POINTS, 'PV máximos base inválidos');
 
 /** Condição que se põe e tira na mesa (a Exaustão tem nível, à parte). */
 export const TableConditionSchema = ConditionSchema.exclude(['exhaustion']);
@@ -139,6 +144,8 @@ export function concentrationMatchesLink(current: Concentration | null | undefin
 export const HitDieSchema = z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]);
 
 /** Dados de Vida gastos por tamanho do dado, como texto ("10": 2) (nota 0050). */
+export const NpcHitDieSchema = z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(10), z.literal(12), z.literal(20)]);
+export const NpcHitDiceSpentSchema = z.int().min(0).max(200);
 export const HitDiceSpentSchema = z.partialRecord(z.enum(['6', '8', '10', '12']), z.int().min(1).max(20));
 
 /** Espaços de magia gastos: por círculo ("1": 2) e os da Magia de Pacto (nota 0051). */
@@ -184,6 +191,7 @@ export const ManualSheetRollTargetSchema = z.discriminatedUnion('kind', [
 export const NpcRollTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+  z.strictObject({ kind: z.literal('tool'), toolId: IdSchema, ability: AbilitySchema.optional(), skill: SkillSchema.optional() }),
   z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('initiative') }),
 ]);

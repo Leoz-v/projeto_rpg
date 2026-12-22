@@ -1,3 +1,5 @@
+import { SKILL_ABILITY, type Ability, type Skill } from '../schemas/common';
+
 /**
  * Fórmulas e tabelas básicas do SRD 5.2.1 (Playing the Game, Character
  * Creation, Multiclassing).
@@ -19,6 +21,63 @@ export function proficiencyBonus(characterLevel: number): number {
 /** Proficiency bonus from a creature's Challenge Rating (SRD stat blocks). */
 export function monsterProficiencyBonus(cr: number): number {
   return 2 + Math.floor((Math.max(1, cr) - 1) / 4);
+}
+
+/** A declared save proficiency is independent of the published total.
+ * Existing statblocks do not identify proficiency; never infer it from arithmetic. */
+export interface MonsterSaveData {
+  cr: number;
+  abilities: Readonly<Record<Ability, number>>;
+  saves?: Readonly<Partial<Record<Ability, number>>>;
+  saveProficiencies?: Readonly<Partial<Record<Ability, boolean>>>;
+}
+export function monsterSaveBreakdown(creature: MonsterSaveData, ability: Ability) {
+  const base = abilityModifier(creature.abilities[ability]);
+  const declared = creature.saveProficiencies?.[ability];
+  const published = creature.saves?.[ability];
+  const proficiency = declared === true ? monsterProficiencyBonus(creature.cr) : 0;
+  return { base, declared, published, proficiency, total: published ?? base + proficiency };
+}
+export function monsterSaveBonus(creature: MonsterSaveData, ability: Ability): number {
+  return monsterSaveBreakdown(creature, ability).total;
+}
+
+export interface MonsterSkillData {
+  cr: number;
+  abilities: Readonly<Record<Ability, number>>;
+  skills?: Readonly<Partial<Record<Skill, number>>>;
+  skillProficiencies?: Readonly<Partial<Record<Skill, 0 | 0.5 | 1 | 2>>>;
+  skillAbilities?: Readonly<Partial<Record<Skill, Ability>>>;
+}
+
+/** Published totals are authoritative; declared training is never inferred. */
+export function monsterSkillBreakdown(creature: MonsterSkillData, skill: Skill) {
+  const ability = creature.skillAbilities?.[skill] ?? SKILL_ABILITY[skill];
+  const base = abilityModifier(creature.abilities[ability]);
+  const declared = creature.skillProficiencies?.[skill];
+  const published = creature.skills?.[skill];
+  const proficiency = Math.floor(monsterProficiencyBonus(creature.cr) * (declared ?? 0));
+  return { ability, base, declared, published, proficiency, total: published ?? base + proficiency,
+    listed: published !== undefined || (declared ?? 0) > 0 };
+}
+
+export interface MonsterToolData extends MonsterSkillData {
+  toolTraining?: readonly { toolId: string; proficiency: 0 | 0.5 | 1 | 2; ability?: Ability | undefined }[];
+}
+
+/** A tool and a related skill never grant two proficiency bonuses (SRD).
+ * Published skill totals cannot establish training or be reused for a different ability. */
+export function monsterToolBreakdown(creature: MonsterToolData, tool: { id: string; ability: Ability },
+  choice: { ability?: Ability | undefined; skill?: Skill | undefined } = {}, proficiencyCr = creature.cr) {
+  const training = creature.toolTraining?.find(row => row.toolId === tool.id);
+  const ability = choice.ability ?? training?.ability ?? tool.ability;
+  const toolProficiency = training?.proficiency ?? 0;
+  const skillProficiency = choice.skill === undefined ? 0 : creature.skillProficiencies?.[choice.skill] ?? 0;
+  const multiplier = Math.max(toolProficiency, skillProficiency);
+  const base = abilityModifier(creature.abilities[ability]);
+  const proficiency = Math.floor(monsterProficiencyBonus(proficiencyCr) * multiplier);
+  return { ability, base, proficiency, multiplier, toolProficiency, skillProficiency, total: base + proficiency,
+    advantage: toolProficiency >= 1 && skillProficiency >= 1 };
 }
 
 /** PV fixos por nível depois do 1 (Fixed Hit Points by Class): metade do dado + 1. */

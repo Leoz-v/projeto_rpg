@@ -19,6 +19,19 @@ describe('NPC skill and resource draft', () => {
     expect(rows.find(row => row.key === 'perception')).toMatchObject({ passive: fixture.passivePerception });
   });
 
+  it('calculates declared training and configured ability without overriding published totals', () => {
+    const draft = CreatureSchema.parse({ ...fixture, cr: 5, abilities: { ...fixture.abilities, wis: 18 },
+      skills: { acrobatics: 0 }, skillProficiencies: { acrobatics: 2, stealth: 2, arcana: 0.5, perception: 0 },
+      skillAbilities: { stealth: 'wis', arcana: 'wis' } });
+    const rows = npcDraftSkillRows(draft);
+    expect(rows.find(row => row.key === 'acrobatics')).toMatchObject({ bonus: 0, proficiency: 2, listed: true });
+    expect(rows.find(row => row.key === 'stealth')).toMatchObject({ bonus: 10, proficiency: 2, ability: 'wis', listed: true });
+    expect(rows.find(row => row.key === 'arcana')).toMatchObject({ bonus: 5, proficiency: 0.5 });
+    expect(rows.find(row => row.key === 'perception')).toMatchObject({ bonus: 4, proficiency: 0, listed: false, passive: fixture.passivePerception });
+    expect(rows.find(row => row.key === 'athletics')?.proficiency).toBeUndefined();
+    expect(CreatureSchema.safeParse({ ...draft, skillProficiencies: { arcana: 3 } }).success).toBe(false);
+  });
+
   it('updates only the canonical resistance limit, preserving other trait data and usage cadence', () => {
     const original = fixture.traits.find(trait => trait.id === LEGENDARY_RESISTANCE_ID);
     if (!original) throw new Error('Missing resistance');

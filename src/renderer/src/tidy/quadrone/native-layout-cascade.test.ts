@@ -258,7 +258,8 @@ describe('native secondary actor saving throws', () => {
   it('uses NPC statblock saves and token control, and does not invent vehicle saves', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     const vehicle = source('./sheets/TidyVehicleSheet.tsx');
-    expect(npc).toContain('creature.saves?.[ab] ?? mod');
+    expect(npc).toContain('monsterSaveBonus(creature, ab)');
+    expect(npc).toContain('proficient={creature.saveProficiencies?.[ab] === true}');
     expect(npc).toContain('onSave={canRoll ?');
     expect(vehicle).toContain('save={vehicle.saves?.[ab]}');
     expect(vehicle).toContain('isGm && onRollSave && vehicle.saves?.[ab] !== undefined');
@@ -314,7 +315,8 @@ describe('native NPC skills and legendary resources', () => {
 describe('native NPC statblock tables', () => {
   it('uses the shared action bar and native item rows rather than a parallel statblock layout', () => {
     const tables = source('./components/NpcStatblockTables.tsx');
-    expect(tables).toContain("useItemTableControls(sheetId, 'statblock')");
+    expect(source('./sheets/TidyNpcSheet.tsx')).toContain("useItemTableControls(sheetId, 'statblock', 'npc')");
+    expect(source('./sheets/TidyNpcSheet.tsx')).toContain("renderAdvanced(draft, changeDefinition, draftDisabled, theme, statblockControls");
     expect(tables).toContain('controls.orderSections(entries)');
     expect(tables).toContain('<TidyItemRow');
     expect(tables).toContain('legendaries cards-container flexrow');
@@ -434,11 +436,10 @@ describe('native NPC biography', () => {
     expect(npc).toContain("journalKey + ':biography-draft'");
     expect(npc).toContain("api.adapter, 'npc'");
     expect(npc).toContain('<NpcBiography creature={creature}');
-    expect(npc).toContain('<NpcJournalEditor');
+    expect(npc).toContain('<JournalPages');
     expect(npc).toContain("unlocked={privateMode('biography')}");
-    expect(npc).toContain("unlocked={privateMode('journal')}");
     expect(biography).toContain('normalizeBiography(committed)');
-    expect(source('./components/NpcJournalEditor.tsx')).toContain('journal-entry-viewer');
+    expect(source('./tabs/SyncedJournalTab.tsx')).toContain('journal-entry-viewer');
     expect(biography).toContain('biography-editor-container collapsible-editor');
     expect(biography).toContain('flexible-editor-container singleton');
     expect(biography).toContain('Notas do bloco (compêndio)');

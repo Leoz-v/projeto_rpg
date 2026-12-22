@@ -451,6 +451,61 @@ describe('NPC sheet creature variants', () => {
     expect(records()).toHaveLength(1);
   });
 
+  it('publishes explicit saving throw proficiency without inferring legacy totals', () => {
+    const { session, records, source, first, second, intent } = setup();
+    const definition = { ...intent.data.definition, cr: 5 as const, saves: { con: 0 }, saveProficiencies: { dex: true, con: false } };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(records()[0]).toMatchObject({ kind: 'creature', definition: { saveProficiencies: { dex: true, con: false }, saves: { con: 0 } } });
+    expect(session.state.tokens[second.id]?.monsterId).toBe(source.id);
+    expect(source.saveProficiencies).toBeUndefined();
+    const rolled = session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'save', ability: 'dex' }, visibility: 'public' } });
+    expect(applied(rolled), reason(rolled)).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 5, parts: [{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }] });
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'save', ability: 'con' }, visibility: 'public' } }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 0 });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('publishes declared skill training and uses the configured ability on Host rolls', () => {
+    const { session, records, source, first, second, intent } = setup();
+    const definition = { ...intent.data.definition, cr: 5 as const, skills: { acrobatics: 0 },
+      skillProficiencies: { stealth: 2 as const, acrobatics: 1 as const }, skillAbilities: { stealth: 'wis' as const } };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(records()[0]).toMatchObject({ kind: 'creature', definition: { skillProficiencies: { stealth: 2, acrobatics: 1 }, skillAbilities: { stealth: 'wis' } } });
+    expect(session.state.tokens[second.id]?.monsterId).toBe(source.id);
+    expect(source.skillProficiencies).toBeUndefined();
+    for (const [skill, modifier] of [['stealth', 10], ['acrobatics', 0]] as const) {
+      const rolled = session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'skill', skill }, visibility: 'public' } });
+      expect(applied(rolled), reason(rolled)).toBe(true);
+      expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier });
+    }
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('validates declared NPC tools and rolls combined training without stacking bonuses', () => {
+    const { session, records, first, second, intent } = setup();
+    const training = [{ toolId: 'thieves_tools', proficiency: 1 as const, ability: 'wis' as const }];
+    const definition = { ...intent.data.definition, cr: 5 as const, skillProficiencies: { stealth: 2 as const }, toolTraining: training };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition: { ...definition, toolTraining: [{ toolId: 'longsword', proficiency: 1 }] } } }))).toBe(false);
+    expect(records()).toHaveLength(0);
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(records()[0]).toMatchObject({ definition: { toolTraining: training } });
+    const roll = (tokenId: string, ability?: 'dex', skill?: 'stealth', disadvantage = false) => session.handle(ANA.playerId, {
+      kind: 'roll.npc_d20', data: { tokenId, target: { kind: 'tool', toolId: 'thieves_tools', ...(ability ? { ability } : {}), ...(skill ? { skill } : {}) }, visibility: 'gm', disadvantage },
+    });
+    expect(applied(roll(first.id))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', label: "Thieves' Tools", modifier: 7, mode: 'normal', visibility: 'gm' });
+    expect(applied(roll(first.id, 'dex', 'stealth'))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ modifier: 8, mode: 'advantage' });
+    expect(applied(roll(first.id, 'dex', 'stealth', true))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ modifier: 8, mode: 'normal' });
+    expect(applied(roll(second.id))).toBe(false);
+    expect(applied(session.handle(GM.playerId, { kind: 'npc.inventory', data: { tokenId: second.id, expectedRevision: 0, action: { kind: 'add', itemId: 'thieves_tools', quantity: 1 } } }))).toBe(true);
+    expect(applied(roll(second.id))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ modifier: 2, mode: 'normal' });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('rejects owners, missing references and combat without committing a variant', () => {
     const { session, records, first, intent } = setup();
     expect(applied(session.handle(ANA.playerId, intent))).toBe(false);

@@ -5,14 +5,14 @@ import type { ProjetoRpgHostBridge } from './host-api';
 
 describe('NPC HP contract', () => {
   it('uses host damage rather than defaulting injured tokens to full HP', () => {
-    expect(resolveNpcHitPoints({ max: 20, damage: 8, temp: 4 }, 7)).toEqual({ max: 20, current: 12, temp: 4 });
-    expect(resolveNpcHitPoints({ max: 7, damage: 0, temp: 0 }, 7)).toEqual({ max: 7, current: 7, temp: 0 });
+    expect(resolveNpcHitPoints({ max: 20, damage: 8, temp: 4 }, 7)).toEqual({ max: 20, current: 12, temp: 4, tempMax: 0, baseMax: 20 });
+    expect(resolveNpcHitPoints({ max: 7, damage: 0, temp: 0 }, 7)).toEqual({ max: 7, current: 7, temp: 0, tempMax: 0, baseMax: 7 });
     expect(resolveNpcHitPoints({ max: 7, damage: 10, temp: 0 }, 7).current).toBe(0);
   });
 
   it('accepts old bridge snapshots and template previews', () => {
-    expect(resolveNpcHitPoints({ max: 10, current: 3, temp: 2 }, 7)).toEqual({ max: 10, current: 3, temp: 2 });
-    expect(resolveNpcHitPoints(null, 7)).toEqual({ max: 7, current: 7, temp: 0 });
+    expect(resolveNpcHitPoints({ max: 10, current: 3, temp: 2 }, 7)).toEqual({ max: 10, current: 3, temp: 2, tempMax: 0, baseMax: 10 });
+    expect(resolveNpcHitPoints(null, 7)).toEqual({ max: 7, current: 7, temp: 0, tempMax: 0, baseMax: 7 });
   });
 
   it('validates maximum and temporary HP', () => {
@@ -56,4 +56,12 @@ describe('NPC shared HP editor', () => {
     expect(npcHpChange('max', 10, '+5')).toBeNull();
     expect(npcHpChange('value', 10, 'nan')).toBeNull();
   });
+});
+
+it('separates temporary maximum from ordinary temporary HP and parses signed absolute values', () => {
+  expect(resolveNpcHitPoints({ max: 15, damage: 3, temp: 2, tempMax: 5 }, 10)).toEqual({ max: 15, current: 12, temp: 2, tempMax: 5, baseMax: 10 });
+  expect(parseNpcHpAmount('-4', 'tempMax')).toBe(-4);
+  expect(parseNpcHpAmount('+5', 'tempMax')).toBe(5);
+  expect(parseNpcHpAmount('0', 'tempMax')).toBe(0);
+  expect(parseNpcHpAmount('1.5', 'tempMax')).toBeNull();
 });

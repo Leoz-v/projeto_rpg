@@ -20,6 +20,8 @@ interface Props {
   isVideo?: boolean;
   dead?: boolean;
   showDeathSaves?: boolean;
+  editLabel?: string;
+  removeLabel?: string;
   onEdit?: () => void;
   onRemove?: () => void;
   onShapeChange?: (shape: PortraitShape) => void;
@@ -36,7 +38,7 @@ function videoSource(src: string | null): boolean {
  */
 export function TidyActorPortrait({
   src, name, shape, isVideo = videoSource(src), dead = false, showDeathSaves = false,
-  onEdit, onRemove, onShapeChange, placeholderIcon = 'fas fa-user-shield', children,
+  onEdit, onRemove, onShapeChange, editLabel = 'Escolher retrato', removeLabel = 'Remover retrato', placeholderIcon = 'fas fa-user-shield', children,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -50,7 +52,7 @@ export function TidyActorPortrait({
   const hasMedia = src !== null && src !== failedSrc;
   const interactive = onEdit !== undefined || hasMedia;
   const action = onEdit ? 'editImage' : hasMedia ? 'showArtwork' : undefined;
-  const actionLabel = onEdit ? 'Escolher retrato' : `Ver arte de ${name}`;
+  const actionLabel = onEdit ? editLabel : `Ver arte de ${name}`;
 
   useEffect(() => {
     const element = video.current;
@@ -134,7 +136,7 @@ export function TidyActorPortrait({
             ))}
             {onRemove && src && (
               <TooltipButton type="button" className="button button-borderless button-icon-only button-config"
-                aria-label="Remover retrato" title="Remover retrato" onClick={onRemove}>
+                aria-label={removeLabel} title={removeLabel} onClick={onRemove}>
                 <i className="fas fa-trash" />
               </TooltipButton>
             )}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { CreatureData, NpcDefenseTraits } from '../host-api';
 import { humanizeId, senseLabel, sizeLabel } from '../labels';
 import { ActorTraitListEntry, ActorTraitPills, type TraitPill } from './ActorTraitListEntry';
@@ -59,11 +60,12 @@ export function NpcTraitCreatureType({ creature }: { creature: CreatureData }) {
 /** NpcTraits.svelte order and native trait classes. Base senses and movement
  * describe the published block; only the authorized host response supplies
  * effective token defenses. Never derive combat effects in the renderer. */
-export function NpcTraits({ creature, base, effective, status }: {
+export function NpcTraits({ creature, base, effective, status, hitDice }: {
   creature: CreatureData;
   base?: NpcDefenseTraits;
   effective?: NpcEffectiveDefenses;
   status?: 'loading' | 'unavailable';
+  hitDice?: ReactNode;
 }) {
   const defenses = effective ?? base;
   const senseSource = effective?.senseEntries !== undefined ? effective : base;
@@ -74,6 +76,7 @@ export function NpcTraits({ creature, base, effective, status }: {
   if (creature.telepathy !== undefined) languages.push({ label: 'Telepatia', value: creature.telepathy, units: 'ft' });
   const common = { configButtonLocation: 'label' as const };
   return <div className="list traits">
+    {hitDice}
     <ActorTraitListEntry {...common} label={effective?.speed ? "Deslocamentos efetivos" : "Deslocamentos do bloco"} icon="fa-solid fa-person-running" traitClass="traits-speeds"
       pillClass="trait-speed" entries={npcMovementPills(effective?.speed ?? creature.speed)} />
     <ActorTraitListEntry {...common} label={effective?.senseEntries !== undefined ? "Sentidos efetivos" : "Sentidos do bloco"} icon="fa-solid fa-eye" traitClass="traits-senses"

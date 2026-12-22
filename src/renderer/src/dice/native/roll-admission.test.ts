@@ -19,6 +19,13 @@ describe('authored native presentation admission', () => {
     expect(prepared?.dice).toEqual([{ id: 'a:0', kind: 'd6', value: 2 }, { id: 'a:1', kind: 'd20', value: 13 }]);
   });
 
+  it('presents an NPC Hit Die from the actual rolled face, not the healing amount', () => {
+    const entry: ChatEntry = { kind: 'npc_hit_die', id: 'npc-hd', at: 1, authorId: 'gm', tokenId: 'npc', tokenName: 'Giant',
+      die: 20, roll: 13, conModifier: 4, healed: 2 };
+    expect(prepareNativeRoll(entry, minimal([]))?.dice).toEqual([{ id: 'npc-hd:0', kind: 'd20', value: 13 }]);
+    expect(prepareNativeRoll({ kind: 'hidden_roll', id: entry.id, at: 1, authorId: 'gm' }, minimal([]))).toBeNull();
+  });
+
   it('skips hidden, already presented, unsupported and oversized entries', () => {
     const hidden: ChatEntry = { kind: 'hidden_roll', id: 'h', authorId: 'gm', at: 1 };
     for (const entry of [

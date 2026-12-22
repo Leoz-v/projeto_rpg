@@ -169,21 +169,21 @@ export function RestBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 
   );
 }
 
-export function HitDieBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'hit_die' }>; header: ReactNode }) {
+export function HitDieBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'hit_die' | 'npc_hit_die' }>; header: ReactNode }) {
   return (
     <li className="entry roll rest-event">
       {header}
       <p>
-        <span className="roll-label">Dado de Vida</span> · {entry.characterName}
+        <span className="roll-label">Dado de Vida</span> · {entry.kind === 'npc_hit_die' ? entry.tokenName : entry.characterName}
       </p>
       <p className="roll-result">
-        <span className="die" title={entry.fixedMaximum ? `d${entry.die} (máximo fixo)` : `d${entry.die}`}>
+        <span className="die" title={entry.kind === 'hit_die' && entry.fixedMaximum ? `d${entry.die} (máximo fixo)` : `d${entry.die}`}>
           {entry.roll}
         </span>
         <span className="modifier" title="Modificador de Constituição">
           {signed(entry.conModifier)}
         </span>
-        <span className="total">= recupera {entry.healed} PV{entry.halved ? ' (metade: contágio)' : ''}</span>
+        <span className="total">= recupera {entry.healed} PV{entry.kind === 'hit_die' && entry.halved ? ' (metade: contágio)' : entry.kind === 'npc_hit_die' && entry.blocked ? ' (' + entry.blocked + ')' : ''}</span>
       </p>
     </li>
   );

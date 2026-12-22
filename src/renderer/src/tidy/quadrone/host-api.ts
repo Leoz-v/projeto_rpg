@@ -167,10 +167,13 @@ export interface SessionCharacter {
 export interface SessionToken {
   npcDeathSaves?: DeathSaves;
   npcLoyalty?: number;
-  npcJournal?: { text: string; revision: number };
+  npcHitDiceSpent?: number;
+  npcPortrait?: string | null;
+  npcJournal?: readonly CharacterJournalEntry[];
   dead?: boolean;
   concentration?: { spellId: string; name: string; castingId?: string } | null;
   npcBiography?: CharacterBiography;
+  npcPublicBiography?: string;
   id: string;
   mapId: string;
   name: string;
@@ -179,7 +182,7 @@ export interface SessionToken {
   image: string | null;
   ownerIds: readonly string[];
   /** Host stores damage, not current HP. Older bridges may supply current instead. */
-  hp?: ({ max: number; temp: number } & ({ damage: number; current?: number } | { current: number; damage?: number })) | null;
+  hp?: ({ max: number; temp: number; tempMax?: number } & ({ damage: number; current?: number } | { current: number; damage?: number })) | null;
   conditions?: ConditionState;
   uses?: { spent: Readonly<Record<string, number>>; lair: boolean };
   summon?: object | null;
@@ -528,7 +531,11 @@ export interface CreatureData {
   speed: CreatureSpeed;
   abilities: Record<Ability, number>;
   saves?: Partial<Record<Ability, number>>;
+  saveProficiencies?: Partial<Record<Ability, boolean>>;
   skills?: Partial<Record<Skill, number>>;
+  skillProficiencies?: Partial<Record<Skill, 0 | 0.5 | 1 | 2>>;
+  skillAbilities?: Partial<Record<Skill, Ability>>;
+  toolTraining?: readonly { toolId: string; proficiency: 0 | 0.5 | 1 | 2; ability?: Ability | undefined }[];
   passivePerception: number;
   languages?: string;
   telepathy?: number;
@@ -580,6 +587,7 @@ export interface NpcSkillEntry {
   ability?: Ability;
   bonus: number;
   listed: boolean;
+  proficiency?: 0 | 0.5 | 1 | 2;
   passive?: number;
 }
 
@@ -587,6 +595,7 @@ export interface MonsterBlockView {
   creature: CreatureData;
   proficiencyBonus?: number;
   skillEntries?: readonly NpcSkillEntry[];
+  toolEntries?: readonly import("../../../../shared/ipc").NpcToolEntry[];
   spells: readonly MonsterSpellEntry[];
   defenses?: NpcDefenseTraits;
 }
@@ -1065,6 +1074,7 @@ export interface TidyActorLimitedData {
   subtitle?: string;
   appearance?: string;
   biography?: string;
+  publicBiography?: string;
   sharedJournal?: readonly CharacterJournalEntry[];
 }
 
@@ -1093,10 +1103,12 @@ export type NpcRollTarget =
   | { kind: 'ability'; ability: Ability }
   | { kind: 'save'; ability: Ability }
   | { kind: 'skill'; skill: Skill }
+  | ToolCheckTarget
   | { kind: 'initiative' };
 /** Local visible-snapshot preview, not an authoritative roll result. */
 export interface NpcRollPreview {
   target: NpcRollTarget;
+  label?: string;
   modifier: number;
   mode: DeclaredRollMode;
   parts: readonly { label: string; value: number }[];
@@ -1137,11 +1149,15 @@ export interface ImportedAsset {
 }
 
 export type ProjetoRpgIntent =
-  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.rest' | 'monster.death_saves' | 'monster.death_roll' | 'monster.death_set' | 'monster.loyalty' }>
+  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.hp_temp_max' | 'monster.rest' | 'monster.death_saves' | 'monster.death_roll' | 'monster.death_set' | 'monster.loyalty' }>
   | { kind: 'character.update'; data: { characterId: string; name?: string; portrait?: string | null; baseScores?: { method: 'manual' | 'point_buy'; scores: Record<Ability, number> } } }
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }
-  | { kind: 'token.journal'; data: { tokenId: string; expectedRevision: number; text: string } }
+  | { kind: 'npc.public_biography'; data: { tokenId: string; expected: string; value: string } }
+  | { kind: 'npc.journal.create'; data: { tokenId: string; entry: JournalDraft } }
+  | { kind: 'npc.journal.update'; data: { tokenId: string; entryId: string; expectedRevision: number; entry: JournalDraft } }
+  | { kind: 'npc.journal.remove'; data: { tokenId: string; entryId: string; expectedRevision: number } }
+  | { kind: 'npc.journal.reorder'; data: { tokenId: string; expectedOrder: readonly string[]; order: readonly string[] } }
   | { kind: 'journal.create'; data: { characterId: string; entry: JournalDraft } }
   | { kind: 'journal.update'; data: { characterId: string; entryId: string; expectedRevision: number; entry: JournalDraft } }
   | { kind: 'journal.remove'; data: { characterId: string; entryId: string; expectedRevision: number } }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
@@ -451,6 +451,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     diceStyles: ActorDiceStylesSchema.optional(),
     tokenId: UuidSchema,
     actorName: NameSchema,
+    label: LabelSchema.optional(),
     target: z.union([NpcRollTargetSchema, z.strictObject({ kind: z.literal('death_save') })]),
     visibility: VisibilitySchema,
     ...d20Fields,
@@ -1000,6 +1001,13 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Metade da cura: a Weakness da Sewer Plague (nota 0133). */
     halved: z.literal(true).optional(),
   }),
+  /** Dado de Vida de NPC: privado ao mestre e donos do token. */
+  z.strictObject({
+    kind: z.literal('npc_hit_die'), ...entryBase, tokenId: UuidSchema, tokenName: NameSchema,
+    die: NpcHitDieSchema, roll: z.int().min(1).max(20), conModifier: z.int(),
+    healed: z.int().nonnegative(), diceTerms: RecordedDiceTermsSchema.optional(),
+    blocked: z.string().max(100).optional(),
+  }).refine(entry => entry.roll <= entry.die, 'Dado de Vida inválido'),
   /** Concentração que começou, terminou ou resistiu ao dano sem salvaguarda (nota 0045). */
   z.strictObject({
     kind: z.literal('concentration'),
@@ -1630,6 +1638,24 @@ export const BiographyEditsSchema = z.array(z.strictObject({
     CharacterBiographySchema.safeParse({ [field]: value }).success &&
     CharacterBiographySchema.safeParse({ [field]: expected }).success), 'texto excede o limite do campo');
 
+/** Diário de personagem ou NPC: privado (dono/mestre) ou compartilhado com a mesa. */
+export const MAX_JOURNAL_ENTRIES = 20;
+export const JournalDraftSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120),
+  content: z.string().max(4000),
+  visibility: z.enum(['private', 'shared']),
+});
+export type JournalDraft = z.infer<typeof JournalDraftSchema>;
+export const JournalEntrySchema = JournalDraftSchema.extend({
+  id: UuidSchema,
+  revision: z.int().positive(),
+  updatedAt: z.int().nonnegative(),
+});
+export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNAL_ENTRIES)
+  .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
+export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
+export const JournalOrderSchema = z.array(UuidSchema).max(MAX_JOURNAL_ENTRIES).refine(ids => new Set(ids).size === ids.length);
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   diceFinish: SharedDieFinishSchema.optional(),
@@ -1640,14 +1666,19 @@ export const TokenSchema = z.strictObject({
   size: SizeSchema,
   monsterId: z.string().min(1).nullable(),
   image: Sha256Schema.nullable(),
+  /** Retrato da ficha de NPC: ausente herda a imagem do mapa; null limpa somente o retrato. */
+  npcPortrait: Sha256Schema.nullable().optional(),
   ownerIds: z.array(UuidSchema),
   npcInventory: NpcInventorySchema.optional(),
+  npcHitDiceSpent: NpcHitDiceSpentSchema.optional(),
   npcBiography: CharacterBiographySchema.optional(),
+  /** Texto público separado da biografia privada, visível apenas com identificação precisa do NPC. */
+  npcPublicBiography: BiographyLongText.optional(),
   /** Presente apenas em PdMs importantes, por instância. */
   npcDeathSaves: DeathSavesSchema.optional(),
   /** Nota privada do mestre; ausente quando não configurada. */
   npcLoyalty: NpcLoyaltySchema.optional(),
-  npcJournal: z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() }).optional(),
+  npcJournal: CharacterJournalSchema.optional(),
   /** Personagem representado pelo token, ou `null` (monstro, objeto). */
   characterId: UuidSchema.nullable(),
   /**
@@ -1655,7 +1686,7 @@ export const TokenSchema = z.strictObject({
    * (token de personagem: os PV são do personagem). Para jogadores que não são
    * donos do token, chega sempre `null` (seção 2.12).
    */
-  hp: HitPointStateSchema.extend({ max: z.int().min(1).max(MAX_HIT_POINTS) }).nullable(),
+  hp: TokenHitPointStateSchema.nullable(),
   /** Condições do token; vazias num token de personagem (valem as do personagem). */
   conditions: ConditionStateSchema,
   /** Efeitos de magia sobre o token (nota 0062); vazios num token de personagem (vão nos ajustes dele). */
@@ -1732,22 +1763,6 @@ export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 
 /** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
 export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
-
-/** Diário do personagem: privado (dono/mestre) ou compartilhado com a mesa. */
-export const MAX_JOURNAL_ENTRIES = 20;
-export const JournalDraftSchema = z.strictObject({
-  title: z.string().trim().min(1).max(120),
-  content: z.string().max(4000),
-  visibility: z.enum(['private', 'shared']),
-});
-export const JournalEntrySchema = JournalDraftSchema.extend({
-  id: UuidSchema,
-  revision: z.int().positive(),
-  updatedAt: z.int().nonnegative(),
-});
-export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNAL_ENTRIES)
-  .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
-export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
 
 export const WizardPreparationIdsSchema = z.array(IdSchema).max(100).refine(ids => new Set(ids).size === ids.length, 'magia repetida');
 export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparationIdsSchema, revision: z.int().positive(), canChange: z.boolean() });

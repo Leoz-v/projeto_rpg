@@ -4,7 +4,8 @@ import { ABILITY_LABEL, SKILL_LABEL, signed } from '../labels';
 
 export function npcRollKey(target: NpcRollTarget): string {
   return target.kind === 'skill' ? 'skill:' + target.skill
-    : target.kind === 'initiative' ? 'initiative' : target.kind + ':' + target.ability;
+    : target.kind === 'tool' ? JSON.stringify(['tool', target.toolId, target.ability, target.skill])
+      : target.kind === 'initiative' ? 'initiative' : target.kind + ':' + target.ability;
 }
 
 export function npcRollLabel(target: NpcRollTarget): string {
@@ -12,6 +13,7 @@ export function npcRollLabel(target: NpcRollTarget): string {
     case 'ability': return 'Teste de ' + ABILITY_LABEL[target.ability].long;
     case 'save': return 'Salvaguarda de ' + ABILITY_LABEL[target.ability].long;
     case 'skill': return SKILL_LABEL[target.skill];
+    case 'tool': return 'Ferramenta: ' + target.toolId;
     case 'initiative': return 'Iniciativa';
   }
 }
@@ -80,7 +82,7 @@ export function NpcRollDetails({ previews, target, onSelect, onClose }: {
         if (selected) onSelect(selected.target);
       }}>
         {!preview && <option value={key}>{npcRollLabel(target)}</option>}
-        {previews?.map(row => <option key={npcRollKey(row.target)} value={npcRollKey(row.target)}>{npcRollLabel(row.target)}</option>)}
+        {previews?.map(row => <option key={npcRollKey(row.target)} value={npcRollKey(row.target)}>{row.label ?? npcRollLabel(row.target)}</option>)}
       </select>
     </label>
     {preview ? <>

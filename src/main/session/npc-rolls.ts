@@ -1,11 +1,12 @@
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
-import { abilityModifier, creatureD20, d20StepNotes, rollD20, SKILL_ABILITY, ABILITIES, SKILLS, type ConditionRoll } from 'rules-engine';
+import { abilityModifier, creatureD20, d20StepNotes, rollD20, monsterSkillBreakdown, monsterToolBreakdown, ABILITIES, SKILLS, type ConditionRoll } from 'rules-engine';
 import type { ChatEntry, IntentData, Role, Token, NpcRollTarget } from '../../shared/protocol';
 import type { NpcRollPreview } from '../../shared/ipc';
 import { notAllowed, violation, type SessionContext } from './context';
 import { saveOf } from './attacks';
 import { monsterTraitRoll } from './monster-traits';
 import { tokenEquipmentRollEffects } from './token-block';
+import { npcTools, npcToolSourceCr } from './npc-tools';
 
 const logList = (entries: readonly string[]): string[] => entries.filter(Boolean).slice(0, 50).map(entry => entry.slice(0, 200));
 
@@ -17,13 +18,28 @@ export function resolveNpcD20(ctx: SessionContext, token: Token, target: NpcRoll
   const creature = ctx.blockOf(token);
   if (!creature) throw violation('Bloco de monstro indisponível');
   if (target.kind === 'save') return saveOf(ctx, token, target.ability, undefined, declared);
-  const ability = target.kind === 'skill' ? SKILL_ABILITY[target.skill] : target.kind === 'ability' ? target.ability : 'dex';
+  if (target.kind === 'tool') {
+    const tool = npcTools(creature, id => ctx.deps.item(id), token).find(row => row.tool.id === target.toolId)?.tool;
+    if (!tool) throw violation('Ferramenta não disponível para este NPC');
+    const check = monsterToolBreakdown(creature, tool, target, npcToolSourceCr(creature, token, id => ctx.deps.creature(id)));
+    const roll: ConditionRoll = { kind: 'check', ability: check.ability, ...(target.skill === undefined ? {} : { skill: target.skill }), proficient: check.multiplier > 0 };
+    const synergy = check.advantage ? [{ name: 'Proficiência em ferramenta e perícia', effects: [{ type: 'advantage' as const, target: ('check.' + check.ability) as `check.${typeof check.ability}` }] }] : [];
+    const parts = [{ label: 'Modificador do atributo', value: check.base },
+      ...(check.multiplier ? [{ label: check.multiplier === 2 ? 'Especialização' : 'Proficiência', value: check.proficiency }] : [])];
+    return creatureD20({ label: 'Ferramenta', modifier: check.total, parts }, ctx.conditionsOf(token), roll, declared,
+      [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), 'check'), ...synergy], monsterTraitRoll(ctx, token, roll));
+  }
+  const skill = target.kind === 'skill' ? monsterSkillBreakdown(creature, target.skill) : undefined;
+  const ability = skill?.ability ?? (target.kind === 'ability' ? target.ability : 'dex');
   const roll: ConditionRoll = target.kind === 'initiative' ? { kind: 'initiative' }
-    : target.kind === 'skill' ? { kind: 'check', ability, skill: target.skill } : { kind: 'check', ability };
+    : target.kind === 'skill' ? { kind: 'check', ability, skill: target.skill, proficient: (skill?.declared ?? 0) > 0 } : { kind: 'check', ability };
   const modifier = target.kind === 'initiative' ? creature.initiative
-    : target.kind === 'skill' ? creature.skills[target.skill] ?? abilityModifier(creature.abilities[ability])
+    : skill ? skill.total
       : abilityModifier(creature.abilities[ability]);
-  return creatureD20({ label: 'Bônus do bloco', modifier }, ctx.conditionsOf(token), roll, declared,
+  const parts = skill && skill.published === undefined && skill.declared !== undefined
+    ? [{ label: 'Modificador do atributo', value: skill.base }, { label: 'Proficiência', value: skill.proficiency }]
+    : undefined;
+  return creatureD20({ label: 'Bônus do bloco', modifier, ...(parts ? { parts } : {}) }, ctx.conditionsOf(token), roll, declared,
     [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id),
       target.kind === 'initiative' ? 'initiative' : 'check')], monsterTraitRoll(ctx, token, roll));
 }
@@ -36,16 +52,20 @@ function automaticNotes(roll: ReturnType<typeof resolveNpcD20>): string[] {
 
 /** Preview only from the caller's authorized visible snapshot. */
 export function npcRollPreviews(ctx: SessionContext, token: Token): NpcRollPreview[] {
+  const creature = ctx.blockOf(token);
+  const tools = creature ? npcTools(creature, id => ctx.deps.item(id), token) : [];
   const targets: NpcRollTarget[] = [
     ...ABILITIES.map(ability => ({ kind: 'ability' as const, ability })),
     ...ABILITIES.map(ability => ({ kind: 'save' as const, ability })),
     ...SKILLS.map(skill => ({ kind: 'skill' as const, skill })),
     { kind: 'initiative' },
+    ...tools.map(({ tool }) => ({ kind: 'tool' as const, toolId: tool.id })),
   ];
   return targets.map(target => {
     const roll = resolveNpcD20(ctx, token, target);
     return {
       target, modifier: roll.input.modifier, mode: roll.input.mode,
+      ...(target.kind === 'tool' ? { label: tools.find(row => row.tool.id === target.toolId)?.tool.name ?? target.toolId } : {}),
       parts: roll.parts.map(part => ({ label: part.label, value: part.value })),
       advantage: roll.advantage, disadvantage: roll.disadvantage,
       bonusDice: (roll.input.bonusDice ?? []).map(die => ({
@@ -69,7 +89,7 @@ export function rollNpcD20(ctx: SessionContext, playerId: string, role: Role, da
   const automatic = automaticNotes(roll);
   return {
     kind: 'npc_d20_roll', ...ctx.entryBase(playerId), tokenId: token.id, actorName: token.name,
-    target, visibility: data.visibility, mode: roll.input.mode, dice: result.dice, ...modifierDiceFields(result.steps), ...recordedSheetDiceTerms(result, roll.input.mode),
+    target, ...(target.kind === 'tool' ? { label: (ctx.deps.item(target.toolId)?.name ?? target.toolId).slice(0, 100) } : {}), visibility: data.visibility, mode: roll.input.mode, dice: result.dice, ...modifierDiceFields(result.steps), ...recordedSheetDiceTerms(result, roll.input.mode),
     natural: result.natural, modifier: roll.input.modifier, total: result.total,
     critical: false, fumble: false,
     parts: roll.parts.slice(0, 50).map(part => ({ label: part.label.slice(0, 200), value: part.value })),

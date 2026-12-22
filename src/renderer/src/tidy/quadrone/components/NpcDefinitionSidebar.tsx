@@ -21,8 +21,9 @@ type Row = { key: ConfigKey; label: string; icon: string; traitClass?: string; p
 
 /** Native trait rows in edit mode still describe the local declarative block.
  * A gear opens only the relevant fields; effective values remain Host-owned. */
-export function NpcDefinitionSidebar({ draft, change, disabled, visible }: {
+export function NpcDefinitionSidebar({ draft, change, disabled, visible, hitDice }: {
   draft: Creature; change: NpcDraftChange; disabled: boolean; visible: boolean;
+  hitDice?: ReactNode;
 }) {
   const [selected, setSelected] = useState<ConfigKey>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -96,6 +97,7 @@ export function NpcDefinitionSidebar({ draft, change, disabled, visible }: {
     }
   };
   return <div className="list traits npc-draft-traits">
+    {hitDice}
     {rows.map(({ key, label, entries, icon, traitClass, pillClass }) => <ActorTraitListEntry key={key} label={label} entries={entries} icon={icon}
       traitClass={traitClass} pillClass={pillClass} configButtonLocation="label" config={key}
       draftConfiguration={{ open: () => { if (!disabled && visible) setSelected(key); }, disabled: disabled || !visible, expanded: selected === key }} />)}

@@ -1,7 +1,8 @@
-import { availableMonsterUses, currentHitPoints, exhaustionAfterLongRest, lockedExhaustion, MIN_HP_TO_REST, monsterUsesAfterRest, type Creature, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterSpells, monsterUsesAtTurnStart, pendingRecharges, RECHARGE_DIE, withMonsterUse } from 'rules-engine';
+import { availableMonsterUses, currentHitPoints, applyHitPointChange, abilityModifier, hitDieHealing, npcHitDice, exhaustionAfterLongRest, lockedExhaustion, MIN_HP_TO_REST, monsterUsesAfterRest, type Creature, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterSpells, monsterUsesAtTurnStart, pendingRecharges, RECHARGE_DIE, withMonsterUse } from 'rules-engine';
 import { type IntentData, NO_MONSTER_USES, type PatchOp, type Role, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
 import { healingBlocked } from './monster-damage';
+import { recordedDiceTerms } from './damage-playback';
 
 /** Usos limitados e recarga dos monstros (nota 0064). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -58,7 +59,7 @@ export function changeMonsterUse(ctx: SessionContext, playerId: string, role: Ro
 }
 
 /** Explicit rests apply to the individual NPC; legacy calls only reset the usage record. */
-export function restMonster(ctx: SessionContext, data: IntentData<'monster.rest'>): PatchOp[] {
+export function restMonster(ctx: SessionContext, playerId: string, data: IntentData<'monster.rest'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   const creature = creatureOfToken(ctx, token);
   if (data.kind === undefined) return [setSpent(token, { ...NO_MONSTER_USES.spent })];
@@ -67,7 +68,30 @@ export function restMonster(ctx: SessionContext, data: IntentData<'monster.rest'
   if (token.summon !== null || token.form || token.shift || !token.hp) throw violation('Descanso indisponível para este token');
   if (token.dead || currentHitPoints(token.hp.max, token.hp) < MIN_HP_TO_REST) throw violation('O monstro precisa de pelo menos 1 PV para descansar');
   const ops: PatchOp[] = [setSpent(token, monsterUsesAfterRest(featuresOf(ctx, creature), token.uses.spent, kind))];
+  if (data.hitDice) {
+    const spent = token.npcHitDiceSpent ?? 0;
+    const pool = npcHitDice(creature.hp.formula, spent);
+    const request = data.hitDice;
+    if (!pool || pool.die !== request.die || pool.count !== request.expectedCount || spent !== request.expectedSpent) {
+      throw violation('Dados de Vida mudaram; confira a reserva atual');
+    }
+    if (request.count > pool.available) throw violation('Dados de Vida insuficientes');
+    const conModifier = abilityModifier(creature.abilities.con);
+    const blocked = healingBlocked(ctx, token);
+    let hp = token.hp;
+    const rolls: PatchOp[] = [];
+    for (let i = 0; i < request.count; i++) {
+      const roll = ctx.deps.rng.roll(pool.die);
+      const result = applyHitPointChange(hp.max, hp, { kind: 'healing', amount: blocked === undefined ? hitDieHealing(roll, conModifier) : 0 });
+      hp = { ...hp, ...result.state };
+      rolls.push(ctx.appendChat({ kind: 'npc_hit_die', ...ctx.entryBase(playerId), tokenId: token.id, tokenName: token.name, die: pool.die, roll, conModifier,
+        healed: result.hpChange, ...recordedDiceTerms('1d' + String(pool.die), [{ sides: pool.die, value: roll }]), ...(blocked ? { blocked: blocked.slice(0, 100) } : {}) }));
+    }
+    ops.push({ op: 'add', path: toPointer('tokens', token.id, 'npcHitDiceSpent'), value: spent + request.count },
+      { op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }, ...rolls);
+  }
   if (kind === 'long') {
+    if ((token.npcHitDiceSpent ?? 0) > 0) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'npcHitDiceSpent'), value: 0 });
     const damage = healingBlocked(ctx, token) === undefined ? 0 : token.hp.damage;
     if (damage !== token.hp.damage || token.hp.temp !== 0) {
       ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, damage, temp: 0 } });

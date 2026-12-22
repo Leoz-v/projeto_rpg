@@ -104,7 +104,8 @@ function facesFor(entry: ChatEntry): VisualFace[] {
     case 'zero_hp': return entry.save ? d20Faces(entry.save, 'save') : [];
     case 'scroll_check': return d20Faces(entry, 'check');
     case 'hit_die':
-      return entry.fixedMaximum ? [] : recorded({ rolls: [{ sides: entry.die, value: entry.roll }], diceTerms: entry.diceTerms }, 'healing');
+    case 'npc_hit_die':
+      return entry.kind === 'hit_die' && entry.fixedMaximum ? [] : recorded({ rolls: [{ sides: entry.die, value: entry.roll }], diceTerms: entry.diceTerms }, 'healing');
     case 'recharge_roll': return single({ sides: 6, value: entry.roll }, 'free');
     case 'item_charges':
       return recorded({ rolls: entry.d20 === undefined ? [] : [{ sides: 20, value: entry.d20 }], diceTerms: entry.diceTerms }, 'free');
