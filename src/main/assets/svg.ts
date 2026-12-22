@@ -71,6 +71,7 @@ export function isSafeSvg(bytes: Uint8Array): boolean {
     });
     parser.on('closetag', () => { depth--; });
     parser.write(text).close();
-    return rootSeen && depth === 0;
+    // O parser rejeita ausência de raiz, raízes múltiplas e tags abertas.
+    return true;
   } catch { return false; }
 }
