@@ -31,6 +31,7 @@ import { buildSkillRollContextMenu } from '../context-menu/builders';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { NpcRollDetails, NpcRollIndicator, findNpcRollPreview, npcRollTooltip, npcDisplayedModifier } from '../components/NpcRollDetails';
 import { NpcSkillsCard } from '../components/NpcSkillsCard';
+import { NpcToolsCard, type LoadNpcToolCatalog } from '../components/NpcToolsCard';
 import { NpcStatblockContents, NpcSpellbookContents, type NpcFeature, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
@@ -100,6 +101,7 @@ export interface TidyNpcSheetProps {
   definitionEdit?: NpcDefinitionEdit;
   portraitEdit?: { choose: (mapArtwork?: boolean) => Promise<string | null>; remove: (mapArtwork?: boolean) => Promise<string | null> };
   loadSpellCatalog?: LoadNpcSpellCatalog;
+  loadToolCatalog?: LoadNpcToolCatalog;
   createSpellScroll?: (entry: MonsterSpellEntry) => Promise<string | null>;
   renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
   /** Existing host combat controls for explicitly supported action IDs. */
@@ -164,6 +166,7 @@ function NpcSheetInstance({
   definitionEdit,
   portraitEdit,
   loadSpellCatalog,
+  loadToolCatalog,
   createSpellScroll,
   renderSpellTargets,
   combatActions,
@@ -941,6 +944,11 @@ function NpcSheetInstance({
                     pending={resourceBusy} onChange={changeResource} onLair={setLair}
                     draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: draftDisabled } : undefined} />
                   {loyaltyEligible && (unlocked || loyalty !== undefined) && <NpcLoyaltyTracker value={loyalty} pending={resourceBusy} onChange={changeLoyalty} />}
+                  {loadedBlock && <NpcToolsCard entries={loadedBlock.toolEntries ?? []} visible={sidebarExpanded} theme={theme}
+                    draft={draft ? { value: draft, change: changeDefinition, disabled: draftDisabled } : undefined}
+                    canRoll={canRoll && contextualRoll} previews={previews} loadCatalog={loadToolCatalog}
+                    onRoll={(target, name, mode) => requestRoll(target, name, 0, mode)}
+                    onInspect={setDetailTarget} />}
 
                 </div>
               </div>

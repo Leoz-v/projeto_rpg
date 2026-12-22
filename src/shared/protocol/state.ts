@@ -449,6 +449,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     diceStyles: ActorDiceStylesSchema.optional(),
     tokenId: UuidSchema,
     actorName: NameSchema,
+    label: LabelSchema.optional(),
     target: z.union([NpcRollTargetSchema, z.strictObject({ kind: z.literal('death_save') })]),
     visibility: VisibilitySchema,
     ...d20Fields,

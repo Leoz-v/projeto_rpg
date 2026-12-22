@@ -41,6 +41,16 @@ describe('searchItems (SRD compendium)', () => {
     expect(searchItems(compendium, '   ')).toEqual([]);
   });
 
+  it('searches only actual compendium tools and returns their ability and use', () => {
+    const tools = searchItems(compendium, 'tool:');
+    expect(tools.length).toBeGreaterThan(10);
+    expect(tools.every(item => item.kind === 'tool' && item.tool)).toBe(true);
+    expect(searchItems(compendium, 'tool:thieves')).toEqual([expect.objectContaining({
+      id: 'thieves_tools', tool: { id: 'thieves_tools', name: "Thieves' Tools", ability: 'dex', utilize: expect.stringContaining('Pick a lock') },
+    })]);
+    expect(searchItems(compendium, 'tool:longsword')).toEqual([]);
+  });
+
   it('marks services and links mounts to their stat block (note 0130)', () => {
     expect(searchItems(compendium, 'messenger')[0]).toMatchObject({ service: { per: 'mile' }, cost: { amount: 2, coin: 'cp' } });
     expect(searchItems(compendium, 'meal (modest)')[0]?.service).toEqual({});

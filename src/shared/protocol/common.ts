@@ -191,6 +191,7 @@ export const ManualSheetRollTargetSchema = z.discriminatedUnion('kind', [
 export const NpcRollTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+  z.strictObject({ kind: z.literal('tool'), toolId: IdSchema, ability: AbilitySchema.optional(), skill: SkillSchema.optional() }),
   z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('initiative') }),
 ]);

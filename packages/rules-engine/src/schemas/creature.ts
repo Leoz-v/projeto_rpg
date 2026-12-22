@@ -75,6 +75,12 @@ export const CreatureSchema = z.strictObject({
   /** Metadados declarados; totais publicados continuam prioritários. */
   skillProficiencies: z.partialRecord(SkillSchema, z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)])).optional(),
   skillAbilities: z.partialRecord(SkillSchema, AbilitySchema).optional(),
+  /** Treinamento declarado em ferramentas do compêndio, não inferido do equipamento. */
+  toolTraining: z.array(z.strictObject({
+    toolId: IdSchema,
+    proficiency: z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)]),
+    ability: AbilitySchema.optional(),
+  })).max(100).refine(rows => new Set(rows.map(row => row.toolId)).size === rows.length, 'Ferramentas repetidas').optional(),
   passivePerception: z.int().min(0),
   /** Idiomas como publicados (ex.: `Understands Common but can't speak`); ausente = nenhum. */
   languages: z.string().optional(),

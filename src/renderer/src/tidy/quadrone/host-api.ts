@@ -535,6 +535,7 @@ export interface CreatureData {
   skills?: Partial<Record<Skill, number>>;
   skillProficiencies?: Partial<Record<Skill, 0 | 0.5 | 1 | 2>>;
   skillAbilities?: Partial<Record<Skill, Ability>>;
+  toolTraining?: readonly { toolId: string; proficiency: 0 | 0.5 | 1 | 2; ability?: Ability | undefined }[];
   passivePerception: number;
   languages?: string;
   telepathy?: number;
@@ -594,6 +595,7 @@ export interface MonsterBlockView {
   creature: CreatureData;
   proficiencyBonus?: number;
   skillEntries?: readonly NpcSkillEntry[];
+  toolEntries?: readonly import("../../../../shared/ipc").NpcToolEntry[];
   spells: readonly MonsterSpellEntry[];
   defenses?: NpcDefenseTraits;
 }
@@ -1101,10 +1103,12 @@ export type NpcRollTarget =
   | { kind: 'ability'; ability: Ability }
   | { kind: 'save'; ability: Ability }
   | { kind: 'skill'; skill: Skill }
+  | ToolCheckTarget
   | { kind: 'initiative' };
 /** Local visible-snapshot preview, not an authoritative roll result. */
 export interface NpcRollPreview {
   target: NpcRollTarget;
+  label?: string;
   modifier: number;
   mode: DeclaredRollMode;
   parts: readonly { label: string; value: number }[];

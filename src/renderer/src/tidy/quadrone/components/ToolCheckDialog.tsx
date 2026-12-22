@@ -6,8 +6,8 @@ const abilities = Object.keys(ABILITY_LABEL) as Ability[];
 const skills = Object.keys(SKILL_LABEL) as Skill[];
 
 export function ToolCheckDialog({ tool, roller, onClose }: {
-  tool: TidyToolCheckStat;
-  roller: Roller;
+  tool: Pick<TidyToolCheckStat, "toolId" | "name" | "ability" | "utilize">;
+  roller: Pick<Roller, "roll" | "rollWithMode">;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

@@ -72,6 +72,8 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
       if (spell) return `Magia inexistente: ${spell.spellId}`;
       const gear = creature.gear.find(entry => entry.itemId !== undefined && !compendium.items.some(item => item.id === entry.itemId));
       if (gear) return `Item inexistente: ${gear.itemId ?? ''}`;
+      const invalidTool = creature.toolTraining?.find(row => !compendium.items.some(item => item.id === row.toolId && item.kind === 'tool'));
+      if (invalidTool) return 'Ferramenta inexistente: ' + invalidTool.toolId;
       const form = creature.traits.find(trait => trait.becomes && trait.becomes.monsterId !== creature.id && resolveCreature(compendium.creatures, compendium.spells, trait.becomes.monsterId) === undefined);
       return form?.becomes ? `Criatura inexistente: ${form.becomes.monsterId}` : undefined;
     }

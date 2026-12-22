@@ -423,6 +423,12 @@ async function loadNpcSpellCatalog(level: number) {
   return result.value;
 }
 
+async function loadNpcToolCatalog(query: string) {
+  const result = await window.vtt.searchItems('tool:' + query);
+  if (!result.ok) throw new Error(result.error.message);
+  return result.value.flatMap(entry => entry.tool ? [entry.tool] : []);
+}
+
 export function TidyNpcSheetHost({
   token,
   view,
@@ -502,6 +508,7 @@ export function TidyNpcSheetHost({
       definitionEdit={definitionEdit}
       portraitEdit={portraitEdit}
       loadSpellCatalog={loadNpcSpellCatalog}
+      loadToolCatalog={loadNpcToolCatalog}
       renderSpellTargets={combatEnabled ? request => <NpcSpellTargetOptions tokenId={token.id} {...request} /> : undefined}
       createSpellScroll={control && token.characterId === null && token.monsterId !== null && !token.summon && !token.form && !token.shift ? entry => {
         const level = entry.presentation?.level;

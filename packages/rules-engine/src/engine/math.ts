@@ -61,6 +61,25 @@ export function monsterSkillBreakdown(creature: MonsterSkillData, skill: Skill) 
     listed: published !== undefined || (declared ?? 0) > 0 };
 }
 
+export interface MonsterToolData extends MonsterSkillData {
+  toolTraining?: readonly { toolId: string; proficiency: 0 | 0.5 | 1 | 2; ability?: Ability | undefined }[];
+}
+
+/** A tool and a related skill never grant two proficiency bonuses (SRD).
+ * Published skill totals cannot establish training or be reused for a different ability. */
+export function monsterToolBreakdown(creature: MonsterToolData, tool: { id: string; ability: Ability },
+  choice: { ability?: Ability | undefined; skill?: Skill | undefined } = {}, proficiencyCr = creature.cr) {
+  const training = creature.toolTraining?.find(row => row.toolId === tool.id);
+  const ability = choice.ability ?? training?.ability ?? tool.ability;
+  const toolProficiency = training?.proficiency ?? 0;
+  const skillProficiency = choice.skill === undefined ? 0 : creature.skillProficiencies?.[choice.skill] ?? 0;
+  const multiplier = Math.max(toolProficiency, skillProficiency);
+  const base = abilityModifier(creature.abilities[ability]);
+  const proficiency = Math.floor(monsterProficiencyBonus(proficiencyCr) * multiplier);
+  return { ability, base, proficiency, multiplier, toolProficiency, skillProficiency, total: base + proficiency,
+    advantage: toolProficiency >= 1 && skillProficiency >= 1 };
+}
+
 /** PV fixos por nível depois do 1 (Fixed Hit Points by Class): metade do dado + 1. */
 export function fixedHitPointsPerLevel(hitDie: number): number {
   return hitDie / 2 + 1;

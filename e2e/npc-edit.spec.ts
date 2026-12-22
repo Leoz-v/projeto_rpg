@@ -724,3 +724,46 @@ test('character journal pages retain their native shared editor after NPC integr
   await expect.poll(async () => (await stateOf(gm)).characters[character.id]?.journal).toMatchObject([{ title: 'Registro', content: 'PC private note', visibility: 'private' }]);
   await expect(journal.getByRole('button', { name: 'Mover página para baixo' })).toHaveCount(0);
 });
+
+test('NPC tools configure draft-only training and use Host tool checks', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena ferramentas');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Vigia')).toBeDefined();
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await expect(sheet.locator('[data-npc-tools]')).toHaveCount(0);
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await sheet.getByRole('button', { name: 'Configurar ferramentas do NPC' }).click();
+  const config = gm.page.getByRole('dialog', { name: 'Configurar ferramentas do NPC' });
+  await config.getByRole('searchbox', { name: 'Buscar ferramenta' }).fill('thieves');
+  await config.getByRole('button', { name: "Adicionar treinamento: Thieves' Tools" }).click();
+  await config.getByRole('button', { name: 'Concluir' }).click();
+  const row = sheet.locator('[data-npc-tools] [data-key="thieves_tools"]');
+  await row.getByRole('combobox', { name: "Atributo: Thieves' Tools" }).selectOption('wis');
+  await row.getByRole('button', { name: "Thieves' Tools: Proficiente" }).click();
+  await expect(row.locator('[data-proficiency]')).toHaveAttribute('data-proficiency', '2');
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-tool-edit.png') });
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const saved = (await stateOf(gm)).tokens[token.id];
+  if (!saved?.monsterId) throw new Error('Missing variant');
+  const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), saved.monsterId);
+  expect(block).toMatchObject({ ok: true, value: { creature: { toolTraining: [{ toolId: 'thieves_tools', proficiency: 2, ability: 'wis' }] } } });
+  const roller = row.getByRole('button', { name: "Rolar Thieves' Tools" });
+  await expect(roller).toBeEnabled();
+  await roller.click();
+  await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, label: "Thieves' Tools", modifier: 3 });
+  await row.getByRole('button', { name: "Configurar teste: Thieves' Tools" }).click();
+  const check = gm.page.getByRole('dialog', { name: "Teste de Thieves' Tools" });
+  await check.getByLabel('Atributo', { exact: true }).selectOption('dex');
+  await check.getByLabel('Modo de rolagem').selectOption('advantage');
+  await check.getByRole('button', { name: 'Rolar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 6, mode: 'advantage',
+    target: { kind: 'tool', toolId: 'thieves_tools', ability: 'dex' } });
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-tool-roll.png') });
+});
