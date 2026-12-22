@@ -198,6 +198,12 @@ export function describeEffect(effect: Effect): string {
       if (effect.category === 'skill') return `${effect.level === 'expertise' ? 'Especialização' : 'Proficiência'} em ${SKILL_LABEL[effect.id]}${when}`;
       if (effect.category === 'save') return `Proficiência na salvaguarda de ${ABILITY_LABEL[effect.id].long}${when}`;
       return `Proficiência: ${humanizeId(effect.id)}${when}`;
+    case 'grant_spell': {
+      const attribute = typeof effect.ability === 'string' ? ABILITY_LABEL[effect.ability].long : 'Atributo escolhido';
+      const uses = effect.uses === 'at_will' ? 'À vontade' : effect.uses === 'slot' ? 'Espaços de magia' :
+        effect.uses.per === 'short_rest' ? 'Usos por descanso curto' : 'Usos por descanso longo';
+      return 'Magia concedida — ' + attribute + ' · ' + uses + when;
+    }
     case 'grant_sense':
       return `${SENSE_LABEL[effect.sense]} ${effect.range} ft${effect.magicalDarkness ? ' (enxerga em escuridão mágica)' : ''}${when}`;
     case 'vision_range':

@@ -267,3 +267,15 @@ describe('structured effect summaries', () => {
     expect(buildCharacterActiveEffects(makeView({ characters: [makeCharacter()] }), CHAR_ID).temporary).toEqual([]);
   });
 });
+
+it('keeps standalone learned spells out of token statuses without hiding real adjustments from the sheet', () => {
+  const grant = { id: 'grant', name: 'Compêndio: Light', effects: [{ type: 'grant_spell' as const, spellId: 'light', ability: 'int' as const, uses: 'at_will' as const }], gmManual: true as const };
+  const mixed = { ...grant, id: 'mixed', effects: [...grant.effects, { type: 'flat_bonus' as const, target: 'ac' as const, value: 1 }] };
+  const linked = { ...grant, id: 'linked', gmManual: undefined, spell: { characterId: CHAR_ID, spellId: 'light' } };
+  const hero = makeToken({ id: HERO_TOKEN_ID, mapId: MAP_ID, characterId: CHAR_ID });
+  const view = makeView({ tokens: [hero], characters: [makeCharacter({ adjustments: [grant, mixed, linked] })] });
+  const statuses = buildActiveEffects(view, hero);
+  expect(statuses.passive.map(row => row.id)).toEqual(['adjustment:mixed']);
+  expect(statuses.temporary.map(row => row.id)).toEqual(['adjustment:linked']);
+  expect(buildCharacterActiveEffects(view, CHAR_ID).passive.map(row => row.id)).toEqual(['adjustment:grant', 'adjustment:mixed']);
+});

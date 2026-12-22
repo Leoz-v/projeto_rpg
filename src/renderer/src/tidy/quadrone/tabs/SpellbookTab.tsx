@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../store/confirm';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { spellItemReference } from '../features/character-item-reference';
@@ -330,6 +331,7 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
   const [menusEnabled] = useTidySetting('useContextMenu');
   const [sectionPicker, setSectionPicker] = useState<{ id: string; name: string; isAvailable: () => boolean } | null>(null);
   const pendingChat = useRef(new Set<string>());
+  const pendingRemoval = useRef(new Set<string>());
   const [catalog, setCatalog] = useState<{ sectionKey: string; level: number; title: string; mode: 'browse' | 'grant' } | null>(null);
   const canBrowse = showSlotHeaders && panelActive && slots.spellbookCatalog !== undefined;
   const canGrant = canBrowse && controls.canConfigure && ctx.isGm && (slots.canGrantSpell?.(ctx) ?? false);
@@ -472,6 +474,26 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
           pendingChat.current.delete(spell.id);
         }
       };
+      const grantId = showSlotHeaders && controls.canConfigure && ctx.isGm ? slots.removableSpellGrant?.(ctx, spell) : undefined;
+      const removeGrant = async () => {
+        if (!grantId || pendingRemoval.current.has(grantId)) return;
+        const valid = () => {
+          const now = currentRow();
+          return now?.ctx.isGm && now.controls.canConfigure && now.menusEnabled &&
+            now.ctx.slots.removableSpellGrant?.(now.ctx, spell) === grantId ? now : undefined;
+        };
+        if (!valid()) return;
+        pendingRemoval.current.add(grantId);
+        try {
+          if (!(await confirmAction({ title: 'Remover a concessão de ' + spell.name + '?', action: 'Remover magia', danger: true }))) return;
+          const now = valid();
+          if (!now) return;
+          const error = await now.ctx.adapter.dispatch({ kind: 'adjustment.remove', data: { characterId: now.ctx.character.id, adjustmentId: grantId } });
+          if (error && latestMenu.current.ctx.character.id === now.ctx.character.id) latestMenu.current.ctx.setErrorBanner(error);
+        } catch (error) {
+          if (latestMenu.current.ctx.character.id === ctx.character.id) latestMenu.current.ctx.setErrorBanner(error instanceof Error ? error.message : String(error));
+        } finally { pendingRemoval.current.delete(grantId); }
+      };
       const showRowMenu = menusEnabled && panelActive ? (event: Parameters<typeof openMenu>[0]) => {
         if (!currentRow()) return;
         openMenu(event, [...buildItemContextMenu({
@@ -488,6 +510,8 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
             };
             if (isAvailable()) setSectionPicker({ id: 'spell:' + spell.id, name: spell.name, isAvailable });
           } : undefined,
+          onDelete: grantId ? () => { void removeGrant(); } : undefined,
+          deleteLabel: 'Remover magia',
           prepared: preparation?.selected.has(spell.id),
           onTogglePrepare: preparation && !preparation.disabled(spell.id) ? togglePreparation : undefined,
           isFavorite: ctx.favorites.has('spell:' + spell.id), onToggleFavorite: () => { const now=currentRow(); const id='spell:'+spell.id; if(now && now.ctx.favorites.has(id)===ctx.favorites.has(id))now.ctx.toggleFavorite(id); },

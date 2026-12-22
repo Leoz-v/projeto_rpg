@@ -1,3 +1,4 @@
+import { removableSpellGrant } from './character-spell-grants';
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
 import { NpcAdvancedFields, NpcGearField, NpcEffectField } from './content/NpcAdvancedFields';
@@ -316,6 +317,9 @@ export function TidyCharacterSheetHost({
         );
       },
 
+      removableSpellGrant: (ctx, row) => ctx.isGm && ctx.canEdit && ctx.unlocked
+        ? removableSpellGrant(ctx.character as unknown as SessionCharacter, (ctx.sheet as unknown as DerivedSheet).spellcasting, row)
+        : undefined,
       canGrantSpell: (ctx) => ctx.isGm && ctx.canEdit && ctx.unlocked && ctx.character.adjustments.length < MAX_ADJUSTMENTS,
       spellbookCatalog: ({ ctx, level, mode, onDone }) =>
         <SpellCatalogPanel key={`${ctx.character.id}:${level}:${mode}`} characterId={ctx.character.id} level={level}
