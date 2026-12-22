@@ -10,7 +10,7 @@ import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcS
 import type { LoadNpcSpellCatalog } from '../components/NpcSpellCatalog';
 import { spellChatMessage } from '../spellbook';
 import { npcGearRows, type NpcGearSort } from './npc-gear';
-import { type CSSProperties, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
+import { Fragment, type CSSProperties, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { NpcTraits, npcCreatureTypeLabel, type NpcEffectiveDefenses } from '../components/NpcTraits';
 import { SecondaryAbilityScore } from '../components/SecondaryAbilityScore';
@@ -26,6 +26,7 @@ import { NpcSkillsCard } from '../components/NpcSkillsCard';
 import { NpcStatblockContents, NpcSpellbookContents, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
+import { NpcConcentrationCheckDialog } from '../components/NpcConcentrationCheckDialog';
 import type {
   MonsterBlockView,
   MonsterSpellEntry,
@@ -44,6 +45,7 @@ import {
   SKILL_LABEL,
   TABLE_CONDITIONS,
   sizeLabel,
+  senseLabel,
 } from '../labels';
 import { useTidyTheme } from '../theme/engine';
 import type { TidyTheme } from '../types';
@@ -202,6 +204,8 @@ function NpcSheetInstance({
   const headerRef = useRef<HTMLElement>(null);
   const [hpInput, setHpInput] = useState<string | null>(null);
   const [hpEdit, setHpEdit] = useState<{ kind: 'max' | 'temp'; text: string } | null>(null);
+  const [exhaustionOpen, setExhaustionOpen] = useState(false);
+  const [headerCheckKey, setHeaderCheckKey] = useState<string | null>(null);
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [secretRoll, setSecretRoll] = useState(false);
@@ -265,6 +269,7 @@ function NpcSheetInstance({
 
   const canEdit = canControlToken && tokenId !== undefined;
   const canEditHp = canEdit && token?.hp != null;
+  const canResetHp = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift && !unlocked;
   const committedBiography = canEdit && token?.characterId === null && token.monsterId !== null ? npcBiography ?? token.npcBiography : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
     normalizeBiography(undefined), canEdit, api.adapter, 'npc');
@@ -386,13 +391,14 @@ function NpcSheetInstance({
     }
   };
 
-  const castBlocked = token?.dead || (token?.hp != null && hpCurrent <= 0)
-    ? 'Sem PV ou morto' : effectiveDefenses?.armorCastBlocked ? 'Armadura sem treinamento' : effectiveConditions(conditions.active.flatMap(condition => {
+  const concentrationBlocked = token?.dead || (token?.hp != null && hpCurrent <= 0)
+    ? 'Sem PV ou morto' : effectiveConditions(conditions.active.flatMap(condition => {
       const parsed = ConditionSchema.safeParse(condition.condition);
       return parsed.success ? [parsed.data] : [];
     })).has('incapacitated') ? 'Incapacitado' : undefined;
-  const runSpellResource = async (action: () => Promise<string | null>): Promise<string | null> => {
-    if (!canEdit || !tokenId || !resourceUses || unlocked || castBlocked || resourcePending.current) return 'Conjuração indisponível.';
+  const castBlocked = concentrationBlocked ?? (effectiveDefenses?.armorCastBlocked ? 'Armadura sem treinamento' : undefined);
+  const runSpellResource = async (action: () => Promise<string | null>, concentrationCheck = false): Promise<string | null> => {
+    if (!canEdit || !tokenId || !resourceUses || unlocked || (concentrationCheck ? concentrationBlocked : castBlocked) || resourcePending.current) return 'Ação indisponível.';
     resourcePending.current = true; setResourceBusy(true);
     try {
       const error = await action();
@@ -407,12 +413,31 @@ function NpcSheetInstance({
     castBlocked, concentration: canEdit ? token?.concentration : undefined,
     concentrationModifier: previewFor({ kind: 'save', ability: 'con' })?.modifier,
     inspectConcentration: contextualRoll && previewFor({ kind: 'save', ability: 'con' }) ? () => setDetailTarget({ kind: 'save', ability: 'con' }) : undefined,
-    checkConcentration: canEdit && tokenId && token?.concentration && !unlocked ? (dc: number) => runSpellResource(() => {
+    checkConcentration: canEdit && tokenId && token?.concentration && !unlocked && !concentrationBlocked ? (dc: number) => runSpellResource(() => {
       const current = token.concentration;
       if (!current) return Promise.resolve('Concentração indisponível.');
       return api.adapter.dispatch({ kind: 'monster.concentration_check', data: { tokenId, spellId: current.spellId, ...(current.castingId ? { castingId: current.castingId } : {}), dc } });
-    }) : undefined,
-    endConcentration: canEdit && tokenId && token?.concentration && !unlocked ? () => runResourceAction(() => api.adapter.dispatch({ kind: 'concentration.end', data: { tokenId } })) : undefined };
+    }, true) : undefined,
+    endConcentration: canEdit && tokenId && token?.concentration && !unlocked ? () => {
+      const current = token.concentration;
+      if (current) runResourceAction(() => api.adapter.dispatch({ kind: 'concentration.end', data: {
+        tokenId, spellId: current.spellId, ...(current.castingId ? { castingId: current.castingId } : {}),
+      } }));
+    } : undefined };
+  const concentrationKey = token?.concentration ? JSON.stringify([token.concentration.spellId, token.concentration.castingId]) : null;
+  useEffect(() => { setHeaderCheckKey(null); }, [concentrationKey, unlocked]);
+  const resetHp = (mode: 'roll' | 'average') => {
+    if (!canResetHp || !token?.hp || !token.monsterId) return;
+    const data = { tokenId: token.id, monsterId: token.monsterId, mode, expectedHp: {
+      max: hpMax, damage: token.hp.damage ?? hpMax - hpCurrent, temp: hpTemp,
+    } };
+    runResourceAction(async () => {
+      const accepted = await confirmAction({ title: mode === 'roll' ? 'Rolar PV máximos?' : 'Aplicar PV médios?',
+        detail: mode === 'roll' ? 'Usa a fórmula do bloco. Se estiver ferido, conserva os PV atuais até o novo máximo.' : 'Usa a média publicada do bloco e restaura os PV atuais ao máximo. PV temporários são preservados.',
+        action: mode === 'roll' ? 'Rolar' : 'Aplicar média' });
+      return accepted ? api.adapter.dispatch({ kind: 'monster.hp_reset', data }) : null;
+    });
+  };
   const castSpell = (spellId: string, actionId?: string, extraSpellIds?: readonly string[], effects?: NpcSpellEffects) =>
     tokenId ? runSpellResource(() => api.adapter.monsterCast(tokenId, spellId, actionId, extraSpellIds, effects)) : Promise.resolve('Conjuração indisponível.');
   const beginSpellEdit = (entry: MonsterSpellEntry, command: NpcSpellEditRequest['command']) => {
@@ -593,7 +618,37 @@ function NpcSheetInstance({
                         <span className="font-label-medium color-text-lighter">
                           Perc. Passiva {creature.passivePerception}
                         </span>
+                        {loadedBlock?.defenses?.senseEntries?.map(sense => <Fragment key={sense.sense}>
+                          <div className="divider-dot" />
+                          <span className="npc-header-sense">
+                            <span className="color-text-gold font-label-medium">{senseLabel(sense.sense)} </span><span className="font-data-medium color-text-default">{sense.feet}</span> <span className="font-label-medium color-text-lighter">ft</span>
+                          </span>
+                        </Fragment>)}
+                        <div className="divider-dot" />
+                        <span className="npc-header-xp font-label-medium" title={uses.lair && creature.lairXp ? 'XP no covil' : 'XP do bloco'}><span className="color-text-gold">XP </span>
+                          {draft ? <NpcNumber label="XP do bloco" value={draft.xp} min={0} onChange={value => changeDefinition({ ...draft, xp: value ?? -1 })} /> : <span className="color-text-default">{(uses.lair ? creature.lairXp ?? creature.xp : creature.xp).toLocaleString('pt-BR')}</span>}
+                        </span>
+                        <div className="divider-dot" />
+                        <button type="button" className="unbutton concentration-roll-button header-control npc-header-concentration"
+                          aria-label={token?.concentration ? 'Teste de concentração no cabeçalho' : 'Rolar salvaguarda de concentração'}
+                          title={token?.concentration ? 'Concentrando em ' + token.concentration.name : 'Salvaguarda de Constituição para concentração'}
+                          disabled={!canRoll || (!!token?.concentration && !resources.checkConcentration)}
+                          onClick={() => {
+                            if (token?.concentration) { if (resources.checkConcentration) setHeaderCheckKey(concentrationKey); }
+                            else requestRoll({ kind: 'save', ability: 'con' }, 'Concentração', creature.saves?.con ?? abilityMod(creature.abilities.con));
+                          }}
+                          onContextMenu={token?.concentration && resources.inspectConcentration ? event => { event.preventDefault(); resources.inspectConcentration?.(); }
+                            : rollMenu({ kind: 'save', ability: 'con' }, 'Concentração', creature.saves?.con ?? abilityMod(creature.abilities.con))}>
+                          {token?.concentration && <i className="active-concentration-icon fas fa-arrow-rotate-left color-text-gold-emphasis" aria-hidden="true" />}
+                          <span className="font-label-medium color-text-gold">{token?.concentration ? 'Concentrando' : 'Concentração'}</span>{' '}
+                          <span className="font-data-medium">{(resources.concentrationModifier ?? creature.saves?.con ?? abilityMod(creature.abilities.con)) >= 0 ? '+' : ''}{resources.concentrationModifier ?? creature.saves?.con ?? abilityMod(creature.abilities.con)}</span>
+                        </button>
                       </div>
+                      {loadedBlock?.proficiencyBonus !== undefined && <div className="proficiency-bonus flexrow" title="Bônus de proficiência do bloco publicado">
+                        <span className="label font-label-medium color-text-gold">Proficiência</span>
+                        <span className="modifier font-label-medium color-text-lightest">+</span>
+                        <span className="value font-data-medium color-text-default">{loadedBlock.proficiencyBonus}</span>
+                      </div>}
                     </div>
                   </div>
 
@@ -606,42 +661,12 @@ function NpcSheetInstance({
                   </div>
                 </div>
 
-                {/* AC + 6 Abilities + Initiative */}
+                {/* Initiative first, followed by six abilities. */}
                 <div className={`abilities-container${abilityLayout ? ` ${abilityLayout}` : ''}`}>
                   <div className="abilities-container-inner">
-                    <div className="ac-container flexcol">
-                      <div className="shield" title={effectiveDefenses ? `CA efetiva: ${effectiveDefenses.ac} · CA do bloco: ${effectiveDefenses.baseAc}` : "Classe de Armadura do bloco"}>
-                        {draft ? <NpcNumber label="Classe de Armadura do bloco" value={draft.ac} min={0}
-                          onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} /> : <span className="ac-value color-text-default">{armorClass}</span>}
-                        <span className="ac-label font-label-medium color-text-gold">{effectiveDefenses && !draft ? "CA efetiva" : "CA"}</span>
-                      </div>
-                      {!draft && <div className="ability-labels flexcol">
-                        <span className="label font-label-medium color-text-gold">Valor</span>
-                        <span className="divider" />
-                        <span className="label font-label-medium color-text-gold">Salv.</span>
-                      </div>}
-                    </div>
-
-                    {ABILITIES.map(ab => {
-                      if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} />;
-                      const score = creature.abilities[ab];
-                      const mod = abilityMod(score);
-                      const saveBonus = creature.saves?.[ab] ?? mod;
-                      return <SecondaryAbilityScore key={ab} ability={ab} score={score} save={saveBonus}
-                        proficient={creature.saves?.[ab] !== undefined}
-                        contextual={contextualRoll}
-                        checkPreview={previewFor({ kind: 'ability', ability: ab })} savePreview={previewFor({ kind: 'save', ability: ab })}
-                        onCheck={canRoll ? () => requestRoll({ kind: 'ability', ability: ab }, ABILITY_LABEL[ab].long, mod) : undefined}
-                        onSave={canRoll ? () => requestRoll({ kind: 'save', ability: ab }, `Salvaguarda de ${ABILITY_LABEL[ab].long}`, saveBonus) : undefined}
-                        onCheckMenu={rollMenu({ kind: 'ability', ability: ab }, ABILITY_LABEL[ab].long, mod)}
-                        onSaveMenu={rollMenu({ kind: 'save', ability: ab }, `Salvaguarda de ${ABILITY_LABEL[ab].long}`, saveBonus)} />;
-                    })}
-
                     <div className="ability initiative flexcol">
                       {draft ? <div className="npc-edit-ability"><span className="ability-abbr color-text-gold">INI</span>
                         <NpcNumber label="Iniciativa do bloco" value={draft.initiative} onChange={value => changeDefinition({ ...draft, initiative: value ?? 0 })} />
-                        <span className="ability-abbr color-text-gold">XP</span>
-                        <NpcNumber label="XP do bloco" value={draft.xp} min={0} onChange={value => changeDefinition({ ...draft, xp: value ?? -1 })} />
                       </div> :
                       <div className={`initiative-score-container${Math.abs(initiativeDisplay ?? creature.initiative) >= 10 ? ' double-digit' : ''}`}>
                         <button
@@ -664,7 +689,24 @@ function NpcSheetInstance({
                           </span>
                         </button>
                       </div>}
+                      {!draft && <div className="ability-labels flexcol"><span className="label font-label-medium color-text-gold">Valor</span><span className="divider" /><span className="label font-label-medium color-text-gold">Salv.</span></div>}
                     </div>
+
+                    {ABILITIES.map(ab => {
+                      if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} />;
+                      const score = creature.abilities[ab];
+                      const mod = abilityMod(score);
+                      const saveBonus = creature.saves?.[ab] ?? mod;
+                      return <SecondaryAbilityScore key={ab} ability={ab} score={score} save={saveBonus}
+                        proficient={creature.saves?.[ab] !== undefined}
+                        contextual={contextualRoll}
+                        checkPreview={previewFor({ kind: 'ability', ability: ab })} savePreview={previewFor({ kind: 'save', ability: ab })}
+                        onCheck={canRoll ? () => requestRoll({ kind: 'ability', ability: ab }, ABILITY_LABEL[ab].long, mod) : undefined}
+                        onSave={canRoll ? () => requestRoll({ kind: 'save', ability: ab }, `Salvaguarda de ${ABILITY_LABEL[ab].long}`, saveBonus) : undefined}
+                        onCheckMenu={rollMenu({ kind: 'ability', ability: ab }, ABILITY_LABEL[ab].long, mod)}
+                        onSaveMenu={rollMenu({ kind: 'save', ability: ab }, `Salvaguarda de ${ABILITY_LABEL[ab].long}`, saveBonus)} />;
+                    })}
+
                   </div>
                 </div>
               </div>
@@ -673,9 +715,9 @@ function NpcSheetInstance({
               <div className="actor-vitals-container">
                 <TidyActorPortrait src={portraitSrc} name={title}
                   shape={themeSettings.portraitShape ?? api.config.defaultPortraitShape}
-                  placeholderIcon="fas fa-dragon" />
+                  placeholderIcon="fas fa-dragon" dead={token?.dead ?? false} />
 
-                <div className="actor-vitals theme-dark">
+                <div className="actor-vitals npc-vitals theme-dark">
                   <div className="hp-row flexrow">
                     <div
                       className={`meter progress hit-points${hpPct === 0 ? ' empty' : ''}`}
@@ -714,9 +756,6 @@ function NpcSheetInstance({
                     </div>
                     {canEditHp ? (
                       <>
-                        <button type="button" className="button button-small button-secondary" title="Alterar PV máximos deste token" aria-label="Alterar PV máximos" onClick={() => { editTokenHp('max'); }}>
-                          Max
-                        </button>
                         <button type="button" className="button button-small button-secondary temp-hp" title="Alterar PV temporários deste token" aria-label="Alterar PV temporários" onClick={() => { editTokenHp('temp'); }}>
                           Temp {hpTemp}
                         </button>
@@ -725,6 +764,32 @@ function NpcSheetInstance({
                       <span className="temp-hp font-data-medium color-text-gold">+{hpTemp}</span>
                     ) : null}
                   </div>
+                  {(canEdit || conditions.exhaustion > 0) && <div className="actor-vitals-row npc-header-vitals-row">
+                    {exhaustionOpen && canEdit && !unlocked && api.config.showExhaustionBar ? <div className="npc-header-exhaustion-select flexrow">
+                      <label className="font-label-medium">Exaustão <select aria-label="Definir nível de exaustão" value={conditions.exhaustion} disabled={resourceBusy}
+                        onChange={event => {
+                          const level = Number(event.target.value);
+                          if (!tokenId || !Number.isInteger(level) || level < 0 || level > MAX_EXHAUSTION_LEVEL) return;
+                          if (!canChangeCondition(exhaustionState, { canEdit, isGm }, level > conditions.exhaustion ? 'add' : 'remove')) return;
+                          setExhaustionOpen(false); runResourceAction(() => api.adapter.setTokenExhaustion(tokenId, level));
+                        }}>
+                        {Array.from({ length: MAX_EXHAUSTION_LEVEL + 1 }, (_, level) => <option key={level} value={level} disabled={level > conditions.exhaustion && !canChangeCondition(exhaustionState, { canEdit, isGm }, 'add')}>{level}</option>)}
+                      </select></label>
+                      <button type="button" className="button button-borderless button-icon-only" aria-label="Fechar exaustão" onClick={() => setExhaustionOpen(false)}><i className="fas fa-times" aria-hidden="true" /></button>
+                    </div> : <>
+                      {api.config.showExhaustionBar && <div className={'exhaustion' + (conditions.exhaustion > 0 ? ' exhausted' : '')}>
+                        <button type="button" className="button button-borderless button-icon-only" title={'Exaustão: nível ' + conditions.exhaustion} aria-label={'Exaustão: nível ' + conditions.exhaustion}
+                          disabled={!canEdit || unlocked || resourceBusy} onClick={() => setExhaustionOpen(true)}><i className="fas fa-heart-pulse" aria-hidden="true" /><span className="value">{conditions.exhaustion}</span></button>
+                      </div>}
+                      {canEditHp && <button type="button" className="button button-borderless npc-hp-max-button" title="Alterar PV máximos deste token" aria-label="Alterar PV máximos" onClick={() => editTokenHp('max')}>Max</button>}
+                      {canResetHp && <>
+                        <button type="button" className="roll-hp button button-borderless button-icon-only" title={'Rolar PV (' + creature.hp.formula + ') · clique direito: média'} aria-label="Rolar PV máximos" disabled={resourceBusy}
+                          onClick={() => resetHp('roll')} onContextMenu={event => { event.preventDefault(); resetHp('average'); }}><i className="fas fa-dice" aria-hidden="true" /></button>
+                        <button type="button" className="roll-hp button button-borderless button-icon-only" title={'Aplicar média de PV: ' + creature.hp.average} aria-label="Aplicar média de PV" disabled={resourceBusy}
+                          onClick={() => resetHp('average')}><i className="fas fa-calculator" aria-hidden="true" /></button>
+                      </>}
+                    </>}
+                  </div>}
                   {canEditHp && hpEdit && (
                     <div className="hp-overlay-bar flexrow">
                       <label>
@@ -747,8 +812,15 @@ function NpcSheetInstance({
                     </div>
                   )}
                 </div>
+                <div className="shield aux-config npc-header-ac" title={effectiveDefenses && !draft ? 'CA efetiva: ' + effectiveDefenses.ac + ' · CA do bloco: ' + effectiveDefenses.baseAc : 'Classe de Armadura do bloco'}>
+                  <span className="ac-label font-label-medium color-text-gold">CA</span>
+                  {draft ? <NpcNumber label="Classe de Armadura do bloco" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} /> : <span className="ac-value color-text-default">{armorClass}</span>}
+                </div>
               </div>
             </div>
+            {headerCheckKey !== null && headerCheckKey === concentrationKey && token?.concentration && resources.checkConcentration && <NpcConcentrationCheckDialog
+              name={token.concentration.name} modifier={resources.concentrationModifier} theme={theme}
+              onCheck={resources.checkConcentration} onClose={() => setHeaderCheckKey(null)} />}
 
             {/* Tabs Row */}
             <div className="tabs-row">

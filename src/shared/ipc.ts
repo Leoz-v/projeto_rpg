@@ -224,6 +224,7 @@ export interface NpcDefenseView {
 
 export interface MonsterBlockView {
   creature: Creature;
+  proficiencyBonus?: number;
   /** Published block only, without token equipment or situational effects. */
   defenses?: Pick<NpcDefenseView, 'resistances' | 'vulnerabilities' | 'immunities' | 'conditionImmunities' | 'damageReductions' | 'reminders'> & {
     senseEntries: { sense: string; feet: number }[];

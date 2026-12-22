@@ -16,6 +16,11 @@ export function proficiencyBonus(characterLevel: number): number {
   return 2 + Math.floor((level - 1) / 4);
 }
 
+/** Proficiency bonus from a creature's Challenge Rating (SRD stat blocks). */
+export function monsterProficiencyBonus(cr: number): number {
+  return 2 + Math.floor((Math.max(1, cr) - 1) / 4);
+}
+
 /** PV fixos por nível depois do 1 (Fixed Hit Points by Class): metade do dado + 1. */
 export function fixedHitPointsPerLevel(hitDie: number): number {
   return hitDie / 2 + 1;

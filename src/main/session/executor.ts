@@ -60,6 +60,7 @@ import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
 import { readScroll } from './scrolls';
+import { resetNpcHitPoints } from './npc-health';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
 import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight, updateMapPropLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
@@ -435,6 +436,8 @@ export class HostSession extends SessionContext {
         return resolveInspirationSave(this, playerId, role, intent.data);
       case 'monster.cast':
         return castMonsterSpell(this, playerId, role, intent.data);
+      case 'monster.hp_reset':
+        return resetNpcHitPoints(this, playerId, role, intent.data);
       case 'monster.rest':
         this.requireGm(role);
         return restMonster(this, intent.data);

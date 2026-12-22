@@ -1,0 +1,15 @@
+# 0276 - Cabeçalho e PV de NPC na Quadrone
+
+## Contexto
+
+A Quadrone original apresenta Iniciativa antes dos atributos, CA sobreposta ao retrato, sentidos, XP, proficiência e controles de exaustão e PV. A ficha React de personagem já tem padrões de rolagens e recursos visuais compatíveis. A ficha de NPC precisa das mesmas interações sem copiar as regras do personagem.
+
+## Decisão
+
+O cabeçalho React reutiliza o retrato, escudo, modificadores contextuais, salvaguarda de concentração e controles de estado existentes. O bônus de proficiência vem da função do motor para o ND do bloco publicado; sentidos e XP vêm da apresentação do Host e o XP do covil prevalece quando aplicável. O modo de edição continua alterando somente a variante.
+
+O intent `monster.hp_reset` (protocolo 250) permite ao dono ou mestre rolar a fórmula publicada de PV no Host ou aplicar a média do bloco, com confirmação e comparação dos PV anteriores. A rolagem mantém os PV correntes de criatura ferida, limitados ao máximo, ou mantém a criatura cheia quando estava cheia. A média restaura os PV ao máximo. Preserva os PV temporários e não altera o compêndio. Sem suporte a personagens vinculados, invocações ou formas temporárias.
+
+## Consequências
+
+A interface não calcula proficiência nem rola PV no cliente; as duas operações usam dados validados. A média usa o valor publicado, sem inventar fórmula. O Host registra os dados reais da rolagem de PV em uma entrada privada, sem revelar o nome ou os PV a outros jogadores. Não há migração de banco. Descansos e ajustes manuais de PV continuam disponíveis.

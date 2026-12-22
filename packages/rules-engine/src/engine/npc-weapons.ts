@@ -2,7 +2,7 @@ import type { Creature } from '../schemas/creature';
 import type { InventoryEntry } from '../schemas/inventory';
 import type { Item, Weapon } from '../schemas/item';
 import { homebrewMagicEquipment } from '../schemas/homebrew-magic-equipment';
-import { abilityModifier } from './math';
+import { abilityModifier, monsterProficiencyBonus } from './math';
 import { addFlat } from './spells';
 import { fitsBase } from './items';
 
@@ -68,7 +68,7 @@ export function npcWeaponAttack(creature: Creature, entry: InventoryEntry, item:
   const str = abilityModifier(creature.abilities.str);
   const dex = abilityModifier(creature.abilities.dex);
   const modifier = weapon.properties.includes('finesse') ? Math.max(str, dex) : weapon.attackKind === 'ranged' ? dex : str;
-  const proficiency = proficient ? 2 + Math.floor((Math.max(1, creature.cr) - 1) / 4) : 0;
+  const proficiency = proficient ? monsterProficiencyBonus(creature.cr) : 0;
   return {
     id: 'npc_inventory_weapon', name: definition.name, activation: 'action', kind: 'attack', attackKind: kind,
     toHit: modifier + proficiency + definition.attackBonus,

@@ -458,6 +458,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('monster.cast'),
     data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional(), extraSpellIds: z.array(IdSchema).min(1).max(2).optional(), effects: CastEffectsSchema.optional() }),
   }),
+  z.strictObject({ kind: z.literal('monster.hp_reset'), data: z.strictObject({
+    tokenId: UuidSchema, monsterId: IdSchema, mode: z.enum(['roll', 'average']),
+    expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS) }),
+  }) }),
   z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
