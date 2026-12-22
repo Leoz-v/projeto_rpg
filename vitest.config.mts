@@ -7,7 +7,7 @@ export default defineConfig({
       {
         test: {
           name: 'app',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
           environment: 'node',
           // Os testes da mesa usam SQLite e WebSocket reais; no Windows da CI já passaram de 5 s.
           testTimeout: 20_000,
