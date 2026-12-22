@@ -56,7 +56,7 @@ async function freePort(): Promise<number> {
   throw new Error('Sem porta livre para o teste');
 }
 
-async function launch(name: string, profile: string): Promise<Person> {
+async function launch(name: string, profile: string, tutorial: boolean): Promise<Person> {
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
   // O app precisa abrir o build, não o servidor do `pnpm dev`.
   delete env['ELECTRON_RENDERER_URL'];
@@ -74,12 +74,19 @@ async function launch(name: string, profile: string): Promise<Person> {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  if (!tutorial) {
+    // O tutorial abre sozinho num perfil novo e cobriria a tela dos outros testes.
+    await page.evaluate(() => { localStorage.setItem('vtt:tutorial-seen', '["lobby","gm","player"]'); });
+    await page.reload();
+  }
   return { name, app, page, errors };
 }
 
 interface Fixtures {
   /** Abre o app para alguém; o mesmo nome reabre o mesmo perfil. */
   open: (name: string) => Promise<Person>;
+  /** `true` abre o app como na primeira vez, com o tutorial. */
+  tutorial: boolean;
   /** Campanha nova hospedada sem abrir um jogador desnecessário. */
   hostedTable: HostedTable;
   /** Mestre hospedando uma campanha nova e um jogador dentro da mesa. */
@@ -87,15 +94,14 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  // O Playwright exige a desestruturação do primeiro argumento, mesmo vazia.
-  // eslint-disable-next-line no-empty-pattern
-  open: async ({}, use, info) => {
+  tutorial: [false, { option: true }],
+  open: async ({ tutorial }, use, info) => {
     const people: Person[] = [];
     const profiles = new Map<string, string>();
     await use(async (name) => {
       const profile = profiles.get(name) ?? mkdtempSync(join(tmpdir(), 'vtt-e2e-'));
       profiles.set(name, profile);
-      const person = await launch(name, profile);
+      const person = await launch(name, profile, tutorial);
       people.push(person);
       return person;
     });

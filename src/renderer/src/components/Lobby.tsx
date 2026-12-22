@@ -9,6 +9,7 @@ import { UpdateNotice } from './UpdateNotice';
 import { useReceivingTable } from '../store/loading';
 import { hostTable, joinTable, leaveTable } from '../store/table';
 import { LoadingNotice } from './LoadingNotice';
+import { Tutorial } from '../tutorial/Tutorial';
 
 /** Tela inicial: hospedar uma mesa (como mestre) ou entrar na mesa de alguém. */
 
@@ -223,6 +224,7 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
   const { data, reloadCampaigns } = useLobbyData();
   const [busy, setBusy] = useState(false);
   const [host, setHost] = useState(true);
+  const roleBeforeTutorial = useRef<boolean | null>(null);
   return (
     <main className="lobby">
       <div className="cover">
@@ -255,6 +257,15 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
         </div>
         <Versions />
       </div>
+      <Tutorial place="lobby" prepare={(needs) => {
+        if (needs) {
+          roleBeforeTutorial.current ??= host;
+          if (needs.lobby) setHost(needs.lobby === 'host');
+        } else if (roleBeforeTutorial.current !== null) {
+          setHost(roleBeforeTutorial.current);
+          roleBeforeTutorial.current = null;
+        }
+      }} />
     </main>
   );
 }

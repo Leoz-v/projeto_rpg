@@ -38,6 +38,8 @@ import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
 import { readSectionOpen, SidebarSection, writeSectionOpen } from './SidebarSection';
 import { TableTools, ToolDrawer, type TableTool } from './TableTools';
+import { Tutorial } from '../tutorial/Tutorial';
+import type { TutorialNeeds } from '../tutorial/topics';
 
 function Players({ view }: { view: TableView }) {
   const players = Object.entries(view.state.players).sort(([, a], [, b]) => (a.role === b.role ? a.displayName.localeCompare(b.displayName, 'pt-BR') : a.role === 'gm' ? -1 : 1));
@@ -143,6 +145,19 @@ export function TableScreen({ view }: { view: TableView }) {
   function setChatOpen(next: boolean) {
     if (compact && next) selectTool(null);
     setShowChat(next);
+  }
+  // O tutorial abre os painéis de que fala e, no fim, deixa a mesa como estava (nota 0312).
+  const beforeTutorial = useRef<{ tool: TableTool | null; chat: boolean } | null>(null);
+  function prepareTutorial(needs: TutorialNeeds | null) {
+    if (needs) {
+      beforeTutorial.current ??= { tool, chat: showChat };
+      if (needs.tool) setTool(needs.tool);
+      if (needs.chat) setChatOpen(true);
+    } else if (beforeTutorial.current) {
+      setTool(beforeTutorial.current.tool);
+      setShowChat(beforeTutorial.current.chat);
+      beforeTutorial.current = null;
+    }
   }
   const gm = view.info.role === 'gm';
   const online = Object.values(view.state.players).filter((player) => player.connected).length;
@@ -337,6 +352,7 @@ export function TableScreen({ view }: { view: TableView }) {
           </div>
         )}
         {persistenceMessage && <span className="campaign-persistence-message" role="status">{persistenceMessage} <button type="button" onClick={() => { setPersistenceMessage(null); }} aria-label="Dispensar mensagem">×</button></span>}
+        <Tutorial place={gm ? 'gm' : 'player'} prepare={prepareTutorial} />
         <button type="button" className="leave" onClick={() => void leave()} disabled={leaving || recovering}
           aria-label={isHost ? 'Encerrar mesa' : 'Sair da mesa'} title={isHost ? 'Encerrar mesa' : 'Sair da mesa'}>
           <Icon name="arrow-right-from-bracket" />
