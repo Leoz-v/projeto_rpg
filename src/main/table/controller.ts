@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { TableError } from './error';
 import type { Rng } from 'rules-engine';
 import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResultPayload, JoinTableRequest, TableEvent, TableInfo, TableView } from '../../shared/ipc';
 import { type AssetMime, type SessionState, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
@@ -9,6 +10,7 @@ import { describeError } from '../diagnostics';
 import { CampaignDbError, CampaignNotFoundError, DatabaseTooNewError, type OpenCampaign } from '../db';
 import { ConnectError, HostClient, HostServer } from '../net';
 import { HostSession, type SessionDeps } from '../session';
+export { TableError };
 
 /**
  * A mesa deste app: hospeda (mestre) ou entra na de outro (jogador). Só
@@ -51,14 +53,6 @@ export interface TableControllerDeps {
   listenHost?: string;
   /** Diagnósticos técnicos (a tela recebe mensagens de recuperação sem detalhes internos). */
   log?: (message: string) => void;
-}
-
-/** Falha esperada, com mensagem em pt-BR para a tela. */
-export class TableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'TableError';
-  }
 }
 
 class PersistenceError extends TableError {}
