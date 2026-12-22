@@ -532,7 +532,7 @@ export interface VttApi {
   joinTable(request: JoinTableRequest): Promise<IpcResult<SyncedTableView>>;
   leaveTable(): Promise<IpcResult<null>>;
   retryPersistence(): Promise<IpcResult<null>>;
-  exportRecovery(): Promise<IpcResult<boolean>>;
+  exportRecovery(mode?: 'with-packages'): Promise<IpcResult<boolean>>;
   /** Escolhe e confere um arquivo de recuperação, sem gravar nada. `null` se a pessoa desistir. */
   openRecovery(): Promise<IpcResult<RecoveryPreview | null>>;
   /** Cria a cópia do último arquivo aberto e devolve o id da campanha nova. */

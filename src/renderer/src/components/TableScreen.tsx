@@ -282,13 +282,14 @@ export function TableScreen({ view }: { view: TableView }) {
     }
   };
 
-  const recover = async (exportFile: boolean): Promise<void> => {
+  const recover = async (action: 'retry' | 'json' | 'with-packages'): Promise<void> => {
     setRecovering(true);
     setPersistenceMessage(null);
     try {
-      if (exportFile) {
-        const result = await window.vtt.exportRecovery();
+      if (action !== 'retry') {
+        const result = await window.vtt.exportRecovery(action === 'with-packages' ? action : undefined);
         if (!result.ok) setPersistenceMessage(result.error.message);
+        else if (result.value && action === 'with-packages') setPersistenceMessage('Cópia com pacotes ativos exportada. Restaure pelo lobby.');
         else if (result.value) setPersistenceMessage('Estado exportado. Restaure uma cópia pelo lobby. O arquivo não inclui imagens ou credenciais.');
       } else {
         const result = await window.vtt.retryPersistence();
@@ -329,8 +330,8 @@ export function TableScreen({ view }: { view: TableView }) {
             {(persistence.status === 'failed' || persistence.recoveryOnly) && (
               <div className="campaign-recovery" role="group" aria-label="Recuperação da campanha">
                 <span>{persistence.recoveryOnly ? 'Rede encerrada. Recupere a campanha antes de sair.' : 'Alterações ainda em memória. Não feche o app.'}</span>
-                <button type="button" disabled={leaving || recovering} onClick={() => void recover(false)}>Tentar salvar</button>
-                <button type="button" disabled={leaving || recovering} onClick={() => void recover(true)} title="Cópia JSON para restaurar no lobby, sem imagens ou credenciais">Exportar recuperação</button>
+                <button type="button" disabled={leaving || recovering} onClick={() => void recover('retry')}>Tentar salvar</button>
+                <button type="button" disabled={leaving || recovering} onClick={() => void recover('json')} title="Cópia JSON para restaurar no lobby, sem imagens ou credenciais">Exportar recuperação</button>
               </div>
             )}
           </div>
@@ -346,6 +347,15 @@ export function TableScreen({ view }: { view: TableView }) {
           <Players view={view} />
           {gm && <RollRequests state={view.state} />}
           <HostAddresses view={view} />
+          {isHost && !!view.state.compendiumPackages?.length && (
+            <div>
+              <button type="button" className="secondary" disabled={leaving || recovering}
+                onClick={() => void recover('with-packages')}>
+                {recovering ? 'Aguarde…' : 'Exportar campanha com pacotes ativos'}
+              </button>
+              <p className="hint">Inclui o estado da mesa, as regras e a arte dos pacotes ativos. Outras mídias e a biblioteca local ficam de fora.</p>
+            </div>
+          )}
           <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
             <Icon name="gear" /> Temas e regras da ficha
           </button>
