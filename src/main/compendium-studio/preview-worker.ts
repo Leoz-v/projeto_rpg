@@ -2,7 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { AssetStore } from '../assets/store';
 import { TableError } from '../table/error';
 import { readStudioBackup, writeStudioBackup, type BackupPreview } from './backup';
-import { readStudioPackage, installStudioAssets, StudioPackageError, type StudioPreviewInspection } from './reader';
+import { readStudioPackage, resolveStudioManifest, installStudioAssets, StudioPackageError, type StudioPreviewInspection } from './reader';
 import { StudioLibrary } from '../db/studio-library';
 import { prepareStudioRevision } from './prepare';
 import type { ActiveStudioPackage } from '../../shared/protocol/studio-packages';
@@ -35,13 +35,14 @@ async function execute(request: StudioWorkerRequest): Promise<StudioWorkerMessag
     return { kind: 'backup-read', result };
   }
   if (request.kind === 'prepare') return { kind: 'prepared', result: prepareStudioRevision(request.database, request.revision, request.assetDirectory) };
-  const inspection = await readStudioPackage(request.manifest);
+  const manifest = await resolveStudioManifest(request.manifest);
+  const inspection = await readStudioPackage(manifest);
   if (request.kind === 'preview') {
     const { preview, entries, revision } = inspection;
     return { kind: 'preview', inspection: { preview, entries, revision } };
   }
   if (request.revision !== inspection.revision) throw new StudioPackageError('O pacote mudou desde a prévia. Abra o manifesto novamente.');
-  const assets = await installStudioAssets(request.manifest, inspection.library.assetPaths, request.assetDirectory);
+  const assets = await installStudioAssets(manifest, inspection.library.assetPaths, request.assetDirectory);
   const library = StudioLibrary.open(request.database);
   try {
     return { kind: 'installed', result: library.install(inspection.library, Date.now(), assets) };

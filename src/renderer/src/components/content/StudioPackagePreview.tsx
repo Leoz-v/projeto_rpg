@@ -10,14 +10,14 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
   const [installing, setInstalling] = useState(false);
   const [outcome, setOutcome] = useState('');
 
-  async function inspect() {
+  async function inspect(mode?: 'directory') {
     if (busy || importing || installing) return;
     setBusy(true);
     setError('');
     setOutcome('');
     setPreview(null);
     try {
-      const result = await window.vtt.previewStudioPackage();
+      const result = await window.vtt.previewStudioPackage(mode);
       if (!result.ok) setError(result.error.message);
       else setPreview(result.value);
     } catch {
@@ -55,11 +55,13 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
 
   return <SidebarSection id="studio-package-preview" title="Compendium Studio" className="panel content-kind">
     <div className="stack">
-      <p className="hint">Abra o manifest.json da pasta projeto_rpg exportada pelo Compendium Studio. A prévia não altera a campanha. Entradas compatíveis podem ser importadas como rascunhos.</p>
+      <p className="hint">Abra o manifest.json ou escolha a pasta projeto_rpg ou a pasta de exportação que a contém. A prévia não altera a campanha.</p>
       <div className="row content-transfer-actions">
         <button type="button" className="secondary" disabled={busy || importing || installing} onClick={() => { void inspect(); }}>
           {busy ? 'Analisando pacote…' : 'Escolher pacote…'}
         </button>
+        {!busy && <button type="button" className="secondary" disabled={importing || installing}
+          onClick={() => { void inspect('directory'); }}>Escolher pasta…</button>}
         {busy && <button type="button" className="secondary" onClick={() => { void window.vtt.cancelStudioPreview(); }}>Cancelar</button>}
       </div>
       {busy && <p role="status" className="hint">Conferindo arquivos e compatibilidade com o motor de regras.</p>}

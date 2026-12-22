@@ -585,7 +585,7 @@ export interface VttApi {
   exportHomebrew(contentIds: readonly string[]): Promise<IpcResult<number | null>>;
   /** Lê e valida um arquivo de homebrew escolhido pelo mestre (nota 0247), sem alterar a campanha; `null` se cancelou. */
   importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
-  previewStudioPackage(): Promise<IpcResult<StudioPreview | null>>;
+  previewStudioPackage(mode?: 'directory'): Promise<IpcResult<StudioPreview | null>>;
   cancelStudioPreview(): Promise<IpcResult<null>>;
   importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;
   installStudioPackage(id: string): Promise<IpcResult<StudioInstalledPackage | null>>;
