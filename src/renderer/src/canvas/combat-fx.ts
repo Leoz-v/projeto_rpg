@@ -1,0 +1,413 @@
+import { type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
+import type { AreaFxEvent, CombatFxEvent, HpFxEvent, TokenFxEvent } from './combat-fx-events';
+import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
+import { clamp01, easeOut, FxBrush, type FxLens, noise, swell } from './fx-brush';
+import { burst, BURST_MS, castFlare, shot } from './fx-elements';
+import { prefersReducedMistMotion } from './teleport-mist';
+
+/** Center and radius of a token, in the units of the layer that holds the effects. */
+export interface FxAnchor extends Point {
+  radius: number;
+  /** The length of a map square there, when it is not the one of the flat map. */
+  square?: number;
+}
+
+const MAX_ACTIVE = 48;
+const STAGGER_MS = 130;
+const MAX_STAGGER_MS = 1500;
+const SWING_MS = 420;
+/** When a swing touches the target. */
+const CONTACT_MS = 120;
+const STILL_MS = 700;
+/** Long enough to read a number, short enough not to pile up. */
+const LABEL_MS = 1250;
+
+/** Longer shots take longer, within limits that never hold the table back. */
+export function flightMs(distance: number, radius: number): number {
+  return Math.min(700, 240 + (distance / Math.max(1, radius)) * 24);
+}
+
+/** Start of each effect of the same moment: one after another, compressed when there are many. */
+export function staggerMs({ index, count }: Pick<CombatFxEvent, 'index' | 'count'>): number {
+  return index * Math.min(STAGGER_MS, MAX_STAGGER_MS / Math.max(1, count));
+}
+
+const travels = (event: TokenFxEvent) => event.sourceTokenId !== undefined && ['arrow', 'bolt', 'dart'].includes(event.style);
+const swings = (event: TokenFxEvent) => event.style === 'slash' || event.style === 'pierce' || event.style === 'impact';
+
+/** Where a shot ends: on the target, or past its side when it misses. */
+export function shotEnd(from: Point, to: FxAnchor, event: Pick<TokenFxEvent, 'hit' | 'index'>): Point {
+  if (event.hit) return { x: to.x, y: to.y };
+  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  const side = event.index % 2 ? -1 : 1;
+  return {
+    x: to.x + Math.cos(angle) * to.radius * 1.5 - Math.sin(angle) * to.radius * 1.25 * side,
+    y: to.y + Math.sin(angle) * to.radius * 1.5 + Math.cos(angle) * to.radius * 1.25 * side,
+  };
+}
+
+/** Quadratic path; darts fan out to alternate sides, straight shots have no bend. */
+function along(from: Point, to: Point, bend: number, t: number): Point {
+  const cx = (from.x + to.x) / 2 - (to.y - from.y) * bend;
+  const cy = (from.y + to.y) / 2 + (to.x - from.x) * bend;
+  const u = 1 - t;
+  return { x: u * u * from.x + 2 * u * t * cx + t * t * to.x, y: u * u * from.y + 2 * u * t * cy + t * t * to.y };
+}
+
+const forward = (at: Point, angle: number, ahead: number, aside = 0): Point => ({
+  x: at.x + Math.cos(angle) * ahead - Math.sin(angle) * aside, y: at.y + Math.sin(angle) * ahead + Math.cos(angle) * aside,
+});
+
+/** The path of a blade: a bright edge at the head and light that thins out behind it. */
+function blade(brush: FxBrush, center: Point, radius: number, facing: number, p: number, color: number, alpha: number, way: 1 | -1): void {
+  const span = 2.5;
+  const head = easeOut(p / 0.5);
+  const tail = clamp01((p - 0.22) / 0.78) ** 1.4;
+  if (p <= 0 || head - tail < 0.01) return;
+  const steps = 30;
+  const arcAt = (offset: number): Point[] => Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = facing + way * (tail + (head - tail) * (i / steps) - 0.5) * span;
+    return forward(center, angle, radius + offset);
+  });
+  const fade = alpha * (1 - clamp01((p - 0.42) / 0.45));
+  // Widest near the head, pointed at both ends.
+  const body = (u: number) => Math.sin(Math.PI * u ** 1.7);
+  // A dark edge keeps the steel readable on a bright map.
+  brush.ribbon(brush.ink, arcAt(-radius * 0.045), 0x0f141b, (u) => radius * 0.29 * body(u), (u) => 0.4 * u * fade);
+  brush.ribbon(brush.shine, arcAt(-radius * 0.05), color, (u) => radius * 0.36 * body(u), (u) => 0.16 * u * fade);
+  brush.ribbon(brush.ink, arcAt(-radius * 0.05), color, (u) => radius * 0.23 * body(u), (u) => 0.75 * u ** 1.3 * fade);
+  brush.ribbon(brush.shine, arcAt(-radius * 0.015), 0xffffff, (u) => radius * 0.075 * body(u), (u) => u * fade);
+  const tip = forward(center, facing + way * (head - 0.5) * span, radius * 0.97);
+  const shine = fade * (1 - clamp01((p - 0.35) / 0.3));
+  brush.glow({ ...tip, width: radius * 0.55, color, alpha: 0.7 * shine });
+  brush.glint(tip.x, tip.y, radius * 0.75, 0xffffff, shine, facing + way * head * span);
+}
+
+function drawSwing(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, angle: number, age: number): void {
+  const r = target.radius;
+  const p = age / SWING_MS;
+  const alpha = event.hit ? 1 : 0.6;
+  const seed = event.index * 17 + 5;
+  // A miss swings short and to the side, and never lands.
+  const at = event.hit ? target : forward(target, angle, -r * 0.95, r * 0.57);
+  const landed = age - CONTACT_MS;
+
+  if (event.style === 'slash') {
+    blade(brush, forward(at, angle, -r * 1.1), r * 1.75, angle, p, event.color, alpha, 1);
+    if (event.critical) blade(brush, forward(at, angle, -r * 1.1), r * 1.75, angle, (age - 110) / SWING_MS, event.color, alpha, -1);
+    if (event.hit) {
+      // The cut itself stays on the target a moment longer than the blade.
+      const cut = landed / 420;
+      if (cut > 0 && cut < 1) {
+        brush.streak({ ...target, width: r * 2.5 * easeOut(cut * 3), height: r * 0.5 * (1 - cut), angle: angle + Math.PI / 2 + 0.28, color: event.color, alpha: (1 - cut) ** 1.5 });
+        brush.streak({ ...target, width: r * 2 * easeOut(cut * 3), height: r * 0.2 * (1 - cut), angle: angle + Math.PI / 2 + 0.28, color: 0xffffff, alpha: 1 - cut });
+      }
+      burst(brush, target, r * 0.8, landed, { ...event, seed }, angle + 0.9);
+    }
+    return;
+  }
+
+  if (event.style === 'pierce') {
+    const reach = easeOut(age / 150);
+    const fade = alpha * (1 - clamp01((age - 150) / 200));
+    const tip = -r * 1.7 + r * 2.1 * reach;
+    const long = r * (0.6 + 1.5 * reach);
+    const points = Array.from({ length: 13 }, (_, i) => forward(at, angle, tip - long * (1 - i / 12)));
+    brush.ribbon(brush.shine, points, event.color, (u) => r * 0.4 * u * (1 - u * 0.6), (u) => 0.5 * u * fade);
+    brush.ribbon(brush.ink, points, event.color, (u) => r * 0.2 * Math.min(u * 1.4, (1 - u) * 6), (u) => u * fade);
+    brush.ribbon(brush.shine, points, 0xffffff, (u) => r * 0.08 * Math.min(u * 1.4, (1 - u) * 6), (u) => u * fade);
+    // Air parted by the thrust.
+    for (const side of [-1, 1]) {
+      brush.streak({ ...forward(at, angle, tip - long * 0.55, side * r * 0.3), width: long * 0.8, height: r * 0.14, angle, color: event.color, alpha: 0.55 * fade });
+    }
+    const point = forward(at, angle, tip);
+    brush.glint(point.x, point.y, r * 0.9, 0xffffff, fade * swell(age / 240, 0.5), angle);
+    if (event.hit) burst(brush, target, r * 0.8, landed, { ...event, seed }, angle);
+    return;
+  }
+
+  // A blow: weight coming down, then dust and a wave through the ground.
+  const fall = clamp01(age / CONTACT_MS) ** 2;
+  if (fall < 1) {
+    const from = forward(at, angle, -r * 1.7 * (1 - fall));
+    const trail = Array.from({ length: 11 }, (_, i) => forward(from, angle, -r * 1.5 * (1 - i / 10)));
+    brush.ribbon(brush.ink, trail, event.color, (u) => r * 0.85 * u ** 0.7, (u) => 0.5 * u * u * alpha);
+    brush.glow({ ...from, width: r * 1.7, color: event.color, alpha: 0.8 * alpha });
+    brush.glow({ ...from, width: r * 1.1, color: 0xffffff, alpha });
+    brush.streak({ ...from, width: r * 0.7, height: r * 1.9, angle, color: 0xffffff, alpha: 0.9 * alpha });
+  } else if (event.hit) {
+    const wave = landed / 460;
+    if (wave < 1) {
+      brush.ring({ ...target, width: r * 2 * (0.6 + 1.15 * easeOut(wave)), color: 0xe9dcc0, alpha: 0.4 * (1 - wave) ** 2.5 });
+      // The blow bursts outwards in uneven spikes, thicker on the far side.
+      const spikes = 11;
+      for (let i = 0; i < spikes; i++) {
+        const way = angle + ((i + 0.6 * noise(seed + i * 3)) / spikes) * Math.PI * 2;
+        const far = 0.75 + 0.35 * Math.cos(way - angle) + 0.45 * noise(seed + i * 5);
+        const inner = r * (0.25 + 0.75 * easeOut(wave * 1.3));
+        const outer = inner + r * 0.95 * far * (1 - wave) ** 1.5;
+        const half = r * 0.13 * (1 - wave);
+        const base = forward(target, way, inner);
+        const tip = forward(target, way, outer);
+        const wide = forward(target, way, inner + (outer - inner) * 0.28);
+        brush.ink.poly([base.x, base.y, wide.x - Math.sin(way) * half, wide.y + Math.cos(way) * half, tip.x, tip.y, wide.x + Math.sin(way) * half, wide.y - Math.cos(way) * half])
+          .fill({ color: i % 3 ? 0xffffff : 0xffdf9e, alpha: 0.95 * (1 - wave) });
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      const way = (i / 8) * Math.PI * 2 + noise(seed + i);
+      const dust = landed / (420 + 160 * noise(seed + i * 2));
+      brush.puff({ ...forward(target, way, r * (0.6 + 0.75 * easeOut(dust))), width: r * (0.5 + 0.6 * dust), angle: way, color: 0xc9bda8, alpha: 0.55 * swell(dust, 0.15) });
+    }
+    burst(brush, target, r * 0.95, landed, { ...event, seed }, angle);
+  } else {
+    const miss = landed / 300;
+    brush.puff({ ...forward(at, angle, r * 0.2), width: r * (0.8 + miss), angle: miss, color: 0xc9bda8, alpha: 0.4 * swell(miss, 0.2) });
+  }
+}
+
+function drawArrow(brush: FxBrush, event: TokenFxEvent, size: number, t: number, alpha: number, place: (t: number) => Point): void {
+  const head = place(t);
+  const near = place(t + 0.02);
+  const angle = Math.atan2(near.y - head.y, near.x - head.x);
+  const at = (ahead: number, aside: number): [number, number] => {
+    const { x, y } = forward(head, angle, ahead, aside);
+    return [x, y];
+  };
+  const tail = Math.min(t, 0.3);
+  const points = Array.from({ length: 13 }, (_, i) => place(t - tail * (1 - i / 12)));
+  brush.ribbon(brush.ink, points, 0xffffff, (u) => size * 0.13 * u, (u) => 0.4 * u * u * alpha);
+  // A shadow a little below gives the arrow height over the map.
+  const drop = size * 0.22;
+  const [sx, sy] = at(-size * 0.4, 0);
+  brush.veil({ x: sx + drop * 0.5, y: sy + drop, width: size * 1.5, height: size * 0.28, angle, color: 0x000000, alpha: 0.7 * alpha });
+
+  const { ink } = brush;
+  const thin = Math.max(1.5, size * 0.055);
+  ink.moveTo(...at(-size, 0)).lineTo(...at(size * 0.08, 0)).stroke({ color: 0x2a1a0d, alpha, width: thin * 2, cap: 'round' });
+  ink.moveTo(...at(-size, 0)).lineTo(...at(size * 0.08, 0)).stroke({ color: 0xc08a4e, alpha, width: thin });
+  for (const side of [1, -1]) {
+    ink.poly([...at(-size * 0.68, 0), ...at(-size * 0.8, side * size * 0.15), ...at(-size * 1.08, side * size * 0.15), ...at(-size * 0.98, 0)])
+      .fill({ color: side > 0 ? 0xf6f1e6 : 0xd3c8b4, alpha }).stroke({ color: 0x2a1a0d, alpha: 0.7 * alpha, width: Math.max(0.75, thin * 0.35) });
+    ink.poly([...at(size * 0.42, 0), ...at(-size * 0.02, side * size * 0.13), ...at(size * 0.07, 0)]).fill({ color: side > 0 ? 0xffffff : 0x9aa7b8, alpha });
+  }
+  ink.poly([...at(size * 0.42, 0), ...at(-size * 0.02, size * 0.13), ...at(size * 0.07, 0), ...at(-size * 0.02, -size * 0.13)]).stroke({ color: 0x1c222b, alpha: 0.8 * alpha, width: Math.max(0.75, thin * 0.4) });
+  const [gx, gy] = at(size * 0.3, 0);
+  brush.glint(gx, gy, size * 0.6, 0xffffff, 0.7 * alpha * swell((t * 2.2) % 1, 0.5), angle);
+}
+
+function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: FxAnchor, age: number, flight: number): void {
+  const end = shotEnd(from, target, event);
+  const distance = Math.hypot(end.x - from.x, end.y - from.y);
+  const bend = event.style === 'dart' ? (event.index % 2 ? -1 : 1) * (0.12 + 0.07 * (Math.floor(event.index / 2) % 3)) : 0;
+  // Leaves the edge of the attacker, not its middle.
+  const start = Math.min(0.4, (from.radius * 0.8) / Math.max(1, distance));
+  const place = (t: number) => along(from, end, bend, start + (1 - start) * Math.max(0, t));
+  const t = age / flight;
+  const alpha = event.hit ? 1 : 1 - clamp01((t - 0.75) / 0.25);
+  const size = Math.min(from.radius, target.radius);
+  const seed = event.index * 29 + 3;
+  if (event.style === 'arrow') {
+    if (t < 1) drawArrow(brush, event, size * 1.4, t, alpha, place);
+  } else {
+    castFlare(brush, place(0), size, age, { ...event, seed });
+    shot(brush, { ...event, seed }, size, event.style === 'dart', age, flight, alpha, place);
+  }
+  if (event.hit && t >= 1) {
+    const last = place(0.97);
+    burst(brush, target, target.radius * (event.style === 'dart' ? 0.75 : event.style === 'arrow' ? 0.8 : 1), age - flight, { ...event, seed },
+      event.style === 'arrow' ? Math.atan2(end.y - last.y, end.x - last.x) : undefined);
+  }
+}
+
+interface Wording { text: string; color: number; size: number }
+
+/** What an attack did, for whoever is not reading the chat. */
+export function verdictOf(event: TokenFxEvent): Wording | undefined {
+  if (!event.hit) return { text: 'Errou', color: 0xc9d0db, size: 0.62 };
+  return event.critical ? { text: 'Crítico!', color: 0xffd257, size: 0.8 } : undefined;
+}
+
+export function wordingOf({ change, amount, color }: HpFxEvent): Wording | undefined {
+  if (amount === undefined) return undefined;
+  if (change === 'damage') return amount === 0 ? { text: 'Sem dano', color: 0xc9d0db, size: 0.62 } : { text: '\u2212' + String(amount), color, size: 0.95 };
+  return { text: '+' + String(amount) + (change === 'temporary' ? ' temp.' : ''), color, size: change === 'temporary' ? 0.72 : 0.95 };
+}
+
+/** Words that pop over the token, rise and fade. `slot` keeps several apart. Returns whether they still show. */
+function drawWords(brush: FxBrush, target: FxAnchor, { text, color, size }: Wording, age: number, slot: number, reduced: boolean): boolean {
+  if (age >= LABEL_MS) return false;
+  if (age < 0) return true;
+  const p = age / LABEL_MS;
+  // One size for every creature: a number on a dragon is not a bigger number.
+  const line = brush.lineHeight((target.square ?? WORLD_UNITS_PER_CELL) * 0.5 * size);
+  const pop = reduced ? 1 : p < 0.09 ? 0.55 + 0.65 * (p / 0.09) : 1 + 0.2 * (1 - clamp01((p - 0.09) / 0.1));
+  const rise = reduced ? 0.5 : easeOut(p * 1.2);
+  brush.label({
+    x: target.x, y: target.y - target.radius * 0.55 - line * (0.25 + 0.85 * rise + slot * 1.05),
+    text, size: line * pop, color, alpha: 1 - clamp01((p - 0.7) / 0.3),
+  });
+  return true;
+}
+
+/** The light on a token as its hit points change. */
+function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: number): boolean {
+  const r = target.radius;
+  if (event.change === 'damage') {
+    const p = age / 380;
+    if (p >= 1 || event.amount === 0) return false;
+    brush.veil({ ...target, width: r * 2.5, color: event.color, alpha: 0.75 * (1 - p) ** 2 });
+    brush.glow({ ...target, width: r * 2.8, color: event.color, alpha: 0.6 * (1 - p) ** 2 });
+    return true;
+  }
+  const p = age / 950;
+  if (p >= 1) return false;
+  const seed = event.index * 13 + 7;
+  brush.veil({ ...target, width: r * 2.7, color: event.color, alpha: 0.4 * swell(p, 0.25) });
+  brush.glow({ ...target, width: r * 3.1, color: event.color, alpha: 0.6 * swell(p, 0.25) });
+  brush.ring({ ...target, width: r * 2 * (0.7 + 0.5 * easeOut(p)), color: event.color, alpha: 0.7 * (1 - p) ** 1.6 });
+  for (let i = 0; i < 12; i++) {
+    const life = (p - noise(seed + i) * 0.35) / 0.6;
+    const aside = (noise(seed + i * 3) - 0.5) * r * 1.7;
+    const y = target.y + r * (0.75 - noise(seed + i * 5) * 0.6) - r * 1.5 * easeOut(life * 0.8);
+    brush.glint(target.x + aside, y, r * (0.28 + 0.24 * noise(seed + i * 7)), i % 3 ? event.color : 0xffffff, swell(life, 0.25), 0);
+  }
+  return true;
+}
+
+/** Returns whether the area still has something to show. */
+function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean, lens: FxLens | undefined): boolean {
+  const onMap = (draw: () => void) => {
+    brush.lens = lens;
+    draw();
+    brush.lens = undefined;
+  };
+  if (reduced) {
+    if (age >= STILL_MS) return false;
+    onMap(() => {
+      const edge = outline(event.shape);
+      brush.patch(edge, event.color, 0.2);
+      brush.ribbon(brush.ink, edge, event.color, () => 6, () => 0.9);
+    });
+    return true;
+  }
+  let lead = event.arrival === 'fall' ? FALL_MS : 0;
+  if (source && event.shape.shape === 'circle') {
+    const x = event.shape.center.x * WORLD_UNITS_PER_CELL;
+    const y = event.shape.center.y * WORLD_UNITS_PER_CELL;
+    // The shot crosses the air, not the ground: it is drawn straight on the view.
+    const to = lens ? lens(x, y, 0) : { x, y, scale: 1 };
+    if (!to) return false;
+    const square = WORLD_UNITS_PER_CELL * to.scale;
+    const distance = Math.hypot(to.x - source.x, to.y - source.y);
+    const size = square * 0.62;
+    const start = Math.min(0.4, (source.radius * 0.8) / Math.max(1, distance));
+    const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
+    const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
+    lead = flightMs(distance, square / 2);
+    castFlare(brush, place(0), size, age, blast);
+    shot(brush, blast, size, false, age, lead, 1, place);
+  } else if (age < lead) onMap(() => { drawFall(brush, event, age); });
+  onMap(() => { drawArea(brush, event, age - lead); });
+  return age < lead + AREA_MS;
+}
+
+/** When the attack reaches its target, or passes it. */
+function contactMs(event: TokenFxEvent, source: FxAnchor | undefined, target: FxAnchor): number {
+  if (source && travels(event)) return flightMs(Math.hypot(target.x - source.x, target.y - source.y), target.radius);
+  return swings(event) ? CONTACT_MS : 0;
+}
+
+function drawStill(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, age: number): boolean {
+  if (age >= STILL_MS) return false;
+  brush.ink.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
+  return true;
+}
+
+/** Returns whether the effect still has something to show. */
+function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, target: FxAnchor, age: number): boolean {
+  if (source && travels(event)) {
+    const flight = contactMs(event, source, target);
+    if (age >= flight + BURST_MS) return false;
+    drawShot(brush, event, source, target, age, flight);
+    return true;
+  }
+  if (swings(event)) {
+    if (age >= CONTACT_MS + BURST_MS) return false;
+    drawSwing(brush, event, target, source ? Math.atan2(target.y - source.y, target.x - source.x) : Math.PI / 4, age);
+    return true;
+  }
+  // The origin is unknown to this viewer, or the spell has no path.
+  if (!event.hit || age >= BURST_MS) return false;
+  burst(brush, target, target.radius, age, { ...event, seed: event.index * 29 + 3 });
+  return true;
+}
+
+/** Local attack and spell effects, drawn by code. No assets, sound, network or state. */
+export class CombatFx {
+  private readonly brush = new FxBrush();
+  readonly view = this.brush.view;
+  /** Goes above the fog: a token this viewer sees keeps its number readable. */
+  readonly labels = this.brush.labels;
+  private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number }[] = [];
+
+  /** Whether anything is on the map right now. */
+  get drawing(): boolean { return this.brush.drawing; }
+
+  /** Whether a frame is needed: something plays, or its last frame must be cleared. */
+  get playing(): boolean { return this.active.length > 0; }
+
+  play(events: readonly CombatFxEvent[]): void {
+    this.active = [...this.active, ...events.map((event) => ({ event, started: null, slot: 0 }))].slice(-MAX_ACTIVE);
+  }
+
+  /**
+   * `anchor` answers only for tokens this viewer sees right now; losing one
+   * ends its effect at once. A tilted view answers in screen units and gives
+   * the `lens` that lays areas on its ground.
+   */
+  tick(mapId: string | undefined, anchor: (tokenId: string) => FxAnchor | undefined, now = performance.now(), lens?: FxLens): void {
+    if (!this.active.length) return;
+    const { brush } = this;
+    brush.begin();
+    const reduced = prefersReducedMistMotion();
+    this.active = this.active.filter((item) => {
+      const { event } = item;
+      const source = event.sourceTokenId === undefined ? undefined : anchor(event.sourceTokenId);
+      if (event.style === 'area') {
+        if (mapId !== event.mapId || (event.sourceTokenId !== undefined && !source)) return false;
+        item.started ??= now + (reduced ? 0 : staggerMs(event));
+        return now < item.started || drawAreaEvent(brush, event, source, now - item.started, reduced, lens);
+      }
+      const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
+      if (!target || (event.sourceTokenId !== undefined && !source)) return false;
+      item.started ??= now + (reduced ? 0 : staggerMs(event));
+      const age = now - item.started;
+      if (age < 0) return true;
+      if (event.style === 'hp') {
+        const lit = !reduced && drawHpLight(brush, event, target, age);
+        return this.write(item, target, wordingOf(event), age, reduced) || lit;
+      }
+      const drawn = reduced ? drawStill(brush, event, target, age) : drawToken(brush, event, source, target, age);
+      return this.write(item, target, verdictOf(event), reduced ? age : age - contactMs(event, source, target), reduced) || drawn;
+    });
+    brush.end();
+  }
+
+  /** Words over a token. Those already there push the new ones up. */
+  private write(item: { event: CombatFxEvent; slot: number; written?: number }, target: FxAnchor, wording: Wording | undefined, age: number, reduced: boolean): boolean {
+    if (!wording) return false;
+    if (age >= 0 && item.written === undefined) {
+      const id = 'targetTokenId' in item.event ? item.event.targetTokenId : undefined;
+      const taken = this.active.filter((other) => other !== item && other.written !== undefined && 'targetTokenId' in other.event && other.event.targetTokenId === id).map((other) => other.slot);
+      while (taken.includes(item.slot)) item.slot++;
+      item.written = 1;
+    }
+    return drawWords(this.brush, target, wording, age, item.slot, reduced);
+  }
+
+  destroy(): void {
+    this.active = [];
+    this.brush.destroy();
+  }
+}

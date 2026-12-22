@@ -9,6 +9,8 @@ type Target = { position: Point } & ({ die: SharedDie; slot?: never } | { slot: 
 type Sample = { x: number; y: number; time: number };
 type Drag = { target: Target; pointer: number; x: number; y: number; throwing: boolean;
   context: string; button: HTMLButtonElement; moved: boolean; trail: Sample[] };
+// How long a local flight waits for the Host state after its intent is accepted.
+const RELEASE_GRACE_MS = 1000;
 const clamp = (n: number) => Math.min(0.95, Math.max(0.05, n));
 const identity = (die: SharedDie) => ({ id: die.id, expectedRevision: die.revision });
 
@@ -48,11 +50,19 @@ function releaseDirection(start: Drag, now: number, size: number): SharedDieFlic
   return { x: vx / magnitude * strength, y: vy / magnitude * strength };
 }
 
+/** A click carries no gesture. Vary it so consecutive throws do not share one path. */
+function clickFlick(position: Point): SharedDieFlick {
+  return { position, direction: {
+    x: 0.5 - position.x + (Math.random() - 0.5) * 0.4, y: 0.6 + Math.random() * 0.15,
+  } };
+}
+
 /** The overlay requests actions only. All persistent positions, revisions and faces come from the Host. */
-export function NativeSharedTray({ view, slots, collapsed, toggle, grab, onGrab, throwMode, setThrowMode }: {
+export function NativeSharedTray({ view, slots, collapsed, toggle, grab, onGrab, endRelease, throwMode, setThrowMode }: {
   view: TableView; collapsed: boolean; toggle: () => void;
   slots: readonly (TrayPiece & { slot: number })[];
   grab: TrayGrab | undefined; onGrab: (grab?: TrayGrab) => void;
+  endRelease: (flick: SharedDieFlick) => void;
   throwMode: boolean; setThrowMode: (enabled: boolean) => void;
 }) {
   const { state, info } = view;
@@ -97,15 +107,25 @@ export function NativeSharedTray({ view, slots, collapsed, toggle, grab, onGrab,
 
   function submit(intent: Intent, release?: TrayGrab) {
     if (sending.current) return;
+    const flick = release?.flick;
     if (release) onGrab(release);
     sending.current = true;
     setBusy(true);
     setError(null);
     void sendIntent(intent).then(message => {
       setError(message);
+      // The reply can arrive before the state with the roll. Ending the flight
+      // here would put the die back and replay the throw from the start: the
+      // playback takes it over, and the timer covers throws it does not show.
+      if (flick) {
+        if (message) endRelease(flick);
+        else setTimeout(() => { endRelease(flick); }, RELEASE_GRACE_MS);
+      }
       if (!message && intent.kind !== 'dice.move') setIds([]);
-    }, () => { setError('Não foi possível atualizar a bandeja.'); }).finally(() => {
-      if (release) onGrab(undefined);
+    }, () => {
+      setError('Não foi possível atualizar a bandeja.');
+      if (flick) endRelease(flick);
+    }).finally(() => {
       sending.current = false;
       setBusy(false);
     });
@@ -140,7 +160,7 @@ export function NativeSharedTray({ view, slots, collapsed, toggle, grab, onGrab,
     if (!pending || pending.slots[slot]?.thrown !== false) return;
     const piece = slots.find(item => item.slot === slot);
     if (!piece) return;
-    const launch = flick ?? { position: piece.position, direction: { x: 0.5 - piece.position.x, y: 0.76 } };
+    const launch = flick ?? clickFlick(piece.position);
     submit({ kind: 'dice.tray_roll_throw', data: { id: pending.id, slot, flick: launch, ...(allRemaining && { allRemaining: true }) } },
       { id: piece.id, revision: piece.revision, position: launch.position, flick: launch });
   }

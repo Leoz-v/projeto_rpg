@@ -9,6 +9,7 @@ import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
 import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
+import type { CombatFxEvent } from '../canvas/combat-fx-events';
 import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { LoadingNotice } from './LoadingNotice';
@@ -29,6 +30,10 @@ import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
 import { MapPings, pingHandler } from './MapPings';
+import { useMapEffects } from '../store/map-effects';
+import { MapEffectsToggle } from './MapEffectsToggle';
+import { recordFx, useCombatFx } from './use-combat-fx';
+import { useEffectTokens } from './use-effect-tokens';
 import { useTeleportMist } from './use-teleport-mist';
 import { RouteControls } from './RouteControls';
 import { RulerOptionsBar } from './RulerControls';
@@ -283,6 +288,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const routeToken = selectedIds.length === 1 && selectedToken && selectedToken.mapId === map?.id
     && (isGm || selectedToken.ownerIds.includes(info.playerId)) ? selectedToken : null;
+  const effectTokens = useEffectTokens();
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !teleportPlacement ? primarySelectedId : null);
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
@@ -420,6 +426,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   useEffect(() => {
     const previewToken = previewId === null ? undefined : state.tokens[previewId];
     stage?.setScene({
+      effectTokens: effectTokens(state.tokens, previewId, preview?.tokens),
       map: renderedMap,
       ...(renderedMap && !state.combat && previewId === null && !lightPlacement.pending && !routeActive && !rendering3d
         ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
@@ -448,9 +455,12 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       keyboardMovementBlocked: lightPlacement.pending !== null || routeActive,
       selectingRouteToken: routeActive && !routeToken,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, routeActive, routeToken]);
+  }, [effectTokens, stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, routeActive, routeToken]);
 
   useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
+  const mapEffects = useMapEffects();
+  const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(host.current, stage?.playCombatFx(events)); }, [stage]);
+  useCombatFx(view, mapEffects && stage !== null, playCombatFx);
 
   useEffect(() => {
     if (!stage || !rulerActive || teleportPlacement || fogTool !== 'none' || wallTool !== 'none' || !map?.id) return;
@@ -695,7 +705,9 @@ export function MapView({ view, viewerMode, onViewerModeChange, highlightId, sel
 function MapZoom({ stage }: { stage: MapStage }) {
   const zoom = useSyncExternalStore(stage.watchZoom, stage.zoomLevel);
   return (
-    <div role="group" aria-label="Zoom do mapa" className="map-zoom">
+    <div className="map-zoom">
+      <MapEffectsToggle />
+      <div role="group" aria-label="Zoom do mapa">
       <button type="button" title="Afastar" aria-label="Afastar" disabled={zoom <= MIN_ZOOM} onClick={() => { stage.zoomFromCenter(0.8); }}>
         <Icon name="minus" />
       </button>
@@ -706,6 +718,7 @@ function MapZoom({ stage }: { stage: MapStage }) {
       <button type="button" title="Enquadrar mapa" aria-label="Enquadrar mapa" onClick={() => { stage.frameMap(); }}>
         <Icon name="fit" />
       </button>
+      </div>
     </div>
   );
 }

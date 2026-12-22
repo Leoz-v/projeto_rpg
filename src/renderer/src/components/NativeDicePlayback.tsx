@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { TableView } from '../../../shared/ipc';
+import type { SharedDieFlick } from '../../../shared/protocol';
 import { onDiceTableEvent } from '../store/table';
 import type { DiceChatReveal, DicePlaybackJob } from '../dice/chat-reveal';
 import { createNativeRollCursor, prepareNativeBatches, rollProjection, type NativeRollBatch } from '../dice/native/roll-admission';
@@ -57,6 +58,10 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
       if (next.flick) idleRenderer.current?.release(next, next.flick, settings.force, settings.speed);
     } catch { /* The normal playback path can still start independently. */ }
   }, [preferences]);
+  // Ends one release only: the player may already be holding another die.
+  const endRelease = useCallback((flick: SharedDieFlick) => {
+    setGrab(current => current?.flick === flick ? undefined : current);
+  }, []);
   const [settled, setSettled] = useState<{ dismiss: () => void; pickup?: SettledRoll }>();
   const [cursor] = useState(() => createNativeRollCursor(view));
   const [local] = useState(() => ({ playerId: view.info.playerId, library: createNativeDiceLibrary(view.state.campaign.id, view.info.playerId, localStorage) }));
@@ -152,6 +157,7 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
         setGrab(undefined);
         setPlaying(true);
         const flight = renderer.beginThrow(next.batch.dice.map(die => die.kind), next.source.local ? next.batch.launch : undefined);
+        stage.dataset.continuedThrow = String(flight !== undefined);
         // Seed affects only launch presentation, never the recorded values.
         const settings = preferences.getPlayback();
         speed = settings.speed;
@@ -384,7 +390,7 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
             onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); settled.dismiss(); } }}>Dispensar</button>
         </div>
       </div>}
-    {!playing && (!!shared?.length || pending) && <NativeSharedTray view={view} slots={slots} collapsed={collapsed} grab={grab} onGrab={onGrab}
+    {!playing && (!!shared?.length || pending) && <NativeSharedTray view={view} slots={slots} collapsed={collapsed} grab={grab} onGrab={onGrab} endRelease={endRelease}
       throwMode={throwMode} setThrowMode={setThrowMode}
       toggle={() => { setCollapsed(value => !value); }} />}
   </div>;

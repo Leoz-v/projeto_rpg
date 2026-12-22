@@ -298,3 +298,40 @@ test('personal materials stay local while published visual materials match on bo
   await expect(gmStage).toHaveAttribute('data-last-materials', 'plastic');
 
 });
+
+test('a throw from the tray continues its local flight instead of starting over', async ({ table: { gm, player } }) => {
+  test.setTimeout(180_000);
+  for (const person of [gm, player]) {
+    const { page } = person;
+    const stage = page.getByTestId('dice-3d-stage');
+    await expect(stage).toHaveAttribute('data-ready', 'true');
+    const completed = async () => Number(await stage.getAttribute('data-completed-rolls'));
+    for (const gesture of ['drag', 'click'] as const) {
+      const before = await completed();
+      await say(person, '/tray 2d6 Continuous');
+      const die = page.locator('.vtt-pending-die').first();
+      // The tray returns only after the previous roll leaves the table.
+      await expect(die).toBeVisible({ timeout: 20_000 });
+      if (gesture === 'click') await die.click();
+      else {
+        const box = await die.boundingBox();
+        if (!box) throw new Error('Missing pending die');
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 150, y + 90, { steps: 12 });
+        await page.mouse.up();
+      }
+      await expect.poll(completed, { timeout: 20_000 }).toBe(before + 1);
+      if (gesture === 'drag') await expect(stage).toHaveAttribute('data-continued-throw', 'true');
+      else {
+        // One click throws one die; finish the other before the next person rolls.
+        await expect(die).toBeVisible({ timeout: 20_000 });
+        await die.click();
+        await expect.poll(completed, { timeout: 20_000 }).toBe(before + 2);
+        await expect(stage).toHaveAttribute('data-continued-throw', 'true');
+      }
+    }
+  }
+});
