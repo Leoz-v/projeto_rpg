@@ -3,7 +3,7 @@ import { PlayerKeyApproval, PlayerKeyDetails } from './PlayerKeyRecovery';
 import { Icon } from './Icon';
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import type { AppInfo, CampaignChoice, CampaignSummary, Preferences } from '../../../shared/ipc';
-import { DEFAULT_PORT } from '../../../shared/protocol';
+import { DEFAULT_MAX_PLAYERS, DEFAULT_PORT, MAX_PLAYERS } from '../../../shared/protocol';
 import { AboutButton } from './About';
 import { UpdateNotice } from './UpdateNotice';
 import { useReceivingTable } from '../store/loading';
@@ -47,6 +47,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCa
   const [campaignName, setCampaignName] = useState('');
   const [displayName, setDisplayName] = useState(preferences.displayName ?? '');
   const [port, setPort] = useState(String(preferences.lastPort ?? DEFAULT_PORT));
+  const [maxPlayers, setMaxPlayers] = useState(String(preferences.lastMaxPlayers ?? DEFAULT_MAX_PLAYERS));
   const [password, setPassword] = useState('');
 
   /** Exclui a campanha selecionada, depois de confirmar; o arquivo vai para a Lixeira. */
@@ -72,7 +73,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCa
     onError(null);
     const pass = optional(password);
     const campaign: CampaignChoice = selected === NEW_CAMPAIGN ? { kind: 'new', name: campaignName.trim() } : { kind: 'existing', id: selected };
-    const error = await hostTable({ campaign, displayName: displayName.trim(), port: Number(port), ...(pass ? { password: pass } : {}) });
+    const error = await hostTable({ campaign, displayName: displayName.trim(), port: Number(port), maxPlayers: Number(maxPlayers), ...(pass ? { password: pass } : {}) });
     setBusy(false);
     onError(error);
   };
@@ -118,6 +119,12 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCa
         <label>Porta
           <input type="number" min={1024} max={65535} value={port} onChange={(e) => { setPort(e.target.value); }} required />
         </label>
+      </div>
+      <div className="player-limit">
+        <label>Máximo de jogadores <small>(sem contar o mestre)</small>
+          <input type="number" min={1} max={MAX_PLAYERS} step={1} value={maxPlayers} aria-describedby="max-players-hint" onChange={(e) => { setMaxPlayers(e.target.value); }} required />
+        </label>
+        <p id="max-players-hint" role="status">{Number(maxPlayers) > DEFAULT_MAX_PLAYERS && 'Com mais jogadores, o seu computador e a sua internet trabalham mais. Os mapas podem demorar a chegar a todos.'}</p>
       </div>
       <button type="submit" disabled={busy || !displayName.trim() || (selected === NEW_CAMPAIGN && !campaignName.trim())}>
         {busy ? 'Abrindo…' : 'Hospedar mesa'} <Icon name="arrow-right" />

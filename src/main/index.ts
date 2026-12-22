@@ -371,7 +371,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const request = parse(HostTableRequestSchema, payload);
     const view = await table.host(request);
     try {
-      appDb.savePreferences({ displayName: request.displayName, ...(request.port !== undefined ? { lastPort: request.port } : {}) });
+      appDb.savePreferences({ displayName: request.displayName, ...(request.port !== undefined ? { lastPort: request.port } : {}), ...(request.maxPlayers !== undefined ? { lastMaxPlayers: request.maxPlayers } : {}) });
     } catch (err: unknown) {
       // O banco de preferências também pode falhar (ex.: disco cheio).
       // Não esconda a mesa já aberta, nem sua interface de recuperação.

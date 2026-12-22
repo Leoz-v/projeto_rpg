@@ -606,3 +606,11 @@ it('keeps private pin bytes unavailable to a joined player even by hash or throu
   await waitFor(ana.events, e => e.kind === 'state' && e.state.maps[mapId]?.pins.length === 1);
   expect((await ana.controller.asset(image.sha256))?.bytes).toEqual(gm.assets.read(image.sha256)?.bytes);
 });
+
+it('uses the player limit the GM chose when hosting', async () => {
+  const gm = app();
+  const view = await gm.controller.host({ campaign: { kind: 'new', name: 'Mina' }, displayName: 'Mestre', port: 0, maxPlayers: 1 });
+  const address = `127.0.0.1:${view.info.port ?? 0}`;
+  await app().controller.join({ address, displayName: 'Ana' });
+  await expect(app().controller.join({ address, displayName: 'Bruno' })).rejects.toThrow('A mesa está cheia');
+});

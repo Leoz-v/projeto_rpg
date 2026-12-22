@@ -155,6 +155,7 @@ export class TableController {
         port: request.port ?? DEFAULT_PORT,
         ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),
         ...(request.password !== undefined ? { password: request.password } : {}),
+        ...(request.maxPlayers !== undefined ? { maxPlayers: request.maxPlayers } : {}),
         onMapPing: (ping) => {
           const table = this.table;
           if (table?.mode === 'host' && table.session === session && !table.stopped) deps.emit({ kind: 'mapPing', ping });

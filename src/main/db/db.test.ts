@@ -95,7 +95,7 @@ describe('AppDb', () => {
     const app = AppDb.open(path);
     expect(app.preferences()).toEqual({});
     app.savePreferences({ displayName: 'Ana' });
-    expect(app.savePreferences({ lastAddress: '100.64.0.7:47820' })).toEqual({ displayName: 'Ana', lastAddress: '100.64.0.7:47820' });
+    expect(app.savePreferences({ lastAddress: '100.64.0.7:47820', lastMaxPlayers: 12 })).toEqual({ displayName: 'Ana', lastAddress: '100.64.0.7:47820', lastMaxPlayers: 12 });
     app.close();
 
     const raw = openDatabase(path);

@@ -167,6 +167,8 @@
   gap: 16px;
 }
 
+.player-limit p:not(:empty) { margin: 8px 0 0; color: var(--muted); font-size: 0.95rem; }
+
 .campaign-picker { display: flex; align-items: end; gap: 8px; }
 .campaign-picker label { flex: 1; }
 .campaign-picker button { height: 44px; padding-inline: 12px; }

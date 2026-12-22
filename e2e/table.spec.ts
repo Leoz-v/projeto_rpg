@@ -1,6 +1,6 @@
 import { createServer } from 'node:net';
 import type { VttApi } from '../src/shared/ipc';
-import { chat, expect, freePort, hostCampaign, joinTable, lobbyForm, openTool, requestJoin, say, test } from './support/app';
+import { chat, confirm, expect, freePort, hostCampaign, joinTable, lobbyForm, openTool, requestJoin, say, test } from './support/app';
 
 test('host a campaign, join it and talk', async ({ table: { gm, player } }) => {
   for (const person of [gm, player]) {
@@ -93,6 +93,24 @@ test('hosting retries an occupied port and returns the actual port', async ({ op
       });
     });
   }
+});
+
+test('the GM chooses the maximum number of players and the app remembers it', async ({ open }) => {
+  const gm = await open('Mestre');
+  const limit = lobbyForm(gm, 'Hospedar mesa').getByLabel('Máximo de jogadores');
+  await expect(limit).toHaveValue('8');
+  await limit.fill('12');
+  await expect(gm.page.getByText('Os mapas podem demorar a chegar a todos.')).toBeVisible();
+  await limit.fill('1');
+  await expect(gm.page.getByText('Os mapas podem demorar a chegar a todos.')).toHaveCount(0);
+  const port = await hostCampaign(gm, 'Mesa pequena');
+  await joinTable(await open('Ana'), port);
+  const late = await open('Bruno');
+  await requestJoin(late, port);
+  await expect(late.page.getByRole('alert')).toHaveText('A mesa está cheia');
+  await gm.page.getByRole('button', { name: 'Encerrar mesa' }).click();
+  await confirm(gm, 'Encerrar mesa');
+  await expect(limit).toHaveValue('1');
 });
 
 test('the GM cannot join the table as a player', async ({ open }) => {

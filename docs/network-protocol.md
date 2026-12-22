@@ -8,7 +8,7 @@
 - **Validação:** toda mensagem recebida, nos dois lados, passa pelo schema Zod antes de qualquer processamento. Mensagem inválida gera `Error` com `code: "invalid_message"` e é descartada. A conexão **não** cai por causa disso.
 - **Tamanho máximo de frame:** 1 MiB. Assets maiores trafegam em `AssetChunk`; snapshots e patches maiores trafegam em `StateTransferChunk`. Um frame maior fecha a conexão com o código WebSocket `1009` (o limite é aplicado antes de ler a mensagem, sobre o tamanho descomprimido).
 - **Compressão:** o Host aceita `permessage-deflate` (RFC 7692), sem contexto entre mensagens e só para mensagens a partir de 1 KiB. É negociada na abertura do WebSocket: quem não a oferece continua entrando, e o conteúdo das mensagens não muda ([nota 0268](decisions/0268-compressao-e-imagens.md)).
-- **Lotação:** até 8 jogadores remotos conectados por padrão; o Host pode mudar o limite.
+- **Lotação:** até 8 jogadores remotos conectados ao mesmo tempo por padrão. O mestre escolhe de 1 a 20 ao hospedar ([nota 0273](decisions/0273-maximo-de-jogadores.md)).
 
 ## 1. Envelope
 
