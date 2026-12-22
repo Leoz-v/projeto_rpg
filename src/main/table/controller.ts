@@ -28,6 +28,8 @@ export interface TableControllerDeps {
   monsterExists: SessionDeps['monsterExists'];
   compendium?: SessionDeps['compendium'];
   packageEntries?: SessionDeps['packageEntries'];
+  packageArtwork?: SessionDeps['packageArtwork'];
+  packageAssetHashes?(state: SessionState): Iterable<string>;
   packageRulesReady?(state: Pick<SessionState, 'compendiumPackages'>): boolean;
   retainPackageRules?(state: Pick<SessionState, 'compendiumPackages'>): void;
   preparePackageRules?(state: Pick<SessionState, 'compendiumPackages'>, read: (hash: string) => Promise<Buffer | undefined>): Promise<void>;
@@ -152,7 +154,7 @@ export class TableController {
       const session = new HostSession(
         campaign.campaign,
         { playerId: deps.playerId, displayName: request.displayName },
-        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: deps.monsterExists, ...(deps.compendium ? { compendium: deps.compendium } : {}), ...(deps.packageEntries ? { packageEntries: deps.packageEntries } : {}), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell, ...(deps.log ? { log: deps.log } : {}) },
+        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: deps.monsterExists, ...(deps.compendium ? { compendium: deps.compendium } : {}), ...(deps.packageEntries ? { packageEntries: deps.packageEntries } : {}), ...(deps.packageArtwork ? { packageArtwork: deps.packageArtwork } : {}), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell, ...(deps.log ? { log: deps.log } : {}) },
         campaign.restored,
       );
       server = new HostServer({
@@ -160,6 +162,7 @@ export class TableController {
         identityKeys: campaign.identityKeys,
         appVersion: deps.appVersion,
         assets: deps.assets,
+        ...(deps.packageAssetHashes ? { packageAssetHashes: state => deps.packageAssetHashes?.(state) ?? [] } : {}),
         ...(deps.log ? { log: deps.log } : {}),
         port: request.port ?? DEFAULT_PORT,
         ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),

@@ -402,10 +402,11 @@ const inventoryColumns: readonly ItemColumn[] = [{ key: 'quantity', label: 'Qtd.
 
 /** Lookup only real root item IDs, in small batches. A missing definition
  * remains in Outros itens rather than guessing a subtype from its name. */
-function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: TableView['state']['content']) {
+function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: TableView['state']['content'], packages: TableView['state']['compendiumPackages']) {
   const key = JSON.stringify([...new Set(items.map(item => item.itemId))].sort());
   const contentVersion = JSON.stringify(Object.values(content ?? {}).filter(record => record.status === 'published' && (record.kind === 'item' || record.kind === 'spell'))
     .map(record => [record.id, record.revision]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  const packageVersion = JSON.stringify(packages ?? []);
   const [catalog, setCatalog] = useState<ReadonlyMap<string, ItemSummary | null>>(new Map());
   useEffect(() => {
     const controller = new AbortController();
@@ -427,7 +428,7 @@ function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: Table
       }
     })();
     return () => { controller.abort(); };
-  }, [key, contentVersion]);
+  }, [key, contentVersion, packageVersion]);
   return catalog;
 }
 
@@ -473,7 +474,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
   if (!active && configurePins) setConfigurePins(false);
   if (!editable && ownerEditing) setOwnerEditing(false);
   const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
-  const catalog = useNpcInventoryCatalog(inventory.items, view.state.content);
+  const catalog = useNpcInventoryCatalog(inventory.items, view.state.content, view.state.compendiumPackages);
   const armorEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.armorId);
   const shieldEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.shieldId);
   const sections = npcInventorySections(inventory.items, entry => catalog.get(entry.itemId)?.kind, label, controls, filter);
@@ -702,7 +703,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
             onChooseSection: configure ? () => { if (current()?.configure) setChosenSection(id); } : undefined,
             onDelete: configure ? () => { if (current()?.configure) remove(entry); } : undefined,
           }), theme); } : undefined;
-          return <TidyItemRow key={entry.instanceId} id={entry.instanceId} name={name} kind={kind} icon={kind === 'other' ? 'gear' : kind}
+          return <TidyItemRow key={entry.instanceId} id={entry.instanceId} name={name} kind={kind} icon={kind === 'other' ? 'gear' : kind} image={definition?.image}
             equipped={entry.equipped} expanded={open} onExpand={() => { toggle(entry); }} onOpen={() => { inspect(entry); }} onContextMenu={contextMenu}
             onDragStart={configure && !entry.equipped && !entry.attuned && !entry.pact && containerEntries.length > 0 ? event => {
               if (!current()?.configure) { event.preventDefault(); return; }

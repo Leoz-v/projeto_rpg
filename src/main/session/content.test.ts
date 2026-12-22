@@ -611,7 +611,7 @@ describe('pacotes de campanha ativos', () => {
     expect(applied(session.handle(GM.playerId, enable))).toBe(true);
     expect(records()).toHaveLength(0);
     expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg]);
-    expect(reason(session.handle(GM.playerId, enable))).toBeDefined();
+    expect(applied(session.handle(GM.playerId, enable))).toBe(true);
     const payload = ContentPayloadSchema.parse({ kind: 'feat', definition: {
       id: 'homebrew_fixture_grant', name: 'Fixture grant', category: 'origin', grants: [
         { kind: 'effect', effect: { type: 'grant_spell', spellId: spell.definition.id, ability: 'wis', uses: 'at_will' } },

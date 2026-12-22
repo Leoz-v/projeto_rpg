@@ -127,6 +127,7 @@ export interface CampaignSummary {
 
 /** Um monstro do compêndio, para colocar como token. */
 export interface MonsterSummary {
+  image?: string;
   id: string;
   name: string;
   size: Size;
@@ -175,6 +176,7 @@ export interface NpcToolEntry extends NpcToolDefinition {
   held: boolean;
 }
 export interface ItemSummary {
+  image?: string;
   id: string;
   name: string;
   kind: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';
@@ -250,6 +252,8 @@ export interface NpcDefenseView {
 }
 
 export interface MonsterBlockView {
+  artwork?: string;
+  tokenArtwork?: string;
   creature: Creature;
   proficiencyBonus?: number;
   /** Published block only, without token equipment or situational effects. */
@@ -340,6 +344,7 @@ export interface ImportedAsset {
  */
 /** Definições do compêndio de uma entrada válida do inventário, indexadas por instanceId. */
 export interface InventoryItemDetail {
+  image?: string;
   definition: Item;
   base?: Item;
   variantId?: string;
@@ -354,6 +359,7 @@ export interface SheetConditionReference {
 }
 
 export interface SpellPresentation {
+  image?: string;
   /** Definição usada somente para pré-visualizar escolhas; o Host recalcula a magia. */
   definition?: Spell;
   level: number;
@@ -375,6 +381,7 @@ export interface SpellPresentation {
 
 /** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */
 export interface ProgressionSource {
+  image?: string;
   kind: 'class' | 'subclass' | 'species' | 'background';
   id: string;
   name: string;

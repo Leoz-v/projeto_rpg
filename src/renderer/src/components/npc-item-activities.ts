@@ -46,6 +46,7 @@ export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: s
       : definition?.kind === 'tool' ? 'tool' : capability?.healing || capability?.restoration || scrollSpell ? 'consumable' : 'equipment',
     description: 'Instância do inventário do NPC. O Host valida e resolve as ações suportadas. O bloco publicado não é alterado.',
     quantity: entry.quantity,
+    ...(definition?.image ? { image: definition.image } : {}),
     equipped: entry.equipped,
     attunement: entry.attuned ? 'attuned' : definition?.attunement ? 'required' : 'none',
     ...(definition?.cost === undefined ? {} : { price: { value: definition.cost.amount, denomination: definition.cost.coin } }),

@@ -457,6 +457,7 @@ export interface TidySpellPresentation {
 }
 export type ProgressionSourceKind = 'class' | 'subclass' | 'species' | 'background';
 export interface TidyProgressionSource {
+  image?: string;
   kind: ProgressionSourceKind;
   id: string;
   name: string;
@@ -592,6 +593,8 @@ export interface NpcSkillEntry {
 }
 
 export interface MonsterBlockView {
+  artwork?: string;
+  tokenArtwork?: string;
   creature: CreatureData;
   proficiencyBonus?: number;
   skillEntries?: readonly NpcSkillEntry[];

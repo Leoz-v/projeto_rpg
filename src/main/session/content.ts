@@ -205,16 +205,19 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
     case 'content.enable_package': {
       const pkg = intent.data.package;
       const existing = ctx.current.compendiumPackages ?? [];
-      if (existing.some(old => old.namespace === pkg.namespace)) {
-        throw violation('Já existe uma revisão ativa dessa origem.');
-      }
-      const checked = ActiveStudioPackagesSchema.safeParse([...existing, pkg]);
+      const previous = existing.find(old => old.namespace === pkg.namespace);
+      if (previous && previous.revision !== pkg.revision) throw violation('Já existe outra revisão ativa dessa origem.');
+      if (previous && isDeepStrictEqual(previous, pkg)) return [];
+      const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
       if (!checked.success || !ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Pacote acima dos limites ou biblioteca indisponível.');
       const state = { ...ctx.current, compendiumPackages: checked.data };
       let prospective: Compendium;
       let entries: readonly ContentPayload[];
       try {
         entries = ctx.deps.packageEntries(state);
+        if (previous && !isDeepStrictEqual(ctx.deps.packageEntries(ctx.current), entries)) {
+          throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
+        }
         prospective = ctx.deps.compendium(state);
       } catch { throw violation('Os fragmentos do pacote ainda não estão disponíveis.'); }
       const seen = new Set<string>();

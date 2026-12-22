@@ -20,7 +20,7 @@ function presentItem(item: Item, source: CompendiumEntry['source']): CompendiumE
   if (item.cost) facts.push(`${item.cost.amount.toLocaleString('pt-BR')} ${coins[item.cost.coin]}`);
   if (item.weight !== undefined) facts.push(`${item.weight.toLocaleString('pt-BR')} lb`);
   return {
-    id: item.id, name: item.name, category: 'items', source, kind: itemKinds[item.kind], facts,
+    id: item.id, name: item.name, contentKind: 'item', category: 'items', source, kind: itemKinds[item.kind], facts,
     pack: source === 'campaign' ? 'published-items' : item.kind === 'magic_item' ? 'magic-items' : 'equipment',
     ...(item.description ? { description: item.description } : {}),
   };
@@ -43,22 +43,22 @@ function presentLists(lists: Lists, source: CompendiumEntry['source'], className
   return [
     ...lists.items.map(item => presentItem(item, source)),
     ...lists.spells.map(spell => ({
-      ...base, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
+      ...base, contentKind: 'spell' as const, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
       ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
     })),
     ...lists.creatures.map(creature => ({
-      ...base, category: 'creatures' as const, pack: campaign ? 'campaign-bestiary' as const : 'bestiary' as const,
+      ...base, contentKind: 'creature' as const, creatureSize: creature.size[0] ?? 'medium', category: 'creatures' as const, pack: campaign ? 'campaign-bestiary' as const : 'bestiary' as const,
       ...present(creature, 'Criatura', [`ND ${creature.cr}`, `CA ${creature.ac}`, `PV ${creature.hp.average}`, `${creature.xp.toLocaleString('pt-BR')} XP`]),
       notes: [...creature.traits, ...creature.actions].flatMap(part => part.description ? [{ title: part.name, text: part.description }] : []),
     })),
-    ...lists.species.map(entry => ({ ...character, pack: origins, ...present(entry, 'Espécie', [`Deslocamento: ${entry.speed} ft`]) })),
-    ...lists.backgrounds.map(entry => ({ ...character, pack: origins, ...present(entry, 'Antecedente') })),
-    ...lists.classes.map(entry => ({ ...character, pack: progression, ...present(entry, 'Classe', [`Dado de Vida: d${entry.hitDie}`]) })),
-    ...lists.subclasses.map(entry => ({ ...character, pack: progression, ...present(entry, 'Subclasse', [classNames.get(entry.classId) ?? entry.classId]) })),
-    ...lists.feats.map(entry => ({ ...character, pack: progression, ...present(entry, 'Talento') })),
-    ...lists.traps.map(entry => ({ ...rules, ...present(entry, 'Armadilha', [`Níveis ${entry.levels}`]) })),
-    ...lists.hazards.map(entry => ({ ...rules, ...present(entry, 'Perigo') })),
-    ...lists.afflictions.map(entry => ({ ...rules, ...present(entry, entry.kind === 'curse' ? 'Maldição' : 'Contágio') })),
+    ...lists.species.map(entry => ({ contentKind: 'species' as const, ...character, pack: origins, ...present(entry, 'Espécie', [`Deslocamento: ${entry.speed} ft`]) })),
+    ...lists.backgrounds.map(entry => ({ contentKind: 'background' as const, ...character, pack: origins, ...present(entry, 'Antecedente') })),
+    ...lists.classes.map(entry => ({ contentKind: 'class' as const, ...character, pack: progression, ...present(entry, 'Classe', [`Dado de Vida: d${entry.hitDie}`]) })),
+    ...lists.subclasses.map(entry => ({ contentKind: 'subclass' as const, ...character, pack: progression, ...present(entry, 'Subclasse', [classNames.get(entry.classId) ?? entry.classId]) })),
+    ...lists.feats.map(entry => ({ contentKind: 'feat' as const, ...character, pack: progression, ...present(entry, 'Talento') })),
+    ...lists.traps.map(entry => ({ contentKind: 'trap' as const, ...rules, ...present(entry, 'Armadilha', [`Níveis ${entry.levels}`]) })),
+    ...lists.hazards.map(entry => ({ contentKind: 'hazard' as const, ...rules, ...present(entry, 'Perigo') })),
+    ...lists.afflictions.map(entry => ({ contentKind: 'affliction' as const, ...rules, ...present(entry, entry.kind === 'curse' ? 'Maldição' : 'Contágio') })),
   ];
 }
 

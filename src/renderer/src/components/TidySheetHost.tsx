@@ -237,6 +237,7 @@ export function TidyCharacterSheetHost({
             canEdit={ctx.canEdit}
             isGm={ctx.isGm}
             scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+            artwork={Object.fromEntries(Object.entries((ctx.sheetView as unknown as CharacterSheetView).inventoryDetails ?? {}).flatMap(([id, detail]) => detail.image ? [[id, detail.image]] : []))}
             inheritCharacterTheme
             renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />}
           />

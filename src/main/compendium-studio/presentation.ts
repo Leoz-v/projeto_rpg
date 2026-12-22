@@ -1,0 +1,64 @@
+import type { CharacterSheetView, ItemSummary, MonsterBlockView, MonsterSummary, NpcDefenseView, SpellCatalogEntry, SpellPresentation } from '../../shared/ipc';
+import type { ContentKind } from '../../shared/protocol/content';
+import type { StudioArtwork } from '../../shared/protocol/studio-packages';
+
+export type ArtworkLookup = (kind: ContentKind, id: string) => StudioArtwork | undefined;
+export function artworkUrl(art: StudioArtwork | undefined): string | undefined {
+  const hash = art?.image ?? art?.token ?? art?.variants?.[0];
+  return hash ? 'vtt-asset://' + hash : undefined;
+}
+function spellArtwork(presentation: SpellPresentation | undefined, id: string, lookup: ArtworkLookup): SpellPresentation | undefined {
+  const image = artworkUrl(lookup('spell', id));
+  return presentation && image ? { ...presentation, image } : presentation;
+}
+export function decorateCharacterArtwork(view: CharacterSheetView, lookup: ArtworkLookup): CharacterSheetView {
+  const spellDetails = view.spellDetails && Object.fromEntries(Object.entries(view.spellDetails).map(([id, spell]) => [
+    id, spellArtwork(spell, id, lookup) ?? spell,
+  ]));
+  const inventoryDetails = view.inventoryDetails && Object.fromEntries(Object.entries(view.inventoryDetails).map(([id, item]) => {
+    const image = artworkUrl(lookup('item', item.definition.id)) ?? (item.base ? artworkUrl(lookup('item', item.base.id)) : undefined);
+    return [id, image ? { ...item, image } : item];
+  }));
+  const progressionSources = view.progressionSources?.map(source => {
+    const image = artworkUrl(lookup(source.kind, source.id));
+    return image ? { ...source, image } : source;
+  });
+  return { ...view, ...(spellDetails ? { spellDetails } : {}), ...(inventoryDetails ? { inventoryDetails } : {}), ...(progressionSources ? { progressionSources } : {}) };
+}
+export function decorateMonsterArtwork(block: MonsterBlockView | null, lookup: ArtworkLookup): MonsterBlockView | null {
+  if (!block) return null;
+  const art = lookup('creature', block.creature.id);
+  const portrait = art?.image;
+  const tokenArtwork = art?.token ?? art?.variants?.[0];
+  return {
+    ...block, ...(portrait ? { artwork: portrait } : {}), ...(tokenArtwork ? { tokenArtwork } : {}),
+    spells: block.spells.map(entry => {
+      const presentation = spellArtwork(entry.presentation, entry.spellId, lookup);
+      return presentation ? { ...entry, presentation } : entry;
+    }),
+  };
+}
+export function decorateNpcDefenses(defenses: NpcDefenseView | null, lookup: ArtworkLookup): NpcDefenseView | null {
+  const resolved = defenses?.resolved;
+  if (!defenses || !resolved) return defenses;
+  const block = decorateMonsterArtwork(resolved.block, lookup);
+  return block ? { ...defenses, resolved: { ...resolved, block } } : defenses;
+}
+export function decorateSpellCatalog(entries: SpellCatalogEntry[], lookup: ArtworkLookup): SpellCatalogEntry[] {
+  return entries.map(entry => {
+    const presentation = spellArtwork(entry.presentation, entry.id, lookup);
+    return presentation ? { ...entry, presentation } : entry;
+  });
+}
+export function decorateItems(entries: ItemSummary[], lookup: ArtworkLookup): ItemSummary[] {
+  return entries.map(entry => {
+    const image = artworkUrl(lookup('item', entry.id));
+    return image ? { ...entry, image } : entry;
+  });
+}
+export function decorateMonsters(entries: MonsterSummary[], lookup: ArtworkLookup): MonsterSummary[] {
+  return entries.map(entry => {
+    const image = artworkUrl(lookup('creature', entry.id));
+    return image ? { ...entry, image } : entry;
+  });
+}

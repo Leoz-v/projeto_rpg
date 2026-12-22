@@ -1,17 +1,18 @@
 import { sha256Hex } from '../assets/store';
-import { MAX_STUDIO_SHARD_BYTES, StudioShardSchema, type ActiveStudioPackage, type ContentPayload, type SessionState } from '../../shared/protocol';
+import { MAX_STUDIO_SHARD_BYTES, StudioShardSchema, type ActiveStudioPackage, type ContentPayload, type ContentKind, type StudioArtwork, type SessionState } from '../../shared/protocol';
 
 export type PackageState = Pick<SessionState, 'compendiumPackages'>;
 export type StudioAssetReader = (hash: string) => Promise<Buffer | undefined>;
 
 const EMPTY: readonly ContentPayload[] = [];
+interface PreparedRules { entries: readonly ContentPayload[]; artwork: ReadonlyMap<string, StudioArtwork>; hashes: ReadonlySet<string> }
 const key = (pkg: ActiveStudioPackage): string => JSON.stringify(pkg);
 const stateKey = (state: PackageState): string => JSON.stringify(state.compendiumPackages ?? []);
 
 /** Só regras nativas verificadas, sem suplementos. Carrega antes de expor o estado
  * ao motor ou renderer; caches por identidade completa dos fragmentos. */
 export class StudioPackageResolver {
-  private readonly prepared = new Map<string, readonly ContentPayload[]>();
+  private readonly prepared = new Map<string, PreparedRules>();
   private readonly pending = new Map<string, Promise<void>>();
   private readonly combined = new Map<string, readonly ContentPayload[]>();
   private lastRetained: string | undefined;
@@ -55,13 +56,31 @@ export class StudioPackageResolver {
     const identity = stateKey(state);
     const cached = this.combined.get(identity);
     if (cached) return cached;
-    const entries = state.compendiumPackages.flatMap(pkg => this.prepared.get(key(pkg)) ?? EMPTY);
+    const entries = state.compendiumPackages.flatMap(pkg => this.prepared.get(key(pkg))?.entries ?? EMPTY);
     this.combined.set(identity, entries);
     return entries;
   }
 
-  private async load(pkg: ActiveStudioPackage, read: StudioAssetReader): Promise<ContentPayload[]> {
+  artwork(state: PackageState | undefined, kind: ContentKind, id: string): StudioArtwork | undefined {
+    for (const pkg of state?.compendiumPackages ?? []) {
+      const artwork = this.prepared.get(key(pkg))?.artwork.get(kind + ':' + id);
+      if (artwork) return artwork;
+    }
+    return undefined;
+  }
+
+  assetHashes(state: PackageState): Iterable<string> {
+    const result = new Set<string>();
+    for (const pkg of state.compendiumPackages ?? []) {
+      for (const hash of this.prepared.get(key(pkg))?.hashes ?? []) result.add(hash);
+    }
+    return result;
+  }
+
+  private async load(pkg: ActiveStudioPackage, read: StudioAssetReader): Promise<PreparedRules> {
     const records: ContentPayload[] = [];
+    const artwork = new Map<string, StudioArtwork>();
+    const hashes = new Set<string>();
     const seen = new Set<string>();
     let bytes = 0;
     for (const [index, hash] of pkg.shards.entries()) {
@@ -71,15 +90,22 @@ export class StudioPackageResolver {
       if (bytes > pkg.bytes) throw new Error('Tamanho de pacote incompatível.');
       const parsed = StudioShardSchema.parse(JSON.parse(buffer.toString('utf8')));
       if (parsed.revision !== pkg.revision || parsed.index !== index) throw new Error('Revisão de fragmento incompatível.');
+      const local = new Set<string>();
       for (const entry of parsed.entries) {
         const id = entry.kind + ':' + entry.definition.id;
         if (!entry.definition.id.startsWith('homebrew_cst_') || seen.has(id)) throw new Error('Identidade de regra de pacote inválida.');
         seen.add(id);
+        local.add(id);
         records.push(entry);
         if (records.length > pkg.records) throw new Error('Contagem de pacote incompatível.');
       }
+      for (const [id, art] of Object.entries(parsed.artwork ?? {})) {
+        if (!local.has(id)) throw new Error('Apresentação sem regra correspondente no fragmento.');
+        artwork.set(id, art);
+        for (const hash of [art.image, art.token, ...(art.variants ?? [])]) if (hash) hashes.add(hash);
+      }
     }
     if (records.length !== pkg.records || bytes !== pkg.bytes) throw new Error('Contagem ou tamanho de pacote incompatível.');
-    return records;
+    return { entries: records, artwork, hashes };
   }
 }

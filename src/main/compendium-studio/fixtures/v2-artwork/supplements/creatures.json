@@ -1,0 +1,8 @@
+{
+  "fixture_creature": {
+    "_id": "test_creature",
+    "name": "Sample creature",
+    "type": "npc",
+    "system": {}
+  }
+}

@@ -1,4 +1,5 @@
-import type { ContentPayload } from '../../shared/protocol/content';
+import type { StudioArtwork } from '../../shared/protocol/studio-packages';
+import type { ContentKind, ContentPayload } from '../../shared/protocol/content';
 import { spellStateBlock } from '../../shared/spell-state';
 import { type Compendium, type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, type ToolCheckTarget, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
@@ -20,6 +21,7 @@ export interface SessionDeps {
   monsterExists(id: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): boolean;
   compendium?: (state: Pick<SessionState, 'content' | 'compendiumPackages'>) => Compendium;
   packageEntries?(state: Pick<SessionState, 'compendiumPackages'>): readonly ContentPayload[];
+  packageArtwork?(state: Pick<SessionState, 'compendiumPackages'>, kind: ContentKind, id: string): StudioArtwork | undefined;
   /** O Host tem o asset (imagem de fundo ou de token). */
   assetExists(sha256: string): boolean;
   /** Lê os bytes de um asset armazenado no Host (ex.: JSON de mapa 3D para extrair paredes). */

@@ -1,3 +1,5 @@
+import type { ContentKind } from './protocol/content';
+import type { Size } from 'rules-engine/schemas';
 import { z } from 'zod';
 
 export const COMPENDIUM_CATEGORIES = ['items', 'spells', 'creatures', 'character', 'rules'] as const;
@@ -22,6 +24,9 @@ export const CompendiumQuerySchema = z.strictObject({
 export type CompendiumQuery = z.infer<typeof CompendiumQuerySchema>;
 
 export interface CompendiumEntry {
+  contentKind?: ContentKind;
+  image?: string;
+  creatureSize?: Size;
   id: string;
   name: string;
   category: typeof COMPENDIUM_CATEGORIES[number];

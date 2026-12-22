@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadSrdCompendium } from 'rules-engine';
-import { readStudioPackage } from './reader';
+import { installStudioAssets, readStudioPackage } from './reader';
 import { prepareStudioRevision } from './prepare';
 import { StudioPackageResolver } from './resolver';
 import { StudioLibrary } from '../db/studio-library';
-import { AssetStore } from '../assets/store';
+import { AssetStore, sha256Hex } from '../assets/store';
 import { campaignCompendium } from '../campaign-compendium';
 
 describe('fragmentos de regras de pacotes', () => {
@@ -39,4 +39,38 @@ describe('fragmentos de regras de pacotes', () => {
       await expect(corrupted.prepare(state, () => Promise.resolve(Buffer.from('fake')))).rejects.toThrow('Fragmento');
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
+});
+
+it('reconstrói arte verificada, pesos de variantes e rejeita arte sem regra', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'studio-artwork-'));
+  try {
+    const manifest = fileURLToPath(new URL('./fixtures/v2-artwork/manifest.json', import.meta.url));
+    const { library: pkg } = await readStudioPackage(manifest);
+    const database = join(dir, 'library.db');
+    const assets = join(dir, 'assets');
+    const images = await installStudioAssets(manifest, pkg.assetPaths, assets);
+    const library = StudioLibrary.open(database);
+    try { library.install(pkg, 1, images); } finally { library.close(); }
+    const descriptor = prepareStudioRevision(database, pkg.revision, assets);
+    expect(descriptor.records).toBe(3);
+    const store = new AssetStore(assets);
+    const resolver = new StudioPackageResolver();
+    const state = { compendiumPackages: [descriptor] };
+    await resolver.prepare(state, hash => Promise.resolve(store.read(hash)?.bytes));
+    const creature = resolver.entries(state).find(entry => entry.kind === 'creature');
+    expect(creature).toBeDefined();
+    if (!creature) throw new Error('Criatura ausente.');
+    const artwork = resolver.artwork(state, 'creature', creature.definition.id);
+    expect(artwork?.variants).toHaveLength(3);
+    expect(artwork?.variants?.[1]).toBe(artwork?.variants?.[2]);
+    expect(new Set(resolver.assetHashes(state)).size).toBe(3);
+    expect([...resolver.assetHashes({ compendiumPackages: [] })]).toEqual([]);
+    const bytes = store.read(descriptor.shards[0] ?? '')?.bytes;
+    if (!bytes) throw new Error('Fragmento ausente.');
+    const parsed = JSON.parse(bytes.toString('utf8')) as { artwork: Record<string, unknown> };
+    parsed.artwork['creature:absent'] = artwork;
+    const bad = Buffer.from(JSON.stringify(parsed));
+    const changed = { ...descriptor, shards: [sha256Hex(bad)], bytes: bad.length };
+    await expect(new StudioPackageResolver().prepare({ compendiumPackages: [changed] }, () => Promise.resolve(bad))).rejects.toThrow('Apresentação');
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

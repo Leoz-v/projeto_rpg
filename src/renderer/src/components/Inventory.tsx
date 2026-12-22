@@ -282,13 +282,14 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   );
 }
 
-export function Inventory({ character, sheet, state, canEdit, scope, isGm = false, renderItemSheet, inheritCharacterTheme = false }: {
+export function Inventory({ character, sheet, state, canEdit, scope, isGm = false, renderItemSheet, inheritCharacterTheme = false, artwork }: {
   character: SessionCharacter;
   sheet: DerivedSheet;
   state: SessionState;
   canEdit: boolean;
   scope: { campaignId: string; playerId: string };
   isGm?: boolean;
+  artwork?: Readonly<Record<string, string>>;
   renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
   inheritCharacterTheme?: boolean;
 }) {
@@ -326,7 +327,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
               if (!canEdit || state.combat || character.form || line.equipped || line.attuned || sheet.pactWeapon?.instanceId === line.instanceId) { event.preventDefault(); return; }
               writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: line.instanceId, sourceId: null, quantity: line.quantity, kind: 'item' });
             }}>
-              <span className="item-name">
+              <span className="item-name">{artwork?.[line.instanceId] && <img className="compendium-entry-art" src={artwork[line.instanceId]} alt="" draggable={false} />}
                 {renderItemSheet ? (
                   <button type="button" className="link" title="Abrir ficha do item" onClick={() => { setInspectingId(line.instanceId); }}>{line.name}</button>
                 ) : line.name}

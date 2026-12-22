@@ -22,7 +22,9 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState('');
   const active = packages.find(pkg => pkg.revision === revision);
-  const currentlyEnabled = active && activePackages.some(pkg => pkg.namespace === active.namespace);
+  const enabledSource = active && activePackages.find(pkg => pkg.namespace === active.namespace);
+  const refreshArtwork = enabledSource?.revision === active?.revision && active !== undefined;
+  const currentlyEnabled = enabledSource !== undefined && !refreshArtwork;
 
   useEffect(() => {
     let live = true;
@@ -74,10 +76,10 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
     if (!active || busy || currentlyEnabled) return;
     setBusy(true); setError(''); setOutcome('');
     try {
-      if (!await confirmAction({ title: 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos.', action: 'Ativar' })) return;
+      if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;
       const response = await window.vtt.enableStudioPackage(active.revision);
       if (!response.ok) setError(response.error.message);
-      else setOutcome('Pacote ativado nesta campanha.');
+      else setOutcome(refreshArtwork ? 'Apresentação do pacote atualizada.' : 'Pacote ativado nesta campanha.');
     } catch { setError('Não foi possível ativar o pacote.'); }
     finally { setBusy(false); }
   }
@@ -125,8 +127,8 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
           </select>
         </label>
         <p className="hint">{active.records} entradas · {active.ready} compatíveis · {active.installedAssets} imagens · {active.unsupportedAssets} formatos não suportados</p>
-        <button type="button" disabled={busy || Boolean(currentlyEnabled) || active.ready === 0} onClick={() => { void activate(); }}>
-          {currentlyEnabled ? 'Origem já ativa' : 'Ativar pacote na campanha'}
+        <button type="button" disabled={busy || currentlyEnabled || active.ready === 0} onClick={() => { void activate(); }}>
+          {currentlyEnabled ? 'Outra revisão ativa' : refreshArtwork ? 'Atualizar arte da revisão ativa' : 'Ativar pacote na campanha'}
         </button>
         <form className="stack" onSubmit={event => { event.preventDefault(); if (query !== input.trim() || page !== 0) { setQuery(input.trim()); setPage(0); setResult(null); } }}>
           <label className="stack">Pesquisar no pacote

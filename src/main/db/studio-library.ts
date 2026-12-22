@@ -1,3 +1,4 @@
+import type { StudioArtwork } from '../../shared/protocol/studio-packages';
 import { z } from 'zod';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
 import { STUDIO_LIBRARY_PAGE_SIZE, StudioLibraryStatusSchema, type StudioInstalledPackage, type StudioLibraryPage, type StudioLibraryQuery, type StudioLibrarySelection, type StudioLibraryDetail, type StudioLibraryDetailQuery } from '../../shared/compendium-studio';
@@ -155,6 +156,24 @@ export class StudioLibrary {
     return result;
   }
 
+  *readyEntriesWithArtwork(revision: string): Generator<{ payload: ContentPayload; artwork?: StudioArtwork }> {
+    const hashes = new Map<string, string>();
+    for (const raw of this.db.prepare("SELECT path, sha256 FROM studio_assets WHERE revision=? AND status='ready'").iterate(revision)) {
+      const row = z.object({ path: z.string(), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse(raw);
+      hashes.set(row.path, row.sha256);
+    }
+    const imageMetadata = z.object({ image: z.string().optional(), token: z.string().optional(), tokenVariants: z.array(z.string()).optional() });
+    for (const raw of this.db.prepare("SELECT payload, metadata FROM studio_records WHERE revision=? AND status='ready' ORDER BY id").iterate(revision)) {
+      const row = z.object({ payload: z.string(), metadata: z.string() }).parse(raw);
+      const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
+      const meta = imageMetadata.parse(JSON.parse(row.metadata));
+      const image = meta.image && hashes.get(meta.image);
+      const token = meta.token && hashes.get(meta.token);
+      const variants = (meta.tokenVariants ?? []).flatMap(path => { const hash = hashes.get(path); return hash ? [hash] : []; });
+      const artwork = { ...(image ? { image } : {}), ...(token ? { token } : {}), ...(variants.length ? { variants } : {}) };
+      yield { payload, ...(Object.keys(artwork).length ? { artwork } : {}) };
+    }
+  }
   *readyPayloads(revision: string): Generator<ContentPayload> {
     const rows = this.db.prepare("SELECT payload FROM studio_records WHERE revision=? AND status='ready' ORDER BY id").iterate(revision);
     for (const row of rows) {

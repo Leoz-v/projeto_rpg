@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { VttApi } from '../src/shared/ipc';
 import { confirm, expect, joinTable, openTool, test } from './support/app';
-import { stateOf } from './support/map';
+import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
 
 test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
   const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
@@ -107,4 +107,47 @@ test('active package rules synchronize to connected and newly joined players wit
   await expect.poll(async () => (await stateOf(third)).compendiumPackages ?? []).toEqual([]);
   const absent = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
   expect(absent).toMatchObject({ ok: true, value: [] });
+});
+
+test('active artwork is visible to players and creature tokens use packaged variants', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2-artwork/manifest.json');
+  const portrait = 'e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555';
+  const variants = ['b4f1acdfd6aa2a1a71c2ef3ee0959754bc7f145cfa2a56fe8bcff61d2ab5879b', '93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff'] as const;
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  const result = await player.page.evaluate(async () => {
+    const api = (window as unknown as { vtt: VttApi }).vtt;
+    const [gear, spells, browser] = await Promise.all([
+      api.searchItems('Sample gear'), api.spellCatalog(0),
+      api.browseCompendium({ query: 'Sample creature', category: 'all', source: 'all', page: 0 }),
+    ]);
+    return { gear, spells, browser };
+  });
+  expect(result.gear).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample gear', image: 'vtt-asset://' + portrait })]) });
+  expect(result.spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell', presentation: expect.objectContaining({ image: 'vtt-asset://' + variants[1] }) })]) });
+  expect(result.browser).toMatchObject({ ok: true, value: { entries: expect.arrayContaining([expect.objectContaining({ name: 'Sample creature', image: 'vtt-asset://' + portrait })]) } });
+  const loaded = await player.page.evaluate(async hash => {
+    const img = new Image();
+    img.src = 'vtt-asset://' + hash;
+    await img.decode();
+    return img.naturalWidth;
+  }, portrait);
+  expect(loaded).toBe(1);
+  await createMap(gm, 'Artwork map');
+  await placeMonster(gm, 'Sample creature', { name: 'Painted creature', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Painted creature');
+  expect(token?.npcPortrait).toBe(portrait);
+  expect(variants).toContain(token?.image);
+  await expect.poll(() => tokenOf(player, 'Painted creature')).toMatchObject({ npcPortrait: portrait, image: token?.image });
 });

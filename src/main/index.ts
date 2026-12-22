@@ -24,6 +24,7 @@ import type { ContentPayload } from '../shared/protocol/content';
 import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioRevisionSchema, type StudioImportResult } from '../shared/compendium-studio';
 import { StudioLibrary } from './db/studio-library';
 import { StudioPackageResolver } from './compendium-studio/resolver';
+import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
 import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
 import { runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
@@ -155,6 +156,7 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
 const studioResolver = new StudioPackageResolver();
+const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return (kind, id) => studioResolver.artwork(state, kind, id); };
 const getCompendium = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined = table?.view()?.state): Compendium =>
   campaignCompendium(compendium ??= loadSrdCompendium(), state?.content, studioResolver.entries(state));
 
@@ -378,7 +380,10 @@ async function enableStudioPackage(table: TableController, assets: AssetStore, r
     gmContent(table);
     const state = table.view()?.state;
     if (!pkg || !state || state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
-    const checked = ActiveStudioPackagesSchema.safeParse([...(state.compendiumPackages ?? []), pkg]);
+    const existing = state.compendiumPackages ?? [];
+    const previous = existing.find(old => old.namespace === pkg.namespace);
+    if (previous && previous.revision !== pkg.revision) throw new TableError('Outra revisão dessa origem já está ativa.');
+    const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
     if (!checked.success) throw new TableError('Origem já ativa ou biblioteca acima dos limites.');
     await studioResolver.prepare({ compendiumPackages: checked.data }, hash => Promise.resolve(assets.read(hash)?.bytes));
     gmContent(table);
@@ -437,10 +442,17 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.getPreferences, () => appDb.preferences());
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
-  handle(IpcChannel.browseCompendium, (payload) => browseCompendium(
-    compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload), studioResolver.entries(table.view()?.state),
-  ));
-  handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
+  handle(IpcChannel.browseCompendium, (payload) => {
+    const page = browseCompendium(
+      compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload), studioResolver.entries(table.view()?.state),
+    );
+    const lookup = lookupArtwork();
+    return { ...page, entries: page.entries.map(entry => {
+      const image = entry.contentKind ? artworkUrl(lookup(entry.contentKind, entry.id)) : undefined;
+      return image ? { ...entry, image } : entry;
+    }) };
+  });
+  handle(IpcChannel.searchMonsters, (payload) => decorateMonsters(searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)), lookupArtwork()));
   const requireLobby = () => {
     if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de usar a recuperação.');
   };
@@ -578,7 +590,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return table.chatHistory(before, limit);
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
-  handle(IpcChannel.spellCatalog, (payload) => spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)));
+  handle(IpcChannel.spellCatalog, (payload) => decorateSpellCatalog(spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)), lookupArtwork()));
   // Só o SRD: o conteúdo da campanha já está no estado da mesa (nota 0234).
   handle(IpcChannel.contentTemplates, (payload) => contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)));
   handle(IpcChannel.contentTemplate, (payload) => {
@@ -629,7 +641,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
-    return monsterBlock(getCompendium(), id);
+    return decorateMonsterArtwork(monsterBlock(getCompendium(), id), lookupArtwork());
   });
   handle(IpcChannel.npcDefenses, (payload) => {
     const id = parse(UuidSchema, payload);
@@ -637,7 +649,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const token = view?.state.tokens[id];
     if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
     const compendium = getCompendium();
-    const defenses = npcDefenseView(compendium, token);
+    const defenses = decorateNpcDefenses(npcDefenseView(compendium, token), lookupArtwork());
     if (!defenses?.resolved) return defenses;
     // Derive from the already-filtered local snapshot; no hidden state, RNG,
     // mutation or chat entry is available to this preview context.
@@ -696,7 +708,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       creature: creatureOf,
     });
   });
-  handle(IpcChannel.searchItems, (payload) => searchItems(getCompendium(), parse(z.string().max(100), payload)));
+  handle(IpcChannel.searchItems, (payload) => decorateItems(searchItems(getCompendium(), parse(z.string().max(100), payload)), lookupArtwork()));
   handle(IpcChannel.inventoryLabels, (payload) => {
     const ref = z.string().min(1).max(200);
     const entries = parse(z.array(z.strictObject({ itemId: ref, variantId: ref.optional(), baseItemId: ref.optional(), spellId: ref.optional() })).max(500), payload);
@@ -721,7 +733,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.characterSheet, (payload) => {
     const record = table.view()?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
-    return characterSheet(record, getCompendium());
+    return decorateCharacterArtwork(characterSheet(record, getCompendium()), lookupArtwork());
   });
 }
 
@@ -786,6 +798,8 @@ void app.whenReady().then(() => {
     monsterExists,
     compendium: getCompendium,
     packageEntries: state => studioResolver.entries(state),
+    packageArtwork: (state, kind, id) => studioResolver.artwork(state, kind, id),
+    packageAssetHashes: state => studioResolver.assetHashes(state),
     packageRulesReady: state => studioResolver.ready(state),
     retainPackageRules: state => { studioResolver.retain(state); },
     preparePackageRules: (state, read) => studioResolver.prepare(state, read),
