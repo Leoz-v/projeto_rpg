@@ -143,7 +143,7 @@ function rollTargets(roll: ConditionRoll): string[] {
     case 'attack':
       return ['d20_test', 'attack.all', ...(roll.attackKind === 'spell' ? [] : ['attack.weapon']), ...(roll.attackKind ? [`attack.${roll.attackKind}`] : [])];
     case 'save':
-      return ['d20_test', 'save.all', ...(roll.ability ? [`save.${roll.ability}`] : [])];
+      return ['d20_test', 'save.all', ...(roll.deathSave ? ['death_save'] : []), ...(roll.ability ? [`save.${roll.ability}`] : [])];
     case 'initiative':
       // Iniciativa é um teste de Destreza.
       return ['d20_test', 'check.all', 'check.dex', 'initiative'];

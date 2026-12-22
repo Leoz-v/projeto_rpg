@@ -155,3 +155,32 @@ test('NPC portrait edit uses native asset import, shape and per-token ownership'
   await expect(portrait.locator('.portrait-placeholder')).toBeVisible();
   await gm.page.screenshot({ path: testInfo.outputPath('npc-portrait-editor.png') });
 });
+
+test('Important NPC portrait tracks death saves, stability and healing across clients', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena NPC importante');
+  await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Mago');
+  if (!token?.hp) throw new Error('Missing NPC');
+  await (await openHud(gm, 'Mago')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Mago', exact: true });
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await sheet.getByRole('checkbox', { name: 'PdM importante' }).check();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcDeathSaves).toMatchObject({ dead: false });
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
+  const changeHp = async (kind: 'damage' | 'healing', amount: number) => gm.page.evaluate(intent => (window as unknown as { vtt: VttApi }).vtt.sendIntent(intent), { kind: 'hp.change', data: { target: { tokenId: token.id }, change: { kind, amount } } } satisfies Intent);
+  expect(await changeHp('damage', token.hp.max)).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const tray = sheet.getByRole('group', { name: 'Salvaguardas contra a morte' });
+  await expect(tray).toBeVisible();
+  const success = tray.getByRole('button', { name: 'Sucesso na salvaguarda contra a morte' }).first();
+  await success.click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcDeathSaves?.successes).toBe(1);
+  await tray.getByRole('button', { name: 'Sucesso na salvaguarda contra a morte' }).nth(1).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcDeathSaves?.successes).toBe(2);
+  await tray.getByRole('button', { name: 'Sucesso na salvaguarda contra a morte' }).nth(2).click();
+  await expect(tray).toContainText('Estável');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-death-saves.png') });
+  expect(await changeHp('healing', 1)).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect(tray).not.toBeVisible();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcDeathSaves).toMatchObject({ stable: false, failures: 0, successes: 0 });
+});

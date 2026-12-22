@@ -309,6 +309,8 @@ export function applyHealing(
       }
     } else if (!target.hp) {
       notes.push('Sem PV definidos: o mestre aplica');
+    } else if (target.npcDeathSaves && target.dead) {
+      notes.push('Morto: o mestre o revive antes de curar');
     } else if (healingBlocked(ctx, target) !== undefined) {
       // Swarm (nota 0094): não recupera PV nem ganha PV temporários.
       notes.push(`${healingBlocked(ctx, target) ?? ''}: não recupera PV`);

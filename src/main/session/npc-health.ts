@@ -10,6 +10,7 @@ export function resetNpcHitPoints(ctx: SessionContext, playerId: string, role: R
   if (token.characterId !== null || token.summon !== null || token.form || token.shift || token.monsterId !== data.monsterId || !token.hp) {
     throw violation('PV do bloco indisponíveis para este token');
   }
+  if (token.npcDeathSaves && token.dead) throw violation('Reviva o PdM antes de redefinir os PV');
   const hp = token.hp;
   if (hp.max !== data.expectedHp.max || hp.damage !== data.expectedHp.damage || hp.temp !== data.expectedHp.temp) {
     throw violation('Os PV mudaram. Confira a ficha e tente novamente');

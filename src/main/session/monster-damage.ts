@@ -33,6 +33,7 @@ import { untilNextTurn } from './conditions';
 import { tokenDamaged } from './monster-concentration';
 import { tokenBloodied, traitsOf } from './monster-traits';
 import { deathBurst } from './monster-auras';
+import { npcDeathDamage } from './npc-death';
 import { zeroHpWard } from './protector';
 import { deathWard } from './revival';
 import { proposalOp } from './proposals';
@@ -98,6 +99,7 @@ export function damageMonster(
   const notes: string[] = [];
   const blocked = noHealingTrait(traits);
   for (const absorption of absorbedHealing(traits, hit.parts)) {
+    if (token.npcDeathSaves && token.dead) continue;
     if (blocked !== undefined) {
       notes.push(`${blocked}: não recupera PV (${absorption.name})`);
       continue;
@@ -135,11 +137,13 @@ export function damageMonster(
   }
   const current = currentHitPoints(max, hp);
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }, ...warded];
-  if (current === 0 && !token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
+  if (token.npcDeathSaves) {
+    if (current === 0) ops.push(...npcDeathDamage(ctx, playerId, token, result, hit.critical));
+  } else if (current === 0 && !token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
   else if (current > 0 && token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: false });
   const marked = damageMarkers(ctx, token, traits, hit.parts);
   // Morreu: as explosões (Death Burst; nota 0101).
-  const burst = current === 0 && !token.dead ? deathBurst(ctx, playerId, token) : [];
+  const burst = current === 0 && !token.dead && !token.npcDeathSaves ? deathBurst(ctx, playerId, token) : [];
   return {
     ops: [...ops, ...saveOps, ...marked.ops, ...tokenDamaged(ctx, playerId, token, hp, hit.amount), ...burst],
     notes: [...notes, ...marked.notes],
@@ -201,7 +205,7 @@ export function zeroHpFlipped(ctx: SessionContext, token: Token, saved: boolean)
   return {
     ops: [
       { op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp },
-      { op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: !saved },
+      { op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: !saved && !token.npcDeathSaves },
     ],
     notes: [saved ? `${token.name} fica com 1 PV` : `${token.name} cai a 0 PV`],
   };
@@ -359,7 +363,7 @@ export function monsterTurnStart(ctx: SessionContext, playerId: string, state: S
   if (effects !== token.spellEffects) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'spellEffects'), value: effects });
 
   // Regeneration.
-  if (token.hp) {
+  if (token.hp && !(token.npcDeathSaves && token.dead)) {
     const blocked = noHealingTrait(traits);
     let hp = token.hp;
     for (const heal of monsterTurnStartHeal(traits, hp, (name) => token.spellEffects.some((a) => a.name === suppressedName(name)))) {

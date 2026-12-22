@@ -48,7 +48,7 @@ export function tokenConcentrationBreaks(ctx: SessionContext, playerId: string, 
 /** Dano num monstro concentrado: com 0 PV, a Concentração termina; senão, salvaguarda de Constituição. */
 export function tokenDamaged(ctx: SessionContext, playerId: string, token: Token, hp: { max: number; damage: number }, damage: number): PatchOp[] {
   if (!token.concentration || damage <= 0) return [];
-  if (hp.damage >= hp.max) return endTokenConcentration(ctx, playerId, token, 'dead');
+  if (hp.damage >= hp.max) return endTokenConcentration(ctx, playerId, token, token.npcDeathSaves ? 'incapacitated' : 'dead');
   // Sem bloco, não há salvaguarda a rolar: o mestre decide.
   if (!ctx.creatureOf(token)) return [];
   return rollTokenConcentration(ctx, playerId, token, concentrationDc(damage));

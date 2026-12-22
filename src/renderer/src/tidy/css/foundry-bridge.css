@@ -731,24 +731,24 @@
   width: 100%;
 }
 
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay {
   pointer-events: none;
 }
 
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay:focus-within .death-save-roll-button {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay:focus-within .death-save-roll-button {
   opacity: 1;
   animation: none;
 }
 
 /* Foundry supplies Font Awesome Pro weights; in Free, show checked state
  * through the upstream colored badge, not unavailable thin/solid variants. */
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay :is(.successes, .failures) button:disabled {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay :is(.successes, .failures) button:disabled {
   opacity: 1;
   --t5e-button-size: 1.5rem;
   --t5e-button-radius: 100%;
 }
 
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay :is(.successes, .failures) button:not(.checked):disabled {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay :is(.successes, .failures) button:not(.checked):disabled {
   background: var(--t5e-component-card-dark-darker);
   border: var(--t5e-size-halfx) solid var(--t5e-color-gold);
 }
@@ -1562,7 +1562,7 @@
   outline: 1px solid var(--t5e-color-gold);
   outline-offset: -2px;
 }
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay .death-tray-status {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay .death-tray-status {
   position: absolute;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
@@ -1572,7 +1572,7 @@
   background: var(--t5e-component-card-dark-darker);
   white-space: nowrap;
 }
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay .death-tray-reset {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay .death-tray-reset {
   position: absolute;
   inset: auto auto .25rem 50%;
   transform: translateX(-50%);

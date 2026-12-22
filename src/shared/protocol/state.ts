@@ -449,7 +449,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     diceStyles: ActorDiceStylesSchema.optional(),
     tokenId: UuidSchema,
     actorName: NameSchema,
-    target: NpcRollTargetSchema,
+    target: z.union([NpcRollTargetSchema, z.strictObject({ kind: z.literal('death_save') })]),
     visibility: VisibilitySchema,
     ...d20Fields,
     diceTerms: RecordedDiceTermsSchema.optional(),
@@ -1641,6 +1641,8 @@ export const TokenSchema = z.strictObject({
   ownerIds: z.array(UuidSchema),
   npcInventory: NpcInventorySchema.optional(),
   npcBiography: CharacterBiographySchema.optional(),
+  /** Presente apenas em PdMs importantes, por instância. */
+  npcDeathSaves: DeathSavesSchema.optional(),
   npcJournal: z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() }).optional(),
   /** Personagem representado pelo token, ou `null` (monstro, objeto). */
   characterId: UuidSchema.nullable(),

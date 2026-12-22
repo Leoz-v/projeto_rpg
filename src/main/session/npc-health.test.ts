@@ -9,7 +9,7 @@ const GM = { playerId: randomUUID(), displayName: 'Mestre' };
 const OWNER = { playerId: randomUUID(), displayName: 'Ana' };
 const STRANGER = { playerId: randomUUID(), displayName: 'Outra pessoa' };
 
-function setup() {
+function setup(owned = true) {
   const creature = compendium.creatures.find(c => c.id === 'goblin_warrior');
   if (!creature) throw new Error('Missing Goblin Warrior');
   const creatureId = creature.id;
@@ -26,7 +26,7 @@ function setup() {
   session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mapa', width: 10, height: 10 } });
   const mapId = session.state.activeMapId ?? '';
   for (const [name, x] of [['A', 0], ['B', 100]] as const) {
-    session.handle(GM.playerId, { kind: 'token.create', data: { name, mapId, position: { x, y: 0 }, size: 'small', monsterId: creature.id, ownerIds: [OWNER.playerId] } });
+    session.handle(GM.playerId, { kind: 'token.create', data: { name, mapId, position: { x, y: 0 }, size: 'small', monsterId: creature.id, ownerIds: owned ? [OWNER.playerId] : [] } });
   }
   const a = Object.values(session.state.tokens).find(t => t.name === 'A')?.id ?? '';
   const b = Object.values(session.state.tokens).find(t => t.name === 'B')?.id ?? '';
@@ -84,5 +84,129 @@ describe('NPC vitality header Host contract', () => {
     expect(IntentSchema.safeParse({ kind: 'monster.hp_reset', data: {
       tokenId: t.a, monsterId: t.creature.id, mode: 'roll', expectedHp: t.current(), formula: '100d100',
     } }).success).toBe(false);
+  });
+});
+
+describe('Important NPC death saves', () => {
+  function configure(t: ReturnType<typeof setup>, who = GM.playerId) {
+    return t.session.handle(who, { kind: 'monster.death_saves', data: { tokenId: t.a, enabled: true } }).result;
+  }
+  function hp(t: ReturnType<typeof setup>, amount: number, kind: 'damage' | 'healing' = 'damage', id = t.a) {
+    return t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: id }, change: { kind, amount } } }).result;
+  }
+  function deathRoll(t: ReturnType<typeof setup>, natural: number, who = GM.playerId) {
+    t.rng.roll.mockReturnValueOnce(natural);
+    return t.session.handle(who, { kind: 'monster.death_roll', data: { tokenId: t.a } }).result;
+  }
+  it('opts only one NPC in, GM only, and preserves ordinary monster death', () => {
+    const t = setup();
+    expect(configure(t, OWNER.playerId).status).toBe('rejected');
+    expect(configure(t).status).toBe('applied');
+    expect(hp(t, t.current().max).status).toBe('applied');
+    const dying = t.session.state.tokens[t.a];
+    expect(dying).toMatchObject({ dead: false, npcDeathSaves: { successes: 0, failures: 0, stable: false, dead: false } });
+    expect(dying?.conditions.active).toContainEqual({ condition: 'unconscious' });
+    expect(t.session.viewFor(OWNER.playerId).tokens[t.a]?.npcDeathSaves).toBeDefined();
+    expect(t.session.viewFor(STRANGER.playerId).tokens[t.a]?.npcDeathSaves).toBeUndefined();
+    expect(hp(t, t.creature.hp.average, 'damage', t.b).status).toBe('applied');
+    expect(t.session.state.tokens[t.b]).toMatchObject({ dead: true });
+    expect(t.session.state.tokens[t.b]?.npcDeathSaves).toBeUndefined();
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+  it('stabilizes after 3 successes, resumes on damage, and clears after healing', () => {
+    const t = setup();
+    configure(t);
+    hp(t, t.current().max);
+    for (let i = 0; i < 3; i++) expect(deathRoll(t, 15).status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves).toEqual({ successes: 0, failures: 0, stable: true, dead: false });
+    expect(deathRoll(t, 20).status).toBe('rejected');
+    hp(t, 1);
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves).toEqual({ successes: 0, failures: 1, stable: false, dead: false });
+    hp(t, 1, 'healing');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves).toEqual({ successes: 0, failures: 0, stable: false, dead: false });
+    expect(t.session.state.tokens[t.a]?.conditions.active).toEqual([]);
+  });
+  it('natural 1 counts twice, 20 restores 1 HP, and 3 failures kill', () => {
+    const t = setup();
+    configure(t);
+    hp(t, t.current().max);
+    expect(deathRoll(t, 1).status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves?.failures).toBe(2);
+    expect(deathRoll(t, 20).status).toBe('applied');
+    expect(t.current().max - t.current().damage).toBe(1);
+    hp(t, 1);
+    deathRoll(t, 1);
+    deathRoll(t, 2);
+    expect(t.session.state.tokens[t.a]).toMatchObject({ dead: true, npcDeathSaves: { failures: 3, dead: true } });
+    expect(hp(t, 1, 'healing').status).toBe('rejected');
+    expect(t.session.handle(GM.playerId, { kind: 'token.dead', data: { tokenId: t.a, dead: false } }).result.status).toBe('applied');
+    expect(hp(t, 1, 'healing').status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves?.dead).toBe(false);
+  });
+  it('applies exhaustion to death saves and records the Host d20 privately', () => {
+    const t = setup();
+    configure(t);
+    t.session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId: t.a }, level: 2 } });
+    hp(t, t.current().max);
+    expect(deathRoll(t, 12).status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves?.failures).toBe(1);
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', target: { kind: 'death_save' }, total: 8, visibility: 'gm' });
+  });
+  it('massive damage kills immediately and a stranger cannot roll', () => {
+    const t = setup();
+    configure(t);
+    hp(t, t.current().max);
+    expect(deathRoll(t, 20, STRANGER.playerId).status).toBe('rejected');
+    expect(hp(t, t.current().max).status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.dead).toBe(true);
+  });
+  it('counts two failures from an actual critical damage proposal', () => {
+    const t = setup();
+    configure(t);
+    hp(t, t.current().max);
+    const action = t.creature.actions.find(a => a.kind === 'attack');
+    if (!action) throw new Error('Missing attack');
+    t.rng.roll.mockImplementation(sides => sides);
+    expect(t.session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: t.b, actionId: action.id }, targetTokenId: t.a, visibility: 'public' } }).result.status).toBe('applied');
+    const proposalId = Object.keys(t.session.state.proposals)[0];
+    if (!proposalId) throw new Error('Missing proposal');
+    expect(t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId, amount: 1 } }).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves).toMatchObject({ failures: 2, dead: false });
+  });
+  it('does not auto-defeat an unowned important monster at zero until death', () => {
+    const t = setup(false);
+    configure(t);
+    t.rng.roll.mockImplementation(sides => sides === 20 ? 12 : sides);
+    expect(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.a, t.b] } }).result.status).toBe('applied');
+    expect(t.session.handle(GM.playerId, { kind: 'combat.options', data: { autoDefeat: true, autoBegin: false, autoEnd: false } }).result.status).toBe('applied');
+    hp(t, t.current().max);
+    expect(t.session.state.combat?.combatants.find(c => c.tokenId === t.a)?.defeated).not.toBe(true);
+    hp(t, t.current().max);
+    expect(t.session.state.combat?.combatants.find(c => c.tokenId === t.a)?.defeated).toBe(true);
+  });
+  it('auto-begin updates defeat if the first death save kills the NPC', () => {
+    const t = setup(false);
+    configure(t);
+    hp(t, t.current().max);
+    expect(deathRoll(t, 1).status).toBe('applied');
+    expect(t.session.handle(GM.playerId, { kind: 'combat.prepare', data: { tokenIds: [t.a, t.b] } }).result.status).toBe('applied');
+    expect(t.session.handle(GM.playerId, { kind: 'combat.options', data: { autoDefeat: true, autoBegin: true, autoEnd: false } }).result.status).toBe('applied');
+    t.session.handle(GM.playerId, { kind: 'combat.set_initiative', data: { tokenId: t.a, initiative: 19 } });
+    t.rng.roll.mockReturnValueOnce(1);
+    expect(t.session.handle(GM.playerId, { kind: 'combat.set_initiative', data: { tokenId: t.b, initiative: 5 } }).result.status).toBe('applied');
+    expect(t.session.state.combat?.preparing).toBe(false);
+    expect(t.session.state.tokens[t.a]?.dead).toBe(true);
+    expect(t.session.state.combat?.combatants.find(c => c.tokenId === t.a)?.defeated).toBe(true);
+  });
+  it('rolls automatically in combat, not a second time through the sheet', () => {
+    const t = setup();
+    configure(t);
+    hp(t, t.current().max);
+    t.rng.roll.mockImplementation(sides => sides === 20 ? 12 : sides);
+    expect(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.a] } }).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves?.successes).toBe(1);
+    expect(deathRoll(t, 15).status).toBe('rejected');
+    expect(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcDeathSaves?.successes).toBe(2);
   });
 });

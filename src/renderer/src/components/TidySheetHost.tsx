@@ -489,6 +489,7 @@ export function TidyNpcSheetHost({
   } : undefined;
   return (
     <TidyNpcSheet
+      inCombat={view.state.combat !== null} tokenInCombat={view.state.combat?.combatants.some(c => c.tokenId === token.id) === true}
       key={token.id}
       {...defenses}
       {...{ combatActions, formControls, onNpcRoll, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,

@@ -165,6 +165,7 @@ export interface SessionCharacter {
 }
 
 export interface SessionToken {
+  npcDeathSaves?: DeathSaves;
   npcJournal?: { text: string; revision: number };
   dead?: boolean;
   concentration?: { spellId: string; name: string; castingId?: string } | null;
@@ -1135,7 +1136,7 @@ export interface ImportedAsset {
 }
 
 export type ProjetoRpgIntent =
-  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.rest' }>
+  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.rest' | 'monster.death_saves' | 'monster.death_roll' | 'monster.death_set' }>
   | { kind: 'character.update'; data: { characterId: string; name?: string; portrait?: string | null; baseScores?: { method: 'manual' | 'point_buy'; scores: Record<Ability, number> } } }
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }

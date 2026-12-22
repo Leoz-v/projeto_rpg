@@ -21,3 +21,7 @@ A CA efetiva tem atribuição calculada pelo Host, que também fornece os desloc
 Os descansos de NPC enviam o tipo aceito pelo Host. O curto recupera usos conforme o período; o longo e a atualização restauram os recursos, PV e exaustão conforme a regra aplicável, sem reviver. Mantém-se a chamada antiga que só recupera usos. Não há Dados de Vida armazenados para NPCs independentes.
 
 Com o bloco desbloqueado, o mestre pode trocar ou remover a imagem do token, com comparação da imagem anterior e validação do asset. A imagem é do token e é aplicada imediatamente, separada do rascunho da variante; o formato do retrato é uma preferência pessoal. O fluxo de personagem continua distinto. Não se criam salvaguardas contra a morte ou lealdade fictícias para NPCs comuns: isso exige estado e regras próprios.
+
+## PdMs importantes
+
+O mestre ativa salvaguardas contra a morte por instância, fora de combate e com PV positivos. PdMs comuns continuam morrendo a 0 PV. O Host reutiliza as regras de morte do motor, rola no início do turno ou manualmente fora de combate, sincroniza a condição Inconsciente e permite o ajuste de contagem pelo mestre. O estado é privado como os PV e persistido em nova coluna da tabela de tokens. Não se altera o catálogo nem se acrescenta uma dependência do Foundry. Blocos com transformação declarativa própria a 0 PV preservam essa regra em vez de ativar salvaguardas.

@@ -78,6 +78,8 @@ export interface TidyNpcSheetProps {
   blockStatus?: 'loading' | 'unavailable';
   isGm?: boolean;
   canControlToken?: boolean;
+  inCombat?: boolean;
+  tokenInCombat?: boolean;
   /** Host-owned persistent inventory; statblock gear remains a separate reference. */
   inventoryPanel?: ReactNode;
   /** Existing host-owned effects and duration controls for the linked token. */
@@ -142,6 +144,8 @@ function NpcSheetInstance({
   blockStatus,
   isGm = false,
   canControlToken = isGm,
+  inCombat = false,
+  tokenInCombat = false,
   inventoryPanel,
   actorEffectsPanel,
   editorPanel,
@@ -285,6 +289,9 @@ function NpcSheetInstance({
 
   const canEdit = canControlToken && tokenId !== undefined;
   const canEditHp = canEdit && token?.hp != null;
+  const npcDeath = token?.npcDeathSaves;
+  const canConfigureDeath = isGm && canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift && !token.dead && hpCurrent > 0 && !inCombat;
+  const showDeath = !!npcDeath && (hpCurrent === 0 || npcDeath.dead) && !unlocked;
   const canResetHp = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift && !unlocked;
   const committedBiography = canEdit && token?.characterId === null && token.monsterId !== null ? npcBiography ?? token.npcBiography : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
@@ -741,9 +748,31 @@ function NpcSheetInstance({
                   placeholderIcon="fas fa-dragon" dead={token?.dead ?? false}
                   onEdit={unlocked && portraitEdit ? () => runResourceAction(portraitEdit.choose) : undefined}
                   onRemove={unlocked && portraitEdit && token?.image ? () => runResourceAction(portraitEdit.remove) : undefined}
-                  onShapeChange={unlocked ? setPortraitShape : undefined} />
+                  showDeathSaves={showDeath}
+                  onShapeChange={unlocked ? setPortraitShape : undefined}>
+                  {showDeath && npcDeath && tokenId && <div className="death-saves-overlay" role="group" aria-label="Salvaguardas contra a morte">
+                    <div className="failures flexcol">
+                      {[0, 1, 2].map(i => <TooltipButton key={i} type="button" aria-label="Falha na salvaguarda contra a morte" aria-pressed={npcDeath.failures > i}
+                        className={'button button-borderless button-icon-only' + (npcDeath.failures > i ? ' checked' : '')} disabled={!isGm || npcDeath.dead || resourceBusy}
+                        onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, successes: npcDeath.successes, failures: npcDeath.failures > i ? Math.max(0, npcDeath.failures - 1) : Math.min(3, npcDeath.failures + 1) } }))}><i className="fas fa-skull" /></TooltipButton>)}
+                    </div>
+                    {canEdit && !npcDeath.dead && !npcDeath.stable && !tokenInCombat ? <TooltipButton type="button" className="death-save-roll-button button button-borderless button-icon-only" aria-label="Rolar salvaguarda contra a morte" disabled={resourceBusy}
+                      onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_roll', data: { tokenId } }))}><i className="fas fa-dice-d20" /></TooltipButton> :
+                      <span className="death-tray-status font-label-medium">{npcDeath.dead ? 'Morto' : npcDeath.stable ? 'Estável' : tokenInCombat ? 'Automática' : 'Morrendo'}</span>}
+                    <div className="successes flexcol">
+                      {[0, 1, 2].map(i => <TooltipButton key={i} type="button" aria-label="Sucesso na salvaguarda contra a morte" aria-pressed={npcDeath.successes > i}
+                        className={'button button-borderless button-icon-only' + (npcDeath.successes > i ? ' checked' : '')} disabled={!isGm || npcDeath.dead || resourceBusy}
+                        onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, failures: npcDeath.failures, successes: npcDeath.successes > i ? Math.max(0, npcDeath.successes - 1) : Math.min(3, npcDeath.successes + 1) } }))}><i className="fas fa-heart" /></TooltipButton>)}
+                    </div>
+                    {isGm && !npcDeath.dead && (npcDeath.stable || npcDeath.successes > 0 || npcDeath.failures > 0) && <TooltipButton type="button" className="button button-borderless button-icon-only death-tray-reset" disabled={resourceBusy}
+                      aria-label="Zerar contagem de salvaguardas contra a morte" onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, failures: 0, successes: 0 } }))}><i className="fas fa-rotate-left" /></TooltipButton>}
+                  </div>}
+                </TidyActorPortrait>
 
                 <div className="actor-vitals npc-vitals theme-dark">
+                  {unlocked && canConfigureDeath && tokenId && <label className="font-label-medium" title="Aplica salvaguardas contra a morte somente a este token; não muda o bloco.">
+                    <input type="checkbox" checked={!!npcDeath} disabled={resourceBusy} onChange={e => { const enabled = e.target.checked; runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_saves', data: { tokenId, enabled } })); }} /> PdM importante
+                  </label>}
                   <div className="hp-row flexrow">
                     <div
                       className={`meter progress hit-points${hpPct === 0 ? ' empty' : ''}`}
