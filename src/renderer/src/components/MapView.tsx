@@ -1,6 +1,7 @@
 import { Icon } from './Icon';
 import { ScenePins } from './ScenePins';
 import { MapToolbar } from './MapToolbar';
+import { MapLightGizmo } from './MapLightGizmo';
 import { useMapToolPanel } from './useMapToolPanel';
 import { type DragEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MAX_ZOOM, MIN_ZOOM } from '../canvas/geometry';
@@ -135,6 +136,8 @@ function useBaked3dPropLights(scene3dHash: string | null): readonly ExtractedPro
 }
 
 interface Map2DProps {
+  showGmLightIcons: boolean;
+  toggleGmLightIcons: () => void;
   view: TableView;
   maxima: Record<string, number>;
   visionProfiles: Record<string, VisionProfile>;
@@ -156,7 +159,7 @@ interface Map2DProps {
   onEdit3dMap?: ((map: GameMap) => void) | undefined;
 }
 
-function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
+function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
   const [background, setBackground] = useState<BackgroundStatus>('ready');
@@ -166,7 +169,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   const [wallTool, setWallTool] = useState<WallTool>('none');
   const [wallHeightFeet, setWallHeightFeet] = useState<number | undefined>();
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
-  const { hud, hudEvents } = useMapHud();
+  const { hud, hudEvents, selectedLight } = useMapHud();
+  useEffect(() => { if (!showGmLightIcons) hudEvents.onCloseHud(); }, [showGmLightIcons, hudEvents]);
   useEffect(() => hudEvents.onCloseHud, [view.state.activeMapId, hudEvents]);
   const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
   const [renderResult, setRenderResult] = useState<
@@ -428,6 +432,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     stage?.setScene({
       effectTokens: effectTokens(state.tokens, previewId, preview?.tokens),
       map: renderedMap,
+      showGmLightIcons,
       ...(renderedMap && !state.combat && previewId === null && !lightPlacement.pending && !routeActive && !rendering3d
         ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
       templates: templateShapes,
@@ -455,7 +460,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       keyboardMovementBlocked: lightPlacement.pending !== null || routeActive,
       selectingRouteToken: routeActive && !routeToken,
     });
-  }, [effectTokens, stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, routeActive, routeToken]);
+  }, [showGmLightIcons, effectTokens, stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, routeActive, routeToken]);
 
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,stage!==null&&effectsMode==='full',events=>{recordFx(host.current,stage?.playTeleportMist(events).map(()=>({style:'teleport'})));});
@@ -475,7 +480,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   const cancelTools = useCallback(() => {
     cancelAreaPlacement();
     setWallTool('none');
-  }, []);
+    hudEvents.onCloseHud();
+  }, [hudEvents]);
 
   const handleDragOver = (e: DragEvent<HTMLElement>): void => {
     if (!isGm || !map || !hasMapDrag(e.dataTransfer)) return;
@@ -548,6 +554,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
           <MapToolbar
             tools={tools}
             isGm={isGm}
+            lightIcons={{ visible: showGmLightIcons, toggle: toggleGmLightIcons }}
             targetCount={targetedIds.length}
             onClearTargets={onClearTargets}
             onViewerModeChange={onViewerModeChange}
@@ -623,6 +630,9 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
               )}
             </div>
           )}
+          {isGm && showGmLightIcons && previewId === null && !placing && !lightPlacement.pending && fogTool === 'none' && stageWallTool === 'none' && selectedLight && <MapLightGizmo
+            key={selectedLight.target.kind + selectedLight.target.id} selection={selectedLight} map={map} bakedPropLights={bakedPropLights}
+            tokens={state.tokens} onError={setError} />}
           {hud && <MapHud hud={hud} map={map} view={view} maxima={maxima} visionProfiles={visionProfiles}
             bakedPropLights={bakedPropLights} targetedIds={targetedIds} onToggleTarget={onToggleTarget}
             onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}
@@ -649,12 +659,15 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
 export function MapView({ view, viewerMode, onViewerModeChange, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onEdit3dMap }: Props) {
   const { state, info } = view;
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
+  const [showGmLightIcons, setShowGmLightIcons] = useState(true);
+  const toggleGmLightIcons = () => { setShowGmLightIcons(value => !value); };
   const maxima = useHpMaxima(state);
   const visionProfiles = useTokenVisionProfiles(state);
   const bakedPropLights = useBaked3dPropLights(map?.scene3d ?? null);
   if (map !== null && viewerMode === '3d') {
     return (
       <Map3DView
+        showGmLightIcons={showGmLightIcons} toggleGmLightIcons={toggleGmLightIcons}
         view={view}
         map={map}
         maxima={maxima}
@@ -680,6 +693,7 @@ export function MapView({ view, viewerMode, onViewerModeChange, highlightId, sel
   }
   return (
     <Map2DView
+      showGmLightIcons={showGmLightIcons} toggleGmLightIcons={toggleGmLightIcons}
       view={view}
       maxima={maxima}
       visionProfiles={visionProfiles}

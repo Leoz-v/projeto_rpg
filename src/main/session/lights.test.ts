@@ -116,6 +116,18 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     apply(ANA.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: 100 } });
     expect(session.state.maps[mapId]?.lights[0]?.tintStrength2d).toBe(100);
 
+    // GM offsets the emitter only; the carrier and attachment are unchanged.
+    const originalPosition = session.state.tokens[anaTokenId]?.position;
+    const adjust: Intent = { kind: 'light.update', data: { mapId, lightId: lanternId, offset: { x: 0.25, y: -0.5, elevationFeet: 1 } } };
+    expect(session.handle(ANA.playerId, adjust).result.status).toBe('rejected');
+    apply(GM.playerId, adjust);
+    expect(session.state.tokens[anaTokenId]?.position).toEqual(originalPosition);
+    expect(session.state.maps[mapId]?.lights[0]?.attach).toEqual({ kind: 'token', tokenId: anaTokenId });
+    const movedMap = session.state.maps[mapId];
+    if (!movedMap) throw new Error('Expected map');
+    expect(resolveActiveLightSources(movedMap, Object.values(session.state.tokens))[0]).toMatchObject({ x: 2.75, y: 2, elevationFeet: 6 });
+    expect(session.handle(GM.playerId, { ...adjust, data: { ...adjust.data, offset: { x: -10, y: 0, elevationFeet: 0 } } }).result.status).toBe('rejected');
+
     // Ana rotates and toggles her lantern
     apply(ANA.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, directionDeg: 180 } });
     expect(session.state.maps[mapId]?.lights[0]?.directionDeg).toBe(180);
@@ -260,5 +272,16 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'off' } }).result.status).toBe('applied');
     expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'on' } }).result.status).toBe('applied');
     expect(session.state.maps[mapId]?.propLightSettings?.[firstTorch.id]?.color).toBe('#123456');
+    const offset = { x: 0.25, y: 0.25, elevationFeet: 0.5 };
+    const move: Intent = { kind: 'map_prop_light.update', data: { mapId, propLightId: firstTorch.id, settings: { offset } } };
+    expect(session.handle(ANA.playerId, move).result.status).toBe('rejected');
+    expect(session.handle(GM.playerId, move).result.status).toBe('applied');
+    const shifted = session.state.maps[mapId];
+    if (!shifted) throw new Error('Expected shifted map');
+    expect(shifted.scene3d).toBe(SEWER_SHA);
+    expect(shifted.propLightSettings?.[firstTorch.id]).toMatchObject({ color: '#123456', offset });
+    expect(resolveActiveLightSources(shifted, [], extracted).find(l => l.id === firstTorch.id)).toMatchObject({
+      x: firstTorch.x + offset.x, y: firstTorch.y + offset.y, elevationFeet: firstTorch.elevationFeet + offset.elevationFeet,
+    });
   });
 });

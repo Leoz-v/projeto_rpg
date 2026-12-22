@@ -12,6 +12,7 @@ import {
   type FogMode,
   type GameMap,
   computeMapLightGrid,
+  offsetLightCenter,
   computeTokenVisionGrid,
   type VisionGrid,
   type NewWallSegment,
@@ -89,6 +90,7 @@ export interface RenderedMapBackground {
 
 export interface Scene {
   map: GameMap | null;
+  showGmLightIcons?: boolean;
   /** Fundo 2D renderizado a partir de um mapa 3D (câmera de topo), quando aberto no visualizador 2D. */
   renderedBackground?: RenderedMapBackground | null;
   tokens: readonly Token[];
@@ -626,6 +628,12 @@ export class MapStage {
     }
     this.syncTokens();
     this.syncFog();
+    // Marker visibility is local UI state, never a reason to rebuild the fog texture.
+    for (const badge of this.lightOverlayLayer.children) {
+      if (badge.label.startsWith('runtime:') || badge.label.startsWith('prop:')) {
+        badge.visible = scene.viewer.role !== 'gm' || scene.showGmLightIcons !== false;
+      }
+    }
     this.drawTemplates();
     this.updateCursor();
   }
@@ -1813,8 +1821,9 @@ export class MapStage {
       if (action.light && this.scene.viewer.role === 'gm' && this.scene.map?.id === action.light.mapId) {
         this.lastRightClick = undefined;
         const light = action.light;
+        this.selectLight(light);
         this.events.onOpenLightHud(light, () => {
-          if (this.destroyed || this.scene.map?.id !== light.mapId) return null;
+          if (this.destroyed || this.scene.map?.id !== light.mapId || this.scene.showGmLightIcons === false) return null;
           // Scene updates rebuild badges, so resolve the current one by identity.
           const badge = this.lightOverlayLayer.getChildByLabel(light.kind + ':' + light.id);
           if (!badge) return null;
@@ -2183,14 +2192,17 @@ export class MapStage {
       let cx: number;
       let cy: number;
       if (light.attach.kind === 'point') {
-        cx = light.attach.x * WORLD_UNITS_PER_CELL;
-        cy = light.attach.y * WORLD_UNITS_PER_CELL;
+        const center = offsetLightCenter(light.attach.x, light.attach.y, light.offset, map.width, map.height);
+        cx = center.x * WORLD_UNITS_PER_CELL;
+        cy = center.y * WORLD_UNITS_PER_CELL;
       } else {
         const holder = tokenById.get(light.attach.tokenId);
         if (!holder || holder.mapId !== map.id) continue;
         const side = tokenSide(holder.size);
-        cx = holder.position.x + side * 0.85;
-        cy = holder.position.y + side * 0.15;
+        const center = offsetLightCenter((holder.position.x + side / 2) / WORLD_UNITS_PER_CELL,
+          (holder.position.y + side / 2) / WORLD_UNITS_PER_CELL, light.offset, map.width, map.height);
+        cx = center.x * WORLD_UNITS_PER_CELL + side * 0.35;
+        cy = center.y * WORLD_UNITS_PER_CELL - side * 0.35;
       }
       const parsedLightColor = /^#[0-9a-fA-F]{6}$/.test(light.color)
         ? parseInt(light.color.slice(1), 16)
@@ -2230,8 +2242,8 @@ export class MapStage {
         ? parseInt(propColor.slice(1), 16)
         : 0xff9442;
       const badge = this.createLightBadge(
-        prop.x * WORLD_UNITS_PER_CELL,
-        prop.y * WORLD_UNITS_PER_CELL,
+        (prop.x + (map.propLightSettings?.[prop.id]?.offset?.x ?? 0)) * WORLD_UNITS_PER_CELL,
+        (prop.y + (map.propLightSettings?.[prop.id]?.offset?.y ?? 0)) * WORLD_UNITS_PER_CELL,
         override === 'removed' ? '✕' : prop.key === 'standalone_light' ? '💡' : '🔥',
         active,
         override === 'removed' ? 0x64748b : parsedPropColor,
@@ -2266,6 +2278,21 @@ export class MapStage {
     }
   }
 
+  private selectLight(target: LightHudTarget): void {
+    this.events.onSelectLight?.(target, () => {
+      if (this.destroyed || this.scene.map?.id !== target.mapId || this.scene.showGmLightIcons === false || this.scene.viewer.previewTokenId) return null;
+      const badge = this.lightOverlayLayer.getChildByLabel(target.kind + ':' + target.id);
+      if (!badge) return null;
+      const source = target.kind === 'runtime' ? this.scene.map.lights.find(light => light.id === target.id) : undefined;
+      const holderId = source?.attach.kind === 'token' ? source.attach.tokenId : undefined;
+      const holder = holderId ? this.scene.tokens.find(token => token.id === holderId) : undefined;
+      const corner = holder ? tokenSide(holder.size) * 0.35 : 0;
+      const center = worldToScreen(this.camera, { x: badge.x - corner, y: badge.y + corner });
+      const unit = WORLD_UNITS_PER_CELL * this.camera.zoom;
+      return { ...center, axes: { x: { x: unit, y: 0 }, y: { x: 0, y: unit } } };
+    });
+  }
+
   private createLightBadge(
     x: number,
     y: number,
@@ -2277,6 +2304,7 @@ export class MapStage {
   ): Container {
     const c = new Container();
     c.label = target.kind + ':' + target.id;
+    c.visible = this.scene.viewer.role !== 'gm' || this.scene.showGmLightIcons !== false;
     c.position.set(x, y);
     const bg = new Graphics()
       .circle(0, 0, 14)
@@ -2299,8 +2327,12 @@ export class MapStage {
         this.rightAction = { tokenId: null, light: target, startScreen: { x: e.global.x, y: e.global.y }, camera: this.camera, panning: false };
       } else if (e.button === 0) {
         e.stopPropagation();
-        this.events.onCloseHud();
-        onToggle();
+        if (this.scene.viewer.role === 'gm' && !e.altKey && this.events.onSelectLight) {
+          this.selectLight(target);
+        } else {
+          this.events.onCloseHud();
+          onToggle();
+        }
       }
     });
     return c;

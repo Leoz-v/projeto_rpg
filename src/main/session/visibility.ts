@@ -676,8 +676,10 @@ function visibleLights(
     const source = sources.get(light.id);
     if (!source) return [];
 
+    const anonymous = anonymousLight(light);
+    if (anonymous.offset) anonymous.offset = { x: 0, y: 0, elevationFeet: anonymous.offset.elevationFeet };
     return [{
-      ...anonymousLight(light),
+      ...anonymous,
       attach: { kind: 'point', x: source.x, y: source.y },
     }];
   });

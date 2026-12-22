@@ -119,6 +119,7 @@ export function updateLight(ctx: SessionContext, playerId: string, role: Role, d
   if (!canManageLight(ctx, existing, playerId, role)) {
     throw notAllowed('Você não pode alterar esta fonte de luz');
   }
+  if (data.offset !== undefined && role !== 'gm') throw notAllowed('Só o mestre pode ajustar a posição do emissor');
   if (data.attach !== undefined) {
     validateAttachment(ctx, map, data.attach, playerId, role);
   }
@@ -138,7 +139,19 @@ export function updateLight(ctx: SessionContext, playerId: string, role: Role, d
     ...(data.layer !== undefined ? { layer: data.layer } : {}),
     ...(data.elevationFeet !== undefined ? { elevationFeet: data.elevationFeet } : {}),
     ...(data.attach !== undefined ? { attach: data.attach } : {}),
+    ...(data.offset !== undefined ? { offset: data.offset } : {}),
   };
+  if (data.offset !== undefined || data.attach !== undefined) {
+    const attached = next.attach.kind === 'token' ? ctx.token(next.attach.tokenId) : undefined;
+    const base = next.attach.kind === 'point' ? next.attach : attached ? {
+      x: attached.position.x / WORLD_UNITS_PER_CELL + spaceSquares(attached.size) / 2,
+      y: attached.position.y / WORLD_UNITS_PER_CELL + spaceSquares(attached.size) / 2,
+    } : undefined;
+    if (!base || base.x + (next.offset?.x ?? 0) < 0 || base.x + (next.offset?.x ?? 0) > map.width ||
+      base.y + (next.offset?.y ?? 0) < 0 || base.y + (next.offset?.y ?? 0) > map.height) {
+      throw violation('Posição do emissor fora dos limites do mapa');
+    }
+  }
   const nextLights = map.lights.map((l, i) => (i === index ? next : l));
   return [
     { op: 'replace', path: toPointer('maps', map.id, 'lights'), value: nextLights },
@@ -240,6 +253,10 @@ export function updateMapPropLight(ctx: SessionContext, role: Role, data: Intent
   }
   const previous = existing[prop.id];
   const next = { ...previous, ...data.settings };
+  if (data.settings.offset !== undefined && (prop.x + data.settings.offset.x < 0 || prop.x + data.settings.offset.x > map.width ||
+      prop.y + data.settings.offset.y < 0 || prop.y + data.settings.offset.y > map.height)) {
+    throw violation('Posição do emissor fora dos limites do mapa');
+  }
   if (data.settings.brightFeet !== undefined || data.settings.dimFeet !== undefined) {
     next.brightFeet = data.settings.brightFeet ?? previous?.brightFeet ?? prop.brightFeet;
     next.dimFeet = data.settings.dimFeet ?? previous?.dimFeet ?? prop.dimFeet;

@@ -541,7 +541,7 @@ export function fogSignature(
   const lightSig = map.lights
     .map((l) => {
       const att = l.attach.kind === 'point' ? `p:${l.attach.x},${l.attach.y}` : `t:${l.attach.tokenId}`;
-      return `${l.id}:${l.kind}:${l.enabled ? '1' : '0'}:${l.brightFeet}/${l.dimFeet}/${l.darknessFeet}:${l.spellLevel ?? ''}:${l.angleDeg}@${l.directionDeg}:${l.color}:${l.tintStrength2d ?? ''}:${l.layer}:${att}`;
+      return `${l.id}:${l.kind}:${l.enabled ? '1' : '0'}:${l.brightFeet}/${l.dimFeet}/${l.darknessFeet}:${l.spellLevel ?? ''}:${l.angleDeg}@${l.directionDeg}:${l.color}:${l.tintStrength2d ?? ''}:${l.layer}:${JSON.stringify(l.offset ?? null)}:${att}`;
     })
     .join(';');
   const lightingSig = `${map.lighting.environment}:${map.lighting.timeOfDay}:${map.lighting.ambientOverride ?? ''}`;
