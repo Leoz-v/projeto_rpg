@@ -1,0 +1,84 @@
+{
+  "converted": {
+    "classes": 1,
+    "subclasses": 1,
+    "backgrounds": 1,
+    "species": 1,
+    "feats": 1,
+    "features": 1,
+    "spells": 1,
+    "equipment": 1,
+    "creatures": 1,
+    "journals": 1,
+    "tables": 1,
+    "actors": 1,
+    "folders": 1,
+    "references": 1
+  },
+  "skipped": [],
+  "review": [
+    {
+      "id": "prism_edbd9f2f41882b52c7a6",
+      "name": "Prism Step",
+      "reason": "Self-teleport automated; requires Projeto RPG structured teleport support and host-validated destination"
+    }
+  ],
+  "fallback": [],
+  "obsoleteIndexLinks": [],
+  "effectOrigins": [],
+  "idCollisions": [],
+  "dependencyIssues": [],
+  "notes": [
+    "Rules entries are schema-validated. Spells and creature actions include reference text.",
+    "The catalog maps stable IDs to artwork, folder membership and links. Supplement files preserve embedded records, formulas, advancements and effects for each entry.",
+    "Foundry activities, scripts, choices and conditional effects can require manual implementation in a rules engine.",
+    "Standalone 5etools entries are normalized intermediate documents, not actual Foundry exports. Original entities are retained in flags and supplements; inspect review entries."
+  ],
+  "missingDependencies": [],
+  "dependencies": 1,
+  "images": {
+    "files": 2,
+    "sources": 2,
+    "missing": [],
+    "substitutions": [],
+    "wildcardIssues": [],
+    "physicalSources": 2
+  },
+  "externalLinks": [],
+  "spellArtwork": {
+    "coverage": {
+      "prism_edbd9f2f41882b52c7a6": {
+        "name": "Prism Step",
+        "attempted": [
+          "modules/plutonium/media/icon/spell/hb-prism-step.webp",
+          "modules/plutonium/media/icon/spell-book.svg"
+        ],
+        "status": "missing",
+        "strategy": "unavailable"
+      }
+    },
+    "counts": {
+      "illustration": 0,
+      "spell_icon": 0,
+      "generic_icon": 0,
+      "source_image": 0,
+      "missing": 1
+    }
+  },
+  "spellAutomation": {
+    "path": "spell-automation.json",
+    "version": 1,
+    "count": 1,
+    "coverage": {
+      "prism_edbd9f2f41882b52c7a6": {
+        "name": "Prism Step",
+        "status": "program",
+        "generation": {
+          "kind": "content_pattern",
+          "pattern": "visible_self_teleport"
+        }
+      }
+    }
+  },
+  "unresolvedLinks": []
+}

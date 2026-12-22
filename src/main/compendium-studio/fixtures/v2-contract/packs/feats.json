@@ -1,0 +1,11 @@
+[
+  {
+    "id": "prism_46eaa6ff92c535514b9e",
+    "name": "Lens Cutter",
+    "description": "Polish a crystal.",
+    "category": "origin",
+    "prerequisite": {},
+    "repeatable": false,
+    "grants": []
+  }
+]

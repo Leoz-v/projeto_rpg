@@ -1,0 +1,23 @@
+[
+  {
+    "id": "prism_f2bd89f9290c060346ba",
+    "name": "Signal Log",
+    "pages": [
+      {
+        "id": "index",
+        "name": "Path",
+        "type": "spells",
+        "text": "",
+        "spells": [
+          "prism_edbd9f2f41882b52c7a6"
+        ]
+      },
+      {
+        "id": "page",
+        "name": "First watch",
+        "type": "text",
+        "text": "Compendium.prism.records.Item.lens Compendium.dnd5e.tools.Item.mirror"
+      }
+    ]
+  }
+]

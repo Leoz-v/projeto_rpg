@@ -1,0 +1,15 @@
+{
+  "prism_46eaa6ff92c535514b9e": {
+    "_id": "craft",
+    "name": "Lens Cutter",
+    "type": "feat",
+    "system": {
+      "type": {
+        "subtype": "origin"
+      },
+      "description": {
+        "value": "Polish a crystal."
+      }
+    }
+  }
+}

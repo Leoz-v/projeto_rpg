@@ -1,0 +1,56 @@
+{
+  "prism_c2d12f772e1f5b109cc8": {
+    "_id": "bird",
+    "name": "Prism Finch",
+    "type": "npc",
+    "prototypeToken": {
+      "texture": {
+        "src": "assets/93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff.png"
+      }
+    },
+    "system": {
+      "abilities": {
+        "str": {
+          "value": 10
+        },
+        "dex": {
+          "value": 10
+        },
+        "con": {
+          "value": 10
+        },
+        "int": {
+          "value": 10
+        },
+        "wis": {
+          "value": 10
+        },
+        "cha": {
+          "value": 10
+        }
+      },
+      "attributes": {
+        "ac": {
+          "calc": "flat",
+          "flat": 12
+        },
+        "hp": {
+          "max": 4,
+          "formula": "1d8"
+        },
+        "movement": {
+          "walk": 10
+        }
+      },
+      "details": {
+        "cr": 1,
+        "type": {
+          "value": "beast"
+        }
+      },
+      "traits": {
+        "size": "sm"
+      }
+    }
+  }
+}

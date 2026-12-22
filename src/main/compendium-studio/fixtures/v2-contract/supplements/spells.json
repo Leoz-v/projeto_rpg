@@ -1,0 +1,97 @@
+{
+  "prism_edbd9f2f41882b52c7a6": {
+    "_id": "step",
+    "name": "Prism Step",
+    "type": "spell",
+    "system": {
+      "level": 2,
+      "school": "con",
+      "properties": [
+        "vocal"
+      ],
+      "activation": {
+        "type": "bonus",
+        "value": 1
+      },
+      "range": {
+        "units": "self"
+      },
+      "duration": {
+        "units": "inst"
+      },
+      "description": {
+        "value": "You teleport yourself up to 17 feet to an unoccupied space that you can see."
+      }
+    },
+    "flags": {
+      "compendiumStudio": {
+        "importer": "5etools-native",
+        "original": {
+          "name": "Prism Step",
+          "source": "HB",
+          "level": 2,
+          "school": "C",
+          "time": [
+            {
+              "number": 1,
+              "unit": "bonus"
+            }
+          ],
+          "duration": [
+            {
+              "type": "instant"
+            }
+          ],
+          "range": {
+            "type": "point",
+            "distance": {
+              "type": "self"
+            }
+          },
+          "entries": [
+            "You teleport yourself up to 17 feet to an unoccupied space that you can see."
+          ]
+        },
+        "automation": {
+          "version": 1,
+          "spellId": "prism_edbd9f2f41882b52c7a6",
+          "source": {
+            "name": "Prism Step",
+            "edition": "HB"
+          },
+          "baseLevel": 2,
+          "compatibility": "replace_resolution",
+          "generation": {
+            "kind": "content_pattern",
+            "pattern": "visible_self_teleport"
+          },
+          "cost": {
+            "bonusAction": 1,
+            "spellResource": "normal_cast"
+          },
+          "trigger": {
+            "event": "spell_cast",
+            "actor": "caster"
+          },
+          "capabilities": [
+            "teleport"
+          ],
+          "bindings": {},
+          "steps": [
+            {
+              "op": "teleport",
+              "target": "caster",
+              "destination": {
+                "choose": 1,
+                "withinFeet": 17,
+                "relativeTo": "caster",
+                "requiresSight": true,
+                "unoccupied": true
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

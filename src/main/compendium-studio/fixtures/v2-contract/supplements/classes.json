@@ -1,0 +1,16 @@
+{
+  "prism_df31d4ac238474d0c942": {
+    "_id": "path",
+    "name": "Wayfinder",
+    "type": "class",
+    "system": {
+      "identifier": "wayfinder",
+      "hitDice": "d8",
+      "primaryAbility": {
+        "value": [
+          "wis"
+        ]
+      }
+    }
+  }
+}

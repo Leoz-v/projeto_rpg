@@ -1,0 +1,28 @@
+{
+  "prism_e2526675a69fc868a8b3": {
+    "_id": "roll",
+    "name": "Flashes",
+    "formula": "1d2",
+    "replacement": true,
+    "results": [
+      {
+        "_id": "one",
+        "text": "Blue",
+        "weight": 1,
+        "range": [
+          1,
+          1
+        ]
+      },
+      {
+        "_id": "two",
+        "text": "Red",
+        "weight": 1,
+        "range": [
+          2,
+          2
+        ]
+      }
+    ]
+  }
+}
