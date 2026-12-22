@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { expect, test, type Person } from './support/app';
+import { expect, hostCampaign, test, type Person } from './support/app';
 import { canvas, createMap, stateOf } from './support/map';
 
 async function send(person: Person, intent: Intent): Promise<void> {
@@ -87,38 +87,54 @@ test('attacks and missiles play on the map after the dice, for those who see the
   await expect.poll(async () => (await played(player)).at(-1)).toBe('hp');
 });
 
-test('the GM sees the effects with a token selected, when the map shows what that token sees', async ({ hostedTable: { gm } }) => {
+test('the GM sees the effects with a token selected, when the map shows what that token sees', async ({ open }) => {
+  const gm = await open('Mestre');
+  // Observe the exact bundled file through the browser's real decoder, before
+  // the map mounts and starts asynchronously loading its sound bank.
+  const sword = [...readFileSync('src/renderer/public/fx-audio/sword-swing.ogg')];
+  await gm.page.evaluate((bytes) => {
+    const recordedBuffers = new WeakSet<AudioBuffer>();
+    let ready = false;
+    let recorded = 0;
+    Object.assign(window, { fxSword: () => ({ ready, recorded }) });
+    const decode = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'decodeAudioData')?.value as BaseAudioContext['decodeAudioData'] | undefined;
+    if (!decode) throw new Error('Missing Web Audio decode method');
+    BaseAudioContext.prototype.decodeAudioData = function (this: BaseAudioContext, data, success, failure) {
+      // decodeAudioData takes ownership of the input, so identify it first.
+      const input = new Uint8Array(data);
+      const swordFile = input.length === bytes.length && input.every((byte, index) => byte === bytes[index]);
+      return decode.call(this, data, success, failure).then(buffer => {
+        if (swordFile && buffer.getChannelData(0).some(sample => Math.abs(sample) > 0.1)) {
+          recordedBuffers.add(buffer);
+          ready = true;
+        }
+        return buffer;
+      });
+    };
+    const start = Object.getOwnPropertyDescriptor(AudioBufferSourceNode.prototype, 'start')?.value as AudioBufferSourceNode['start'] | undefined;
+    if (!start) throw new Error('Missing Web Audio start method');
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+      const isSword = this.buffer !== null && recordedBuffers.has(this.buffer);
+      start.apply(this, args);
+      if (isSword) recorded++;
+    };
+  }, sword);
+  await hostCampaign(gm, 'Mina Perdida');
   await createMap(gm, 'Arena');
   // The middle cell: the click selects this token, as opening its sheet does.
   const attacker = await addToken(gm, 'Goblin', 500, 300);
   const target = await addToken(gm, 'Alvo', 600, 300, { monsterId: 'commoner', hpMax: 500 });
   await canvas(gm).click();
-  // Recognize the actual bundled sword recording, not a random hit sound,
-  // synthesized fallback, or dice audio. Observe starts even on an already-open context.
-  const sword = [...readFileSync('src/renderer/public/fx-audio/sword-swing.ogg')];
-  await gm.page.evaluate(async (bytes) => {
-    const reference = await new OfflineAudioContext(1, 1, 32_000).decodeAudioData(Uint8Array.from(bytes).buffer);
-    const samples = reference.getChannelData(0);
-    if (!samples.some(sample => Math.abs(sample) > 0.1)) throw new Error('Silent sword recording');
-    let recorded = 0;
-    Object.assign(window, { fxVoices: () => recorded });
-    const start = Object.getOwnPropertyDescriptor(AudioBufferSourceNode.prototype, 'start')?.value as AudioBufferSourceNode['start'] | undefined;
-    if (!start) throw new Error('Missing Web Audio start method');
-    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
-      start.apply(this, args);
-      const buffer = this.buffer;
-      if (buffer?.sampleRate === reference.sampleRate && buffer.numberOfChannels === reference.numberOfChannels &&
-          buffer.length === reference.length && buffer.getChannelData(0).every((sample, index) => sample === samples[index])) {
-        recorded++;
-      }
-    };
-  }, sword);
+  const swordState = () => gm.page.evaluate(() => (window as unknown as { fxSword: () => { ready: boolean; recorded: number } }).fxSword());
+  // A cold sound bank intentionally uses synthesized fallback. Test the
+  // recording itself once the actual (non-silent) asset is decoded; no sleep.
+  await expect.poll(swordState).toEqual({ ready: true, recorded: 0 });
   for (let i = 1; i <= 2; i++) {
     await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
     await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(Array<string>(i).fill('slash'));
     // The visual event is queued before the renderer's animation tick starts its sound.
     // Require one real sword recording per attack before proceeding.
-    await expect.poll(() => gm.page.evaluate(() => (window as unknown as { fxVoices: () => number }).fxVoices())).toBe(i);
+    await expect.poll(swordState).toEqual({ ready: true, recorded: i });
   }
 
   // The teleport mist follows the same vision.
