@@ -1717,6 +1717,9 @@ export const loadFbx: LoaderParser<Scene3DSource> = {
     name: 'loadFbx',
   },
   id: 'fbx',
+  // Pixi's current parser registry still indexes the legacy name as well as id.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Required until Pixi's registry stops indexing name.
+  name: 'loadFbx',
 
   test(url: string): boolean {
     return (

@@ -64,9 +64,9 @@ export function ContentWorkspace({ view }: { view: TableView }) {
   const editor = open && open.kind !== 'item' ? contentEditorOf(open.kind) : undefined;
   return <>
     <HomebrewTransfer view={view} />
-    <StudioPackagePreview key={view.state.campaign.id} onInstalled={() => { setStudioRefresh(value => value + 1); }} />
-    <InstalledStudioLibrary view={view} key={view.state.campaign.id} refresh={studioRefresh} activePackages={view.state.compendiumPackages ?? []} />
-    <BatchContentPublish key={view.state.campaign.id} records={records} />
+    <StudioPackagePreview key={'studio-preview:' + view.state.campaign.id} onInstalled={() => { setStudioRefresh(value => value + 1); }} />
+    <InstalledStudioLibrary view={view} key={'studio-library:' + view.state.campaign.id} refresh={studioRefresh} activePackages={view.state.compendiumPackages ?? []} />
+    <BatchContentPublish key={'batch-publish:' + view.state.campaign.id} records={records} />
     {CONTENT_EDITORS.map(entry => <KindSection key={entry.kind} editor={entry} records={records.filter(r => r.kind === entry.kind)} onOpen={setOpenId} />)}
     {open && editor && createPortal(
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
