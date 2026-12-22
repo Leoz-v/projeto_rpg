@@ -102,6 +102,8 @@ As confirmações usam `confirmAction` ou `confirmThen` (`store/confirm.ts`), co
 
 As esperas usam `LoadingNotice`, que surge depois de 0,3 s sem bloquear a mesa e mostra a porcentagem dos arquivos vindos do Host (`store/loading.ts`). Entrar numa mesa pode ser cancelado ([decisão 0271](docs/decisions/0271-avisos-de-carregamento.md)).
 
+O tutorial guiado aparece na primeira visita à tela inicial, à mesa do mestre e à do jogador, e volta pelo botão "?", inteiro ou por tópico. O conteúdo são dados em `src/renderer/src/tutorial/topics.ts`: mudou um painel ou o uso dele, atualize o tópico ([decisão 0312](docs/decisions/0312-tutorial-guiado.md)).
+
 Em Cenas da campanha, o mestre pode pré-visualizar e transferir o grupo para uma cena 2D fora de combate (nota 0257).
 
 Em Encontros, o mestre pode instanciar os tokens ocultos e revelar o grupo pelo encontro salvo (nota 0253).
@@ -146,6 +148,7 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │   │   └── src/
 │   │       ├── canvas/      # Palco PixiJS 2D, camadas do mapa, grid, tokens e câmera
 │   │       ├── canvas3d/    # Motor e editor de mapas 3D (@pixi/3d): terreno, líquidos, props, iluminação e estúdio do mestre
+│   │       ├── tutorial/    # Tutorial guiado e ajuda: tópicos (dados), destaque e progresso
 │   │       ├── components/  # UI (fichas, compêndio, chat/rolagens, tracker de combate, mapas 2D/3D)
 │   │       └── store/       # Estado reativo da UI
 │   └── shared/              # Tipos da API de IPC (ipc.ts), schemas Zod (ipc-schemas.ts), protocolo de rede e versões

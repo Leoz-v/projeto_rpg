@@ -56,7 +56,7 @@ async function freePort(): Promise<number> {
   throw new Error('Sem porta livre para o teste');
 }
 
-async function launch(name: string, profile: string, nativeStartup: boolean): Promise<Person> {
+async function launch(name: string, profile: string, { nativeStartup = false, tutorial = false }: OpenOptions = {}): Promise<Person> {
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
   // O app precisa abrir o build, não o servidor do `pnpm dev`.
   delete env['ELECTRON_RENDERER_URL'];
@@ -76,12 +76,23 @@ async function launch(name: string, profile: string, nativeStartup: boolean): Pr
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  if (!tutorial) {
+    // O tutorial abre sozinho num perfil novo e cobriria a tela dos outros testes.
+    await page.evaluate(() => { localStorage.setItem('vtt:tutorial-seen', '["lobby","gm","player"]'); });
+    await page.reload();
+  }
   return { name, app, page, errors };
+}
+
+interface OpenOptions {
+  nativeStartup?: boolean;
+  /** Mostra o tutorial de quem ainda não o viu, como na primeira vez. */
+  tutorial?: boolean;
 }
 
 interface Fixtures {
   /** Abre o app para alguém; o mesmo nome reabre o mesmo perfil. */
-  open: (name: string, options?: { nativeStartup?: boolean }) => Promise<Person>;
+  open: (name: string, options?: OpenOptions) => Promise<Person>;
   /** Campanha nova hospedada sem abrir um jogador desnecessário. */
   hostedTable: HostedTable;
   /** Mestre hospedando uma campanha nova e um jogador dentro da mesa. */
@@ -97,7 +108,7 @@ export const test = base.extend<Fixtures>({
     await use(async (name, options) => {
       const profile = profiles.get(name) ?? mkdtempSync(join(tmpdir(), 'vtt-e2e-'));
       profiles.set(name, profile);
-      const person = await launch(name, profile, options?.nativeStartup ?? false);
+      const person = await launch(name, profile, options);
       people.push(person);
       return person;
     });
