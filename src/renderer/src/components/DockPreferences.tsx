@@ -2,21 +2,21 @@ import { useSyncExternalStore } from 'react';
 
 const sizes = [70, 105, 140] as const;
 
-const defaults = {
+export const defaultDockPreferences = {
   showAc: true, showSpeed: true, showPools: true, maxResource: '', shadePool: false, initiativeImage: '',
   x: 50, y: 18, alignment: 'center', counters: true, damageColor: '#e62121', background: '', border: '', details: true, resource: '', position: 'top', order: 'center', size: sizes[0] as number, aspect: 1.5, radius: 0,
   bars: 'left', resources: 'both', color: '#41aa7d', secondary: '#ffcd00',
   fit: true, initiative: true, effects: true, names: false, hideDead: false,
   compact: false, actor: true, damage: false, disposition: true,
 };
-type Preferences = typeof defaults;
+type Preferences = typeof defaultDockPreferences;
 const key = 'vtt.combat-dock.v1';
 
 function read(): Preferences {
-  const settings = { ...defaults };
+  const settings = { ...defaultDockPreferences };
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
-    for (const [field, value] of Object.entries(defaults)) {
+    for (const [field, value] of Object.entries(defaultDockPreferences)) {
       if (typeof saved[field] === typeof value) Object.assign(settings, { [field]: saved[field] });
     }
   } catch { /* Use defaults if storage is unavailable. */ }
@@ -49,9 +49,17 @@ const toggles = {
   details: 'Atributos no cartão', showAc: 'Classe de Armadura', showSpeed: 'Deslocamento', showPools: 'Recursos da ficha', damage: 'Destacar dano', disposition: 'Cores de vínculo',
 } as const;
 
-export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPreferences>) {
-  return <details className="dock-settings">
-    <summary>Aparência do carrossel</summary>
+export type DockPreferenceSection = 'layout' | 'portraits' | 'resources' | 'information';
+const fieldGroups = {
+  layout: ['fit', 'compact'],
+  portraits: ['actor', 'disposition', 'damage'],
+  resources: [],
+  information: ['counters', 'initiative', 'effects', 'names', 'hideDead', 'details', 'showAc', 'showSpeed', 'showPools'],
+} as const satisfies Record<DockPreferenceSection, readonly (keyof typeof toggles)[]>;
+
+export function DockPreferenceFields({ prefs, update, section }: ReturnType<typeof useDockPreferences> & { section: DockPreferenceSection }) {
+  return <>
+    {section === 'layout' && <>
     <label>Posição<select value={prefs.position} onChange={e => { update({ position: e.target.value }); }}>
       <option value="top">Topo</option><option value="bottom">Base</option>
       <option value="left">Esquerda</option><option value="right">Direita</option>
@@ -72,6 +80,8 @@ export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPref
       .map(([field, title, min, max, step]) => <label key={field}>{title}
         <input type="range" min={min} max={max} step={step} value={prefs[field]} onChange={e => { update({ [field]: e.target.valueAsNumber }); }} />
         {prefs[field]}</label>)}
+    </>}
+    {section === 'resources' && <>
     <label>PV<select value={prefs.resources} onChange={e => { update({ resources: e.target.value }); }}>
       <option value="both">Barras e valores</option><option value="bar">Barras</option><option value="text">Valores</option><option value="off">Ocultar</option>
     </select></label>
@@ -84,6 +94,8 @@ export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPref
     <label>Máximo da barra<input placeholder="Automático" title="Número positivo, PV ou nome de outro recurso da ficha" value={prefs.maxResource} onChange={e => { update({ maxResource: e.target.value }); }} /></label>
     <label>Colorir retrato pelo recurso secundário<input type="checkbox" checked={prefs.shadePool} onChange={e => { update({ shadePool: e.target.checked }); }} /></label>
     <label>Dano<input type="color" value={prefs.damageColor} onChange={e => { update({ damageColor: e.target.value }); }} /></label>
+    </>}
+    {section === 'portraits' && <>
     {(['background', 'border', 'initiativeImage'] as const).map(field => <div key={field} className="event-presets">
       <button type="button" className="secondary" onClick={() => {
         void window.vtt.importAsset().then(result => {
@@ -92,8 +104,17 @@ export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPref
       }}>{field === 'background' ? 'Fundo do retrato…' : field === 'border' ? 'Ornamento…' : 'Ícone de iniciativa…'}</button>
       {prefs[field] && <button type="button" onClick={() => { update({ [field]: '' }); }}>Remover</button>}
     </div>)}
-    {Object.entries(toggles).map(([field, title]) => <label key={field}>{title}
-      <input type="checkbox" checked={prefs[field as keyof typeof toggles]} onChange={e => { update({ [field]: e.target.checked }); }} /></label>)}
-    <button type="button" className="secondary" onClick={() => { update(defaults); }}>Restaurar padrão</button>
+    </>}
+    {fieldGroups[section].map(field => <label key={field}>{toggles[field]}
+      <input type="checkbox" checked={prefs[field]} onChange={e => { update({ [field]: e.target.checked }); }} /></label>)}
+  </>;
+}
+
+export function DockPreferences(preferences: ReturnType<typeof useDockPreferences>) {
+  return <details className="dock-settings">
+    <summary>Aparência do carrossel</summary>
+    {(['layout', 'resources', 'portraits', 'information'] as const).map(section =>
+      <DockPreferenceFields key={section} section={section} {...preferences} />)}
+    <button type="button" className="secondary" onClick={() => { preferences.update(defaultDockPreferences); }}>Restaurar padrão</button>
   </details>;
 }

@@ -239,12 +239,6 @@
 .tool-panel > button, .tool-panel > p, .tool-content > p { margin: 8px 4px; }
 .tool-panel > button { width: calc(100% - 8px); }
 .app-options .stack > button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
-.app-options .fog-popover { padding: 0; border: 0; background: transparent; }
-.app-options .fog-popover-row { padding-block: 4px; }
-.app-options .fog-popover-row > .ruler-hint:first-child { width: 100%; }
-.app-options .map3d-hud-group { flex-wrap: wrap; }
-.app-options .dock-settings label { flex-wrap: wrap; }
-.app-options .dock-settings select { max-width: 100%; }
 .sidebar-section { margin-bottom: 3px; }
 .sidebar-section-toggle {
   display: flex;

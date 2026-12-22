@@ -189,7 +189,7 @@ test('the desktop toolbar returns all drawer space and switches between picking 
   await expect(page.getByLabel('Nome do token')).toBeVisible();
 });
 
-test('Opções centralizes preferences for both roles without moving session controls', async ({ table: { gm, player } }) => {
+test('Opções opens matching settings windows for both roles without moving session controls', async ({ table: { gm, player } }) => {
   for (const person of [gm, player]) {
     const { page } = person;
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -197,41 +197,73 @@ test('Opções centralizes preferences for both roles without moving session con
     const session = page.getByRole('complementary', { name: 'Sessão', exact: true });
     await openTool(person, 'Sessão');
     await expect(session.getByRole('region', { name: 'Jogadores' })).toBeVisible();
-    for (const name of ['Dados 3D', 'Temas e regras da ficha', 'Sobre']) {
+    for (const name of ['Dados 3D', 'Temas e regras da ficha', 'VTT', 'Carrossel de combate']) {
       await expect(session.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
     await openTool(person, 'Opções');
-    await expect(options).toBeVisible();
     await options.getByRole('button', { name: 'Dados 3D', exact: true }).click();
     const dice = page.getByRole('dialog', { name: 'Dados 3D' });
     await expect(dice).toBeVisible();
+    const diceSize = await dice.boundingBox();
     await dice.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(dice).toBeHidden();
     await options.getByRole('button', { name: 'Temas e regras da ficha' }).click();
     const sheets = page.getByRole('dialog', { name: /Configurações Globais Tidy 5e/ });
     await expect(sheets).toBeVisible();
     await sheets.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
-    await options.getByRole('button', { name: 'Sobre', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Sobre o VTT' })).toBeVisible();
+    await options.getByRole('button', { name: 'VTT', exact: true }).click();
+    const vtt = page.getByRole('dialog', { name: 'VTT', exact: true });
+    await expect(vtt).toBeVisible();
+    expect(await vtt.boundingBox()).toEqual(diceSize);
+    await vtt.getByLabel('Ataques e magias').selectOption('numbers');
+    await vtt.getByRole('button', { name: 'Mira de tokens', exact: true }).click();
+    await vtt.getByLabel('Estilo do retículo').selectOption('crosshair2');
+    await vtt.getByRole('button', { name: 'Indicadores de alvo', exact: true }).click();
+    await vtt.getByLabel('Posição dos indicadores').selectOption('bottomright');
+    await vtt.getByRole('button', { name: 'Sobre', exact: true }).click();
+    await expect(vtt.getByRole('button', { name: 'Copiar diagnóstico' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(options).toBeVisible();
-    await options.getByRole('button', { name: 'Efeitos no mapa', exact: true }).click();
-    await options.getByLabel('Ataques e magias').selectOption('numbers');
-    await options.getByRole('button', { name: 'Mira de tokens', exact: true }).click();
-    await options.getByLabel('Estilo do retículo').selectOption('crosshair2');
-    await options.getByText('Aparência do carrossel', { exact: true }).click();
-    await options.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
-    await openTool(person, 'Sessão');
-    await openTool(person, 'Opções');
-    await expect(options.getByLabel('Ataques e magias')).toHaveValue('numbers');
-    await expect(options.getByLabel('Estilo do retículo')).toHaveValue('crosshair2');
-    await expect(options.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('bottom');
-    await page.setViewportSize({ width: 900, height: 640 });
-    await expect(page.getByRole('button', { name: 'Opções', exact: true })).toBeInViewport();
+    await expect(vtt).toBeHidden();
+    await expect(options.getByRole('button', { name: 'VTT', exact: true })).toBeFocused();
+    await options.getByRole('button', { name: 'Carrossel de combate', exact: true }).click();
+    const carousel = page.getByRole('dialog', { name: 'Carrossel de combate' });
+    await expect(carousel).toBeVisible();
+    expect(await carousel.boundingBox()).toEqual(diceSize);
+    await carousel.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
+    await carousel.getByRole('button', { name: 'Retratos', exact: true }).click();
+    await expect(carousel.getByRole('button', { name: 'Fundo do retrato…' })).toBeVisible();
+    await carousel.getByRole('button', { name: 'PV e recursos' }).click();
+    await expect(carousel.getByRole('textbox', { name: 'Recurso secundário', exact: true })).toBeVisible();
+    await carousel.getByRole('button', { name: 'Informações e controles' }).click();
+    await carousel.getByLabel('Nomes', { exact: true }).check();
+    await carousel.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(carousel).toBeHidden();
+    await page.setViewportSize({ width: 800, height: 640 });
+    await options.getByRole('button', { name: 'Carrossel de combate' }).click();
+    await carousel.getByLabel('Seção').selectOption('layout');
+    await expect(carousel.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('bottom');
+    await carousel.getByRole('button', { name: 'Restaurar padrões' }).click();
+    await carousel.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(carousel.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('bottom');
+    await carousel.getByRole('button', { name: 'Restaurar padrões' }).click();
+    await carousel.getByRole('button', { name: 'Confirmar restauração' }).click();
+    await expect(carousel.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('top');
+    await carousel.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await options.getByRole('button', { name: 'VTT', exact: true }).click();
+    await vtt.getByLabel('Seção').selectOption('effects');
+    await expect(vtt.getByLabel('Ataques e magias')).toHaveValue('numbers');
+    await vtt.getByLabel('Seção').selectOption('aim');
+    await expect(vtt.getByLabel('Estilo do retículo')).toHaveValue('crosshair2');
+    await vtt.getByRole('button', { name: 'Restaurar padrões' }).click();
+    await vtt.getByRole('button', { name: 'Confirmar restauração' }).click();
+    await expect(vtt.getByLabel('Estilo do retículo')).toHaveValue('default');
+    await vtt.getByLabel('Seção').selectOption('indicators');
+    await expect(vtt.getByLabel('Posição dos indicadores')).toHaveValue('topleft');
+    await vtt.getByRole('button', { name: 'Fechar', exact: true }).click();
   }
 });
 
-test('app options update the live map and carousel, including contextual shortcuts', async ({ hostedTable: { gm } }) => {
+test('app settings windows update the live map and carousel, including contextual shortcuts', async ({ hostedTable: { gm } }) => {
   const { page } = gm;
   await page.setViewportSize({ width: 1600, height: 900 });
   await createMap(gm, 'Arena');
@@ -243,26 +275,35 @@ test('app options update the live map and carousel, including contextual shortcu
   await expect(dock.locator('.portrait')).toHaveCount(2);
   await openTool(gm, 'Opções');
   const options = page.getByRole('complementary', { name: 'Opções', exact: true });
-  await options.getByRole('button', { name: 'Efeitos no mapa', exact: true }).click();
-  await options.getByLabel('Ataques e magias').selectOption('numbers');
-  await options.getByRole('button', { name: 'Mira de tokens', exact: true }).click();
-  await options.getByLabel('Estilo do retículo').selectOption('crosshair2');
-  await options.getByText('Aparência do carrossel', { exact: true }).click();
-  await options.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
+  const vtt = page.getByRole('dialog', { name: 'VTT', exact: true });
+  const carousel = page.getByRole('dialog', { name: 'Carrossel de combate' });
+  await options.getByRole('button', { name: 'VTT', exact: true }).click();
+  await vtt.getByLabel('Ataques e magias').selectOption('numbers');
+  await vtt.getByRole('button', { name: 'Mira de tokens' }).click();
+  await vtt.getByLabel('Estilo do retículo').selectOption('crosshair2');
+  await page.screenshot({ path: test.info().outputPath('vtt-settings.png') });
+  await vtt.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await options.getByRole('button', { name: 'Carrossel de combate' }).click();
+  await carousel.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
   await expect(dock).toHaveClass(/dock-bottom/);
+  await page.screenshot({ path: test.info().outputPath('carousel-settings.png') });
+  await carousel.getByRole('button', { name: 'Fechar', exact: true }).click();
   await page.locator('.map-zoom').getByRole('button', { name: 'Efeitos no mapa' }).click();
   const effects = page.getByRole('group', { name: 'Opções dos efeitos' });
   await expect(effects.getByLabel('Ataques e magias')).toHaveValue('numbers');
   await effects.getByLabel('Ataques e magias').selectOption('off');
-  await expect(options.getByLabel('Ataques e magias')).toHaveValue('off');
   await page.locator('.map-zoom').getByRole('button', { name: 'Efeitos no mapa' }).click();
   const targets = page.getByRole('toolbar', { name: 'Ferramentas do mapa' }).getByRole('button', { name: 'Alvos', exact: true });
   await targets.click();
   const mapTargeting = page.locator('.map-tool-panel').getByRole('group', { name: 'Controles de mira de tokens' });
   await expect(mapTargeting.getByLabel('Estilo do retículo')).toHaveValue('crosshair2');
   await mapTargeting.getByLabel('Estilo do retículo').selectOption('bullseye2');
-  await expect(options.getByLabel('Estilo do retículo')).toHaveValue('bullseye2');
   await targets.click();
+  await options.getByRole('button', { name: 'VTT', exact: true }).click();
+  await expect(vtt.getByLabel('Estilo do retículo')).toHaveValue('bullseye2');
+  await vtt.getByRole('button', { name: 'Efeitos e som' }).click();
+  await expect(vtt.getByLabel('Ataques e magias')).toHaveValue('off');
+  await vtt.getByRole('button', { name: 'Fechar', exact: true }).click();
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
   const appearance = dock.locator('details.dock-settings').filter({
     has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
@@ -270,6 +311,9 @@ test('app options update the live map and carousel, including contextual shortcu
   await appearance.locator('summary').click();
   await expect(appearance.getByLabel('Posição')).toHaveValue('bottom');
   await appearance.getByLabel('Posição').selectOption('top');
-  await expect(options.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('top');
   await expect(dock).toHaveClass(/dock-top/);
+  await page.keyboard.press('Escape');
+  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  await dock.getByRole('button', { name: 'Configurações do carrossel', exact: true }).click();
+  await expect(carousel.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('top');
 });

@@ -100,9 +100,10 @@ test('toolbar navigation and dialog keys leave the 3D map selection and targets 
   const targets = toolbar.getByRole('button', { name: 'Alvos (1)' });
   await targets.press('ArrowUp');
   await openTool(gm, 'Opções');
-  await page.getByRole('button', { name: 'Sobre', exact: true }).press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Sobre o VTT' });
-  await expect(dialog).toBeFocused();
+  await page.getByRole('button', { name: 'VTT', exact: true }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'VTT', exact: true });
+  await dialog.getByRole('button', { name: 'Sobre', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Sobre', exact: true })).toBeFocused();
   await page.keyboard.press('r');
   await page.keyboard.press('Alt+c');
   await page.keyboard.press('ArrowRight');
