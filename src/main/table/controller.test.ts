@@ -132,6 +132,7 @@ describe('TableController', () => {
     const ana = app();
     const view = await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
     expect(view.info).toMatchObject({ mode: 'player', role: 'player', campaignName: 'A Mina Perdida' });
+    expect(ana.events[0]).toEqual({ kind: 'connecting' });
 
     // O mestre vê a Ana entrar.
     await waitFor(gm.events, (e) => e.kind === 'state' && e.state.players[ana.playerId]?.connected === true);

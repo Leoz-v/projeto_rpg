@@ -49,7 +49,13 @@ export interface ConnectOptions {
   /** Só os testes mudam a versão anunciada. */
   protocolVersion?: number;
   onMapPing?: (ping: MapPing) => void;
+  /** O Host aceitou a entrada; falta o primeiro snapshot. */
+  onAccepted?: () => void;
+  /** A cada pedaço recebido de um asset. */
+  onAssetProgress?: AssetProgress;
 }
+
+type AssetProgress = (sha256: string, received: number, total: number) => void;
 
 export interface Welcome {
   campaignId: string;
@@ -134,6 +140,7 @@ export class HostClient {
     private readonly intentTimeoutMs = INTENT_TIMEOUT_MS,
     private readonly gmApprovalTimeoutMs = GM_APPROVAL_TIMEOUT_MS,
     private readonly onMapPing?: (ping: MapPing) => void,
+    private readonly onAssetProgress?: AssetProgress,
   ) {
     this.current = snapshot.state;
     this.revision = snapshot.rev;
@@ -224,6 +231,7 @@ export class HostClient {
         } else if (message.type === 'HandshakeAccept' && message.replyTo === helloId && challengedCampaign === message.payload.campaignId && !welcome) {
           const { campaignId, campaignName, hostAppVersion, role } = message.payload;
           welcome = { campaignId, campaignName, hostAppVersion, role };
+          options.onAccepted?.();
           if (options.timeoutMs === undefined) {
             clearTimeout(timer);
             timer = setTimeout(() => { fail(new ConnectError('timeout', 'O estado da mesa não chegou a tempo')); }, STATE_TRANSFER_TIMEOUT_MS);
@@ -238,7 +246,7 @@ export class HostClient {
             stateReceiver.clear();
             socket.removeAllListeners('message');
             socket.removeAllListeners('close');
-            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs, options.onMapPing));
+            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs, options.onMapPing, options.onAssetProgress));
           } catch (err: unknown) {
             if (!(err instanceof StateTransferError)) throw err;
             fail(new ConnectError('connection_failed', 'O Host enviou um estado inválido'));
@@ -445,6 +453,7 @@ export class HostClient {
     this.renewDownloads();
     try {
       const asset = download.assembler.add(chunk);
+      this.onAssetProgress?.(chunk.sha256, chunk.index + 1, chunk.count);
       if (!asset) return;
       clearTimeout(download.timer);
       this.downloads.delete(replyTo);

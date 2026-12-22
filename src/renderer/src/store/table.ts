@@ -3,6 +3,7 @@ import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest
 import type { Intent, MapPing } from '../../../shared/protocol';
 import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
 import { TableReplica } from '../../../shared/table-sync';
+import { reportLoading, resetLoading } from './loading';
 
 /**
  * Estado da mesa na tela: uma cópia do que o processo main informa, mantida
@@ -43,7 +44,10 @@ export function readLiveTeleportMist(after:number):TeleportMistEvent[]{
 function set(next: TableSnapshot): void {
   if(next.status!=='table'||snapshot.status!=='table'||next.view.state.campaign.id!==snapshot.view.state.campaign.id)mistEvents=[];
   snapshot = next;
-  if (next.status !== 'table') replica.clear();
+  if (next.status !== 'table') {
+    replica.clear();
+    resetLoading();
+  }
   for (const listener of listeners) listener();
 }
 
@@ -90,6 +94,10 @@ function start(): void {
   if (started) return;
   started = true;
   window.vtt.onTableEvent((event) => {
+    if (event.kind === 'connecting' || event.kind === 'assetProgress') {
+      reportLoading(event);
+      return;
+    }
     if (event.kind === 'closed') {
       for (const listener of diceListeners) listener(event);
       set({ status: 'lobby', notice: event.message });
@@ -147,7 +155,10 @@ async function enter(request: Promise<IpcResult<SyncedTableView>>): Promise<stri
 }
 
 export const hostTable = (request: HostTableRequest): Promise<string | null> => enter(window.vtt.hostTable(request));
-export const joinTable = (request: JoinTableRequest): Promise<string | null> => enter(window.vtt.joinTable(request));
+export const joinTable = (request: JoinTableRequest): Promise<string | null> => {
+  resetLoading();
+  return enter(window.vtt.joinTable(request));
+};
 
 export async function leaveTable(): Promise<string | null> {
   const result = await window.vtt.leaveTable();

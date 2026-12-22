@@ -281,6 +281,11 @@ export class TableController {
           const table = this.table;
           if (table?.mode === 'player' && table.client === client) deps.emit({ kind: 'mapPing', ping });
         },
+        onAccepted: () => { deps.emit({ kind: 'connecting' }); },
+        onAssetProgress: (sha256, received, total) => {
+          const table = this.table;
+          if (table?.mode === 'player' && table.client === client) deps.emit({ kind: 'assetProgress', sha256, received, total });
+        },
         playerId,
         identityPrivateKey,
         displayName: request.displayName,

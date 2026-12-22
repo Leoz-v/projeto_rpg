@@ -146,11 +146,15 @@ export interface MapStageHandle {
   centerOn?(point: Point): void;
 }
 
+export type BackgroundStatus = 'loading' | 'ready' | 'failed';
+
 export interface MapStageEvents extends MapHudEvents {
   onMove: (tokenId: string, to: Point, mode: TokenMoveMode) => void;
   onSelect: (tokenIds: string[]) => void;
   onRotate: (tokenId: string, rotation: number) => void;
   onOpenSheet: (tokenId: string) => void;
+  /** A imagem de fundo do mapa: `failed` só depois das novas tentativas. */
+  onBackground?: (status: BackgroundStatus) => void;
   onToggleTarget: (tokenId: string) => void;
   onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
   onTargetTemplate?: (tokenIds: string[], shiftKey: boolean) => void;
@@ -910,10 +914,16 @@ export class MapStage {
     this.rulerHud.position.set(midScreen.x, midScreen.y - 22);
   }
 
+  /** Pede de novo a imagem de fundo que falhou. */
+  retryBackground(): void {
+    this.drawMap(this.scene.map, this.scene.renderedBackground ?? null);
+  }
+
   private drawMap(map: GameMap | null, renderedBackground: RenderedMapBackground | null): void {
     this.backgroundLayer.removeChildren().forEach((child) => { child.destroy(); });
     this.renderedBgTexture?.destroy(true);
     this.renderedBgTexture = null;
+    this.events.onBackground?.(map?.background && !renderedBackground ? 'loading' : 'ready');
     const g = this.gridLayer.clear();
     if (!map) return;
     const width = map.width * WORLD_UNITS_PER_CELL;
@@ -963,7 +973,9 @@ export class MapStage {
       const cellPx = map.cellPx;
       void this.texture(sha).then((texture) => {
         // O mapa pode ter mudado enquanto a imagem carregava.
-        if (!texture || this.destroyed || this.scene.map?.id !== map.id || this.scene.map.background !== sha || this.scene.map.cellPx !== cellPx) return;
+        if (this.destroyed || this.scene.map?.id !== map.id || this.scene.map.background !== sha || this.scene.map.cellPx !== cellPx) return;
+        this.events.onBackground?.(texture ? 'ready' : 'failed');
+        if (!texture) return;
         const size = backgroundWorldSize(map, { width: texture.width, height: texture.height });
         const sprite = new Sprite(texture);
         sprite.width = size.width;

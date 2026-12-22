@@ -1,12 +1,14 @@
 import { confirmAction } from '../store/confirm';
 import { PlayerKeyApproval, PlayerKeyDetails } from './PlayerKeyRecovery';
 import { Icon } from './Icon';
-import { type SyntheticEvent, useEffect, useState } from 'react';
+import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import type { AppInfo, CampaignChoice, CampaignSummary, Preferences } from '../../../shared/ipc';
 import { DEFAULT_PORT } from '../../../shared/protocol';
 import { AboutButton } from './About';
 import { UpdateNotice } from './UpdateNotice';
-import { hostTable, joinTable } from '../store/table';
+import { useReceivingTable } from '../store/loading';
+import { hostTable, joinTable, leaveTable } from '../store/table';
+import { LoadingNotice } from './LoadingNotice';
 
 /** Tela inicial: hospedar uma mesa (como mestre) ou entrar na mesa de alguém. */
 
@@ -126,6 +128,9 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCa
 
 function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
   const [returningPlayerId, setReturningPlayerId] = useState('');
+  const [joining, setJoining] = useState(false);
+  const cancelled = useRef(false);
+  const receiving = useReceivingTable();
   const [address, setAddress] = useState(preferences.lastAddress ?? '');
   const [displayName, setDisplayName] = useState(preferences.displayName ?? '');
   const [password, setPassword] = useState('');
@@ -135,9 +140,19 @@ function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
     setBusy(true);
     onError(null);
     const pass = optional(password);
+    setJoining(true);
     const error = await joinTable({ address: address.trim(), ...(returningPlayerId.trim() ? { returningPlayerId: returningPlayerId.trim() } : {}), displayName: displayName.trim(), ...(pass ? { password: pass } : {}) });
+    setJoining(false);
     setBusy(false);
-    onError(error);
+    onError(cancelled.current ? null : error);
+    cancelled.current = false;
+  };
+
+  /** Desiste da entrada; se ela acabou de dar certo, sai da mesa. */
+  const cancel = async (): Promise<void> => {
+    cancelled.current = true;
+    const error = await leaveTable();
+    if (error) onError(error);
   };
 
   return (
@@ -157,6 +172,10 @@ function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
       <button type="submit" disabled={busy || !displayName.trim() || !address.trim()}>
         {busy ? 'Conectando…' : 'Entrar na mesa'} <Icon name="arrow-right" />
       </button>
+      {joining && <div className="joining">
+        <LoadingNotice label={receiving ? 'Recebendo a mesa…' : 'Procurando o Host…'} />
+        <button type="button" className="secondary" onClick={() => void cancel()}>Cancelar</button>
+      </div>}
     </form>
   );
 }
@@ -224,7 +243,7 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
               <HostForm active={host} busy={busy} setBusy={setBusy} preferences={data.preferences} campaigns={data.campaigns} onError={setError} onCampaignsChanged={reloadCampaigns} />
               <JoinForm active={!host} busy={busy} setBusy={setBusy} preferences={data.preferences} onError={setError} />
             </>
-          ) : <p role="status">Carregando campanhas…</p>}
+          ) : <LoadingNotice label="Carregando campanhas…" />}
           {error && <p className="error" role="alert">{error}</p>}
         </div>
         <Versions />

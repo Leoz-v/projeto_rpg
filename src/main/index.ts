@@ -45,7 +45,9 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
-    show: false,
+    // Aparece logo, já com o fundo da tela: o aviso de abertura está no `index.html`.
+    show: !offscreenWindow,
+    backgroundColor: '#101217',
     title: 'VTT',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -68,10 +70,7 @@ function createWindow(): void {
     });
   });
 
-  win.once('ready-to-show', () => {
-    if (offscreenWindow) win.showInactive();
-    else win.show();
-  });
+  if (offscreenWindow) win.once('ready-to-show', () => { win.showInactive(); });
 
   // Links externos abrem no navegador do sistema, nunca dentro do app.
   win.webContents.setWindowOpenHandler(({ url }) => {

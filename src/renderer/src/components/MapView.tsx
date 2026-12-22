@@ -11,7 +11,8 @@ import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameM
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
 import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
-import { MapStage, type MapStageHandle, type RenderedMapBackground } from '../canvas/MapStage';
+import { LoadingNotice } from './LoadingNotice';
+import { type BackgroundStatus, MapStage, type MapStageHandle, type RenderedMapBackground } from '../canvas/MapStage';
 import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
 import { playerColorHex, type TargetingSettings, type TargetPipEntry } from '../canvas/targeting';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
@@ -153,6 +154,7 @@ interface Map2DProps {
 function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
+  const [background, setBackground] = useState<BackgroundStatus>('ready');
   const pendingTeleport=useRef<AreaPlacementRequest|null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
@@ -181,6 +183,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     let cancelled = false;
     let created: MapStage | undefined;
     void MapStage.create(element, {
+      onBackground: setBackground,
       onSelect: (ids) => {
         latest.current.onSelect(ids);
       },
@@ -616,7 +619,14 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
           <ActiveEffectsHud view={view} selectedIds={selectedIds} />
         </>
       )}
-      {rendering3d && <p className="map-empty hint">Renderizando vista 2D do mapa 3D…</p>}
+      {rendering3d && <LoadingNotice className="map-loading" label="Renderizando vista 2D do mapa 3D…" asset={map?.scene3d} />}
+      {background === 'loading' && <LoadingNotice className="map-loading" label="Carregando a imagem do mapa…" asset={map?.background} />}
+      {background === 'failed' && (
+        <p className="map-loading map-failed" role="alert">
+          Não foi possível carregar a imagem do mapa.
+          <button type="button" className="secondary" onClick={() => { stage?.retryBackground(); }}>Tentar de novo</button>
+        </p>
+      )}
       {visibleError && (
         <p className="map-error error" role="alert">
           {visibleError}

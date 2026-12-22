@@ -407,7 +407,6 @@ button.link.danger:focus-visible {
   cursor: crosshair !important;
 }
 
-.map-empty,
 .map-error {
   position: absolute;
   left: 50%;
@@ -419,12 +418,85 @@ button.link.danger:focus-visible {
   pointer-events: none;
 }
 
-.map-empty {
-  top: 45%;
-}
-
 .map-error {
   bottom: 1rem;
+}
+
+/* Esperas (nota 0271) */
+
+.loading-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  /* Só aparece se a espera passar de 0,3 s. */
+  animation: loading-appear 150ms ease-out 300ms both;
+}
+
+.loading-spinner {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: loading-spin 800ms linear infinite;
+}
+
+.loading-notice progress {
+  width: 7rem;
+  height: 0.4rem;
+  accent-color: var(--accent);
+}
+
+.loading-percent {
+  min-width: 2.6rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-loading {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 90%;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  background: var(--panel);
+  /* O mapa continua utilizável enquanto a imagem chega. */
+  pointer-events: none;
+}
+
+.map-failed {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--error);
+}
+
+.map-failed button,
+.map-error button {
+  pointer-events: auto;
+}
+
+.map-failed button {
+  flex: none;
+}
+
+.map-error button {
+  margin-left: 0.8rem;
+}
+
+@keyframes loading-appear {
+  from { opacity: 0; }
+}
+
+@keyframes loading-spin {
+  to { rotate: 1turn; }
 }
 
 .map-drop-active::after {

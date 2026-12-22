@@ -12,7 +12,7 @@ export function App() {
 function Screen({ table }: { table: ReturnType<typeof useTable> }) {
   switch (table.status) {
     case 'loading':
-      return <main className="startup" aria-busy role="status">Abrindo a mesa…</main>;
+      return <main className="startup" aria-busy role="status">Abrindo…</main>;
     case 'lobby':
       return <Lobby notice={table.notice} />;
     case 'table':

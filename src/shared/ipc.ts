@@ -407,7 +407,11 @@ export type TableEvent =
   | { kind: 'mapPing'; ping: MapPing }
   | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; chatEpoch?: number; persistence?: CampaignPersistence }
   | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
-  | { kind: 'closed'; message: string };
+  | { kind: 'closed'; message: string }
+  /** O Host aceitou a entrada e começou a mandar a mesa. */
+  | { kind: 'connecting' }
+  /** Pedaços já recebidos de um arquivo que vem do Host. */
+  | { kind: 'assetProgress'; sha256: string; received: number; total: number };
 
 type StateEvent = Extract<TableEvent, { kind: 'state' }>;
 
