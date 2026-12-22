@@ -166,6 +166,8 @@ export interface SessionCharacter {
 
 export interface SessionToken {
   npcJournal?: { text: string; revision: number };
+  dead?: boolean;
+  concentration?: { spellId: string; name: string; castingId?: string } | null;
   npcBiography?: CharacterBiography;
   id: string;
   mapId: string;
@@ -441,6 +443,8 @@ export interface TidySpellPresentation {
   roll?: string;
   duration?: string;
   materials?: string;
+  componentNote?: string;
+  damageTypes?: readonly string[];
   body?: string;
   conditionReferences?: readonly TidyConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
@@ -539,8 +543,12 @@ export interface MonsterSpellEntry {
   spellId: string;
   name: string;
   level: number;
+  effectPreview?: import('../../../../shared/ipc').MonsterBlockView['spells'][number]['effectPreview'];
   concentration?: boolean;
   structured?: boolean;
+  presentation?: TidySpellPresentation;
+  casting?: { ability: Ability; modifier: number; attackBonus: number; saveDc: number };
+  activation?: string;
   note?: string;
   action?: { id: string; name: string; limit?: MonsterUseLimit; count?: number };
   replaces?: true;

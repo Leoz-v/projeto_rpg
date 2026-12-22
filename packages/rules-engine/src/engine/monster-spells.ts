@@ -10,6 +10,8 @@ import { monsterSpellUseId } from './monster-uses';
  */
 export interface MonsterSpell {
   spellId: string;
+  /** Identidade da origem publicada para apresentação; não altera a rota de conjuração. */
+  sourceActionId?: string;
   ability: Ability;
   modifier: number;
   saveDc: number;
@@ -38,6 +40,7 @@ export function monsterSpells(creature: Creature): MonsterSpell[] {
     const { modifier, attackBonus, saveDc } = numbers(creature, action.ability, action.dc, action.toHit);
     return action.spells.map((s) => ({
       spellId: s.spellId,
+      sourceActionId: action.id,
       ability: action.ability,
       modifier,
       saveDc,
@@ -56,6 +59,7 @@ export function monsterSpells(creature: Creature): MonsterSpell[] {
     if (!own) return [];
     return casts.spells.map((s) => ({
       spellId: s.spellId,
+      sourceActionId: action.id,
       ability: own.ability,
       modifier: own.modifier,
       saveDc: own.saveDc,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measureOverlay } from './overlays/measure-overlay.test-support';
-import { contextMenuPositionOptions, getContextMenuAnchor } from './context-menu/FloatingContextMenu';
+import { contextMenuPositionOptions, contextMenuScrollChanged, getContextMenuAnchor } from './context-menu/FloatingContextMenu';
 
 describe('Quadrone context menu positioning', () => {
   const position = (x: number, y: number, width: number, height: number) =>
@@ -38,4 +38,22 @@ it('retains keyboard ownership and rejects replaced menu invocations',()=>{
   expect(menu).toContain('liveInvocation.current !== menu.invocation');
   expect(menu).toContain('liveInvocation.current = null');
   expect(menu).toContain('return inactiveController');
+});
+
+describe('context menu scroll dismissal', () => {
+  it('ignores scroll notifications queued before a pointer menu opened', () => {
+    const scrollTarget = new EventTarget();
+    const origin = { scrollLeft: 5, scrollTop: 125 };
+    const offsets = new Map([[scrollTarget, { origin, x: 5, y: 125 }]]);
+    expect(contextMenuScrollChanged(offsets, scrollTarget)).toBe(false);
+    origin.scrollTop += 6;
+    expect(contextMenuScrollChanged(offsets, scrollTarget)).toBe(true);
+    origin.scrollTop = 125;
+    origin.scrollLeft += 2;
+    expect(contextMenuScrollChanged(offsets, scrollTarget)).toBe(true);
+  });
+
+  it('preserves dismissal for scroll events outside the invocation tree', () => {
+    expect(contextMenuScrollChanged(new Map(), new EventTarget())).toBe(true);
+  });
 });

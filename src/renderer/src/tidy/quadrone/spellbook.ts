@@ -55,7 +55,7 @@ export function hasSpellFilters(filter: SpellFilterQuery): boolean {
 }
 
 /** Missing or mixed casting-time text proves neither inclusion nor exclusion. */
-function matchesTiming(time: string | undefined, choices: SpellFilterChoices): boolean {
+export function matchesTiming(time: string | undefined, choices: SpellFilterChoices): boolean {
   const activation = spellActivation(time);
   const known = activation !== 'other' || longSpellCastingTime(time);
   return SPELL_TIMING_KEYS.every(key => choices[key] === undefined || (known && (activation === key) === choices[key]));

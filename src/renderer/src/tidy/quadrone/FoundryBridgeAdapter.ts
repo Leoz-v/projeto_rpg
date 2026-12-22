@@ -402,10 +402,10 @@ export class FoundryBridgeAdapter {
     });
   }
 
-  monsterCast(tokenId: string, spellId: string, actionId?: string, extraSpellIds?: readonly string[]): Promise<string | null> {
+  monsterCast(tokenId: string, spellId: string, actionId?: string, extraSpellIds?: readonly string[], effects?: import('../../../../shared/protocol').IntentData<'monster.cast'>['effects']): Promise<string | null> {
     return this.dispatch({
       kind: 'monster.cast',
-      data: { tokenId, spellId, ...(actionId ? { actionId } : {}), ...(extraSpellIds?.length ? { extraSpellIds: [...extraSpellIds] } : {}) },
+      data: { tokenId, spellId, ...(actionId ? { actionId } : {}), ...(extraSpellIds?.length ? { extraSpellIds: [...extraSpellIds] } : {}), ...(effects !== undefined ? { effects } : {}) },
     });
   }
 

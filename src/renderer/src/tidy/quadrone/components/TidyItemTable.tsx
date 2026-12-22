@@ -206,15 +206,15 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
     {controls.canConfigure && panelActive && renameTheme && customTitle && typeof document!=='undefined' && createPortal(<SectionSelectorDialog itemName={customTitle} currentSection={customTitle} availableSections={[...new Set(Object.values(controls.customSections.assignments))]} initialTheme={renameTheme} onSelectSection={name=>{if(current() && latest.current.controls.canConfigure)latest.current.controls.customSections.renameSection(sectionKey,name);}} onClose={()=>setRenameTheme(null)}/>,document.body)}
   </section>;
 }
-export function TidyItemRow({ id, kind, name, icon, image, subtitle, equipped, expanded, onExpand, onUse, iconExpands = true, useLabel, useIcon, useExpanded, onOpen, onDragStart, onContextMenu, state, columns = [], cell, actions, actionWidthRems = 0, summary, afterRow, className = '' }: {
-  id: string; kind: string; name: string; icon: string; image?: string; subtitle?: ReactNode; equipped?: boolean;
+export function TidyItemRow({ id, kind, name, icon, image, artwork: customArtwork, subtitle, equipped, expanded, onExpand, onUse, iconExpands = true, useLabel, useIcon, useExpanded, onOpen, onDragStart, onContextMenu, state, columns = [], cell, actions, actionWidthRems = 0, summary, afterRow, className = '' }: {
+  id: string; kind: string; name: string; icon: string; image?: string; artwork?: ReactNode; subtitle?: ReactNode; equipped?: boolean;
   expanded?: boolean; onExpand?: () => void; onUse?: () => void; iconExpands?: boolean; useLabel?: string; useIcon?: string; useExpanded?: boolean; onOpen?: () => void; onDragStart?: DragEventHandler<HTMLButtonElement>; onContextMenu?: MouseEventHandler<HTMLDivElement>; state?: ReactNode;
   columns?: readonly ItemColumn[]; cell?: (key: string) => ReactNode; actions?: ReactNode; actionWidthRems?: number;
   summary?: ReactNode; afterRow?: ReactNode; className?: string;
 }) {
   const [inlineActivitiesPosition]=useTidySetting('inlineActivitiesPosition');
   const iconAction = onUse ?? onOpen ?? (iconExpands ? onExpand : undefined);
-  const artwork = image ? <img className="item-image" src={image} alt="" /> : <GameIcon name={icon} className="item-image" />;
+  const artwork = customArtwork ?? (image ? <img className="item-image" src={image} alt="" /> : <GameIcon name={icon} className="item-image" />);
   return <div className="tidy-table-row-container" data-item-id={id}>
     <div className={`tidy-table-row tidy-table-row-v2${expanded ? ' expanded' : ''}${equipped ? ' equipped' : ''} ${className}`}
       data-tidy-table-row="" data-tidy-sheet-part="item-table-row" data-tidy-item-type={kind} onContextMenu={onContextMenu}

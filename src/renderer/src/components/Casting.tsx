@@ -12,6 +12,7 @@ import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas'
 import { MAX_SAVE_TARGETS, WORLD_UNITS_PER_CELL, type ChatEntry, type IntentData, type Point, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
+import type { MonsterSpellEntry } from '../tidy/quadrone/host-api';
 import { defaultSpellTargets } from './spell-target-defaults';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
 import { cancelAreaPlacement, getAreaPlacement, startAreaPlacement, TeleportDraftOwnerContext, type AreaPlacementRequest } from '../store/area-placement';
@@ -286,8 +287,62 @@ const usingLabel = (entry: Extract<ChatEntry, { kind: 'spell_cast' }>): string =
 
 type CastEntry = Extract<ChatEntry, { kind: 'spell_cast' }>;
 type PartFormEntry = Pick<CastEntry, 'id' | 'characterId' | 'tokenId' | 'spellName' | 'level' | 'metamagic' | 'effect'>;
-type SpellEffectDraft = Omit<IntentData<'spell.effect'>, 'entryId' | 'templateId'>;
+export type SpellEffectDraft = Omit<IntentData<'spell.effect'>, 'entryId' | 'templateId'>;
 interface SpellPartDraftHandle { request(): SpellEffectDraft | null }
+/** An undefined request defers all effects to the chat; null means incomplete input. */
+export interface NpcSpellEffectsHandle { request(): SpellEffectDraft[] | undefined | null }
+
+/** Reuses the character spell part forms with a preview of actual statblock casting values. */
+export function NpcSpellTargetOptions({ tokenId, entry, effectsRef, onImmediateChange }:
+  { tokenId: string; entry: MonsterSpellEntry; effectsRef: Ref<NpcSpellEffectsHandle>; onImmediateChange: (immediate: boolean) => void }) {
+  const table = useTable();
+  const state = table.status === 'table' ? table.view.state : undefined;
+  const caster = state?.tokens[tokenId];
+  const targets = Object.values(state?.tokens ?? {}).filter(t => t.mapId === state?.activeMapId).map(t => ({ id: t.id, name: t.name, characterId: t.characterId }));
+  const [defer, setDefer] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const drafts = useRef<Record<number, SpellPartDraftHandle | null>>({});
+  const initial = entry.effectPreview?.initialParts ?? [];
+  const parts = entry.effectPreview?.parts ?? [];
+  const area = entry.effectPreview?.area;
+  const preview: PartFormEntry | undefined = entry.casting && parts.length > 0 ? {
+    id: '', tokenId, spellName: entry.name, level: entry.level,
+    effect: { spellId: entry.spellId, ability: entry.casting.ability, saveDc: entry.casting.saveDc, attackBonus: entry.casting.attackBonus, parts, ...(area ? { area } : {}) },
+  } : undefined;
+  // Weapon attacks currently need a character sheet; unavailable initial parts stay in chat.
+  const supported = preview !== undefined && caster !== undefined && caster.mapId === state?.activeMapId && initial.length > 0 && initial.every(index => parts[index] !== undefined && parts[index].kind !== 'weapon_attack');
+  const immediate = supported && !defer;
+  useEffect(() => { onImmediateChange(immediate); }, [immediate, onImmediateChange]);
+  useImperativeHandle(effectsRef, () => ({ request: () => {
+    if (!immediate) return undefined;
+    const effects: SpellEffectDraft[] = [];
+    for (const index of initial) {
+      const request = drafts.current[index]?.request();
+      if (!request) {
+        setError('Complete os alvos e as opções das partes iniciais da magia.');
+        return null;
+      }
+      effects.push(request);
+    }
+    setError(null);
+    return effects;
+  } }));
+  if (!preview?.effect) return null;
+  return <fieldset className="spell-cast-section npc-spell-target-options">
+    <legend>Efeitos e alvos <GoldHeaderUnderline /></legend>
+    {supported && <label className="checkbox"><input type="checkbox" checked={defer} onChange={event => { setDefer(event.target.checked); setError(null); }} /> Aguardar reações ou gabarito antes de resolver</label>}
+    {!immediate ? <p className="hint">A magia será publicada sem rolar os efeitos. Use-os no chat no momento apropriado.</p> : <div className="spell-cast-parts">
+      <p className="hint">Resolução imediata: não há pausa para reações. Marque a opção acima para resolver depois.</p>
+      {parts.map((part, index) => initial.includes(index) && <section className="spell-cast-part" key={JSON.stringify([entry.spellId, entry.action?.id, index, part.kind, 'count' in part ? part.count : null])}>
+        <p className="spell-cast-part-summary">{part.label && <strong>{part.label}: </strong>}{preview.effect && partSummary(part, preview.effect)}</p>
+        <SpellPartForm entry={preview} part={part} index={index} targets={targets} inDialog draftRef={handle => { drafts.current[index] = handle; }} />
+      </section>)}
+      {parts.length > initial.length && <p className="hint">Outras partes ficam disponíveis no chat para resolver depois.</p>}
+      {area && <p className="hint">Para posicionar um gabarito no mapa, escolha aguardar antes de resolver.</p>}
+    </div>}
+    {error && <p role="alert">{error}</p>}
+  </fieldset>;
+}
 type SpellDamageEntry = Extract<ChatEntry, { kind: 'spell_damage' }>;
 type SpellAppliedEntry = Extract<ChatEntry, { kind: 'spell_applied' }>;
 

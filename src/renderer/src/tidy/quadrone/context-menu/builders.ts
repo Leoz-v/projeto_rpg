@@ -25,6 +25,14 @@ export function buildItemContextMenu(params: {
   onTogglePrepare?: (() => void) | undefined;
   onToggleFavorite?: (() => void) | undefined;
   onTogglePin?: (() => void) | undefined;
+  onToggleAggregatePin?: (() => void) | undefined;
+  aggregatePinned?: boolean;
+  aggregatePinLabel?: string;
+  onDuplicate?: (() => void) | undefined;
+  onCreateScroll?: (() => void) | undefined;
+  onEndConcentration?: (() => void) | undefined;
+  onSpendUse?: (() => void) | undefined;
+  onRestoreUse?: (() => void) | undefined;
   onChooseSection?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
 }): ContextMenuItem[] {
@@ -43,11 +51,17 @@ export function buildItemContextMenu(params: {
   if (params.onToggleFavorite) items.push({
     id:'favorite',label:params.isFavorite?'Remover dos favoritos':'Fixar nos favoritos',icon:params.isFavorite?'fa-regular fa-star fa-fw':'fa-solid fa-star fa-fw inactive',group:'common',onSelect:params.onToggleFavorite,
   });
+  if (params.canEdit && params.onSpendUse) items.push({id:'spend-use',label:'Gastar uso sem conjurar',icon:'fas fa-minus fa-fw',group:'common',onSelect:params.onSpendUse});
+  if (params.canEdit && params.onRestoreUse) items.push({id:'restore-use',label:'Recuperar uso',icon:'fas fa-plus fa-fw',group:'common',onSelect:params.onRestoreUse});
+  if (params.canEdit && params.onDuplicate) items.push({id:'duplicate',label:'Duplicar como ação',icon:'fas fa-clone fa-fw',group:'common',onSelect:params.onDuplicate});
   // Standalone use routes to existing Host controls rather than running Foundry activities.
   if (params.onUse) items.push({id:'use',label:params.useLabel ?? 'Usar / ativar',icon:params.useIcon ?? 'fas fa-dice-d20',group:'action',onSelect:params.onUse});
   if (params.onDisplayInChat) items.push({id:'display-chat',label:'Exibir no chat',icon:'fa-solid fa-comment-dots fa-fw',group:'action',onSelect:params.onDisplayInChat});
+  if (params.onCreateScroll) items.push({id:'create-scroll',label:'Criar pergaminho',icon:'fas fa-scroll fa-fw',group:'action',onSelect:params.onCreateScroll});
+  if (params.onEndConcentration) items.push({id:'end-concentration',label:'Encerrar concentração',icon:'fas fa-unlink fa-fw',group:'state',onSelect:params.onEndConcentration});
   if (params.canEdit && params.onChooseSection) items.push({id:'section',label:'Escolher seção…',icon:'fas fa-layer-group',group:'customize',onSelect:params.onChooseSection});
   if (params.onTogglePin) items.push({id:'pin',label:params.isPinned?'Desafixar da ficha':'Fixar na ficha',icon:params.isPinned?'fa-regular fa-thumbtack':'fa-solid fa-thumbtack',group:'customize',onSelect:params.onTogglePin});
+  if (params.onToggleAggregatePin) items.push({id:'aggregate-pin',label:(params.aggregatePinned?'Desafixar de ':'Fixar em ')+(params.aggregatePinLabel??'Estatísticas'),icon:params.aggregatePinned?'fa-regular fa-thumbtack':'fa-solid fa-thumbtack',group:'customize',onSelect:params.onToggleAggregatePin});
   if (params.canEdit && params.onDelete) items.push({id:'delete',label:'Remover',icon:'fas fa-trash fa-fw',group:'be-careful',danger:true,onSelect:params.onDelete});
   return items;
 }

@@ -28,7 +28,7 @@ import { spellSlotPools, assignSpellSlotHeaders, groupSpellbookByCircle, spellbo
 import { ABILITY_LABEL, nameOf, signed } from '../labels';
 import { spellbookSections, spellChatMessage, spellDescription, spellPreparationPresentation, spellPreparationClass, type PreparationClass, toggleWizardPreparation, wizardPreparationLimit, wizardPreparationSelection, hasSpellFilters, type SpellFilterChoices, type SpellFilterQuery, type SpellSort, type SpellbookSection } from '../spellbook';
 import type { TidyCharacterContext } from '../types';
-const SPELL_COLUMNS = [
+export const SPELL_COLUMNS = [
   { key: 'components', label: 'Componentes', widthRems: 5.625, priority: 6 },
   { key: 'school', label: <i className="fas fa-cauldron" title="Escola" aria-label="Escola" />, widthRems: 2.5, priority: 2 },
   { key: 'castingTime', label: 'Tempo', widthRems: 4, priority: 5 },
@@ -40,12 +40,12 @@ const SPELL_COLUMNS = [
 const SCHOOL_ICONS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation'] as const;
 type SchoolIcon = typeof SCHOOL_ICONS[number];
 const SCHOOL_ALIASES: Readonly<Record<string, SchoolIcon>> = { abj: 'abjuration', con: 'conjuration', div: 'divination', enc: 'enchantment', evo: 'evocation', ill: 'illusion', nec: 'necromancy', trs: 'transmutation' };
-function schoolIcon(value: string): SchoolIcon | undefined {
+export function schoolIcon(value: string): SchoolIcon | undefined {
   const key = value.trim().toLowerCase();
   return SCHOOL_ICONS.find(school => school === key) ?? (Object.hasOwn(SCHOOL_ALIASES, key) ? SCHOOL_ALIASES[key] : undefined);
 }
 
-function SpellCellValue({ column, value, concentration, ritual, materials }: {
+export function SpellCellValue({ column, value, concentration, ritual, materials }: {
   column: typeof SPELL_COLUMNS[number]['key'];
   value: string;
   concentration: boolean | undefined;

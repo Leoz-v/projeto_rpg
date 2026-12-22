@@ -33,7 +33,7 @@ import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
 import { assignSpellClassSource } from './spell-class-sources';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision, setTokenVisionMode, setTokenVisionStatus } from './fog';
 import { removeTokenEffect } from './spell-effects';
-import { endTokenConcentration } from './monster-concentration';
+import { endTokenConcentration, rollTokenConcentration } from './monster-concentration';
 import { resolvePendingSave } from './legendary';
 import { discardInspiration, resolveInspirationSave, resolvePendingAttack, useInspiration } from './inspiration';
 import { multiattackStep, requireMultiattack } from './multiattack';
@@ -46,7 +46,7 @@ import { orphanRepeats, repeatSaveNow } from './repeat-saves';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
-import { rollFromDescription } from './inline-rolls';
+import { rollFromDescription, rollNpcSpellDescription } from './inline-rolls';
 import { answerRoll, cancelRoll, requestRoll } from './roll-requests';
 import { rollNpcD20 } from './npc-rolls';
 import { rollTrinket } from './trinkets';
@@ -302,6 +302,8 @@ export class HostSession extends SessionContext {
       case 'dice.term_save':
       case 'dice.term_remove':
         return customDiceTermOps(this, role, intent);
+      case 'dice.npc_spell_inline_roll':
+        return rollNpcSpellDescription(this, playerId, role, intent.data);
       case 'dice.inline_roll':
         return rollFromDescription(this, playerId, role, intent.data);
       case 'dice.interactive_policy':
@@ -598,11 +600,20 @@ export class HostSession extends SessionContext {
         return spendHitDie(this, playerId, role, intent.data);
       case 'concentration.set':
         return concentrate(this, playerId, role, intent.data.characterId, intent.data.spellId);
+      case 'monster.concentration_check': {
+        const token = this.token(intent.data.tokenId);
+        if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+        if (token.concentration?.spellId !== intent.data.spellId || token.concentration.castingId !== intent.data.castingId) throw violation('A concentração mudou');
+        if (Object.values(this.current.pendingSaves).some(save => save.targetTokenId === token.id && save.concentration === intent.data.spellId)) throw violation('Resolva a salvaguarda pendente');
+        if (token.dead || (token.hp && token.hp.damage >= token.hp.max) || this.conditionsOf(token).conditions.has('incapacitated')) throw violation('Concentração indisponível');
+        return rollTokenConcentration(this, playerId, token, intent.data.dc);
+      }
       case 'concentration.end': {
         if ('tokenId' in intent.data) {
           const token = this.token(intent.data.tokenId);
           if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
           if (!token.concentration) throw violation(`${token.name} não está concentrado`);
+          if (intent.data.spellId !== undefined && (token.concentration.spellId !== intent.data.spellId || token.concentration.castingId !== intent.data.castingId)) throw violation('A concentração mudou');
           return endTokenConcentration(this, playerId, token, 'ended');
         }
         const character = this.ownCharacter(playerId, role, intent.data.characterId);

@@ -195,6 +195,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('dice.tray_roll_finish'), data: z.strictObject({ id: UuidSchema }) }),
   z.strictObject({ kind: z.literal('dice.throw'), data: SharedDieIdentitySchema.extend({ flick: SharedDieFlickSchema.optional() }) }),
   z.strictObject({ kind: z.literal('dice.inline_roll'), data: InlineRollRequestSchema }),
+  z.strictObject({ kind: z.literal('dice.npc_spell_inline_roll'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional(), marker: z.string().min(1).max(240) }) }),
   z.strictObject({
     kind: z.literal('dice.roll'),
     data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), visibility: VisibilitySchema, interactive: InteractiveDicePreferenceSchema.optional() }),
@@ -455,7 +456,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** `extraSpellIds`: as outras magias da mesma ação, na ação que conjura mais de uma (Hellfire Spellcasting; nota 0138). */
   z.strictObject({
     kind: z.literal('monster.cast'),
-    data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional(), extraSpellIds: z.array(IdSchema).min(1).max(2).optional() }),
+    data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional(), extraSpellIds: z.array(IdSchema).min(1).max(2).optional(), effects: CastEffectsSchema.optional() }),
   }),
   z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
@@ -728,7 +729,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('hit_dice.spend'), data: HitDieSpendSchema }),
   z.strictObject({ kind: z.literal('concentration.set'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema }) }),
-  z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]) }),
+  z.strictObject({ kind: z.literal('monster.concentration_check'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional(), dc: z.int().min(10).max(30) }) }),
+  z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema.optional(), castingId: UuidSchema.optional() }).refine(d => d.castingId === undefined || d.spellId !== undefined, { message: 'castingId requires spellId' })]) }),
   z.strictObject({ kind: z.literal('death.set'), data: z.strictObject({ characterId: UuidSchema, deathSaves: DeathSavesSchema }) }),
   z.strictObject({ kind: z.literal('combat.prepare'), data: CombatJoinSchema }),
   z.strictObject({ kind: z.literal('combat.begin'), data: z.strictObject({}) }),

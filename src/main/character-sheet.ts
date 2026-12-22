@@ -2,7 +2,8 @@ import { type Character, type Compendium, crLabel, deriveSheet, type DerivedShee
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
-import { featureConditionReferences, spellConditionReferences } from './sheet-condition-reference';
+import { featureConditionReferences } from './sheet-condition-reference';
+import { presentSpell } from './spell-presentation';
 import { inventoryBaseDefinitionId } from '../shared/inventory-definition-prose';
 import { spellClassChoices } from '../shared/spell-class-sources';
 
@@ -148,32 +149,9 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
     ...sheet.spellcasting.granted.map((g) => g.spellId),
     ...sheet.spellcasting.castable.map((s) => s.spellId),
   ]);
-  const templateLabel = (area: NonNullable<(typeof compendium.spells)[number]['area']>): string => {
-    switch (area.shape) {
-      case 'cube': return `Cubo de ${area.size} ft`;
-      case 'cone': return `Cone de ${area.length} ft`;
-      case 'cylinder': return `Cilindro de ${area.radius} ft de raio × ${area.height} ft de altura`;
-      case 'sphere': return `Esfera de ${area.radius} ft de raio`;
-      case 'emanation': return `Emanação de ${area.radius} ft de raio`;
-      case 'line': return `Linha de ${area.length} × ${area.width} ft`;
-    }
-  };
   const spellDetails: Record<string, SpellPresentation> = {};
   for (const spell of compendium.spells) {
-    if (!spellIds.has(spell.id)) continue;
-    const { level, ritual, concentration, school, castingTime, range } = spell;
-    const components = [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ');
-    const target = spell.area ? ('count' in spell.area && spell.area.count ? `${spell.area.count} × ` : '') + templateLabel(spell.area) : undefined;
-    const conditions = spellConditionReferences(spell.resolution);
-    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components, definition: spell,
-      duration: spell.duration, body: spell.description,
-      ...(conditions.length ? { conditionReferences: conditions } : {}),
-      ...(target !== undefined ? { target } : {}),
-      ...(spell.components.material ? { materials: spell.components.material } : {}),
-      resolutions: spell.resolution.map(part => ({
-        kind: part.kind, label: part.label, ...(part.kind === 'save' ? { saveAbility: part.ability } : {}),
-      })),
-    };
+    if (spellIds.has(spell.id)) spellDetails[spell.id] = presentSpell(spell, true);
   }
   for (const id of spellIds) {
     const description = index.details.get(`spell:${id}`);

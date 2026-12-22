@@ -21,19 +21,29 @@ export function tokenBlock(creature: (id: string) => Creature | undefined, token
   return shiftedCreature(own, shape, { mental: form.keepMental, type: form.takesType !== true });
 }
 
+function tokenArmorDefense(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined) {
+  if (!creature || !token.npcInventory?.armorLoadout || token.characterId !== null || token.summon !== null || token.form || token.shift) return undefined;
+  return npcArmorDefense(creature, token.npcInventory.inventory, token.npcInventory.armorLoadout, item);
+}
+
+/** A mesma restrição de equipamento para todas as conjurações do NPC. */
+export function npcArmorCastBlocked(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined): boolean {
+  return tokenArmorDefense(creature, token, item)?.untrained ?? false;
+}
+
 /** Uma única derivação para a resolução de combate e a apresentação do token. */
 export function tokenCombatDefenses(creature: Creature, token: Token, conditions: ReadonlySet<Condition>, item: (id: string) => Item | undefined) {
   const { defenses, reminders } = creatureDefenses(creature);
   const accessories = token.npcInventory && token.characterId === null && token.summon === null && !token.form && !token.shift
     ? npcInventoryDefenses(token.npcInventory.inventory, token.npcInventory.defensiveItemIds ?? [], item) : [];
-  const replacement = token.npcInventory?.armorLoadout && token.characterId === null && token.summon === null && !token.form && !token.shift
-    ? npcArmorDefense(creature, token.npcInventory.inventory, token.npcInventory.armorLoadout, item) : undefined;
+  const replacement = tokenArmorDefense(creature, token, item);
   const passive = token.npcInventory && token.characterId === null && token.summon === null && !token.form && !token.shift
     ? npcInventoryPassiveEffects(token.npcInventory.inventory, token.npcInventory.passiveItemIds ?? [], item) : [];
   const effects = [...token.spellEffects, ...accessories, ...passive, ...(replacement?.effects ?? [])];
   const saveEffects = tokenEquipmentRollEffects(creature, token, item, 'save').filter(source => source.effects.some(effect => effect.type === 'flat_bonus'));
   return {
     creature,
+    armorCastBlocked: replacement?.untrained ?? false,
     ac: creatureAc(replacement?.ac ?? creature.ac, effects),
     defenses: withEffectDefenses(conditionDefenses(conditions, defenses), effects),
     reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name), ...saveEffects.map(source => 'Bônus de salvaguarda adicional: ' + source.name), ...passive.map(source => 'Efeito passivo adicional: ' + source.name)],
@@ -46,7 +56,7 @@ export function tokenEquipmentRollEffects(creature: Creature | undefined, token:
   if (!creature || !current || token.characterId !== null || token.summon !== null || token.form || token.shift) return [];
   const result = roll === 'save' ? npcInventorySaveEffects(current.inventory, current.saveItemIds ?? [], item)
     : roll === 'initiative' ? npcInventoryPassiveEffects(current.inventory, current.passiveItemIds ?? [], item) : [];
-  const armor = current.armorLoadout ? npcArmorDefense(creature, current.inventory, current.armorLoadout, item) : undefined;
+  const armor = tokenArmorDefense(creature, token, item);
   if (armor?.untrained) {
     if (roll === 'save') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'save.str' }, { type: 'disadvantage', target: 'save.dex' }] });
     if (roll === 'check') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'check.str' }, { type: 'disadvantage', target: 'check.dex' }] });

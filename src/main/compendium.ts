@@ -1,4 +1,6 @@
 import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
+import { presentSpell, npcComponentExemption } from './spell-presentation';
 import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
 import { homebrewRestoration, type Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -146,6 +148,15 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
         level: s.level ?? spell.level,
         concentration: spell.concentration && !s.noConcentration,
         structured: spell.resolution.length > 0,
+        presentation: presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier,
+          exemption: npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note) }),
+        effectPreview: {
+          parts: resolveSpellParts(spell, { slotLevel: s.level ?? spell.level, characterLevel: 1, modifier: s.modifier }),
+          initialParts: initialSpellPartIndices(spell),
+          ...(spell.area ? { area: spell.area } : {}),
+        },
+        casting: { ability: s.ability, modifier: s.modifier, attackBonus: s.attackBonus, saveDc: s.saveDc },
+        ...(s.action ? { activation: creature.actions.find(action => action.id === s.action?.id)?.activation } : {}),
         ...(s.note !== undefined ? { note: s.note } : {}),
         ...(s.use ? { use: s.use } : {}),
         ...(s.action ? { action: { id: s.action.id, name: s.action.name, ...(s.action.limit ? { limit: s.action.limit } : {}), ...(s.action.count !== undefined ? { count: s.action.count } : {}) } } : {}),
@@ -240,6 +251,7 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   return {
     ...(resolved ? { resolved } : {}),
     baseAc: creature.ac, ac: result.ac,
+    armorCastBlocked: result.armorCastBlocked,
     ...defensePresentation(defenses),
     reminders: result.reminders,
   };
@@ -249,6 +261,6 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
 /** Apenas entradas do círculo solicitado, sem alterar o catálogo ou a ficha. */
 export function spellCatalog(compendium: Compendium, level: number): SpellCatalogEntry[] {
   return compendium.spells.filter(spell => spell.level === level)
-    .map(({ id, name, level, castingTime, range, description }) => ({ id, name, level, castingTime, range, description }))
+    .map(spell => ({ id: spell.id, name: spell.name, level: spell.level, castingTime: spell.castingTime, range: spell.range, description: spell.description, presentation: presentSpell(spell) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id));
 }
