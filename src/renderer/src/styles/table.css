@@ -506,7 +506,31 @@
   align-items: center;
 }
 .map-zoom > div { display: contents; }
-.map-zoom button[aria-pressed='false'] { color: var(--muted); opacity: .6; }
+.map-zoom > .map-effects { display: block; position: relative; }
+.map-effects > button[data-off='true'] { color: var(--muted); opacity: .6; }
+.map-effects > button[aria-expanded='true'] { background: var(--raised); }
+.map-effects-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: grid;
+  gap: 10px;
+  width: 15rem;
+  padding: 12px;
+  background: #1b1e25f5;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: var(--depth);
+}
+/* Alone in the corner (3D map), the toolbar is right above: open sideways. */
+.map-effects:only-child .map-effects-panel { right: calc(100% + 12px); bottom: -4px; }
+.map-effects-panel label { display: grid; gap: 4px; }
+.map-effects-panel .row { flex-wrap: nowrap; align-items: center; margin: 0; }
+.map-effects-panel .row > * { margin: 0; }
+.map-effects-panel input[type='range'] { flex: 1; min-width: 0; }
+.map-zoom .map-effects-panel output { min-width: 62px; }
+.map-zoom .map-effects-panel button { display: block; width: auto; height: auto; min-height: 36px; margin: 0; padding: 6px 12px; background: var(--raised); }
+.map-effects-panel .hint { margin: 0; }
 .map-zoom output { min-width: 48px; font-size: .9rem; font-variant-numeric: tabular-nums; text-align: center; }
 .map-zoom button {
   display: grid;

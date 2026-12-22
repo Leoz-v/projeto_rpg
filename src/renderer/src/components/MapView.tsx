@@ -9,7 +9,7 @@ import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
 import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
-import type { CombatFxEvent } from '../canvas/combat-fx-events';
+import { type CombatFxEvent, numbersOnly } from '../canvas/combat-fx-events';
 import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { LoadingNotice } from './LoadingNotice';
@@ -31,7 +31,7 @@ import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag
 import { Map3DView } from './Map3DView';
 import { MapPings, pingHandler } from './MapPings';
 import { useMapEffects } from '../store/map-effects';
-import { MapEffectsToggle } from './MapEffectsToggle';
+import { MapEffectsMenu } from './MapEffectsMenu';
 import { recordFx, useCombatFx } from './use-combat-fx';
 import { useEffectTokens } from './use-effect-tokens';
 import { useTeleportMist } from './use-teleport-mist';
@@ -457,10 +457,10 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     });
   }, [effectTokens, stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, routeActive, routeToken]);
 
-  useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
-  const mapEffects = useMapEffects();
-  const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(host.current, stage?.playCombatFx(events)); }, [stage]);
-  useCombatFx(view, mapEffects && stage !== null, playCombatFx);
+  const { mode: effectsMode } = useMapEffects();
+  useTeleportMist(view,stage!==null&&effectsMode==='full',events=>{recordFx(host.current,stage?.playTeleportMist(events).map(()=>({style:'teleport'})));});
+  const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(host.current, stage?.playCombatFx(effectsMode === 'numbers' ? numbersOnly(events) : events)); }, [stage, effectsMode]);
+  useCombatFx(view, effectsMode !== 'off' && stage !== null, effectsMode === 'full', playCombatFx);
 
   useEffect(() => {
     if (!stage || !rulerActive || teleportPlacement || fogTool !== 'none' || wallTool !== 'none' || !map?.id) return;
@@ -706,7 +706,7 @@ function MapZoom({ stage }: { stage: MapStage }) {
   const zoom = useSyncExternalStore(stage.watchZoom, stage.zoomLevel);
   return (
     <div className="map-zoom">
-      <MapEffectsToggle />
+      <MapEffectsMenu />
       <div role="group" aria-label="Zoom do mapa">
       <button type="button" title="Afastar" aria-label="Afastar" disabled={zoom <= MIN_ZOOM} onClick={() => { stage.zoomFromCenter(0.8); }}>
         <Icon name="minus" />

@@ -45,6 +45,8 @@ export interface HpFxEvent extends FxBase {
   change: 'damage' | 'healing' | 'temporary';
   /** Absent when this viewer does not see the hit points: only the light shows. */
   amount?: number;
+  /** Just the number, without light or sound. */
+  plain?: true;
 }
 
 export type CombatFxEvent = TokenFxEvent | AreaFxEvent | HpFxEvent;
@@ -86,6 +88,15 @@ export function visibleFx(events: readonly CombatFxEvent[], seen: (tokenId: stri
   return events.flatMap(({ sourceTokenId, ...event }) => {
     if (event.style !== 'area' && !seen(event.targetTokenId)) return [];
     return [sourceTokenId !== undefined && seen(sourceTokenId) ? { ...event, sourceTokenId } : event];
+  });
+}
+
+/** What is left for who wants no animation: misses, criticals and hit points. */
+export function numbersOnly(events: readonly CombatFxEvent[]): CombatFxEvent[] {
+  return events.flatMap((event): CombatFxEvent[] => {
+    if (event.style === 'area') return [];
+    if (event.style === 'hp') return event.amount === undefined ? [] : [{ ...event, plain: true }];
+    return event.hit && !event.critical ? [] : [{ ...event, style: 'words' }];
   });
 }
 

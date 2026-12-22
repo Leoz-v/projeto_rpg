@@ -1,11 +1,13 @@
 import { useContext, useEffect, useRef } from 'react';
 import type { TableView } from '../../../shared/ipc';
+import { cuesOf } from '../canvas/combat-fx';
 import type { CombatFxEvent } from '../canvas/combat-fx-events';
+import { fxAudio } from '../canvas/fx-sound';
 import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 import { combatFxSequence, readLiveCombatFx } from '../store/table';
 
 /** Plays live attack and spell effects once their 3D dice have settled, together with the chat text. */
-export function useCombatFx(view: TableView, enabled: boolean, play: (events: readonly CombatFxEvent[]) => void): void {
+export function useCombatFx(view: TableView, enabled: boolean, sound: boolean, play: (events: readonly CombatFxEvent[]) => void): void {
   const reveal = useContext(DiceChatRevealContext);
   const cursor = useRef(combatFxSequence());
   const waiting = useRef<CombatFxEvent[]>([]);
@@ -14,6 +16,7 @@ export function useCombatFx(view: TableView, enabled: boolean, play: (events: re
     cursor.current = combatFxSequence();
     if (!enabled) { waiting.current = []; return; }
     waiting.current.push(...fresh);
+    if (sound) fxAudio.prepare(fresh.flatMap((event) => Object.values(cuesOf(event))));
     const flush = () => {
       if (!waiting.current.length) return;
       const held = reveal?.snapshot();
@@ -25,10 +28,10 @@ export function useCombatFx(view: TableView, enabled: boolean, play: (events: re
     };
     flush();
     return reveal?.subscribe(flush);
-  }, [view, enabled, play, reveal]);
+  }, [view, enabled, sound, play, reveal]);
 }
 
 /** Leaves on the map element what it has played, for the end-to-end tests. */
-export function recordFx(node: HTMLElement | null, shown: readonly CombatFxEvent[] | undefined): void {
+export function recordFx(node: HTMLElement | null, shown: readonly { style: string }[] | undefined): void {
   if (node && shown?.length) node.dataset['combatFx'] = [node.dataset['combatFx'], ...shown.map((event) => event.style)].filter(Boolean).join(' ').slice(-200);
 }

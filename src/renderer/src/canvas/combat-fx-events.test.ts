@@ -2,7 +2,7 @@ import type { SpellAnimation } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import type { AreaTemplate, ChatEntry } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
-import { deriveCombatFx, visibleFx } from './combat-fx-events';
+import { deriveCombatFx, numbersOnly, visibleFx } from './combat-fx-events';
 
 type Attack = Extract<ChatEntry, { kind: 'attack_roll' }>;
 type Cast = Extract<ChatEntry, { kind: 'spell_cast' }>;
@@ -194,6 +194,13 @@ describe('hit points on the token', () => {
       expect(events).toMatchObject([{ change: 'healing', targetTokenId: target }]);
       expect(events[0]).not.toHaveProperty('amount');
     }
+  });
+
+  it('leaves only words and numbers for who wants no animation', () => {
+    const miss = attack({ id: 'miss', hit: false });
+    const events = derive([attack(), miss, attack({ id: 'crit', critical: true }), applied(), heal('hero')]);
+    expect(numbersOnly(events).map((e) => [e.entryId, e.style])).toEqual([['miss', 'words'], ['crit', 'words'], ['applied', 'hp']]);
+    expect(numbersOnly(events).at(-1)).toMatchObject({ plain: true });
   });
 
   it('reads the hit points of a monster for who sees them', () => {

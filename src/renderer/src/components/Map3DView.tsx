@@ -55,8 +55,8 @@ import { createTeleportPreviewEvaluator, TeleportPreview3d, type LandingPreview,
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { MapPings, pingHandler } from './MapPings';
 import { useMapEffects } from '../store/map-effects';
-import type { CombatFxEvent } from '../canvas/combat-fx-events';
-import { MapEffectsToggle } from './MapEffectsToggle';
+import { type CombatFxEvent, numbersOnly } from '../canvas/combat-fx-events';
+import { MapEffectsMenu } from './MapEffectsMenu';
 import { recordFx, useCombatFx } from './use-combat-fx';
 import { useEffectTokens } from './use-effect-tokens';
 import { useTeleportMist } from './use-teleport-mist';
@@ -779,10 +779,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
   }, [effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
 
-  useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&previewId===null,events=>viewer?.tokens3d.playTeleportMist(events));
-  const mapEffects = useMapEffects();
-  const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(hostRef.current, viewer?.tokens3d.playCombatFx(events)); }, [viewer]);
-  useCombatFx(view, mapEffects && !draftOnly && viewer !== null && !loading, playCombatFx);
+  const { mode: effectsMode } = useMapEffects();
+  useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&effectsMode==='full',events=>{recordFx(hostRef.current,viewer?.tokens3d.playTeleportMist(events).map(()=>({style:'teleport'})));});
+  const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(hostRef.current, viewer?.tokens3d.playCombatFx(effectsMode === 'numbers' ? numbersOnly(events) : events)); }, [viewer, effectsMode]);
+  useCombatFx(view, effectsMode !== 'off' && !draftOnly && viewer !== null && !loading, effectsMode === 'full', playCombatFx);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
@@ -941,7 +941,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       {viewer && !loading && !picking && previewId === null && !state.combat && (
         <MapPings key={map.id} mapId={map.id} stage={viewer.tokens3d} players={state.players} />
       )}
-      {viewer && !loading && <div className="map-zoom"><MapEffectsToggle /></div>}
+      {viewer && !loading && <div className="map-zoom"><MapEffectsMenu /></div>}
       {dropHoverLabel !== null && (
         <p className="map-drop-hint" role="status">
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa

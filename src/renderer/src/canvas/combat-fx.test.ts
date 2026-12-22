@@ -163,3 +163,34 @@ describe('words over the token', () => {
     expect((heights[1] ?? 0) - (heights[2] ?? 0)).toBeGreaterThan(30);
   });
 });
+
+describe('sound cues', () => {
+  const heard = (events: Parameters<CombatFx['play']>[0], until: number) => {
+    const cues: string[] = [];
+    const fx = new CombatFx((cue) => { cues.push([cue.moment, cue.weapon ?? cue.element].join(' ')); });
+    fx.play(events);
+    for (let now = 1000; now <= 1000 + until; now += 16) fx.tick('map', (id) => anchors[id], now);
+    return cues;
+  };
+  const flight = flightMs(500, 50);
+
+  it('sounds once when it leaves and once when it lands', () => {
+    expect(heard([event], flight - 30)).toEqual(['launch fire']);
+    expect(heard([event], 3000)).toEqual(['launch fire', 'hit fire']);
+    expect(heard([{ ...event, hit: false }], 3000)).toEqual(['launch fire']);
+  });
+
+  it('tells weapons apart and gives areas their own', () => {
+    const steel = { ...event, element: 'steel' } as const;
+    expect(heard([{ ...steel, style: 'slash' }], 3000)).toEqual(['swing blade', 'hit blade']);
+    expect(heard([{ ...steel, style: 'impact' }], 3000)).toEqual(['swing club', 'hit club']);
+    expect(heard([{ ...steel, style: 'arrow' }], 3000)).toEqual(['launch arrow', 'hit arrow']);
+    expect(heard([{ entryId: 'e', mapId: 'map', style: 'area', shape: { shape: 'circle', center: { x: 5, y: 1 }, radius: 10 }, arrival: 'none', witnessIds: [], color: 1, element: 'frost', index: 0, count: 1 }], 3000)).toEqual(['area frost']);
+  });
+
+  it('is silent for words alone and for damage that already landed', () => {
+    const hp = { entryId: 'e', mapId: 'map', style: 'hp', targetTokenId: 'b', amount: 3, color: 1, element: 'holy', index: 0, count: 1 } as const;
+    expect(heard([{ ...event, style: 'words', critical: true }, { ...hp, change: 'damage' }, { ...hp, change: 'healing', plain: true }], 3000)).toEqual([]);
+    expect(heard([{ ...hp, change: 'healing' }], 3000)).toEqual(['heal holy']);
+  });
+});
