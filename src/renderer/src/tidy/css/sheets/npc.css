@@ -512,7 +512,20 @@
     width: 100%;
   }
   .npc-edit-fields input[type="checkbox"] { width: auto; justify-self: end; }
-  .npc-advanced-fields { padding: .5rem; min-width: 0; }
+  .npc-advanced-fields { padding: .5rem; min-width: 0; border: 0; margin: 0; }
+  .npc-statblock-edit .tidy-table-actions > .button {
+    --t5e-button-size: 1.5rem;
+    flex: 0 0 1.5rem;
+    min-inline-size: 0;
+  }
+  .npc-statblock-edit .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
+  .statblock > .tidy-shared-action-bar:has(+ .npc-statblock-edit) {
+    flex-wrap: wrap;
+    search { flex: 1 1 10rem; min-inline-size: min(10rem, 100%); }
+    .button-group { flex-wrap: wrap; max-inline-size: 100%; }
+  }
+  .npc-feature-draft-editor { padding: .5rem; min-width: 0; }
+  .npc-feature-schema { min-width: 0; border: 0; margin: 0; padding: .25rem 0; }
   .npc-edit-section > summary {
     display: list-item;
     cursor: pointer;

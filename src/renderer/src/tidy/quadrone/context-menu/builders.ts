@@ -29,6 +29,7 @@ export function buildItemContextMenu(params: {
   aggregatePinned?: boolean;
   aggregatePinLabel?: string;
   onDuplicate?: (() => void) | undefined;
+  duplicateLabel?: string;
   onCreateScroll?: (() => void) | undefined;
   onEndConcentration?: (() => void) | undefined;
   onSpendUse?: (() => void) | undefined;
@@ -53,7 +54,7 @@ export function buildItemContextMenu(params: {
   });
   if (params.canEdit && params.onSpendUse) items.push({id:'spend-use',label:'Gastar uso sem conjurar',icon:'fas fa-minus fa-fw',group:'common',onSelect:params.onSpendUse});
   if (params.canEdit && params.onRestoreUse) items.push({id:'restore-use',label:'Recuperar uso',icon:'fas fa-plus fa-fw',group:'common',onSelect:params.onRestoreUse});
-  if (params.canEdit && params.onDuplicate) items.push({id:'duplicate',label:'Duplicar como ação',icon:'fas fa-clone fa-fw',group:'common',onSelect:params.onDuplicate});
+  if (params.canEdit && params.onDuplicate) items.push({id:'duplicate',label:params.duplicateLabel ?? 'Duplicar como ação',icon:'fas fa-clone fa-fw',group:'common',onSelect:params.onDuplicate});
   // Standalone use routes to existing Host controls rather than running Foundry activities.
   if (params.onUse) items.push({id:'use',label:params.useLabel ?? 'Usar / ativar',icon:params.useIcon ?? 'fas fa-dice-d20',group:'action',onSelect:params.onUse});
   if (params.onDisplayInChat) items.push({id:'display-chat',label:'Exibir no chat',icon:'fa-solid fa-comment-dots fa-fw',group:'action',onSelect:params.onDisplayInChat});

@@ -837,12 +837,12 @@
 
 /* Native Quadrone starts names next to the row icon. The Host's general
  * button centering must not leak into the character table's expand trigger. */
-.tidy5e-sheet.application.quadrone.character .tidy-table-row-v2 .item-name {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .tidy-table-row-v2 .item-name {
   justify-content: flex-start;
   text-align: start;
 }
 
-.tidy5e-sheet.application.quadrone.character .tidy-table-row-v2 .item-name .cell-text {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .tidy-table-row-v2 .item-name .cell-text {
   min-inline-size: 0;
 }
 

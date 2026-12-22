@@ -1,6 +1,7 @@
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
 import { NpcAdvancedFields } from './content/NpcAdvancedFields';
+import type { NpcDefinitionEdit } from '../tidy/quadrone/components/NpcDefinitionFields';
 import type { Creature } from 'rules-engine/schemas';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import '../tidy/css/foundry-bridge.css';
@@ -454,7 +455,7 @@ export function TidyNpcSheetHost({
   const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
   const block = resolved?.block;
   const sourceRevision = Object.values(view.state.content ?? {}).find(record => record.kind === 'creature' && record.status === 'published' && record.definition.id === token.monsterId)?.revision ?? null;
-  const definitionEdit = isGm && block && token.characterId === null && token.monsterId !== null && !token.form && !token.shift && !token.summon ? {
+  const definitionEdit: NpcDefinitionEdit | undefined = isGm && block && token.characterId === null && token.monsterId !== null && !token.form && !token.shift && !token.summon ? {
     definition: block.creature,
     sourceKey: JSON.stringify([token.monsterId, sourceRevision]),
     available: view.state.combat === null && Object.keys(view.state.pendingAttacks).length === 0 && Object.keys(view.state.pendingSaves).length === 0 && defenses.effectiveDefensesStatus === undefined,
@@ -464,7 +465,7 @@ export function TidyNpcSheetHost({
       if (result.value.status === 'rejected') return result.value.message;
       return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
     },
-    renderAdvanced: (draft: Creature, change: (next: Creature) => void) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} />,
+    renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} />,
   } : undefined;
   const actions = resolved?.actions ?? [];
   const compound = block ? multiattackRows(block.creature.actions) : [];

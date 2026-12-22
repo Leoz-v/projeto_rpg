@@ -861,7 +861,7 @@ function NpcSheetInstance({
               <div className={tabSelection.contentsClass} style={tabSelection.contentsStyle}>
                 <TidyPersistentTab active={tabSelection.isTabActive('statblock')} available={tabSelection.isTabAvailable('statblock')}>
                   <div {...tabPanelAttributes('statblock', tabSelection.isTabActive('statblock'), 'tidy-tab statblock')}>
-                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId}
+                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, definitionBusy || draftStale || !definitionEdit.available, theme) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId}
                       resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
                       combatActions={canEdit && resourceUses ? combatActions : undefined} execute={runResourceAction} /> }
                   </div>

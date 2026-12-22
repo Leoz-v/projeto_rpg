@@ -13,3 +13,6 @@ O Host valida a origem e a revisão, as referências e os limites do catálogo a
 ## Alternativas e consequências
 
 Alterar o bloco original em todos os tokens ou acrescentar ajustes arbitrários de valores finais comprometeria a separação entre conteúdo declarativo e estado. Uma variante por edição mantém os dados auditáveis, reutilizáveis no compêndio e os outros NPCs intactos, ao custo de uma entrada nova. O protocolo sobe a 248; não há mudança de esquema do banco.
+## Refinamento do modo de edição
+
+A aba Estatísticas mantém as tabelas de traços e ações da Quadrone ao desbloquear a ficha. O mestre pesquisa, filtra, adiciona, edita, duplica e remove linhas no rascunho; o formulário declarativo validado é aberto apenas para a linha escolhida. Os identificadores das linhas existentes são imutáveis e cópias recebem novos identificadores. As configurações avançadas do bloco continuam acessíveis. Nenhuma operação da tabela de edição gasta recursos ou publica alterações antes de Salvar variante. A conjuração genérica é editada no grimório dedicado, sem duplicar rotas de magia.

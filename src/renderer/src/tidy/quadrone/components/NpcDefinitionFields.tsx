@@ -1,6 +1,7 @@
 import type { Creature } from 'rules-engine/schemas';
 import { CreatureTypeSchema, SizeSchema } from 'rules-engine/schemas';
 import type { ReactNode } from 'react';
+import type { TidyTheme } from '../types';
 import { ABILITY_LABEL, sizeLabel, SKILL_LABEL } from '../labels';
 import { npcCreatureTypeLabel } from './NpcTraits';
 import type { Ability, Skill } from '../host-api';
@@ -10,7 +11,7 @@ export interface NpcDefinitionEdit {
   sourceKey: string;
   available: boolean;
   save: (definition: Creature) => Promise<string | null>;
-  renderAdvanced: (definition: Creature, change: (next: Creature) => void) => ReactNode;
+  renderAdvanced: (definition: Creature, change: (next: Creature) => void, disabled: boolean, theme: TidyTheme) => ReactNode;
 }
 
 export type NpcDraftChange = (next: Creature) => void;
