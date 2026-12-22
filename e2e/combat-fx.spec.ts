@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs';
+import type { VttApi } from '../src/shared/ipc';
+import type { Intent } from '../src/shared/protocol';
+import { expect, test, type Person } from './support/app';
+import { canvas, createMap, stateOf } from './support/map';
+
+async function send(person: Person, intent: Intent): Promise<void> {
+  const refused = await person.page.evaluate(async (i) => {
+    const result = await (window as unknown as { vtt: VttApi }).vtt.sendIntent(i);
+    return result.ok ? (result.value.status === 'rejected' ? result.value.message : null) : result.error.message;
+  }, intent);
+  expect(refused).toBeNull();
+}
+
+type TokenData = Partial<Extract<Intent, { kind: 'token.create' }>['data']>;
+async function addToken(gm: Person, name: string, x: number, y: number, extra: TokenData = { monsterId: 'goblin_warrior' }): Promise<string> {
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  await send(gm, { kind: 'token.create', data: { mapId, name, position: { x, y }, size: 'medium', ...extra } });
+  const id = Object.values((await stateOf(gm)).tokens).find((token) => token.name === name)?.id;
+  if (!id) throw new Error('Missing token ' + name);
+  return id;
+}
+
+/** The wizard fixture knows Magic Missile. */
+async function addWizard(gm: Person): Promise<string> {
+  await send(gm, { kind: 'character.create', data: { name: 'Elora' } });
+  const id = Object.values((await stateOf(gm)).characters).find((c) => c.name === 'Elora')?.id ?? '';
+  const { character } = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/elf-wizard-7.json', 'utf8')) as {
+    character: Pick<Extract<Intent, { kind: 'character.update' }>['data'], 'baseScores' | 'steps'>;
+  };
+  await send(gm, { kind: 'character.update', data: { characterId: id, baseScores: character.baseScores, steps: character.steps } });
+  await addToken(gm, 'Elora', 100, 100, { characterId: id });
+  return id;
+}
+
+const played = async (person: Person): Promise<string[]> =>
+  ((await person.page.locator('.map-canvas').getAttribute('data-combat-fx')) ?? '').split(' ').filter(Boolean);
+
+test('attacks and missiles play on the map after the dice, for those who see them, and can be turned off', async ({ table: { gm, player } }) => {
+  test.setTimeout(120_000);
+  await createMap(gm, 'Arena');
+  await expect(canvas(player)).toBeVisible();
+  const attacker = await addToken(gm, 'Goblin', 300, 300);
+  const target = await addToken(gm, 'Alvo', 700, 300);
+  const wizard = await addWizard(gm);
+  // The player's system asks for less motion: no dice, so nothing holds the effect.
+  await player.page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => Object.keys((await stateOf(player)).tokens).length).toBe(3);
+
+  const strike = (actionId: string): Promise<void> =>
+    send(gm, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId }, targetTokenId: target, visibility: 'public' } });
+  await strike('shortbow');
+  await expect.poll(() => played(player)).toEqual(['arrow']);
+  expect(await played(gm)).toEqual([]);
+  await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(['arrow']);
+
+  await send(gm, { kind: 'spell.cast', data: { characterId: wizard, spellId: 'magic_missile', using: { slot: { level: 1 } } } });
+  const cast = (await stateOf(gm)).chat.findLast((entry) => entry.kind === 'spell_cast')?.id ?? '';
+  await send(gm, { kind: 'spell.effect', data: { entryId: cast, part: 0, targetTokenIds: [target, target, attacker] } });
+  await expect.poll(() => played(player)).toEqual(['arrow', 'dart', 'dart', 'dart']);
+
+  // A secret attack and one against a hidden token stay with the GM.
+  await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId: 'scimitar' }, targetTokenId: target, visibility: 'gm' } });
+  await expect.poll(() => played(gm), { timeout: 30_000 }).toEqual(['arrow', 'dart', 'dart', 'dart', 'slash']);
+  expect(await played(player)).toEqual(['arrow', 'dart', 'dart', 'dart']);
+
+  const toggle = player.page.getByRole('button', { name: 'Efeitos no mapa', exact: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const before = (await stateOf(player)).chat.length;
+  await strike('scimitar');
+  await expect.poll(async () => (await stateOf(player)).chat.length).toBeGreaterThan(before);
+  await toggle.click();
+  await strike('shortbow');
+  // Turning it back on does not replay what was missed.
+  await expect.poll(() => played(player)).toEqual(['arrow', 'dart', 'dart', 'dart', 'arrow']);
+});

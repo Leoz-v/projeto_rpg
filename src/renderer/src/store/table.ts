@@ -2,7 +2,9 @@ import { useSyncExternalStore } from 'react';
 import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, SyncedTableView, TableEvent, TableView } from '../../../shared/ipc';
 import type { Intent, MapPing } from '../../../shared/protocol';
 import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
+import { deriveCombatFx, type CombatFxEvent } from '../canvas/combat-fx-events';
 import { TableReplica } from '../../../shared/table-sync';
+import { createLiveEvents } from './live-events';
 import { reportLoading, resetLoading } from './loading';
 
 /**
@@ -33,16 +35,15 @@ const replica = new TableReplica();
 let resyncing = false;
 
 let started = false;
-let mistSequence=0;
-let mistEvents:{sequence:number;at:number;event:TeleportMistEvent}[]=[];
-export const teleportMistSequence=()=>mistSequence;
-export function readLiveTeleportMist(after:number):TeleportMistEvent[]{
-  const now=performance.now();
-  return mistEvents.filter(e=>e.sequence>after&&now-e.at<3000).map(e=>e.event);
-}
+const mist = createLiveEvents<TeleportMistEvent>(32);
+export const teleportMistSequence = mist.sequence;
+export const readLiveTeleportMist = mist.read;
+const combatFx = createLiveEvents<CombatFxEvent>(64);
+export const combatFxSequence = combatFx.sequence;
+export const readLiveCombatFx = combatFx.read;
 
 function set(next: TableSnapshot): void {
-  if(next.status!=='table'||snapshot.status!=='table'||next.view.state.campaign.id!==snapshot.view.state.campaign.id)mistEvents=[];
+  if(next.status!=='table'||snapshot.status!=='table'||next.view.state.campaign.id!==snapshot.view.state.campaign.id){mist.clear();combatFx.clear();}
   snapshot = next;
   if (next.status !== 'table') {
     replica.clear();
@@ -59,11 +60,8 @@ const content = ({ rev, state, chatFrom, chatEpoch, persistence }: SyncedTableVi
 function publish(event: Extract<TableEvent, { kind: 'state' }>, current: TableView): void {
   const next={...current,rev:event.rev,state:event.state,chatFrom:event.chatFrom,...(event.chatEpoch === undefined ? {} : {chatEpoch:event.chatEpoch}),...(event.persistence?{persistence:event.persistence}:{})};
   // Capture every IPC transition before React batches rendering.
-  const events=deriveTeleportMist(current,next);
-  if(events.length){
-    const at=performance.now();
-    mistEvents=[...mistEvents,...events.map(event=>({sequence:++mistSequence,at,event}))].slice(-32);
-  }
+  mist.push(deriveTeleportMist(current, next));
+  combatFx.push(deriveCombatFx(current, next));
   for (const listener of diceListeners) listener(event, current.state.combat);
   set({ status:'table',view:next });
 }

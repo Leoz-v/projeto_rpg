@@ -505,6 +505,8 @@
   display: flex;
   align-items: center;
 }
+.map-zoom > div { display: contents; }
+.map-zoom button[aria-pressed='false'] { color: var(--muted); opacity: .6; }
 .map-zoom output { min-width: 48px; font-size: .9rem; font-variant-numeric: tabular-nums; text-align: center; }
 .map-zoom button {
   display: grid;
