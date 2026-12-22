@@ -29,6 +29,7 @@ extraResources:
 asarUnpack:
   - '**/*.node'
   - 'out/main/chunks/catalog-3d-worker-*.js'
+  - 'out/main/chunks/preview-worker-*.js'
 win:
   target: nsis
 nsis:

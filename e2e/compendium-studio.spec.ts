@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { VttApi } from '../src/shared/ipc';
-import { expect, openTool, test } from './support/app';
+import { confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
 test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
@@ -48,4 +48,32 @@ test('GM previews and imports a Compendium Studio package as private drafts', as
   await openTool(player, 'Compêndio');
   await expect(player.page.getByRole('region', { name: 'Compendium Studio', exact: true })).toHaveCount(0);
   expect(await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.previewStudioPackage())).toMatchObject({ ok: false });
+});
+
+test('GM installs an indexed library, reads journal and copies selected entries', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ver Sample journal' }).click();
+  await expect(library.getByText('Sample notes.')).toBeVisible();
+  await library.getByRole('checkbox', { name: 'Sample gear' }).check();
+  await library.getByRole('checkbox', { name: 'Sample spell' }).check();
+  await library.getByRole('button', { name: 'Copiar selecionados (2)' }).click();
+  await expect(library.getByText(/2 rascunhos criados/)).toBeVisible();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {}).length).toBe(2);
+  expect(Object.values((await stateOf(player)).content ?? {})).toHaveLength(0);
+  const batch = gm.page.getByRole('region', { name: 'Publicar rascunhos em conjunto' });
+  await batch.getByRole('button', { name: 'Publicar rascunhos em conjunto' }).click();
+  await batch.getByRole('button', { name: 'Marcar tudo' }).click();
+  await batch.getByRole('button', { name: 'Publicar selecionados (2)' }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => Object.values((await stateOf(player)).content ?? {}).map(entry => entry.status)).toEqual(['published', 'published']);
 });

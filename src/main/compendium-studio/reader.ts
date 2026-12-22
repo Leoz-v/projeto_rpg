@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto';
+import { AssetStore, sha256Hex, sniffImageMime } from '../assets/store';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { z } from 'zod';
+import type { StudioLibraryPackage, StudioLibraryRecord, StudioLibraryAsset } from './library-data';
 import { ContentKindSchema, ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
 import { blockedStudioRecords, mapStudioRecords, studioDefinitionId, studioPackageKey, studioSrdIds, type StudioNativeRecord } from './mapping';
 import {
@@ -71,18 +74,21 @@ async function readBounded(path: string, limit: number): Promise<Buffer> {
 }
 
 /** Prévia sem efeitos colaterais: não grava, não baixa, não executa automações. */
-export interface StudioInspection { preview: StudioPreview; entries: ContentPayload[] }
+export interface StudioPreviewInspection { preview: StudioPreview; entries: ContentPayload[]; revision: string }
+export interface StudioInspection extends StudioPreviewInspection { library: StudioLibraryPackage }
 export async function readStudioPackage(manifestFile: string): Promise<StudioInspection> {
   if (basename(manifestFile) !== 'manifest.json') reject('Escolha o manifest.json exportado pelo Compendium Studio.');
   const root = await realpath(dirname(manifestFile));
   const claimed = new Set<string>();
   let bytes = 0;
+  const fingerprint = createHash('sha256');
   async function json<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const key = path.toLowerCase();
     if (claimed.has(key)) reject('Arquivo de pacote repetido: ' + path);
     claimed.add(key);
     const buffer = await readBounded(await packageFile(root, path), Math.min(MAX_JSON_BYTES, MAX_PACKAGE_JSON_BYTES - bytes));
     bytes += buffer.length;
+    fingerprint.update(JSON.stringify([path, buffer.length])).update(buffer);
     let source: unknown;
     try { source = JSON.parse(buffer.toString('utf8').replace(/^\uFEFF/, '')); }
     catch { return reject('JSON de pacote inválido: ' + path); }
@@ -125,6 +131,7 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
   }));
   const namespace = studioPackageKey(manifest);
   const native: StudioNativeRecord[] = [];
+  const libraryRecords = new Map<string, StudioLibraryRecord>();
   const ids = new Map<string, string>();
   const packs = new Set<string>();
   for (const pack of manifest.packs) {
@@ -144,6 +151,12 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
           !Object.hasOwn(supplements, record.id) || supplements[record.id]?._id !== entry.sourceId) {
         reject('Catálogo ou suplemento incompatível: ' + record.id);
       }
+      const libraryRecord: StudioLibraryRecord = {
+        id: record.id, name: record.name, collection: pack.id, sourcePack: entry.sourcePack, sourceId: entry.sourceId,
+        status: 'reference', metadata: entry, reference: record, dependencies: [],
+        ...(automation?.spells[record.id] ? { automation: automation.spells[record.id] } : {}),
+      };
+      libraryRecords.set(record.id, libraryRecord);
       if (pack.format !== 'rules-engine' || !kind.success) {
         summary.referenceOnly++;
         continue;
@@ -156,6 +169,7 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
         native.push({ ...source, payload: parsed.data });
       }
       else {
+        libraryRecord.status = 'invalid';
         summary.invalid++;
         warn(record.name, parsed.error.issues[0]?.message ?? 'Definição incompatível com o motor de regras.');
       }
@@ -185,22 +199,61 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
   for (const record of mapped) {
     const summary = packPreviews.get(record.source.collection);
     if (!summary) continue;
+    const stored = libraryRecords.get(record.source.exportId);
+    if (!stored) reject('Entrada sem registro de biblioteca.');
+    stored.payload = record.payload;
+    stored.dependencies = record.dependencies;
     const issue = record.problems[0];
     if (blocked.has(record.source.exportId)) {
+      stored.status = 'blocked';
       summary.unresolvedRecords++;
       warn(record.payload.definition.name, issue
         ? 'Referência não resolvida: ' + issue.kind + '/' + issue.id + ' (' + issue.path + ')'
         : 'Depende de outra entrada incompatível ou não resolvida.');
-    } else summary.referenceReady++;
+    } else {
+      stored.status = 'ready';
+      delete stored.reference;
+      summary.referenceReady++;
+    }
   }
 
   const entries = mapped.filter(record => !blocked.has(record.source.exportId)).map(record => record.payload);
   preview.importable = entries.length;
   preview.importLimitExceeded = entries.length > MAX_CONTENT_ENTRIES ||
     entries.reduce((size, entry) => size + JSON.stringify(entry.definition).length, 0) > MAX_CONTENT_TOTAL_SIZE;
-  return { preview, entries: preview.importLimitExceeded ? [] : entries };
+  const records = [...libraryRecords.values()];
+  for (const row of records.slice().sort((a, b) => a.id.localeCompare(b.id))) fingerprint.update(JSON.stringify(row));
+  const revision = fingerprint.digest('hex');
+  return { preview, entries: preview.importLimitExceeded ? [] : entries, revision,
+    library: { revision, namespace, preview, records, assetPaths: [...assets] } };
 }
 
 export async function inspectStudioPackage(manifestFile: string): Promise<StudioPreview> {
   return (await readStudioPackage(manifestFile)).preview;
+}
+
+/** Instala somente bytes endereçados pelo hash e imagens suportadas pelo AssetStore.
+ * Os formatos restantes permanecem como metadados, nunca são servidos como HTML/SVG. */
+export async function installStudioAssets(manifestFile: string, paths: readonly string[], assetDirectory: string): Promise<StudioLibraryAsset[]> {
+  const root = await realpath(dirname(manifestFile));
+  const store = new AssetStore(assetDirectory);
+  const results: StudioLibraryAsset[] = [];
+  let total = 0;
+  for (const path of paths) {
+    const match = /^assets\/([a-f0-9]{64})\.(webp|png|gif|jpe?g|avif|svg|bmp)$/.exec(path);
+    if (!match) reject('Caminho de imagem não indexado: ' + path);
+    const expected = match[1];
+    const ext = match[2];
+    const bytes = await readBounded(await packageFile(root, path), MAX_ASSET_BYTES);
+    total += bytes.length;
+    if (total > 2_000_000_000) reject('As imagens do pacote excedem o limite de instalação de 2 GB.');
+    if (sha256Hex(bytes) !== expected) reject('Hash da imagem não confere: ' + path);
+    const mime = sniffImageMime(bytes);
+    const supportedMime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : undefined;
+    if (supportedMime === undefined) { results.push({ path, status: 'unsupported' }); continue; }
+    if (mime !== supportedMime) reject('Formato de imagem não confere: ' + path);
+    const stored = store.put(bytes);
+    results.push({ path, status: 'ready', sha256: stored.sha256 });
+  }
+  return results;
 }

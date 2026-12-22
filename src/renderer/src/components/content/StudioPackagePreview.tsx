@@ -2,15 +2,16 @@ import { useState } from 'react';
 import type { StudioPreview } from '../../../../shared/compendium-studio';
 import { SidebarSection } from '../SidebarSection';
 
-export function StudioPackagePreview() {
+export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void }) {
   const [preview, setPreview] = useState<StudioPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [outcome, setOutcome] = useState('');
 
   async function inspect() {
-    if (busy || importing) return;
+    if (busy || importing || installing) return;
     setBusy(true);
     setError('');
     setOutcome('');
@@ -25,7 +26,7 @@ export function StudioPackagePreview() {
   }
 
   async function importDrafts() {
-    if (busy || importing || !preview?.importId) return;
+    if (busy || importing || installing || !preview?.importId) return;
     setImporting(true);
     setError('');
     try {
@@ -38,11 +39,25 @@ export function StudioPackagePreview() {
     } finally { setImporting(false); }
   }
 
+  async function install() {
+    if (busy || importing || installing || !preview?.installId) return;
+    setInstalling(true); setError(''); setOutcome('');
+    try {
+      const response = await window.vtt.installStudioPackage(preview.installId);
+      if (!response.ok) { setError(response.error.message); return; }
+      if (response.value) {
+        setOutcome('Revisão instalada: ' + response.value.title + ' · ' + response.value.version);
+        onInstalled();
+      }
+    } catch { setError('Não foi possível instalar o pacote.'); }
+    finally { setInstalling(false); }
+  }
+
   return <SidebarSection id="studio-package-preview" title="Compendium Studio" className="panel content-kind">
     <div className="stack">
       <p className="hint">Abra o manifest.json da pasta projeto_rpg exportada pelo Compendium Studio. A prévia não altera a campanha. Entradas compatíveis podem ser importadas como rascunhos.</p>
       <div className="row content-transfer-actions">
-        <button type="button" className="secondary" disabled={busy || importing} onClick={() => { void inspect(); }}>
+        <button type="button" className="secondary" disabled={busy || importing || installing} onClick={() => { void inspect(); }}>
           {busy ? 'Analisando pacote…' : 'Escolher pacote…'}
         </button>
         {busy && <button type="button" className="secondary" onClick={() => { void window.vtt.cancelStudioPreview(); }}>Cancelar</button>}
@@ -63,10 +78,13 @@ export function StudioPackagePreview() {
         </ul>
         <p className="hint">A prévia confere vínculos internos e do SRD, mas não confirma execução de regras ou integridade das imagens. As automações ainda não são executadas.</p>
         <p role="status" className="hint">Relatório de origem: {preview.report.review} revisões · {preview.report.fallback} conversões de referência · {preview.report.skipped} ignoradas · {preview.report.missingDependencies} dependências ausentes · {preview.report.unresolvedLinks} vínculos pendentes · {preview.report.missingImages} imagens ausentes.</p>
-        {preview.importLimitExceeded && <p className="hint">O pacote excede o limite de importação homebrew. Aguarde o suporte a bibliotecas maiores.</p>}
+        {preview.importLimitExceeded && <p className="hint">O pacote excede o limite de importação homebrew. Instale a revisão na biblioteca e copie seleções menores.</p>}
+        {preview.installId && <button type="button" className="secondary" disabled={busy || importing || installing} onClick={() => { void install(); }}>
+          {installing ? 'Instalando…' : 'Instalar na biblioteca local'}
+        </button>}
         {preview.importId && <div className="stack">
           <p className="hint">Só as {preview.importable} entradas com vínculos resolvidos serão importadas. Entradas idênticas são preservadas; conflitos impedem a importação inteira.</p>
-          <button type="button" disabled={importing || busy} onClick={() => { void importDrafts(); }}>
+          <button type="button" disabled={importing || busy || installing} onClick={() => { void importDrafts(); }}>
             {importing ? 'Importando…' : 'Importar ' + String(preview.importable) + ' como rascunhos'}
           </button>
         </div>}

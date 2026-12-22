@@ -108,9 +108,69 @@ export interface StudioPreview {
   importable: number;
   importLimitExceeded: boolean;
   importId?: string;
+  installId?: string;
   report: { skipped: number; review: number; fallback: number; missingDependencies: number; unresolvedLinks: number; missingImages: number };
   warningCount: number;
   warnings: { label: string; message: string }[];
 }
 
 export interface StudioImportResult { created: number; unchanged: number }
+
+/** Revisões instaladas localmente; não entram no snapshot da campanha. */
+export const StudioRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const STUDIO_LIBRARY_PAGE_SIZE = 30;
+export const StudioLibraryQuerySchema = z.strictObject({
+  revision: StudioRevisionSchema,
+  query: z.string().max(120),
+  collection: z.string().max(50).optional(),
+  page: z.int().min(0).max(2000),
+});
+export type StudioLibraryQuery = z.infer<typeof StudioLibraryQuerySchema>;
+export const StudioLibrarySelectionSchema = z.strictObject({
+  revision: StudioRevisionSchema,
+  ids: z.array(Id).min(1).max(1000),
+});
+export type StudioLibrarySelection = z.infer<typeof StudioLibrarySelectionSchema>;
+export const StudioLibraryStatusSchema = z.enum(['ready', 'reference', 'blocked', 'invalid']);
+export type StudioLibraryStatus = z.infer<typeof StudioLibraryStatusSchema>;
+export interface StudioInstalledPackage {
+  revision: string;
+  namespace: string;
+  title: string;
+  version: string;
+  source?: string;
+  records: number;
+  ready: number;
+  installedAt: number;
+  installedAssets: number;
+  unsupportedAssets: number;
+  collections: { id: string; title: string; count: number }[];
+}
+export interface StudioLibraryEntry {
+  id: string;
+  name: string;
+  collection: string;
+  sourcePack: string;
+  status: StudioLibraryStatus;
+  dependencyCount: number;
+}
+export interface StudioLibraryPage {
+  entries: StudioLibraryEntry[];
+  total: number;
+  page: number;
+}
+
+export const StudioLibraryDetailQuerySchema = z.strictObject({ revision: StudioRevisionSchema, id: Id });
+export type StudioLibraryDetailQuery = z.infer<typeof StudioLibraryDetailQuerySchema>;
+export interface StudioLibraryDetail {
+  id: string;
+  name: string;
+  sourceId: string;
+  sourcePack: string;
+  folder?: string;
+  hasAutomation: boolean;
+  artwork?: string;
+  token?: string;
+  sections: { title: string; text: string }[];
+  links: { id: string; name: string }[];
+}

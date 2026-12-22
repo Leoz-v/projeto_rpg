@@ -1,13 +1,14 @@
 import { Worker } from 'node:worker_threads';
-import type { StudioInspection } from './reader';
-import type { StudioPreviewMessage } from './preview-worker';
+import type { StudioInstalledPackage } from '../../shared/compendium-studio';
+import type { StudioPreviewInspection } from './reader';
+import type { StudioWorkerMessage, StudioWorkerRequest } from './preview-worker';
 
-export function runStudioPreview(workerPath: string, manifest: string, signal: AbortSignal): Promise<StudioInspection | null> {
+function runStudioJob(path: string, request: StudioWorkerRequest, signal: AbortSignal): Promise<StudioWorkerMessage | null> {
   if (signal.aborted) return Promise.resolve(null);
   return new Promise((resolve, reject) => {
-    const worker = new Worker(workerPath, { workerData: manifest, resourceLimits: { maxOldGenerationSizeMb: 512 } });
+    const worker = new Worker(path, { workerData: request, resourceLimits: { maxOldGenerationSizeMb: 512 } });
     let settled = false;
-    const finish = (result: StudioInspection | null | Error): void => {
+    const finish = (result: StudioWorkerMessage | null | Error): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -16,12 +17,26 @@ export function runStudioPreview(workerPath: string, manifest: string, signal: A
       if (result instanceof Error) reject(result); else resolve(result);
     };
     const cancel = (): void => { finish(null); };
-    const timer = setTimeout(() => { finish(new Error('Tempo limite da prévia do pacote excedido.')); }, 120_000);
+    const timer = setTimeout(() => { finish(new Error('Tempo limite da operação com o pacote excedido.')); }, request.kind === 'install' ? 300_000 : 120_000);
     signal.addEventListener('abort', cancel, { once: true });
-    worker.once('message', (message: StudioPreviewMessage) => {
-      finish(message.ok ? message.inspection : new Error(message.message));
+    worker.once('message', (message: StudioWorkerMessage) => {
+      finish(message.kind === 'error' ? new Error(message.message) : message);
     });
     worker.once('error', () => { finish(new Error('Não foi possível analisar o pacote.')); });
     worker.once('exit', () => { finish(new Error('A análise do pacote foi interrompida.')); });
   });
+}
+
+export async function runStudioPreview(path: string, manifest: string, signal: AbortSignal): Promise<StudioPreviewInspection | null> {
+  const result = await runStudioJob(path, { kind: 'preview', manifest }, signal);
+  if (!result) return null;
+  if (result.kind !== 'preview') throw new Error('Resposta inesperada da prévia.');
+  return result.inspection;
+}
+
+export async function runStudioInstall(path: string, manifest: string, revision: string, database: string, assetDirectory: string, signal: AbortSignal): Promise<StudioInstalledPackage | null> {
+  const result = await runStudioJob(path, { kind: 'install', manifest, revision, database, assetDirectory }, signal);
+  if (!result) return null;
+  if (result.kind !== 'installed') throw new Error('Resposta inesperada da instalação.');
+  return result.result;
 }

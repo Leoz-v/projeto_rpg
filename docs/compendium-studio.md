@@ -66,3 +66,28 @@ a unidade inteira; reimportar definições idênticas não duplica nem modifica.
 Conflitos ou limites recusam toda a unidade. Ainda não publica conteúdo,
 não resolve dependências externas por nome nem instala imagens. Para ciclos
 de publicação, a ação em grupo é uma etapa posterior.
+
+## Biblioteca instalada e publicação em grupo (nota 0291)
+
+A biblioteca local usa SQLite separado do catálogo da campanha. Revisões
+são imutáveis e identificadas pela impressão digital dos JSONs validados e
+dos registros mapeados. Durante instalação o worker relê e confere essa
+impressão; os registros e as referências são indexados, com paginação de
+30 entradas e busca por nome. A instalação conserva diferentes revisões e
+não altera a campanha. Copiar uma seleção resolve dependências transitivas
+internas na revisão instalada e utiliza a mesma transação de rascunhos do
+Host. O limite de homebrew aplica-se à seleção, não à biblioteca.
+
+A publicação em conjunto valida o catálogo completo das entradas
+selecionadas, inclusive vínculos cíclicos, antes de publicar em uma revisão.
+
+Durante a instalação, imagens indexadas com hash correto e assinatura
+PNG/JPEG/WebP são armazenadas no AssetStore; formatos restantes são
+marcados como não suportados, incluindo SVG. O painel de detalhes mostra
+arte local e páginas de diário/tabela como texto inerte. Programas de
+automação ficam armazenados, mas não são executados.
+
+Pendentes: vincular revisões instaladas à campanha e disponibilizar regras
+por consultas/transferências autorizadas; revisão de conteúdo editado;
+arte nas fichas, normalização/decodificação de formatos e integração do
+backup de campanhas; automação declarativa.

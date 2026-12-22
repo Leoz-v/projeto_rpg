@@ -550,6 +550,7 @@ export class HostSession extends SessionContext {
       case 'content.import_batch':
       case 'content.update':
       case 'content.publish':
+      case 'content.publish_batch':
       case 'content.remove':
         return mutateContent(this, role, intent);
       case 'bastion.template.create':

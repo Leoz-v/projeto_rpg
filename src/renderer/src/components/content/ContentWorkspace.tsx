@@ -10,6 +10,8 @@ import { type ContentRef, type ContentRefs, withReferences } from './references'
 import { fieldLabel } from './labels';
 import { HomebrewTransfer } from './HomebrewTransfer';
 import { StudioPackagePreview } from './StudioPackagePreview';
+import { BatchContentPublish } from './BatchContentPublish';
+import { InstalledStudioLibrary } from './InstalledStudioLibrary';
 import { SchemaField } from './SchemaForm';
 import { issuesByPath, type JsonSchema, type JsonValue } from './schema-form';
 
@@ -54,6 +56,7 @@ type RefKind = typeof REF_KINDS[number];
 
 export function ContentWorkspace({ view }: { view: TableView }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [studioRefresh, setStudioRefresh] = useState(0);
   const refs = useContentRefs(view.state.content, view.info.role === 'gm');
   if (view.info.role !== 'gm') return null;
   const records = Object.values(view.state.content ?? {});
@@ -61,7 +64,9 @@ export function ContentWorkspace({ view }: { view: TableView }) {
   const editor = open && open.kind !== 'item' ? contentEditorOf(open.kind) : undefined;
   return <>
     <HomebrewTransfer view={view} />
-    <StudioPackagePreview key={view.state.campaign.id} />
+    <StudioPackagePreview key={view.state.campaign.id} onInstalled={() => { setStudioRefresh(value => value + 1); }} />
+    <InstalledStudioLibrary key={view.state.campaign.id} refresh={studioRefresh} />
+    <BatchContentPublish key={view.state.campaign.id} records={records} />
     {CONTENT_EDITORS.map(entry => <KindSection key={entry.kind} editor={entry} records={records.filter(r => r.kind === entry.kind)} onOpen={setOpenId} />)}
     {open && editor && createPortal(
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>

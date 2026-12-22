@@ -21,8 +21,9 @@ import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dCont
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
 import type { ContentPayload } from '../shared/protocol/content';
-import type { StudioImportResult } from '../shared/compendium-studio';
-import { runStudioPreview } from './compendium-studio/preview-runner';
+import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, type StudioImportResult } from '../shared/compendium-studio';
+import { StudioLibrary } from './db/studio-library';
+import { runStudioInstall, runStudioPreview } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
@@ -290,7 +291,17 @@ async function importHomebrew(table: TableController): Promise<HomebrewImport | 
 }
 
 let studioJob: AbortController | undefined;
-let studioPending: { id: string; campaign: string; entries: ContentPayload[] } | undefined;
+let studioPending: { id: string; campaign: string; manifest: string; revision: string; entries: ContentPayload[] } | undefined;
+function studioDatabasePath(): string { return join(app.getPath('userData'), 'studio-compendium.db'); }
+function studioWorkerPath(): string {
+  return app.isPackaged ? studioPreviewWorkerPath.replace(/app\.asar([/\\])/, 'app.asar.unpacked$1') : studioPreviewWorkerPath;
+}
+function withStudioLibrary<T>(run: (library: StudioLibrary) => T): T {
+  const library = StudioLibrary.open(studioDatabasePath());
+  try { return run(library); }
+  catch (error) { throw new TableError(error instanceof Error ? error.message : 'Erro na biblioteca de pacotes.'); }
+  finally { library.close(); }
+}
 
 async function previewStudioPackage(table: TableController) {
   gmContent(table);
@@ -311,17 +322,14 @@ async function previewStudioPackage(table: TableController) {
     if (job.signal.aborted || result.canceled || !file) return null;
     gmContent(table);
     if (campaign !== table.view()?.state.campaign.id) return null;
-    const inspection = await runStudioPreview(studioPreviewWorkerPath, file, job.signal);
+    const inspection = await runStudioPreview(studioWorkerPath(), file, job.signal);
     gmContent(table);
     if (campaign !== table.view()?.state.campaign.id) return null;
     if (!inspection) return null;
-    const { preview, entries } = inspection;
-    if (entries.length) {
-      const id = randomUUID();
-      studioPending = { id, campaign, entries };
-      return { ...preview, importId: id };
-    }
-    return preview;
+    const { preview, entries, revision } = inspection;
+    const id = randomUUID();
+    studioPending = { id, campaign, manifest: file, revision, entries };
+    return { ...preview, installId: id, ...(entries.length ? { importId: id } : {}) };
   } catch (error) {
     throw new TableError(error instanceof Error ? error.message : 'Não foi possível abrir o pacote.');
   } finally {
@@ -329,19 +337,44 @@ async function previewStudioPackage(table: TableController) {
   }
 }
 
-async function importStudioPackage(table: TableController, id: string): Promise<StudioImportResult> {
-  const catalog = gmContent(table);
+function currentStudioPending(table: TableController, id: string) {
+  gmContent(table);
   const pending = studioPending;
   if (!pending || pending.id !== id || pending.campaign !== table.view()?.state.campaign.id) {
     throw new TableError('A prévia do pacote expirou. Abra o manifesto novamente.');
   }
+  return pending;
+}
+
+async function importStudioPackage(table: TableController, id: string): Promise<StudioImportResult> {
+  const pending = currentStudioPending(table, id);
+  const result = await importStudioEntries(table, pending.entries);
+  if (studioPending === pending) studioPending = undefined;
+  return result;
+}
+
+async function installStudioPackage(table: TableController, id: string) {
+  const pending = currentStudioPending(table, id);
+  if (studioJob) throw new TableError('Já existe uma operação com pacote em andamento.');
+  const job = new AbortController();
+  studioJob = job;
+  try {
+    // Inicialização do esquema antes de abrir o worker de escrita.
+    withStudioLibrary(() => undefined);
+    return await runStudioInstall(studioWorkerPath(), pending.manifest, pending.revision, studioDatabasePath(), join(app.getPath('userData'), 'assets'), job.signal);
+  } catch (error) {
+    throw new TableError(error instanceof Error ? error.message : 'Não foi possível instalar o pacote.');
+  } finally { studioJob = undefined; }
+}
+
+async function importStudioEntries(table: TableController, entries: ContentPayload[]): Promise<StudioImportResult> {
+  const catalog = gmContent(table);
   // Planos e definições vieram do worker, e o Host valida tudo de novo.
   const existing = new Set(Object.values(catalog).map(record => record.kind + ':' + record.definition.id));
-  const unchanged = pending.entries.filter(entry => existing.has(entry.kind + ':' + entry.definition.id)).length;
-  const result = await table.send(parse(IntentSchema, { kind: 'content.import_batch', data: { entries: pending.entries } }));
+  const unchanged = entries.filter(entry => existing.has(entry.kind + ':' + entry.definition.id)).length;
+  const result = await table.send(parse(IntentSchema, { kind: 'content.import_batch', data: { entries } }));
   if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Importação não concluída.');
-  if (studioPending === pending) studioPending = undefined;
-  return { created: pending.entries.length - unchanged, unchanged };
+  return { created: entries.length - unchanged, unchanged };
 }
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
   handle(IpcChannel.importAsset, () => importAsset(assets, table));
@@ -542,6 +575,24 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.previewStudioPackage, () => previewStudioPackage(table));
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
   handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
+  handle(IpcChannel.installStudioPackage, payload => installStudioPackage(table, parse(UuidSchema, payload)));
+  handle(IpcChannel.listStudioPackages, () => { gmContent(table); return withStudioLibrary(library => library.list()); });
+  handle(IpcChannel.browseStudioPackage, payload => {
+    gmContent(table);
+    const query = parse(StudioLibraryQuerySchema, payload);
+    return withStudioLibrary(library => library.browse(query));
+  });
+  handle(IpcChannel.detailStudioEntry, payload => {
+    gmContent(table);
+    const query = parse(StudioLibraryDetailQuerySchema, payload);
+    return withStudioLibrary(library => library.detail(query));
+  });
+  handle(IpcChannel.importStudioSelection, payload => {
+    gmContent(table);
+    const selection = parse(StudioLibrarySelectionSchema, payload);
+    const entries = withStudioLibrary(library => library.resolveSelection(selection));
+    return importStudioEntries(table, entries);
+  });
   handle(IpcChannel.previewItemEdit, (payload): ItemEditPreview => {
     const { contentId, definition } = parse(z.strictObject({ contentId: UuidSchema, definition: z.unknown() }), payload);
     const view = table.view();

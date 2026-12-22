@@ -1,18 +1,39 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { readStudioPackage, StudioPackageError, type StudioInspection } from './reader';
+import { readStudioPackage, installStudioAssets, StudioPackageError, type StudioPreviewInspection } from './reader';
+import { StudioLibrary } from '../db/studio-library';
+import type { StudioInstalledPackage } from '../../shared/compendium-studio';
 
+export type StudioWorkerRequest =
+  | { kind: 'preview'; manifest: string }
+  | { kind: 'install'; manifest: string; revision: string; database: string; assetDirectory: string };
+export type StudioWorkerMessage =
+  | { kind: 'preview'; inspection: StudioPreviewInspection }
+  | { kind: 'installed'; result: StudioInstalledPackage }
+  | { kind: 'error'; message: string };
 
-export type StudioPreviewMessage = { ok: true; inspection: StudioInspection } | { ok: false; message: string };
+async function execute(request: StudioWorkerRequest): Promise<StudioWorkerMessage> {
+  const inspection = await readStudioPackage(request.manifest);
+  if (request.kind === 'preview') {
+    const { preview, entries, revision } = inspection;
+    return { kind: 'preview', inspection: { preview, entries, revision } };
+  }
+  if (request.revision !== inspection.revision) throw new StudioPackageError('O pacote mudou desde a prévia. Abra o manifesto novamente.');
+  const assets = await installStudioAssets(request.manifest, inspection.library.assetPaths, request.assetDirectory);
+  const library = StudioLibrary.open(request.database);
+  try {
+    return { kind: 'installed', result: library.install(inspection.library, Date.now(), assets) };
+  } finally { library.close(); }
+}
 
 const port = parentPort;
-if (port && typeof workerData === 'string') {
-  void readStudioPackage(workerData).then(
-    inspection => { port.postMessage({ ok: true, inspection } satisfies StudioPreviewMessage); },
+if (port) {
+  void execute(workerData as StudioWorkerRequest).then(
+    result => { port.postMessage(result); },
     (error: unknown) => {
       port.postMessage({
-        ok: false,
-        message: error instanceof StudioPackageError ? error.message : 'Não foi possível ler todos os arquivos do pacote.',
-      } satisfies StudioPreviewMessage);
+        kind: 'error',
+        message: error instanceof StudioPackageError ? error.message : 'Não foi possível analisar ou instalar o pacote.',
+      } satisfies StudioWorkerMessage);
     },
   );
 }

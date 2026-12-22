@@ -566,3 +566,27 @@ describe('importação atômica de rascunhos', () => {
     expect(records()).toHaveLength(0);
   });
 });
+
+describe('publicação atômica de dependências cíclicas', () => {
+  it('valida o catálogo inteiro, rejeita revisão antiga e publica em grupo', () => {
+    const { session, records } = table();
+    const payloads = [
+      { kind: 'class', definition: { id: 'homebrew_cycle_class', name: 'Classe de teste', hitDie: 8, primaryAbilities: ['wis'],
+        levels: [{ level: 1, grants: [{ kind: 'effect', effect: { type: 'grant_spell', spellId: 'homebrew_cycle_spell', ability: 'wis', uses: 'at_will' } }] }] } },
+      { kind: 'spell', definition: { id: 'homebrew_cycle_spell', name: 'Magia de teste', level: 0, school: 'evocation',
+        castingTime: '1 ação', range: 'Self', components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false,
+        ritual: false, classes: ['homebrew_cycle_class'], description: 'Teste', resolution: [] } },
+    ];
+    expect(applied(session.handle(GM.playerId, IntentSchema.parse({ kind: 'content.import_batch', data: { entries: payloads } })))).toBe(true);
+    const drafts = records().map(record => ({ id: record.id, expectedRevision: record.revision }));
+    const first = drafts[0];
+    if (!first) throw new Error('missing draft');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.publish', data: first }))).toBeDefined();
+    const stale = drafts.map(entry => ({ ...entry, expectedRevision: 99 }));
+    expect(reason(session.handle(GM.playerId, { kind: 'content.publish_batch', data: { entries: stale } }))).toBeDefined();
+    expect(records().every(record => record.status === 'draft')).toBe(true);
+    expect(reason(session.handle(ANA.playerId, { kind: 'content.publish_batch', data: { entries: drafts } }))).toBeDefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish_batch', data: { entries: drafts } }))).toBe(true);
+    expect(publishedContent(session.viewFor(ANA.playerId).content)).toHaveLength(2);
+  });
+});

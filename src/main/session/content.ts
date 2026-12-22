@@ -9,7 +9,7 @@ import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
 
-type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.remove' | 'monster.edit_variant' }>;
+type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
 
 const srdIds = new Map<ContentKind, Set<string>>();
 
@@ -263,6 +263,28 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       const impact = publishedItemImpact(ctx.current, current.definition, { ...record, kind: 'item', definition: payload.definition });
       if (impact.problem) throw violation(impact.problem);
       return [...writeContent(ctx, record), ...impact.ops];
+    }
+    case 'content.publish_batch': {
+      const staged = { ...ctx.current.content };
+      const seen = new Set<string>();
+      const records: ContentRecord[] = [];
+      for (const entry of intent.data.entries) {
+        if (seen.has(entry.id)) throw violation('Rascunho repetido na seleção');
+        seen.add(entry.id);
+        const current = expectedContent(ctx, entry.id, entry.expectedRevision);
+        if (current.status !== 'draft') throw violation('O conteúdo já foi publicado');
+        const problem = contentIdProblem(ctx, current.kind, current.definition.id, current.id);
+        if (problem) throw violation(problem);
+        const published: ContentRecord = { ...current, status: 'published' };
+        staged[entry.id] = published;
+        records.push(published);
+      }
+      const prospective = campaignCompendium(loadSrdCompendium(), staged);
+      for (const record of records) {
+        const problem = contentReferenceProblem(prospective, record);
+        if (problem) throw violation(problem);
+      }
+      return records.map(record => ({ op: 'add', path: toPointer('content', record.id), value: record }));
     }
     case 'content.publish': {
       const current = expectedContent(ctx, intent.data.id, intent.data.expectedRevision);

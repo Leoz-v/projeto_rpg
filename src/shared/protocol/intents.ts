@@ -152,6 +152,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }) }),
   z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('content.publish_batch'), data: z.strictObject({
+    entries: z.array(z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() })).min(1).max(MAX_CONTENT_ENTRIES),
+  }) }),
   z.strictObject({ kind: z.literal('monster.edit_variant'), data: z.strictObject({
     tokenId: UuidSchema, expectedMonsterId: z.string().min(1), expectedRevision: z.int().positive().nullable(),
     definition: CreatureSchema,
