@@ -10,6 +10,7 @@ import type { GameMap } from '../../../shared/protocol';
 import { leaveTable, sendIntent } from '../store/table';
 import { AppOptions } from './AppOptions';
 import { CarouselSettingsWindow, VttSettingsWindow } from './TableSettingsWindows';
+import { useWindowDisplay } from './useWindowDisplay';
 import type { MapStageHandle } from '../canvas/MapStage';
 import type { FogTool } from '../canvas/fog-render';
 import {
@@ -126,6 +127,7 @@ function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: st
 export function TableScreen({ view }: { view: TableView }) {
   const [tool, selectTool] = useState<TableTool | null>(() => readSectionOpen('tool-drawer', true) ? 'sheets' : null);
   const [settingsWindow, setSettingsWindow] = useState<'dice' | 'carousel' | 'vtt' | null>(null);
+  const display = useWindowDisplay();
   const [diceReveal] = useState(createDiceChatReveal);
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1080px)').matches);
   const [showChat, setShowChat] = useState(() => !compact);
@@ -338,6 +340,12 @@ export function TableScreen({ view }: { view: TableView }) {
           </div>
         )}
         {persistenceMessage && <span className="campaign-persistence-message" role="status">{persistenceMessage} <button type="button" onClick={() => { setPersistenceMessage(null); }} aria-label="Dispensar mensagem">×</button></span>}
+        <button type="button" className="window-fullscreen" aria-keyshortcuts="F11"
+          aria-label={display.state?.fullscreen ? 'Sair da tela cheia' : 'Entrar em tela cheia'} aria-pressed={display.state?.fullscreen ?? false}
+          title={display.error ?? (display.state?.fullscreen ? 'Sair da tela cheia (F11)' : 'Entrar em tela cheia (F11)')}
+          disabled={!display.state || display.busy} onClick={() => { void display.change({ fullscreen: !display.state?.fullscreen }); }}>
+          <Icon name={display.state?.fullscreen ? 'exit-fullscreen' : 'fullscreen'} />
+        </button>
         <button type="button" className="leave" onClick={() => void leave()} disabled={leaving || recovering}
           aria-label={isHost ? 'Encerrar mesa' : 'Sair da mesa'} title={isHost ? 'Encerrar mesa' : 'Sair da mesa'}>
           <Icon name="arrow-right-from-bracket" />
@@ -434,7 +442,7 @@ export function TableScreen({ view }: { view: TableView }) {
         role={view.info.role} open={settingsWindow === 'dice'} onClose={() => { setSettingsWindow(null); }} />
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
       <VttSettingsWindow open={settingsWindow === 'vtt'} onClose={() => { setSettingsWindow(null); }}
-        gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} />
+        gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} />
       {view.state.combat && <CombatTracker view={view} onOpenCarouselSettings={() => { setSettingsWindow('carousel'); }} onOpen={openTokenSheet} onTarget={handleTargetToken}
         targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {
           selectSingle(id);

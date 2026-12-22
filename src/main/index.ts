@@ -4,14 +4,14 @@ import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { release } from 'node:os';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
-import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
+import { HostTableRequestSchema, JoinTableRequestSchema, WindowDisplayPatchSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
 import { ContentKindSchema, contentDefinitionProblem, DraftItemDefinitionSchema, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { captureConsole, describeError, ErrorLog } from './diagnostics';
@@ -47,6 +47,7 @@ import { npcRollPreviews } from './session/npc-rolls';
 import { StateFeed } from '../shared/table-sync';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
+import { WindowDisplayController } from './window-display';
 
 /** Registro local de erros (nota 0272). */
 const errorLog = new ErrorLog(join(app.getPath('userData'), 'errors.log'));
@@ -87,6 +88,7 @@ function createWindow(): void {
     show: !offscreenWindow,
     backgroundColor: '#101217',
     title: 'VTT',
+    autoHideMenuBar: !windowDisplay.showMenuBar,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -97,6 +99,8 @@ function createWindow(): void {
     },
     ...(offscreenWindow ? { x: -20_000, y: 0, focusable: false, skipTaskbar: true } : {}),
   });
+
+  windowDisplay.attach(win);
 
   let closeApproved = false;
   win.on('close', (event) => {
@@ -143,10 +147,10 @@ function parse<T>(schema: z.ZodType<T>, payload: unknown): T {
 }
 
 /** Registra um canal `invoke`: toda exceção vira `IpcResult` serializável. */
-function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): void {
-  ipcMain.handle(channel, async (_event, payload: unknown): Promise<IpcResult<T>> => {
+function handle<T>(channel: string, run: (payload: unknown, event: IpcMainInvokeEvent) => T | Promise<T>): void {
+  ipcMain.handle(channel, async (event, payload: unknown): Promise<IpcResult<T>> => {
     try {
-      return { ok: true, value: await run(payload) };
+      return { ok: true, value: await run(payload, event) };
     } catch (err: unknown) {
       if (err instanceof InvalidPayload) return { ok: false, error: { code: 'invalid_payload', message: err.message } };
       if (err instanceof TableError || err instanceof AssetError || err instanceof HomebrewFileError || err instanceof CampaignNotFoundError || err instanceof UpdateError) return { ok: false, error: { code: 'table_error', message: err.message } };
@@ -487,6 +491,14 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return null;
   });
   handle(IpcChannel.getPreferences, () => appDb.preferences());
+  const senderWindow = (event: IpcMainInvokeEvent) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) throw new InvalidPayload('Janela indisponível.');
+    return win;
+  };
+  handle(IpcChannel.getWindowDisplay, (_payload, event) => windowDisplay.state(senderWindow(event)));
+  handle(IpcChannel.setWindowDisplay, (payload, event) =>
+    windowDisplay.update(senderWindow(event), parse(WindowDisplayPatchSchema, payload)));
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
   handle(IpcChannel.browseCompendium, (payload) => {
     const page = browseCompendium(
@@ -828,6 +840,7 @@ function openAppDb(): AppDb | undefined {
 }
 
 let table: TableController | undefined;
+let windowDisplay: WindowDisplayController;
 let shutdownPending = false;
 let quitApproved = false;
 
@@ -858,6 +871,7 @@ void app.whenReady().then(() => {
     app.quit();
     return;
   }
+  windowDisplay = new WindowDisplayController(appDb);
   const library = new CampaignLibrary(appDb, join(app.getPath('userData'), 'campaigns'), Date.now, (file) => shell.trashItem(file));
   const assets = new AssetStore(join(app.getPath('userData'), 'assets'));
   const bundled3dAssetsDir = app.isPackaged ? join(process.resourcesPath, '3d-assets') : join(app.getAppPath(), 'resources', '3d-assets');

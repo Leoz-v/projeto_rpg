@@ -6,6 +6,7 @@ import { type DockPreferenceSection, defaultDockPreferences, DockPreferenceField
 import { MapEffectsControls } from './MapEffectsMenu';
 import { SettingsWindow } from './SettingsWindow';
 import { TargetHudControls } from './TargetHudControls';
+import type { useWindowDisplay } from './useWindowDisplay';
 
 interface WindowProps { open: boolean; onClose: () => void }
 
@@ -48,22 +49,24 @@ export function CarouselSettingsWindow({ open, onClose }: WindowProps) {
   </SettingsWindow>;
 }
 
-const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', about: 'Sobre' } as const;
-const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', about: 'gear' } as const;
+const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', display: 'Tela e janela', about: 'Sobre' } as const;
+const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', display: 'window-maximize', about: 'gear' } as const;
 const vttGroups = [
   { name: 'Mapa', items: ['effects', 'aim', 'indicators'] },
-  { name: 'Aplicativo', items: ['about'] },
+  { name: 'Aplicativo', items: ['display', 'about'] },
 ] as const;
 type VttSection = keyof typeof vttSections;
 
-export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingChange }: WindowProps & {
+export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingChange, display }: WindowProps & {
   gm: boolean; targeting: TargetingSettings; onTargetingChange: (settings: TargetingSettings) => void;
+  display: ReturnType<typeof useWindowDisplay>;
 }) {
   const [section, setSection] = useState<VttSection>('effects');
   const { clear, ...reset } = useReset(() => {
     setMapEffects(parseMapEffects(null, null));
     onTargetingChange({ ...DEFAULT_TARGETING_SETTINGS });
-  }, 'Restaurar as preferências locais de efeitos, som e mira? Nenhuma configuração da campanha será alterada.');
+    void display.change({ showMenuBar: false });
+  }, 'Restaurar as preferências locais de efeitos, som, mira e barra de menu? O modo de tela cheia atual e a campanha não serão alterados.');
   return <SettingsWindow title="VTT" icon="gear" navigationLabel="Configurações do VTT"
     open={open} onClose={() => { clear(); onClose(); }} sections={vttSections} icons={vttIcons} groups={vttGroups}
     section={section} onSection={setSection} scope={section === 'about' ? 'Aplicativo' : 'Só para mim'} {...reset}>
@@ -72,6 +75,27 @@ export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingCha
       <p className="hint">Preferências locais para os mapas 2D e 3D.</p>
       <TargetHudControls settings={targeting} isGm={gm} onChange={onTargetingChange} section={section} />
     </>}
+    {open && section === 'display' && <DisplaySettings display={display} />}
     {open && section === 'about' && <AboutContent />}
   </SettingsWindow>;
+}
+
+function DisplaySettings({ display }: { display: ReturnType<typeof useWindowDisplay> }) {
+  const { state, busy, error, change } = display;
+  return <div className="stack">
+    <p className="hint">Estas opções afetam apenas a janela deste computador.</p>
+    <fieldset className="vtt-settings-fields" disabled={!state || busy}>
+      <legend>Janela</legend>
+      <label><input type="checkbox" checked={state?.fullscreen ?? false}
+        onChange={event => { void change({ fullscreen: event.currentTarget.checked }); }} /> Tela cheia (F11)</label>
+      <p className="hint">Alterne também pelo botão no cabeçalho ou pela tecla F11.</p>
+    </fieldset>
+    <fieldset className="vtt-settings-fields" disabled={!state || busy}>
+      <legend>Menu do aplicativo</legend>
+      <label><input type="checkbox" checked={state?.showMenuBar ?? false}
+        onChange={event => { void change({ showMenuBar: event.currentTarget.checked }); }} /> Mostrar barra de menu</label>
+      <p className="hint">Exibe Arquivo, Editar, Exibir e Janela no modo janela. Oculta por padrão; a escolha é lembrada ao reabrir o aplicativo.</p>
+    </fieldset>
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }

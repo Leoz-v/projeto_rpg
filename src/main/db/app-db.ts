@@ -94,6 +94,15 @@ export class AppDb {
     }
   }
 
+  /** Preferência da janela, separada do JSON do lobby para preservar compatibilidade. */
+  showWindowMenuBar(): boolean {
+    return this.setting('window_menu_bar') === 'true';
+  }
+
+  setWindowMenuBar(visible: boolean): void {
+    this.setSetting('window_menu_bar', String(visible));
+  }
+
   savePreferences(changes: Preferences): Preferences {
     const next = PreferencesSchema.parse({ ...this.preferences(), ...changes });
     this.setSetting('preferences', JSON.stringify(next));

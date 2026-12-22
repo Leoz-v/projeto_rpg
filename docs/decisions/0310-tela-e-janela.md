@@ -1,0 +1,18 @@
+# 0310 — Preferências de tela e janela
+
+## Contexto
+
+A barra de menu nativa é útil principalmente no desenvolvimento e ocupa espaço durante o jogo. F11 alterna tela cheia, mas não havia um controle equivalente visível na mesa.
+
+## Decisão
+
+Ocultar a barra de menu por padrão, com escolha local persistida em \`app.db\`. A seção Tela e janela das opções do VTT permite mostrar o menu em modo janela e alternar tela cheia. O cabeçalho também oferece um botão de tela cheia, sincronizado com F11 e os eventos nativos do Electron. Ao sair da tela cheia, a barra segue a preferência salva.
+
+## Alternativas descartadas
+
+- Remover o menu definitivamente, o que dificultaria seu uso no desenvolvimento.
+- Usar tela cheia do DOM, que não representa a janela do Electron.
+
+## Consequências
+
+O main controla a janela que fez o pedido e valida alterações via IPC. A preferência usa uma chave independente na tabela settings existente, preservando o JSON do lobby; sem migração SQL ou alteração do protocolo da mesa. Nenhum ajuste é enviado ao Host ou a outros jogadores.

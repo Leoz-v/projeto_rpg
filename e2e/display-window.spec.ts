@@ -1,0 +1,82 @@
+import type { VttApi, WindowDisplayPatch } from '../src/shared/ipc';
+import { expect, type Person, openTool, test } from './support/app';
+
+const nativeDisplay = (person: Person) => person.app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) throw new Error('Janela não encontrada.');
+  return { fullscreen: win.isFullScreen(), menu: win.isMenuBarVisible(), autoHide: win.isMenuBarAutoHide() };
+});
+
+// On Windows, fullscreen moves an offscreen test window onto a monitor. Keep it invisible
+// to the developer while running the actual native fullscreen transition.
+async function avoidDesktopInterruption(person: Person) {
+  await person.app.evaluate(({ BrowserWindow }) => {
+    if (process.platform === 'win32' && process.env['VTT_OFFSCREEN_WINDOW']) BrowserWindow.getAllWindows()[0]?.setOpacity(0);
+  });
+}
+
+async function pressNativeF11(person: Person) {
+  await person.app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (!window) throw new Error('Janela não encontrada.');
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F11' });
+    window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F11' });
+  });
+}
+
+test('native menu and fullscreen controls stay synchronized and local', async ({ table: { gm, player }, open }) => {
+  const { page } = gm;
+  await avoidDesktopInterruption(gm);
+  await avoidDesktopInterruption(player);
+  await expect.poll(() => nativeDisplay(gm)).toEqual({ fullscreen: false, menu: false, autoHide: false });
+  await expect.poll(() => nativeDisplay(player)).toEqual({ fullscreen: false, menu: false, autoHide: false });
+  const enter = page.getByRole('button', { name: 'Entrar em tela cheia', exact: true });
+  const exit = page.getByRole('button', { name: 'Sair da tela cheia', exact: true });
+  await expect(enter).toBeEnabled();
+  await expect(enter).toHaveAttribute('aria-pressed', 'false');
+  const invalidResult = await page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.setWindowDisplay({
+    fullscreen: 'yes',
+  } as unknown as WindowDisplayPatch));
+  expect(invalidResult.ok).toBe(false);
+
+  await openTool(gm, 'Opções');
+  await page.getByRole('button', { name: 'VTT', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'VTT', exact: true });
+  await settings.getByRole('button', { name: 'Tela e janela' }).click();
+  const menu = settings.getByLabel('Mostrar barra de menu');
+  const fullscreen = settings.getByLabel('Tela cheia (F11)');
+  await expect(menu).not.toBeChecked();
+  await menu.check();
+  await expect.poll(() => nativeDisplay(gm)).toEqual({ fullscreen: false, menu: true, autoHide: false });
+  await expect.poll(() => nativeDisplay(player)).toEqual({ fullscreen: false, menu: false, autoHide: false });
+
+  // The settings checkbox uses the native window, not DOM fullscreen.
+  await fullscreen.check();
+  await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: true, menu: false });
+  await expect(fullscreen).toBeChecked();
+  await fullscreen.uncheck();
+  await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: false, menu: true });
+  await settings.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await enter.click();
+  await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: true, menu: false });
+  await expect(exit).toHaveAttribute('aria-pressed', 'true');
+
+  // F11 toggles that very same native state instead of a second renderer-only state.
+  await pressNativeF11(gm);
+  await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: false, menu: true });
+  await expect(enter).toHaveAttribute('aria-pressed', 'false');
+  await pressNativeF11(gm);
+  await expect(exit).toBeVisible();
+  await exit.click();
+  await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: false, menu: true });
+
+  await player.page.getByRole('button', { name: 'Entrar em tela cheia' }).click();
+  await expect.poll(() => nativeDisplay(player)).toMatchObject({ fullscreen: true, menu: false });
+  await player.page.getByRole('button', { name: 'Sair da tela cheia' }).click();
+  await expect.poll(() => nativeDisplay(player)).toMatchObject({ fullscreen: false, menu: false });
+
+  // The menu preference survives app restart even outside a table.
+  await gm.app.close();
+  const reopened = await open(gm.name);
+  await expect.poll(() => nativeDisplay(reopened)).toEqual({ fullscreen: false, menu: true, autoHide: false });
+});

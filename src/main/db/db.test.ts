@@ -106,6 +106,21 @@ describe('AppDb', () => {
     reopened.close();
   });
 
+  it('persists an optional native menu preference without discarding other preferences', () => {
+    const path = join(tempDir(), 'app.db');
+    const db = AppDb.open(path);
+    expect(db.showWindowMenuBar()).toBe(false);
+    db.savePreferences({ displayName: 'Ana', lastPort: 47820 });
+    db.setWindowMenuBar(true);
+    db.close();
+    const reopened = AppDb.open(path);
+    expect(reopened.preferences()).toEqual({ displayName: 'Ana', lastPort: 47820 });
+    expect(reopened.showWindowMenuBar()).toBe(true);
+    reopened.setWindowMenuBar(false);
+    expect(reopened.showWindowMenuBar()).toBe(false);
+    reopened.close();
+  });
+
   it('lists campaigns from the most recently opened', () => {
     const app = AppDb.open(':memory:');
     app.touchCampaign({ id: 'a', name: 'Antiga', file: '/a.db' }, 1);
