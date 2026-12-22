@@ -20,7 +20,12 @@ async function send(person: Person, intent: Intent): Promise<void> {
 /** Cria o personagem da Ana com uma ficha pronta e devolve o id. */
 async function createCharacter(player: Person, fixture: string, name: string): Promise<string> {
   await send(player, { kind: 'character.create', data: { name } });
-  const id = Object.keys((await stateOf(player)).characters)[0] ?? '';
+  // The IntentResult acknowledges the Host's commit, not the arrival of its
+  // filtered state on this player. Wait for the actual newly created character.
+  const find = async () => Object.values((await stateOf(player)).characters).find(character => character.name === name)?.id;
+  await expect.poll(find).toBeDefined();
+  const id = await find();
+  if (!id) throw new Error('Created character missing from the player view: ' + name);
   const { character } = JSON.parse(readFileSync(`packages/rules-engine/tests/fixtures/${fixture}.json`, 'utf8')) as {
     character: Pick<Extract<Intent, { kind: 'character.update' }>['data'], 'baseScores' | 'steps'>;
   };
