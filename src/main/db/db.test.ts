@@ -106,6 +106,45 @@ describe('AppDb', () => {
     reopened.close();
   });
 
+  it('persists an optional native menu preference without discarding other preferences', () => {
+    const path = join(tempDir(), 'app.db');
+    const db = AppDb.open(path);
+    expect(db.showWindowMenuBar()).toBe(false);
+    expect(db.windowStartupMode()).toBe('maximized');
+    db.savePreferences({ displayName: 'Ana', lastPort: 47820 });
+    db.setWindowMenuBar(true);
+    db.setWindowStartupMode('normal');
+    db.close();
+    const reopened = AppDb.open(path);
+    expect(reopened.preferences()).toEqual({ displayName: 'Ana', lastPort: 47820 });
+    expect(reopened.showWindowMenuBar()).toBe(true);
+    expect(reopened.windowStartupMode()).toBe('normal');
+    reopened.setWindowMenuBar(false);
+    expect(reopened.showWindowMenuBar()).toBe(false);
+    reopened.close();
+  });
+
+  it('preserves interface scale and placement independently and forgets placement when disabled', () => {
+    const path = join(tempDir(), 'app.db');
+    const db = AppDb.open(path);
+    const placement = { displayId: 2, workArea: { x: -1920, y: 0, width: 1920, height: 1040 },
+      bounds: { x: -1800, y: 100, width: 1000, height: 760 } };
+    expect(db.windowInterfaceScale()).toBe(100);
+    expect(db.rememberWindowPlacement()).toBe(true);
+    expect(db.windowPlacement()).toBeUndefined();
+    db.setWindowInterfaceScale(125);
+    db.setWindowPlacement(placement);
+    db.close();
+    const reopened = AppDb.open(path);
+    expect(reopened.windowInterfaceScale()).toBe(125);
+    expect(reopened.windowPlacement()).toEqual(placement);
+    reopened.setRememberWindowPlacement(false);
+    expect(reopened.rememberWindowPlacement()).toBe(false);
+    expect(reopened.windowPlacement()).toBeUndefined();
+    expect(reopened.windowInterfaceScale()).toBe(125);
+    reopened.close();
+  });
+
   it('lists campaigns from the most recently opened', () => {
     const app = AppDb.open(':memory:');
     app.touchCampaign({ id: 'a', name: 'Antiga', file: '/a.db' }, 1);

@@ -121,11 +121,32 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Xvfb provides a display, not the window manager needed by native
+      # maximize, fullscreen and window-position tests.
+      - name: Install window manager for desktop tests
+        if: contains(matrix.machine.tests, 'e2e/display-window.spec.ts')
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y openbox x11-utils
+
       - name: End-to-end tests
         env:
           TESTS: ${{ matrix.machine.tests }}
         # Sem aspas: um argumento por teste (`e2e/arquivo.spec.ts:linha`).
-        run: xvfb-run --auto-servernum pnpm test:e2e $TESTS
+        run: |
+          if [[ "$TESTS" == *e2e/display-window.spec.ts* ]]; then
+            xvfb-run --auto-servernum bash -e -c '
+              openbox --sm-disable &
+              wm=$!
+              trap "kill $wm 2>/dev/null || true" EXIT
+              for i in {1..100}; do
+                if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id #"; then break; fi
+                sleep 0.1
+              done
+              xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id #"
+              pnpm test:e2e $TESTS
+            '
+          else
+            xvfb-run --auto-servernum pnpm test:e2e $TESTS
+          fi
 
       # Capturas de tela dos testes que falharam.
       - name: Upload report

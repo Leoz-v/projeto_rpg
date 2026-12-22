@@ -56,10 +56,12 @@ async function freePort(): Promise<number> {
   throw new Error('Sem porta livre para o teste');
 }
 
-async function launch(name: string, profile: string, tutorial: boolean): Promise<Person> {
+async function launch(name: string, profile: string, tutorial: boolean, nativeStartup: boolean): Promise<Person> {
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
   // O app precisa abrir o build, não o servidor do `pnpm dev`.
   delete env['ELECTRON_RENDERER_URL'];
+  if (nativeStartup) delete env['VTT_E2E_WINDOWED'];
+  else env['VTT_E2E_WINDOWED'] = '1';
   // As janelas abrem fora do monitor; `E2E_SHOW=1` mostra, para acompanhar um teste. Na CI ninguém está olhando.
   const offscreen = env['E2E_SHOW'] === undefined && env['CI'] === undefined;
   if (offscreen) env['VTT_OFFSCREEN_WINDOW'] = '1';
@@ -84,7 +86,7 @@ async function launch(name: string, profile: string, tutorial: boolean): Promise
 
 interface Fixtures {
   /** Abre o app para alguém; o mesmo nome reabre o mesmo perfil. */
-  open: (name: string) => Promise<Person>;
+  open: (name: string, options?: { nativeStartup?: boolean }) => Promise<Person>;
   /** `true` abre o app como na primeira vez, com o tutorial. */
   tutorial: boolean;
   /** Campanha nova hospedada sem abrir um jogador desnecessário. */
@@ -98,10 +100,10 @@ export const test = base.extend<Fixtures>({
   open: async ({ tutorial }, use, info) => {
     const people: Person[] = [];
     const profiles = new Map<string, string>();
-    await use(async (name) => {
+    await use(async (name, options) => {
       const profile = profiles.get(name) ?? mkdtempSync(join(tmpdir(), 'vtt-e2e-'));
       profiles.set(name, profile);
-      const person = await launch(name, profile, tutorial);
+      const person = await launch(name, profile, tutorial, options?.nativeStartup ?? false);
       people.push(person);
       return person;
     });

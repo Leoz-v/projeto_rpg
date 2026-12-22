@@ -65,3 +65,23 @@ export const PreferencesSchema = z.strictObject({
   asset3dFolders: z.array(z.string().min(1).max(1024)).max(50).optional(),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
+
+/** A janela do próprio cliente; tela cheia é estado atual, não uma regra da mesa. */
+export const WindowStartupModeSchema = z.enum(['normal', 'maximized']);
+export type WindowStartupMode = z.infer<typeof WindowStartupModeSchema>;
+
+export const WindowInterfaceScaleSchema = z.union([
+  z.literal(80), z.literal(90), z.literal(100), z.literal(110), z.literal(125), z.literal(150),
+]);
+export type WindowInterfaceScale = z.infer<typeof WindowInterfaceScaleSchema>;
+
+export const WindowDisplaySchema = z.strictObject({
+  fullscreen: z.boolean(),
+  showMenuBar: z.boolean(),
+  startupMode: WindowStartupModeSchema,
+  interfaceScale: WindowInterfaceScaleSchema,
+  rememberPlacement: z.boolean(),
+});
+export type WindowDisplay = z.infer<typeof WindowDisplaySchema>;
+export const WindowDisplayPatchSchema = WindowDisplaySchema.partial();
+export type WindowDisplayPatch = z.infer<typeof WindowDisplayPatchSchema>;

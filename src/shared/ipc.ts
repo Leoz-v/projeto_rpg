@@ -1,7 +1,7 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
 import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
-import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
+import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
@@ -9,7 +9,7 @@ import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, 
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
-export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
+export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch, WindowStartupMode, WindowInterfaceScale } from './ipc-schemas';
 
 /** Tamanho máximo de um erro que a tela manda ao registro local. */
 export const MAX_ERROR_REPORT_CHARS = 4_000;
@@ -38,6 +38,9 @@ export const IpcChannel = {
   reportError: 'diagnostics:report',
   copyDiagnostics: 'diagnostics:copy',
   getPreferences: 'app:get-preferences',
+  getWindowDisplay: 'window:get-display',
+  setWindowDisplay: 'window:set-display',
+  windowDisplayEvent: 'window:display-event',
   listCampaigns: 'campaigns:list',
   deleteCampaign: 'campaigns:delete',
   recoveryIdentity: 'identity:public',
@@ -521,6 +524,9 @@ export interface VttApi {
   /** Copia o registro local de erros para a área de transferência. */
   copyDiagnostics(): Promise<IpcResult<null>>;
   getPreferences(): Promise<IpcResult<Preferences>>;
+  getWindowDisplay(): Promise<IpcResult<WindowDisplay>>;
+  setWindowDisplay(change: WindowDisplayPatch): Promise<IpcResult<WindowDisplay>>;
+  onWindowDisplay(listener: (state: WindowDisplay) => void): () => void;
   /** Campanhas hospedadas aqui, da mais recente para a mais antiga. */
   listCampaigns(): Promise<IpcResult<CampaignSummary[]>>;
   /** Exclui uma campanha hospedada aqui (o arquivo vai para a Lixeira). */

@@ -1,9 +1,16 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
-import { IpcChannel, type Asset3dCatalogStatus, type TableFeedEvent, type UpdateStatus, type VttApi } from '../shared/ipc';
+import { IpcChannel, type Asset3dCatalogStatus, type TableFeedEvent, type UpdateStatus, type VttApi, type WindowDisplay } from '../shared/ipc';
 
 const api: VttApi = {
   getAppInfo: () => ipcRenderer.invoke(IpcChannel.getAppInfo),
   getPreferences: () => ipcRenderer.invoke(IpcChannel.getPreferences),
+  getWindowDisplay: () => ipcRenderer.invoke(IpcChannel.getWindowDisplay),
+  setWindowDisplay: change => ipcRenderer.invoke(IpcChannel.setWindowDisplay, change),
+  onWindowDisplay: listener => {
+    const handler = (_event: IpcRendererEvent, state: WindowDisplay): void => { listener(state); };
+    ipcRenderer.on(IpcChannel.windowDisplayEvent, handler);
+    return () => { ipcRenderer.removeListener(IpcChannel.windowDisplayEvent, handler); };
+  },
   listCampaigns: () => ipcRenderer.invoke(IpcChannel.listCampaigns),
   deleteCampaign: (id) => ipcRenderer.invoke(IpcChannel.deleteCampaign, id),
   recoveryIdentity: () => ipcRenderer.invoke(IpcChannel.recoveryIdentity),

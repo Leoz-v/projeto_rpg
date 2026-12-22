@@ -108,7 +108,7 @@ Em Cenas da campanha, o mestre pode pré-visualizar e transferir o grupo para um
 
 Em Encontros, o mestre pode instanciar os tokens ocultos e revelar o grupo pelo encontro salvo (nota 0253).
 
-As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)). Opções centraliza as preferências e Sobre; Sessão mantém participantes, conexão e operações da campanha (nota 0309).
+As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)). Opções centraliza as preferências e Sobre; Sessão mantém participantes, conexão e operações da campanha (nota 0309). A janela abre maximizada por padrão e o menu nativo fica oculto; Tela e janela permite escolher a inicialização, escala da interface, restaurar a posição e o menu e alternar tela cheia, também pelo botão no cabeçalho e F11 (nota 0311).
 
 O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)). A ferramenta de criação edita cada tipo num formulário gerado do schema do motor, dentro da ficha do Tidy só para leitura (`components/content/`, [decisão 0234](docs/decisions/0234-editor-de-especies.md)). O homebrew sai e entra em arquivo JSON, sempre como rascunho ([decisão 0247](docs/decisions/0247-exportar-e-importar-homebrew.md)).
 
