@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../../store/confirm';
 import { ReorderList, ReorderRow } from '../../features/list-reorder';
 import { useDefinitionReorder } from './use-definition-reorder';
 import { activityOrderGroup } from './definition-order';
@@ -98,12 +99,12 @@ export function ItemActivitiesTab(props: Props) {
     if (entry && !currentEntry(entry)) { setError('A atividade mudou. Abra novamente.'); return; }
     setError(''); setActiveSelection(undefined); setEditing(entry ? { itemId, entry } : { itemId });
   };
-  const mutate = (entry: TidyItemActivity, operation: 'duplicate' | 'delete') => {
+  const mutate = async (entry: TidyItemActivity, operation: 'duplicate' | 'delete') => {
     if (!mounted.current || !activeRef.current || !latest.current.unlocked || !latest.current.onChange) return;
     if (latest.current.itemId !== itemId || entry.type === 'order') return;
     if (!currentEntry(entry)) { setError('A atividade mudou. Abra novamente.'); return; }
     if (operation === 'delete' && (hasForwardReferences(latest.current.entries, entry.id) || activityRiderReferenced(latest.current.effects ?? [], entry.id))) { setError('Remova os vínculos de encaminhamento ou encantamento antes de excluir a atividade.'); return; }
-    if (operation === 'delete' && !window.confirm('Remover esta atividade?')) return;
+    if (operation === 'delete' && !(await confirmAction({ title: 'Remover esta atividade?', action: 'Remover', danger: true }))) return;
     const current = latest.current;
     if (!mounted.current || !activeRef.current || current.itemId !== itemId || !current.onChange || !currentEntry(entry)) return;
     const next = changeActivity(current.entries, entry, operation, current.unlocked, operation === 'duplicate' ? crypto.randomUUID() : undefined, current.effects ?? []);

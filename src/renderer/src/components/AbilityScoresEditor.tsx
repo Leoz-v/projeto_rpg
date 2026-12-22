@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useState } from 'react';
 import {
   ABILITIES,
@@ -220,7 +221,8 @@ export function AbilityScoresEditor({ character, isGm, onDone }: { character: Se
             className={character.rolledScores === null ? '' : 'secondary'}
             disabled={busy}
             onClick={() => {
-              if (character.rolledScores === null || window.confirm('Rolar os atributos de novo? Os valores atuais deixam de valer.')) roll();
+              if (character.rolledScores === null) roll();
+              else confirmThen({ title: 'Rolar os atributos de novo?', detail: 'Os valores atuais deixam de valer.', action: 'Rolar de novo', danger: true }, roll);
             }}
           >
             {character.rolledScores === null ? 'Rolar atributos' : 'Rolar de novo'}

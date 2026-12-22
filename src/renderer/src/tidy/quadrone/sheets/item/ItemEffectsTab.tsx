@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../../store/confirm';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useResizeWidth } from '../../components/QuadronePrimitives';
@@ -52,7 +53,7 @@ export function ItemEffectsTab(props: Props) {
     if (current.item.id !== item.id) return;
     setError(''); setExpanded(null); setEditing(entry ? { itemId: item.id, entry } : { itemId: item.id });
   };
-  const mutate = (entry: TidyItemEffect, action: 'toggle' | 'delete' | 'duplicate') => {
+  const mutate = async (entry: TidyItemEffect, action: 'toggle' | 'delete' | 'duplicate') => {
     if (!mounted.current || !activeRef.current || !latest.current.unlocked || !latest.current.onChange) return;
     if (latest.current.item.id !== item.id) return;
     if (!currentEffect(latest.current.item, entry) ||
@@ -60,7 +61,7 @@ export function ItemEffectsTab(props: Props) {
       (action === 'toggle' && effectActivityLinked(latest.current.item, entry.id))) {
       setError('O efeito mudou ou está vinculado. Revise os vínculos.'); return;
     }
-    if (action === 'delete' && !window.confirm('Remover este efeito?')) return;
+    if (action === 'delete' && !(await confirmAction({ title: 'Remover este efeito?', action: 'Remover', danger: true }))) return;
     const current = latest.current;
     if (!mounted.current || !activeRef.current || current.item.id !== item.id || !current.onChange) return;
     const next = changeEffect(current.item, entry, action, current.unlocked, action === 'duplicate' ? crypto.randomUUID() : undefined);

@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { InventoryLoad } from './InventoryLoad';
 import { EncumbranceRuleControl } from './EncumbranceRuleControl';
 import { ContainerManager } from './ContainerManager';
@@ -422,7 +423,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
                     type="button"
                     className="link danger"
                     onClick={() => {
-                      if (window.confirm(`Remover ${line.name}${line.quantity > 1 ? ` (${line.quantity})` : ''}?`)) remove(line);
+                      confirmThen({ title: `Remover ${line.name}${line.quantity > 1 ? ` (${line.quantity})` : ''}?`, action: 'Remover', danger: true }, () => { remove(line); });
                     }}
                   >
                     remover

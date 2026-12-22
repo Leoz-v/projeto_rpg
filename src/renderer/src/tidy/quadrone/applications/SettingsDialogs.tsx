@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../store/confirm';
 import {GlobalSectionsEditor} from './GlobalSectionsEditor';
 import { exportVisualPreferences, importVisualPreferences } from '../settings/visual-preferences';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -316,8 +317,8 @@ function WorldSettingsInstance({ onClose, preferenceSync, homebrewPanel, bankedI
               <button
                 type="button"
                 className="button button-secondary button-small"
-                onClick={() => {
-                  if(!window.confirm('Restaurar somente as preferências gerais exibidas?'))return;
+                onClick={async () => {
+                  if(!(await confirmAction({ title: 'Restaurar somente as preferências gerais exibidas?', action: 'Restaurar', danger: true })))return;
                   const defaults=DEFAULT_TIDY_SETTINGS;
                   store.update({
                     useContextMenu:defaults.useContextMenu,swapAbilityScoreAndBonus:defaults.swapAbilityScoreAndBonus,
@@ -505,7 +506,7 @@ function PreferenceSyncPanel({ sync }: { sync: PreferenceSync }) {
   const pending = useRef(false);
   const read = (): SyncedSheetPreferences => exportVisualPreferences(store.getSnapshot());
   async function save() {
-    if (pending.current || !window.confirm('Salvar as preferências visuais deste dispositivo na campanha?')) return;
+    if (pending.current || !(await confirmAction({ title: 'Salvar as preferências visuais deste dispositivo na campanha?', action: 'Salvar' }))) return;
     pending.current = true; setBusy(true); setMessage(null);
     try {
       const error = await sync.save(sync.record?.revision ?? 0, read());
@@ -519,8 +520,8 @@ function PreferenceSyncPanel({ sync }: { sync: PreferenceSync }) {
     <p>{sync.record ? `Perfil salvo · revisão ${sync.record.revision}` : 'Nenhum perfil salvo.'}</p>
     <div className="flexrow">
       <button type="button" disabled={busy} onClick={() => { void save(); }}>Salvar na campanha</button>
-      <button type="button" disabled={busy || !sync.record} onClick={() => {
-        if (!sync.record || !window.confirm('Substituir as preferências visuais locais pelo perfil salvo?')) return;
+      <button type="button" disabled={busy || !sync.record} onClick={async () => {
+        if (!sync.record || !(await confirmAction({ title: 'Substituir as preferências visuais locais pelo perfil salvo?', action: 'Substituir', danger: true }))) return;
         const profile=importVisualPreferences(sync.record.settings);
         if(!profile){setMessage('Perfil de preferências inválido ou incompleto. Nenhuma alteração foi aplicada.');return;}
         store.update(profile);

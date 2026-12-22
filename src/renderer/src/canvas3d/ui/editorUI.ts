@@ -2,6 +2,7 @@
  * WorldLab-inspired Studio UI for the standalone PixiJS 3D D&D Map Prototype.
  */
 
+import { confirmThen } from '../../store/confirm';
 import type { Asset3dCatalogStatus } from '../../../../shared/ipc';
 import { heightUnitsToFeet } from '../terrain/constants';
 import {
@@ -755,10 +756,9 @@ export class EditorUI {
     });
     bind('vtt-close', () => {
       const needsConfirm = this.controller.isDirty || (this.vttBridge !== null && !this.vttBridge.isInCampaign());
-      if (needsConfirm && !window.confirm('Este mapa 3D ainda não foi salvo na mesa. Voltar mesmo assim?')) {
-        return;
-      }
-      this.vttBridge?.onClose();
+      const close = () => { this.vttBridge?.onClose(); };
+      if (needsConfirm) confirmThen({ title: 'Voltar sem salvar?', detail: 'Este mapa 3D ainda não foi salvo na mesa.', action: 'Voltar sem salvar', danger: true }, close);
+      else close();
     });
     bind('new-map', () => { this.mapModals.openNewMap(); });
     bind('save-map', () => {

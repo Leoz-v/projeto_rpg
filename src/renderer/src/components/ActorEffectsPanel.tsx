@@ -1,3 +1,4 @@
+import { confirmAction } from '../store/confirm';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent } from 'react';
 import { TidyMenuButton, useTidyContextMenu, useTidySetting } from '../tidy';
 import { buildActorEffectMenu, canRunEffectAction } from './actor-effect-menu';
@@ -107,7 +108,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
     if (pending.current || !action || !canRunEffectAction(action, latest.current.canEdit, latest.current.unlocked)) return;
     const current = resolveCurrent(expected);
     if (!current || JSON.stringify(current) !== JSON.stringify(expected)) { setError('O efeito mudou. Revise o estado atual.'); return; }
-    if (action.confirm && !window.confirm(action.confirm)) return;
+    if (action.confirm && !(await confirmAction({ title: action.confirm, action: action.label }))) return;
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent(action.intent);

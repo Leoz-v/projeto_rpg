@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { CraftPlan, DerivedSheet } from 'rules-engine';
 import type { CraftChoice } from 'rules-engine/schemas';
@@ -142,9 +143,8 @@ function ProjectRow({
             type="button"
             className="link"
             onClick={() => {
-              if (window.confirm(`Desistir de ${project.name}? A matéria-prima (${gp(project.paidCp)}) não volta.`)) {
-                void sendIntent({ kind: 'craft.cancel', data: { characterId: character.id, projectId: project.id } }).then(onError);
-              }
+              confirmThen({ title: `Desistir de ${project.name}?`, detail: `A matéria-prima (${gp(project.paidCp)}) não volta.`, action: 'Desistir', danger: true },
+                () => void sendIntent({ kind: 'craft.cancel', data: { characterId: character.id, projectId: project.id } }).then(onError));
             }}
           >
             desistir

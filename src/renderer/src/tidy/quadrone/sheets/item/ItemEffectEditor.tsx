@@ -1,3 +1,4 @@
+import { confirmAction, confirmThen } from '../../../../store/confirm';
 import { useState } from 'react';
 import { ActivityFormField, ActivitySplitGroup } from './ActivityFormField';
 import type { TidyEffectConfiguration as Config, TidyEffectChange as Change, TidyItemEffect, TidyItemSheetData } from '../../host-api';
@@ -78,13 +79,13 @@ export function ItemEffectEditor({ item, entry, linked, onSave, onCancel }: { it
       </nav>
       {section === 'details' && <fieldset className="flexcol" data-effect-configuration-section="details">
         <legend>Detalhes</legend>
-        <ActivityFormField label="Tipo"><select value={config.kind} onChange={e => {
+        <ActivityFormField label="Tipo"><select value={config.kind} onChange={async e => {
           const kind = e.target.value;
           if (kind !== 'base' && kind !== 'enchantment' && kind !== 'condition') return;
           const removesFields = (kind !== 'base' && (config.conditions !== undefined || !!config.riderStatuses?.length)) ||
             (kind !== 'enchantment' && config.riders !== undefined) ||
             (kind !== 'condition' && config.condition !== undefined);
-          if (removesFields && !window.confirm('Alterar o tipo remove dados de condições ou dependências incompatíveis. Continuar?')) return;
+          if (removesFields && !(await confirmAction({ title: 'Alterar o tipo do efeito?', detail: 'Dados de condições ou dependências incompatíveis serão removidos.', action: 'Alterar tipo', danger: true }))) return;
           const next: Config = { ...config, kind };
           if (kind !== 'base') { delete next.conditions; delete next.riderStatuses; }
           if (kind !== 'enchantment') delete next.riders;
@@ -137,7 +138,7 @@ export function ItemEffectEditor({ item, entry, linked, onSave, onCancel }: { it
         })}
         <IDs label="Item vinculado" values={config.riders?.items ?? []} change={items => update({ ...config, riders: { ...config.riders, items } })} />
         {riderIssues?.cycle && <p role="alert">Dependência circular detectada entre atividades e efeitos deste item. Remova um vínculo antes de salvar alterações nesta configuração.</p>}
-        {config.riders && <button type="button" className="button button-borderless" onClick={() => { if (window.confirm('Limpar todas as dependências deste encantamento?')) update(set(config, 'riders', undefined)); }}>Limpar dependências</button>}
+        {config.riders && <button type="button" className="button button-borderless" onClick={() => { confirmThen({ title: 'Limpar todas as dependências deste encantamento?', action: 'Limpar', danger: true }, () => { update(set(config, 'riders', undefined)); }); }}>Limpar dependências</button>}
         <p className="color-text-lighter font-default-small">Referências locais únicas, sem ciclos. Itens externos são IDs do Host; nenhuma cópia é criada nesta ficha.</p>
       </fieldset>}
       {section === 'duration' && <fieldset className="flexcol" data-effect-configuration-section="duration">
@@ -176,7 +177,7 @@ export function ItemEffectEditor({ item, entry, linked, onSave, onCancel }: { it
           <button type="button" className="button button-borderless" onClick={() => update({ ...config, changes: config.changes.filter((_, i) => i !== index) })}>Remover modificação</button>
         </fieldset>)}
       </fieldset>}
-      <button type="button" className="button button-borderless" onClick={() => { if (window.confirm('Limpar toda a configuração declarada deste efeito?')) { setSelected('details'); update(undefined); } }}>Limpar toda a configuração declarada</button>
+      <button type="button" className="button button-borderless" onClick={() => { confirmThen({ title: 'Limpar toda a configuração declarada deste efeito?', action: 'Limpar', danger: true }, () => { setSelected('details'); update(undefined); }); }}>Limpar toda a configuração declarada</button>
     </>}
     <p className="color-text-lighter font-default-small">O Host resolve tipos, atributos, filtros, referências, duração e aplicação. A ficha não executa fórmulas nem altera atributos.</p>
     {error && <p role="alert">{error}</p>}

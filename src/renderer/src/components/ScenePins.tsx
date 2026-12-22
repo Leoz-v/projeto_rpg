@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import { type GameMap, type Intent, MAX_PIN_TEXT, MAX_SCENE_PINS, type Point, type ScenePin, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -147,7 +148,7 @@ function PinDialog({ mapId, pin, position, isGm, close }: {
         kind: 'pin.reveal', data: { mapId, pinId: pin.id },
       })}>Revelar aos jogadores</button>}
       {isGm && pin && <button type="button" className="secondary" disabled={busy} onClick={() => {
-        if (window.confirm('Remover este marcador da cena?')) void send({ kind: 'pin.remove', data: { mapId, pinId: pin.id } });
+        confirmThen({ title: 'Remover este marcador da cena?', action: 'Remover', danger: true }, () => void send({ kind: 'pin.remove', data: { mapId, pinId: pin.id } }));
       }}>Remover</button>}
       <button type="button" className="secondary" onClick={close}>Fechar</button>
     </div>

@@ -1,3 +1,4 @@
+import { confirmAction } from '../store/confirm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { attachEffectCard } from './MapHudDialog';
@@ -159,9 +160,9 @@ export function ActiveEffectsHud({ view, selectedIds }: Props) {
 
   const openId = activePinnedId ?? hoveredId;
 
-  const triggerAction = (entry: VisualEffectEntry): void => {
+  const triggerAction = async (entry: VisualEffectEntry): Promise<void> => {
     if (!entry.action) return;
-    if (entry.action.confirm && !window.confirm(entry.action.confirm)) return;
+    if (entry.action.confirm && !(await confirmAction({ title: entry.action.confirm, action: entry.action.label }))) return;
     setBusy(true);
     setError(null);
     void sendIntent(entry.action.intent).then((refused) => {
@@ -196,7 +197,7 @@ export function ActiveEffectsHud({ view, selectedIds }: Props) {
         setError(null);
         setPinnedId((curr) => (curr === entry.id ? null : entry.id));
       }}
-      onTriggerAction={triggerAction}
+      onTriggerAction={(target) => void triggerAction(target)}
     />
   );
 

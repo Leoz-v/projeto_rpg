@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
-import { chat, expect, openTool, test } from './support/app';
+import { chat, confirm, expect, openTool, test } from './support/app';
 import { canvas, createMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
 async function expectInsideMap(card: Locator) {
@@ -658,6 +658,7 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await dock.getByRole('button', { name: 'Remover evento Tempestade' }).click();
   await expect(player.page.locator('.turn-order .event-portrait')).toHaveCount(0);
   await dock.getByRole('button', { name: 'Zerar iniciativas' }).click();
+  await confirm(gm, 'Zerar');
   const roll = player.page.getByRole('button', { name: 'Rolar iniciativa de Lobo', exact: true });
   await roll.click();
   await expect(roll).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../store/confirm';
 import { type ReactNode, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
@@ -74,7 +75,7 @@ function EncounterSheetInstance({
     openMenu(event,buildEncounterMemberContextMenu({canEdit:isGm,
       onOpenSheet:onOpenMember?()=>current()?.onOpenMember?.(m.id):undefined,
       onRollInitiative:onRollMemberInitiative?()=>{const now=current();if(now?.isGm)now.onRollMemberInitiative?.(m.id);}:undefined,
-      onRemoveMember:onRemoveMember?()=>{if(!current()?.isGm||!window.confirm('Remover '+m.name+' do encontro?'))return;const now=current();if(now?.isGm)now.onRemoveMember?.(m.id);}:undefined,
+      onRemoveMember:onRemoveMember?async()=>{if(!current()?.isGm||!(await confirmAction({ title: 'Remover '+m.name+' do encontro?', action: 'Remover', danger: true })))return;const now=current();if(now?.isGm)now.onRemoveMember?.(m.id);}:undefined,
     }),theme);
   };
   useTidyTheme({ id: encounter.id, documentName: 'Actor', type: 'encounter' });

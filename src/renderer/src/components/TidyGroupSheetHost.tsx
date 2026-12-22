@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import type { GroupSheetSnapshot } from '../../../shared/ipc';
 import { projectGroupBastions, groupBastionCancelIntent, groupUpdateIntent, groupAverageLevel, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
@@ -88,7 +89,7 @@ function GroupDetails({ group, view, busy, run }: {
       <button type="submit" disabled={busy || conflict || !draft.name.trim()}>Salvar grupo</button>
       <button type="button" disabled={busy} onClick={reset}>Descartar alterações</button>
       <button type="button" className="danger" disabled={busy || group.inventory.items.length > 0 || Object.values(group.inventory.currency).some((n) => n > 0)} onClick={() => {
-        if (window.confirm('Excluir grupo vazio?')) void run({ kind: 'group.remove', data: { groupId: group.id, expectedRevision: group.revision } });
+        confirmThen({ title: 'Excluir grupo vazio?', action: 'Excluir', danger: true }, () => void run({ kind: 'group.remove', data: { groupId: group.id, expectedRevision: group.revision } }));
       }}>Excluir grupo</button>
     </div>
   </form>;

@@ -1,3 +1,4 @@
+import { confirmAction } from '../../store/confirm';
 import { useMemo, useState } from 'react';
 import type { TableView } from '../../../../shared/ipc';
 import type { HomebrewImport } from '../../../../shared/homebrew-file';
@@ -135,7 +136,7 @@ function ImportForm({ view }: { view: TableView }) {
   async function run() {
     if (busy || planned.length === 0) return;
     const replaced = planned.filter(row => choiceOf(row) === 'replace' && row.existing?.status === 'published');
-    if (replaced.length > 0 && !window.confirm(`Substituir ${replaced.length === 1 ? '1 entrada publicada' : `${replaced.length} entradas publicadas`}? Todos na mesa recebem a versão do arquivo, e as fichas que usam essas entradas são recalculadas.`)) return;
+    if (replaced.length > 0 && !(await confirmAction({ title: `Substituir ${replaced.length === 1 ? '1 entrada publicada' : `${replaced.length} entradas publicadas`}?`, detail: 'Todos na mesa recebem a versão do arquivo, e as fichas que usam essas entradas são recalculadas.', action: 'Substituir', danger: true }))) return;
     setBusy(true); setError('');
     const failures: ImportOutcome['failures'] = [];
     let done = 0;

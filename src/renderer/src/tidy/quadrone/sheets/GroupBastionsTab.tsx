@@ -1,3 +1,4 @@
+import { confirmAction, confirmThen } from '../../../store/confirm';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { buildGroupBastionFacilityMenu } from '../context-menu/builders';
 import { currentMenuRow,rowMenuKeyboard } from '../context-menu/secondary-row-menu';
@@ -101,8 +102,8 @@ export function GroupBastionsTab({ group, isGm, theme, onOpenMember, actions }: 
   const action = (section: BastionSection, facility: TidyGroupBastionFacility, kind: BastionFacilityAction) => {
     const b = section.bastion;
     if (!actions?.onFacilityAction || busy || !section.member || !canGroupBastionAction(b,facility,kind,isGm) || group.bastions?.filter(row=>row.id===b.id).length!==1) return undefined;
-    return () => {
-      if ((kind==='increment' || kind==='decrement') && !window.confirm('Ajustar o progresso desta ordem?')) return;
+    return async () => {
+      if ((kind==='increment' || kind==='decrement') && !(await confirmAction({ title: 'Ajustar o progresso desta ordem?', action: 'Ajustar' }))) return;
       void run(()=>actions.onFacilityAction!({groupId:group.id,bastionId:b.id,ownerId:b.ownerId!,facilityId:facility.id,expectedRevision:b.revision!,action:kind}));
     };
   };
@@ -140,7 +141,7 @@ export function GroupBastionsTab({ group, isGm, theme, onOpenMember, actions }: 
     <section className="action-bar" data-tidy-sheet-part="action-bar">
       <button type="button" className={'button button-secondary button-icon-only expand-button button-toggle '+(keys.every(k=>collapsed.has(k))?'collapsed':'expanded')} aria-label="Expandir ou recolher seções" disabled={searching} onClick={()=>setCollapsed(keys.every(k=>collapsed.has(k))?new Set():new Set(keys))}><i className="expand-button-indicator fas fa-angles-down fa-fw" aria-hidden="true" /></button>
       <search className="clearable-input"><span className="icon-and-input"><i className="fa-fw fa-solid fa-magnifying-glass" aria-hidden="true" /><input type="text" aria-label="Buscar bastiões" placeholder="Buscar bastiões…" value={search} onChange={e=>setSearch(e.target.value)} /></span>{search && <button type="button" className="unbutton clear-input" aria-label="Limpar busca" onClick={()=>setSearch('')}><i className="fas fa-xmark fa-fw" /></button>}</search>
-      {isGm && actions?.onAdvanceTurn && <button type="button" className="button" disabled={busy || !(group.bastions?.length)} onClick={()=>{if(window.confirm('Avançar o turno dos bastiões deste grupo?'))void run(()=>actions.onAdvanceTurn!(group.id));}}><i className="fa-solid fa-calendar-clock" aria-hidden="true" /> Avançar turno</button>}
+      {isGm && actions?.onAdvanceTurn && <button type="button" className="button" disabled={busy || !(group.bastions?.length)} onClick={()=>{confirmThen({ title: 'Avançar o turno dos bastiões deste grupo?', action: 'Avançar turno' }, () => void run(()=>actions.onAdvanceTurn!(group.id)));}}><i className="fa-solid fa-calendar-clock" aria-hidden="true" /> Avançar turno</button>}
     </section>
     <div className="tab-content" ref={ref}>
       {error && <p role="alert" className="color-text-warning">{error}</p>}

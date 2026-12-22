@@ -1,3 +1,4 @@
+import { confirmThen } from '../../store/confirm';
 import { TooltipButton } from './tooltips/TooltipButton';
 import { createPortal } from 'react-dom';
 import { CharacterItemReferenceWindow } from './components/CharacterItemReferenceWindow';
@@ -473,10 +474,7 @@ function CharacterSheetInstance({
 
   const handleDelete = (): void => {
     if (!unlocked || !canEdit) return;
-    if (!window.confirm(`Excluir ${record.name}? Isso não pode ser desfeito.`)) return;
-    if (ctx) {
-      void ctx.actions.remove();
-    }
+    confirmThen({ title: `Excluir ${record.name}?`, detail: 'Isso não pode ser desfeito.', action: 'Excluir', danger: true }, () => void ctx?.actions.remove());
   };
 
   const sheetElement = (

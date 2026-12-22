@@ -1,3 +1,4 @@
+import { confirmThen } from '../../../../store/confirm';
 import { useState } from 'react';
 import { isRollKind } from './activity-roll-configuration';
 import { isSpecialKind } from './activity-special-configuration';
@@ -246,6 +247,6 @@ export function ActivityConfigurationFields({ type, value, effects, onChange }: 
         </div>)}
     </fieldset>}
     </div>}
-    {value && <button type="button" className="button button-borderless" onClick={() => { if (window.confirm('Limpar toda a configuração declarada desta atividade?')) onChange({}); }}>Limpar toda a configuração declarada</button>}
+    {value && <button type="button" className="button button-borderless" onClick={() => { confirmThen({ title: 'Limpar toda a configuração declarada desta atividade?', action: 'Limpar', danger: true }, () => { onChange({}); }); }}>Limpar toda a configuração declarada</button>}
   </section>;
 }

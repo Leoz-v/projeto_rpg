@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../../store/confirm';
 import { ReorderList, ReorderRow } from '../../features/list-reorder';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useDefinitionReorder } from './use-definition-reorder';
@@ -76,9 +77,9 @@ export function ItemAdvancementTab(props: Props) {
     }
     setError(''); setEditing(entry ? { itemId, subtype, entry } : { itemId, subtype, level });
   };
-  const mutate = (entry: TidyItemAdvancement, operation: 'duplicate' | 'delete') => {
+  const mutate = async (entry: TidyItemAdvancement, operation: 'duplicate' | 'delete') => {
     if (!mounted.current || !activeRef.current || latest.current.itemId !== itemId || latest.current.subtype !== subtype || !latest.current.unlocked || !latest.current.onChange) return;
-    if (operation === 'delete' && !window.confirm('Remover esta progressão?')) return;
+    if (operation === 'delete' && !(await confirmAction({ title: 'Remover esta progressão?', action: 'Remover', danger: true }))) return;
     const current = latest.current;
     if (!mounted.current || !activeRef.current || current.itemId !== itemId || current.subtype !== subtype || !current.onChange) return;
     const next = changeAdvancement(current.entries, entry, operation, current.unlocked, operation === 'duplicate' ? crypto.randomUUID() : undefined);

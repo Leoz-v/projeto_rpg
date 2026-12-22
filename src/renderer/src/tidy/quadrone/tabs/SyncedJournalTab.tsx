@@ -1,3 +1,4 @@
+import { confirmAction, confirmThen } from '../../../store/confirm';
 import { useTabPanelAttributes, useTabPanelActive } from '../components/TidyPersistentTab';
 import { useEffect, useRef, useState } from 'react';
 import { DescriptionControls } from '../components/DescriptionControls';
@@ -100,7 +101,7 @@ export function SyncedJournalTab({ ctx }: { ctx: TidyCharacterContext }) {
   const create = () => { if (canEdit && canNavigate && entries.length < MAX_ENTRIES) { setDraft(blank()); setError(null); } };
   const select = (id: string) => { if (canNavigate && filtered.some(entry => entry.id === id)) { setSelectedId(id); setError(null); } };
   const edit = (entry: CharacterJournalEntry) => { if (canEdit && canNavigate) { setDraft({ id: entry.id, revision: entry.revision, entry: fields(entry) }); setError(null); } };
-  const remove = (entry: CharacterJournalEntry) => { if (canEdit && canNavigate && window.confirm('Excluir esta anotação do Host?')) void run(() => adapter.removeJournalEntry(character.id, entry.id, entry.revision), () => setSelectedId(null)); };
+  const remove = (entry: CharacterJournalEntry) => { if (canEdit && canNavigate) confirmThen({ title: 'Excluir esta anotação?', action: 'Excluir', danger: true }, () => void run(() => adapter.removeJournalEntry(character.id, entry.id, entry.revision), () => setSelectedId(null))); };
   const current = draft?.id ? entries.find((entry) => entry.id === draft.id) : undefined;
   const conflict = draft !== null && draft.id !== null && current?.revision !== draft.revision;
 
@@ -130,13 +131,13 @@ export function SyncedJournalTab({ ctx }: { ctx: TidyCharacterContext }) {
     setDraft((prev) => prev ? { ...prev, entry: { ...prev.entry, ...entry } } : prev);
   }
 
-  function save() {
+  async function save() {
     if (!canEdit || !panelActive || !draft || conflict || pending.current) return;
     const entry = { ...draft.entry, title: draft.entry.title.trim() };
     if (!entry.title || !isDraft(entry)) { setError('Informe um título válido e respeite os limites de texto.'); return; }
     if (draft.id === null && entries.length >= MAX_ENTRIES) { setError('Limite de anotações atingido.'); return; }
     if (entry.visibility === 'shared' && current?.visibility !== 'shared' &&
-      !window.confirm('Compartilhar esta anotação com todos os participantes da campanha?')) return;
+      !(await confirmAction({ title: 'Compartilhar esta anotação com todos os participantes da campanha?', action: 'Compartilhar' }))) return;
     const id = draft.id;
     const revision = draft.revision;
     void run(() => id !== null && revision !== null
@@ -203,7 +204,7 @@ export function SyncedJournalTab({ ctx }: { ctx: TidyCharacterContext }) {
               {current && <button type="button" disabled={busy} onClick={() => { setDraft({ id: current.id, revision: current.revision, entry: fields(current) }); setError(null); }}>Carregar versão atual</button>}
               <button type="button" disabled={busy || entries.length >= MAX_ENTRIES} onClick={() => { setDraft({ id: null, revision: null, entry: { ...draft.entry, visibility: 'private' } }); setError(null); }}>Salvar como nova anotação</button>
             </div>}
-            <form className="flexcol" style={{ gap: '0.4rem' }} onSubmit={(event) => { event.preventDefault(); save(); }}>
+            <form className="flexcol" style={{ gap: '0.4rem' }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
               <label>Título<input required maxLength={MAX_TITLE} disabled={busy} value={draft.entry.title} onChange={(e) => update({ title: e.target.value })} /></label>
               <label>Visibilidade<select disabled={busy} value={draft.entry.visibility} onChange={(e) => update({ visibility: e.target.value === 'shared' ? 'shared' : 'private' })}>
                 <option value="private">Privada (dono e mestre)</option><option value="shared">Compartilhada (mesa)</option>
@@ -212,7 +213,7 @@ export function SyncedJournalTab({ ctx }: { ctx: TidyCharacterContext }) {
               <span className="color-text-lighter">{draft.entry.content.length}/{MAX_CONTENT}</span>
               <div className="flexrow">
                 <button type="submit" disabled={busy || conflict} className="button button-primary">{busy ? 'Salvando…' : 'Salvar'}</button>
-                <button type="button" disabled={busy} onClick={() => { if (window.confirm('Descartar o rascunho?')) { setDraft(null); setError(null); } }}>Descartar</button>
+                <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Descartar o rascunho?', action: 'Descartar', danger: true }, () => { setDraft(null); setError(null); }); }}>Descartar</button>
               </div>
             </form>
           </> : active ? <>

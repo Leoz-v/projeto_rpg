@@ -1,3 +1,4 @@
+import { confirmThen } from '../../../store/confirm';
 import {useDragCancellation} from '../features/use-drag-cancellation';
 import {staysInDropTarget} from '../features/drag-lifecycle';
 import { type CSSProperties, type ReactNode, type DragEvent, useEffect, useRef, useState } from 'react';
@@ -80,7 +81,7 @@ function VehicleSheetInstance({
     if(!current())return;
     openMenu(event,buildVehicleMemberContextMenu({canEdit:isGm,role:p.role,
       onSwitchRole:onSwitchMemberRole?()=>current()?.onSwitchMemberRole?.(p.id):undefined,
-      onRemove:onRemoveMember?()=>{if(current()&&window.confirm('Remover '+p.name+' do veículo?'))current()?.onRemoveMember?.(p.id);}:undefined,
+      onRemove:onRemoveMember?()=>{if(current())confirmThen({ title: 'Remover '+p.name+' do veículo?', action: 'Remover', danger: true },()=>current()?.onRemoveMember?.(p.id));}:undefined,
     }),theme);
   };
   useTidyTheme({ id: vehicle.id, documentName: 'Actor', type: 'vehicle' });

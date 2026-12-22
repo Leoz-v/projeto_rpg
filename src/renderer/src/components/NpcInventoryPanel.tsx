@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
@@ -129,20 +130,21 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         <p>Pergaminho: {scrollSpell.name} · {scrollPermission ? `Elegibilidade confirmada pelo mestre; círculo máximo ${scrollPermission.maxLevel}` : 'Elegibilidade ainda não confirmada'}.</p>
         {isGm && editable && <form className="stack" onSubmit={event => {
           event.preventDefault();
-          if (!busy && integer(scrollMax, 0, 9) && window.confirm('Confirmar que a magia está na lista de magias deste NPC e que o atributo e círculo máximo estão corretos?')) void run({ kind: 'scroll.approve', instanceId: entry.instanceId, permission: { ability: scrollAbility, maxLevel: Number(scrollMax) } });
+          if (!busy && integer(scrollMax, 0, 9)) confirmThen({ title: 'Confirmar a elegibilidade deste NPC?', detail: 'Confira se a magia está na lista de magias dele e se o atributo e o círculo máximo estão corretos.', action: 'Confirmar' },
+            () => void run({ kind: 'scroll.approve', instanceId: entry.instanceId, permission: { ability: scrollAbility, maxLevel: Number(scrollMax) } }));
         }}>
           <label>Atributo<select value={scrollAbility} onChange={event => { const next = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).find(a => a === event.target.value); if (next) setScrollAbility(next); }}>{(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map(a => <option key={a} value={a}>{a.toUpperCase()}</option>)}</select></label>
           <label>Maior círculo que o NPC conjura<input type="number" min={0} max={9} value={scrollMax} onChange={event => { setScrollMax(event.target.value); }} /></label>
           <button type="submit" disabled={busy || !integer(scrollMax, 0, 9)}>Confirmar elegibilidade</button>
           {scrollPermission && <button type="button" disabled={busy} onClick={() => void run({ kind: 'scroll.approve', instanceId: entry.instanceId, permission: null })}>Revogar elegibilidade</button>}
         </form>}
-        {scrollPermission && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Ler e consumir um pergaminho? Um teste pode ser necessário e a falha também consome.')) void run({ kind: 'scroll.read', instanceId: entry.instanceId }); }}>Ler pergaminho</button>}
+        {scrollPermission && canUse && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Ler e consumir um pergaminho?', detail: 'Um teste pode ser necessário, e a falha também consome.', action: 'Ler pergaminho' }, () => void run({ kind: 'scroll.read', instanceId: entry.instanceId })); }}>Ler pergaminho</button>}
       </div>}
       {show('instance') && chargeInfo && <div className="stack">
         <p>Cargas: {available}/{chargeInfo.max}{chargeInfo.regain ? ' · Amanhecer: ' + chargeInfo.regain : ' · Sem recuperação automática'}.</p>
         {isGm && (editable || canUse) && entry.quantity === 1 && <div className="row">
           <label>Quantidade de cargas<input type="number" min={1} max={chargeInfo.max} value={chargeAmount} onChange={event => { setChargeAmount(event.target.value); }} /></label>
-          <button type="button" disabled={busy || !integer(chargeAmount, 1, available)} onClick={() => { if (window.confirm('Gastar cargas? A última pode destruir o item.')) void run({ kind: 'item.charges', instanceId: entry.instanceId, change: 'spend', amount: Number(chargeAmount) }); }}>Gastar</button>
+          <button type="button" disabled={busy || !integer(chargeAmount, 1, available)} onClick={() => { confirmThen({ title: 'Gastar cargas?', detail: 'A última pode destruir o item.', action: 'Gastar' }, () => void run({ kind: 'item.charges', instanceId: entry.instanceId, change: 'spend', amount: Number(chargeAmount) })); }}>Gastar</button>
           <button type="button" disabled={busy || !integer(chargeAmount, 1, chargeInfo.max - available)} onClick={() => void run({ kind: 'item.charges', instanceId: entry.instanceId, change: 'restore', amount: Number(chargeAmount) })}>Recuperar</button>
         </div>}
       </div>}
@@ -162,10 +164,11 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         {capability.armor.stealth && <p className="hint">Desvantagem em Furtividade (mestre).</p>}
         {isGm && editable && <button type="button" disabled={busy || !entry.equipped || entry.quantity !== 1 || (capability.armor.requiresAttunement && !entry.attuned)} onClick={() => {
           const slot = capability.armor?.category === 'shield' ? 'shieldId' : 'armorId';
-          if (!loadout && !window.confirm('Substituir toda a CA do bloco por 10 + DES e o equipamento selecionado? Confirme que o NPC pode usar esta armadura/escudo.')) return;
           const next = { ...(loadout ?? { armorId: null, shieldId: null }), [slot]: loadout?.[slot] === entry.instanceId ? null : entry.instanceId };
           if (slot === 'armorId') delete next.armorTrained; else delete next.shieldTrained;
-          void run({ kind: 'armor.select', loadout: next });
+          const select = () => void run({ kind: 'armor.select', loadout: next });
+          if (loadout) select();
+          else confirmThen({ title: 'Substituir toda a CA do bloco por 10 + DES e o equipamento selecionado?', detail: 'Confirme que o NPC pode usar esta armadura ou escudo.', action: 'Substituir CA' }, select);
         }}>{loadout?.armorId === entry.instanceId || loadout?.shieldId === entry.instanceId ? 'Retirar da CA efetiva' : 'Usar na CA efetiva'}</button>}
       </>}
       {show('attack') && capability?.weapon && <>
@@ -189,16 +192,22 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
           <p className="hint">O Host confere alcance e munição. O mestre controla mãos livres, recarga, outros inimigos próximos e economia de ações; não aplica maestria.</p>
         </form>}
       </>}
-      {show('heal') && capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}
-      {show('restore') && capability?.restoration && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para restaurar este NPC?')) void run({ kind: 'use.restore', instanceId: entry.instanceId }); }}>Restaurar em si</button>}
+      {show('heal') && capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Consumir uma unidade para curar este NPC?', action: 'Curar' }, () => void run({ kind: 'use.heal', instanceId: entry.instanceId })); }}>Usar em si</button>}
+      {show('restore') && capability?.restoration && canUse && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Consumir uma unidade para restaurar este NPC?', action: 'Restaurar' }, () => void run({ kind: 'use.restore', instanceId: entry.instanceId })); }}>Restaurar em si</button>}
       {show('instance') && isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
-        if (approved || window.confirm('Este acessório é adicional ao bloco, sem duplicar bônus existentes?')) void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
+        const toggle = () => void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
+        if (approved) toggle();
+        else confirmThen({ title: 'Autorizar a defesa adicional?', detail: 'Confirme que este acessório não duplica bônus já contados no bloco.', action: 'Autorizar' }, toggle);
       }}>{approved ? 'Retirar autorização defensiva' : 'Autorizar defesa adicional'}</button>}
       {show('instance') && isGm && editable && (capability?.saveBonus || saveApproved) && <button type="button" disabled={busy} onClick={() => {
-        if (saveApproved || window.confirm('Autorizar bônus de salvaguarda adicional, sem duplicar os bônus do bloco?')) void run({ kind: 'save.approve', instanceId: entry.instanceId, approved: !saveApproved });
+        const toggle = () => void run({ kind: 'save.approve', instanceId: entry.instanceId, approved: !saveApproved });
+        if (saveApproved) toggle();
+        else confirmThen({ title: 'Autorizar o bônus de salvaguarda?', detail: 'Confirme que ele não duplica bônus já contados no bloco.', action: 'Autorizar' }, toggle);
       }}>{saveApproved ? 'Retirar autorização de salvaguarda' : 'Autorizar bônus de salvaguarda'}</button>}
       {show('instance') && isGm && editable && (capability?.passive || passiveApproved) && <button type="button" disabled={busy} onClick={() => {
-        if (passiveApproved || window.confirm('Autorizar efeitos adicionais de iniciativa e imunidade a condições, sem duplicar o bloco?')) void run({ kind: 'passive.approve', instanceId: entry.instanceId, approved: !passiveApproved });
+        const toggle = () => void run({ kind: 'passive.approve', instanceId: entry.instanceId, approved: !passiveApproved });
+        if (passiveApproved) toggle();
+        else confirmThen({ title: 'Autorizar os efeitos de iniciativa e imunidade a condições?', detail: 'Confirme que eles não duplicam o que já está no bloco.', action: 'Autorizar' }, toggle);
       }}>{passiveApproved ? 'Retirar autorização passiva' : 'Autorizar iniciativa/imunidades'}</button>}
       {show('instance') && capability?.defense && <p className="hint">Apenas CA e defesas de dano; outros efeitos ficam com o mestre. Ative o equipamento/sintonização exigidos antes de autorizar.</p>}
   </>;
@@ -220,7 +229,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
       <label className="check"><input type="checkbox" checked={equipped} onChange={event => { setEquipped(event.target.checked); }} />Equipado</label>
       <label className="check"><input type="checkbox" checked={attuned} onChange={event => { setAttuned(event.target.checked); }} />Sintonizado</label>
       <button type="submit" disabled={busy || !dirty || !integer(quantity, 1, MAX_ITEM_QUANTITY)}>Salvar</button>
-      <button type="button" disabled={busy} className="danger" onClick={() => { if (window.confirm('Remover esta entrada?')) void run({ kind: 'remove', instanceId: entry.instanceId }); }}>Remover</button>
+      <button type="button" disabled={busy} className="danger" onClick={() => { confirmThen({ title: 'Remover esta entrada?', action: 'Remover', danger: true }, () => void run({ kind: 'remove', instanceId: entry.instanceId })); }}>Remover</button>
       {Object.hasOwn(CONTAINER_RULES, entry.itemId) && !entry.equipped && !entry.attuned && <button type="button" disabled={busy} onClick={() => void run({ kind: 'container.open', instanceId: entry.instanceId })}>Ativar recipiente</button>}
     </form>}
   </Root>;
@@ -400,7 +409,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
         {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => void run({ kind: 'armor.select', loadout: null })}>Restaurar CA do bloco</button>}
       </> : <>
         <p>Usando CA do bloco original.</p>
-        {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Substituir a CA do bloco por 10 + DES, sem armadura nem escudo?')) void run({ kind: 'armor.select', loadout: { armorId: null, shieldId: null } }); }}>Usar CA sem armadura</button>}
+        {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Substituir a CA do bloco por 10 + DES, sem armadura nem escudo?', action: 'Substituir CA' }, () => void run({ kind: 'armor.select', loadout: { armorId: null, shieldId: null } })); }}>Usar CA sem armadura</button>}
       </>}
     </section>
     {!editable && <p className="hint">Organize fora de combate e transformação.</p>}

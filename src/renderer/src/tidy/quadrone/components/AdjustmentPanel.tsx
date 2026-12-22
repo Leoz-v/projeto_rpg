@@ -1,3 +1,4 @@
+import { confirmThen } from '../../../store/confirm';
 import { useRef, useState } from 'react';
 import type { TidyCharacterContext } from '../types';
 
@@ -37,7 +38,7 @@ export function AdjustmentPanel({ ctx }: { ctx: TidyCharacterContext }) {
     <ul>{character.adjustments.map((adjustment) => <li key={adjustment.id}>
       <div className="flexrow"><strong className="flex1">{adjustment.name}</strong>
         {canAdjust && <button type="button" disabled={busy} className="button button-borderless" onClick={() => {
-          if (window.confirm('Remover o ajuste "' + adjustment.name + '"?')) void run(() => adapter.removeAdjustment(character.id, adjustment.id));
+          confirmThen({ title: 'Remover o ajuste "' + adjustment.name + '"?', action: 'Remover', danger: true }, () => void run(() => adapter.removeAdjustment(character.id, adjustment.id)));
         }}>Remover</button>}
       </div>
       <details><summary>Efeitos ({adjustment.effects.length})</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(adjustment.effects, null, 2)}</pre></details>
