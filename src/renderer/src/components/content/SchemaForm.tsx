@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { fieldLabel, valueLabel } from './labels';
 import {
-  defaultFor, discriminatorOf, isNullable, isObject, isRecord, itemsOf, type JsonObject, type JsonSchema, type JsonValue, type Path,
+  defaultFor, discriminatorOf, isColor, isNullable, isObject, isRecord, itemsOf, type JsonObject, type JsonSchema, type JsonValue, type Path,
   pathKey, resolve, switchVariant, variantIndex, variantKey, variantsOf,
 } from './schema-form';
 
@@ -126,7 +126,7 @@ function TextField({ node, value, onChange, path, label, issues, idPrefix }: Fie
     <label htmlFor={id}>{label}</label>
     {LONG_TEXT.has(key)
       ? <textarea {...common} rows={3} onChange={e => { onChange(e.target.value); }} />
-      : <input {...common} type="text" onChange={e => { onChange(e.target.value); }} />}
+      : <input {...common} type={isColor(node) ? 'color' : 'text'} onChange={e => { onChange(e.target.value); }} />}
     <Errors id={`${id}-error`} messages={messages} />
   </div>;
 }

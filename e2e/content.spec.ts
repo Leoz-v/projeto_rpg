@@ -150,8 +150,19 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await expect(classes.getByLabel('Wizard')).toBeChecked();
   await classes.getByLabel('Sorcerer').uncheck();
   await classes.getByLabel('Cleric').check();
+  // A aparência no mapa (nota 0278): os rótulos em português e o seletor de cor.
+  await editor.getByLabel('Campo opcional').last().selectOption({ label: 'Animação no mapa' });
+  const animation = editor.getByRole('group', { name: 'Animação no mapa', exact: true });
+  await animation.getByLabel('Campo opcional').selectOption({ label: 'Movimento' });
+  await animation.getByLabel('Movimento', { exact: true }).selectOption({ label: 'Só o impacto' });
+  await animation.getByLabel('Campo opcional').selectOption({ label: 'Aparência de' });
+  await animation.getByLabel('Aparência de', { exact: true }).selectOption({ label: 'Frio' });
+  await animation.getByLabel('Campo opcional').selectOption({ label: 'Cor' });
+  await animation.getByLabel('Cor', { exact: true }).fill('#00ff80');
   await editor.getByRole('button', { name: 'Salvar' }).click();
-  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { classes: ['cleric', 'wizard'] } });
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
+    revision: 2, definition: { classes: ['cleric', 'wizard'], animation: { motion: 'impact_only', look: 'cold', color: '#00ff80' } },
+  });
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);

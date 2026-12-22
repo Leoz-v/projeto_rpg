@@ -256,6 +256,9 @@ export const SpellWeaponAttackPartSchema = z.strictObject({
   extra: z.array(z.strictObject({ level: z.int().min(1).max(20), dice: DiceSchema })).default([]),
 });
 
+/** `#rrggbb`. The content editor shows a color picker for this pattern. */
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
 /** Declarative, bounded effects: no script, executable expression or URL.
  * Defaults retain the existing silvery mist for older spell definitions. */
 export const TeleportAnimationPresetSchema = z.enum(['mist','flash','rings','none']);
@@ -299,6 +302,20 @@ export const SpellPartSchema = z.discriminatedUnion('kind', [
 ]);
 export type SpellPart = z.infer<typeof SpellPartSchema>;
 
+/**
+ * How the spell looks on the map (note 0278). Only appearance: nothing here
+ * changes a rule or a roll. What is left out follows the damage and the shape
+ * of the spell, as in the spells that declare nothing.
+ */
+export const SpellAnimationSchema = z.strictObject({
+  /** What crosses the map. `missiles`: one per target, on separate curves. `impact_only`: only where it lands. */
+  motion: z.enum(['projectile', 'missiles', 'arrow_shot', 'blade', 'impact_only', 'no_animation']).optional(),
+  /** Looks like damage of this type, whatever the real one is. */
+  look: DamageTypeSchema.optional(),
+  color: z.string().regex(HEX_COLOR_PATTERN, 'cor no formato #rrggbb').optional(),
+});
+export type SpellAnimation = z.infer<typeof SpellAnimationSchema>;
+
 export const SpellSchema = z
   .strictObject({
     id: IdSchema,
@@ -331,6 +348,8 @@ export const SpellSchema = z
     resolution: z.array(SpellPartSchema).default([]),
     /** A área de efeito (nota 0098), para o gabarito no mapa. */
     area: AreaSchema.optional(),
+    /** A aparência no mapa, só visual (nota 0278). */
+    animation: SpellAnimationSchema.optional(),
     /** As criaturas que a magia cria (Find Familiar, Animate Dead; nota 0119). */
     summon: SummonSchema.optional(),
     /** A forma que a magia dá (Shapechange; nota 0121). */

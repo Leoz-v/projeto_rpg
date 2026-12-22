@@ -1,11 +1,11 @@
 import { type AreaTemplate as AreaShape, placeArea } from 'rules-engine/areas';
-import type { DamageType } from 'rules-engine/schemas';
+import type { DamageType, SpellAnimation } from 'rules-engine/schemas';
 import { type AreaTemplate, type ChatEntry, type SessionState, type Token, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { FxElement } from './fx-elements';
 import { liveEntries, preciselySeen, type EffectToken, type LiveSnapshot } from './live-entries';
 
-/** `slash`, `pierce`, `impact`: melee. `arrow`, `bolt`, `dart`: travel to the target. `burst`: only the target. */
-export type CombatFxStyle = 'slash' | 'pierce' | 'impact' | 'arrow' | 'bolt' | 'dart' | 'burst';
+/** `slash`, `pierce`, `impact`: melee. `arrow`, `bolt`, `dart`: travel to the target. `burst`: only the target. `words`: nothing but what the attack did. */
+export type CombatFxStyle = 'slash' | 'pierce' | 'impact' | 'arrow' | 'bolt' | 'dart' | 'burst' | 'words';
 
 interface FxBase {
   /** The chat entry: the effect waits for its dice, like the text does. */
@@ -63,6 +63,17 @@ const LOOKS: Record<DamageType, Look> = {
   poison: { color: 0x5fbf4a, element: 'ooze' }, psychic: { color: 0xff7ad1, element: 'arcane' }, radiant: { color: 0xffe27a, element: 'holy' },
   thunder: { color: 0x9fb4d9, element: 'sonic' },
 };
+/** The movement chosen for a spell (note 0278), in the terms of the drawing. */
+const MOTIONS: Record<NonNullable<SpellAnimation['motion']>, CombatFxStyle> = {
+  projectile: 'bolt', missiles: 'dart', arrow_shot: 'arrow', blade: 'slash', impact_only: 'burst', no_animation: 'words',
+};
+const FLIES: ReadonlySet<CombatFxStyle | undefined> = new Set<CombatFxStyle>(['bolt', 'dart', 'arrow']);
+
+/** The look of the damage, unless the spell chose another. */
+function lookOf(type: DamageType | undefined, chosen: SpellAnimation | undefined, fallback: Look): Look {
+  const base = chosen?.look ? LOOKS[chosen.look] : type ? LOOKS[type] : fallback;
+  return chosen?.color ? { ...base, color: Number.parseInt(chosen.color.slice(1), 16) } : base;
+}
 const PHYSICAL: ReadonlySet<DamageType | undefined> = new Set<DamageType>(['slashing', 'piercing', 'bludgeoning']);
 /** The Host replaces the name of an actor the viewer must not identify. */
 const UNKNOWN_ACTOR = 'Desconhecido';
@@ -82,7 +93,7 @@ export function visibleFx(events: readonly CombatFxEvent[], seen: (tokenId: stri
 function spellPart(chat: readonly ChatEntry[], spellOf: SpellOf | undefined) {
   if (!spellOf) return undefined;
   const cast = chat.find((entry) => entry.id === spellOf.entryId);
-  return cast?.kind === 'spell_cast' ? { cast, part: cast.effect?.parts[spellOf.part] } : undefined;
+  return cast?.kind === 'spell_cast' ? { cast, part: cast.effect?.parts[spellOf.part], chosen: cast.effect?.animation } : undefined;
 }
 
 function attackStyle(entry: Attack, type: DamageType | undefined): CombatFxStyle {
@@ -166,47 +177,52 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
     if (entry.kind === 'damage_applied') {
       tell({ entryId: entry.id, targetTokenId: entry.targetTokenId, change: 'damage', amount: entry.amount, ...woundOf(state.chat, entry.revealWith, entry.targetTokenId) });
     } else if (entry.kind === 'attack_roll') {
-      const part = spellPart(state.chat, entry.spellOf)?.part;
+      const { part, chosen } = spellPart(state.chat, entry.spellOf) ?? {};
       const declared = part?.kind === 'attack' ? part.damage[0]?.type : undefined;
       // A miss records no damage; the spell still says its type.
       const type = entry.damage?.groups[0]?.type ?? (typeof declared === 'string' ? declared : undefined);
       add(entry.attackerName === UNKNOWN_ACTOR ? undefined : entry.attackerTokenId, {
-        entryId: entry.id, targetTokenId: entry.targetTokenId, style: attackStyle(entry, type),
-        ...(type ? LOOKS[type] : entry.spellOf ? ARCANE : STEEL), hit: entry.hit, critical: entry.critical,
+        entryId: entry.id, targetTokenId: entry.targetTokenId, style: chosen?.motion ? MOTIONS[chosen.motion] : attackStyle(entry, type),
+        ...lookOf(type, chosen, entry.spellOf ? ARCANE : STEEL), hit: entry.hit, critical: entry.critical,
       });
     } else if (entry.kind === 'spell_damage') {
       const spell = spellPart(state.chat, entry.spellOf);
       const darts = spell?.part?.kind === 'damage' && spell.part.count > 1;
       const caster = entry.casterName === UNKNOWN_ACTOR ? undefined : casterOf(spell?.cast);
+      const style = spell?.chosen?.motion ? MOTIONS[spell.chosen.motion] : darts ? 'dart' : 'burst';
       for (const result of entry.results) {
         const type = result.groups[0]?.type;
-        add(darts ? caster : undefined, {
-          entryId: entry.id, targetTokenId: result.targetTokenId, style: darts ? 'dart' : 'burst',
-          ...(type ? LOOKS[type] : ARCANE), hit: true, critical: false,
+        add(style === 'burst' ? undefined : caster, {
+          entryId: entry.id, targetTokenId: result.targetTokenId, style,
+          ...lookOf(type, spell?.chosen, ARCANE), hit: true, critical: false,
         });
       }
     } else if (entry.kind === 'save_roll' && entry.damage) {
       const type = entry.damage.groups[0]?.type;
-      const look = type ? LOOKS[type] : ARCANE;
+      const spell = spellPart(state.chat, entry.spellOf);
+      const look = lookOf(type, spell?.chosen, ARCANE);
+      const motion = spell?.chosen?.motion && MOTIONS[spell.chosen.motion];
+      if (motion === 'words') continue;
       const template = templateOf(entry, mapId, before.state.templates, state.templates);
       // An area that stays breaks out once; later saves in it only touch who made them.
       const again = template?.lasting && before.state.chat.some((e) => e.kind === 'save_roll' && e.spellOf !== undefined
         && e.spellOf.entryId === entry.spellOf?.entryId && e.spellOf.part === entry.spellOf.part);
       const shape = template && !again ? shapeOf(template, before.state.tokens) : undefined;
       if (template && shape) {
-        const caster = entry.actorName === UNKNOWN_ACTOR ? undefined : template.fromTokenId ?? casterOf(spellPart(state.chat, entry.spellOf)?.cast);
-        const thrown = template.area.shape === 'sphere' && seen(caster);
+        const caster = entry.actorName === UNKNOWN_ACTOR ? undefined : template.fromTokenId ?? casterOf(spell?.cast);
+        const thrown = shape.shape === 'circle' && seen(caster) && (motion ? FLIES.has(motion) : template.area.shape === 'sphere');
         events.push({
           entryId: entry.id, mapId, style: 'area', shape, ...look,
           witnessIds: entry.results.map((result) => result.targetTokenId).filter(seen),
-          arrival: thrown ? 'shot' : template.area.shape === 'cylinder' ? 'fall' : 'none',
+          arrival: thrown ? 'shot' : template.area.shape === 'cylinder' && motion !== 'burst' ? 'fall' : 'none',
           ...(thrown && caster !== undefined ? { sourceTokenId: caster } : {}),
         });
         continue;
       }
       for (const result of entry.results) {
         if (result.success && entry.onSuccess === 'none') continue;
-        add(undefined, { entryId: entry.id, targetTokenId: result.targetTokenId, style: 'burst', ...look, hit: true, critical: false });
+        const caster = motion === undefined || motion === 'burst' || entry.actorName === UNKNOWN_ACTOR ? undefined : casterOf(spell?.cast);
+        add(caster, { entryId: entry.id, targetTokenId: result.targetTokenId, style: motion ?? 'burst', ...look, hit: true, critical: false });
       }
     }
   }
