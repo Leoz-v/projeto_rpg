@@ -1,4 +1,5 @@
 import { expect, openTool, test } from './support/app';
+import { stateOf } from './support/map';
 
 test('the GM opens the effect studio, plays a preset, changes it and goes back to it', async ({ hostedTable: { gm } }) => {
   const { page } = gm;
@@ -37,6 +38,54 @@ test('the GM opens the effect studio, plays a preset, changes it and goes back t
 
   await studio.getByRole('button', { name: 'Fechar' }).click();
   await expect(studio).toHaveCount(0);
+});
+
+test('the GM builds an effect in layers and keeps them in the campaign', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Compêndio');
+  await page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await page.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
+  const studio = page.getByRole('dialog', { name: 'Estúdio de efeitos' });
+  await expect(studio.locator('canvas')).toBeVisible();
+  await studio.getByLabel('Modo').selectOption({ label: 'Avançado, com camadas' });
+  const kind = studio.getByLabel('Tipo de camada');
+  const add = studio.getByRole('button', { name: 'Adicionar camada' });
+  await kind.selectOption({ label: 'Círculo mágico' });
+  await add.click();
+  await kind.selectOption({ label: 'Partículas' });
+  await add.click();
+  await studio.getByLabel('Nome da camada').fill('Fagulhas');
+  const tracks = studio.getByRole('group', { name: 'Linha do tempo das camadas' });
+  const bar = tracks.getByRole('button', { name: 'Fagulhas' });
+  await expect(bar).toHaveAttribute('aria-pressed', 'true');
+
+  // Dragging the bar delays the layer.
+  const box = await bar.boundingBox();
+  if (!box) throw new Error('Missing bar');
+  await page.mouse.move(box.x + 8, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 68, box.y + 8, { steps: 4 });
+  await page.mouse.up();
+  expect(Number(await studio.getByLabel('Espera').inputValue())).toBeGreaterThan(50);
+
+  await tracks.getByRole('button', { name: 'Círculo mágico' }).click();
+  await studio.getByLabel('Pontas').fill('9');
+  await studio.getByRole('button', { name: 'Duplicar' }).click();
+  await expect(tracks.getByRole('button')).toHaveCount(3);
+  await studio.getByRole('button', { name: 'Remover camada' }).click();
+  await studio.getByLabel('Mostrar o efeito principal').uncheck();
+  await studio.getByLabel('Nome do efeito').fill('Selo');
+  await studio.getByRole('button', { name: 'Salvar na campanha' }).click();
+  await expect(studio.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  const { mapEffects } = await stateOf(gm);
+  expect(Object.values(mapEffects?.effects ?? {})[0]?.effect.advanced).toMatchObject({ main: false, layers: [{ kind: 'sigil', count: 9 }, { kind: 'particles', name: 'Fagulhas' }] });
+
+  // Going back to simple asks before the layers are lost.
+  await studio.getByLabel('Modo').selectOption({ label: 'Simples' });
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remover camadas' }).click();
+  await expect(tracks).toHaveCount(0);
+  await studio.getByRole('button', { name: 'Desfazer mudanças' }).click();
+  await expect(tracks.getByRole('button')).toHaveCount(2);
 });
 
 test('players do not get the effect studio', async ({ table: { player } }) => {

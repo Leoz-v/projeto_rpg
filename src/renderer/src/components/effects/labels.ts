@@ -1,4 +1,4 @@
-import type { EffectMatter, MapEffect } from '../../../../shared/map-effect';
+import type { EffectLayer, EffectMatter, MapEffect } from '../../../../shared/map-effect';
 import type { StageScene } from '../../canvas/effect-presets';
 
 export const MATTER_LABEL: Record<EffectMatter, string> = {
@@ -10,6 +10,12 @@ export const MOTION_LABEL: Record<MapEffect['motion'], string> = {
 export const SCENE_LABEL: Record<StageScene, string> = {
   token: 'Um alvo', sphere: 'Esfera', cone: 'Cone', line: 'Linha', cylinder: 'Cilindro', cube: 'Cubo',
 };
+export const LAYER_LABEL: Record<EffectLayer['kind'], string> = {
+  glow: 'Clarão', ring: 'Anel', smoke: 'Fumaça', particles: 'Partículas', rays: 'Raios de luz', lightning: 'Descargas', sigil: 'Círculo mágico',
+};
+export const PLACE_LABEL: Record<EffectLayer['place'], string> = { source: 'Em quem lança', path: 'No projétil', target: 'No alvo ou na área' };
+export const FADE_LABEL: Record<EffectLayer['fade'], string> = { quick: 'Surge de uma vez e some', smooth: 'Cresce e some devagar', hold: 'Fica firme até o fim' };
+export const layerName = ({ name, kind }: Pick<EffectLayer, 'name' | 'kind'>): string => name.trim() || LAYER_LABEL[kind];
 const WEAPON_LABEL: Record<string, string> = { blade: 'Espada', point: 'Lança', club: 'Martelo', arrow: 'Flecha' };
 
 /** `hit:frost` is said as "Gelo": the moment is the group it is listed in. */

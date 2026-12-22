@@ -26,6 +26,43 @@ export const EffectSoundSchema = z.strictObject({
 });
 export type EffectSound = z.infer<typeof EffectSoundSchema>;
 
+/** What a layer draws (note 0291). */
+export const LAYER_KINDS = ['glow', 'ring', 'smoke', 'particles', 'rays', 'lightning', 'sigil'] as const;
+export const MAX_EFFECT_LAYERS = 12;
+/** All the layers of an effect together: several effects can play at once. */
+export const MAX_LAYER_PIECES = 240;
+
+export const EffectLayerSchema = z.strictObject({
+  kind: z.enum(LAYER_KINDS),
+  name: z.string().max(40),
+  /** On who acts, on what flies to the target, or on the target or area. */
+  place: z.enum(['source', 'path', 'target']),
+  /** The delay counts from when the effect leaves or from when it lands. */
+  moment: z.enum(['leave', 'land']),
+  /** Milliseconds, before the speed of the effect. */
+  delay: z.int().min(0).max(3000),
+  duration: z.int().min(100).max(4000),
+  /** Only for particles. */
+  matter: z.enum(EFFECT_MATTERS),
+  color: Color,
+  /** `light` adds to the map; `solid` covers it, and reads on a bright one. */
+  blend: z.enum(['light', 'solid']),
+  opacity: z.number().min(0).max(1),
+  fade: z.enum(['quick', 'smooth', 'hold']),
+  /** Size at the start and at the end: 1 is the edge of the token or area. Shrinking pulls inwards. */
+  from: z.number().min(0).max(4),
+  to: z.number().min(0).max(4),
+  /** The size of each piece, or the thickness of a line. */
+  grain: z.number().min(0.2).max(3),
+  count: z.int().min(1).max(40),
+  /** Turns per second. */
+  spin: z.number().min(-2).max(2),
+  rise: z.number().min(0).max(3),
+  sound: EffectSoundSchema.nullable(),
+});
+export type EffectLayer = z.infer<typeof EffectLayerSchema>;
+export const layerPieces = (layers: readonly Pick<EffectLayer, 'count'>[]): number => layers.reduce((sum, { count }) => sum + count, 0);
+
 export const MapEffectSchema = z.strictObject({
   motion: z.enum(EFFECT_MOTIONS),
   matter: z.enum(EFFECT_MATTERS),
@@ -39,6 +76,11 @@ export const MapEffectSchema = z.strictObject({
   /** The flash, the wave and the reach of the impact. */
   weight: Amount,
   sounds: z.strictObject({ leave: EffectSoundSchema.nullable(), land: EffectSoundSchema.nullable() }),
+  /** Layers of the GM's own over the effect above, which `main` shows or hides. Absent in a simple effect. */
+  advanced: z.strictObject({
+    main: z.boolean(),
+    layers: z.array(EffectLayerSchema).max(MAX_EFFECT_LAYERS).refine((layers) => layerPieces(layers) <= MAX_LAYER_PIECES, { message: 'camadas com peças demais' }),
+  }).optional(),
 });
 export type MapEffect = z.infer<typeof MapEffectSchema>;
 
@@ -49,6 +91,8 @@ export type EffectScene = (typeof EFFECT_SCENES)[number];
 export const MAX_MAP_EFFECTS = 200;
 export const MAX_EFFECT_USES = 1000;
 export const MAX_EFFECT_SOUNDS = 100;
+/** All the effects of a campaign together, as text: every change travels whole. */
+export const MAX_EFFECTS_SIZE = 1_000_000;
 /** An imported sound: a short one, that every player downloads. */
 export const MAX_SOUND_BYTES = 8 * 1024 * 1024;
 export const MAX_SOUND_SECONDS = 20;

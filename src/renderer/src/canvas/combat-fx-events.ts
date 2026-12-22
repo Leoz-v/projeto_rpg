@@ -112,7 +112,9 @@ export function numbersOnly(events: readonly CombatFxEvent[]): CombatFxEvent[] {
 function spellPart(chat: readonly ChatEntry[], spellOf: SpellOf | undefined, campaign: SessionState['mapEffects']) {
   if (!spellOf) return undefined;
   const cast = chat.find((entry) => entry.id === spellOf.entryId);
-  return cast?.kind === 'spell_cast' ? { cast, part: cast.effect?.parts[spellOf.part], chosen: designed(campaign, cast.effect?.mapEffect) ?? cast.effect?.animation } : undefined;
+  if (cast?.kind !== 'spell_cast') return undefined;
+  const chosen: Chosen | undefined = designed(campaign, cast.effect?.mapEffect) ?? cast.effect?.animation;
+  return { cast, part: cast.effect?.parts[spellOf.part], chosen };
 }
 
 /** An effect that was deleted since leaves the automatic look. */
@@ -218,7 +220,7 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
       const style = spell?.chosen?.motion ? MOTIONS[spell.chosen.motion] : darts ? 'dart' : 'burst';
       for (const result of entry.results) {
         const type = result.groups[0]?.type;
-        add(style === 'burst' ? undefined : caster, {
+        add(style === 'burst' && !spell?.chosen?.design?.advanced ? undefined : caster, {
           entryId: entry.id, targetTokenId: result.targetTokenId, style,
           ...lookOf(type, spell?.chosen, ARCANE), hit: true, critical: false,
         });
@@ -241,13 +243,14 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
           entryId: entry.id, mapId, style: 'area', shape, ...look,
           witnessIds: entry.results.map((result) => result.targetTokenId).filter(seen),
           arrival: thrown ? 'shot' : template.area.shape === 'cylinder' && motion !== 'burst' ? 'fall' : 'none',
-          ...(thrown && caster !== undefined ? { sourceTokenId: caster } : {}),
+          // Layers can also be drawn on who cast it.
+          ...((thrown || look.design?.advanced) && caster !== undefined && seen(caster) ? { sourceTokenId: caster } : {}),
         });
         continue;
       }
       for (const result of entry.results) {
         if (result.success && entry.onSuccess === 'none') continue;
-        const caster = motion === undefined || motion === 'burst' || entry.actorName === UNKNOWN_ACTOR ? undefined : casterOf(spell?.cast);
+        const caster = motion === undefined || (motion === 'burst' && !spell?.chosen?.design?.advanced) || entry.actorName === UNKNOWN_ACTOR ? undefined : casterOf(spell?.cast);
         add(caster, { entryId: entry.id, targetTokenId: result.targetTokenId, style: motion ?? 'burst', ...look, hit: true, critical: false });
       }
     }
