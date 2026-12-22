@@ -256,6 +256,14 @@ describe('the campaign effect of a spell or weapon (note 0290)', () => {
     expect(derive([spellDamage(['orc'])], { design, past: spell({ mapEffect: 'own', animation: { motion: 'blade' } }) })).toMatchObject([own]);
   });
 
+  it('knows who cast an impact only when layers may be drawn on them', () => {
+    const impact: MapEffect = { ...design, motion: 'impact_only' };
+    const cast = (each: MapEffect) => derive([spellDamage(['orc'])], { design: each, past: spell({ mapEffect: 'own' }) })[0];
+    expect(cast(impact)).toMatchObject({ style: 'burst' });
+    expect(cast(impact)?.sourceTokenId).toBeUndefined();
+    expect(cast({ ...impact, advanced: { main: true, layers: [] } })).toMatchObject({ style: 'burst', sourceTokenId: 'hero' });
+  });
+
   it('leaves the automatic look when it no longer exists', () => {
     const [gone] = derive([attack({ mapEffect: 'removed' })], { design });
     expect(gone).toMatchObject({ style: 'slash', element: 'steel' });

@@ -3,6 +3,7 @@ import type { AreaFxEvent, CombatFxEvent, HpFxEvent, TokenFxEvent } from './comb
 import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
 import { clamp01, easeOut, FxBrush, type FxLens, noise, swell } from './fx-brush';
 import { burst, BURST_MS, castFlare, shot } from './fx-elements';
+import { areaPlace, drawLayer, type LayerPlace, layersEnd, layerSpan } from './fx-layers';
 import type { FxCue } from './fx-sound';
 import { prefersReducedMistMotion } from './teleport-mist';
 
@@ -197,13 +198,18 @@ function drawArrow(brush: FxBrush, event: TokenFxEvent, size: number, t: number,
   brush.glint(gx, gy, size * 0.6, 0xffffff, 0.7 * alpha * swell((t * 2.2) % 1, 0.5), angle);
 }
 
-function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: FxAnchor, age: number, flight: number): void {
+/** The way from who acts to where the attack ends, from 0 to 1. */
+function pathOf(event: TokenFxEvent, from: FxAnchor, target: FxAnchor): { end: Point; place: (t: number) => Point } {
   const end = shotEnd(from, target, event);
   const distance = Math.hypot(end.x - from.x, end.y - from.y);
   const bend = event.style === 'dart' ? (event.index % 2 ? -1 : 1) * (0.12 + 0.07 * (Math.floor(event.index / 2) % 3)) : 0;
   // Leaves the edge of the attacker, not its middle.
   const start = Math.min(0.4, (from.radius * 0.8) / Math.max(1, distance));
-  const place = (t: number) => along(from, end, bend, start + (1 - start) * Math.max(0, t));
+  return { end, place: (t) => along(from, end, bend, start + (1 - start) * Math.max(0, t)) };
+}
+
+function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: FxAnchor, age: number, flight: number): void {
+  const { end, place } = pathOf(event, from, target);
   const t = age / flight;
   const alpha = event.hit ? 1 : 1 - clamp01((t - 0.75) / 0.25);
   const size = Math.min(from.radius, target.radius) * (event.design?.size ?? 1);
@@ -278,6 +284,7 @@ function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: nu
 
 /** Draws the area. `lead` is how long something flies or falls before it breaks out. */
 function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean, lens: FxLens | undefined): { alive: boolean; lead: number } {
+  const main = event.design?.advanced?.main ?? true;
   const onMap = (draw: () => void) => {
     brush.lens = lens;
     draw();
@@ -293,7 +300,8 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
     return { alive: true, lead: 0 };
   }
   let lead = event.arrival === 'fall' ? FALL_MS : 0;
-  if (source && event.shape.shape === 'circle') {
+  let way: ((t: number) => Point) | undefined;
+  if (source && event.arrival === 'shot' && event.shape.shape === 'circle') {
     const x = event.shape.center.x * WORLD_UNITS_PER_CELL;
     const y = event.shape.center.y * WORLD_UNITS_PER_CELL;
     // The shot crosses the air, not the ground: it is drawn straight on the view.
@@ -306,11 +314,39 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
     const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
     const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
     lead = flightMs(distance, square / 2);
-    castFlare(brush, place(0), size, age, blast);
-    shot(brush, blast, size, false, age, lead, 1, place);
-  } else if (age < lead) onMap(() => { drawFall(brush, event, age); });
-  onMap(() => { drawArea(brush, event, age - lead); });
-  return { alive: age < lead + AREA_MS, lead };
+    way = place;
+    if (main) {
+      castFlare(brush, place(0), size, age, blast);
+      shot(brush, blast, size, false, age, lead, 1, place);
+    }
+  } else if (main && age < lead) onMap(() => { drawFall(brush, event, age); });
+  if (main) onMap(() => { drawArea(brush, event, age - lead); });
+  drawLayers(brush, event, age, lead, (place) => {
+    if (place === 'target') return areaPlace(event.shape);
+    if (place === 'source') return source;
+    return way && source && { ...way(Math.min(1, age / lead)), radius: source.radius };
+  }, onMap);
+  return { alive: age < Math.max(main ? lead + AREA_MS : lead, layersEnd(event.design, lead, true)), lead };
+}
+
+/** The GM's own layers, over the effect itself. `onMap` lays what covers an area on a tilted map. */
+function drawLayers(
+  brush: FxBrush, event: TokenFxEvent | AreaFxEvent, age: number, contact: number,
+  placeOf: (place: 'source' | 'path' | 'target') => LayerPlace | undefined, onMap?: (draw: () => void) => void,
+): void {
+  const { design } = event;
+  if (!design?.advanced) return;
+  const landed = event.style === 'area' || event.hit;
+  // Many at once share the pieces of a few.
+  const share = Math.min(1, 6 / Math.max(1, event.count));
+  design.advanced.layers.forEach((layer, i) => {
+    const [start, end] = layerSpan(layer, contact);
+    if (age < start || age >= end || (!landed && layer.moment === 'land')) return;
+    const place = placeOf(layer.place);
+    if (!place) return;
+    const draw = () => { drawLayer(brush, layer, design, place, age - start, event.index * 31 + i * 101 + 7, share); };
+    if (onMap && place.shape) onMap(draw); else draw();
+  });
 }
 
 /** When the attack reaches its target, or passes it. */
@@ -328,6 +364,18 @@ function drawStill(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, age: n
 /** Returns whether the effect still has something to show. */
 function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, anchor: FxAnchor, age: number): boolean {
   const target = event.design ? { ...anchor, radius: anchor.radius * event.design.size } : anchor;
+  const contact = contactMs(event, source, anchor);
+  drawLayers(brush, event, age, contact, (place) => {
+    if (place === 'target') return target;
+    if (!source || place === 'source') return source && { ...source, radius: source.radius * (event.design?.size ?? 1) };
+    return { ...pathOf(event, source, target).place(contact > 0 ? Math.min(1, age / contact) : 1), radius: target.radius };
+  });
+  const layered = age < layersEnd(event.design, contact, event.hit);
+  if (event.design?.advanced?.main === false) return layered || age < contact;
+  return drawMain(brush, event, source, anchor, target, age) || layered;
+}
+
+function drawMain(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, anchor: FxAnchor, target: FxAnchor, age: number): boolean {
   if (source && travels(event)) {
     const flight = contactMs(event, source, anchor);
     if (age >= flight + BURST_MS) return false;
@@ -375,14 +423,28 @@ export function cuesOf(event: CombatFxEvent): { leave?: FxCue; land?: FxCue } {
   };
 }
 
-/** How long an effect lasts from start to finish, without the words over the token. */
-export function lengthMs(event: TokenFxEvent | AreaFxEvent, source: FxAnchor, target: FxAnchor): number {
+/** The sounds of the GM's own layers, each with when it starts. */
+export function layerCues(event: CombatFxEvent, contact: number): { at: number; cue: FxCue }[] {
+  if (event.style === 'hp' || event.style === 'words') return [];
+  const landed = event.style === 'area' || event.hit;
+  return (event.design?.advanced?.layers ?? []).flatMap((layer) => (layer.sound && (landed || layer.moment === 'leave')
+    ? [{ at: layerSpan(layer, contact)[0], cue: { moment: layer.moment === 'leave' ? 'launch' as const : 'hit' as const, element: layer.matter, sound: layer.sound } }] : []));
+}
+
+/** When an effect lands and when it is over, without the words over the token. */
+export function timingOf(event: TokenFxEvent | AreaFxEvent, source: FxAnchor, target: FxAnchor): { land: number; end: number } {
   const pace = event.design?.speed ?? 1;
-  if (event.style !== 'area') return staggerMs(event) + (contactMs(event, source, target) + BURST_MS) / pace;
+  const contact = event.style === 'area' ? leadMs(event, source) : contactMs(event, source, target);
+  const main = event.design?.advanced?.main === false ? 0 : event.style === 'area' ? AREA_MS : BURST_MS;
+  const wait = event.style === 'area' ? 0 : staggerMs(event);
+  return { land: wait + contact / pace, end: wait + Math.max(contact + main, layersEnd(event.design, contact, event.style === 'area' || event.hit)) / pace };
+}
+export const lengthMs = (event: TokenFxEvent | AreaFxEvent, source: FxAnchor, target: FxAnchor): number => timingOf(event, source, target).end;
+
+function leadMs(event: AreaFxEvent, source: FxAnchor): number {
   const { shape, arrival } = event;
-  const lead = arrival === 'fall' ? FALL_MS : arrival === 'shot' && shape.shape === 'circle'
+  return arrival === 'fall' ? FALL_MS : arrival === 'shot' && shape.shape === 'circle'
     ? flightMs(Math.hypot(shape.center.x * WORLD_UNITS_PER_CELL - source.x, shape.center.y * WORLD_UNITS_PER_CELL - source.y), WORLD_UNITS_PER_CELL / 2) : 0;
-  return (lead + AREA_MS) / pace;
 }
 
 /** Local attack and spell effects, drawn and voiced by code. No assets, network or state. */
@@ -391,7 +453,7 @@ export class CombatFx {
   readonly view = this.brush.view;
   /** Goes above the fog: a token this viewer sees keeps its number readable. */
   readonly labels = this.brush.labels;
-  private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number; cues?: number }[] = [];
+  private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number; cues?: number; heard?: Set<number> }[] = [];
 
   constructor(private readonly sound: (cue: FxCue) => void = () => {}, private readonly still: () => boolean = prefersReducedMistMotion) {}
 
@@ -447,13 +509,20 @@ export class CombatFx {
   }
 
   /** Each moment of an effect sounds once. */
-  private voice(item: { event: CombatFxEvent; cues?: number }, age: number, contact: number): void {
+  private voice(item: { event: CombatFxEvent; cues?: number; heard?: Set<number> }, age: number, contact: number): void {
     const { leave, land } = cuesOf(item.event);
     const done = item.cues ?? 0;
     if (leave && (done & 1) === 0) this.sound(leave);
     const landed = age >= contact;
     if (land && landed && (done & 2) === 0) this.sound(land);
     item.cues = done | 1 | (landed ? 2 : 0);
+    if (!item.event.design?.advanced) return;
+    const heard = item.heard ??= new Set();
+    layerCues(item.event, contact).forEach(({ at, cue }, i) => {
+      if (age < at || heard.has(i)) return;
+      heard.add(i);
+      this.sound(cue);
+    });
   }
 
   /** Words over a token. Those already there push the new ones up. */

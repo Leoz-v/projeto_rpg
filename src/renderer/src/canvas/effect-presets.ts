@@ -68,5 +68,5 @@ export function stageEvents(effect: MapEffect, scene: StageScene): (TokenFxEvent
   // The same choice the table makes from the spell's area.
   const round = scene === 'sphere' || scene === 'cylinder';
   const arrival = round && flies ? 'shot' : scene === 'cylinder' && effect.motion !== 'impact_only' ? 'fall' : 'none';
-  return [{ ...base, style: 'area', shape: SHAPES[scene], arrival, witnessIds: [], index: 0, count: 1, ...(arrival === 'shot' ? { sourceTokenId: 'source' } : {}) }];
+  return [{ ...base, style: 'area', shape: SHAPES[scene], arrival, witnessIds: [], index: 0, count: 1, ...(arrival === 'shot' || effect.advanced ? { sourceTokenId: 'source' } : {}) }];
 }

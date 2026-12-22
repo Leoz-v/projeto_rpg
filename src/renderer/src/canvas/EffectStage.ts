@@ -1,11 +1,12 @@
 import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics } from 'pixi.js';
 import type { MapEffect } from '../../../shared/map-effect';
-import { CombatFx, type FxAnchor, lengthMs } from './combat-fx';
+import { CombatFx, type FxAnchor, timingOf } from './combat-fx';
 import { isMelee, STAGE, stageEvents, type StageScene } from './effect-presets';
 import { fxAudio } from './fx-sound';
 
-export interface StageClock { time: number; length: number; playing: boolean }
+/** `land` is when the effect reaches the target. */
+export interface StageClock { time: number; land: number; length: number; playing: boolean }
 /** Silence between two loops, so each one is seen apart. */
 const REST_MS = 450;
 const FRAME_MS = 1000 / 60;
@@ -20,6 +21,7 @@ export class EffectStage {
   private scene: StageScene = 'token';
   private time = 0;
   private length = 1;
+  private land = 0;
   private base = 0;
   private playing = false;
   private muted = true;
@@ -87,7 +89,9 @@ export class EffectStage {
     const moved = scene !== this.scene || !this.effect || isMelee(effect) !== isMelee(this.effect);
     this.effect = effect;
     this.scene = scene;
-    this.length = Math.max(1, ...stageEvents(effect, scene).map((event) => lengthMs(event, this.anchor('source'), this.anchor('target'))));
+    const timings = stageEvents(effect, scene).map((event) => timingOf(event, this.anchor('source'), this.anchor('target')));
+    this.length = Math.max(1, ...timings.map(({ end }) => end));
+    this.land = timings[0]?.land ?? 0;
     if (moved) this.drawSet();
     this.seek(moved && !this.playing ? 0 : Math.min(this.time, this.length));
   }
@@ -95,6 +99,7 @@ export class EffectStage {
   play(): void {
     if (this.time >= this.length) this.seek(0);
     this.playing = true;
+    this.muted = false;
     if (this.time === 0) this.restart(false);
     this.report();
   }
@@ -134,7 +139,7 @@ export class EffectStage {
     this.report();
   }
 
-  private report(): void { this.onClock({ time: Math.min(this.time, this.length), length: this.length, playing: this.playing }); }
+  private report(): void { this.onClock({ time: Math.min(this.time, this.length), land: this.land, length: this.length, playing: this.playing }); }
 
   destroy(): void {
     if (this.destroyed) return;

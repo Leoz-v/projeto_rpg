@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from 'react';
 import type { TableView } from '../../../shared/ipc';
-import { cuesOf } from '../canvas/combat-fx';
+import { cuesOf, layerCues } from '../canvas/combat-fx';
 import type { CombatFxEvent } from '../canvas/combat-fx-events';
 import { fxAudio } from '../canvas/fx-sound';
 import { DiceChatRevealContext } from '../dice/chat-reveal-context';
@@ -19,7 +19,7 @@ export function useCombatFx(view: TableView, enabled: boolean, sound: boolean, p
     cursor.current = combatFxSequence();
     if (!enabled) { waiting.current = []; return; }
     waiting.current.push(...fresh);
-    if (sound) fxAudio.prepare(fresh.flatMap((event) => Object.values(cuesOf(event))));
+    if (sound) fxAudio.prepare(fresh.flatMap((event) => [...Object.values(cuesOf(event)), ...layerCues(event, 0).map(({ cue }) => cue)]));
     const flush = () => {
       if (!waiting.current.length) return;
       const held = reveal?.snapshot();

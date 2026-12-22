@@ -1,4 +1,4 @@
-import { MAX_EFFECT_SOUNDS, MAX_EFFECT_USES, MAX_MAP_EFFECTS, type EffectUse, type MapEffect, type MapEffects } from '../../shared/map-effect';
+import { MAX_EFFECT_SOUNDS, MAX_EFFECTS_SIZE, MAX_EFFECT_USES, MAX_MAP_EFFECTS, type EffectUse, type MapEffect, type MapEffects } from '../../shared/map-effect';
 import type { Intent, PatchOp, Role } from '../../shared/protocol';
 import { sniffAudioMime } from '../assets/store';
 import { type SessionContext, violation } from './context';
@@ -9,8 +9,8 @@ const EMPTY: MapEffects = { effects: {}, uses: [], sounds: {} };
 const ASSET = 'asset:';
 
 /** Os áudios importados que um efeito toca. */
-const soundsOf = ({ sounds }: MapEffect): string[] =>
-  [sounds.leave, sounds.land].flatMap((sound) => (sound?.source.startsWith(ASSET) ? [sound.source.slice(ASSET.length)] : []));
+const soundsOf = ({ sounds, advanced }: MapEffect): string[] =>
+  [sounds.leave, sounds.land, ...(advanced?.layers ?? []).map((layer) => layer.sound)].flatMap((sound) => (sound?.source.startsWith(ASSET) ? [sound.source.slice(ASSET.length)] : []));
 
 /** Efeitos da campanha (nota 0290): só aparência, criados e ligados pelo mestre. */
 export function mutateMapEffects(ctx: SessionContext, role: Role, intent: MapEffectIntent): PatchOp[] {
@@ -24,6 +24,8 @@ export function mutateMapEffects(ctx: SessionContext, role: Role, intent: MapEff
     return record;
   };
   const check = ({ name, effect }: { name: string; effect: MapEffect }, id?: string): void => {
+    const others = Object.values(current.effects).filter((each) => each.id !== id);
+    if (JSON.stringify(others).length + JSON.stringify(effect).length > MAX_EFFECTS_SIZE) throw violation('Os efeitos da campanha ocupam espaço demais; exclua algum');
     if (Object.values(current.effects).some((each) => each.id !== id && each.name === name)) throw violation(`Já existe um efeito chamado ${name}`);
     if (soundsOf(effect).some((sha) => !current.sounds[sha])) throw violation('Importe o som antes de usá-lo no efeito');
   };
