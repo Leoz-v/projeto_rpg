@@ -5,7 +5,7 @@ import type { Intent } from '../src/shared/protocol';
 import { expect, openTool, type Person, test } from './support/app';
 import { canvas, createMap, stateOf, tokenOf } from './support/map';
 
-/** O alvo marcado no mapa vale nos ataques e magias da ficha e do monstro (nota 0309). */
+/** O alvo marcado no mapa vale nos ataques e magias da ficha e do monstro (nota 0310). */
 
 async function send(person: Person, intent: Intent): Promise<void> {
   const result = await person.page.evaluate((i) => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);

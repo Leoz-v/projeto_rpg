@@ -4,7 +4,7 @@ import { defaultSpellTargets } from './spell-target-defaults';
 
 /**
  * O alvo marcado no mapa (nota 0122) é o alvo inicial de ataques, magias e
- * salvaguardas (nota 0309). Uma escolha no formulário vale até a próxima
+ * salvaguardas (nota 0310). Uma escolha no formulário vale até a próxima
  * marcação; limpar a marcação não apaga essa escolha.
  */
 

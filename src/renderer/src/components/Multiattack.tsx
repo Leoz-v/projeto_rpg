@@ -15,7 +15,7 @@ import { shiftedVariant } from 'rules-engine/forms';
 type Mode = 'normal' | 'advantage' | 'disadvantage';
 interface Row {
   actionId: string;
-  /** `null` segue os alvos marcados no mapa (nota 0309). */
+  /** `null` segue os alvos marcados no mapa (nota 0310). */
   target: string | null;
   saveTargets: string[] | null;
   mode: Mode;

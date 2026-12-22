@@ -145,7 +145,7 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const chosenHeal = use.parts.some((p) => p.kind === 'heal' && p.chosen);
   // A cura dividida pode incluir quem usa ("which can include you").
   const candidates = split || chosenHeal ? [...Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === character.id), ...others] : others;
-  // O alvo marcado no mapa (nota 0309) só entra sozinho no que age nos outros: uma cura não vai para o inimigo marcado.
+  // O alvo marcado no mapa (nota 0310) só entra sozinho no que age nos outros: uma cura não vai para o inimigo marcado.
   const aimed = inspires || use.parts.some((p) => p.kind === 'save');
   const marked = useMarkedTargets(others.map((t) => t.id));
   const [choice, setTarget] = useFollowedChoice<string>(aimed ? marked : []);

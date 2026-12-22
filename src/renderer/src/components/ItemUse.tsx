@@ -22,7 +22,7 @@ const SELF = 'self';
 export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   // Os outros tokens do mapa na tela; o próprio personagem é "Eu".
   const others = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId !== character.id);
-  // Numa área, os alvos marcados no mapa (nota 0309); num alvo só, quem usa: uma poção não vai para o inimigo marcado.
+  // Numa área, os alvos marcados no mapa (nota 0310); num alvo só, quem usa: uma poção não vai para o inimigo marcado.
   const marked = useMarkedTargets(others.map((t) => t.id));
   const follows = use.targets !== 'one' ? marked : [];
   const [choice, setTargets] = useFollowedChoice<string[]>(follows);

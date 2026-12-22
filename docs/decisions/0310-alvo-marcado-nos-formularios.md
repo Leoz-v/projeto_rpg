@@ -1,4 +1,4 @@
-# 0309 — Alvo marcado nos ataques e magias
+# 0310 — Alvo marcado nos ataques e magias
 
 - **Status:** aceita
 - **Data:** 2026-12-22

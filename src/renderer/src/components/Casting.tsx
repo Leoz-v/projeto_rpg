@@ -569,7 +569,7 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
     setSeenTemplate(templateKey);
     if (template) setSelected(targets.filter((t) => template.targets.includes(t.id)).map((t) => t.id));
   }
-  // Marcar outro alvo com o formulário aberto troca os escolhidos (nota 0309); o gabarito tem prioridade.
+  // Marcar outro alvo com o formulário aberto troca os escolhidos (nota 0310); o gabarito tem prioridade.
   const [followed, setFollowed] = useState<FollowState<true>>(() => ({ marks: mapTargets.join(','), choice: null }));
   const following = followMarks(followed, mapTargets);
   if (following !== followed) {

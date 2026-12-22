@@ -61,7 +61,7 @@ export function useRoller(characterId: string, prepareManual?: (request: ManualT
   const [declared, setDeclared] = useState<Declared>('normal');
   const [secret, setSecret] = useState(false);
   const [versatile, setVersatile] = useState(false);
-  // O alvo segue o marcado no mapa (nota 0309). Conferir aqui os tokens vale também nos favoritos e no item, sem a barra na tela.
+  // O alvo segue o marcado no mapa (nota 0310). Conferir aqui os tokens vale também nos favoritos e no item, sem a barra na tela.
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
   const [target, setTarget] = useTargetChoice(Object.values(state?.tokens ?? {}).filter((t) => t.mapId === state?.activeMapId && t.characterId !== characterId).map((t) => t.id));
