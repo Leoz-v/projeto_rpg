@@ -87,3 +87,23 @@ test('the GM sees the effects with a token selected, when the map shows what tha
     await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(Array<string>(i).fill('slash'));
   }
 });
+
+test('a placed Fireball breaks out on its template for everyone', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Arena');
+  await expect(canvas(player)).toBeVisible();
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  await addToken(gm, 'Alvo', 700, 300, { monsterId: 'commoner', hpMax: 500 });
+  const wizard = await addWizard(gm);
+  await player.page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => Object.keys((await stateOf(player)).tokens).length).toBe(2);
+
+  await send(gm, { kind: 'spell.cast', data: { characterId: wizard, spellId: 'fireball', using: { slot: { level: 3 } } } });
+  const cast = (await stateOf(gm)).chat.findLast((entry) => entry.kind === 'spell_cast')?.id ?? '';
+  await send(gm, { kind: 'template.place', data: { mapId, at: { x: 7, y: 3 }, source: { entryId: cast, part: 0 } } });
+  const template = Object.values((await stateOf(gm)).templates)[0];
+  if (!template) throw new Error('Missing template');
+  await send(gm, { kind: 'spell.effect', data: { entryId: cast, part: 0, targetTokenIds: template.targets, templateId: template.id } });
+  await expect.poll(() => played(player)).toEqual(['area']);
+  await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(['area']);
+  expect(Object.keys((await stateOf(gm)).templates)).toEqual([]);
+});

@@ -137,9 +137,12 @@ export class FxBrush {
   ribbon(target: Graphics, points: readonly Point[], color: number, width: (u: number) => number, alpha: (u: number) => number): void {
     const last = points.length - 1;
     if (last < 1) return;
+    const first = points[0];
+    const end = points[last];
+    const closed = first !== undefined && end !== undefined && Math.hypot(first.x - end.x, first.y - end.y) < 0.01;
     const sides = points.map((point, i) => {
-      const a = points[Math.max(0, i - 1)] ?? point;
-      const b = points[Math.min(last, i + 1)] ?? point;
+      const a = points[i > 0 ? i - 1 : closed ? last - 1 : 0] ?? point;
+      const b = points[i < last ? i + 1 : closed ? 1 : last] ?? point;
       const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const half = width(i / last) / 2;
       const nx = (-(b.y - a.y) / length) * half;
@@ -151,6 +154,13 @@ export class FxBrush {
       const b = sides[i + 1];
       const opacity = alpha((i + 0.5) / last);
       if (a && b && opacity > 0.004) target.poly([a[0], a[1], b[0], b[1], b[2], b[3], a[2], a[3]]).fill({ color, alpha: opacity });
+    }
+  }
+
+  /** A band of light with no hard edge: thin layers piled up towards the middle. */
+  softBand(points: readonly Point[], color: number, width: number, alpha: number, ends: (u: number) => number = () => 1): void {
+    for (const [wide, strength] of [[1, 0.09], [0.78, 0.11], [0.58, 0.14], [0.4, 0.18], [0.24, 0.24]] as const) {
+      this.ribbon(this.shine, points, color, (u) => width * wide * ends(u), () => strength * alpha);
     }
   }
 
