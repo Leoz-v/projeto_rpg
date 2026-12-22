@@ -1,6 +1,6 @@
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
-import { NpcAdvancedFields } from './content/NpcAdvancedFields';
+import { NpcAdvancedFields, NpcGearField } from './content/NpcAdvancedFields';
 import type { NpcDefinitionEdit } from '../tidy/quadrone/components/NpcDefinitionFields';
 import type { Creature } from 'rules-engine/schemas';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
@@ -465,6 +465,7 @@ export function TidyNpcSheetHost({
       if (result.value.status === 'rejected') return result.value.message;
       return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
     },
+    renderGear: (draft, index, change, disabled) => <NpcGearField view={view} tokenId={token.id} draft={draft} index={index} change={change} disabled={disabled} />,
     renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} />,
   } : undefined;
   const actions = resolved?.actions ?? [];
@@ -508,7 +509,7 @@ export function TidyNpcSheetHost({
       } : undefined}
       token={toTidyNpcToken(token)}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
-      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
+      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} {...options} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? <>
         <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} groups={buildActiveEffects(view, token)} canEdit={control} />
         {(view.state.combat !== null || (token.conditions.ongoing ?? []).length > 0 || (token.conditions.afflictions ?? []).length > 0 ||

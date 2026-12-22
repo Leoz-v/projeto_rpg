@@ -9,6 +9,7 @@ export interface NpcDefinitionEdit {
   sourceKey: string;
   available: boolean;
   save: (definition: Creature) => Promise<string | null>;
+  renderGear: (definition: Creature, index: number, change: (next: Creature) => void, disabled: boolean) => ReactNode;
   renderAdvanced: (definition: Creature, change: (next: Creature) => void, disabled: boolean, theme: TidyTheme) => ReactNode;
 }
 

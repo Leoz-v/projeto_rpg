@@ -846,7 +846,7 @@
   min-inline-size: 0;
 }
 
-.tidy5e-sheet.application.quadrone.character .character-item-quantity {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .character-item-quantity {
   display: inline-flex;
   align-items: center;
   gap: var(--t5e-size-halfx);
@@ -854,7 +854,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tidy5e-sheet.application.quadrone.character .character-item-quantity > button {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .character-item-quantity > button {
   flex: 0 0 auto;
   inline-size: 1.125rem;
   min-inline-size: 1.125rem;

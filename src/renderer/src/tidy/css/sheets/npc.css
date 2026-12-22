@@ -551,3 +551,19 @@
   .npc-edit-section > summary h3 { display: inline; }
   .npc-edit-section > .schema-object { padding: .45rem; }
 }
+
+
+.tidy5e-sheet.application.npc {
+  .npc-instance-inventory { gap: var(--t5e-size-2x); min-width: 0; }
+  .npc-inventory-heading { align-items: center; border-bottom: 1px solid var(--t5e-component-card-default); }
+  .npc-inventory-heading h3 { margin: 0; }
+  .npc-inventory-detail > summary { cursor: pointer; padding-block: var(--t5e-size-2x); }
+  .npc-instance-inventory > .hint { margin: 0; }
+  .inventory .tidy-table-actions > .button {
+    --t5e-button-size: 1.5rem;
+    flex: 0 0 1.5rem;
+    min-inline-size: 0;
+  }
+  .inventory .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
+  .npc-gear-editor { min-width: 0; padding: .35rem; }
+}

@@ -5,13 +5,13 @@ import { NpcAbilityEdit, NpcNumber, type NpcDefinitionEdit } from '../components
 import { NpcDefinitionSidebar } from '../components/NpcDefinitionSidebar';
 import { npcDraftEffectPills } from '../components/npc-trait-draft';
 import { createPortal } from 'react-dom';
-import { useItemTableControls } from '../components/TidyItemTable';
+import { ItemsActionBar, useItemTableControls } from '../components/TidyItemTable';
+import { NPC_GEAR_SECTION, NPC_CONTAINER_SECTION, NPC_INVENTORY_GROUPS, npcInventorySectionKey, NpcGearTable, type NpcInventoryPanelOptions } from '../components/NpcGearTable';
 import { NpcSpellReferenceWindow } from '../components/NpcSpellReferenceWindow';
 import { npcSpellReference } from '../components/npc-spell-presentation';
 import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcSpellbookEditor';
 import type { LoadNpcSpellCatalog } from '../components/NpcSpellCatalog';
 import { spellChatMessage } from '../spellbook';
-import { npcGearRows, type NpcGearSort } from './npc-gear';
 import { Fragment, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { NpcTraits, npcCreatureTypeLabel, npcMovementPills, type NpcEffectiveDefenses } from '../components/NpcTraits';
@@ -86,7 +86,7 @@ export interface TidyNpcSheetProps {
   inCombat?: boolean;
   tokenInCombat?: boolean;
   /** Host-owned persistent inventory; statblock gear remains a separate reference. */
-  inventoryPanel?: ReactNode;
+  inventoryPanel?: ((options: NpcInventoryPanelOptions) => ReactNode) | null;
   /** Existing host-owned effects and duration controls for the linked token. */
   actorEffectsPanel?: ReactNode;
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
@@ -212,8 +212,6 @@ function NpcSheetInstance({
       setDefinitionBusy(false);
     }
   };
-  const [gearSearch, setGearSearch] = useState('');
-  const [gearSort, setGearSort] = useState<NpcGearSort>('name');
   const headerRef = useRef<HTMLElement>(null);
   const [deathTray, setDeathTray] = useState<DeathTrayPreference | null>(null);
   const [deathConfigOpen, setDeathConfigOpen] = useState(false);
@@ -235,6 +233,7 @@ function NpcSheetInstance({
   const { openMenu } = useTidyContextMenu();
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
   const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
+  const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', false);
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
   const setPortraitShape = (shape: PortraitShape) => {
     if (!unlocked || !scope) return;
@@ -277,7 +276,6 @@ function NpcSheetInstance({
   }, [api, monsterId, providedBlock, transformed]);
 
   const creature = loadedBlock?.creature ?? null;
-  const gearRows = npcGearRows(creature?.gear ?? [], gearSearch, gearSort);
   const loyaltyEligible = isGm && token?.npcDeathSaves !== undefined && token.characterId === null && !!token.monsterId && !token.summon && token.hp != null;
   const loyalty = loyaltyEligible ? token.npcLoyalty : undefined;
   const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length + (loyalty !== undefined ? 1 : 0), creature !== null);
@@ -524,7 +522,6 @@ function NpcSheetInstance({
           const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
           setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
           setEditSidebarExpanded(true);
-          tabSelection.selectTab('statblock');
         }
       }}
       onToggleTheme={() => {
@@ -875,42 +872,16 @@ function NpcSheetInstance({
                 </TidyPersistentTab>
 
                 <TidyPersistentTab active={tabSelection.isTabActive('inventory')} available={tabSelection.isTabAvailable('inventory')}>
-                  <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab')}>
-                    <div className="action-bar flexrow" style={{ gap: '0.5rem' }}>
-                      <div className="search-container flex1">
-                        <i className="fas fa-search" />
-                        <input type="search" className="search uninput" aria-label="Buscar equipamento" placeholder="Filtrar equipamento…" value={gearSearch} onChange={e => setGearSearch(e.target.value)} />
-                      </div>
-                      <select aria-label="Ordenar equipamento" value={gearSort} onChange={e => setGearSort(e.target.value === 'quantity' ? 'quantity' : 'name')}>
-                        <option value="name">Nome</option><option value="quantity">Quantidade</option>
-                      </select>
-                    </div>
+                  <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab inventory')}>
+                    <ItemsActionBar controls={inventoryControls} placeholder="Buscar equipamento."
+                      sectionKeys={[...(inventoryPanel ? [...NPC_INVENTORY_GROUPS.map(([kind]) => npcInventorySectionKey(kind)), NPC_CONTAINER_SECTION] : []), NPC_GEAR_SECTION]} />
                     <div className="tab-content">
-                      {inventoryPanel != null && <div className="tidy5e-embedded-panel">{inventoryPanel}</div>}
-                      <section className="tidy-table">
-                        <header className="tidy-table-header-row theme-dark">
-                          <div className="tidy-table-header-cell header-label-cell primary">
-                            <h3>{inventoryPanel != null ? 'Equipamento do bloco (referência)' : 'Equipamento'}</h3>
-                            <span className="table-header-count">{gearRows.length}/{creature.gear?.length ?? 0}</span>
-                          </div>
-                        </header>
-                        <div className="item-table-body">
-                          {gearRows.length === 0 ? (
-                            <div className="empty-state-container" style={{ padding: '1rem' }}>
-                              <span className="color-text-lighter font-default-medium">
-                                {creature.gear?.length ? 'Nenhum equipamento encontrado.' : 'Nenhum equipamento listado no bloco.'}
-                              </span>
-                            </div>
-                          ) : (
-                            gearRows.map(({ item, index }) => (
-                              <div key={`${item.name}-${index}`} className="tidy-table-row flexrow" style={{ padding: '0.4rem 0.65rem' }}>
-                                <span className="font-label-medium color-text-default flex1">{item.name}</span>
-                                <span className="font-data-medium color-text-lighter">×{item.quantity ?? 1}</span>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </section>
+                      {(() => {
+                        const reference = <NpcGearTable gear={draft?.gear ?? creature.gear ?? []} controls={inventoryControls} theme={theme} instanceInventory={!!inventoryPanel}
+                          draft={draft && definitionEdit ? { value: draft, change: changeDefinition, disabled: definitionBusy || draftStale || !definitionEdit.available,
+                            renderEditor: index => definitionEdit.renderGear(draft, index, changeDefinition, definitionBusy || draftStale || !definitionEdit.available) } : undefined} />;
+                        return inventoryPanel ? inventoryPanel({ controls: inventoryControls, unlocked, draftDisabled: definitionBusy || draftStale || !definitionEdit?.available, theme, reference }) : reference;
+                      })()}
                     </div>
                   </div>
                 </TidyPersistentTab>

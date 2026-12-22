@@ -13,7 +13,6 @@ import { withReferences } from './references';
 const GROUPS = [
   { label: 'Dados do bloco', fields: ['hp'] },
   { label: 'Efeitos e notas avançados', fields: ['effects', 'notes'] },
-  { label: 'Equipamento do bloco', fields: ['gear'] },
 ] as const;
 
 /** The same declarative form controls as the campaign creature editor,
@@ -68,4 +67,26 @@ export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, them
   </fieldset></div>;
   return <NpcDraftFeatureTables draft={draft} change={change} sheetId={tokenId} theme={theme} disabled={disabled}
     renderEditor={renderFeature} advanced={advanced} />;
+}
+
+/** The compendium-aware schema editor is shared with the campaign creature
+ * editor, but edits only the selected gear reference in the variant draft. */
+export function NpcGearField({ view, tokenId, draft, index, change, disabled }: {
+  view: TableView; tokenId: string; draft: Creature; index: number; change: (next: Creature) => void; disabled: boolean;
+}) {
+  const refs = useContentRefs(view.state.content, true);
+  const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
+  const list = root.properties?.gear;
+  const node = list && itemsOf(resolve(list, root));
+  const checked = CreatureSchema.safeParse(draft);
+  const item = draft.gear.at(index);
+  if (!item || !node) return null;
+  return <fieldset className="content-editor stack npc-feature-schema" disabled={disabled}>
+    <SchemaField node={node} root={root} value={item} path={['gear', index]} label={item.name} bare
+      idPrefix={'npc-variant-' + tokenId + '-gear-' + String(index)} issues={issuesByPath(checked.success ? [] : checked.error.issues)}
+      onChange={value => {
+        if (disabled || !isObject(value)) return;
+        change({ ...draft, gear: draft.gear.map((row, i) => i === index ? value as Creature['gear'][number] : row) });
+      }} />
+  </fieldset>;
 }

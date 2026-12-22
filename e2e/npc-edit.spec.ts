@@ -227,3 +227,92 @@ test('NPC skill and legendary edit controls preserve published instance resource
     passivePerception: 22, legendaryActionUses: { count: 5, lairCount: 4 }, lairXp: 12000,
     traits: expect.arrayContaining([expect.objectContaining({ id: 'legendary_resistance', limit: expect.objectContaining({ count: 6 }) })]) } } });
 });
+
+
+test('NPC equipment uses one native search and keeps reference edits separate from live inventory', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena equipamento');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token?.monsterId) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Vigia')).toBeDefined();
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await sheet.locator('button[data-tab="inventory"]').click();
+  const tab = sheet.locator('.tidy-tab[data-tab="inventory"]');
+  const search = tab.getByRole('textbox', { name: 'Buscar equipamento.' });
+  await expect(search).toHaveCount(1);
+  await expect(tab.getByRole('button', { name: 'Adicionar referência de equipamento' })).toHaveCount(0);
+  await expect(tab.getByRole('button', { name: 'Adicionar item do compêndio' })).toHaveCount(0);
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  const gear = tab.locator('[data-tidy-section-key="inventory:npc:gear-reference"]');
+  const live = tab.locator('[data-npc-instance-inventory]');
+  await gear.getByRole('button', { name: 'Adicionar referência de equipamento' }).click();
+  const editor = gear.locator('.npc-gear-editor');
+  await editor.getByRole('textbox', { name: 'Nome', exact: true }).fill('Rope reference');
+  await editor.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('4');
+  await editor.getByRole('button', { name: 'Concluir edição de equipamento' }).click();
+  await expect(gear).toContainText('Rope reference');
+  await live.getByRole('button', { name: 'Adicionar item do compêndio' }).click();
+  await live.getByLabel('Buscar item no compêndio').fill('rope');
+  await live.getByRole('button', { name: 'Rope', exact: true }).click();
+  await live.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('2');
+  await live.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcInventory?.inventory.items).toEqual([
+    expect.objectContaining({ itemId: 'rope', quantity: 2 }),
+  ]);
+  await expect(live.locator('[data-tidy-section-key="inventory:npc:gear"] .cell-name')).toHaveText('Rope');
+  await search.fill('rope');
+  await expect(gear.locator('.cell-name')).toHaveText('Rope reference');
+  await expect(live.locator('.cell-name')).toHaveText('Rope');
+  await search.fill('not an existing item');
+  await expect(tab.locator('.cell-name')).toHaveCount(0);
+  await search.fill('');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-inventory-edit.png') });
+  expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  await sheet.locator('button[data-tab="inventory"]').click();
+  await expect(live.locator('.cell-name')).toHaveText('Rope');
+  await expect(gear.getByRole('button', { name: 'Adicionar referência de equipamento' })).toHaveCount(0);
+  await expect(live.getByRole('button', { name: 'Adicionar item do compêndio' })).toHaveCount(0);
+  await expect(live.getByRole('button', { name: 'Remover item: Rope' })).toHaveCount(0);
+  const changed = (await stateOf(gm)).tokens[token.id];
+  if (!changed?.monsterId) throw new Error('Missing saved variant');
+  const variant = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
+  expect(variant).toMatchObject({ ok: true, value: { creature: { gear: expect.arrayContaining([expect.objectContaining({ name: 'Rope reference', quantity: 4 })]) } } });
+  expect(changed.npcInventory?.inventory.items).toEqual([expect.objectContaining({ itemId: 'rope', quantity: 2 })]);
+  await live.getByRole('button', { name: 'Aumentar quantidade: Rope' }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items[0]?.quantity).toBe(3);
+  await live.getByRole('button', { name: 'Diminuir quantidade: Rope' }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items[0]?.quantity).toBe(2);
+  await live.locator('.item-name').click({ button: 'right' });
+  await expect(gm.page.getByRole('menuitem', { name: 'Ver detalhes' })).toBeVisible();
+  await expect(gm.page.getByRole('menuitem', { name: 'Remover', exact: true })).toHaveCount(0);
+  await gm.page.keyboard.press('Escape');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-inventory-locked.png') });
+
+  await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const ownerSheet = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await ownerSheet.locator('button[data-tab="inventory"]').click();
+  const ownerInventory = ownerSheet.locator('[data-npc-instance-inventory]');
+  await expect(ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' })).toHaveCount(0);
+  await ownerInventory.getByRole('button', { name: 'Editar inventário', exact: true }).click();
+  await expect(ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' })).toBeVisible();
+  await expect(ownerSheet.getByRole('button', { name: 'Adicionar referência de equipamento' })).toHaveCount(0);
+  await ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' }).click();
+  await ownerInventory.getByLabel('Buscar item no compêndio').fill('dagger');
+  await ownerInventory.getByRole('button', { name: 'Dagger', exact: true }).click();
+  await ownerInventory.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items).toEqual(expect.arrayContaining([
+    expect.objectContaining({ itemId: 'dagger', quantity: 1 }),
+  ]));
+  await ownerInventory.getByRole('button', { name: 'Remover item: Dagger' }).click();
+  await player.page.getByRole('alertdialog').getByRole('button', { name: 'Remover', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items).toEqual([
+    expect.objectContaining({ itemId: 'rope', quantity: 2 }),
+  ]);
+  await ownerInventory.getByRole('button', { name: 'Concluir edição do inventário' }).click();
+  await expect(ownerInventory.getByRole('button', { name: 'Remover item: Rope' })).toHaveCount(0);
+});
