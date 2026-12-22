@@ -127,14 +127,17 @@ test('native window reopens at its saved normal size and position with the saved
     startupMode: 'normal', interfaceScale: 90,
   }));
   expect(configured.ok).toBe(true);
+  await person.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.unmaximize(); });
+  await expect.poll(() => person.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMaximized())).toBe(false);
   const bounds = await person.app.evaluate(({ BrowserWindow, screen }) => {
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) throw new Error('Janela não encontrada.');
-    win.unmaximize();
     const area = screen.getPrimaryDisplay().workArea;
-    win.setBounds({ x: area.x + 50, y: area.y + 60, width: Math.min(980, area.width - 50), height: Math.min(650, area.height - 60) });
-    return win.getBounds();
+    const requested = { x: area.x + 50, y: area.y + 60, width: Math.min(980, area.width - 50), height: Math.min(650, area.height - 60) };
+    win.setBounds(requested);
+    return requested;
   });
+  await expect.poll(() => person.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getBounds())).toEqual(bounds);
   await person.app.close();
   const reopened = await open(person.name, { nativeStartup: true });
   await expect.poll(() => reopened.app.evaluate(({ BrowserWindow }) => {
