@@ -952,7 +952,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
     >
       <div ref={hostRef} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
       {viewer && !loading && !picking && previewId === null && !state.combat && (
-        <MapPings key={map.id} mapId={map.id} stage={viewer.tokens3d} players={state.players} />
+        <MapPings key={'pings:' + map.id} mapId={map.id} stage={viewer.tokens3d} players={state.players} />
       )}
       {viewer && !loading && <div className="map-zoom"><MapEffectsMenu /></div>}
       {dropHoverLabel !== null && (
@@ -979,7 +979,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         onEdit={onEditMap && map.scene3d !== null ? () => { onEditMap(map); } : undefined}
         camera={{ mode: camMode, select: setCamera, gridVisible, toggleGrid, reset: resetCamera }}
       />
-      {viewer && !loading && !picking && <ScenePins key={map.id} map={map} isGm={isGm && previewId === null} tools={tools}
+      {viewer && !loading && !picking && <ScenePins key={'pins:' + map.id} map={map} isGm={isGm && previewId === null} tools={tools}
         project={point => viewer.tokens3d.projectPin(point)} pick={(x, y) => viewer.tokens3d.clientToWorld2d(x, y)} />}
       {active && active !== 'pins' && (
         <div key={active} className="map-tool-panel" {...panelProps}>

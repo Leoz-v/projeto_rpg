@@ -518,7 +518,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
     >
       <div ref={host} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
       {map && stage && !rendering3d && previewId === null && !state.combat && (
-        <MapPings key={map.id} mapId={map.id} stage={stage} players={state.players} />
+        <MapPings key={'pings:' + map.id} mapId={map.id} stage={stage} players={state.players} />
       )}
       {map && stage && <MapZoom stage={stage} />}
       {dropHoverLabel !== null && (
@@ -561,7 +561,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
             onEdit={onEdit3dMap && map.scene3d !== null ? () => { onEdit3dMap(map); } : undefined}
             onEscape={cancelTools}
           />
-          {stage && !placing && <ScenePins key={map.id} map={map} isGm={isGm && previewId === null} tools={tools}
+          {stage && !placing && <ScenePins key={'pins:' + map.id} map={map} isGm={isGm && previewId === null} tools={tools}
             project={point => stage.projectPin(point)} pick={(x, y) => stage.clientToWorld(x, y)} />}
           {active && active !== 'pins' && !(lightingHudOpen && placing) && (
             <div key={active} className="map-tool-panel" {...panelProps}>

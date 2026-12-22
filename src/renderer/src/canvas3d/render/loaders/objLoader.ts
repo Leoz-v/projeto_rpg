@@ -661,6 +661,9 @@ export const loadObj: LoaderParser<Scene3DSource> = {
     name: 'loadObj',
   },
   id: 'obj',
+  // Pixi's current parser registry still indexes the legacy name as well as id.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Required until Pixi's registry stops indexing name.
+  name: 'loadObj',
 
   test(url: string): boolean {
     return checkDataUrl(url, 'model/obj') || checkExtension(url, '.obj');

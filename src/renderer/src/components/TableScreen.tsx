@@ -437,8 +437,8 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
-      <NativeDicePlayback key={campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} preferences={dicePreferences} />
-      <IntegratedDice key={campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId} preferences={dicePreferences}
+      <NativeDicePlayback key={'dice-playback:' + campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} preferences={dicePreferences} />
+      <IntegratedDice key={'dice-settings:' + campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId} preferences={dicePreferences}
         role={view.info.role} open={settingsWindow === 'dice'} onClose={() => { setSettingsWindow(null); }} />
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
       <VttSettingsWindow open={settingsWindow === 'vtt'} onClose={() => { setSettingsWindow(null); }}
