@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { DEFAULT_TARGETING_SETTINGS, type TargetingSettings } from '../canvas/targeting';
 import { parseMapEffects, setMapEffects } from '../store/map-effects';
 import { AboutContent } from './About';
@@ -6,6 +6,8 @@ import { type DockPreferenceSection, defaultDockPreferences, DockPreferenceField
 import { MapEffectsControls } from './MapEffectsMenu';
 import { SettingsWindow } from './SettingsWindow';
 import { TargetHudControls } from './TargetHudControls';
+import type { useWindowDisplay } from './useWindowDisplay';
+import type { WindowInterfaceScale } from '../../../shared/ipc';
 
 interface WindowProps { open: boolean; onClose: () => void }
 
@@ -48,22 +50,24 @@ export function CarouselSettingsWindow({ open, onClose }: WindowProps) {
   </SettingsWindow>;
 }
 
-const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', about: 'Sobre' } as const;
-const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', about: 'gear' } as const;
+const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', display: 'Tela e janela', about: 'Sobre' } as const;
+const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', display: 'window-maximize', about: 'gear' } as const;
 const vttGroups = [
   { name: 'Mapa', items: ['effects', 'aim', 'indicators'] },
-  { name: 'Aplicativo', items: ['about'] },
+  { name: 'Aplicativo', items: ['display', 'about'] },
 ] as const;
 type VttSection = keyof typeof vttSections;
 
-export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingChange }: WindowProps & {
+export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingChange, display }: WindowProps & {
   gm: boolean; targeting: TargetingSettings; onTargetingChange: (settings: TargetingSettings) => void;
+  display: ReturnType<typeof useWindowDisplay>;
 }) {
   const [section, setSection] = useState<VttSection>('effects');
   const { clear, ...reset } = useReset(() => {
     setMapEffects(parseMapEffects(null, null));
     onTargetingChange({ ...DEFAULT_TARGETING_SETTINGS });
-  }, 'Restaurar as preferências locais de efeitos, som e mira? Nenhuma configuração da campanha será alterada.');
+    void display.change({ showMenuBar: false, startupMode: 'maximized', interfaceScale: 100, rememberPlacement: true });
+  }, 'Restaurar as preferências locais de efeitos, som, mira e janela? O modo de tela cheia atual e a campanha não serão alterados.');
   return <SettingsWindow title="VTT" icon="gear" navigationLabel="Configurações do VTT"
     open={open} onClose={() => { clear(); onClose(); }} sections={vttSections} icons={vttIcons} groups={vttGroups}
     section={section} onSection={setSection} scope={section === 'about' ? 'Aplicativo' : 'Só para mim'} {...reset}>
@@ -72,6 +76,67 @@ export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingCha
       <p className="hint">Preferências locais para os mapas 2D e 3D.</p>
       <TargetHudControls settings={targeting} isGm={gm} onChange={onTargetingChange} section={section} />
     </>}
+    {open && section === 'display' && <DisplaySettings display={display} />}
     {open && section === 'about' && <AboutContent />}
   </SettingsWindow>;
+}
+
+function DisplaySettings({ display }: { display: ReturnType<typeof useWindowDisplay> }) {
+  const { state, busy, error, change } = display;
+  const id = useId();
+  return <div className="window-settings">
+    <p className="hint">Estas opções afetam apenas este computador.</p>
+    <fieldset className="window-settings-group" disabled={!state || busy}>
+      <legend>Janela</legend>
+      <label className="window-setting-row window-setting-select">
+        <span className="window-setting-copy">
+          <strong>Ao abrir o aplicativo</strong>
+          <span className="hint" id={id + '-startup'}>A escolha vale para a próxima abertura do VTT.</span>
+        </span>
+        <select aria-label="Modo de inicialização" aria-describedby={id + '-startup'} value={state?.startupMode ?? 'maximized'}
+          onChange={event => { void change({ startupMode: event.currentTarget.value === 'normal' ? 'normal' : 'maximized' }); }}>
+          <option value="maximized">Maximizada (padrão)</option>
+          <option value="normal">Janela normal</option>
+        </select>
+      </label>
+      <label className="window-setting-row">
+        <span className="window-setting-copy">
+          <strong>Tela cheia <kbd>F11</kbd></strong>
+          <span className="hint" id={id + '-fullscreen'}>Altera a janela atual, sem mudar o modo de inicialização. Também pode alternar pelo cabeçalho.</span>
+        </span>
+        <input type="checkbox" aria-label="Tela cheia (F11)" aria-describedby={id + '-fullscreen'} checked={state?.fullscreen ?? false}
+          onChange={event => { void change({ fullscreen: event.currentTarget.checked }); }} />
+      </label>
+      <label className="window-setting-row">
+        <span className="window-setting-copy">
+          <strong>Lembrar tamanho e posição da janela</strong>
+          <span className="hint" id={id + '-placement'}>Reabre no último monitor e preserva o tamanho de janela normal. Se o monitor não estiver conectado, usa o principal.</span>
+        </span>
+        <input type="checkbox" aria-label="Lembrar tamanho e posição da janela" aria-describedby={id + '-placement'} checked={state?.rememberPlacement ?? true}
+          onChange={event => { void change({ rememberPlacement: event.currentTarget.checked }); }} />
+      </label>
+    </fieldset>
+    <fieldset className="window-settings-group" disabled={!state || busy}>
+      <legend>Interface do aplicativo</legend>
+      <label className="window-setting-row window-setting-select">
+        <span className="window-setting-copy">
+          <strong>Escala da interface</strong>
+          <span className="hint" id={id + '-scale'}>Ajusta o tamanho dos textos, painéis e controles sem comandar o zoom do mapa.</span>
+        </span>
+        <select aria-label="Escala da interface" aria-describedby={id + '-scale'} value={state?.interfaceScale ?? 100}
+          onChange={event => { void change({ interfaceScale: Number(event.currentTarget.value) as WindowInterfaceScale }); }}>
+          {[80, 90, 100, 110, 125, 150].map(scale => <option key={scale} value={scale}>{scale}%{scale === 100 ? ' (padrão)' : ''}</option>)}
+        </select>
+      </label>
+      <label className="window-setting-row">
+        <span className="window-setting-copy">
+          <strong>Mostrar barra de menu</strong>
+          <span className="hint" id={id + '-menu'}>Exibe Arquivo, Editar, Exibir e Janela fora da tela cheia. Oculta por padrão; a escolha fica salva.</span>
+        </span>
+        <input type="checkbox" aria-label="Mostrar barra de menu" aria-describedby={id + '-menu'} checked={state?.showMenuBar ?? false}
+          onChange={event => { void change({ showMenuBar: event.currentTarget.checked }); }} />
+      </label>
+    </fieldset>
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }

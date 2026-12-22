@@ -14,6 +14,8 @@ const paths = {
   'angles-left': 'm12 6-6 6 6 6m6-12-6 6 6 6',
   'window-restore': 'M3 8h14v13H3ZM7 5V3h15v14h-2M3 12h14',
   'window-maximize': 'M3 4h18v16H3ZM3 8h18',
+  fullscreen: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+  'exit-fullscreen': 'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',
   plus: 'M12 4v16M4 12h16',
   minus: 'M4 12h16',
   play: 'M7 4v16l13-8Z',
