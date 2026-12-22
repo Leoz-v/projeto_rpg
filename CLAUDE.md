@@ -201,7 +201,7 @@ Posições de tokens e medições usam unidades lógicas do grid (`1 célula = 5
 - O motor de regras deve ter testes unitários abrangentes em `packages/rules-engine`.
 - **Personagens de referência** em `packages/rules-engine/tests/fixtures/` (ex.: `dwarf-fighter-5.json`, `elf-wizard-7.json`) com fichas conferidas manualmente ponto a ponto (CA, PV, ataques, CD de magia, perícias, resistências); testes verificam que o cálculo chega exatamente nelas.
 - Toda regra, condição, maestria ou efeito novo vem com teste unitário.
-- **Ponta a ponta (Playwright, `e2e/`, nota 0073):** `pnpm test:e2e` abre o app de verdade, com o mestre e um jogador em perfis temporários. Na CI, só no Linux. O mapa é conferido pela interface, sem comparar imagens.
+- **Ponta a ponta (Playwright, `e2e/`, nota 0073):** `pnpm test:e2e` abre o app de verdade, com o mestre e um jogador em perfis temporários. Localmente as janelas abrem fora do monitor, sem foco (`E2E_SHOW=1` as mostra). Na CI, só no Linux. O mapa é conferido pela interface, sem comparar imagens.
 - Testes de integração do processo main para migrações SQLite, hash SHA-256 de assets e handshake de protocolo.
 
 ## Histórico do projeto

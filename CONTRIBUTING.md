@@ -31,7 +31,7 @@ Valeu por ajudar! O objetivo do projeto é um VTT **sólido e previsível**: pou
    pnpm typecheck && pnpm lint && pnpm test
    ```
 
-   Mexeu na rede, na sessão ou numa tela? Rode também `pnpm test:e2e`: ele abre o app de verdade, com mestre e jogador em perfis temporários.
+   Mexeu na rede, na sessão ou numa tela? Rode também `pnpm test:e2e`: ele abre o app de verdade, com mestre e jogador em perfis temporários. As janelas abrem fora do monitor; para acompanhar um teste, defina a variável de ambiente `E2E_SHOW=1`.
 
    O `pnpm lint` usa cache e só confere de novo os arquivos alterados. Mudou tipos compartilhados (schemas, protocolo)? Rode `pnpm lint:full`, o mesmo da CI, que confere tudo (nota 0249). Para rodar só um arquivo de ponta a ponta: `pnpm exec electron-vite build` e depois `pnpm exec playwright test e2e/<arquivo>.spec.ts`.
 

@@ -34,6 +34,12 @@ import { StateFeed } from '../shared/table-sync';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
 
+/**
+ * Testes de ponta a ponta: a janela abre fora do monitor e sem foco, para não
+ * interromper quem está usando o computador. Escondida, ela não desenharia.
+ */
+const offscreenWindow = !app.isPackaged && process.env['VTT_OFFSCREEN_WINDOW'] !== undefined;
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
@@ -46,7 +52,9 @@ function createWindow(): void {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
+      ...(offscreenWindow ? { backgroundThrottling: false } : {}),
     },
+    ...(offscreenWindow ? { x: -20_000, y: 0, focusable: false, skipTaskbar: true } : {}),
   });
 
   let closeApproved = false;
@@ -60,7 +68,8 @@ function createWindow(): void {
   });
 
   win.once('ready-to-show', () => {
-    win.show();
+    if (offscreenWindow) win.showInactive();
+    else win.show();
   });
 
   // Links externos abrem no navegador do sistema, nunca dentro do app.
