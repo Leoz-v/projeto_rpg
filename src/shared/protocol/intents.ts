@@ -470,8 +470,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('monster.hp_reset'), data: z.strictObject({
     tokenId: UuidSchema, monsterId: IdSchema, mode: z.enum(['roll', 'average']),
-    expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS) }),
+    expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS), tempMax: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS).optional() }),
   }) }),
+  z.strictObject({ kind: z.literal('monster.hp_temp_max'), data: z.strictObject({ tokenId: UuidSchema, value: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS), expected: z.int().min(-MAX_HIT_POINTS).max(MAX_HIT_POINTS), expectedBase: z.int().min(1).max(MAX_HIT_POINTS) }) }),
   z.strictObject({ kind: z.literal('monster.death_saves'), data: z.strictObject({ tokenId: UuidSchema, enabled: z.boolean() }) }),
   z.strictObject({ kind: z.literal('monster.loyalty'), data: z.strictObject({ tokenId: UuidSchema, value: NpcLoyaltySchema.nullable(), expected: NpcLoyaltySchema.nullable() }) }),
   z.strictObject({ kind: z.literal('monster.death_roll'), data: z.strictObject({ tokenId: UuidSchema }) }),

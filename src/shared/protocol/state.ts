@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
@@ -1675,7 +1675,7 @@ export const TokenSchema = z.strictObject({
    * (token de personagem: os PV são do personagem). Para jogadores que não são
    * donos do token, chega sempre `null` (seção 2.12).
    */
-  hp: HitPointStateSchema.extend({ max: z.int().min(1).max(MAX_HIT_POINTS) }).nullable(),
+  hp: TokenHitPointStateSchema.nullable(),
   /** Condições do token; vazias num token de personagem (valem as do personagem). */
   conditions: ConditionStateSchema,
   /** Efeitos de magia sobre o token (nota 0062); vazios num token de personagem (vão nos ajustes dele). */

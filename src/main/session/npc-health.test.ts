@@ -87,6 +87,47 @@ describe('NPC vitality header Host contract', () => {
   });
 });
 
+describe('NPC temporary maximum HP', () => {
+  it('retains the base, adjustment and temporary HP across damage, healing, manual max and resets', () => {
+    const t = setup();
+    const base = t.current().max;
+    const adjust = (value: number, expected: number, expectedBase: number, who = OWNER.playerId) => t.session.handle(who, {
+      kind: 'monster.hp_temp_max', data: { tokenId: t.a, value, expected, expectedBase },
+    }).result;
+    expect(adjust(5, 0, base, STRANGER.playerId).status).toBe('rejected');
+    expect(adjust(5, 0, base).status).toBe('applied');
+    expect(t.current()).toEqual({ max: base + 5, tempMax: 5, damage: 0, temp: 0 });
+    expect(t.session.viewFor(OWNER.playerId).tokens[t.a]?.hp?.tempMax).toBe(5);
+    expect(t.session.viewFor(STRANGER.playerId).tokens[t.a]?.hp).toBeFalsy();
+    const change = (kind: 'damage' | 'healing' | 'temp' | 'max', amount: number) =>
+      t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.a }, change: { kind, amount } } }).result;
+    expect(change('temp', 2).status).toBe('applied');
+    expect(change('damage', 5).status).toBe('applied');
+    expect(change('healing', 1).status).toBe('applied');
+    expect(t.current()).toEqual({ max: base + 5, tempMax: 5, damage: 2, temp: 0 });
+    expect(adjust(-2, 0, base).status).toBe('rejected');
+    expect(adjust(-base, 5, base).status).toBe('rejected');
+    expect(change('max', 20).status).toBe('applied');
+    expect(t.current()).toEqual({ max: 25, tempMax: 5, damage: 2, temp: 0 });
+    expect(adjust(-2, 5, 20).status).toBe('applied');
+    expect(t.current()).toEqual({ max: 18, tempMax: -2, damage: 2, temp: 0 });
+    expect(t.reset('average').status).toBe('applied');
+    expect(t.current()).toEqual({ max: base - 2, tempMax: -2, damage: 0, temp: 0 });
+    expect(adjust(0, -2, base).status).toBe('applied');
+    expect(t.current()).toEqual({ max: base, damage: 0, temp: 0 });
+    expect(t.session.state.tokens[t.b]?.hp).toEqual({ max: base, damage: 0, temp: 0 });
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+  it('does not revive a zero-HP NPC when the temporary maximum increases', () => {
+    const t = setup();
+    const base = t.current().max;
+    t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.a }, change: { kind: 'damage', amount: base } } });
+    expect(t.session.handle(GM.playerId, { kind: 'monster.hp_temp_max', data: { tokenId: t.a, value: 4, expected: 0, expectedBase: base } }).result.status).toBe('applied');
+    expect(t.current()).toEqual({ max: base + 4, tempMax: 4, damage: base + 4, temp: 0 });
+    expect(t.session.state.tokens[t.a]?.dead).toBe(true);
+  });
+});
+
 describe('Important NPC death saves', () => {
   function configure(t: ReturnType<typeof setup>, who = GM.playerId) {
     return t.session.handle(who, { kind: 'monster.death_saves', data: { tokenId: t.a, enabled: true } }).result;

@@ -17,7 +17,7 @@ export { baseItemOptions, inventoryEntryProblems, resolveInventory } from './ite
 export { publishedItemChangeProblem, reconcileInventoryEntry, type ReconciledEntry } from './item-reconcile';
 export { inventoryUnitWeight } from './carrying';
 export { ABILITY_ROLL_DICE, ABILITY_ROLL_SIDES, type AbilityRollSet, rollAbilityScores, usesRolledValues } from './ability-scores';
-export { applyHitPointChange, clampHitPoints, currentHitPoints, type HitPointChange, isBloodied, type HitPointResult, type HitPointState } from './hit-points';
+export { applyHitPointChange, clampHitPoints, currentHitPoints, instanceBaseMaximum, withInstanceMaximum, type InstanceHitPoints, type HitPointChange, isBloodied, type HitPointResult, type HitPointState } from './hit-points';
 export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHealing, type DeathSaveOutcome, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, revivedHp, reviveProblem, stabilized, wanedPenalty, zeroHpDc } from './death';
 export { concentrationDc } from './concentration';
 export { addDice, addFlat, applySpellBoosts, cantripTier, maxDice, multiplyDice, type ResolvedSpellDamage, type ResolvedSpellPart, resolveSpellParts, type SpellBoostCast, type SpellCastOptions, spellDamageWith, spellMatches } from './spells';

@@ -20,7 +20,7 @@ import { NpcTraits, npcCreatureTypeLabel, npcMovementPills, type NpcEffectiveDef
 import { SecondaryAbilityScore } from '../components/SecondaryAbilityScore';
 import { useCharacterAbilityLayout } from '../components/character-ability-layout';
 import { TidyActorPortrait } from '../components/TidyActorPortrait';
-import { resolveNpcHitPoints, npcHpChange } from './npc-hit-points';
+import { resolveNpcHitPoints, npcHpChange, parseNpcHpAmount } from './npc-hit-points';
 import { CharacterHitPoints } from '../components/CharacterHitPoints';
 import { deathSaveTrayState, deathTrayPreference, type DeathTrayPreference } from '../features/death-saves';
 import { scopedStorageKey, type PersistenceScope } from '../persistence-scope';
@@ -307,7 +307,7 @@ function NpcSheetInstance({
   const conditions = token?.conditions ?? { active: [], exhaustion: 0 };
 
 
-  const { max: hpMax, current: hpCurrent, temp: hpTemp } = resolveNpcHitPoints(token?.hp, creature?.hp.average ?? 0);
+  const { max: hpMax, current: hpCurrent, temp: hpTemp, tempMax: hpTempMax, baseMax: hpBaseMax } = resolveNpcHitPoints(token?.hp, creature?.hp.average ?? 0);
   const hpPct = hpMax > 0 ? Math.max(0, Math.min(100, Math.round((hpCurrent / hpMax) * 100))) : 0;
 
   const canEdit = canControlToken && tokenId !== undefined;
@@ -447,7 +447,7 @@ function NpcSheetInstance({
 
   const applyNpcHp = async (field: 'value' | 'max' | 'temp', raw: string): Promise<string | null> => {
     if (!canEditHp || !tokenId || resourcePending.current) { const error = 'Ação indisponível.'; setErrorBanner(error); return error; }
-    const current = field === 'value' ? hpCurrent : field === 'max' ? hpMax : hpTemp;
+    const current = field === 'value' ? hpCurrent : field === 'max' ? hpBaseMax : hpTemp;
     const change = npcHpChange(field, current, raw);
     if (!change) {
       const error = 'Informe um número inteiro válido de pontos de vida.';
@@ -504,7 +504,7 @@ function NpcSheetInstance({
   const resetHp = (mode: 'roll' | 'average') => {
     if (!canResetHp || !token?.hp || !token.monsterId) return;
     const data = { tokenId: token.id, monsterId: token.monsterId, mode, expectedHp: {
-      max: hpMax, damage: token.hp.damage ?? hpMax - hpCurrent, temp: hpTemp,
+      max: hpMax, damage: token.hp.damage ?? hpMax - hpCurrent, temp: hpTemp, ...(hpTempMax !== 0 ? { tempMax: hpTempMax } : {}),
     } };
     runResourceAction(async () => {
       const accepted = await confirmAction({ title: mode === 'roll' ? 'Rolar PV máximos?' : 'Aplicar PV médios?',
@@ -830,7 +830,17 @@ function NpcSheetInstance({
                   <CharacterHitPoints ctx={{ hp: { value: hpCurrent, max: hpMax, temp: hpTemp, pct: hpPct }, canEdit: canEditHp, isGm, unlocked, setErrorBanner,
                     actions: {
                       applyHpValue: raw => applyNpcHp('value', raw), applyTempHp: raw => applyNpcHp('temp', raw), applyMaxHp: raw => applyNpcHp('max', raw),
-                    } }} maximumControl={{ hint: 'Alterar PV máximos deste token (valor absoluto)', renderAfterRow: maxControl =>
+                    } }} maximumControl={{ hint: 'Alterar PV máximos base deste token (valor absoluto); clique direito: ajuste temporário',
+                      ...(resetHpAvailable ? { temporaryMaximum: { base: hpBaseMax, value: hpTempMax, enabled: canResetHp, apply: async (raw: string) => {
+                        if (!canResetHp || !canUseCurrentPlay() || resourcePending.current) return 'Ação indisponível.';
+                        const value = parseNpcHpAmount(raw, 'tempMax');
+                        if (value === null || !tokenId) { const error = 'Informe um ajuste inteiro válido.'; setErrorBanner(error); return error; }
+                        resourcePending.current = true; setResourceBusy(true);
+                        try {
+                          const error = await api.adapter.dispatch({ kind: 'monster.hp_temp_max', data: { tokenId, value, expected: hpTempMax, expectedBase: hpBaseMax } });
+                          setErrorBanner(error); return error;
+                        } finally { resourcePending.current = false; setResourceBusy(false); }
+                      } } } : {}), renderAfterRow: maxControl =>
                   (canEdit || conditions.exhaustion > 0) && <div className="actor-vitals-row npc-header-vitals-row">
                     {exhaustionOpen && canEdit && !unlocked && api.config.showExhaustionBar ? <div className="exhaustion-bar npc-header-exhaustion-select flexrow" role="group" aria-label="Definir nível de exaustão"
                       onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeExhaustion(); } }}>

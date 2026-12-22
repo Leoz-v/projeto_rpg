@@ -141,7 +141,7 @@ function gainTemp(ctx: SessionContext, playerId: string, target: Token, amount: 
   }
   const result = applyHitPointChange(target.hp.max, target.hp, { kind: 'temp', amount });
   notes.push(`${target.name}: ${amount} PV temporários`);
-  return [{ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { max: target.hp.max, ...result.state } }];
+  return [{ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { ...target.hp, ...result.state } }];
 }
 
 /** Os efeitos no alvo até o início ou o fim do próximo turno do monstro; precisa dele no combate. */
@@ -168,7 +168,7 @@ function heal(ctx: SessionContext, token: Token, dice: string, notes: string[]):
   }
   const roll = rollDice(dice, ctx.deps.rng);
   const result = applyHitPointChange(token.hp.max, token.hp, { kind: 'healing', amount: Math.max(0, roll.total) });
-  const hp = { max: token.hp.max, ...result.state };
+  const hp = { ...token.hp, ...result.state };
   notes.push(`${token.name}: +${result.hpChange} PV (${dice})`);
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }];
   if (token.dead && currentHitPoints(hp.max, hp) > 0) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: false });

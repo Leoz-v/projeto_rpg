@@ -319,7 +319,7 @@ export function applyHealing(
       usesRoll ||= targetUsesRoll;
       if (note !== undefined) notes.push(note);
       const result = applyHitPointChange(target.hp.max, target.hp, { kind: options.temporary ? 'temp' : 'healing', amount });
-      ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { max: target.hp.max, ...result.state } });
+      ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { ...target.hp, ...result.state } });
       if (!options.temporary && currentHitPoints(target.hp.max, result.state) > 0 && target.dead) {
         ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'dead'), value: false });
       }

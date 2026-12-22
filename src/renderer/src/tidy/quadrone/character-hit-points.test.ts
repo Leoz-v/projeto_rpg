@@ -44,3 +44,9 @@ describe('character HP editing', () => {
     expect(decideHpDraft('value', 12, 7, '+0')).toBe('unchanged');
   });
 });
+
+it('treats signed temporary maximum as an absolute value rather than a delta', () => {
+  expect(decideHpDraft('tempMax', -2, -2, '-2')).toBe('unchanged');
+  expect(decideHpDraft('tempMax', 0, 3, '-2')).toBe('conflict');
+  expect(decideHpDraft('tempMax', 3, 3, '0')).toBe('submit');
+});

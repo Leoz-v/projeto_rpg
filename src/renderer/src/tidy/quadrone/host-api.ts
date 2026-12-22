@@ -181,7 +181,7 @@ export interface SessionToken {
   image: string | null;
   ownerIds: readonly string[];
   /** Host stores damage, not current HP. Older bridges may supply current instead. */
-  hp?: ({ max: number; temp: number } & ({ damage: number; current?: number } | { current: number; damage?: number })) | null;
+  hp?: ({ max: number; temp: number; tempMax?: number } & ({ damage: number; current?: number } | { current: number; damage?: number })) | null;
   conditions?: ConditionState;
   uses?: { spent: Readonly<Record<string, number>>; lair: boolean };
   summon?: object | null;
@@ -1141,7 +1141,7 @@ export interface ImportedAsset {
 }
 
 export type ProjetoRpgIntent =
-  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.rest' | 'monster.death_saves' | 'monster.death_roll' | 'monster.death_set' | 'monster.loyalty' }>
+  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.hp_temp_max' | 'monster.rest' | 'monster.death_saves' | 'monster.death_roll' | 'monster.death_set' | 'monster.loyalty' }>
   | { kind: 'character.update'; data: { characterId: string; name?: string; portrait?: string | null; baseScores?: { method: 'manual' | 'point_buy'; scores: Record<Ability, number> } } }
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }

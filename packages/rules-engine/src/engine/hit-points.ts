@@ -35,6 +35,22 @@ export interface HitPointResult {
   massiveDamage: boolean;
 }
 
+/** PV máximos de instância: max efetivo continua sendo a referência de dano e cura. */
+export interface InstanceHitPoints extends HitPointState {
+  max: number;
+  tempMax?: number;
+}
+export function instanceBaseMaximum(state: Pick<InstanceHitPoints, 'max' | 'tempMax'>): number {
+  return state.max - (state.tempMax ?? 0);
+}
+/** Mantém o dano sofrido ao alterar o máximo, sem ressuscitar uma criatura a zero PV. */
+export function withInstanceMaximum(before: InstanceHitPoints, base: number, adjustment: number): InstanceHitPoints {
+  const max = base + adjustment;
+  const state = clampHitPoints(max, before);
+  return { max, ...state, damage: currentHitPoints(before.max, before) === 0 ? max : state.damage,
+    ...(adjustment !== 0 ? { tempMax: adjustment } : {}) };
+}
+
 export function currentHitPoints(max: number, state: HitPointState): number {
   return Math.max(0, max - state.damage);
 }

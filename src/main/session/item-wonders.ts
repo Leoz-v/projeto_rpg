@@ -37,7 +37,7 @@ export function destroyCreature(ctx: SessionContext, playerId: string, target: T
   if (token.dead) return [];
   const left = token.hp ? Math.max(0, token.hp.max - token.hp.damage) : 0;
   return [
-    ...(token.hp ? [{ op: 'replace' as const, path: toPointer('tokens', token.id, 'hp'), value: { max: token.hp.max, damage: token.hp.max, temp: 0 } }] : []),
+    ...(token.hp ? [{ op: 'replace' as const, path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, damage: token.hp.max, temp: 0 } }] : []),
     { op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true },
     ctx.appendChat({ kind: 'damage_applied', ...ctx.entryBase(playerId), targetTokenId: token.id, targetName: token.name, amount: left, notes: [note] }),
     ...endTokenConcentration(ctx, playerId, token, 'dead'),

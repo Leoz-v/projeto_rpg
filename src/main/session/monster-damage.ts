@@ -78,7 +78,7 @@ export interface MonsterDamage {
   droppedToZero: boolean;
   damagedAtZero: boolean;
   /** Os PV depois do dano (o Split compara com os de antes; nota 0120). */
-  hp: { max: number; damage: number; temp: number };
+  hp: NonNullable<Token['hp']>;
 }
 
 /**
@@ -109,7 +109,7 @@ export function damageMonster(
     notes.push(`${absorption.name}: +${healed.hpChange} PV`);
   }
   const result = applyHitPointChange(max, state, { kind: 'damage', amount: hit.amount });
-  let hp = { max, ...result.state };
+  let hp = { ...token.hp, ...result.state };
   const saveOps: PatchOp[] = [];
   if (result.droppedToZero) {
     const check = zeroHpSaveOf(traits, { parts: hit.parts, critical: hit.critical, damage: hit.amount });
@@ -373,7 +373,7 @@ export function monsterTurnStart(ctx: SessionContext, playerId: string, state: S
       }
       const result = applyHitPointChange(hp.max, hp, { kind: 'healing', amount: heal.amount });
       if (result.hpChange <= 0) continue;
-      hp = { max: hp.max, ...result.state };
+      hp = { ...hp, ...result.state };
       items.push({ source: heal.name, healed: result.hpChange });
     }
     if (hp !== token.hp) {

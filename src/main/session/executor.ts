@@ -60,7 +60,7 @@ import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
 import { readScroll } from './scrolls';
-import { resetNpcHitPoints } from './npc-health';
+import { resetNpcHitPoints, adjustNpcTemporaryMaximum } from './npc-health';
 import { configureNpcDeath, manualNpcDeath, reconcileNpcDeath, setNpcDeath } from './npc-death';
 import { setNpcLoyalty } from './npc-loyalty';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
@@ -447,6 +447,8 @@ export class HostSession extends SessionContext {
         return castMonsterSpell(this, playerId, role, intent.data);
       case 'monster.hp_reset':
         return resetNpcHitPoints(this, playerId, role, intent.data);
+      case 'monster.hp_temp_max':
+        return adjustNpcTemporaryMaximum(this, playerId, role, intent.data);
       case 'monster.death_saves':
         this.requireGm(role);
         return configureNpcDeath(this, intent.data);
