@@ -47,6 +47,7 @@ export {
   attacksPerAction,
   creatureDefenses,
   creatureSaveBonus,
+  creatureSaveContributions,
   criticalDice,
   lightAttackDamageBonus,
   resolveAttack,

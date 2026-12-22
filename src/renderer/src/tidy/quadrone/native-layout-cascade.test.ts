@@ -258,7 +258,8 @@ describe('native secondary actor saving throws', () => {
   it('uses NPC statblock saves and token control, and does not invent vehicle saves', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     const vehicle = source('./sheets/TidyVehicleSheet.tsx');
-    expect(npc).toContain('creature.saves?.[ab] ?? mod');
+    expect(npc).toContain('monsterSaveBonus(creature, ab)');
+    expect(npc).toContain('proficient={creature.saveProficiencies?.[ab] === true}');
     expect(npc).toContain('onSave={canRoll ?');
     expect(vehicle).toContain('save={vehicle.saves?.[ab]}');
     expect(vehicle).toContain('isGm && onRollSave && vehicle.saves?.[ab] !== undefined');

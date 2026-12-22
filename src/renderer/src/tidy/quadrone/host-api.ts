@@ -528,6 +528,7 @@ export interface CreatureData {
   speed: CreatureSpeed;
   abilities: Record<Ability, number>;
   saves?: Partial<Record<Ability, number>>;
+  saveProficiencies?: Partial<Record<Ability, boolean>>;
   skills?: Partial<Record<Skill, number>>;
   passivePerception: number;
   languages?: string;

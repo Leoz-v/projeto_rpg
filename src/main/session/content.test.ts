@@ -451,6 +451,21 @@ describe('NPC sheet creature variants', () => {
     expect(records()).toHaveLength(1);
   });
 
+  it('publishes explicit saving throw proficiency without inferring legacy totals', () => {
+    const { session, records, source, first, second, intent } = setup();
+    const definition = { ...intent.data.definition, cr: 5 as const, saves: { con: 0 }, saveProficiencies: { dex: true, con: false } };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(records()[0]).toMatchObject({ kind: 'creature', definition: { saveProficiencies: { dex: true, con: false }, saves: { con: 0 } } });
+    expect(session.state.tokens[second.id]?.monsterId).toBe(source.id);
+    expect(source.saveProficiencies).toBeUndefined();
+    const rolled = session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'save', ability: 'dex' }, visibility: 'public' } });
+    expect(applied(rolled), reason(rolled)).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 5, parts: [{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }] });
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'save', ability: 'con' }, visibility: 'public' } }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 0 });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('rejects owners, missing references and combat without committing a variant', () => {
     const { session, records, first, intent } = setup();
     expect(applied(session.handle(ANA.playerId, intent))).toBe(false);

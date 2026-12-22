@@ -1,3 +1,5 @@
+import type { Ability } from '../schemas/common';
+
 /**
  * Fórmulas e tabelas básicas do SRD 5.2.1 (Playing the Game, Character
  * Creation, Multiclassing).
@@ -19,6 +21,25 @@ export function proficiencyBonus(characterLevel: number): number {
 /** Proficiency bonus from a creature's Challenge Rating (SRD stat blocks). */
 export function monsterProficiencyBonus(cr: number): number {
   return 2 + Math.floor((Math.max(1, cr) - 1) / 4);
+}
+
+/** A declared save proficiency is independent of the published total.
+ * Existing statblocks do not identify proficiency; never infer it from arithmetic. */
+export interface MonsterSaveData {
+  cr: number;
+  abilities: Readonly<Record<Ability, number>>;
+  saves?: Readonly<Partial<Record<Ability, number>>>;
+  saveProficiencies?: Readonly<Partial<Record<Ability, boolean>>>;
+}
+export function monsterSaveBreakdown(creature: MonsterSaveData, ability: Ability) {
+  const base = abilityModifier(creature.abilities[ability]);
+  const declared = creature.saveProficiencies?.[ability];
+  const published = creature.saves?.[ability];
+  const proficiency = declared === true ? monsterProficiencyBonus(creature.cr) : 0;
+  return { base, declared, published, proficiency, total: published ?? base + proficiency };
+}
+export function monsterSaveBonus(creature: MonsterSaveData, ability: Ability): number {
+  return monsterSaveBreakdown(creature, ability).total;
 }
 
 /** PV fixos por nível depois do 1 (Fixed Hit Points by Class): metade do dado + 1. */

@@ -68,6 +68,9 @@ export const CreatureSchema = z.strictObject({
   abilities: AbilityScoresSchema,
   /** Bônus totais publicados no bloco (só os que diferem do modificador). */
   saves: z.partialRecord(AbilitySchema, z.int()).default({}),
+  /** Proficiência declarada (sem inferência a partir de um bônus publicado).
+   * Ausente = não informada; o total publicado em saves tem prioridade. */
+  saveProficiencies: z.partialRecord(AbilitySchema, z.boolean()).optional(),
   skills: z.partialRecord(SkillSchema, z.int()).default({}),
   passivePerception: z.int().min(0),
   /** Idiomas como publicados (ex.: `Understands Common but can't speak`); ausente = nenhum. */

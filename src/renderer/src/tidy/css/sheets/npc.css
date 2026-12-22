@@ -450,6 +450,16 @@
     max-width: 1.875rem;
   }
 
+  .npc-edit-ability .npc-save-proficiency {
+    --t5e-button-size: 1rem;
+    --t5e-button-padding-inline-start: 0;
+    --t5e-button-padding-inline-end: 0;
+    flex: 0 0 1rem;
+    min-inline-size: 0;
+    inline-size: 1rem;
+    font-size: .75rem;
+  }
+
   .npc-edit-ability .npc-hex-input:hover,
   .npc-edit-ability .npc-hex-input:focus,
   .npc-edit-initiative .npc-hex-input:hover,

@@ -571,3 +571,56 @@ test('NPC statblock play menus, pins and custom sections persist through edit mo
   expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
   expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
 });
+
+
+test('NPC save proficiency is explicit and published totals remain authoritative', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena salvaguardas');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token?.monsterId) throw new Error('Missing NPC');
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  const dex = sheet.locator('.ability.dex');
+  const con = sheet.locator('.ability.con');
+  await expect(dex).toHaveAttribute('data-save-proficiency', 'unknown');
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  const dexSave = dex.getByRole('spinbutton', { name: /Salvaguarda de Destreza/ });
+  await dexSave.fill('4');
+  await expect(dex).toHaveAttribute('data-save-proficiency', 'unknown');
+  await expect(dex).not.toHaveClass(/has-proficiency/);
+  await dex.getByRole('button', { name: /Proficiência de salvaguarda de Destreza/ }).click();
+  await expect(dex).toHaveAttribute('data-save-proficiency', 'proficient');
+  await expect(dexSave).toHaveValue('4');
+  await sheet.getByRole('combobox', { name: 'Nível de desafio' }).selectOption('5');
+  await expect(dexSave).toHaveValue('4');
+  await dexSave.fill('');
+  await expect(dexSave).toHaveAttribute('placeholder', '+5');
+  await expect(dex).toHaveAttribute('data-save-source', 'derived');
+  await con.getByRole('spinbutton', { name: /Salvaguarda de Constituição/ }).fill('0');
+  const conProficiency = con.getByRole('button', { name: /Proficiência de salvaguarda de Constituição/ });
+  await conProficiency.click();
+  await conProficiency.click();
+  await expect(con).toHaveAttribute('data-save-proficiency', 'none');
+  await expect(con.getByRole('spinbutton', { name: /Salvaguarda de Constituição/ })).toHaveValue('0');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-save-proficiency-edit.png') });
+  expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const changed = (await stateOf(gm)).tokens[token.id];
+  if (!changed?.monsterId) throw new Error('Missing variant');
+  const variant = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
+  expect(variant).toMatchObject({ ok: true, value: { creature: { saveProficiencies: { dex: true, con: false }, saves: { con: 0 } }, abilities: { dex: { save: 5 }, con: {save: 0} } } });
+  await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const ownerSheet = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  const ownerDex = ownerSheet.locator('.ability.dex');
+  await expect(ownerDex).toHaveAttribute('data-save-proficiency', 'proficient');
+  await expect(ownerDex).toHaveClass(/has-proficiency/);
+  await expect(ownerDex.locator('.ability-save .value')).toHaveText('5');
+  await expect(ownerSheet.locator('.ability.con')).toHaveAttribute('data-save-proficiency', 'none');
+  await ownerDex.locator('[data-tidy-sheet-part="ability-save-roller"]').click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'npc_d20_roll')).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, modifier: 5,
+    parts: [{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }] });
+  await player.page.screenshot({path:testInfo.outputPath('npc-save-proficiency-play.png')});
+});

@@ -1,5 +1,6 @@
+import { monsterSaveBreakdown } from '../../src/engine/math';
 import { describe, expect, it } from 'vitest';
-import { creatureDefenses, creatureSaveBonus, criticalDice, resolveAttack, resolveSave, rollActionDamage } from '../../src/engine/attack';
+import { creatureDefenses, creatureSaveBonus, creatureSaveContributions, criticalDice, resolveAttack, resolveSave, rollActionDamage } from '../../src/engine/attack';
 import { damageNotes } from '../../src/engine/damage';
 import type { Rng } from '../../src/engine/dice';
 import { loadSrdCompendium } from '../../src/srd';
@@ -74,6 +75,19 @@ describe('saving throws against an effect', () => {
     expect(creatureSaveBonus(creature('adult_red_dragon'), 'dex')).toBe(6);
     // Goblin Warrior: DES 15, sem bônus publicado.
     expect(creatureSaveBonus(creature('goblin_warrior'), 'dex')).toBe(2);
+  });
+
+  it('uses an explicit proficiency but never infers it or adds it twice to a published bonus', () => {
+    const goblin = creature('goblin_warrior');
+    const legacy = { ...goblin, saves: { dex: 4 } };
+    expect(monsterSaveBreakdown(legacy, 'dex')).toEqual({ base: 2, declared: undefined, published: 4, proficiency: 0, total: 4 });
+    const trained = { ...goblin, cr: 5 as const, saveProficiencies: { dex: true, con: false } };
+    expect(creatureSaveBonus(trained, 'dex')).toBe(5);
+    expect(creatureSaveContributions(trained, 'dex')).toEqual([{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }]);
+    expect(creatureSaveBonus({ ...trained, abilities: { ...trained.abilities, dex: 18 } }, 'dex')).toBe(7);
+    expect(creatureSaveBonus({ ...trained, saves: { dex: 0 } }, 'dex')).toBe(0);
+    expect(creatureSaveContributions({ ...trained, saves: { dex: 0 } }, 'dex')).toEqual([{ label: 'Salvaguarda do bloco', value: 0 }]);
+    expect(creatureSaveBonus(trained, 'con')).toBe(0);
   });
 
   it('deals full damage on a failure and half (rounded down) on a success, then the defenses', () => {

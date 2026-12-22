@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beastFormLimit, beastFormProblem, shapeProblem, shiftedCreature, shiftedVariant } from '../../src/engine';
+import { beastFormLimit, beastFormProblem, creatureSaveBonus, shapeProblem, shiftedCreature, shiftedVariant } from '../../src/engine';
 import { loadSrdCompendium } from '../../src/srd';
 import { derive } from './helpers';
 
@@ -71,6 +71,21 @@ describe('a monster in another form (note 0124)', () => {
     expect(animal.saves.dex).toBeUndefined();
     // True Polymorph: o tipo também é o da forma.
     expect(shiftedCreature(own, toad, { mental: false, type: false }).type).toBe('beast');
+  });
+  it('retains explicitly declared save proficiency and the correct source CR when shifting', () => {
+    const own = { ...creature('adult_red_dragon'), saves: {}, saveProficiencies: { wis: true, con: true } };
+    const form = { ...creature('giant_toad'), saves: {}, saveProficiencies: { dex: true, wis: false } };
+    const shifted = shiftedCreature(own, form, { mental: true, type: false });
+    expect(shifted.saveProficiencies).toEqual({ dex: true, wis: true });
+    expect(creatureSaveBonus(shifted, 'dex')).toBe(creatureSaveBonus(form, 'dex'));
+    expect(creatureSaveBonus(shifted, 'wis')).toBe(creatureSaveBonus(own, 'wis'));
+    expect(shifted.saveProficiencies?.con).toBeUndefined();
+    const polymorph = shiftedCreature(own, form, { mental: false, type: false });
+    expect(polymorph.saveProficiencies).toEqual({ dex: true, wis: false });
+    expect(creatureSaveBonus(polymorph, 'dex')).toBe(creatureSaveBonus(form, 'dex'));
+    const sheet = derive({ form: { creature: { ...creature('brown_bear'), saves: {}, saveProficiencies: { str: true } }, keepMental: true, keepItems: false } });
+    expect(sheet.saves.str.proficient).toBe(true);
+    expect(sheet.saves.str.total).toBeGreaterThanOrEqual(5);
   });
 });
 

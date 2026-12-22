@@ -156,7 +156,7 @@ export interface CreatureD20 {
  * Vantagem/Desvantagem declarada.
  */
 export function creatureD20(
-  base: { label: string; modifier: number },
+  base: { label: string; modifier: number; parts?: readonly Contribution[] },
   state: { conditions: ReadonlySet<Condition>; exhaustion: number },
   roll: ConditionRoll,
   declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined } = {},
@@ -166,7 +166,7 @@ export function creatureD20(
   const effects = ownRollConditions(state.conditions, roll);
   const spells = creatureRollEffects(spellEffects, roll);
   const parts: Contribution[] = [
-    { label: base.label, value: base.modifier },
+    ...(base.parts ?? [{ label: base.label, value: base.modifier }]),
     ...(state.exhaustion > 0 ? [{ label: `Exaustão ${state.exhaustion}`, value: -EXHAUSTION_D20_PENALTY * state.exhaustion }] : []),
     ...spells.parts,
   ];

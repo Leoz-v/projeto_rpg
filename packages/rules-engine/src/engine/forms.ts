@@ -1,6 +1,7 @@
-import type { CreatureType, Size } from '../schemas/common';
+import { ABILITIES, type CreatureType, type Size } from '../schemas/common';
 import type { ShapeShift } from '../schemas/action';
 import type { Creature } from '../schemas/creature';
+import { monsterSaveBonus } from './math';
 import type { BeastFormLimit } from '../schemas/source';
 
 /**
@@ -74,10 +75,18 @@ const MENTAL = ['int', 'wis', 'cha'] as const;
 export function shiftedCreature(own: Creature, form: Creature, keep: { mental: boolean; type: boolean }): Creature {
   const abilities = keep.mental ? { ...form.abilities, int: own.abilities.int, wis: own.abilities.wis, cha: own.abilities.cha } : form.abilities;
   const mental = new Set<string>(MENTAL);
-  const saves: Creature['saves'] = keep.mental
-    ? { ...Object.fromEntries(Object.entries(form.saves).filter(([a]) => !mental.has(a))), ...Object.fromEntries(Object.entries(own.saves).filter(([a]) => mental.has(a))) }
-    : form.saves;
+  const saves: Creature['saves'] = {};
+  const saveProficiencies: NonNullable<Creature['saveProficiencies']> = {};
+  for (const ability of ABILITIES) {
+    const source = keep.mental && mental.has(ability) ? own : form;
+    const declared = source.saveProficiencies?.[ability];
+    if (declared !== undefined) saveProficiencies[ability] = declared;
+    // The shifted block retains own.cr; materialize a proficient source's actual
+    // total so it is not accidentally recalculated from the wrong challenge rating.
+    if (source.saves[ability] !== undefined || declared === true) saves[ability] = monsterSaveBonus(source, ability);
+  }
   const rest: Creature = { ...form };
+  delete rest.saveProficiencies;
   delete rest.lairXp;
   return {
     ...rest,
@@ -89,6 +98,7 @@ export function shiftedCreature(own: Creature, form: Creature, keep: { mental: b
     xp: own.xp,
     abilities,
     saves,
+    ...(Object.keys(saveProficiencies).length ? { saveProficiencies } : {}),
   };
 }
 

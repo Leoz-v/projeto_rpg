@@ -1,6 +1,6 @@
 import { itemDescriptionChatMessage } from '../features/item-description-chat';
 import { ConditionSchema, CreatureSchema, type Creature } from 'rules-engine/schemas';
-import { monsterProficiencyBonus } from 'rules-engine/math';
+import { monsterProficiencyBonus, monsterSaveBonus } from 'rules-engine/math';
 import { effectiveConditions } from 'rules-engine/conditions';
 import { confirmAction, confirmThen } from '../../../store/confirm';
 import { NpcAbilityEdit, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
@@ -548,7 +548,7 @@ function NpcSheetInstance({
     } : undefined,
   };
 
-  const concentrationDisplay = draft ? draft.saves.con ?? abilityMod(draft.abilities.con) : resources.concentrationModifier ?? creature?.saves?.con ?? (creature ? abilityMod(creature.abilities.con) : 0);
+  const concentrationDisplay = draft ? monsterSaveBonus(draft, 'con') : resources.concentrationModifier ?? (creature ? monsterSaveBonus(creature, 'con') : 0);
   const headerSpeed = draft?.speed ?? effectiveDefenses?.speed ?? creature?.speed;
   const speedParts = headerSpeed ? npcMovementPills(headerSpeed).filter(speed => speed.value !== undefined) : [];
   const headerSenses = draft ? npcDraftEffectPills(draft, 'senses') :
@@ -712,10 +712,10 @@ function NpcSheetInstance({
                           disabled={!canRoll || (!!token?.concentration && !resources.checkConcentration)}
                           onClick={() => {
                             if (token?.concentration) { if (resources.checkConcentration) setHeaderCheckKey(concentrationKey); }
-                            else requestRoll({ kind: 'save', ability: 'con' }, 'Concentração', creature.saves?.con ?? abilityMod(creature.abilities.con));
+                            else requestRoll({ kind: 'save', ability: 'con' }, 'Concentração', monsterSaveBonus(creature, 'con'));
                           }}
                           onContextMenu={token?.concentration && resources.inspectConcentration ? event => { event.preventDefault(); resources.inspectConcentration?.(); }
-                            : rollMenu({ kind: 'save', ability: 'con' }, 'Concentração', creature.saves?.con ?? abilityMod(creature.abilities.con))}>
+                            : rollMenu({ kind: 'save', ability: 'con' }, 'Concentração', monsterSaveBonus(creature, 'con'))}>
                           {token?.concentration && <i className="active-concentration-icon fas fa-arrow-rotate-left fa-spin fa-spin-reverse color-text-gold-emphasis" aria-hidden="true" />}
                           <span className="font-label-medium color-text-gold">{token?.concentration ? 'Concentrando' : 'Concentração'}</span>{' '}
                           <span className="font-data-medium">{concentrationDisplay >= 0 ? '+' : ''}{concentrationDisplay}</span>
@@ -773,9 +773,9 @@ function NpcSheetInstance({
                       if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} disabled={draftDisabled} swap={swapAbilityScoreAndBonus} />;
                       const score = creature.abilities[ab];
                       const mod = abilityMod(score);
-                      const saveBonus = creature.saves?.[ab] ?? mod;
+                      const saveBonus = monsterSaveBonus(creature, ab);
                       return <SecondaryAbilityScore key={ab} ability={ab} score={score} save={saveBonus}
-                        proficient={creature.saves?.[ab] !== undefined}
+                        proficient={creature.saveProficiencies?.[ab] === true} saveMetadata={{ declared: creature.saveProficiencies?.[ab], published: creature.saves?.[ab] !== undefined }}
                         contextual={contextualRoll}
                         checkPreview={previewFor({ kind: 'ability', ability: ab })} savePreview={previewFor({ kind: 'save', ability: ab })}
                         onCheck={canRoll ? () => requestRoll({ kind: 'ability', ability: ab }, ABILITY_LABEL[ab].long, mod) : undefined}
