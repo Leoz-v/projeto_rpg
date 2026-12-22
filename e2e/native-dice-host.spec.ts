@@ -42,7 +42,14 @@ test('native host preserves roll grouping and GM privacy with native presentatio
   expect((await entries(gm)).filter(e => e.kind === 'roll').slice(0, 2)).toEqual(hostRolls);
 });
 
-test('native interactive card completes a roll once by keyboard', async ({ table: { gm, player } }) => {
+test('native interactive card completes a roll once by keyboard with graphics disabled', async ({ table: { gm, player } }) => {
+  await openTool(player, 'Opções');
+  await player.page.getByRole('button', { name: 'VTT', exact: true }).click();
+  const dialog = player.page.getByRole('dialog', { name: 'VTT', exact: true });
+  await dialog.getByRole('button', { name: 'Desempenho', exact: true }).click();
+  await dialog.getByLabel('Exibir dados 3D na mesa').uncheck();
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await expect(player.page.getByTestId('dice-3d-stage')).toHaveCount(0);
   await say(player, '/tray 2d6 Pending');
   const card = chat(player).getByLabel('Arremesso pendente');
   await expect(card).toBeVisible();

@@ -98,23 +98,39 @@ test('playback and contact audio stay local and respect privacy and immediate te
   await say(gm, '/gr 1d6 ConcealedAudio');
   await expect(host).toHaveAttribute('data-completed-rolls', '2');
   expect(await hits(player)).toBe(audible);
-  await settings();
-  await dialog.getByLabel('Animar rolagens em 3D').uncheck();
-  await close();
+  await openTool(player, 'Opções');
+  await player.page.getByRole('button', { name: 'VTT', exact: true }).click();
+  const performance = player.page.getByRole('dialog', { name: 'VTT', exact: true });
+  await performance.getByRole('button', { name: 'Desempenho', exact: true }).click();
+  const toggle = performance.getByLabel('Exibir dados 3D na mesa');
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await close(performance);
+  await expect(stage).toHaveCount(0);
+  await expect(host).toHaveCount(1);
   await say(player, '/r 1d6 TextOnly');
   await expect(chat(player).getByText('TextOnly:', { exact: true })).toBeVisible({ timeout: 1500 });
   await expect(host).toHaveAttribute('data-completed-rolls', '3');
-  await expect(stage).toHaveAttribute('data-completed-rolls', '1');
+  await expect(stage).toHaveCount(0);
   expect(await hits(player)).toBe(audible);
 
   await settings();
+  await expect(dialog.getByLabel('Animar rolagens em 3D')).not.toBeChecked();
   await dialog.getByLabel('Animar rolagens em 3D').check();
   await close();
+  // The renderer is recreated only now; rolls received while disabled never replay.
+  await expect(stage).toHaveAttribute('data-ready', 'true');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '0');
+  await openTool(player, 'Opções');
+  await player.page.getByRole('button', { name: 'VTT', exact: true }).click();
+  await performance.getByRole('button', { name: 'Desempenho', exact: true }).click();
+  await expect(toggle).toBeChecked();
+  await close(performance);
   await player.page.emulateMedia({ reducedMotion: 'reduce' });
   await say(player, '/r 1d6 ReducedAudio');
   await expect(chat(player).getByText('ReducedAudio:', { exact: true })).toBeVisible({ timeout: 1500 });
   await expect(host).toHaveAttribute('data-completed-rolls', '4');
-  await expect(stage).toHaveAttribute('data-completed-rolls', '1');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '0');
   expect(await hits(player)).toBe(audible);
   await player.page.emulateMedia({ reducedMotion: 'no-preference' });
   await settings();
@@ -124,7 +140,7 @@ test('playback and contact audio stay local and respect privacy and immediate te
   await expect(dialog.getByLabel('Velocidade da animação')).toHaveValue('1');
   await close();
   await say(player, '/r 1d6 RestoredPlayback');
-  await expect(stage).toHaveAttribute('data-completed-rolls', '2');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '1');
   expect(await hits(player)).toBeGreaterThan(audible);
 });
 
