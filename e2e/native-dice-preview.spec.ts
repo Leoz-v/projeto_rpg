@@ -2,7 +2,7 @@ import { expect, openTool, test } from './support/app';
 import type { VttApi } from '../src/shared/ipc';
 
 test('native renderer shows a labeled local dice preview without creating a Host roll', async ({ hostedTable: { gm } }, info) => {
-  await openTool(gm, 'Sessão');
+  await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const dialog = gm.page.getByRole('dialog', { name: 'Dados 3D' });
   await dialog.getByRole('button', { name: 'Aparência', exact: true }).click();

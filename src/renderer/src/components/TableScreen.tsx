@@ -8,7 +8,7 @@ import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 import type { TableView } from '../../../shared/ipc';
 import type { GameMap } from '../../../shared/protocol';
 import { leaveTable, sendIntent } from '../store/table';
-import { AboutButton } from './About';
+import { AppOptions } from './AppOptions';
 import type { MapStageHandle } from '../canvas/MapStage';
 import type { FogTool } from '../canvas/fog-render';
 import {
@@ -356,13 +356,10 @@ export function TableScreen({ view }: { view: TableView }) {
               <p className="hint">Inclui o estado da mesa, as regras e a arte dos pacotes ativos. Outras mídias e a biblioteca local ficam de fora.</p>
             </div>
           )}
-          <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
-            <Icon name="gear" /> Temas e regras da ficha
-          </button>
-          <button type="button" className="secondary" onClick={() => { setDiceSettingsOpen(true); }}>
-            <Icon name="dice-d20" /> Dados 3D
-          </button>
-          <AboutButton className="secondary" />
+        </div>
+        <div className="tool-panel" hidden={tool !== 'options'}>
+          <AppOptions gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings}
+            onOpenSheets={sheetWindows.openWorldSettings} onOpenDice={() => { setDiceSettingsOpen(true); }} />
         </div>
         <div className="tool-panel" hidden={tool !== 'sheets'}>
           <Characters view={view} stage={stage} onOpen={sheetWindows.openCharacter} />

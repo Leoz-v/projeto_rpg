@@ -99,7 +99,7 @@ test('toolbar navigation and dialog keys leave the 3D map selection and targets 
   await expect(page.getByText('Carregando mapa 3D…')).toBeHidden();
   const targets = toolbar.getByRole('button', { name: 'Alvos (1)' });
   await targets.press('ArrowUp');
-  await openTool(gm, 'Sessão');
+  await openTool(gm, 'Opções');
   await page.getByRole('button', { name: 'Sobre', exact: true }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Sobre o VTT' });
   await expect(dialog).toBeFocused();

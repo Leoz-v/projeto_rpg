@@ -238,6 +238,13 @@
 .tool-panel:not([hidden]) { animation: reveal var(--reveal); }
 .tool-panel > button, .tool-panel > p, .tool-content > p { margin: 8px 4px; }
 .tool-panel > button { width: calc(100% - 8px); }
+.app-options .stack > button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+.app-options .fog-popover { padding: 0; border: 0; background: transparent; }
+.app-options .fog-popover-row { padding-block: 4px; }
+.app-options .fog-popover-row > .ruler-hint:first-child { width: 100%; }
+.app-options .map3d-hud-group { flex-wrap: wrap; }
+.app-options .dock-settings label { flex-wrap: wrap; }
+.app-options .dock-settings select { max-width: 100%; }
 .sidebar-section { margin-bottom: 3px; }
 .sidebar-section-toggle {
   display: flex;
@@ -524,13 +531,14 @@
 }
 /* Alone in the corner (3D map), the toolbar is right above: open sideways. */
 .map-effects:only-child .map-effects-panel { right: calc(100% + 12px); bottom: -4px; }
-.map-effects-panel label { display: grid; gap: 4px; }
-.map-effects-panel .row { flex-wrap: nowrap; align-items: center; margin: 0; }
-.map-effects-panel .row > * { margin: 0; }
-.map-effects-panel input[type='range'] { flex: 1; min-width: 0; }
-.map-zoom .map-effects-panel output { min-width: 62px; }
+.map-effects-controls { display: grid; gap: 10px; }
+.map-effects-controls label { display: grid; gap: 4px; }
+.map-effects-controls .row { flex-wrap: nowrap; align-items: center; margin: 0; }
+.map-effects-controls .row > * { margin: 0; }
+.map-effects-controls input[type='range'] { flex: 1; min-width: 0; }
+.map-effects-controls output { min-width: 62px; }
 .map-zoom .map-effects-panel button { display: block; width: auto; height: auto; min-height: 36px; margin: 0; padding: 6px 12px; background: var(--raised); }
-.map-effects-panel .hint { margin: 0; }
+.map-effects-controls .hint { margin: 0; }
 .map-zoom output { min-width: 48px; font-size: .9rem; font-variant-numeric: tabular-nums; text-align: center; }
 .map-zoom button {
   display: grid;

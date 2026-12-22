@@ -22,7 +22,7 @@ test('errors are logged locally, copied on request, and a broken screen recovers
     console.error('Contexto:', new Error('erro no console'));
   });
   await expect.poll(() => gm.errors.length).toBeGreaterThanOrEqual(3);
-  await page.getByRole('button', { name: 'Sessão' }).click();
+  await page.getByRole('button', { name: 'Opções' }).click();
   await page.getByRole('button', { name: 'Sobre', exact: true }).click();
   const about = page.getByRole('dialog', { name: 'Sobre o VTT' });
   await about.getByRole('button', { name: 'Copiar diagnóstico' }).click();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 const sizes = [70, 105, 140] as const;
 
@@ -26,14 +26,21 @@ function read(): Preferences {
   return settings;
 }
 
+let current = read();
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function snapshot(): Preferences { return current; }
+function update(changes: Partial<Preferences>): void {
+  current = { ...current, ...changes };
+  try { localStorage.setItem(key, JSON.stringify(current)); } catch { /* Session only. */ }
+  for (const listener of listeners) listener();
+}
+
 export function useDockPreferences() {
-  const [prefs, set] = useState(read);
-  function update(changes: Partial<Preferences>) {
-    const next = { ...prefs, ...changes };
-    set(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Session only. */ }
-  }
-  return { prefs, update };
+  return { prefs: useSyncExternalStore(subscribe, snapshot), update };
 }
 
 const toggles = {

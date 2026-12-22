@@ -34,7 +34,7 @@ test('changing lobby role keeps both drafts and exposes only the active form', a
 
 test('role tools, compact navigation and quick rolls preserve drafts and roll privacy', async ({ table: { gm, player } }) => {
   const navigation = player.page.getByRole('navigation', { name: 'Ferramentas da mesa' });
-  await expect(navigation.getByRole('button')).toHaveText(['Fichas', 'Compêndio', /Sessão.*online/]);
+  await expect(navigation.getByRole('button')).toHaveText(['Fichas', 'Compêndio', 'Opções', /Sessão.*online/]);
   await gm.page.setViewportSize({ width: 900, height: 640 });
   await gm.page.getByLabel('Novo personagem').fill('Lia');
   await openTool(gm, 'Mapas');
@@ -187,4 +187,89 @@ test('the desktop toolbar returns all drawer space and switches between picking 
   await page.getByRole('button', { name: 'Adicionar token', exact: true }).click();
   await expect(picker).toHaveValue('');
   await expect(page.getByLabel('Nome do token')).toBeVisible();
+});
+
+test('Opções centralizes preferences for both roles without moving session controls', async ({ table: { gm, player } }) => {
+  for (const person of [gm, player]) {
+    const { page } = person;
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const options = page.getByRole('complementary', { name: 'Opções', exact: true });
+    const session = page.getByRole('complementary', { name: 'Sessão', exact: true });
+    await openTool(person, 'Sessão');
+    await expect(session.getByRole('region', { name: 'Jogadores' })).toBeVisible();
+    for (const name of ['Dados 3D', 'Temas e regras da ficha', 'Sobre']) {
+      await expect(session.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
+    await openTool(person, 'Opções');
+    await expect(options).toBeVisible();
+    await options.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+    const dice = page.getByRole('dialog', { name: 'Dados 3D' });
+    await expect(dice).toBeVisible();
+    await dice.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(dice).toBeHidden();
+    await options.getByRole('button', { name: 'Temas e regras da ficha' }).click();
+    const sheets = page.getByRole('dialog', { name: /Configurações Globais Tidy 5e/ });
+    await expect(sheets).toBeVisible();
+    await sheets.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+    await options.getByRole('button', { name: 'Sobre', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Sobre o VTT' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(options).toBeVisible();
+    await options.getByRole('button', { name: 'Efeitos no mapa', exact: true }).click();
+    await options.getByLabel('Ataques e magias').selectOption('numbers');
+    await options.getByRole('button', { name: 'Mira de tokens', exact: true }).click();
+    await options.getByLabel('Estilo do retículo').selectOption('crosshair2');
+    await options.getByText('Aparência do carrossel', { exact: true }).click();
+    await options.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
+    await openTool(person, 'Sessão');
+    await openTool(person, 'Opções');
+    await expect(options.getByLabel('Ataques e magias')).toHaveValue('numbers');
+    await expect(options.getByLabel('Estilo do retículo')).toHaveValue('crosshair2');
+    await expect(options.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('bottom');
+    await page.setViewportSize({ width: 900, height: 640 });
+    await expect(page.getByRole('button', { name: 'Opções', exact: true })).toBeInViewport();
+  }
+});
+
+test('app options update the live map and carousel, including contextual shortcuts', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Arena');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo' });
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await openTool(gm, 'Encontros');
+  await page.getByRole('button', { name: 'Iniciar combate' }).click();
+  const dock = page.locator('.battle-dock');
+  await expect(dock.locator('.portrait')).toHaveCount(2);
+  await openTool(gm, 'Opções');
+  const options = page.getByRole('complementary', { name: 'Opções', exact: true });
+  await options.getByRole('button', { name: 'Efeitos no mapa', exact: true }).click();
+  await options.getByLabel('Ataques e magias').selectOption('numbers');
+  await options.getByRole('button', { name: 'Mira de tokens', exact: true }).click();
+  await options.getByLabel('Estilo do retículo').selectOption('crosshair2');
+  await options.getByText('Aparência do carrossel', { exact: true }).click();
+  await options.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
+  await expect(dock).toHaveClass(/dock-bottom/);
+  await page.locator('.map-zoom').getByRole('button', { name: 'Efeitos no mapa' }).click();
+  const effects = page.getByRole('group', { name: 'Opções dos efeitos' });
+  await expect(effects.getByLabel('Ataques e magias')).toHaveValue('numbers');
+  await effects.getByLabel('Ataques e magias').selectOption('off');
+  await expect(options.getByLabel('Ataques e magias')).toHaveValue('off');
+  await page.locator('.map-zoom').getByRole('button', { name: 'Efeitos no mapa' }).click();
+  const targets = page.getByRole('toolbar', { name: 'Ferramentas do mapa' }).getByRole('button', { name: 'Alvos', exact: true });
+  await targets.click();
+  const mapTargeting = page.locator('.map-tool-panel').getByRole('group', { name: 'Controles de mira de tokens' });
+  await expect(mapTargeting.getByLabel('Estilo do retículo')).toHaveValue('crosshair2');
+  await mapTargeting.getByLabel('Estilo do retículo').selectOption('bullseye2');
+  await expect(options.getByLabel('Estilo do retículo')).toHaveValue('bullseye2');
+  await targets.click();
+  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  const appearance = dock.locator('details.dock-settings').filter({
+    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
+  });
+  await appearance.locator('summary').click();
+  await expect(appearance.getByLabel('Posição')).toHaveValue('bottom');
+  await appearance.getByLabel('Posição').selectOption('top');
+  await expect(options.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('top');
+  await expect(dock).toHaveClass(/dock-top/);
 });

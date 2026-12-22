@@ -63,7 +63,7 @@ test('playback and contact audio stay local and respect privacy and immediate te
   const hits = (person: Person) => person.page.evaluate(() => (window as unknown as { impactCount(): number }).impactCount());
   const dialog = player.page.getByRole('dialog', { name: 'Dados 3D' });
   async function settings(person: Person = player) {
-    await openTool(person, 'Sessão');
+    await openTool(person, 'Opções');
     await person.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
     const panel = person.page.getByRole('dialog', { name: 'Dados 3D' });
     await panel.getByRole('button', { name: 'Movimento e som', exact: true }).click();
@@ -174,7 +174,7 @@ test('both clients display percentile pairs and d3 from the same Host faces', as
 });
 
 test('campaign custom dice preview and public playback preserve signed labels and private roll isolation', async ({ table: { gm, player } }, info) => {
-  await openTool(gm, 'Sessão');
+  await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const dialog = gm.page.getByRole('dialog', { name: 'Dados 3D' });
   await dialog.getByRole('button', { name: 'Dados da campanha', exact: true }).click();
@@ -215,7 +215,7 @@ test('campaign custom dice preview and public playback preserve signed labels an
 });
 
 test('personal materials stay local while published visual materials match on both clients', async ({ table: { gm, player } }, info) => {
-  await openTool(player, 'Sessão');
+  await openTool(player, 'Opções');
   await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const local = player.page.getByRole('dialog', { name: 'Dados 3D' });
   await local.getByRole('button', { name: 'Dados personalizados', exact: true }).click();
@@ -233,7 +233,7 @@ test('personal materials stay local while published visual materials match on bo
   await local.getByRole('button', { name: 'Equipar Solar' }).click();
   await expect(local.getByRole('button', { name: 'Desequipar Solar' })).toBeVisible();
   await local.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await openTool(player, 'Sessão');
+  await openTool(player, 'Opções');
   await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   await expect(local.getByRole('button', { name: 'Desequipar Solar' })).toBeVisible();
   await local.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -249,7 +249,7 @@ test('personal materials stay local while published visual materials match on bo
   expect(await lastRoll(player)).toEqual(await lastRoll(gm));
   await playerStage.screenshot({ path: info.outputPath('local-metal.png') });
 
-  await openTool(gm, 'Sessão');
+  await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const host = gm.page.getByRole('dialog', { name: 'Dados 3D' });
   await host.getByRole('button', { name: 'Biblioteca da mesa', exact: true }).click();
@@ -271,7 +271,7 @@ test('personal materials stay local while published visual materials match on bo
   await gmStage.screenshot({ path: info.outputPath('shared-glass.png') });
 
   // Link a campaign's six-face term locally; the score labels remain those of the Host.
-  await openTool(gm, 'Sessão');
+  await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   await host.getByRole('button', { name: 'Dados da campanha', exact: true }).click();
   await host.getByRole('button', { name: 'Novo dado da campanha' }).click();
@@ -282,7 +282,7 @@ test('personal materials stay local while published visual materials match on bo
   await expect(host.getByText('Solar Rules', { exact: true })).toBeVisible();
   await host.getByRole('button', { name: 'Fechar', exact: true }).click();
 
-  await openTool(player, 'Sessão');
+  await openTool(player, 'Opções');
   await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   await local.getByRole('button', { name: 'Dados da campanha', exact: true }).click();
   const link = local.getByRole('combobox', { name: 'Visual local de dw', exact: true });

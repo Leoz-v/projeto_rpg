@@ -71,7 +71,7 @@ async function stateOf(person: Person) {
 }
 
 async function settings(person: Person) {
-  await openTool(person, 'Sessão');
+  await openTool(person, 'Opções');
   await person.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   return person.page.getByRole('dialog', { name: 'Dados 3D' });
 }
