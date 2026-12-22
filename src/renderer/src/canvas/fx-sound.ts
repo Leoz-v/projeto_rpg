@@ -1,11 +1,14 @@
+import { bundledBytes } from '../dice/native/media';
 import { noise } from './fx-brush';
 import type { FxElement } from './fx-elements';
+import { RECORDED_FILES, type Recording, recordingOf } from './fx-recordings';
 
 /**
  * `swing`: a blade or club through the air. `launch`: something leaves the
- * caster or the bow. `hit`: it lands. `area`: an area breaks out.
+ * caster or the bow. `hit`: it lands. `area`: an area breaks out. `crush` and
+ * `approach` only add to others: a critical hit, and what flies to an area.
  */
-export type FxMoment = 'swing' | 'launch' | 'hit' | 'area' | 'heal' | 'shield' | 'teleport';
+export type FxMoment = 'swing' | 'launch' | 'hit' | 'area' | 'heal' | 'shield' | 'teleport' | 'crush' | 'approach';
 export interface FxCue {
   moment: FxMoment;
   element: FxElement;
@@ -91,6 +94,9 @@ const LAUNCH: Record<FxElement, readonly Part[]> = {
 /** What flies to an area is bigger, and grows until it arrives. */
 const APPROACH: readonly Part[] = [air('low', 420, 1700, 0.62, 0.8, { attack: 0.36, drive: 1.8, flutter: 11 }), tone(110, 190, 0.6, 0.35, { attack: 0.34, drive: 2 })];
 
+/** The weight a critical hit adds. */
+const CRUSH: readonly Part[] = [tone(210, 62, 0.45, 0.42, { drive: 3, fall: 3.6 }), air('band', 1500, 600, 0.12, 0.65, { drive: 3 }), air('low', 700, 140, 0.7, 0.3, { at: 0.04, attack: 0.05, flutter: 8 })];
+
 const HIT: Record<FxElement, readonly Part[]> = {
   steel: [air('high', 3000, 2400, 0.02, 0.4), tone(190, 82, 0.15, 0.42, { drive: 2 }), air('band', 2600, 1200, 0.1, 0.5, { drive: 2 })],
   fire: [air('band', 1900, 800, 0.08, 0.5, { drive: 2.5 }), tone(190, 66, 0.34, 0.42, { drive: 2.6 }), air('low', 2300, 320, 0.6, 0.95, { drive: 1.8, flutter: 13 }), air('band', 3200, 2200, 0.62, 0.32, { at: 0.06, crackle: 34 })],
@@ -143,8 +149,12 @@ export function layersOf({ moment, element, weapon, strong }: FxCue): readonly P
     case 'launch':
       if (weapon === 'arrow') return [tone(235, 118, 0.13, 0.5, { wave: 'triangle', drive: 1.6 }), tone(470, 300, 0.08, 0.16, { wobble: 45 }), air('band', 2600, 1500, 0.24, 0.42, { at: 0.01, attack: 0.02 }), air('high', 4200, 3000, 0.02, 0.2)];
       return strong ? [...LAUNCH[element], ...APPROACH] : LAUNCH[element];
+    case 'approach':
+      return APPROACH;
+    case 'crush':
+      return CRUSH;
     case 'hit': {
-      const crush = strong ? [tone(210, 62, 0.45, 0.42, { drive: 3, fall: 3.6 }), air('band', 1500, 600, 0.12, 0.65, { drive: 3 }), air('low', 700, 140, 0.7, 0.3, { at: 0.04, attack: 0.05, flutter: 8 })] : [];
+      const crush = strong ? CRUSH : [];
       if (weapon === 'club') return [air('band', 1300, 700, 0.07, 0.6, { drive: 3 }), tone(185, 62, 0.26, 0.8, { drive: 2.6 }), air('low', 1500, 280, 0.24, 0.8, { drive: 2 }), ...rubble(3, 0.16, 800, 0.22, 29, 0.05), ...crush];
       if (weapon === 'arrow') return [tone(205, 82, 0.13, 0.6, { drive: 2 }), air('band', 1500, 800, 0.06, 0.65, { drive: 2 }), tone(330, 300, 0.24, 0.13, { wobble: 34 }), air('high', 4000, 3000, 0.02, 0.25), ...crush];
       return [...HIT[element], ...(element === 'steel' ? RING : []), ...crush];
@@ -162,9 +172,9 @@ export function layersOf({ moment, element, weapon, strong }: FxCue): readonly P
   }
 }
 
-const LEVEL: Record<FxMoment, number> = { swing: 0.34, launch: 0.38, hit: 0.56, area: 0.98, heal: 0.38, shield: 0.4, teleport: 0.45 };
+const LEVEL: Record<FxMoment, number> = { swing: 0.34, launch: 0.38, hit: 0.56, area: 0.98, heal: 0.38, shield: 0.4, teleport: 0.45, crush: 0.5, approach: 0.4 };
 /** How much of the room answers: a blow is close, a blast fills the place. */
-export const ROOM: Record<FxMoment, number> = { swing: 0.05, launch: 0.14, hit: 0.16, area: 0.42, heal: 0.4, shield: 0.32, teleport: 0.4 };
+export const ROOM: Record<FxMoment, number> = { swing: 0.05, launch: 0.14, hit: 0.16, area: 0.42, heal: 0.4, shield: 0.32, teleport: 0.4, crush: 0.16, approach: 0.14 };
 
 export type Stereo = readonly [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
 
@@ -287,11 +297,23 @@ export function renderRoom(rate: number): Stereo {
 
 /** Enough for every sound here, and half the work of the usual rate. */
 const SAMPLE_RATE = 24_000;
+/** Decoding for the recordings: all a small speaker plays, in less memory. */
+const CLIP_RATE = 32_000;
 /** Different takes of each sound, so a fight never repeats itself. */
 const TAKES = 3;
 const MAX_VOICES = 10;
 /** Several of the same at once are one sound. */
 const REPEAT_MS = 45;
+
+/** A sound ready to layer: where it starts and what brings its peak to 1. */
+interface Source { buffer: AudioBuffer; start: number; scale: number }
+
+function measure(buffer: AudioBuffer): Source {
+  let peak = 0;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) for (const sample of buffer.getChannelData(channel)) peak = Math.max(peak, Math.abs(sample));
+  const first = buffer.getChannelData(0).findIndex((sample) => Math.abs(sample) >= peak * 0.04);
+  return { buffer, start: Math.max(0, first / buffer.sampleRate - 0.004), scale: peak > 0 ? 1 / peak : 0 };
+}
 
 /** Plays the cues. An unavailable or blocked output stays silent and never delays an effect. */
 export class FxAudio {
@@ -299,6 +321,8 @@ export class FxAudio {
   private dry: GainNode | undefined;
   private room: ConvolverNode | undefined;
   private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly sources = new Map<string, Source>();
+  private loading: Promise<void> | undefined;
   private readonly last = new Map<string, number>();
   private readonly turn = new Map<string, number>();
   private voices = 0;
@@ -349,12 +373,76 @@ export class FxAudio {
 
   private nextTake(cue: FxCue): number { return (this.turn.get(cueKey(cue)) ?? 0) % TAKES; }
 
+  /** Reads the recordings, one at a time. A missing one leaves its sound to the synthesized version. */
+  load(): void {
+    if (this.volume <= 0 || typeof OfflineAudioContext === 'undefined') return;
+    this.loading ??= (async () => {
+      const decoder = new OfflineAudioContext(1, 1, CLIP_RATE);
+      for (const file of RECORDED_FILES) {
+        try {
+          this.sources.set(file, measure(await decoder.decodeAudioData(await bundledBytes(new URL('./fx-audio/' + file, document.baseURI).href))));
+        } catch { /* The synthesized version covers for it. */ }
+      }
+    })();
+  }
+
+  private sourceOf(context: AudioContext, clip: string | FxCue, take: number): Source | undefined {
+    if (typeof clip === 'string') return this.sources.get(clip);
+    const key = cueKey(clip) + ':' + String(take);
+    let source = this.sources.get(key);
+    if (!source) this.sources.set(key, source = measure(this.take(context, clip, take)));
+    return source;
+  }
+
+  /** Lays the parts of a recording over `output`. Returns the one that ends last, or nothing if a file is missing. */
+  private layer(context: AudioContext, { level, parts }: Recording, take: number, output: GainNode): AudioBufferSourceNode | undefined {
+    const ready = parts.map((part) => ({ part, source: this.sourceOf(context, part.clip, take) }));
+    if (ready.some(({ source }) => !source)) return undefined;
+    const now = context.currentTime;
+    const turn = 0.96 + 0.08 * Math.random();
+    let last: { voice: AudioBufferSourceNode; end: number } | undefined;
+    for (const { part, source } of ready) {
+      if (!source) continue;
+      const rate = (part.rate ?? 1) * turn;
+      const length = Math.min(part.cut ?? Infinity, (source.buffer.duration - source.start) / rate);
+      const start = now + (part.at ?? 0);
+      const voice = context.createBufferSource();
+      voice.buffer = source.buffer;
+      voice.playbackRate.value = rate;
+      const gain = context.createGain();
+      const loud = part.gain * source.scale * level;
+      gain.gain.setValueAtTime(loud, start);
+      gain.gain.setValueAtTime(loud, start + Math.max(0, length - (part.fade ?? 0.08)));
+      gain.gain.linearRampToValueAtTime(0, start + length);
+      let node: AudioNode = voice;
+      for (const [type, frequency] of [['lowpass', part.low], ['highpass', part.high]] as const) {
+        if (frequency === undefined) continue;
+        const filter = context.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.value = frequency;
+        node = node.connect(filter);
+      }
+      const pan = context.createStereoPanner();
+      pan.pan.value = part.pan ?? 0;
+      node.connect(gain).connect(pan).connect(output);
+      voice.start(start, source.start, length * rate);
+      if (!last || start + length > last.end) last = { voice, end: start + length };
+    }
+    return last?.voice;
+  }
+
   /** Draws the sounds of what is about to happen while the dice roll, a little at a time. */
   prepare(cues: readonly FxCue[]): void {
     if (this.volume <= 0 || typeof AudioContext === 'undefined' || typeof requestIdleCallback === 'undefined' || !navigator.userActivation.hasBeenActive) return;
     for (const cue of new Map(cues.map((each) => [cueKey(each), each])).values()) {
       requestIdleCallback(() => {
-        try { this.take(this.open(), cue, this.nextTake(cue)); } catch { /* No audio device. */ }
+        try {
+          const context = this.open();
+          const take = this.nextTake(cue);
+          const recording = recordingOf(cue);
+          if (recording) for (const { clip } of recording.parts) this.sourceOf(context, clip, take);
+          else this.take(context, cue, take);
+        } catch { /* No audio device. */ }
       }, { timeout: 1000 });
     }
   }
@@ -373,20 +461,29 @@ export class FxAudio {
         if (!navigator.userActivation.hasBeenActive) return;
       }
       if (!this.dry || !this.room) return;
-      const voice = context.createBufferSource();
-      voice.buffer = this.take(context, cue, this.nextTake(cue));
+      const take = this.nextTake(cue);
       this.turn.set(key, (this.turn.get(key) ?? 0) + 1);
-      voice.playbackRate.value = 0.97 + 0.06 * Math.random();
       const gain = context.createGain();
       gain.gain.value = 0.55 * (this.volume / 100);
       const send = context.createGain();
       send.gain.value = ROOM[cue.moment];
-      voice.connect(gain);
       gain.connect(this.dry);
       gain.connect(send).connect(this.room);
-      voice.onended = () => { this.voices--; };
-      voice.start();
+      const recording = recordingOf(cue);
+      let voice = recording && this.layer(context, recording, take, gain);
+      if (!voice) {
+        voice = context.createBufferSource();
+        voice.buffer = this.take(context, cue, take);
+        voice.playbackRate.value = 0.97 + 0.06 * Math.random();
+        voice.connect(gain);
+        voice.start();
+      }
       this.voices++;
+      voice.onended = () => {
+        this.voices--;
+        gain.disconnect();
+        send.disconnect();
+      };
     } catch { /* No audio device: the effect goes on in silence. */ }
   }
 }

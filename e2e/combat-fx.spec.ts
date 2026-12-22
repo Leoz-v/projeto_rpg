@@ -95,15 +95,15 @@ test('the GM sees the effects with a token selected, when the map shows what tha
   await canvas(gm).click();
   // Counts the sounds that reach the real Web Audio API.
   await gm.page.evaluate(() => {
-    let voices = 0;
-    Object.assign(window, { fxVoices: () => voices });
+    let recorded = 0;
+    Object.assign(window, { fxVoices: () => recorded });
     window.AudioContext = class extends AudioContext {
       override createBufferSource() {
         const source = super.createBufferSource();
         const start = source.start.bind(source);
         source.start = (...args) => {
-          // The dice use other sample rates.
-          if (source.buffer?.sampleRate === 24_000 && source.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.1)) voices++;
+          // Recordings are decoded at 32 kHz; the synthesized fallback and the dice use other rates.
+          if (source.buffer?.sampleRate === 32_000 && source.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.1)) recorded++;
           start(...args);
         };
         return source;
