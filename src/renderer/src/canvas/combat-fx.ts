@@ -351,6 +351,20 @@ function weaponOf({ style, element }: TokenFxEvent): FxCue['weapon'] {
   return style === 'slash' ? 'blade' : style === 'pierce' ? 'point' : style === 'impact' ? 'club' : undefined;
 }
 
+/** What an effect sounds like: as it leaves or swings, and as it lands. */
+export function cuesOf(event: CombatFxEvent): { leave?: FxCue; land?: FxCue } {
+  const { element } = event;
+  if (event.style === 'area') return { ...(event.arrival === 'none' ? {} : { leave: { moment: 'launch', element, strong: true } }), land: { moment: 'area', element } };
+  if (event.style === 'hp') return event.plain || event.change === 'damage' ? {} : { land: { moment: event.change === 'healing' ? 'heal' : 'shield', element } };
+  if (event.style === 'words') return {};
+  const weapon = weaponOf(event);
+  const base = { element, ...(weapon ? { weapon } : {}) };
+  return {
+    ...(swings(event) ? { leave: { moment: 'swing', ...base } } : travels(event) ? { leave: { moment: 'launch', ...base } } : {}),
+    ...(event.hit ? { land: { moment: 'hit', ...base, ...(event.critical ? { strong: true } : {}) } } : {}),
+  };
+}
+
 /** Local attack and spell effects, drawn and voiced by code. No assets, network or state. */
 export class CombatFx {
   private readonly brush = new FxBrush();
@@ -389,10 +403,7 @@ export class CombatFx {
         item.started ??= now + (reduced ? 0 : staggerMs(event));
         if (now < item.started) return true;
         const { alive, lead } = drawAreaEvent(brush, event, source, now - item.started, reduced, lens);
-        if (!reduced) {
-          if (lead > 0) this.cue(item, 1, { moment: 'launch', element: event.element });
-          if (now - item.started >= lead) this.cue(item, 2, { moment: 'area', element: event.element });
-        }
+        if (!reduced) this.voice(item, now - item.started, lead);
         return alive;
       }
       const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
@@ -402,11 +413,11 @@ export class CombatFx {
       if (age < 0) return true;
       if (event.style === 'hp') {
         // The blow already made its sound when it landed.
-        if (!reduced && !event.plain && event.change !== 'damage') this.cue(item, 1, { moment: event.change === 'healing' ? 'heal' : 'shield', element: event.element });
+        if (!reduced) this.voice(item, age, 0);
         const lit = !reduced && !event.plain && drawHpLight(brush, event, target, age);
         return this.write(item, target, wordingOf(event), age, reduced) || lit;
       }
-      if (!reduced && event.style !== 'words') this.voice(item, event, source !== undefined, age, contactMs(event, source, target));
+      if (!reduced) this.voice(item, age, contactMs(event, source, target));
       const drawn = reduced ? drawStill(brush, event, target, age) : drawToken(brush, event, source, target, age);
       return this.write(item, target, verdictOf(event), reduced ? age : age - contactMs(event, source, target), reduced) || drawn;
     });
@@ -414,18 +425,13 @@ export class CombatFx {
   }
 
   /** Each moment of an effect sounds once. */
-  private cue(item: { cues?: number }, moment: 1 | 2, cue: FxCue): void {
-    if (((item.cues ?? 0) & moment) !== 0) return;
-    item.cues = (item.cues ?? 0) | moment;
-    this.sound(cue);
-  }
-
-  private voice(item: { cues?: number }, event: TokenFxEvent, sourced: boolean, age: number, contact: number): void {
-    const weapon = weaponOf(event);
-    const base = { element: event.element, ...(weapon ? { weapon } : {}) };
-    if (swings(event)) this.cue(item, 1, { moment: 'swing', ...base });
-    else if (sourced && travels(event)) this.cue(item, 1, { moment: 'launch', ...base });
-    if (event.hit && age >= contact) this.cue(item, 2, { moment: 'hit', ...base, ...(event.critical ? { strong: true } : {}) });
+  private voice(item: { event: CombatFxEvent; cues?: number }, age: number, contact: number): void {
+    const { leave, land } = cuesOf(item.event);
+    const done = item.cues ?? 0;
+    if (leave && (done & 1) === 0) this.sound(leave);
+    const landed = age >= contact;
+    if (land && landed && (done & 2) === 0) this.sound(land);
+    item.cues = done | 1 | (landed ? 2 : 0);
   }
 
   /** Words over a token. Those already there push the new ones up. */

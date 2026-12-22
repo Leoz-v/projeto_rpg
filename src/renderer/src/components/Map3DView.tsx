@@ -782,7 +782,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&effectsMode==='full',events=>{recordFx(hostRef.current,viewer?.tokens3d.playTeleportMist(events).map(()=>({style:'teleport'})));});
   const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(hostRef.current, viewer?.tokens3d.playCombatFx(effectsMode === 'numbers' ? numbersOnly(events) : events)); }, [viewer, effectsMode]);
-  useCombatFx(view, effectsMode !== 'off' && !draftOnly && viewer !== null && !loading, playCombatFx);
+  useCombatFx(view, effectsMode !== 'off' && !draftOnly && viewer !== null && !loading, effectsMode === 'full', playCombatFx);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;

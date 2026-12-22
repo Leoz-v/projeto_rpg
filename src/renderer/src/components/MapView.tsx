@@ -460,7 +460,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,stage!==null&&effectsMode==='full',events=>{recordFx(host.current,stage?.playTeleportMist(events).map(()=>({style:'teleport'})));});
   const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => { recordFx(host.current, stage?.playCombatFx(effectsMode === 'numbers' ? numbersOnly(events) : events)); }, [stage, effectsMode]);
-  useCombatFx(view, effectsMode !== 'off' && stage !== null, playCombatFx);
+  useCombatFx(view, effectsMode !== 'off' && stage !== null, effectsMode === 'full', playCombatFx);
 
   useEffect(() => {
     if (!stage || !rulerActive || teleportPlacement || fogTool !== 'none' || wallTool !== 'none' || !map?.id) return;
