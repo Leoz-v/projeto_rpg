@@ -9,6 +9,7 @@ import {
   type AssetMime,
   type ClientMessage,
   ClientMessageSchema,
+  DEFAULT_MAX_PLAYERS,
   DEFAULT_PORT,
   HANDSHAKE_REJECT_MESSAGES,
   HANDSHAKE_TIMEOUT_MS,
@@ -75,7 +76,6 @@ interface Peer {
   uploadRateNoticeAt?: number;
 }
 
-const DEFAULT_MAX_PLAYERS = 8;
 // Limita a fila por jogador, incluindo a expansão Base64 de um estado máximo.
 const MAX_STATE_QUEUE_BYTES = 48 * 1024 * 1024;
 

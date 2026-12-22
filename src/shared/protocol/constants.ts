@@ -2,6 +2,10 @@
 
 /** Porta padrão do Host. */
 export const DEFAULT_PORT = 47820;
+
+/** Jogadores remotos ao mesmo tempo, sem contar o mestre (nota 0273). */
+export const DEFAULT_MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 20;
 /** Tamanho máximo de um frame de texto. */
 export const MAX_FRAME_BYTES = 1024 * 1024;
 /** Limites para um snapshot ou patch transferido em partes. */

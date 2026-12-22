@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NameSchema, UuidSchema } from './protocol/common';
+import { MAX_PLAYERS } from './protocol/constants';
 
 /**
  * Schemas Zod dos payloads de IPC. Usados no processo main para validar tudo
@@ -23,6 +24,8 @@ const PasswordSchema = z.string().min(1).max(100);
 
 const PortSchema = z.int().min(1024).max(65535);
 
+const MaxPlayersSchema = z.int().min(1).max(MAX_PLAYERS);
+
 /** Campanha a hospedar: uma nova (cria o `<campanha>.db`) ou uma já hospedada nesta máquina. */
 export const CampaignChoiceSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('new'), name: NameSchema }),
@@ -35,6 +38,7 @@ export const HostTableRequestSchema = z.strictObject({
   displayName: NameSchema,
   port: PortSchema.optional(),
   password: PasswordSchema.optional(),
+  maxPlayers: MaxPlayersSchema.optional(),
 });
 export type HostTableRequest = z.infer<typeof HostTableRequestSchema>;
 
@@ -57,6 +61,7 @@ export const PreferencesSchema = z.strictObject({
   displayName: NameSchema.optional(),
   lastAddress: HostAddressSchema.optional(),
   lastPort: PortSchema.optional(),
+  lastMaxPlayers: MaxPlayersSchema.optional(),
   asset3dFolders: z.array(z.string().min(1).max(1024)).max(50).optional(),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
