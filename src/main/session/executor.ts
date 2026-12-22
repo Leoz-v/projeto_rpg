@@ -518,6 +518,7 @@ export class HostSession extends SessionContext {
       case 'item_definition.remove':
       case 'item_definition.publish':
         return mutateItemDefinition(this, role, intent);
+      case 'monster.edit_variant':
       case 'content.create':
       case 'content.update':
       case 'content.publish':

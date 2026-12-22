@@ -165,3 +165,83 @@
     }
   }
 }
+
+/* Native NPC edit mode retains the actor header and sidebar geometry. */
+.tidy5e-sheet.application.npc {
+  .npc-edit-toolbar {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem;
+    padding: .4rem .65rem;
+    border-bottom: 1px solid var(--t5e-color-palette-gold-62);
+  }
+  .npc-edit-toolbar [role="alert"] {
+    flex-basis: 100%;
+    color: var(--t5e-color-text-default);
+  }
+  .npc-edit-name {
+    width: 100%;
+    font: inherit;
+    min-width: 0;
+    height: 2.5rem;
+    font-size: 1.8rem;
+    text-shadow: none;
+    padding: .2rem .4rem;
+  }
+  .challenge-rating:has(.challenge-rating-input) {
+    width: 4.5rem;
+    min-width: 4.5rem;
+  }
+  .challenge-rating-input {
+    max-width: 100%;
+    min-width: 3.5rem;
+    text-align: center;
+  }
+  .npc-edit-ability {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .15rem;
+    min-width: 0;
+  }
+  .npc-edit-number {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .ability .npc-edit-number, .shield .npc-edit-number {
+    max-width: 3.1rem;
+    padding-inline: 0;
+    appearance: textfield;
+  }
+  .npc-definition-fields {
+    gap: .5rem;
+    width: 100%;
+  }
+  .npc-edit-fields {
+    display: grid;
+    gap: .3rem;
+    padding: .4rem;
+  }
+  .npc-edit-fields label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(3rem, 45%);
+    align-items: center;
+    gap: .3rem;
+    font-size: .8rem;
+  }
+  .npc-edit-fields :is(input, select) {
+    min-width: 0;
+    width: 100%;
+  }
+  .npc-edit-fields input[type="checkbox"] { width: auto; justify-self: end; }
+  .npc-advanced-fields { padding: .5rem; min-width: 0; }
+  .npc-edit-section > summary {
+    display: list-item;
+    cursor: pointer;
+    padding: .35rem .55rem;
+  }
+  .npc-edit-section > summary h3 { display: inline; }
+  .npc-edit-section > .schema-object { padding: .45rem; }
+}

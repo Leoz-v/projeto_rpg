@@ -1,0 +1,15 @@
+# 0274 — Edição do bloco na ficha de NPC
+
+## Contexto
+
+A Quadrone do Tidy usa o bloqueio de edição da ficha. No VTT, a ficha de NPC mostrava apenas o bloco publicado; o editor de criaturas ficava no compêndio. A ficha React de personagem já distingue jogo e edição.
+
+## Decisão
+
+A ficha de NPC independente oferece o mesmo controle de bloqueio ao mestre, com rascunho local, campos de identidade/ND/atributos/salvaguardas/CA/iniciativa no cabeçalho e deslocamentos, perícias e dados do bloco na barra lateral. As regras declarativas complexas reutilizam o formulário validado de conteúdo (efeitos, traços, ações, PV de referência e demais campos). Nada é aplicado enquanto o rascunho está aberto.
+
+O Host valida a origem e a revisão, as referências e os limites do catálogo antes de publicar uma nova variante homebrew e vincular apenas o token em uma transação. O mestre confirma a publicação no compêndio. Não se altera o SRD nem se sobrescreve a definição de outros NPCs. A edição fica indisponível durante combate, ações pendentes ou enquanto a criatura está transformada/invocada. PV da instância, tamanho físico, inventário, condições, diário e usos não são recriados: continuam separados do bloco. A exploração de neblina é recalculada quando aplicável.
+
+## Alternativas e consequências
+
+Alterar o bloco original em todos os tokens ou acrescentar ajustes arbitrários de valores finais comprometeria a separação entre conteúdo declarativo e estado. Uma variante por edição mantém os dados auditáveis, reutilizáveis no compêndio e os outros NPCs intactos, ao custo de uma entrada nova. O protocolo sobe a 248; não há mudança de esquema do banco.
