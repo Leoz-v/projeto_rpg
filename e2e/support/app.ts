@@ -56,7 +56,7 @@ async function freePort(): Promise<number> {
   throw new Error('Sem porta livre para o teste');
 }
 
-async function launch(name: string, profile: string, tutorial: boolean, nativeStartup: boolean): Promise<Person> {
+async function launch(name: string, profile: string, { nativeStartup = false, tutorial = false }: OpenOptions = {}): Promise<Person> {
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
   // O app precisa abrir o build, não o servidor do `pnpm dev`.
   delete env['ELECTRON_RENDERER_URL'];
@@ -84,11 +84,15 @@ async function launch(name: string, profile: string, tutorial: boolean, nativeSt
   return { name, app, page, errors };
 }
 
+interface OpenOptions {
+  nativeStartup?: boolean;
+  /** Mostra o tutorial de quem ainda não o viu, como na primeira vez. */
+  tutorial?: boolean;
+}
+
 interface Fixtures {
   /** Abre o app para alguém; o mesmo nome reabre o mesmo perfil. */
-  open: (name: string, options?: { nativeStartup?: boolean }) => Promise<Person>;
-  /** `true` abre o app como na primeira vez, com o tutorial. */
-  tutorial: boolean;
+  open: (name: string, options?: OpenOptions) => Promise<Person>;
   /** Campanha nova hospedada sem abrir um jogador desnecessário. */
   hostedTable: HostedTable;
   /** Mestre hospedando uma campanha nova e um jogador dentro da mesa. */
@@ -96,14 +100,15 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  tutorial: [false, { option: true }],
-  open: async ({ tutorial }, use, info) => {
+  // O Playwright exige a desestruturação do primeiro argumento, mesmo vazia.
+  // eslint-disable-next-line no-empty-pattern
+  open: async ({}, use, info) => {
     const people: Person[] = [];
     const profiles = new Map<string, string>();
     await use(async (name, options) => {
       const profile = profiles.get(name) ?? mkdtempSync(join(tmpdir(), 'vtt-e2e-'));
       profiles.set(name, profile);
-      const person = await launch(name, profile, tutorial, options?.nativeStartup ?? false);
+      const person = await launch(name, profile, options);
       people.push(person);
       return person;
     });

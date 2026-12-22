@@ -34,44 +34,43 @@ async function openHelp(person: Person): Promise<Locator> {
   return help;
 }
 
-test.describe('first run', () => {
-  test.use({ tutorial: true });
+test('the lobby and the GM table introduce themselves once, and every step points to something on it', async ({ open }) => {
+  test.setTimeout(150_000);
+  const gm = await open('Mestre', { tutorial: true });
+  expect(await walk(gm)).toEqual([]);
+  await expect(gm.page.getByRole('button', { name: 'Mestre', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await hostCampaign(gm, 'Mina Perdida');
+  expect(await gm.page.evaluate(() => window.scrollY), 'the tour must not scroll the window').toBe(0);
+  // Sem mapa, os passos do mapa explicam quando ele aparece.
+  const withoutMap = await walk(gm);
+  expect(withoutMap).toContain('Régua');
+  expect(withoutMap).not.toContain('Cenas da campanha');
+  await createMap(gm, 'Caverna');
+  await openTool(gm, 'Mapas');
+  await (await openHelp(gm)).getByRole('button', { name: 'Ver o tutorial completo' }).click();
+  expect(await walk(gm)).toEqual(['Conduzir os turnos']);
+  // A mesa volta ao painel que estava aberto.
+  await expect(gm.page.locator('#tool-maps')).toHaveAttribute('aria-pressed', 'true');
+});
 
-  test('each screen introduces itself once, and every step points to something on it', async ({ open }) => {
-    test.setTimeout(150_000);
-    const gm = await open('Mestre');
-    expect(await walk(gm)).toEqual([]);
-    await expect(gm.page.getByRole('button', { name: 'Mestre', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const port = await hostCampaign(gm, 'Mina Perdida');
-    expect(await gm.page.evaluate(() => window.scrollY), 'the tour must not scroll the window').toBe(0);
-    // Sem mapa, os passos do mapa explicam quando ele aparece.
-    const withoutMap = await walk(gm);
-    expect(withoutMap).toContain('Régua');
-    expect(withoutMap).not.toContain('Cenas da campanha');
-    await createMap(gm, 'Caverna');
-    await openTool(gm, 'Mapas');
-    await (await openHelp(gm)).getByRole('button', { name: 'Ver o tutorial completo' }).click();
-    expect(await walk(gm)).toEqual(['Conduzir os turnos']);
-    // A mesa volta ao painel que estava aberto.
-    await expect(gm.page.locator('#tool-maps')).toHaveAttribute('aria-pressed', 'true');
+test('the player table has its own first tour', async ({ open, hostedTable: { gm, port } }) => {
+  await createMap(gm, 'Caverna');
+  const player = await open('Ana', { tutorial: true });
+  await walk(player);
+  await joinTable(player, port);
+  expect(await walk(player)).toEqual(['Ordem dos turnos']);
+});
 
-    const player = await open('Ana');
-    await walk(player);
-    await joinTable(player, port);
-    expect(await walk(player)).toEqual(['Ordem dos turnos']);
-  });
-
-  test('skipping silences the tutorial everywhere, also after restarting', async ({ open }) => {
-    const first = await open('Mestre');
-    await tutorial(first).getByRole('button', { name: 'Pular tutorial' }).click();
-    await expect(tutorial(first)).toHaveCount(0);
-    await first.app.close();
-    const again = await open('Mestre');
-    await expect(again.page.getByRole('heading', { name: 'Hospedar mesa' })).toBeVisible();
-    await hostCampaign(again, 'Mina Perdida');
-    await expect(again.page.getByRole('button', { name: 'Ajuda e tutorial' })).toBeVisible();
-    await expect(tutorial(again)).toHaveCount(0);
-  });
+test('skipping silences the tutorial everywhere, also after restarting', async ({ open }) => {
+  const first = await open('Mestre', { tutorial: true });
+  await tutorial(first).getByRole('button', { name: 'Pular tutorial' }).click();
+  await expect(tutorial(first)).toHaveCount(0);
+  await first.app.close();
+  const again = await open('Mestre', { tutorial: true });
+  await expect(again.page.getByRole('heading', { name: 'Hospedar mesa' })).toBeVisible();
+  await hostCampaign(again, 'Mina Perdida');
+  await expect(again.page.getByRole('button', { name: 'Ajuda e tutorial' })).toBeVisible();
+  await expect(tutorial(again)).toHaveCount(0);
 });
 
 test('the full tutorial jumps to the next topic', async ({ hostedTable: { gm } }) => {

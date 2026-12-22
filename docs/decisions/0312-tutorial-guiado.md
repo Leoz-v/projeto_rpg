@@ -27,4 +27,4 @@ Quem abre o app pela primeira vez não sabe onde fica cada coisa. O pedido: um t
 
 - Quem já usa o app também vê o tutorial uma vez, ao atualizar.
 - Mudou um painel ou o jeito de usar algo, atualize `topics.ts`. `e2e/tutorial.spec.ts` percorre todos os passos e falha se um elemento sumir, mas não confere o texto.
-- Os testes de ponta a ponta abrem o app com o tutorial já visto; `test.use({ tutorial: true })` simula a primeira vez.
+- Os testes de ponta a ponta abrem o app com o tutorial já visto; `open(nome, { tutorial: true })` simula a primeira vez.
