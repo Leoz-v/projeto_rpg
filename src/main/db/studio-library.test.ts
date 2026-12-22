@@ -52,7 +52,7 @@ describe('biblioteca instalada de compêndios', () => {
     } finally { library.close(); }
   });
 
-  it('verifica hash e formato dos assets e converte SVG a PNG inerte', async () => {
+  it('verifica hash e formato dos assets e preserva bytes de SVG estático', async () => {
     const root = await mkdtemp(join(tmpdir(), 'studio-assets-'));
     try {
       await mkdir(join(root, 'assets'));
@@ -67,11 +67,11 @@ describe('biblioteca instalada de compêndios', () => {
       expect(assets[0]).toEqual({ path: pngPath, status: 'ready', sha256: pngHash });
       expect(assets[1]).toMatchObject({path:svgPath,status:'ready'});
       const converted=assets.find(asset=>asset.path===svgPath);
-      if(!converted?.sha256) throw new Error('SVG não convertido');
+      if(!converted?.sha256) throw new Error('SVG ausente');
       const image=new AssetStore(join(root,'cache')).read(converted.sha256);
-      expect(image?.mime).toBe('image/png');
-      expect(image?.bytes.readUInt32BE(16)).toBe(512);
-      expect(image?.bytes.readUInt32BE(20)).toBe(256);
+      expect(image?.mime).toBe('image/svg+xml');
+      expect(image?.bytes.equals(svg)).toBe(true);
+      expect(converted.sha256).toBe(createHash('sha256').update(svg).digest('hex'));
       const {library:pkg}=await readStudioPackage(manifest);
       const library=StudioLibrary.open(':memory:');
       try {

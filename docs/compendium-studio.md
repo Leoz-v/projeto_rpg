@@ -81,16 +81,19 @@ Host. O limite de homebrew aplica-se à seleção, não à biblioteca.
 A publicação em conjunto valida o catálogo completo das entradas
 selecionadas, inclusive vínculos cíclicos, antes de publicar em uma revisão.
 
-Durante a instalação, imagens indexadas com hash correto e assinatura
-PNG/JPEG/WebP são armazenadas no AssetStore; formatos restantes são
-marcados como não suportados, incluindo SVG. O painel de detalhes mostra
+Durante a instalação, imagens indexadas com hash correto e formato
+PNG/JPEG/WebP ou SVG estático validado são armazenadas no AssetStore.
+O SVG conserva os bytes originais e usa as restrições da nota 0297.
+Formatos incompatíveis são sinalizados. O painel de detalhes mostra
 arte local e páginas de diário/tabela como texto inerte. Programas de
 automação ficam armazenados, mas não são executados.
 
-Pendentes: vincular revisões instaladas à campanha e disponibilizar regras
-por consultas/transferências autorizadas; revisão de conteúdo editado;
-arte nas fichas, normalização/decodificação de formatos e integração do
-backup de campanhas; automação declarativa.
+A biblioteca permite navegar pastas aninhadas, copiar páginas de texto
+para diários nativos de personagens ou NPCs, rolar tabelas declarativas
+com o Host e criar rascunhos de personagem com retrato e notas de origem.
+Tabelas sem reposição, fórmulas dinâmicas, mídias especiais de diário e
+a reconstrução completa de escolhas de personagem são pendências
+(nota 0296).
 
 ## Pacotes ativos na campanha (nota 0294)
 
@@ -101,7 +104,12 @@ de assets autorizada da mesa e validam hash, envelope, índice, contagem e
 tamanho antes de apresentar o estado que depende dessas regras. O cache
 do motor usa a mesma composição para regras do Host e consultas locais.
 SRD e edições publicadas da campanha conservam prioridade. Rascunhos
-continuam privados. Suplementos e automações não são transmitidos.
+continuam privados. Suplementos e automações não são transmitidos. Metadados de arte por
+definição acompanham os fragmentos; o Host autoriza os hashes de imagens
+de pacotes ativos para busca sob demanda. Retratos, ícones, fichas e
+variantes de token usam esses assets sem inserir bytes no snapshot.
+Reinstalar a revisão e atualizar a arte modifica somente a apresentação,
+não as regras.
 
 A desativação conserva o pacote instalado; bloqueia a remoção enquanto
 uma definição removida estiver em uso no estado atual ou houver combate

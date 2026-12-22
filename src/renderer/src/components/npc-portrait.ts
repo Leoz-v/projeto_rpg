@@ -15,7 +15,7 @@ export function createNpcPortraitActions(token: PortraitToken, role: Role, impor
       const picked = await importAsset();
       if (!picked.ok) return picked.error.message;
       if (!picked.value) return null;
-      if (!picked.value.mime.startsWith('image/')) return 'Selecione uma imagem PNG, JPEG ou WebP.';
+      if (!picked.value.mime.startsWith('image/')) return 'Selecione uma imagem PNG, JPEG, WebP ou SVG.';
       return update(picked.value.sha256, mapArtwork);
     },
     remove: (mapArtwork = false) => update(null, mapArtwork),

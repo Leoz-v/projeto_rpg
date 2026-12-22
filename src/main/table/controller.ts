@@ -501,7 +501,8 @@ export class TableController {
     if (table?.mode !== 'player') return undefined;
     try {
       const downloaded = await table.client.requestAsset(sha256);
-      this.deps.assets.put(downloaded.bytes, sha256);
+      const stored = this.deps.assets.put(downloaded.bytes, sha256);
+      if (stored.mime !== downloaded.mime) throw new AssetError('O formato do asset não confere com o anunciado');
       return downloaded;
     } catch (err: unknown) {
       if (err instanceof AssetError) {
@@ -521,7 +522,7 @@ export class TableController {
     if (table?.mode !== 'player') return;
     const local = this.deps.assets.read(sha256);
     const mime = local && sniffImageMime(local.bytes);
-    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP) podem ser enviadas');
+    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP, SVG estático) podem ser enviadas');
     await table.client.uploadAsset(sha256, mime, local.bytes);
   }
 

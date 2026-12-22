@@ -200,7 +200,7 @@ async function importAsset(assets: AssetStore, table: TableController): Promise<
   const options: Electron.OpenDialogOptions = {
     title: 'Escolher imagem',
     properties: ['openFile'],
-    filters: [{ name: 'Imagens (PNG, JPEG, WebP)', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    filters: [{ name: 'Imagens (PNG, JPEG, WebP, SVG)', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }],
   };
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   const file = result.filePaths[0];
@@ -208,7 +208,7 @@ async function importAsset(assets: AssetStore, table: TableController): Promise<
   // Confere o tamanho antes de ler tudo para a memória.
   if (statSync(file).size > MAX_ASSET_BYTES) throw new AssetError('Imagem maior que 32 MiB');
   const bytes = readFileSync(file);
-  if (!sniffImageMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG ou WebP');
+  if (!sniffImageMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP ou SVG estático');
   const stored = assets.put(bytes);
   await table.uploadAsset(stored.sha256);
   return stored;

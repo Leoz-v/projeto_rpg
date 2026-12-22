@@ -147,6 +147,9 @@ test('active artwork is visible to players and creature tokens use packaged vari
   if (!result.spells.ok) throw new Error('Spell catalog unavailable');
   const spellImage = result.spells.value.find(entry=>entry.name==='Sample spell')?.presentation?.image;
   if (!spellImage) throw new Error('SVG spell icon missing');
+  expect(spellImage).toBe('vtt-asset://abf3c3e4e877ac5f66e2dd5e7302972539e367db4974ed9113a740b7b67f128f');
+  const svgMime=await player.page.evaluate(async src=>(await fetch(src)).headers.get('content-type'),spellImage);
+  expect(svgMime).toBe('image/svg+xml');
   const dimensions=await player.page.evaluate(async src=>{
     const img=new Image(); img.src=src; await img.decode();
     return [img.naturalWidth,img.naturalHeight];

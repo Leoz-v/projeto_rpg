@@ -339,7 +339,7 @@ export interface EffectTargets { spells: { id: string; name: string }[]; weapons
 
 export interface ImportedAsset {
   sha256: string;
-  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/json';
+  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml' | 'application/json';
   size: number;
 }
 

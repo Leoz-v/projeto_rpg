@@ -1,38 +1,38 @@
-# 0297 - Importação segura de SVG em pacotes
+# 0297 - Suporte nativo a SVG estático
 
 ## Contexto
 
-O exportador pode referenciar ícones e ilustrações em SVG. O AssetStore
-aceita imagens rasterizadas, nunca documentos XML executáveis. Um ícone
-de fallback compartilhado por várias magias não deve desaparecer.
+Ícones e ilustrações vetoriais de pacotes também são usados como retratos
+e tokens. Rasterizar a cada instalação perde a representação original.
+O AssetStore precisa aceitar SVG diretamente sem executar conteúdo ativo.
 
 ## Decisão
 
-Na instalação, o worker valida primeiro o SHA-256 do SVG original e
-rasteriza arte vetorial estática para PNG transparente com
-@resvg/resvg-wasm 2.6.2. O módulo WASM não recebe fontes locais nem
-resolução de arquivos ou URLs. Documentos ativos, entidades XML, HTML,
-imagens incorporadas e referências externas são rejeitados.
-O SVG é limitado a 1 MiB, dimensões originais de até 16384 e saída de até
-1024 pixels por lado. O cache usa o SHA-256 do PNG resultante e a
-biblioteca mantém a associação com o caminho indexado original.
+O AssetStore valida o XML integral, usando um parser com namespaces e
+uma lista de elementos vetoriais estáticos. Rejeita scripts, entidades
+externas, HTML, animações, eventos, recursos externos e raster incorporado.
+O tamanho é limitado a 1 MiB e as dimensões declaradas são limitadas.
+O hash e os bytes originais ficam intactos: a imagem é servida por
+vtt-asset:// com MIME image/svg+xml, nosniff e política CSP com sandbox.
+Não se injeta SVG no DOM; as telas continuam carregando imagens por URL.
 
-Instalar novamente uma revisão não altera regras ou metadados da origem:
-somente atualiza a associação de assets verificados, sem rebaixar uma
-imagem já suportada. O mestre pode atualizar arte da revisão ativa
-pela operação da nota 0295. Assim os pacotes existentes não precisam
-ser removidos, recriados ou reexportados.
+O protocolo passa a 266 e permite SVG tanto em downloads quanto uploads
+validados pelo Host. O worker do Compendium Studio verifica o hash da
+origem e usa o mesmo AssetStore. Reinstalar uma revisão atualiza somente
+associações de arte verificadas; não precisa remover o pacote ou mudar
+as regras. Se uma instalação de desenvolvimento tinha rasterizado o
+ícone, reinstalá-lo e atualizar a apresentação da revisão troca a referência
+pelo hash original do SVG.
 
 ## Alternativas descartadas
 
-Servir SVG bruto no protocolo vtt-asset ou inseri-lo no DOM expõe
-superfícies desnecessárias; converter no worker mantém o contrato de
-assets rasterizados e a segurança do renderer.
+A rasterização para PNG introduzia uma dependência WASM e eliminava a
+representação vetorial. Servir XML arbitrário também não é aceitável.
+A validação de documentos estáticos e a CSP preservam o formato e
+evitam executar conteúdo importado.
 
 ## Consequências
 
-Nenhuma mudança de protocolo ou do esquema de regras é necessária.
-A dependência WASM é distribuída sem modificações, sob sua licença
-MPL-2.0, com origem e licença incluídas nos recursos do aplicativo.
-A licença dos arquivos do projeto permanece a mesma.
-Formatos não compatíveis continuam sinalizados na biblioteca.
+PNG, JPEG, WebP, áudio e mapas JSON continuam suportados. SVG estático
+serve diretamente para compêndio, retratos, tokens e mapas 2D/3D sem
+alterar os esquemas de regras.

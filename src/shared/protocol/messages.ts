@@ -31,7 +31,7 @@ export const IntentRejectCodeSchema = z.enum(['invalid_intent', 'not_allowed', '
 export type IntentRejectCode = z.infer<typeof IntentRejectCodeSchema>;
 export const ErrorCodeSchema = z.enum(['invalid_message', 'not_ready', 'asset_not_found', 'internal_error']);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
-export const AssetMimeSchema = z.enum(['image/png', 'image/jpeg', 'image/webp', 'application/json', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/flac']);
+export const AssetMimeSchema = z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'application/json', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/flac']);
 export type AssetMime = z.infer<typeof AssetMimeSchema>;
 
 /** Operação JSON Patch (RFC 6902), restrita a `add`, `remove` e `replace`. */
@@ -128,7 +128,7 @@ export const AssetUploadChunkSchema = message(
     .strictObject({
       uploadId: UuidSchema,
       sha256: Sha256Schema,
-      mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+      mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
       totalSize: z.int().positive().max(MAX_ASSET_BYTES),
       index: z.int().nonnegative(),
       count: z.int().positive().max(Math.ceil(MAX_ASSET_BYTES / ASSET_CHUNK_BYTES)),

@@ -197,6 +197,24 @@ describe('CampaignDb', () => {
     ...overrides,
   });
 
+  it('preserves compendium descriptors from the early branch migration when updating to main', () => {
+    const path = join(tempDir(), 'early-studio.db');
+    const legacy = openDatabase(path);
+    const last = CAMPAIGN_DB_MIGRATIONS.at(-1);
+    if (!last) throw new Error('migration missing');
+    migrate(legacy, [...CAMPAIGN_DB_MIGRATIONS.slice(0, -2), last]);
+    const id = randomUUID();
+    const packages = [{ revision:'a'.repeat(64), namespace:'module:fixture', title:'Fixture', version:'1', records:1, bytes:100, shards:['b'.repeat(64)] }];
+    legacy.prepare('INSERT INTO campaign (id, name, created_at, compendium_packages_json) VALUES (?, ?, ?, ?)').run(id,'Early Studio',0,JSON.stringify(packages));
+    legacy.close();
+    const migrated = CampaignDb.open(path);
+    try {
+      expect(migrated.migration).toMatchObject({from:CAMPAIGN_DB_SCHEMA_VERSION-1,to:CAMPAIGN_DB_SCHEMA_VERSION,backup:path+'.bak'});
+      expect(migrated.load().compendiumPackages).toEqual(packages);
+      expect(migrated.load().mapEffects).toBeUndefined();
+    } finally { migrated.close(); }
+  });
+
   it('saves and loads the whole session, with nobody connected', () => {
     const s = state();
     const db = CampaignDb.create(':memory:', s.campaign, 0);

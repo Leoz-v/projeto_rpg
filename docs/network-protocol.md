@@ -221,7 +221,7 @@ Quando o JSON UTF-8 de um `StateSnapshot` ou `StatePatch` filtrado excede 1 MiB,
 - Tamanho máximo de um asset: **32 MiB** (`totalSize`).
 - O cliente junta os pedaços, recalcula o SHA-256 e descarta o asset se o hash não bater, se faltar ou sobrar pedaço, ou se o tamanho for diferente de `totalSize`. O cliente mantém até 8 pedidos ao mesmo tempo. Sem nenhuma resposta do Host a eles por **30 s**, os pedidos falham.
 - Asset inexistente → `Error` com `code: "asset_not_found"` e `replyTo` do pedido.
-- MIME permitidos: `image/png`, `image/jpeg`, `image/webp` e `application/json` (documentos de mapa 3D). O tipo é conferido pelos primeiros bytes do arquivo (assinatura ou objeto JSON válido), não pela extensão.
+- MIME permitidos: `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/json` (mapas 3D) e áudio (`audio/mpeg`, `audio/ogg`, `audio/wav`, `audio/flac`). O tipo é conferido pelo conteúdo e não pela extensão; SVG exige validação estática do documento inteiro.
 
 O Host lê o arquivo de forma assíncrona e monta um único pedaço por vez (nota 0246). Cada jogador tem um download ativo e até 32 pedidos na fila, sem prazo enquanto espera. Iniciado, o download é cancelado se passar 25 segundos sem entregar um pedaço, ou 5 minutos no total. A taxa é de até 8 MiB/s de dados brutos, e, depois de uma rajada inicial, a fila anda a até 8 pedidos/s. Se a fila de saída do socket passar de 1 MiB, a leitura do próximo pedaço aguarda; o Host também espera a confirmação de escrita de cada frame antes de avançar. Pedidos além da fila são recusados, com avisos agrupados para não inflar a própria fila. O limite de 32 MiB por asset e as mensagens existentes não mudam.
 
@@ -244,7 +244,7 @@ O Host lê o arquivo de forma assíncrona e monta um único pedaço por vez (not
 { "type": "AssetUploadAck", "id": "…", "replyTo": "u1…", "payload": { "sha256": "9f86d081…" } }
 ```
 
-- Permite que um jogador conectado envie uma imagem (`image/png`, `image/jpeg` ou `image/webp`, até 32 MiB) ao armazenamento do Host antes de referenciá-la num `Intent` (ex.: `portrait` em `character.update`).
+- Permite que um jogador conectado envie uma imagem (`image/png`, `image/jpeg`, `image/webp` ou `image/svg+xml`, até 32 MiB (SVG: até 1 MiB)) ao armazenamento do Host antes de referenciá-la num `Intent` (ex.: `portrait` em `character.update`).
 - Todos os pedaços de um mesmo envio compartilham `uploadId`, em ordem (`index` de `0` a `count - 1`). Ao receber o último pedaço, o Host valida tamanho, assinatura MIME e SHA-256, grava no `AssetStore` e responde `AssetUploadAck` com `replyTo` igual ao `id` do último pedaço (ou `Error` com `code: "invalid_message"` em caso de falha).
 
 - O Host limita bytes e envios em andamento por conexão e por mesa, além de limitar a taxa de início e processamento de pedaços. A reserva cobre os dados acumulados e a cópia final. O envio expira em até 30 s a partir do primeiro pedaço aceito; a reserva também é liberada ao concluir, falhar, desconectar ou encerrar a mesa ([decisão 0223](decisions/0223-limites-de-envio-de-assets.md)).
@@ -1138,3 +1138,5 @@ A espera visual local não bloqueia o estado da campanha; o Host grava termos re
 - Os fragmentos da revisão ativa podem incluir metadados opcionais de arte associados às regras do próprio fragmento. O Host autoriza o download dos hashes de imagens de pacotes ativos; imagens de pacotes apenas instalados não são autorizadas. A atualização de arte da mesma revisão é aceita somente se as regras permanecerem idênticas. Nota 0295.
 
 - O intent `studio.reference` (somente mestre) materializa páginas de diário, rola tabelas declarativas limitadas ou cria rascunhos de personagem. Resultados de tabela são gravados no campo opcional `tableResult` da rolagem de chat, respeitando a visibilidade já existente. Nota 0296.
+
+- SVG estático é um formato de imagem nos assets, com MIME `image/svg+xml`. O Host valida o documento XML completo antes de armazenar; o cliente valida novamente ao baixar. A resposta usa CSP com sandbox e bloqueia recursos externos. Nota 0297 (versão 266).
