@@ -8,6 +8,7 @@ export function sessionAssets(state: SessionState): Set<string> {
     ]),
     ...Object.values(state.tokens).flatMap(t => [t.image, t.npcPortrait]),
     ...Object.values(state.characters).map(c => c.portrait),
+    ...Object.keys(state.mapEffects?.sounds ?? {}),
     ...(state.combat?.combatants ?? []).map(c => c.event?.image),
   ];
   return new Set(hashes.filter((hash): hash is string => !!hash));

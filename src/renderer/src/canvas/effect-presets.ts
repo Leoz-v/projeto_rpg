@@ -1,10 +1,9 @@
 import type { AreaTemplate as AreaShape } from 'rules-engine/areas';
-import type { EffectMatter, EffectSound, MapEffect } from '../../../shared/map-effect';
+import type { EffectMatter, EffectScene, EffectSound, MapEffect } from '../../../shared/map-effect';
 import { type AreaFxEvent, LOOKS, MOTIONS, type TokenFxEvent } from './combat-fx-events';
 import { hex, MATTER } from './fx-elements';
 
-/** Where the studio shows an effect: on a token, or over an area. */
-export type StageScene = 'token' | 'sphere' | 'cone' | 'line' | 'cylinder' | 'cube';
+export type StageScene = EffectScene;
 export interface EffectPreset { id: string; label: string; group: string; scene: StageScene; effect: MapEffect }
 
 const css = (color: number): string => '#' + color.toString(16).padStart(6, '0');
@@ -66,6 +65,8 @@ export function stageEvents(effect: MapEffect, scene: StageScene): (TokenFxEvent
     return Array.from({ length: count }, (_, index) => ({ ...base, sourceTokenId: 'source', targetTokenId: 'target', style: MOTIONS[effect.motion], hit: true, critical: false, index, count }));
   }
   const flies = effect.motion === 'projectile' || effect.motion === 'missiles' || effect.motion === 'arrow_shot';
-  const arrival = scene === 'cylinder' ? 'fall' : scene === 'sphere' && flies ? 'shot' : 'none';
+  // The same choice the table makes from the spell's area.
+  const round = scene === 'sphere' || scene === 'cylinder';
+  const arrival = round && flies ? 'shot' : scene === 'cylinder' && effect.motion !== 'impact_only' ? 'fall' : 'none';
   return [{ ...base, style: 'area', shape: SHAPES[scene], arrival, witnessIds: [], index: 0, count: 1, ...(arrival === 'shot' ? { sourceTokenId: 'source' } : {}) }];
 }

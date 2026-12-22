@@ -106,6 +106,13 @@ describe('designs', () => {
     expect(at(2, 200)).toEqual(at(1, 400));
   });
 
+  it('play an imported sound, by its hash and nothing else', () => {
+    const sound = { source: 'asset:' + 'a'.repeat(64), volume: 1, pitch: 1, bass: 1, echo: 1 };
+    expect(MapEffectSchema.safeParse({ ...base, sounds: { leave: null, land: sound } }).success).toBe(true);
+    expect(recordingOf({ moment: 'hit', element: 'fire', sound })?.parts[0]?.clip).toBe(sound.source);
+    for (const source of ['asset:short', 'asset:../../x', 'file:../x']) expect(MapEffectSchema.safeParse({ ...base, sounds: { leave: null, land: { ...sound, source } } }).success).toBe(false);
+  });
+
   it('refuse anything that is not appearance', () => {
     for (const broken of [{ size: 9 }, { colors: { ...base.colors, main: 'red' } }, { script: 'x' }, { sounds: { leave: null, land: { source: 'https://a.b/c.mp3', volume: 1, pitch: 1, bass: 1, echo: 1 } } }]) {
       expect(MapEffectSchema.safeParse({ ...base, ...broken }).success).toBe(false);

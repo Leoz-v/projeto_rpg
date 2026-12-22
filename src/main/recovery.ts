@@ -38,7 +38,7 @@ export function recoveryDetails(state: SessionState, hasAsset: (hash: string) =>
   return [
     String(maps.length) + ' mapa(s), ' + String(characters.length) + ' personagem(ns), ' + String(Object.keys(state.content ?? {}).length) + ' entrada(s) de homebrew.',
     state.combat ? 'Combate na rodada ' + String(state.combat.round) + '.' : 'Sem combate em andamento.',
-    'Imagens ou cenas ausentes no cache local (' + String(missing.length) + ')' +
+    'Imagens, cenas ou sons ausentes no cache local (' + String(missing.length) + ')' +
       (missing.length ? ' — ' + missing.slice(0, 5).map(hash => hash.slice(0, 12)).join(', ') : ''),
     'Jogadores que precisam de nova autorização (' + String(players.length) + ') — ' + players.join(', '),
     'A original será preservada. Conexões e ações pendentes não serão retomadas.',

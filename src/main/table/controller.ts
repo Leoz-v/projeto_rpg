@@ -4,6 +4,7 @@ import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResu
 import { type AssetMime, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
+import { sniffImageMime } from '../assets/store';
 import { describeError } from '../diagnostics';
 import { CampaignDbError, CampaignNotFoundError, DatabaseTooNewError, type OpenCampaign } from '../db';
 import { ConnectError, HostClient, HostServer } from '../net';
@@ -449,8 +450,9 @@ export class TableController {
     const table = this.table;
     if (table?.mode !== 'player') return;
     const local = this.deps.assets.read(sha256);
-    if (!local || local.mime === 'application/json') throw new AssetError('Apenas imagens (PNG, JPEG, WebP) podem ser enviadas');
-    await table.client.uploadAsset(sha256, local.mime, local.bytes);
+    const mime = local && sniffImageMime(local.bytes);
+    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP) podem ser enviadas');
+    await table.client.uploadAsset(sha256, mime, local.bytes);
   }
 
 }

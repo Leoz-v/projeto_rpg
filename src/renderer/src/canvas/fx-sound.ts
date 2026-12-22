@@ -1,5 +1,6 @@
 import type { EffectSound } from '../../../shared/map-effect';
 import { bundledBytes } from '../dice/native/media';
+import { MAX_SOUND_SECONDS } from '../../../shared/map-effect';
 import { noise } from './fx-brush';
 import type { FxElement } from './fx-elements';
 import { RECORDED_FILES, type Recording, recordingOf } from './fx-recordings';
@@ -319,6 +320,13 @@ function measure(buffer: AudioBuffer): Source {
   return { buffer, start: Math.max(0, first / buffer.sampleRate - 0.004), scale: peak > 0 ? 1 / peak : 0 };
 }
 
+/** Reads an audio file of the campaign. Fails if it is missing or this app cannot play it. */
+export async function decodeImported(sha256: string): Promise<AudioBuffer> {
+  const response = await fetch('vtt-asset://' + sha256);
+  if (!response.ok) throw new Error('Missing sound');
+  return new OfflineAudioContext(1, 1, CLIP_RATE).decodeAudioData(await response.arrayBuffer());
+}
+
 /** Plays the cues. An unavailable or blocked output stays silent and never delays an effect. */
 export class FxAudio {
   private context: AudioContext | undefined;
@@ -327,6 +335,7 @@ export class FxAudio {
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly sources = new Map<string, Source>();
   private loading: Promise<void> | undefined;
+  private readonly importing = new Set<string>();
   private readonly last = new Map<string, number>();
   private readonly turn = new Map<string, number>();
   private voices = 0;
@@ -388,6 +397,19 @@ export class FxAudio {
         } catch { /* The synthesized version covers for it. */ }
       }
     })();
+  }
+
+  /** Gets the imported sounds from this app or from the Host. One that fails is tried again the next time. */
+  loadImported(hashes: readonly string[]): void {
+    if (this.volume <= 0) return;
+    for (const sha of hashes) {
+      const key = 'asset:' + sha;
+      if (this.sources.has(key) || this.importing.has(key)) continue;
+      this.importing.add(key);
+      void decodeImported(sha)
+        .then((buffer) => { if (buffer.duration <= MAX_SOUND_SECONDS + 1) this.sources.set(key, measure(buffer)); }, () => {})
+        .finally(() => { this.importing.delete(key); });
+    }
   }
 
   private sourceOf(context: AudioContext, clip: string | FxCue, take: number): Source | undefined {

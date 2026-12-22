@@ -1,5 +1,6 @@
 import { SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
+import { MapEffectsSchema } from '../map-effect';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
@@ -263,6 +264,8 @@ const SpellCastEffectSchema = z.strictObject({
   area: AreaSchema.optional(),
   /** A aparência escolhida para a magia (nota 0278); cada tela desenha. */
   animation: SpellAnimationSchema.optional(),
+  /** O efeito da campanha ligado à magia (nota 0290). */
+  mapEffect: UuidSchema.optional(),
 });
 
 /** Host-owned mechanical snapshot of a placed spell zone, not its chat message. */
@@ -510,6 +513,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
         proposalId: UuidSchema,
       })
       .optional(),
+    /** O efeito da campanha ligado à arma (nota 0290). */
+    mapEffect: UuidSchema.optional(),
     /** Arma da ficha que fez o ataque (ausente em ações de monstro). */
     weapon: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }).optional(),
     /** Maestria da arma: o que ela faz agora e a ação de seguimento, se houver. */
@@ -2255,6 +2260,8 @@ export const SessionStateSchema = z.strictObject({
   pendingTrayRolls: z.array(PendingTrayRollSchema).max(MAX_PENDING_TRAY_ROLLS).optional(),
   diceRollEffects: DiceRollEffectsSchema.optional(),
   content: ContentCatalogSchema.optional(),
+  /** Efeitos, vínculos e sons da campanha (nota 0290). Os jogadores recebem só a aparência em uso. */
+  mapEffects: MapEffectsSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
