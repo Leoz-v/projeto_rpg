@@ -1,4 +1,4 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -147,6 +147,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('content.create'), data: z.strictObject({ content: ContentPayloadSchema }) }),
   z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('monster.edit_variant'), data: z.strictObject({
+    tokenId: UuidSchema, expectedMonsterId: z.string().min(1), expectedRevision: z.int().positive().nullable(),
+    definition: CreatureSchema,
+  }) }),
   z.strictObject({ kind: z.literal('content.remove'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.clear'), data: z.strictObject({}) }),

@@ -4,7 +4,7 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
-  ContentRecordSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
+  ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
   type SessionCharacter, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
@@ -34,7 +34,7 @@ function table() {
     itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
     characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
-    creature: (id) => compendium.creatures.find((c) => c.id === id),
+    creature: (id, state) => campaignCompendium(compendium, state?.content).creatures.find((c) => c.id === id),
     item: (id, state) => campaignCompendium(compendium, state?.content).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
@@ -412,5 +412,68 @@ describe('published item mechanics (note 0248)', () => {
     if (!update.change) throw new Error('missing change');
     expect(session.patchFor(update.change, ANA.playerId).ops.map((op) => op.path)).toEqual([`/content/${draft.id}`, `/characters/${characterId}/inventory`]);
     expect(SessionStateSchema.safeParse(session.state).error?.issues.slice(0, 2)).toBeUndefined();
+  });
+});
+
+
+describe('NPC sheet creature variants', () => {
+  function setup() {
+    const { session, records } = table();
+    const source = compendium.creatures.find(c => c.id === 'goblin_warrior');
+    if (!source) throw new Error('Missing creature');
+    expect(applied(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 20, height: 20 } }))).toBe(true);
+    const mapId = Object.keys(session.state.maps)[0];
+    if (!mapId) throw new Error('Missing map');
+    for (const [i, name] of ['Goblin A', 'Goblin B'].entries()) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x: i * 150, y: 0 }, size: 'small', monsterId: source.id, ownerIds: [ANA.playerId] } }))).toBe(true);
+    }
+    const [first, second] = Object.values(session.state.tokens);
+    if (!first || !second) throw new Error('Missing tokens');
+    const intent = IntentSchema.parse({ kind: 'monster.edit_variant', data: {
+      tokenId: first.id, expectedMonsterId: source.id, expectedRevision: null,
+      definition: { ...source, name: 'Chefe', ac: 19, initiative: 4, abilities: { ...source.abilities, wis: 18 } },
+    } });
+    if (intent.kind !== 'monster.edit_variant') throw new Error('Wrong intent');
+    return { session, records, source, first, second, intent };
+  }
+
+  it('publishes a variant and rebinds only the selected token, without losing its state', () => {
+    const { session, records, source, first, second, intent } = setup();
+    expect(applied(session.handle(GM.playerId, intent))).toBe(true);
+    const variant = records()[0];
+    if (!variant) throw new Error('Missing variant');
+    expect(variant).toMatchObject({ kind: 'creature', status: 'published', revision: 1, definition: { name: 'Chefe', ac: 19, initiative: 4, abilities: { wis: 18 } } });
+    expect(session.state.tokens[first.id]).toEqual({ ...first, name: 'Chefe', monsterId: variant.definition.id });
+    expect(session.state.tokens[second.id]).toEqual(second);
+    expect(source.ac).not.toBe(19);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    expect(applied(session.handle(GM.playerId, intent))).toBe(false);
+    expect(records()).toHaveLength(1);
+  });
+
+  it('rejects owners, missing references and combat without committing a variant', () => {
+    const { session, records, first, intent } = setup();
+    expect(applied(session.handle(ANA.playerId, intent))).toBe(false);
+    const bad: Intent = { ...intent, data: { ...intent.data, definition: { ...intent.data.definition, gear: [{ name: 'Missing', itemId: 'homebrew_missing' }] } } };
+    expect(applied(session.handle(GM.playerId, bad))).toBe(false);
+    expect(records()).toHaveLength(0);
+    expect(session.state.tokens[first.id]).toEqual(first);
+    expect(applied(session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [first.id] } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, intent))).toBe(false);
+    expect(records()).toHaveLength(0);
+  });
+
+  it('rejects an outdated published revision before creating another variant', () => {
+    const { session, records, first, intent } = setup();
+    expect(applied(session.handle(GM.playerId, intent))).toBe(true);
+    const record = records()[0];
+    if (!record || record.kind !== 'creature') throw new Error('Missing creature');
+    const next: Intent = { kind: 'monster.edit_variant', data: {
+      tokenId: first.id, expectedMonsterId: record.definition.id, expectedRevision: 1,
+      definition: { ...record.definition, ac: 20 },
+    } };
+    expect(applied(session.handle(GM.playerId, { kind: 'content.update', data: { id: record.id, expectedRevision: 1, content: { kind: 'creature', definition: { ...record.definition, ac: 17 } } } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, next))).toBe(false);
+    expect(records()).toHaveLength(1);
   });
 });

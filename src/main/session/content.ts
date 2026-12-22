@@ -1,13 +1,14 @@
 import { type Compendium, type Grant, type Item, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
 import {
-  contentCatalogProblem, MAX_CONTENT_REVISION,
+  contentCatalogProblem, contentDefinitionProblem, MAX_CONTENT_REVISION, toPointer,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
 } from '../../shared/protocol';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
+import { recordExploredOps } from './fog';
 
-type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.update' | 'content.publish' | 'content.remove' }>;
+type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.update' | 'content.publish' | 'content.remove' | 'monster.edit_variant' }>;
 
 const srdIds = new Map<ContentKind, Set<string>>();
 
@@ -168,6 +169,34 @@ export function publishedItemImpact(state: SessionState, before: Item, record: E
 export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIntent): PatchOp[] {
   ctx.requireGm(role);
   switch (intent.kind) {
+    case 'monster.edit_variant': {
+      const { tokenId, expectedMonsterId, expectedRevision, definition } = intent.data;
+      const token = ctx.token(tokenId);
+      if (token.characterId !== null || token.monsterId === null || token.form || token.shift || token.summon) {
+        throw violation('Edite apenas criaturas independentes na forma original');
+      }
+      if (ctx.current.combat !== null || Object.keys(ctx.current.pendingAttacks).length || Object.keys(ctx.current.pendingSaves).length) {
+        throw violation('Encerre o combate e as ações pendentes antes de editar o bloco');
+      }
+      if (token.monsterId !== expectedMonsterId || definition.id !== expectedMonsterId) throw violation('O bloco do token mudou');
+      const source = Object.values(ctx.current.content ?? {}).find(record => record.kind === 'creature' && record.status === 'published' && record.definition.id === expectedMonsterId);
+      if ((source?.revision ?? null) !== expectedRevision) throw violation('O bloco mudou no Host');
+      const compendium = sessionCompendium(ctx);
+      if (!resolveCreature(compendium.creatures, compendium.spells, expectedMonsterId)) throw violation('Bloco inexistente');
+      if (!definition.name.trim() || definition.name.length > 100) throw violation('Nome deve ter de 1 a 100 caracteres');
+      const id = ctx.deps.newId();
+      const variant = { ...definition, name: definition.name.trim(), id: 'homebrew_' + id.replaceAll('-', '') };
+      const payload = { kind: 'creature' as const, definition: variant };
+      const problem = contentDefinitionProblem(variant) ?? contentIdProblem(ctx, 'creature', variant.id) ?? contentReferenceProblem(compendium, payload);
+      if (problem) throw violation(problem);
+      // The published source and other tokens remain untouched. Runtime HP, inventory,
+      // conditions, resources, footprint and journal belong to this token, not the block.
+      return ctx.inSequence([
+        ...writeContent(ctx, { ...payload, id, status: 'published', revision: 1 }),
+        { op: 'replace', path: toPointer('tokens', tokenId, 'monsterId'), value: variant.id },
+        { op: 'replace', path: toPointer('tokens', tokenId, 'name'), value: variant.name },
+      ], [() => recordExploredOps(ctx, ctx.map(token.mapId), Object.values(ctx.current.tokens))]);
+    }
     case 'content.create': {
       const payload = intent.data.content;
       const problem = contentIdProblem(ctx, payload.kind, payload.definition.id);

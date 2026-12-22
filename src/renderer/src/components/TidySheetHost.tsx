@@ -1,5 +1,7 @@
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
+import { NpcAdvancedFields } from './content/NpcAdvancedFields';
+import type { Creature } from 'rules-engine/schemas';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import '../tidy/css/foundry-bridge.css';
 import {
@@ -443,6 +445,19 @@ export function TidyNpcSheetHost({
   const combatEnabled = control && token.characterId === null && !!resolved && token.mapId === view.state.activeMapId;
   const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
   const block = resolved?.block;
+  const sourceRevision = Object.values(view.state.content ?? {}).find(record => record.kind === 'creature' && record.status === 'published' && record.definition.id === token.monsterId)?.revision ?? null;
+  const definitionEdit = isGm && block && token.characterId === null && token.monsterId !== null && !token.form && !token.shift && !token.summon ? {
+    definition: block.creature,
+    sourceKey: JSON.stringify([token.monsterId, sourceRevision]),
+    available: view.state.combat === null && Object.keys(view.state.pendingAttacks).length === 0 && Object.keys(view.state.pendingSaves).length === 0 && defenses.effectiveDefensesStatus === undefined,
+    save: async (definition: Creature) => {
+      const result = await window.vtt.sendIntent({ kind: 'monster.edit_variant', data: { tokenId: token.id, expectedMonsterId: token.monsterId ?? '', expectedRevision: sourceRevision, definition } });
+      if (!result.ok) return result.error.message;
+      if (result.value.status === 'rejected') return result.value.message;
+      return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
+    },
+    renderAdvanced: (draft: Creature, change: (next: Creature) => void) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} />,
+  } : undefined;
   const actions = resolved?.actions ?? [];
   const compound = block ? multiattackRows(block.creature.actions) : [];
   const combatActions = combatEnabled ? {
@@ -471,6 +486,7 @@ export function TidyNpcSheetHost({
       {...{ combatActions, formControls, onNpcRoll, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
         blockStatus: defenses.effectiveDefensesStatus }}
       {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
+      definitionEdit={definitionEdit}
       token={toTidyNpcToken(token)}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
