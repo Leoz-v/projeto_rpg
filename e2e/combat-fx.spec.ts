@@ -93,28 +93,33 @@ test('the GM sees the effects with a token selected, when the map shows what tha
   const attacker = await addToken(gm, 'Goblin', 500, 300);
   const target = await addToken(gm, 'Alvo', 600, 300, { monsterId: 'commoner', hpMax: 500 });
   await canvas(gm).click();
-  // Counts the sounds that reach the real Web Audio API.
-  await gm.page.evaluate(() => {
+  // Recognize the actual bundled sword recording, not a random hit sound,
+  // synthesized fallback, or dice audio. Observe starts even on an already-open context.
+  const sword = [...readFileSync('src/renderer/public/fx-audio/sword-swing.ogg')];
+  await gm.page.evaluate(async (bytes) => {
+    const reference = await new OfflineAudioContext(1, 1, 32_000).decodeAudioData(Uint8Array.from(bytes).buffer);
+    const samples = reference.getChannelData(0);
+    if (!samples.some(sample => Math.abs(sample) > 0.1)) throw new Error('Silent sword recording');
     let recorded = 0;
     Object.assign(window, { fxVoices: () => recorded });
-    window.AudioContext = class extends AudioContext {
-      override createBufferSource() {
-        const source = super.createBufferSource();
-        const start = source.start.bind(source);
-        source.start = (...args) => {
-          // Recordings are decoded at 32 kHz; the synthesized fallback and the dice use other rates.
-          if (source.buffer?.sampleRate === 32_000 && source.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.1)) recorded++;
-          start(...args);
-        };
-        return source;
+    const start = Object.getOwnPropertyDescriptor(AudioBufferSourceNode.prototype, 'start')?.value as AudioBufferSourceNode['start'] | undefined;
+    if (!start) throw new Error('Missing Web Audio start method');
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+      start.apply(this, args);
+      const buffer = this.buffer;
+      if (buffer?.sampleRate === reference.sampleRate && buffer.numberOfChannels === reference.numberOfChannels &&
+          buffer.length === reference.length && buffer.getChannelData(0).every((sample, index) => sample === samples[index])) {
+        recorded++;
       }
     };
-  });
+  }, sword);
   for (let i = 1; i <= 2; i++) {
     await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
     await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(Array<string>(i).fill('slash'));
+    // The visual event is queued before the renderer's animation tick starts its sound.
+    // Require one real sword recording per attack before proceeding.
+    await expect.poll(() => gm.page.evaluate(() => (window as unknown as { fxVoices: () => number }).fxVoices())).toBe(i);
   }
-  expect(await gm.page.evaluate(() => (window as unknown as { fxVoices: () => number }).fxVoices())).toBeGreaterThanOrEqual(2);
 
   // The teleport mist follows the same vision.
   const wizard = await addWizard(gm);
