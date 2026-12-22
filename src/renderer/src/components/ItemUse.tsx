@@ -4,6 +4,7 @@ import { affordableUseCharges } from './activity-resources';
 import type { InventoryLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { useFollowedChoice, useMarkedTargets } from './marked-targets';
 import { startAreaPlacement } from '../store/area-placement';
 
 /** Usar um item consumível (nota 0074): quem usa escolhe os alvos; o Host rola e aplica. */
@@ -21,7 +22,11 @@ const SELF = 'self';
 export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   // Os outros tokens do mapa na tela; o próprio personagem é "Eu".
   const others = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId !== character.id);
-  const [targets, setTargets] = useState<string[]>([SELF]);
+  // Numa área, os alvos marcados no mapa (nota 0309); num alvo só, quem usa: uma poção não vai para o inimigo marcado.
+  const marked = useMarkedTargets(others.map((t) => t.id));
+  const follows = use.targets !== 'one' ? marked : [];
+  const [choice, setTargets] = useFollowedChoice<string[]>(follows);
+  const targets = choice ?? (follows.length > 0 ? follows : [SELF]);
   const [option, setOption] = useState(0);
   // A arma de quem usa que recebe os efeitos: corpo a corpo (Oil of Sharpness; nota 0116) ou qualquer uma (o veneno; nota 0127). O Host confere.
   const weapons = useOwnWeapons(character.id, use.weapon === true, use.weaponRanged === true);

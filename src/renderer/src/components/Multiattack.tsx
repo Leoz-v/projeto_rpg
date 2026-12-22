@@ -5,6 +5,7 @@ import { multiattackFits, multiattackSlots } from 'rules-engine/multiattack';
 import type { MonsterBlockView } from '../../../shared/ipc';
 import type { Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { useFollowedChoice, useMarkedTargets } from './marked-targets';
 import { usesLabel } from './MonsterBlock';
 import { type TargetOption, TargetChecklist } from './SaveEffect';
 import { shiftedVariant } from 'rules-engine/forms';
@@ -14,8 +15,9 @@ import { shiftedVariant } from 'rules-engine/forms';
 type Mode = 'normal' | 'advantage' | 'disadvantage';
 interface Row {
   actionId: string;
-  target: string;
-  saveTargets: string[];
+  /** `null` segue os alvos marcados no mapa (nota 0309). */
+  target: string | null;
+  saveTargets: string[] | null;
   mode: Mode;
 }
 
@@ -55,20 +57,35 @@ export function MultiattackForm({ token, block, action, data, description, targe
   };
   const isSave = (row: Row): boolean => actionOf(row.actionId)?.kind === 'save';
   // Uma ação sem usos ("if available") começa fora.
-  const initial = (o: number): Row[] => multiattackSlots(data, o).map((s) => ({ actionId: s.actions.find((id) => !spent(id)) ?? '', target: '', saveTargets: [], mode: 'normal' }));
+  const initial = (o: number): Row[] => multiattackSlots(data, o).map((s) => ({ actionId: s.actions.find((id) => !spent(id)) ?? '', target: null, saveTargets: null, mode: 'normal' }));
   const [rows, setRows] = useState<Row[]>(() => initial(0));
+  const marked = useMarkedTargets(targets.map((t) => t.id));
+  // Marcar outro alvo troca os escolhidos à mão, sem mexer nas ações e nas Vantagens.
+  const [picked, setPicked] = useFollowedChoice<true>(marked);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const slots = multiattackSlots(data, option);
   // The GM panel retains its default target; inline sheet rows require a deliberate choice.
-  const targetOf = (row: Row): string => targets.some(t => t.id === row.target) ? row.target : requireExplicitTarget ? '' : (targets[0]?.id ?? '');
+  // Com vários marcados, um por ataque; os que sobram vão no primeiro.
+  const targetOf = (row: Row): string => {
+    const choice = picked ? row.target : null;
+    if (choice !== null && (choice === '' || targets.some((t) => t.id === choice))) return choice;
+    const attackIndex = rows.filter((r) => r.actionId !== '' && !isSave(r) && !spellOf(r.actionId)).indexOf(row);
+    return marked[attackIndex] ?? marked[0] ?? (requireExplicitTarget ? '' : (targets[0]?.id ?? ''));
+  };
+  const saveTargetsOf = (row: Row): string[] => (picked ? row.saveTargets : null)?.filter((id) => targets.some((t) => t.id === id)) ?? marked;
   const used = rows.filter((r) => r.actionId !== '');
   const ready =
     used.length > 0 &&
     multiattackFits(data, option, used.map((r) => r.actionId)) &&
-    used.every((r) => !spent(r.actionId) && (spellOf(r.actionId) ? true : isSave(r) ? r.saveTargets.some((id) => targets.some((t) => t.id === id)) : targetOf(r) !== ''));
+    used.every((r) => !spent(r.actionId) && (spellOf(r.actionId) ? true : isSave(r) ? saveTargetsOf(r).length > 0 : targetOf(r) !== ''));
   const change = (index: number, patch: Partial<Row>): void => {
     setRows(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  };
+  const pick = (index: number, patch: Pick<Partial<Row>, 'target' | 'saveTargets'>): void => {
+    // A primeira escolha depois de marcar descarta as antigas das outras linhas.
+    setRows(rows.map((r, i) => ({ ...r, ...(picked ? {} : { target: null, saveTargets: null }), ...(i === index ? patch : {}) })));
+    setPicked(true);
   };
   const send = (): void => {
     if (pending || busy || inFlight.current || !ready || blocked) return;
@@ -80,7 +97,7 @@ export function MultiattackForm({ token, block, action, data, description, targe
         option,
         steps: used.map((r) => ({
           actionId: r.actionId,
-          targetTokenIds: spellOf(r.actionId) ? [] : isSave(r) ? r.saveTargets.filter((id) => targets.some((t) => t.id === id)) : [targetOf(r)],
+          targetTokenIds: spellOf(r.actionId) ? [] : isSave(r) ? saveTargetsOf(r) : [targetOf(r)],
           ...(!isSave(r) && !spellOf(r.actionId) && r.mode !== 'normal' ? { [r.mode]: true } : {}),
         })),
         visibility: 'public',
@@ -131,11 +148,11 @@ export function MultiattackForm({ token, block, action, data, description, targe
               ))}
               <option value="">não usar</option>
             </select>
-            {row.actionId !== '' && isSave(row) && <TargetChecklist targets={targets} selected={row.saveTargets} onChange={(ids) => { change(i, { saveTargets: ids }); }} />}
+            {row.actionId !== '' && isSave(row) && <TargetChecklist targets={targets} selected={saveTargetsOf(row)} onChange={(ids) => { pick(i, { saveTargets: ids }); }} />}
             {spellOf(row.actionId) && <span className="hint">alvos no chat</span>}
             {row.actionId !== '' && !isSave(row) && !spellOf(row.actionId) && (
               <>
-                <select aria-label={`Alvo ${i + 1}`} value={targetOf(row)} onChange={(e) => { change(i, { target: e.target.value }); }}>
+                <select aria-label={`Alvo ${i + 1}`} value={targetOf(row)} onChange={(e) => { pick(i, { target: e.target.value }); }}>
                   {requireExplicitTarget && <option value="">Escolha um alvo</option>}
                   {targets.map((t) => (
                     <option key={t.id} value={t.id}>
