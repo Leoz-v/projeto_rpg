@@ -47,7 +47,7 @@ export function updateNpcDraftEffect(draft: Creature, index: number, next?: NpcD
 function effectPill(effect: NpcDraftEffect, source?: string): TraitPill | undefined {
   const conditional = effect.when !== undefined;
   const suffix = conditional ? ' (condicional)' : '';
-  const title = [source, effect.note, conditional ? 'Condição declarada; confira os efeitos avançados.' : undefined].filter(Boolean).join(' · ') || undefined;
+  const title = [source, effect.note, conditional ? 'Condição declarada; confira a aba Efeitos.' : undefined].filter(Boolean).join(' · ') || undefined;
   switch (effect.type) {
     case 'grant_sense': return { label: senseLabel(effect.sense) + (effect.magicalDarkness ? ' (escuridão mágica)' : '') + suffix, sign: effect.extend ? '+' : undefined, value: effect.range, units: 'ft', title };
     case 'resistance':

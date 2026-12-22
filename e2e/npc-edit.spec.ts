@@ -1,4 +1,5 @@
 import type { VttApi } from '../src/shared/ipc';
+import type { Intent } from '../src/shared/protocol';
 import { expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
@@ -420,4 +421,68 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   await owner.locator('button[data-tab="journal"]').click();
   await owner.locator('button[data-tab="biography"]').click();
   await expect(ownerBio.getByRole('textbox')).toHaveCount(0);
+});
+
+
+test('NPC effects edit declarations separately from live conditions and reject publication when combat starts', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena efeitos NPC');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token?.monsterId) throw new Error('Missing NPC');
+  const secondRequest: Intent = { kind: 'token.create', data: { mapId: token.mapId, name: 'Segundo', position: { x: token.position.x + 100, y: token.position.y }, size: 'small', monsterId: 'goblin_warrior' } };
+  expect(await gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), secondRequest)).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const second = await tokenOf(gm, 'Segundo');
+  if (!second) throw new Error('Missing second NPC');
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await sheet.locator('button[data-tab="effects"]').click();
+  const tab = sheet.locator('.tidy-tab[data-tab="effects"]');
+  const live = tab.locator('[data-tidy-sheet-part="actor-effect-tables"]');
+  await expect(live).toContainText('Visão no Escuro 60 ft');
+  await expect(live).toContainText('Efeitos inativos');
+  await expect(tab.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await expect(tab).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Modificadores contextuais' })).toHaveCount(0);
+  const declarations = tab.locator('[data-npc-draft-effects]');
+  await declarations.getByRole('button', { name: 'Adicionar efeito ao bloco' }).click();
+  const editor = declarations.locator('.npc-effect-editor');
+  await editor.getByRole('combobox', { name: 'Tipo de dano', exact: true }).selectOption({ label: 'Frio' });
+  await editor.getByRole('button', { name: 'Concluir edição de efeito' }).click();
+  await expect(declarations).toContainText('Resistência a Frio');
+  expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  await tab.locator('[data-condition-id="blinded"]').getByRole('checkbox').check();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.conditions.active).toEqual(expect.arrayContaining([expect.objectContaining({ condition: 'blinded' })]));
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-effects-edit.png') });
+  // Check the CR and proficiency preview, not the published Host values.
+  await sheet.getByRole('combobox', { name: 'Nível de desafio' }).selectOption('8');
+  await expect(sheet.locator('.proficiency-bonus .value')).toHaveText('3');
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  const send = async (intent: Intent) => {
+    const result = await gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
+    expect(result, intent.kind).toMatchObject({ ok: true, value: { status: 'applied' } });
+  };
+  await send({ kind: 'combat.start', data: { tokenIds: [token.id, second.id] } });
+  await expect(sheet.getByRole('textbox', { name: 'Nome da criatura' })).toBeDisabled();
+  await expect(declarations.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect(sheet.getByRole('button', { name: 'Salvar variante', exact: true })).toBeDisabled();
+  expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  await send({ kind: 'combat.end', data: {} });
+  await expect(sheet.getByRole('textbox', { name: 'Nome da criatura' })).toBeEnabled();
+  await expect(declarations).toContainText('Resistência a Frio');
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const saved = (await stateOf(gm)).tokens[token.id];
+  if (!saved?.monsterId) throw new Error('Missing variant');
+  const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), saved.monsterId);
+  expect(block).toMatchObject({ ok: true, value: { creature: { cr: 8, effects: expect.arrayContaining([expect.objectContaining({ type: 'resistance', damageType: 'cold' })]) } } });
+  expect(saved.conditions.active).toEqual(expect.arrayContaining([expect.objectContaining({ condition: 'blinded' })]));
+  await sheet.locator('button[data-tab="effects"]').click();
+  await expect(live).toContainText('Resistência a Frio');
+  await expect(tab.locator('[data-condition-id="blinded"]').getByRole('checkbox')).toBeChecked();
+  await expect(tab.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-effects-locked.png') });
 });

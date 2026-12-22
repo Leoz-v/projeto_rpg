@@ -1,6 +1,6 @@
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
-import { NpcAdvancedFields, NpcGearField } from './content/NpcAdvancedFields';
+import { NpcAdvancedFields, NpcGearField, NpcEffectField } from './content/NpcAdvancedFields';
 import type { NpcDefinitionEdit } from '../tidy/quadrone/components/NpcDefinitionFields';
 import type { Creature } from 'rules-engine/schemas';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
@@ -27,6 +27,8 @@ import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
 import { ActorEffectsPanel } from './ActorEffectsPanel';
 import { actorEffectFavoriteEntries, effectPreferenceKey, resolveEffectSource } from './actor-effect-presentation';
+import { NpcDraftEffectsTable } from './content/NpcDraftEffectsTable';
+import { npcDeclaredEffects } from './npc-declared-effects';
 import { buildActiveEffects, buildCharacterActiveEffects } from './active-effects-model';
 import { combatantOptions } from '../canvas/conditions';
 import { DeathSavesPanel } from './DeathSaves';
@@ -510,12 +512,19 @@ export function TidyNpcSheetHost({
       token={toTidyNpcToken(token)}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} {...options} /> : null }}
-      {...{ actorEffectsPanel: token.characterId === null ? <>
-        <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} groups={buildActiveEffects(view, token)} canEdit={control} />
+      {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
+        const groups = buildActiveEffects(view, token);
+        const declared = !draft && block ? npcDeclaredEffects(block.creature).map(entry => entry.row) : [];
+        return <>
+        {draft && <NpcDraftEffectsTable draft={draft} change={change} disabled={disabled} sheetId={token.id} theme={theme}
+          renderEditor={index => <NpcEffectField view={view} tokenId={token.id} draft={draft} index={index} change={change} disabled={disabled} />} />}
+        {unlocked && <p className="hint">Efeitos atuais da instância; encerramento e remoção são operações imediatas do Host.</p>}
+        <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} groups={{ ...groups, passive: [...declared, ...groups.passive] }} canEdit={control && active} unlocked={unlocked && !disabled} characterLayout />
         {(view.state.combat !== null || (token.conditions.ongoing ?? []).length > 0 || (token.conditions.afflictions ?? []).length > 0 ||
           (token.conditions.repeats ?? []).length > 0 || token.conditions.exhaustionFrom?.dehydration || token.conditions.exhaustionFrom?.malnutrition) &&
-          <ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control} combatants={combatantOptions(view.state)} />}
-      </> : null }}
+          <div className="tidy5e-embedded-panel"><ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control && active} combatants={combatantOptions(view.state)} /></div>}
+      </>;
+      } : null }}
       isGm={view.info.role === 'gm'}
       persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       floating={floating}

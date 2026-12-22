@@ -36,6 +36,10 @@ export function NpcDraftFeatureTables({ draft, change, sheetId, theme, disabled,
   const latest = useRef({ draft, change, active, disabled });
   latest.current = { draft, change, active, disabled };
   useEffect(() => { if (!active || disabled) setEditing(undefined); }, [active, disabled]);
+  useEffect(() => {
+    latest.current.active = active;
+    return () => { latest.current.active = false; };
+  }, [active]);
   const mutable = active && !disabled;
   const actionWidth = calculateRowActionWidthRems(menusEnabled ? 3 : 2);
   const filters = [

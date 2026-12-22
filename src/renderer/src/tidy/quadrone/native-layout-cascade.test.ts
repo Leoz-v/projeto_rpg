@@ -372,7 +372,7 @@ describe('host-resolved NPC forms', () => {
 describe('NPC form control slot', () => {
   it('keeps authorized form controls reachable from the window even while the block is unavailable', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
-    expect(npc).toContain('{canEdit && token?.characterId === null && formControls &&');
+    expect(npc).toContain('{canEdit && !unlocked && token?.characterId === null && formControls &&');
     expect(npc).toContain('<NpcFormControl controls={formControls} pending={resourceBusy} execute={runResourceAction} error={errorBanner}');
     const control = source('./components/NpcFormControl.tsx');
     expect(control).toContain('className="header-control"');

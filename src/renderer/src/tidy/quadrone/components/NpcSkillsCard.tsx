@@ -60,8 +60,11 @@ export function NpcSkillsCard({ block, sheetId, theme, canRoll, onRoll, onRollWi
   };
   useEffect(() => {
     const node = dialog.current;
-    if (selected && editable && node && !node.open) node.showModal();
-    else if ((!editable || !selected) && node?.open) { node.close(); setSelected(undefined); }
+    if (!editable) {
+      if (node?.open) node.close();
+      if (selected !== undefined) setSelected(undefined);
+    } else if (selected && node && !node.open) node.showModal();
+    else if (!selected && node?.open) node.close();
   }, [editable, selected]);
   useEffect(() => {
     const node = dialog.current;

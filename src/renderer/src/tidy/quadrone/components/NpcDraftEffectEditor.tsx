@@ -42,7 +42,7 @@ export function NpcDraftEffectEditor({ draft, category, change }: { draft: Creat
           {effect.type === 'damage_reduction' && <label>Redução<input aria-label={'Redução ' + (rowIndex + 1)} value={effect.amount}
             onChange={event => update({ ...effect, amount: event.target.value })}/></label>}
         </div>}
-        {effect.when !== undefined && <p className="hint">Condicional; a condição existente é preservada. Edite-a em Efeitos avançados.</p>}
+        {effect.when !== undefined && <p className="hint">Condicional; a condição existente é preservada. Edite-a na aba Efeitos.</p>}
         <label>Observação<input aria-label={'Observação ' + (rowIndex + 1)} value={effect.note ?? ''} onChange={event => update({ ...effect, note: event.target.value || undefined })}/></label>
       </section>;
     })}

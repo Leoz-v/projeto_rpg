@@ -584,3 +584,15 @@
   .biography .collapsible-editor .title { text-align: start; }
   :is(.npc-journal, .biography) .editor { overflow-wrap: anywhere; }
 }
+
+
+.tidy5e-sheet.application.npc {
+  .npc-draft-effects { gap: var(--t5e-size-2x); }
+  .npc-draft-effects .tidy-table-actions > .button {
+    --t5e-button-size: 1.5rem;
+    flex: 0 0 1.5rem;
+    min-inline-size: 0;
+  }
+  .npc-draft-effects .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
+  .npc-effect-editor { min-width: 0; padding: .35rem; }
+}

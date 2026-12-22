@@ -12,7 +12,7 @@ import { withReferences } from './references';
 
 const GROUPS = [
   { label: 'Dados do bloco', fields: ['hp'] },
-  { label: 'Efeitos e notas avançados', fields: ['effects', 'notes'] },
+  { label: 'Notas avançadas do bloco', fields: ['notes'] },
 ] as const;
 
 /** The same declarative form controls as the campaign creature editor,
@@ -87,6 +87,27 @@ export function NpcGearField({ view, tokenId, draft, index, change, disabled }: 
       onChange={value => {
         if (disabled || !isObject(value)) return;
         change({ ...draft, gear: draft.gear.map((row, i) => i === index ? value as Creature['gear'][number] : row) });
+      }} />
+  </fieldset>;
+}
+
+
+export function NpcEffectField({ view, tokenId, draft, index, change, disabled }: {
+  view: TableView; tokenId: string; draft: Creature; index: number; change: (next: Creature) => void; disabled: boolean;
+}) {
+  const refs = useContentRefs(view.state.content, true);
+  const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
+  const list = root.properties?.effects;
+  const node = list && itemsOf(resolve(list, root));
+  const checked = CreatureSchema.safeParse(draft);
+  const item = draft.effects.at(index);
+  if (!item || !node) return null;
+  return <fieldset className="content-editor stack npc-feature-schema" disabled={disabled}>
+    <SchemaField node={node} root={root} value={item} path={['effects', index]} label="Efeito declarado" bare
+      idPrefix={'npc-variant-' + tokenId + '-effect-' + String(index)} issues={issuesByPath(checked.success ? [] : checked.error.issues)}
+      onChange={value => {
+        if (disabled || !isObject(value)) return;
+        change({ ...draft, effects: draft.effects.map((row, i) => i === index ? value as Creature['effects'][number] : row) });
       }} />
   </fieldset>;
 }
