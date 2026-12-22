@@ -28,6 +28,7 @@ import { NpcSkillsCard } from '../components/NpcSkillsCard';
 import { NpcStatblockContents, NpcSpellbookContents, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
+import { NpcLoyaltyBadge, NpcLoyaltyTracker } from '../components/NpcLoyalty';
 import { NpcConcentrationCheckDialog } from '../components/NpcConcentrationCheckDialog';
 import { NpcArmorClassDetails } from '../components/NpcArmorClassDetails';
 import { TooltipButton } from '../tooltips/TooltipButton';
@@ -275,7 +276,9 @@ function NpcSheetInstance({
 
   const creature = loadedBlock?.creature ?? null;
   const gearRows = npcGearRows(creature?.gear ?? [], gearSearch, gearSort);
-  const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length, creature !== null);
+  const loyaltyEligible = isGm && token?.npcDeathSaves !== undefined && token.characterId === null && !!token.monsterId && !token.summon && token.hp != null;
+  const loyalty = loyaltyEligible ? token.npcLoyalty : undefined;
+  const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length + (loyalty !== undefined ? 1 : 0), creature !== null);
   const spells = loadedBlock?.spells ?? [];
   const spellBlockKey = resolvedBlockKey ?? creature?.id;
   const viewedSpell = spellReference?.blockKey === spellBlockKey && spellReference
@@ -352,6 +355,10 @@ function NpcSheetInstance({
       resourcePending.current = false;
       setResourceBusy(false);
     });
+  };
+  const changeLoyalty = (value: number | null) => {
+    if (!loyaltyEligible || !tokenId) return;
+    runResourceAction(() => api.adapter.dispatch({ kind: 'monster.loyalty', data: { tokenId, value, expected: loyalty ?? null } }));
   };
   const contextualRoll = canEdit && !!loadedBlock && !!onNpcRoll;
   const previews = contextualRoll ? rollPreviews : undefined;
@@ -682,7 +689,7 @@ function NpcSheetInstance({
                 </div>
 
                 {/* Initiative first, followed by six abilities. */}
-                <div className={`abilities-container${abilityLayout ? ` ${abilityLayout}` : ''}`}>
+                <div className={`abilities-container${abilityLayout ? ` ${abilityLayout}` : ''}${loyalty !== undefined ? ' with-loyalty' : ''}`}>
                   <div className="abilities-container-inner">
                     <div className="ability initiative flexcol">
                       {draft ? <div className="initiative-score-container npc-edit-initiative"><div className="ability-roll-button"><span className="ability-abbr color-text-gold">INI</span>
@@ -726,6 +733,7 @@ function NpcSheetInstance({
                         onCheckMenu={rollMenu({ kind: 'ability', ability: ab }, ABILITY_LABEL[ab].long, mod)}
                         onSaveMenu={rollMenu({ kind: 'save', ability: ab }, `Salvaguarda de ${ABILITY_LABEL[ab].long}`, saveBonus)} />;
                     })}
+                    {loyalty !== undefined && <NpcLoyaltyBadge value={loyalty} pending={resourceBusy} onChange={changeLoyalty} />}
 
                   </div>
                 </div>
@@ -844,6 +852,7 @@ function NpcSheetInstance({
                   <NpcLegendaries creature={creature} uses={resourceUses}
                     canEdit={canEdit && !!resourceUses} canSetLair={isGm && !!resourceUses}
                     pending={resourceBusy} onChange={changeResource} onLair={setLair} /></>}
+                  {loyaltyEligible && (unlocked || loyalty !== undefined) && <NpcLoyaltyTracker value={loyalty} pending={resourceBusy} onChange={changeLoyalty} />}
 
                 </div>
               </div>

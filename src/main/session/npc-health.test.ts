@@ -210,3 +210,67 @@ describe('Important NPC death saves', () => {
     expect(t.session.state.tokens[t.a]?.npcDeathSaves?.successes).toBe(2);
   });
 });
+
+describe('Optional NPC loyalty', () => {
+  function important(t: ReturnType<typeof setup>, enabled = true) {
+    return t.session.handle(GM.playerId, { kind: 'monster.death_saves', data: { tokenId: t.a, enabled } }).result;
+  }
+  function loyalty(t: ReturnType<typeof setup>, value: number | null, expected: number | null, player = GM.playerId, tokenId = t.a) {
+    return t.session.handle(player, { kind: 'monster.loyalty', data: { tokenId, expected, value } });
+  }
+  it('requires an important NPC and GM authority, and preserves independent instances', () => {
+    const t = setup();
+    expect(loyalty(t, 10, null).result.status).toBe('rejected');
+    expect(important(t).status).toBe('applied');
+    expect(loyalty(t, 10, null, OWNER.playerId).result.status).toBe('rejected');
+    expect(loyalty(t, 10, null, STRANGER.playerId).result.status).toBe('rejected');
+    expect(loyalty(t, 10, null).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcLoyalty).toBe(10);
+    expect(t.session.state.tokens[t.b]?.npcLoyalty).toBeUndefined();
+    expect(loyalty(t, 20, null).result.status).toBe('rejected');
+    expect(t.session.state.tokens[t.a]?.npcLoyalty).toBe(10);
+  });
+  it('allows both ends of the 0–20 range and explicit removal', () => {
+    const t = setup();
+    important(t);
+    expect(loyalty(t, 0, null).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcLoyalty).toBe(0);
+    for (const value of [-1, 21, 1.5]) {
+      expect(IntentSchema.safeParse({ kind: 'monster.loyalty', data: { tokenId: t.a, expected: 0, value } }).success).toBe(false);
+    }
+    expect(loyalty(t, 20, 0).result.status).toBe('applied');
+    expect(loyalty(t, null, 20).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcLoyalty).toBeUndefined();
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+  it('keeps snapshots and partial or whole-token patches private even from the owner', () => {
+    const t = setup();
+    important(t);
+    const outcome = loyalty(t, 12, null);
+    expect(outcome.result.status).toBe('applied');
+    if (!outcome.change) throw new Error('Missing loyalty patch');
+    const change = outcome.change;
+    expect(t.session.viewFor(GM.playerId).tokens[t.a]?.npcLoyalty).toBe(12);
+    expect(t.session.patchFor(change, GM.playerId).ops).toContainEqual({ op: 'add', path: '/tokens/' + t.a + '/npcLoyalty', value: 12 });
+    for (const player of [OWNER, STRANGER]) {
+      expect(t.session.viewFor(player.playerId).tokens[t.a]?.npcLoyalty).toBeUndefined();
+      expect(t.session.patchFor(change, player.playerId).ops.some(op => op.path.includes('npcLoyalty'))).toBe(false);
+      const whole = t.session.patchFor({ ...change, ops: [{ op: 'replace', path: '/tokens/' + t.a, value: t.session.state.tokens[t.a] }] }, player.playerId);
+      expect(JSON.stringify(whole)).not.toContain('npcLoyalty');
+      const collection = t.session.patchFor({ ...change, ops: [{ op: 'replace', path: '/tokens', value: t.session.state.tokens }] }, player.playerId);
+      expect(collection.ops).toContainEqual(expect.objectContaining({ op: 'replace', path: '/tokens' }));
+      expect(JSON.stringify(collection)).not.toContain('npcLoyalty');
+    }
+  });
+  it('retains a hidden score when importance is switched off and reuses it on reactivation', () => {
+    const t = setup();
+    important(t);
+    loyalty(t, 5, null);
+    expect(important(t, false).status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcLoyalty).toBe(5);
+    expect(loyalty(t, 6, 5).result.status).toBe('rejected');
+    expect(important(t, true).status).toBe('applied');
+    expect(loyalty(t, 6, 5).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcLoyalty).toBe(6);
+  });
+});

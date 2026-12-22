@@ -62,6 +62,7 @@ import { useItem } from './items';
 import { readScroll } from './scrolls';
 import { resetNpcHitPoints } from './npc-health';
 import { configureNpcDeath, manualNpcDeath, reconcileNpcDeath, setNpcDeath } from './npc-death';
+import { setNpcLoyalty } from './npc-loyalty';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
 import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight, updateMapPropLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
@@ -449,6 +450,9 @@ export class HostSession extends SessionContext {
       case 'monster.death_saves':
         this.requireGm(role);
         return configureNpcDeath(this, intent.data);
+      case 'monster.loyalty':
+        this.requireGm(role);
+        return setNpcLoyalty(this, intent.data);
       case 'monster.death_roll':
         return manualNpcDeath(this, playerId, role, intent.data);
       case 'monster.death_set':

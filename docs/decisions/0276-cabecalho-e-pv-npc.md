@@ -28,4 +28,8 @@ O mestre ativa salvaguardas contra a morte por instância, fora de combate e com
 
 ## Acabamento visual
 
-A ficha de PdM reaproveita o editor de PV do personagem (proteção contra alterações concorrentes, deltas e foco), preservando o máximo absoluto do token. A barra usa o ícone de PV temporários, rolagem/média no mesmo botão e a bandeja de morte alternável. Os atributos mantêm os hexágonos em edição e o subtítulo segue a ordem de Quadrone. Lealdade e ajuste temporário do máximo de PV não são simulados com dados existentes.
+A ficha de PdM reaproveita o editor de PV do personagem (proteção contra alterações concorrentes, deltas e foco), preservando o máximo absoluto do token. A barra usa o ícone de PV temporários, rolagem/média no mesmo botão e a bandeja de morte alternável. Os atributos mantêm os hexágonos em edição e o subtítulo segue a ordem de Quadrone. O ajuste temporário do máximo de PV não é simulado com dados existentes.
+
+## Lealdade opcional
+
+Pontuação manual de 0 a 20 por PdM importante. O mestre configura a pontuação no painel lateral e ajusta no indicador de atributos; campo vazio desativa o indicador. A ativação individual substitui a opção global do Foundry. O valor esperado impede sobrescritas concorrentes, a coluna nullable preserva a pontuação de cada token e o estado é filtrado inclusive dos donos. Desativar PdM importante oculta o valor sem descartá-lo. Nenhuma automação de comportamento, regra de combate ou conteúdo não-SRD é introduzido.

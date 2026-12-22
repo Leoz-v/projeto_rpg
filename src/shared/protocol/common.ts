@@ -117,6 +117,10 @@ export const DeathSavesSchema = z.strictObject({
 });
 export type DeathSaves = z.infer<typeof DeathSavesSchema>;
 
+/** Pontuação opcional de lealdade, administrada exclusivamente pelo mestre. */
+export const MAX_NPC_LOYALTY = 20;
+export const NpcLoyaltySchema = z.int().min(0).max(MAX_NPC_LOYALTY);
+
 /** Magia em que o personagem se concentra (nota 0045); o nome vem do compêndio, para o chat e a tela. */
 /** `advantage`: Vantagem nas salvaguardas para manter esta Concentração (Extended Spell; nota 0109). */
 export const ConcentrationSchema = z.strictObject({ spellId: z.string().min(1).max(64), name: z.string().min(1).max(100), castingId: UuidSchema.optional(), advantage: z.literal(true).optional() });
