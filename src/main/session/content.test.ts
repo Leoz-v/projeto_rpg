@@ -716,3 +716,44 @@ describe('troca explícita de revisão do compêndio', () => {
     expect(reason(session.handle(GM.playerId, update))).toContain('revisão ativa mudou');
   });
 });
+
+describe('travas de dependência externa do compêndio', () => {
+  const targetId = 'homebrew_cst_' + 'a'.repeat(64);
+  const provider = { revision: '1'.repeat(64), namespace: 'module:provider', title: 'Provider', version: '1', records: 1, bytes: 200, shards: ['a'.repeat(64)] };
+  const upgrade = { ...provider, revision: '2'.repeat(64), version: '2', shards: ['b'.repeat(64)] };
+  const consumer = { revision: '3'.repeat(64), namespace: 'module:consumer', title: 'Consumer', version: '1', records: 1, bytes: 200, shards: ['c'.repeat(64)],
+    dependencies: [{ namespace: provider.namespace, revision: provider.revision, kind: 'spell' as const, id: targetId }] };
+  const spell = ContentPayloadSchema.parse({ kind: 'spell', definition: {
+    id: targetId, name: 'Provider spell', level: 0, school: 'evocation', castingTime: '1 action', range: 'Self',
+    components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false, ritual: false,
+    classes: [], description: 'Test', resolution: [],
+  } });
+  const grant = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+    id: 'homebrew_cst_' + 'b'.repeat(64), name: 'Consumer feat', category: 'origin', grants: [
+      { kind: 'effect', effect: { type: 'grant_spell', spellId: targetId, ability: 'wis', uses: 'at_will' } },
+    ],
+  } });
+  const enable = (pkg: typeof provider | typeof consumer): Intent => ({ kind: 'content.enable_package', data: { package: pkg } });
+  function setup() {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'>) => (state.compendiumPackages ?? []).flatMap(pkg =>
+      pkg.namespace === provider.namespace ? [spell] : [grant]);
+    return table({ packageEntries: entries, compendium: state => campaignCompendium(compendium, state.content, entries(state)) });
+  }
+
+  it('exige a revisão provedora e impede sua troca ou remoção enquanto houver dependente ativo', () => {
+    const { session } = setup();
+    expect(reason(session.handle(GM.playerId, enable(consumer)))).toContain('dependência externa');
+    expect(applied(session.handle(GM.playerId, enable(provider)))).toBe(true);
+    expect(reason(session.handle(GM.playerId, enable({ ...consumer, dependencies: [] })))).toContain('sem trava');
+    expect(reason(session.handle(GM.playerId, enable({ ...consumer, dependencies: [{ namespace: provider.namespace, revision: provider.revision, kind: 'spell', id: 'homebrew_cst_' + 'd'.repeat(64) }] })))).toContain('não encontrado');
+    expect(applied(session.handle(GM.playerId, enable(consumer)))).toBe(true);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([provider, consumer]);
+    const before = session.state;
+    expect(reason(session.handle(GM.playerId, { kind: 'content.disable_package', data: { revision: provider.revision } }))).toContain('depende desta revisão');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: upgrade, expectedRevision: provider.revision } }))).toContain('dependência externa');
+    expect(session.state).toEqual(before);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.disable_package', data: { revision: consumer.revision } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: upgrade, expectedRevision: provider.revision } }))).toBe(true);
+    expect(reason(session.handle(GM.playerId, enable(consumer)))).toContain('dependência externa');
+  });
+});

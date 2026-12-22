@@ -194,8 +194,14 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
     const file = await packageFile(root, asset);
     if ((await lstat(file)).size > MAX_ASSET_BYTES) reject('Imagem de pacote acima do limite: ' + asset);
   }
-  const mapped = mapStudioRecords(namespace, sources, native, studioSrdIds());
+  const mapped = mapStudioRecords(namespace, sources, native, studioSrdIds(), manifest.externalReferences);
   const blocked = blockedStudioRecords(mapped);
+  // Rascunhos não carregam travas de pacote. Não ofereça importar uma
+  // entrada externa ou outra que dependa dela pela cadeia interna.
+  const draftBlocked = blockedStudioRecords(mapped.map(record => record.externalDependencies?.length
+    ? { ...record, problems: [...record.problems, { kind: record.payload.kind, id: record.source.exportId, path: '', reason: 'unavailable' as const }] }
+    : record));
+  const locks = new Map<string, NonNullable<StudioPreview['externalDependencies']>[number]>();
   const packPreviews = new Map(preview.packs.map(pack => [pack.id, pack]));
   for (const record of mapped) {
     const summary = packPreviews.get(record.source.collection);
@@ -213,12 +219,27 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
         : 'Depende de outra entrada incompatível ou não resolvida.');
     } else {
       stored.status = 'ready';
+      if (record.externalDependencies?.length) {
+        stored.requiresExternalPackage = true;
+        for (const lock of record.externalDependencies) {
+          const key = lock.kind + ':' + lock.id;
+          const previous = locks.get(key);
+          if (previous && previous.revision !== lock.revision) reject('Revisões externas conflitantes para ' + lock.id);
+          locks.set(key, lock);
+        }
+      }
       delete stored.reference;
       summary.referenceReady++;
     }
   }
 
-  const entries = mapped.filter(record => !blocked.has(record.source.exportId)).map(record => record.payload);
+  if (locks.size) preview.externalDependencies = [...locks.values()];
+  for (const record of mapped) {
+    // Marcar também dependências transitivas para a seleção na biblioteca.
+    const stored = libraryRecords.get(record.source.exportId);
+    if (stored?.status === 'ready' && draftBlocked.has(record.source.exportId)) stored.requiresExternalPackage = true;
+  }
+  const entries = mapped.filter(record => !draftBlocked.has(record.source.exportId)).map(record => record.payload);
   preview.importable = entries.length;
   preview.importLimitExceeded = entries.length > MAX_CONTENT_ENTRIES ||
     entries.reduce((size, entry) => size + JSON.stringify(entry.definition).length, 0) > MAX_CONTENT_TOTAL_SIZE;
@@ -226,7 +247,7 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
   for (const row of records.slice().sort((a, b) => a.id.localeCompare(b.id))) fingerprint.update(JSON.stringify(row));
   const revision = fingerprint.digest('hex');
   return { preview, entries: preview.importLimitExceeded ? [] : entries, revision,
-    library: { revision, namespace, preview, records, assetPaths: [...assets] } };
+    library: { revision, namespace, preview, records, assetPaths: [...assets], ...(locks.size ? { externalDependencies: [...locks.values()] } : {}) } };
 }
 
 export async function inspectStudioPackage(manifestFile: string): Promise<StudioPreview> {

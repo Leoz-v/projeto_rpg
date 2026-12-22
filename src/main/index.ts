@@ -410,7 +410,7 @@ async function enableStudioPackage(table: TableController, assets: AssetStore, r
       throw new TableError('A revisão ativa mudou. Confira a troca novamente.');
     }
     const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
-    if (!checked.success) throw new TableError('Origem já ativa ou biblioteca acima dos limites.');
+    if (!checked.success) throw new TableError(checked.error.issues[0]?.message ?? 'Origem já ativa ou biblioteca acima dos limites.');
     await studioResolver.prepare({ compendiumPackages: checked.data }, hash => Promise.resolve(assets.read(hash)?.bytes));
     gmContent(table);
     const current = table.view()?.state;

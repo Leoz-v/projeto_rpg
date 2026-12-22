@@ -77,6 +77,13 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
           </li>)}
         </ul>
         <p className="hint">A prévia confere vínculos internos e do SRD, mas não confirma execução de regras ou integridade das imagens. As automações ainda não são executadas.</p>
+        {preview.externalDependencies?.length ? <details>
+          <summary>{preview.externalDependencies.length} dependências externas declaradas</summary>
+          <p className="hint">Ative as revisões provedoras antes desta. Entradas dependentes não podem virar rascunhos.</p>
+          <ul className="content-transfer-list">{preview.externalDependencies.map(lock => <li key={lock.kind + ':' + lock.id}>
+            {lock.namespace} · {lock.revision.slice(0, 8)} · {lock.kind}
+          </li>)}</ul>
+        </details> : null}
         <p role="status" className="hint">Relatório de origem: {preview.report.review} revisões · {preview.report.fallback} conversões de referência · {preview.report.skipped} ignoradas · {preview.report.missingDependencies} dependências ausentes · {preview.report.unresolvedLinks} vínculos pendentes · {preview.report.missingImages} imagens ausentes.</p>
         {preview.importLimitExceeded && <p className="hint">O pacote excede o limite de importação homebrew. Instale a revisão na biblioteca e copie seleções menores.</p>}
         {preview.installId && <button type="button" className="secondary" disabled={busy || importing || installing} onClick={() => { void install(); }}>

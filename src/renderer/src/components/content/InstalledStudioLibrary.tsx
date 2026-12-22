@@ -28,6 +28,8 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
   const enabledSource = active && activePackages.find(pkg => pkg.namespace === active.namespace);
   const refreshArtwork = enabledSource?.revision === active?.revision && active !== undefined;
   const replacing = enabledSource !== undefined && !refreshArtwork;
+  const missingDependencies = (active?.externalDependencies ?? []).filter(lock => !activePackages.some(
+    pkg => pkg.namespace === lock.namespace && pkg.revision === lock.revision));
 
   useEffect(() => {
     let live = true;
@@ -142,8 +144,23 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
             {packages.map(pkg => <option value={pkg.revision} key={pkg.revision}>{pkg.title} · {pkg.version} ({pkg.revision.slice(0, 8)})</option>)}
           </select>
         </label>
+        <details>
+          <summary>Identidade da revisão</summary>
+          <p className="hint" style={{ overflowWrap: 'anywhere' }}>Origem: {active.namespace}</p>
+          <code style={{ overflowWrap: 'anywhere' }}>{active.revision}</code>
+          <button type="button" className="secondary small" onClick={() => {
+            void navigator.clipboard.writeText(active.revision).then(() => { setOutcome('Identidade da revisão copiada.'); })
+              .catch(() => { setError('Não foi possível copiar a identidade.'); });
+          }}>Copiar revisão</button>
+        </details>
         <p className="hint">{active.records} entradas · {active.ready} compatíveis · {active.installedAssets} imagens · {active.unsupportedAssets} formatos não suportados</p>
-        <button type="button" disabled={busy || active.ready === 0} onClick={() => { void activate(); }}>
+        {active.externalDependencies?.length ? <details>
+          <summary>{active.externalDependencies.length} dependências externas</summary>
+          <ul className="content-transfer-list">{active.externalDependencies.map(lock => <li key={lock.kind + ':' + lock.id}>
+            {lock.namespace} · {lock.revision.slice(0, 8)} · {missingDependencies.includes(lock) ? 'Revisão não ativa' : 'Revisão ativa'}
+          </li>)}</ul>
+        </details> : null}
+        <button type="button" disabled={busy || active.ready === 0 || missingDependencies.length > 0} onClick={() => { void activate(); }}>
           {replacing ? 'Trocar revisão ativa' : refreshArtwork ? 'Atualizar arte da revisão ativa' : 'Ativar pacote na campanha'}
         </button>
         <form className="stack" onSubmit={event => { event.preventDefault(); if (query !== input.trim() || page !== 0) { setQuery(input.trim()); setPage(0); setResult(null); } }}>
@@ -167,12 +184,12 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
           <ul className="content-transfer-list content-transfer-rows">
             {result.entries.map(entry => <li className="stack content-transfer-row" key={entry.id}>
               <label className="row content-transfer-check">
-                <input type="checkbox" disabled={entry.status !== 'ready' || busy} checked={selected.has(entry.id)} onChange={() => { toggle(entry.id, entry.name); }} />
+                <input type="checkbox" disabled={entry.status !== 'ready' || entry.requiresExternalPackage === true || busy} checked={selected.has(entry.id)} onChange={() => { toggle(entry.id, entry.name); }} />
                 <span>{entry.name}</span>
               </label>
               {entry.collection==='folders' && <button type="button" className="secondary small" onClick={()=>{openFolder(entry.id);}}>Abrir pasta {entry.name}</button>}
               <button type="button" className="secondary small" onClick={() => { openDetail(entry.id); }}>Ver {entry.name}</button>
-              <span className="hint">{entry.collection} · {STATUS[entry.status]}{entry.dependencyCount > 0 ? ' · ' + String(entry.dependencyCount) + ' vínculos' : ''}</span>
+              <span className="hint">{entry.collection} · {STATUS[entry.status]}{entry.requiresExternalPackage ? ' · requer pacote externo' : ''}{entry.dependencyCount > 0 ? ' · ' + String(entry.dependencyCount) + ' vínculos' : ''}</span>
             </li>)}
           </ul>
           <div className="row content-transfer-actions">

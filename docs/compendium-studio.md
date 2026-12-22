@@ -13,7 +13,14 @@ Cada coleção declara id, título, tipo, contagem, formato (rules-engine ou
 reference), caminho do array de registros e suplemento por id.
 O produtor pode incluir `producer.version` e `producer.rulesSchema`;
 o último identifica a versão binária do conversor por SHA-256, não garante
-compatibilidade nem autentica o conteúdo. Exportações v2 antigas continuam válidas.
+compatibilidade nem autentica o conteúdo. Exportações v2 antigas continuam válidas. O manifesto pode declarar
+externalReferences: [{ alias, kind, namespace, sourcePack, sourceId, revision }].
+Cada alias aponta para a identidade de uma regra e para a revisão SHA-256
+exata de outro pacote. O provedor deve estar ativo antes do dependente.
+Não há busca por nome nem conversão implícita dos documentos brutos.
+A instalação registra as travas das referências utilizadas; a cópia para
+rascunhos não inclui regras que dependam delas. A troca ou desativação do
+provedor fica bloqueada enquanto houver dependentes ativos (nota 0300).
 
 O catálogo associa cada id ao documento de origem (pack e id), pasta,
 imagens, variantes e vínculos. A lista de assets aponta para caminhos com

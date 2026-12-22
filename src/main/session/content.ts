@@ -10,6 +10,7 @@ import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
 import { studioRevisionProblem } from '../compendium-studio/revision-change';
+import { studioDependencyProblem } from '../compendium-studio/dependency-locks';
 
 type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
 
@@ -213,17 +214,23 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       }
       if (previous && isDeepStrictEqual(previous, pkg)) return [];
       const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
-      if (!checked.success || !ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Pacote acima dos limites ou biblioteca indisponível.');
+      if (!checked.success) throw violation(checked.error.issues[0]?.message ?? 'Pacote acima dos limites.');
+      if (!ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Biblioteca indisponível.');
       const state = { ...ctx.current, compendiumPackages: checked.data };
       let prospective: Compendium;
       let entries: readonly ContentPayload[];
       let before: readonly ContentPayload[];
+      let dependencyProblem: string | undefined;
+      const packageEntries = ctx.deps.packageEntries.bind(ctx.deps);
       try {
         before = ctx.deps.packageEntries(ctx.current);
         entries = ctx.deps.packageEntries(state);
         prospective = ctx.deps.compendium(state);
+        dependencyProblem = studioDependencyProblem(checked.data, pkg => packageEntries({ compendiumPackages: [pkg] }));
       } catch { throw violation('Os fragmentos do pacote ainda não estão disponíveis.'); }
-      if (previous && !replacing && !isDeepStrictEqual(before, entries)) {
+      if (dependencyProblem) throw violation(dependencyProblem);
+      if (previous && !replacing && (!isDeepStrictEqual(before, entries) ||
+          !isDeepStrictEqual(previous.dependencies ?? [], pkg.dependencies ?? []))) {
         throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
       }
       if (replacing) {
@@ -254,6 +261,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       const existing = ctx.current.compendiumPackages ?? [];
       const next = existing.filter(pkg => pkg.revision !== intent.data.revision);
       if (next.length === existing.length || !ctx.deps.packageEntries || !ctx.deps.compendium) throw violation('Pacote ativo inexistente.');
+      if (!ActiveStudioPackagesSchema.safeParse(next).success) throw violation('Outro pacote ativo depende desta revisão. Desative-o primeiro.');
       if (ctx.current.combat !== null || Object.keys(ctx.current.pendingAttacks).length || Object.keys(ctx.current.pendingSaves).length) {
         throw violation('Encerre o combate e as ações pendentes antes de desativar um pacote.');
       }

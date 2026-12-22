@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { StudioReferenceTargetSchema } from './protocol/studio-references';
-import { UuidSchema } from './protocol/common';
+import { Sha256Schema, UuidSchema } from './protocol/common';
+import { ContentKindSchema } from './protocol/content';
+import { MAX_STUDIO_DEPENDENCIES, type StudioDependencyLock } from './protocol/studio-packages';
 
 /** Contrato v2 do Compendium Studio. Não é um arquivo de homebrew. */
 export const STUDIO_FORMAT_VERSION = 2;
@@ -49,6 +51,11 @@ const PackSchema = z.object({
   return type === pack.type && format === pack.format;
 }, 'Tipo ou formato incompatível com a coleção');
 
+export const StudioExternalReferenceSchema = z.strictObject({
+  alias: Id, kind: ContentKindSchema, namespace: z.string().min(1).max(600),
+  sourcePack: SourceId, sourceId: SourceId, revision: Sha256Schema,
+});
+export type StudioExternalReference = z.infer<typeof StudioExternalReferenceSchema>;
 export const StudioManifestSchema = z.object({
   formatVersion: z.literal(STUDIO_FORMAT_VERSION),
   id: Id, title: Label, version: Label, ruleset: z.literal(STUDIO_RULESET),
@@ -56,6 +63,7 @@ export const StudioManifestSchema = z.object({
   producer: z.object({ version: Label, rulesSchema: Label.optional() }).optional(),
   catalog: PackagePath, assets: PackagePath, dependencies: PackagePath, report: PackagePath,
   packs: z.array(PackSchema).min(1).max(Object.keys(STUDIO_COLLECTIONS).length),
+  externalReferences: z.array(StudioExternalReferenceSchema).max(MAX_STUDIO_DEPENDENCIES).optional(),
 });
 
 export const StudioCatalogSchema = z.record(Id, z.object({
@@ -109,6 +117,7 @@ export interface StudioPreview {
   automation: number;
   importable: number;
   importLimitExceeded: boolean;
+  externalDependencies?: StudioDependencyLock[];
   importId?: string;
   installId?: string;
   report: { skipped: number; review: number; fallback: number; missingDependencies: number; unresolvedLinks: number; missingImages: number };
@@ -150,6 +159,7 @@ export interface StudioInstalledPackage {
   installedAt: number;
   installedAssets: number;
   unsupportedAssets: number;
+  externalDependencies?: StudioDependencyLock[];
   collections: { id: string; title: string; count: number }[];
 }
 export interface StudioLibraryEntry {
@@ -159,6 +169,7 @@ export interface StudioLibraryEntry {
   sourcePack: string;
   status: StudioLibraryStatus;
   dependencyCount: number;
+  requiresExternalPackage?: boolean;
 }
 export interface StudioLibraryPage {
   entries: StudioLibraryEntry[];

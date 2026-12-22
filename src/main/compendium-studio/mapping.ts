@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { loadSrdCompendium } from 'rules-engine';
 import { COMPENDIUM_LIST } from '../campaign-compendium';
 import { CONTENT_KINDS, ContentKindSchema, ContentPayloadSchema, type ContentKind, type ContentPayload } from '../../shared/protocol/content';
-import { STUDIO_COLLECTIONS, type StudioManifest } from '../../shared/compendium-studio';
+import { STUDIO_COLLECTIONS, type StudioManifest, type StudioExternalReference } from '../../shared/compendium-studio';
+import type { StudioDependencyLock } from '../../shared/protocol/studio-packages';
 
 export interface StudioSourceEntry {
   exportId: string;
@@ -18,6 +19,7 @@ export interface StudioMappedRecord {
   source: StudioNativeRecord;
   payload: ContentPayload;
   dependencies: string[];
+  externalDependencies?: StudioDependencyLock[];
   problems: StudioReferenceProblem[];
 }
 
@@ -78,6 +80,12 @@ function rewriteReferences(value: unknown, resolve: ResolveReference, path = '',
   }));
 }
 
+export function studioDefinitionReferences(payload: ContentPayload): { kind: ContentKind; id: string }[] {
+  const references: { kind: ContentKind; id: string }[] = [];
+  rewriteReferences(payload.definition, (kind, id) => { references.push({ kind, id }); return id; });
+  return references;
+}
+
 function collectionKind(collection: string): ContentKind | undefined {
   const descriptor = Object.hasOwn(STUDIO_COLLECTIONS, collection)
     ? STUDIO_COLLECTIONS[collection as keyof typeof STUDIO_COLLECTIONS] : undefined;
@@ -90,7 +98,7 @@ function collectionKind(collection: string): ContentKind | undefined {
  * Ainda não publica: a transação e a validação do catálogo prospectivo vêm depois.
  */
 export function mapStudioRecords(namespace: string, sources: readonly StudioSourceEntry[],
-  records: readonly StudioNativeRecord[], known: KnownIds): StudioMappedRecord[] {
+  records: readonly StudioNativeRecord[], known: KnownIds, external: readonly StudioExternalReference[] = []): StudioMappedRecord[] {
   const sourceKeys = new Set<string>();
   const byExport = new Map<string, { kind: ContentKind | undefined; id: string }>();
   for (const source of sources) {
@@ -99,12 +107,27 @@ export function mapStudioRecords(namespace: string, sources: readonly StudioSour
     sourceKeys.add(id);
     byExport.set(source.exportId, { kind: collectionKind(source.collection), id });
   }
+  const aliases = new Map<string, StudioDependencyLock>();
+  const targets = new Map<string, string>();
+  for (const link of external) {
+    const id = studioDefinitionId(link.namespace, link);
+    if (link.namespace === namespace || aliases.has(link.alias) || byExport.has(link.alias) ||
+        [...known.values()].some(knownIds => knownIds.has(link.alias))) {
+      throw new Error('Alias de dependência externo em conflito: ' + link.alias);
+    }
+    const targetKey = link.kind + ':' + id;
+    const previous = targets.get(targetKey);
+    if (previous !== undefined && previous !== link.revision) throw new Error('Revisões externas conflitantes: ' + link.alias);
+    targets.set(targetKey, link.revision);
+    aliases.set(link.alias, { namespace: link.namespace, revision: link.revision, kind: link.kind, id });
+  }
   const available = new Set(records.map(record => record.exportId));
   return records.map(source => {
     const id = byExport.get(source.exportId)?.id;
     if (!id) throw new Error('Registro sem identidade de origem: ' + source.exportId);
     const problems: StudioReferenceProblem[] = [];
     const dependencies = new Set<string>();
+    const externalDependencies = new Map<string, StudioDependencyLock>();
     const resolve: ResolveReference = (kind, target, path) => {
       const linked = byExport.get(target);
       if (linked) {
@@ -114,14 +137,21 @@ export function mapStudioRecords(namespace: string, sources: readonly StudioSour
           if (!available.has(target)) problems.push({ kind, id: target, path, reason: 'unavailable' });
           return linked.id;
         }
-      } else if (!known.get(kind)?.has(target)) problems.push({ kind, id: target, path, reason: 'missing' });
+      } else {
+        const dependency = aliases.get(target);
+        if (dependency) {
+          if (dependency.kind !== kind) problems.push({ kind, id: target, path, reason: 'wrong_kind' });
+          else { externalDependencies.set(kind + ':' + dependency.id, dependency); return dependency.id; }
+        } else if (!known.get(kind)?.has(target)) problems.push({ kind, id: target, path, reason: 'missing' });
+      }
       return target;
     };
     const result = ContentPayloadSchema.safeParse({
       kind: source.payload.kind, definition: rewriteReferences({ ...source.payload.definition, id }, resolve),
     });
     if (!result.success) throw new Error('Mapeamento incompatível: ' + source.exportId);
-    return { source, payload: result.data, dependencies: [...dependencies], problems };
+    return { source, payload: result.data, dependencies: [...dependencies], problems,
+      ...(externalDependencies.size ? { externalDependencies: [...externalDependencies.values()] } : {}) };
   });
 }
 

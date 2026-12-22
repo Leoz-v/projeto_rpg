@@ -41,6 +41,7 @@ export function prepareStudioRevision(database: string, revision: string, assetD
     }
     flush();
     if (records !== pkg.ready) throw new Error('Quantidade de regras alterada na revisão.');
-    return ActiveStudioPackageSchema.parse({ revision, namespace: pkg.namespace, title: pkg.title, version: pkg.version, records, bytes, shards });
+    return ActiveStudioPackageSchema.parse({ revision, namespace: pkg.namespace, title: pkg.title, version: pkg.version, records, bytes, shards,
+      ...(pkg.externalDependencies?.length ? { dependencies: pkg.externalDependencies } : {}) });
   } finally { library.close(); }
 }
