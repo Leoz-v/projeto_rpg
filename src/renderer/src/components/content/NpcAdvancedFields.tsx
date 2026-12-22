@@ -11,7 +11,7 @@ import type { TidyTheme } from '../../tidy/quadrone/types';
 import { withReferences } from './references';
 
 const GROUPS = [
-  { label: 'Dados do bloco', fields: ['hp', 'lairXp', 'legendaryActionUses'] },
+  { label: 'Dados do bloco', fields: ['hp'] },
   { label: 'Efeitos e notas avançados', fields: ['effects', 'notes'] },
   { label: 'Equipamento do bloco', fields: ['gear'] },
 ] as const;
@@ -56,7 +56,7 @@ export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, them
         properties: Object.fromEntries(Object.entries(root.properties ?? {}).filter(([key]) => includes(key))),
         required: root.required?.filter(includes),
       };
-      const values = Object.fromEntries(fields.flatMap(key => draft[key] === undefined ? [] : [[key, draft[key]]])) as JsonValue;
+      const values = Object.fromEntries(fields.map(key => [key, draft[key]])) as JsonValue;
       return <details className="tidy-table npc-edit-section" key={label}>
         <summary className="tidy-table-header-row theme-dark"><h3>{label}</h3></summary>
         <SchemaField node={form} root={root} value={values} onChange={value => {

@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { CreatureTypeSchema, SizeSchema, type Creature } from 'rules-engine/schemas';
-import { SKILL_LABEL, sizeLabel } from '../labels';
-import type { Skill } from '../host-api';
+import { sizeLabel } from '../labels';
 import { ActorTraitListEntry, type TraitPill } from './ActorTraitListEntry';
 import { NpcNumber, type NpcDraftChange } from './NpcDefinitionFields';
 import { npcCreatureTypeLabel, npcMovementPills } from './NpcTraits';
 import { NpcDraftEffectEditor } from './NpcDraftEffectEditor';
 import { npcDraftEffectPills, type NpcEffectCategory } from './npc-trait-draft';
 
-type ConfigKey = 'movement' | 'size' | 'type' | 'identity' | 'languages' | 'skills' | NpcEffectCategory;
+type ConfigKey = 'movement' | 'size' | 'type' | 'identity' | 'languages' | NpcEffectCategory;
 const speeds = [['walk', 'Caminhada'], ['fly', 'Voo'], ['swim', 'Natação'], ['climb', 'Escalada'], ['burrow', 'Escavação']] as const;
 const defenseRows: readonly { key: NpcEffectCategory; label: string; icon: string; traitClass: string; pillClass?: string }[] = [
   { key: 'senses', label: 'Sentidos do bloco', icon: 'fa-solid fa-eye', traitClass: 'traits-senses', pillClass: 'trait-sense' },
@@ -38,8 +37,7 @@ export function NpcDefinitionSidebar({ draft, change, disabled, visible }: {
     { key: 'type', label: 'Tipo de criatura', icon: 'fa-solid fa-paw', traitClass: 'traits-creature-type', entries: [{ label: npcCreatureTypeLabel(draft) }] },
     ...defenses.filter(row => row.key !== 'senses'),
     { key: 'languages', label: 'Idiomas', icon: 'fa-solid fa-comments', traitClass: 'traits-languages', pillClass: 'trait-language', entries: languages },
-    { key: 'identity', label: 'Identidade do bloco', icon: 'fa-solid fa-address-card', entries: [...(draft.alignment ? [{ label: draft.alignment }] : []), { label: 'Percepção passiva', value: draft.passivePerception }] },
-    { key: 'skills', label: 'Perícias do bloco', icon: 'fa-solid fa-briefcase', entries: Object.entries(draft.skills).map(([skill, bonus]) => ({ label: SKILL_LABEL[skill as Skill], value: (bonus >= 0 ? '+' : '') + bonus })) },
+    { key: 'identity', label: 'Identidade do bloco', icon: 'fa-solid fa-address-card', entries: draft.alignment ? [{ label: draft.alignment }] : [] },
   ];
   const selectedRow = rows.find(row => row.key === selected);
   const close = () => { dialog.current?.close(); setSelected(undefined); };
@@ -93,15 +91,6 @@ export function NpcDefinitionSidebar({ draft, change, disabled, visible }: {
       </div>;
       case 'identity': return <div className="npc-edit-fields">
         <label>Alinhamento<input value={draft.alignment ?? ''} onChange={event => changeDraft({ ...draft, alignment: event.target.value || undefined })}/></label>
-        <label>Percepção passiva<NpcNumber label="Percepção passiva" min={0} value={draft.passivePerception} onChange={value => changeDraft({ ...draft, passivePerception: value ?? -1 })} /></label>
-      </div>;
-      case 'skills': return <div className="npc-edit-fields">
-        <small>Vazio usa o modificador do atributo. Não infere proficiência.</small>
-        {(Object.keys(SKILL_LABEL) as Skill[]).map(skill => <label key={skill}>{SKILL_LABEL[skill]}<NpcNumber label={SKILL_LABEL[skill]} value={draft.skills[skill]} onChange={value => {
-          const skills = { ...draft.skills };
-          if (value === undefined) delete skills[skill]; else skills[skill] = value;
-          changeDraft({ ...draft, skills });
-        }} /></label>)}
       </div>;
       default: return <NpcDraftEffectEditor draft={draft} category={key} change={changeDraft} />;
     }

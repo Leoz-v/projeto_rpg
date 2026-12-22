@@ -514,6 +514,9 @@
     overflow: auto;
     padding: var(--t5e-size-4x);
   }
+  .npc-legendary-draft h4 { gap: var(--t5e-size-2x); }
+  .npc-legendary-draft h4 > span { flex: 1; }
+  .npc-legendary-draft > .flexcol { gap: var(--t5e-size-1x); padding-block: var(--t5e-size-2x); }
   .npc-trait-config-fields {
     border: none;
     padding: 0;

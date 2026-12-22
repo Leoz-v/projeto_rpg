@@ -849,14 +849,16 @@ function NpcSheetInstance({
               {/* NPC Sidebar: Skills, Defenses, Languages */}
               <div className={`sidebar flexcol${sidebarExpanded ? ' expanded' : ''}`} inert={!sidebarExpanded} data-tidy-sheet-part="sidebar-container">
                 <div className="sidebar-tab-contents flexcol">
-                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} visible={sidebarExpanded} disabled={definitionBusy || draftStale || !definitionEdit?.available} /> : <><NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />
+                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} visible={sidebarExpanded} disabled={definitionBusy || draftStale || !definitionEdit?.available} /> : <NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />}
                   {loadedBlock && <NpcSkillsCard block={loadedBlock} sheetId={sheetId} theme={theme}
+                    draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: definitionBusy || draftStale || !definitionEdit?.available } : undefined}
                     canRoll={canRoll} onRoll={(key, bonus) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], bonus)}
                     previews={previews} onInspect={key => setDetailTarget({ kind: 'skill', skill: key })}
                     onRollWithMode={contextualRoll ? (key, mode) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], 0, mode) : undefined} />}
                   <NpcLegendaries creature={creature} uses={resourceUses}
                     canEdit={canEdit && !!resourceUses} canSetLair={isGm && !!resourceUses}
-                    pending={resourceBusy} onChange={changeResource} onLair={setLair} /></>}
+                    pending={resourceBusy} onChange={changeResource} onLair={setLair}
+                    draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: definitionBusy || draftStale || !definitionEdit?.available } : undefined} />
                   {loyaltyEligible && (unlocked || loyalty !== undefined) && <NpcLoyaltyTracker value={loyalty} pending={resourceBusy} onChange={changeLoyalty} />}
 
                 </div>

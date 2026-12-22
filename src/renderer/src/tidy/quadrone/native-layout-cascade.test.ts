@@ -291,15 +291,15 @@ describe('native NPC skills and legendary resources', () => {
   it('uses host skill entries and only published rows by default', () => {
     const card = source('./components/NpcSkillsCard.tsx');
     expect(card).toContain('block.skillEntries ?? SKILLS.flatMap');
-    expect(card).toContain('rows.filter(row => row.listed)');
+    expect(card).toContain('rows.filter(row => row.listed || (editing && row.key === selected))');
+    expect(card).toContain('draft ? npcDraftSkillRows(draft.value) : npcSkillRows(block)');
     expect(card).toContain("useTidySetting('npcSkillsExpanded')");
     expect(card).toContain('data-tidy-sheet-part="skill-roller"');
     expect(card).toContain("row.passive ?? '—'");
   });
   it('uses shared resource identifiers and never fabricates remaining uses', () => {
     const tracker = source('./components/NpcLegendaries.tsx');
-    expect(tracker).toContain("'legendary_actions'");
-    expect(tracker).toContain("'legendary_resistance'");
+    expect(tracker).toContain("import { LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID } from 'rules-engine/monster-uses'");
     expect(tracker).toContain('limit.lairCount ?? limit.count');
     expect(tracker).toContain('spent === undefined ? undefined');
     expect(tracker).toContain("pool.remaining ?? '—'");

@@ -172,3 +172,58 @@ test('NPC sidebar keeps native trait rows and edits declared senses and defenses
   expect(changed.hp).toEqual(token.hp);
   await expect(sheet.getByRole('button', { name: 'Configurar Resistências', exact: true })).toHaveCount(0);
 });
+
+
+test('NPC skill and legendary edit controls preserve published instance resources until variant save', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena lendária');
+  await placeMonster(gm, 'Aboleth', { name: 'Aboleth', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Aboleth');
+  if (!token?.monsterId) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Aboleth')).toBeDefined();
+  await (await openHud(gm, 'Aboleth')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Aboleth', exact: true });
+  await expect(sheet.getByRole('button', { name: 'Configurar recursos lendários do bloco' })).toHaveCount(0);
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  const skills = sheet.locator('.skills.card');
+  const expand = skills.locator('.skill-expand-button');
+  if (await expand.getAttribute('aria-expanded') !== 'true') await expand.click();
+  await expect(skills.locator('.skill-list-item')).toHaveCount(18);
+  await expect(skills.locator('[data-action="roll"]')).toHaveCount(0);
+  await skills.getByRole('button', { name: 'Configurar Acrobacia', exact: true }).click();
+  const acrobatics = gm.page.getByRole('dialog', { name: 'Configurar Acrobacia' });
+  await acrobatics.getByRole('spinbutton', { name: 'Bônus total publicado' }).fill('0');
+  await acrobatics.getByRole('button', { name: 'Concluir' }).click();
+  await expect(skills.locator('li[data-key="acrobatics"] .modifier')).toHaveText('+0');
+  await skills.getByRole('button', { name: 'Configurar Percepção', exact: true }).click();
+  const perception = gm.page.getByRole('dialog', { name: 'Configurar Percepção' });
+  await perception.getByRole('spinbutton', { name: 'Bônus total publicado' }).fill('12');
+  await perception.getByRole('spinbutton', { name: 'Percepção passiva' }).fill('22');
+  await perception.getByRole('button', { name: 'Concluir' }).click();
+
+  const tracker = sheet.locator('[data-resource-id="legendary_actions"]').first();
+  await tracker.getByRole('button', { name: 'Gastar um uso: Ações lendárias' }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.uses.spent.legendary_actions).toBe(1);
+  await sheet.getByRole('button', { name: 'Configurar recursos lendários do bloco' }).click();
+  const legend = gm.page.getByRole('dialog', { name: 'Configurar recursos lendários do bloco' });
+  await legend.getByRole('spinbutton', { name: 'Máximo de ações lendárias', exact: true }).fill('5');
+  await legend.getByRole('spinbutton', { name: 'Máximo de resistências lendárias', exact: true }).fill('6');
+  await legend.getByRole('spinbutton', { name: 'XP no covil', exact: true }).fill('12000');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-legendary-config.png') });
+  await legend.getByRole('button', { name: 'Concluir' }).click();
+  await expect(tracker.locator('.uses')).toHaveText('2/3');
+  await expect(sheet.locator('.npc-legendary-draft')).toContainText('Ações: 5');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-skill-legendary-edit.png') });
+  expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const changed = (await stateOf(gm)).tokens[token.id];
+  if (!changed?.monsterId) throw new Error('Missing saved variant');
+  expect(changed.uses.spent.legendary_actions).toBe(1);
+  const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
+  expect(block).toMatchObject({ ok: true, value: { creature: { skills: { acrobatics: 0, perception: 12 },
+    passivePerception: 22, legendaryActionUses: { count: 5, lairCount: 4 }, lairXp: 12000,
+    traits: expect.arrayContaining([expect.objectContaining({ id: 'legendary_resistance', limit: expect.objectContaining({ count: 6 }) })]) } } });
+});
