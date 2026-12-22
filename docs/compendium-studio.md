@@ -21,7 +21,7 @@ hash no nome. O relatório de conversão indica registros de referência,
 problemas e programas de automação opcionais.
 Consulte `src/shared/compendium-studio.ts` para o schema exato.
 
-## Primeira etapa: prévia
+## Prévia
 
 - Entradas lidas em worker com timeout de 120 s e cancelamento. O IPC
   devolve apenas contagens e avisos limitados, nunca suplementos ou código.
@@ -32,21 +32,33 @@ Consulte `src/shared/compendium-studio.ts` para o schema exato.
   vínculos internos e identidade/contagem dos programas de automação.
 - Compatibilidade de schema usa temporariamente o prefixo homebrew (sem
   resolver vínculos ou gravar ids). É diagnóstico, não autorização de publicação.
-- Disponibilidade dos assets é verificada, mas os bytes e hashes ainda não são
-  validados para instalação. Programas de automação permanecem inertes.
+- A prévia informa a disponibilidade dos assets. A instalação valida os
+  bytes, o formato e os hashes antes de armazenar imagens. Programas de
+  automação permanecem inertes.
 
 A fixture v2 de teste foi produzida pelo conversor Studio 01cf471b a partir
 de três documentos sintéticos (equipamento, magia e diário), sem conteúdo
 de livros. A evolução do contrato é testada contra essa exportação e as
 alterações de produtor são opcionais.
 
-## Próximos marcos
+## Estado da integração
 
-1. Identidade estável e mapeamento de referências; importação nativa atômica.
-2. Registro de pacotes indexado e habilitado por campanha, sem inflar snapshots.
-3. Assets verificados, navegação, referências, tabelas e modelos de atores.
-4. Interpretador declarativo de automações, com validação de capacidades e
-   fallback explícito. Nunca executar simultaneamente as duas resoluções.
+Implementado:
+
+- Identidade estável, mapeamento de referências e importação atômica de rascunhos.
+- Biblioteca de revisões indexada, publicação em grupo e ativação por campanha
+  sem aumentar os snapshots com as definições dos pacotes.
+- Assets verificados, SVG nativo, navegação por pastas e ações nativas para
+  páginas de diário, tabelas declarativas e rascunhos de personagem.
+
+Pendências:
+
+- Troca segura de revisão, migração de referências, dependências externas e
+  backup portátil de pacotes.
+- Cobertura dos formatos de referência ainda não materializados, conforme a
+  nota 0296.
+- Interpretador declarativo de automações, com validação de capacidades e
+  fallback explícito. Nunca executar simultaneamente as duas resoluções.
 
 ## Importação inicial como rascunhos (nota 0292)
 
@@ -63,9 +75,9 @@ O botão de importação cria somente as entradas prontas no limite de homebrew
 (1.000 entradas e 4 milhões de caracteres de definições). O plano permanece
 no processo main vinculado à campanha e à prévia. O Host revalida e grava
 a unidade inteira; reimportar definições idênticas não duplica nem modifica.
-Conflitos ou limites recusam toda a unidade. Ainda não publica conteúdo,
-não resolve dependências externas por nome nem instala imagens. Para ciclos
-de publicação, a ação em grupo é uma etapa posterior.
+Conflitos ou limites recusam toda a unidade. Essa ação não publica conteúdo,
+não resolve dependências externas por nome e não instala imagens. A instalação
+e a publicação em grupo são ações distintas, descritas abaixo.
 
 ## Biblioteca instalada e publicação em grupo (nota 0293)
 
