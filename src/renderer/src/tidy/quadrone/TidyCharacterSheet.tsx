@@ -547,6 +547,8 @@ function CharacterSheetInstance({
 
         {/* Window Content */}
         <div className="window-content">
+          {/* Na aba Ações a barra de rolagem já mostra a recusa; nas outras (favoritos), ela se perdia. */}
+          {rollState?.error && !isTabActive('actions') && <p className="error" role="alert">{rollState.error}</p>}
           {errorBanner && (
             <div
               className="flexrow"

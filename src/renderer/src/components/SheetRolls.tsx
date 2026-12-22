@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { AttackRider, DamageType, DerivedSheet, WeaponMastery } from 'rules-engine';
 import type { AttackUse, IntentData, SheetRollTarget } from '../../../shared/protocol';
-import { sendIntent } from '../store/table';
+import { sendIntent, useTable } from '../store/table';
+import { useTargetChoice } from './marked-targets';
 import type { ManualThrowPresentation, ManualThrowRequest } from './ManualSheetThrow';
 import { DAMAGE_LABEL, MASTERY_LABEL } from './sheet-labels';
 
@@ -60,8 +61,12 @@ export function useRoller(characterId: string, prepareManual?: (request: ManualT
   const [declared, setDeclared] = useState<Declared>('normal');
   const [secret, setSecret] = useState(false);
   const [versatile, setVersatile] = useState(false);
-  // TODO(targeting): sincronizar ou pré-selecionar `targetId` a partir do token mirado no mapa (`state.targets[playerId]`, nota 0122).
-  const [targetId, setTargetId] = useState<string | null>(null);
+  // O alvo segue o marcado no mapa (nota 0310). Conferir aqui os tokens vale também nos favoritos e no item, sem a barra na tela.
+  const table = useTable();
+  const state = table.status === 'table' ? table.view.state : undefined;
+  const [target, setTarget] = useTargetChoice(Object.values(state?.tokens ?? {}).filter((t) => t.mapId === state?.activeMapId && t.characterId !== characterId).map((t) => t.id));
+  const targetId = target === '' ? null : target;
+  const setTargetId = (id: string | null): void => { setTarget(id ?? ''); };
   const [riders, setRiders] = useState<ReadonlyMap<string, DamageType | undefined>>(new Map());
   const [riderOptions, setRiderOptions] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
   const [use, setUse] = useState<AttackUse>('attack');

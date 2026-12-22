@@ -5,6 +5,7 @@ import type { MonsterAction, MonsterBlockView } from '../../../shared/ipc';
 import type { Token } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
+import { useTargetChoice, useTargetSelection } from './marked-targets';
 import { usesLabel } from './MonsterBlock';
 import { forceSave, TargetChecklist, type TargetOption } from './SaveEffect';
 import { SummonForm } from './Summons';
@@ -60,15 +61,15 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
   legendaryExhausted?: boolean;
   requireExplicitTarget?: boolean;
 }) {
-  const [targetId, setTargetId] = useState('');
-  const [saveTargets, setSaveTargets] = useState<string[]>([]);
+  const targetIds = targets.map((t) => t.id);
+  const [targetId, setTargetId] = useTargetChoice(targetIds);
+  const [saveTargets, setSaveTargets] = useTargetSelection(targetIds);
   const [declared, setDeclared] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
   const [summoning, setSummoning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const table = useTable();
   const blocked = pending || busy;
-  const currentSaveTargets = saveTargets.filter(id => targets.some(target => target.id === id));
   const run = (action: () => Promise<string | null>) => {
     if (blocked || inFlight.current) return;
     if (execute) { execute(action); return; }
@@ -240,9 +241,9 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
                   <button
                     type="button"
                     className="secondary small"
-                    disabled={blocked || currentSaveTargets.length === 0 || spent(a)}
+                    disabled={blocked || saveTargets.length === 0 || spent(a)}
                     onClick={() => {
-                      run(() => forceSave({ tokenId, actionId: a.id }, currentSaveTargets, false));
+                      run(() => forceSave({ tokenId, actionId: a.id }, saveTargets, false));
                     }}
                   >
                     {a.name}

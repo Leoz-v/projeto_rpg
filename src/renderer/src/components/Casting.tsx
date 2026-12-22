@@ -13,6 +13,7 @@ import { MAX_SAVE_TARGETS, WORLD_UNITS_PER_CELL, type ChatEntry, type IntentData
 import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
 import type { MonsterSpellEntry } from '../tidy/quadrone/host-api';
+import { followMarks, type FollowState, useMarkedTargets } from './marked-targets';
 import { defaultSpellTargets } from './spell-target-defaults';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
 import { cancelAreaPlacement, getAreaPlacement, startAreaPlacement, TeleportDraftOwnerContext, type AreaPlacementRequest } from '../store/area-placement';
@@ -528,7 +529,7 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
   const slots = pickPerSlot(part) ? part.count : 0;
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
-  const mapTargets = table.status === 'table' ? table.view.state.targets[table.view.info.playerId] ?? [] : [];
+  const mapTargets = useMarkedTargets(targets.map(t => t.id));
   const defaults = () => defaultSpellTargets(mapTargets, targets.map(t => t.id), slots, part.kind === 'weapon_attack' ? 1 : Math.min(part.count ?? MAX_SAVE_TARGETS, MAX_SAVE_TARGETS));
   const [picks, setPicks] = useState<string[]>(() => defaults().picks);
   const [selected, setSelected] = useState<string[]>(() => defaults().selected);
@@ -567,6 +568,17 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
   if (templateKey !== seenTemplate) {
     setSeenTemplate(templateKey);
     if (template) setSelected(targets.filter((t) => template.targets.includes(t.id)).map((t) => t.id));
+  }
+  // Marcar outro alvo com o formulário aberto troca os escolhidos (nota 0310); o gabarito tem prioridade.
+  const [followed, setFollowed] = useState<FollowState<true>>(() => ({ marks: mapTargets.join(','), choice: null }));
+  const following = followMarks(followed, mapTargets);
+  if (following !== followed) {
+    setFollowed(following);
+    if (!template && mapTargets.length > 0) {
+      const next = defaults();
+      setPicks(next.picks);
+      setSelected(next.selected);
+    }
   }
   const casterToken = state ? (entry.tokenId ?? Object.values(state.tokens).find((t) => t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId)?.id) : undefined;
   const chosen = pickPerSlot(part) ? picks.filter((p) => p !== '') : selected;
