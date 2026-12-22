@@ -88,6 +88,7 @@ test('NPC rests recover the correct resources and header labels follow the share
     const result = await gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
     expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
   };
+  await send({ kind: 'monster.death_saves', data: { tokenId: token.id, enabled: true } });
   await send({ kind: 'monster.cast', data: { tokenId: token.id, spellId: 'fireball' } });
   await send({ kind: 'hp.change', data: { target: { tokenId: token.id }, change: { kind: 'damage', amount: 5 } } });
   await send({ kind: 'hp.change', data: { target: { tokenId: token.id }, change: { kind: 'temp', amount: 3 } } });
@@ -105,7 +106,11 @@ test('NPC rests recover the correct resources and header labels follow the share
   await expect(sheet.getByRole('alert')).toHaveCount(0);
   expect((await stateOf(gm)).tokens[token.id]?.uses.spent['spell_fireball']).toBe(1);
   expect((await stateOf(gm)).tokens[token.id]?.hp).toMatchObject({ damage: 5, temp: 3 });
-  await header.getByRole('button', { name: 'Descanso curto', exact: true }).click();
+  const sidebarToggle = sheet.locator('.sidebar-toggle');
+  if (await sidebarToggle.getAttribute('aria-expanded') !== 'true') await sidebarToggle.click();
+  const hitDice = sheet.locator('.trait-hit-dice');
+  await expect(hitDice).toBeVisible();
+  await hitDice.getByRole('button', { name: 'Descanso curto pelos Dados de Vida' }).click();
   await restDialog.getByRole('spinbutton', { name: 'Dados de Vida a gastar' }).fill('1');
   await gm.page.screenshot({ path: testInfo.outputPath('npc-hit-dice-dialog.png') });
   await restDialog.getByRole('button', { name: 'Descansar', exact: true }).click();
@@ -114,6 +119,7 @@ test('NPC rests recover the correct resources and header labels follow the share
   expect((await stateOf(player)).tokens[token.id]?.hp?.temp).toBe(3);
   expect((await stateOf(player)).chat.some(entry => entry.kind === 'npc_hit_die')).toBe(true);
   await expect(header.getByLabel(/^Dados de Vida:/)).toBeVisible();
+  await expect(hitDice.locator('.value')).not.toHaveText(await hitDice.locator('.max').innerText());
   await header.getByRole('button', { name: 'Descanso longo', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcHitDiceSpent).toBe(0);
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.uses.spent['spell_fireball']).toBeUndefined();

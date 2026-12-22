@@ -571,6 +571,21 @@ function NpcSheetInstance({
   };
 
   const concentrationDisplay = draft ? monsterSaveBonus(draft, 'con') : resources.concentrationModifier ?? (creature ? monsterSaveBonus(creature, 'con') : 0);
+  // Tidy's Important NPC trait is a shortcut to the same authoritative rest dialog.
+  // The header retains the compact reserve for all supported independent NPCs.
+  const hitDiceTrait = npcDeath && hitDicePool ? <div className="list-entry trait-hit-dice">
+    <div className="list-label flexrow">
+      <h4 className="font-weight-label"><i className="fa-solid fa-dice" aria-hidden="true" /> Dados de Vida</h4>
+      <button type="button" className="flexshrink hit-dice-container button-borderless"
+        aria-label="Descanso curto pelos Dados de Vida" title="Descanso curto"
+        disabled={!canRestNpc || resourceBusy || !sidebarExpanded}
+        onClick={() => { if (canRestNpc && canUseCurrentPlay()) setShortRestOpen(true); }}>
+        <span className="value font-default-medium color-text-default">{hitDicePool.available}</span>
+        <span className="separator">/</span>
+        <span className="max font-default-medium color-text-default">{hitDicePool.count}</span>
+      </button>
+    </div>
+  </div> : null;
   const headerSpeed = draft?.speed ?? effectiveDefenses?.speed ?? creature?.speed;
   const speedParts = headerSpeed ? npcMovementPills(headerSpeed).filter(speed => speed.value !== undefined) : [];
   const headerSenses = draft ? npcDraftEffectPills(draft, 'senses') :
@@ -933,7 +948,7 @@ function NpcSheetInstance({
               {/* NPC Sidebar: Skills, Defenses, Languages */}
               <div className={`sidebar flexcol${sidebarExpanded ? ' expanded' : ''}`} inert={!sidebarExpanded} data-tidy-sheet-part="sidebar-container">
                 <div className="sidebar-tab-contents flexcol">
-                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} visible={sidebarExpanded} disabled={draftDisabled} /> : <NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />}
+                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} visible={sidebarExpanded} disabled={draftDisabled} hitDice={hitDiceTrait} /> : <NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} hitDice={hitDiceTrait} />}
                   {loadedBlock && <NpcSkillsCard block={loadedBlock} sheetId={sheetId} theme={theme}
                     draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: draftDisabled } : undefined}
                     canRoll={canRoll} onRoll={(key, bonus) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], bonus)}
