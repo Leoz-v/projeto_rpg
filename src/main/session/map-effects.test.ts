@@ -89,6 +89,23 @@ describe('campaign map effects', () => {
     expect(session.state.mapEffects?.sounds).toEqual({});
   });
 
+  it('count the sounds of the layers too, for the players and for removal', () => {
+    const { session, ok, refused, player } = table();
+    const layer = {
+      kind: 'ring', name: 'Onda', place: 'target', moment: 'land', delay: 0, duration: 500, matter: 'frost', color: '#ffffff', blend: 'light', opacity: 1, fade: 'quick',
+      from: 0, to: 1, grain: 1, count: 1, spin: 0, rise: 0, sound: { source: `asset:${SOUND}`, volume: 1, pitch: 1, bass: 1, echo: 1 },
+    } as const;
+    const create: Intent = { kind: 'map_effect.create', data: { name: 'Camadas', scene: 'token', effect: { ...effectWith(null), advanced: { main: false, layers: [layer] } } } };
+    refused(create, /Importe o som/);
+    ok({ kind: 'effect_sound.add', data: { sha256: SOUND, name: 'Sino' } });
+    ok(create);
+    refused({ kind: 'effect_sound.remove', data: { sha256: SOUND } }, 'O efeito Camadas usa este som');
+    const effectId = Object.keys(session.state.mapEffects?.effects ?? {})[0] ?? '';
+    ok({ kind: 'map_effect.use', data: { kind: 'spell', contentId: 'fireball', effectId } });
+    expect(sessionAssets(player()).has(SOUND)).toBe(true);
+    expect(player().mapEffects?.effects[effectId]?.effect.advanced?.layers).toEqual([layer]);
+  });
+
   it('reach the players only once in use, without names or links', () => {
     const { session, ok, create, player } = table();
     ok({ kind: 'effect_sound.add', data: { sha256: SOUND, name: 'Morte do rei' } });

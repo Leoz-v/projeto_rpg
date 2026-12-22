@@ -1,71 +1,29 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
-import { EFFECT_MATTERS, EFFECT_MOTIONS, type EffectMatter, type EffectSound, type MapEffect, type MapEffects } from '../../../../shared/map-effect';
-import { EFFECT_PRESETS, isMelee, mixSound, type StageScene } from '../../canvas/effect-presets';
+import { EFFECT_MATTERS, EFFECT_MOTIONS, type EffectLayer, type EffectMatter, layerPieces, MAX_LAYER_PIECES, type MapEffect, type MapEffects } from '../../../../shared/map-effect';
+import { EFFECT_PRESETS, isMelee, type StageScene } from '../../canvas/effect-presets';
 import { EffectStage, type StageClock } from '../../canvas/EffectStage';
-import { mixNames, RECORDED_FILES } from '../../canvas/fx-recordings';
-import { type FxMoment, fxAudio } from '../../canvas/fx-sound';
+import { fxAudio } from '../../canvas/fx-sound';
+import { LAYERED_PRESETS } from '../../canvas/layer-presets';
 import { setMapEffects, useMapEffects } from '../../store/map-effects';
 import { confirmAction } from '../../store/confirm';
 import { sendIntent } from '../../store/table';
 import { EffectUses } from './EffectUses';
 import { ImportedSounds } from './ImportedSounds';
 import { Icon } from '../Icon';
-import { fileLabel, MATTER_LABEL, MOTION_LABEL, SCENE_LABEL, soundLabel } from './labels';
+import { Slider, SoundFields } from './fields';
+import { MATTER_LABEL, MOTION_LABEL, SCENE_LABEL } from './labels';
+import { LayerEditor } from './LayerEditor';
+import { LayerTimeline } from './LayerTimeline';
 import '../../styles/effects.css';
 
 type Amounts = 'size' | 'speed' | 'glow' | 'particles' | 'smoke' | 'trail' | 'weight';
-const percent = (value: number): string => `${Math.round(value * 100)}%`;
-
-function Slider({ label, value, min = 0, max = 2, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) {
-  return <label className="effect-slider">
-    <span>{label}</span>
-    <input type="range" min={min} max={max} step={0.05} value={value} aria-valuetext={percent(value)} onChange={(event) => { onChange(event.target.valueAsNumber); }} />
-    <output>{percent(value)}</output>
-  </label>;
-}
-
-function SoundFields({ title, moments, value, moment, imported, onChange }: {
-  imported: MapEffects['sounds'];
-  title: string; moments: readonly ('swing' | 'launch' | 'hit' | 'area')[]; value: EffectSound | null; moment: FxMoment; onChange: (sound: EffectSound | null) => void;
-}) {
-  const change = (part: Partial<EffectSound>) => { if (value) onChange({ ...value, ...part }); };
-  return <fieldset>
-    <legend>{title}</legend>
-    <div className="row effect-source">
-      <select aria-label={`Som: ${title}`} value={value?.source ?? ''} onChange={(event) => {
-        const source = event.target.value;
-        onChange(source ? { ...(value ?? mixSound('hit:fire')), source } : null);
-      }}>
-        <option value="">Sem som</option>
-        {moments.map((each) => <optgroup key={each} label={{ swing: 'Golpes no ar', launch: 'Lançamentos', hit: 'Impactos', area: 'Explosões' }[each]}>
-          {mixNames(each).map((name) => <option key={name} value={`mix:${name}`}>{soundLabel(name)}</option>)}
-        </optgroup>)}
-        {Object.keys(imported).length > 0 && <optgroup label="Importados">
-          {Object.entries(imported).map(([sha, { name }]) => <option key={sha} value={`asset:${sha}`}>{name}</option>)}
-        </optgroup>}
-        <optgroup label="Gravações avulsas">
-          {RECORDED_FILES.map((file) => <option key={file} value={`file:${file}`}>{fileLabel(file)}</option>)}
-        </optgroup>
-      </select>
-      <button type="button" className="secondary" disabled={!value} aria-label={`Ouvir: ${title}`} onClick={() => { if (value) fxAudio.play({ moment, element: 'steel', sound: value }); }}>
-        <Icon name="play" /> Ouvir
-      </button>
-    </div>
-    {value && <>
-      <Slider label="Volume" value={value.volume} onChange={(volume) => { change({ volume }); }} />
-      <Slider label="Tom" value={value.pitch} min={0.5} onChange={(pitch) => { change({ pitch }); }} />
-      <Slider label="Grave" value={value.bass} onChange={(bass) => { change({ bass }); }} />
-      <Slider label="Eco" value={value.echo} onChange={(echo) => { change({ echo }); }} />
-    </>}
-  </fieldset>;
-}
-
 const COLORS: readonly (readonly ['main' | 'core' | 'spark', string])[] = [['main', 'Principal'], ['core', 'Centro'], ['spark', 'Partículas']];
 const first = EFFECT_PRESETS.find((preset) => preset.id === 'area-fire') ?? EFFECT_PRESETS[0];
 
 const SAVED = 'saved:';
+const PRESETS = [...EFFECT_PRESETS, ...LAYERED_PRESETS];
 const NOTHING: MapEffects = { effects: {}, uses: [], sounds: {} };
 
 function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
@@ -78,21 +36,22 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [effect, setEffect] = useState<MapEffect | undefined>(first?.effect);
   const [scene, setScene] = useState<StageScene>(first?.scene ?? 'token');
-  const [clock, setClock] = useState<StageClock>({ time: 0, length: 1, playing: false });
+  const [clock, setClock] = useState<StageClock>({ time: 0, land: 0, length: 1, playing: false });
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(true);
   const [bright, setBright] = useState(false);
+  const [picked, setPicked] = useState(0);
   const [failed, setFailed] = useState(false);
   const [stage, setStage] = useState<EffectStage | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const { volume } = useMapEffects();
   const title = useId();
-  const preset = EFFECT_PRESETS.find((each) => each.id === presetId);
+  const preset = PRESETS.find((each) => each.id === presetId);
   const saved = Object.values(campaign.effects).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const record = open && ('id' in open ? campaign.effects[open.id] : saved.find((each) => each.name === open.name));
   const start = record ?? (preset && { name: preset.label, scene: preset.scene, effect: preset.effect });
-  const groups = useMemo(() => [...new Set(EFFECT_PRESETS.map((each) => each.group))], []);
+  const groups = useMemo(() => [...new Set(PRESETS.map((each) => each.group))], []);
 
   useEffect(() => {
     const element = dialog.current;
@@ -129,19 +88,29 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
 
   if (!effect) return null;
   const change = (part: Partial<MapEffect>) => { setEffect({ ...effect, ...part }); };
+  const advanced = effect.advanced ?? { main: true, layers: [] };
+  const changeLayers = (layers: EffectLayer[]) => { change({ advanced: { ...advanced, layers } }); };
+  const setMode = async (mode: string) => {
+    if (mode === 'advanced') { change({ advanced: { main: true, layers: [] } }); return; }
+    if (advanced.layers.length > 0 && !await confirmAction({ title: 'Voltar ao modo simples?', detail: 'As camadas deste efeito serão removidas.', action: 'Remover camadas', danger: true })) return;
+    const simple = { ...effect };
+    delete simple.advanced;
+    setEffect(simple);
+  };
+  const heavy = layerPieces(advanced.layers) > MAX_LAYER_PIECES;
   const amount = (key: Amounts, label: string, min = 0) => <Slider label={label} value={effect[key]} min={min} onChange={(value) => { change({ [key]: value }); }} />;
   const area = scene !== 'token';
   const melee = !area && isMelee(effect);
   const changed = JSON.stringify(effect) !== JSON.stringify(start?.effect) || (record ? name !== record.name || scene !== record.scene : false);
 
-  const show = (next: { name: string; scene: StageScene; effect: MapEffect }) => { setName(next.name); setScene(next.scene); setEffect(next.effect); setError(null); };
+  const show = (next: { name: string; scene: StageScene; effect: MapEffect }) => { setName(next.name); setScene(next.scene); setEffect(next.effect); setPicked(0); setError(null); };
   const mayLeave = async (): Promise<boolean> => !changed || confirmAction({ title: 'Descartar as mudanças do efeito?', detail: 'O que não foi salvo se perde.', action: 'Descartar', danger: true });
   const leave = () => { void mayLeave().then((ok) => { if (ok) onClose(); }); };
   const pick = async (value: string) => {
     if (!await mayLeave()) return;
     const next = value.startsWith(SAVED) ? campaign.effects[value.slice(SAVED.length)] : undefined;
     if (next) { setOpen({ id: next.id }); show(next); return; }
-    const model = EFFECT_PRESETS.find((each) => each.id === value);
+    const model = PRESETS.find((each) => each.id === value);
     if (!model) return;
     setOpen(null);
     setPresetId(model.id);
@@ -194,6 +163,8 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
           aria-valuetext={`${(clock.time / 1000).toFixed(2)} de ${(clock.length / 1000).toFixed(2)} segundos`}
           onChange={(event) => { stage?.pause(); stage?.seek(event.target.valueAsNumber); }} />
         <p className="hint">{(clock.time / 1000).toFixed(2)} s de {(clock.length / 1000).toFixed(2)} s.{rate === 1 ? '' : ' O som toca só na velocidade normal.'}</p>
+        {effect.advanced && <LayerTimeline layers={effect.advanced.layers} clock={clock} speed={effect.speed} selected={picked} onSelect={setPicked}
+          onDelay={(index, delay) => { changeLayers(advanced.layers.map((layer, i) => (i === index ? { ...layer, delay } : layer))); }} />}
         {volume === 0 && <p className="hint">Os efeitos estão sem som. <button type="button" className="link" onClick={() => { setMapEffects({ volume: 50 }); fxAudio.load(); }}>Ligar o som</button></p>}
       </section>
       <section className="effect-controls" aria-label="Ajustes do efeito">
@@ -203,7 +174,7 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
               {saved.map((each) => <option key={each.id} value={SAVED + each.id}>{each.name}</option>)}
             </optgroup>}
             {groups.map((group) => <optgroup key={group} label={group}>
-              {EFFECT_PRESETS.filter((each) => each.group === group).map((each) => <option key={each.id} value={each.id}>{each.label}</option>)}
+              {PRESETS.filter((each) => each.group === group).map((each) => <option key={each.id} value={each.id}>{each.label}</option>)}
             </optgroup>)}
           </select>
         </label>
@@ -211,13 +182,21 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
           <input type="text" value={name} maxLength={60} onChange={(event) => { setName(event.target.value); }} />
         </label>
         <div className="effect-save">
-          {record && <button type="button" disabled={busy || !changed || !data.name} onClick={() => { void update(); }}>Salvar</button>}
-          <button type="button" className={record ? 'secondary' : undefined} disabled={busy || !data.name} onClick={() => { void create(); }}>{record ? 'Salvar como novo' : 'Salvar na campanha'}</button>
+          {record && <button type="button" disabled={busy || !changed || !data.name || heavy} onClick={() => { void update(); }}>Salvar</button>}
+          <button type="button" className={record ? 'secondary' : undefined} disabled={busy || !data.name || heavy} onClick={() => { void create(); }}>{record ? 'Salvar como novo' : 'Salvar na campanha'}</button>
           <button type="button" className="secondary" disabled={!changed} onClick={() => { if (start) show(start); }}>{record ? 'Desfazer mudanças' : 'Voltar ao modelo'}</button>
           {record && <button type="button" className="secondary danger" disabled={busy} onClick={() => { void remove(); }}>Excluir</button>}
         </div>
+        {heavy && <p role="alert" className="error">As camadas somam {layerPieces(advanced.layers)} peças; o máximo é {MAX_LAYER_PIECES}. Diminua a quantidade de alguma.</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <EffectUses campaign={campaign} record={record ?? undefined} onSend={run} />
+        <label>Modo
+          <select value={effect.advanced ? 'advanced' : 'simple'} onChange={(event) => { void setMode(event.target.value); }}>
+            <option value="simple">Simples</option><option value="advanced">Avançado, com camadas</option>
+          </select>
+        </label>
+        {effect.advanced && <LayerEditor layers={advanced.layers} main={advanced.main} selected={picked} color={effect.colors.main} matter={effect.matter} area={area} sounds={campaign.sounds}
+          onSelect={setPicked} onMain={(main) => { change({ advanced: { ...advanced, main } }); }} onChange={changeLayers} />}
         <fieldset>
           <legend>Movimento</legend>
           <label>Testar em
