@@ -1,0 +1,40 @@
+{
+  "formatVersion": 2,
+  "id": "fixture",
+  "title": "fixture",
+  "version": "1.0.0",
+  "ruleset": "dnd5e-2024",
+  "catalog": "catalog.json",
+  "assets": "assets/index.json",
+  "report": "conversion-report.json",
+  "dependencies": "dependencies.json",
+  "packs": [
+    {
+      "id": "equipment",
+      "title": "Equipment",
+      "type": "item",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/equipment.json",
+      "supplement": "supplements/equipment.json"
+    },
+    {
+      "id": "spells",
+      "title": "Spells",
+      "type": "spell",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/spells.json",
+      "supplement": "supplements/spells.json"
+    },
+    {
+      "id": "journals",
+      "title": "Journals",
+      "type": "journal",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/journals.json",
+      "supplement": "supplements/journals.json"
+    }
+  ]
+}

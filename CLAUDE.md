@@ -214,6 +214,10 @@ Posições de tokens e medições usam unidades lógicas do grid (`1 célula = 5
 - **Ponta a ponta (Playwright, `e2e/`, nota 0073):** `pnpm test:e2e` abre o app de verdade, com o mestre e um jogador em perfis temporários. Localmente as janelas abrem fora do monitor, sem foco (`E2E_SHOW=1` as mostra). Na CI, só no Linux: `scripts/e2e-split.mjs` divide os testes entre 12 máquinas (nota 0269). O mapa é conferido pela interface, sem comparar imagens.
 - Testes de integração do processo main para migrações SQLite, hash SHA-256 de assets e handshake de protocolo.
 
+## Importação de compêndios
+
+- A prévia de pacotes do Compendium Studio lê o manifesto v2 em worker do main, sem instalar conteúdo nem executar programas. Veja [contrato de importação](docs/compendium-studio.md) e nota 0289.
+
 ## Histórico do projeto
 
 O roadmap original está encerrado. O histórico das fases, decisões, revisões, trilhas paralelas e ideias adiadas permanece em [`docs/roadmap.md`](docs/roadmap.md). As marcações históricas não são uma fila de trabalho obrigatória. Novas tarefas seguem o pedido do usuário e os princípios do projeto.

@@ -19,6 +19,8 @@ import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
+import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
+import { runStudioPreview } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
@@ -285,6 +287,36 @@ async function importHomebrew(table: TableController): Promise<HomebrewImport | 
   return readHomebrewFile(text, basename(file));
 }
 
+let studioJob: AbortController | undefined;
+
+async function previewStudioPackage(table: TableController) {
+  gmContent(table);
+  if (studioJob) throw new TableError('Já existe uma prévia de pacote em andamento.');
+  const campaign = table.view()?.state.campaign.id;
+  const job = new AbortController();
+  studioJob = job;
+  try {
+    const win = BrowserWindow.getFocusedWindow();
+    const options: Electron.OpenDialogOptions = {
+      title: 'Abrir pacote do Compendium Studio', properties: ['openFile'],
+      filters: [{ name: 'Manifesto (JSON)', extensions: ['json'] }],
+    };
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    const file = result.filePaths[0];
+    if (job.signal.aborted || result.canceled || !file) return null;
+    gmContent(table);
+    if (campaign !== table.view()?.state.campaign.id) return null;
+    const preview = await runStudioPreview(studioPreviewWorkerPath, file, job.signal);
+    gmContent(table);
+    if (campaign !== table.view()?.state.campaign.id) return null;
+    return preview;
+  } catch (error) {
+    throw new TableError(error instanceof Error ? error.message : 'Não foi possível abrir o pacote.');
+  } finally {
+    studioJob = undefined;
+  }
+}
+
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
   handle(IpcChannel.importAsset, () => importAsset(assets, table));
   handle(IpcChannel.save3dMapAsset, (payload) => {
@@ -481,6 +513,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
+  handle(IpcChannel.previewStudioPackage, () => previewStudioPackage(table));
+  handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); return null; });
   handle(IpcChannel.previewItemEdit, (payload): ItemEditPreview => {
     const { contentId, definition } = parse(z.strictObject({ contentId: UuidSchema, definition: z.unknown() }), payload);
     const view = table.view();

@@ -9,6 +9,7 @@ import { CONTENT_EDITORS, type ContentEditorKind, contentEditorOf, newContentId 
 import { type ContentRef, type ContentRefs, withReferences } from './references';
 import { fieldLabel } from './labels';
 import { HomebrewTransfer } from './HomebrewTransfer';
+import { StudioPackagePreview } from './StudioPackagePreview';
 import { SchemaField } from './SchemaForm';
 import { issuesByPath, type JsonSchema, type JsonValue } from './schema-form';
 
@@ -60,6 +61,7 @@ export function ContentWorkspace({ view }: { view: TableView }) {
   const editor = open && open.kind !== 'item' ? contentEditorOf(open.kind) : undefined;
   return <>
     <HomebrewTransfer view={view} />
+    <StudioPackagePreview key={view.state.campaign.id} />
     {CONTENT_EDITORS.map(entry => <KindSection key={entry.kind} editor={entry} records={records.filter(r => r.kind === entry.kind)} onOpen={setOpenId} />)}
     {open && editor && createPortal(
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>

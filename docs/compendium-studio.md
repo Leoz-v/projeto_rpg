@@ -1,0 +1,49 @@
+# Compendium Studio — contrato de importação (v2)
+
+O mestre escolhe `projeto_rpg/manifest.json` gerado pelo Compendium Studio.
+O formato não requer Foundry instalado. O app apenas lê conteúdo escolhido
+pelo usuário; não distribui livros externos e não executa código de terceiros.
+
+## Contrato
+
+O manifesto tem `formatVersion: 2`, `id`, `title`, `version`,
+`ruleset: "dnd5e-2024"`, `source` opcional e caminhos relativos para
+`catalog`, `assets`, `report`, `dependencies` e `packs`.
+Cada coleção declara id, título, tipo, contagem, formato (rules-engine ou
+reference), caminho do array de registros e suplemento por id.
+O produtor pode incluir `producer.version` e `producer.rulesSchema`;
+o último identifica a versão binária do conversor por SHA-256, não garante
+compatibilidade nem autentica o conteúdo. Exportações v2 antigas continuam válidas.
+
+O catálogo associa cada id ao documento de origem (pack e id), pasta,
+imagens, variantes e vínculos. A lista de assets aponta para caminhos com
+hash no nome. O relatório de conversão indica registros de referência,
+problemas e programas de automação opcionais.
+Consulte `src/shared/compendium-studio.ts` para o schema exato.
+
+## Primeira etapa: prévia
+
+- Entradas lidas em worker com timeout de 120 s e cancelamento. O IPC
+  devolve apenas contagens e avisos limitados, nunca suplementos ou código.
+- Até 50 mil registros e imagens, 16 MB por JSON, 64 MB de JSON no total,
+  profundidade de até 64 níveis e 32 MB por imagem. Caminhos relativos
+  portáteis, arquivos regulares, sem links simbólicos internos ou aliases.
+- Verifica ids únicos, correspondência de contagens, origens dos suplementos,
+  vínculos internos e identidade/contagem dos programas de automação.
+- Compatibilidade de schema usa temporariamente o prefixo homebrew (sem
+  resolver vínculos ou gravar ids). É diagnóstico, não autorização de publicação.
+- Disponibilidade dos assets é verificada, mas os bytes e hashes ainda não são
+  validados para instalação. Programas de automação permanecem inertes.
+
+A fixture v2 de teste foi produzida pelo conversor Studio 01cf471b a partir
+de três documentos sintéticos (equipamento, magia e diário), sem conteúdo
+de livros. A evolução do contrato é testada contra essa exportação e as
+alterações de produtor são opcionais.
+
+## Próximos marcos
+
+1. Identidade estável e mapeamento de referências; importação nativa atômica.
+2. Registro de pacotes indexado e habilitado por campanha, sem inflar snapshots.
+3. Assets verificados, navegação, referências, tabelas e modelos de atores.
+4. Interpretador declarativo de automações, com validação de capacidades e
+   fallback explícito. Nunca executar simultaneamente as duas resoluções.
