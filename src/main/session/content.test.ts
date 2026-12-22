@@ -8,10 +8,12 @@ import {
   type SessionCharacter, type SessionState, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
+import { makeToken } from '../../shared/protocol/test-fixtures';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
 import { presentMonsterBlock } from '../compendium';
 import { contentReferenceProblem } from './content';
+import { studioRevisionProblem, studioRevisionSummary } from '../compendium-studio/revision-change';
 import { HostSession, type IntentOutcome, type SessionDeps } from './executor';
 
 /** Catálogo de conteúdo de todos os tipos (nota 0232). */
@@ -625,5 +627,92 @@ describe('pacotes de campanha ativos', () => {
     session.handle(GM.playerId, { kind: 'content.remove', data: { id: draft.id, expectedRevision: draft.revision } });
     expect(applied(session.handle(GM.playerId, disable))).toBe(true);
     expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([]);
+  });
+});
+
+describe('troca explícita de revisão do compêndio', () => {
+  const oldRevision = 'a'.repeat(64);
+  const newRevision = 'b'.repeat(64);
+  const alternateRevision = 'c'.repeat(64);
+  const makeSpell = (id: string, description = 'Test') => ContentPayloadSchema.parse({ kind: 'spell', definition: {
+    id, name: id, level: 0, school: 'evocation', castingTime: '1 action', range: 'Self',
+    components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false,
+    ritual: false, classes: [], description, resolution: [],
+  } });
+  const shared = makeSpell('homebrew_cst_shared');
+  const altered = makeSpell('homebrew_cst_altered');
+  const removed = makeSpell('homebrew_cst_removed');
+  const added = makeSpell('homebrew_cst_added');
+  const newAltered = makeSpell('homebrew_cst_altered', 'New text');
+  const old = [shared, altered, removed];
+  const next = [shared, newAltered, added];
+  const pkg = (revision: string, records = 3) => ({ revision, namespace: 'fixture:revisions', title: 'Fixture',
+    version: revision.slice(0, 1), records, bytes: 200, shards: [revision] });
+  function setup() {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'>) => (state.compendiumPackages ?? []).flatMap(entry =>
+      entry.revision === oldRevision ? old : entry.revision === newRevision ? next : [shared]);
+    const fixture = table({ packageEntries: entries, compendium: state => campaignCompendium(compendium, state.content, entries(state)) });
+    expect(applied(fixture.session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    return fixture;
+  }
+  const update: Intent = { kind: 'content.enable_package', data: { package: pkg(newRevision), expectedRevision: oldRevision } };
+  const draftWithSpell = (spellId: string) => ContentPayloadSchema.parse({ kind: 'feat', definition: {
+    id: 'homebrew_test_revision_feat', name: 'Dependency', category: 'origin', grants: [
+      { kind: 'effect', effect: { type: 'grant_spell', spellId, ability: 'wis', uses: 'at_will' } },
+    ],
+  } });
+
+  it('conta diferenças e troca atomicamente só com a revisão ativa esperada', () => {
+    expect(studioRevisionSummary(old, next)).toEqual({ added: 1, changed: 1, removed: 1, unchanged: 1 });
+    const { session, records } = setup();
+    expect(reason(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(newRevision) } }))).toContain('revisão ativa mudou');
+    expect(reason(session.handle(ANA.playerId, update))).toBeDefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: draftWithSpell(shared.definition.id) } }))).toBe(true);
+    const original = records();
+    const outcome = session.handle(GM.playerId, update);
+    expect(applied(outcome)).toBe(true);
+    expect(outcome.change?.ops).toEqual([{ op: 'add', path: '/compendiumPackages', value: [pkg(newRevision)] }]);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(newRevision)]);
+    expect(records()).toEqual(original);
+    expect(reason(session.handle(GM.playerId, update))).toContain('revisão ativa mudou');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision), expectedRevision: newRevision } }))).toBe(true);
+  });
+
+  it.each([altered.definition.id, removed.definition.id])('protege a entrada em uso %s sem alterar o estado', id => {
+    const { session } = setup();
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: draftWithSpell(id) } }))).toBe(true);
+    const original = session.state;
+    expect(reason(session.handle(GM.playerId, update))).toContain('em uso');
+    expect(session.state).toEqual(original);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(oldRevision)]);
+  });
+
+
+  it('protege dependências transitivas da regra usada e blocos de magia montados', () => {
+    const { session } = setup();
+    const grant = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+      id: 'homebrew_cst_dependent_feat', name: 'Dependent feat', category: 'origin', grants: [
+        { kind: 'effect', effect: { type: 'grant_spell', spellId: altered.definition.id, ability: 'wis', uses: 'at_will' } },
+      ],
+    } });
+    const draft = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+      id: 'homebrew_user_nested_feat', name: 'Nested feat', category: 'origin',
+      grants: [{ kind: 'feat', featId: grant.definition.id }],
+    } });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: draft } }))).toBe(true);
+    expect(studioRevisionProblem(session.state, [...old, grant], [...next, grant])).toContain(grant.definition.id);
+    // A referência montada aparece como ID composto em estado vivo, não como o ID da magia.
+    const blockId = 'spell_block:' + altered.definition.id + ':-:1:0:10:0';
+    const token = makeToken({ monsterId: blockId });
+    const state = { ...session.state, tokens: { [token.id]: token } };
+    expect(studioRevisionProblem(state, old, next)).toContain(altered.definition.id);
+  });
+
+  it('não aceita trocar uma revisão por outra origem ou quando a confirmação expirou', () => {
+    const { session } = setup();
+    const wrong: Intent = { kind: 'content.enable_package', data: { package: { ...pkg(newRevision), namespace: 'other' }, expectedRevision: oldRevision } };
+    expect(reason(session.handle(GM.playerId, wrong))).toContain('revisão ativa mudou');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(alternateRevision, 1), expectedRevision: oldRevision } }))).toBe(true);
+    expect(reason(session.handle(GM.playerId, update))).toContain('revisão ativa mudou');
   });
 });

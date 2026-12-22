@@ -213,3 +213,49 @@ test('GM materializes reference journals, roll tables and actor drafts without e
   const unauthorized=await player.page.evaluate(async ()=>(window as unknown as {vtt:VttApi}).vtt.sendIntent({kind:'studio.reference',data:{action:'table',table:{name:'Forbidden',formula:'1d6',rows:[{range:[1,6],text:'Forbidden'}]},visibility:'public'}}));
   expect(unauthorized).toMatchObject({ok:true,value:{status:'rejected'}});
 });
+
+test('GM previews and replaces an active package revision without losing rules or art', async ({ table: { gm, player } }) => {
+  const selectManifest = async (folder: string) => {
+    await gm.app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, resolve('src/main/compendium-studio/fixtures', folder, 'manifest.json'));
+  };
+  await selectManifest('v2');
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  const install = async () => {
+    await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+    await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+    await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  };
+  await install();
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.records).toBe(2);
+  const first = (await stateOf(player)).compendiumPackages?.[0];
+  if (!first) throw new Error('Missing active revision');
+  await selectManifest('v2-artwork');
+  await install();
+  await expect(library.getByLabel('Pacote e revisão').locator('option')).toHaveCount(2);
+  const installed = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.listStudioPackages());
+  if (!installed.ok) throw new Error('Missing installed packages');
+  const second = installed.value.find(pkg => pkg.revision !== first.revision);
+  if (!second) throw new Error('Missing second revision');
+  await library.getByLabel('Pacote e revisão').selectOption(second.revision);
+  await library.getByRole('button', { name: 'Trocar revisão ativa' }).click();
+  await expect(gm.page.getByText(/1 novas, 0 alteradas, 0 removidas e 2 preservadas/)).toBeVisible();
+  expect((await stateOf(player)).compendiumPackages).toEqual([first]);
+  await confirm(gm, 'Trocar revisão');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(second.revision);
+  const result = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  expect(result).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({
+    name: 'Sample gear', image: 'vtt-asset://e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555',
+  })]) });
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  await library.getByLabel('Pacote e revisão').selectOption(first.revision);
+  await library.getByRole('button', { name: 'Trocar revisão ativa' }).click();
+  await confirm(gm, 'Trocar revisão');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(first.revision);
+});

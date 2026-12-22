@@ -1,6 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
-import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest } from './compendium-studio';
+import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -77,6 +77,7 @@ export const IpcChannel = {
   importStudioPackage: 'content:import-studio-package',
   installStudioPackage: 'content:install-studio-package',
   enableStudioPackage: 'content:enable-studio-package',
+  previewStudioRevision: 'content:preview-studio-revision',
   listStudioPackages: 'content:list-studio-packages',
   browseStudioPackage: 'content:browse-studio-package',
   detailStudioEntry: 'content:detail-studio-entry',
@@ -588,7 +589,8 @@ export interface VttApi {
   cancelStudioPreview(): Promise<IpcResult<null>>;
   importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;
   installStudioPackage(id: string): Promise<IpcResult<StudioInstalledPackage | null>>;
-  enableStudioPackage(revision: string): Promise<IpcResult<null>>;
+  enableStudioPackage(request: StudioActivation): Promise<IpcResult<StudioRevisionPreview>>;
+  previewStudioRevision(request: StudioActivation): Promise<IpcResult<StudioRevisionPreview>>;
   listStudioPackages(): Promise<IpcResult<StudioInstalledPackage[]>>;
   browseStudioPackage(query: StudioLibraryQuery): Promise<IpcResult<StudioLibraryPage>>;
   detailStudioEntry(query: StudioLibraryDetailQuery): Promise<IpcResult<StudioLibraryDetail>>;

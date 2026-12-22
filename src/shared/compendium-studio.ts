@@ -120,6 +120,9 @@ export interface StudioImportResult { created: number; unchanged: number }
 
 /** Revisões instaladas localmente; não entram no snapshot da campanha. */
 export const StudioRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const StudioActivationSchema = z.strictObject({ revision: StudioRevisionSchema, expectedRevision: StudioRevisionSchema.optional() });
+export type StudioActivation = z.infer<typeof StudioActivationSchema>;
+export interface StudioRevisionPreview { added: number; removed: number; changed: number; unchanged: number; problem?: string }
 export const STUDIO_LIBRARY_PAGE_SIZE = 30;
 export const StudioLibraryQuerySchema = z.strictObject({
   revision: StudioRevisionSchema,

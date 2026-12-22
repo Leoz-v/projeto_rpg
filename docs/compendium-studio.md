@@ -53,7 +53,7 @@ Implementado:
 
 Pendências:
 
-- Troca segura de revisão, migração de referências, dependências externas e
+- Migração explícita de regras alteradas em uso, dependências externas e
   backup portátil de pacotes.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
@@ -127,5 +127,9 @@ A desativação conserva o pacote instalado; bloqueia a remoção enquanto
 uma definição removida estiver em uso no estado atual ou houver combate
 ou ações de ataque/salvaguarda pendentes. A campanha aberta em outra
 instalação precisa dos fragmentos de assets, assim como os mapas existentes.
-A troca de revisão com migração de referências e o backup portátil de
-pacotes ainda não estão implementados.
+A troca explícita de revisão (nota 0299) mostra uma prévia das diferenças
+nas regras e exige a revisão ativa esperada. A troca preserva os objetos
+da mesa e rejeita alterações ou remoções em uso, incluindo dependências
+transitivas. A troca para uma revisão anterior usa as mesmas verificações.
+Ambas as revisões permanecem instaladas. A migração de regras alteradas
+em uso e o backup portátil de pacotes ainda não estão implementados.

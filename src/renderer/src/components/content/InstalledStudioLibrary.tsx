@@ -27,7 +27,7 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
   const active = packages.find(pkg => pkg.revision === revision);
   const enabledSource = active && activePackages.find(pkg => pkg.namespace === active.namespace);
   const refreshArtwork = enabledSource?.revision === active?.revision && active !== undefined;
-  const currentlyEnabled = enabledSource !== undefined && !refreshArtwork;
+  const replacing = enabledSource !== undefined && !refreshArtwork;
 
   useEffect(() => {
     let live = true;
@@ -79,13 +79,23 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
     });
   }
   async function activate() {
-    if (!active || busy || currentlyEnabled) return;
+    if (!active || busy) return;
     setBusy(true); setError(''); setOutcome('');
     try {
-      if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;
-      const response = await window.vtt.enableStudioPackage(active.revision);
+      const request = { revision: active.revision, ...(replacing ? { expectedRevision: enabledSource.revision } : {}) };
+      if (replacing) {
+        const preview = await window.vtt.previewStudioRevision(request);
+        if (!preview.ok) { setError(preview.error.message); return; }
+        const { added, removed, changed, unchanged, problem } = preview.value;
+        if (problem) { setError(problem); return; }
+        const detail = enabledSource.version + ' (' + enabledSource.revision.slice(0, 8) + ') → ' + active.version + ' (' + active.revision.slice(0, 8) + '). '
+          + String(added) + ' novas, ' + String(changed) + ' alteradas, ' + String(removed) + ' removidas e ' + String(unchanged) + ' preservadas. '
+          + 'Regras alteradas ou removidas em uso impedem a troca; ambas as revisões ficam instaladas.';
+        if (!await confirmAction({ title: 'Trocar revisão ativa?', detail, action: 'Trocar revisão' })) return;
+      } else if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;
+      const response = await window.vtt.enableStudioPackage(request);
       if (!response.ok) setError(response.error.message);
-      else setOutcome(refreshArtwork ? 'Apresentação do pacote atualizada.' : 'Pacote ativado nesta campanha.');
+      else setOutcome(replacing ? 'Revisão ativa substituída.' : refreshArtwork ? 'Apresentação do pacote atualizada.' : 'Pacote ativado nesta campanha.');
     } catch { setError('Não foi possível ativar o pacote.'); }
     finally { setBusy(false); }
   }
@@ -133,8 +143,8 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
           </select>
         </label>
         <p className="hint">{active.records} entradas · {active.ready} compatíveis · {active.installedAssets} imagens · {active.unsupportedAssets} formatos não suportados</p>
-        <button type="button" disabled={busy || currentlyEnabled || active.ready === 0} onClick={() => { void activate(); }}>
-          {currentlyEnabled ? 'Outra revisão ativa' : refreshArtwork ? 'Atualizar arte da revisão ativa' : 'Ativar pacote na campanha'}
+        <button type="button" disabled={busy || active.ready === 0} onClick={() => { void activate(); }}>
+          {replacing ? 'Trocar revisão ativa' : refreshArtwork ? 'Atualizar arte da revisão ativa' : 'Ativar pacote na campanha'}
         </button>
         <form className="stack" onSubmit={event => { event.preventDefault(); if (query !== input.trim() || page !== 0) { setQuery(input.trim()); setPage(0); setResult(null); } }}>
           <label className="stack">Pesquisar no pacote

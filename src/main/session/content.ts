@@ -9,6 +9,7 @@ import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
+import { studioRevisionProblem } from '../compendium-studio/revision-change';
 
 type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
 
@@ -206,20 +207,29 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       const pkg = intent.data.package;
       const existing = ctx.current.compendiumPackages ?? [];
       const previous = existing.find(old => old.namespace === pkg.namespace);
-      if (previous && previous.revision !== pkg.revision) throw violation('Já existe outra revisão ativa dessa origem.');
+      const replacing = previous !== undefined && previous.revision !== pkg.revision;
+      if (replacing ? previous.revision !== intent.data.expectedRevision : intent.data.expectedRevision !== undefined) {
+        throw violation('A revisão ativa mudou. Confira a troca novamente.');
+      }
       if (previous && isDeepStrictEqual(previous, pkg)) return [];
       const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
       if (!checked.success || !ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Pacote acima dos limites ou biblioteca indisponível.');
       const state = { ...ctx.current, compendiumPackages: checked.data };
       let prospective: Compendium;
       let entries: readonly ContentPayload[];
+      let before: readonly ContentPayload[];
       try {
+        before = ctx.deps.packageEntries(ctx.current);
         entries = ctx.deps.packageEntries(state);
-        if (previous && !isDeepStrictEqual(ctx.deps.packageEntries(ctx.current), entries)) {
-          throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
-        }
         prospective = ctx.deps.compendium(state);
       } catch { throw violation('Os fragmentos do pacote ainda não estão disponíveis.'); }
+      if (previous && !replacing && !isDeepStrictEqual(before, entries)) {
+        throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
+      }
+      if (replacing) {
+        const problem = studioRevisionProblem(ctx.current, before, entries);
+        if (problem) throw violation(problem);
+      }
       const seen = new Set<string>();
       const overrides = new Set(Object.values(ctx.current.content ?? {}).filter(record => record.status === 'published')
         .map(record => record.kind + ':' + record.definition.id));
@@ -230,6 +240,13 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         if (overrides.has(key)) continue;
         const issue = contentReferenceProblem(prospective, entry);
         if (issue) throw violation(issue);
+      }
+      if (replacing) {
+        for (const record of Object.values(ctx.current.content ?? {})) {
+          if (record.status !== 'published') continue;
+          const issue = contentReferenceProblem(prospective, record);
+          if (issue) throw violation(issue);
+        }
       }
       return [{ op: 'add', path: '/compendiumPackages', value: checked.data }];
     }

@@ -148,7 +148,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   // Catálogo de conteúdo de todos os tipos (nota 0232).
   z.strictObject({ kind: z.literal('content.create'), data: z.strictObject({ content: ContentPayloadSchema }) }),
-  z.strictObject({ kind: z.literal('content.enable_package'), data: z.strictObject({ package: ActiveStudioPackageSchema }) }),
+  z.strictObject({ kind: z.literal('content.enable_package'), data: z.strictObject({ package: ActiveStudioPackageSchema, expectedRevision: Sha256Schema.optional() }) }),
   z.strictObject({ kind: z.literal('content.disable_package'), data: z.strictObject({ revision: Sha256Schema }) }),
   z.strictObject({ kind: z.literal('content.import_batch'), data: z.strictObject({
     entries: z.array(ContentPayloadSchema).min(1).max(MAX_CONTENT_ENTRIES)
