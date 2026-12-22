@@ -60,8 +60,8 @@ Implementado:
 
 Pendências:
 
-- Migração de efeitos ativos, pergaminhos e referências incompatíveis; backup portátil de
-  pacotes; seleção visual de dependências externas.
+- Migração de efeitos ativos, pergaminhos e referências incompatíveis, remoção de
+  revisões instaladas e seleção visual de dependências externas.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
 - Interpretador declarativo de automações, com validação de capacidades e
@@ -150,4 +150,24 @@ dependências transitivas. Quando itens compatíveis mudam, a reconciliação
 nativa ajusta as cópias em inventários e encontros após confirmação do
 plano (nota 0301). A revisão e a migração são atômicas. Criaturas de identidade estável também podem receber o novo bloco, preservando PV, inventário, usos gastos, retrato e tamanho da instância; modelos de encontro conservam a pegada padrão. Mudanças incompatíveis em recursos usados, transformações e áreas ativas são recusadas (nota 0302). Classes, espécies, antecedentes, talentos e magias em fichas podem mudar se o motor validar a construção anterior e prospectiva sem perder escolhas ou reservas em uso. O mesmo plano confirmado preserva o estado e recalcula as fichas (nota 0303). A troca para uma revisão anterior usa as mesmas verificações.
 Ambas as revisões permanecem instaladas. A migração das demais referências alteradas
-em uso e o backup portátil de pacotes ainda não estão implementados.
+em uso ainda não está implementada.
+
+## Recuperar a campanha com pacotes ativos (nota 0305)
+
+Com ao menos um pacote ativo, o mestre abre **Sessão** e escolhe
+**Exportar campanha com pacotes ativos**. Salve em um arquivo novo
+`.vttbackup`. Ele contém o estado privado da mesa, os descritores das
+revisões ativas, as regras jogáveis e a arte referenciada por essas regras.
+Guarde a cópia em local privado. A exportação falha se algum desses arquivos
+estiver ausente ou corrompido.
+
+Em **Hospedar mesa**, escolha **Restaurar cópia de recuperação…**, abra
+o arquivo e confira as revisões e a lista de mídias ausentes. **Criar cópia**
+grava uma campanha independente. A mesa pode usar os pacotes imediatamente,
+mesmo sem a biblioteca original. Para navegar pelos documentos de referência
+ou gerar outros rascunhos, instale o pacote de origem na biblioteca local.
+
+Imagens avulsas, fundos de mapas, cenas e sons que não sejam arte dos pacotes
+continuam dependendo do cache local. A cópia não inclui credenciais. O JSON
+de emergência continua disponível se o salvamento falhar e depende do cache
+local também para os fragmentos das regras.
