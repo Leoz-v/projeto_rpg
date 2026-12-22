@@ -519,6 +519,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.browseCompendium, (payload) => {
     const page = browseCompendium(
       compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload), studioResolver.entries(table.view()?.state),
+      definition => studioResolver.revisionOf(definition),
     );
     const lookup = lookupArtwork();
     return { ...page, entries: page.entries.map(entry => {

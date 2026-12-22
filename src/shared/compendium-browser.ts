@@ -1,6 +1,7 @@
 import type { ContentKind } from './protocol/content';
 import type { Size } from 'rules-engine/schemas';
 import { z } from 'zod';
+import { Sha256Schema } from './protocol/common';
 
 export const COMPENDIUM_CATEGORIES = ['items', 'spells', 'creatures', 'character', 'rules'] as const;
 export const COMPENDIUM_SOURCES = ['srd', 'campaign'] as const;
@@ -17,13 +18,15 @@ export const COMPENDIUM_QUERY_LIMIT = 100;
 export const CompendiumQuerySchema = z.strictObject({
   query: z.string().max(COMPENDIUM_QUERY_LIMIT),
   category: z.enum(['all', ...COMPENDIUM_CATEGORIES]),
-  source: z.enum(['all', ...COMPENDIUM_SOURCES]),
+  source: z.enum(['all', ...COMPENDIUM_SOURCES, 'homebrew', 'studio']),
+  studioRevision: Sha256Schema.optional(),
   page: z.int().nonnegative(),
   pack: z.enum(COMPENDIUM_PACK_IDS).optional(),
-});
+}).refine(query => !query.studioRevision || query.source === 'studio', 'Escolha uma fonte de pacote ativo.');
 export type CompendiumQuery = z.infer<typeof CompendiumQuerySchema>;
 
 export interface CompendiumEntry {
+  studioRevision?: string;
   contentKind?: ContentKind;
   image?: string;
   creatureSize?: Size;

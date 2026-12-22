@@ -228,6 +228,8 @@ A cópia `.vttbackup` em Sessão inclui o estado da campanha e os fragmentos e a
 
 A extensão v1 do manifesto v2 compartilha a revisão dos schemas, a identidade de origem e o cálculo do resumo de conteúdo com o exportador. Versões incompatíveis são recusadas na prévia. Pacotes anteriores sem extensão continuam aceitos (nota 0306).
 
+O navegador do compêndio identifica os livros ativos pela definição verificada que entrou no catálogo. Uma publicação local com o mesmo ID conserva a origem homebrew (nota 0316).
+
 ## Histórico do projeto
 
 O roadmap original está encerrado. O histórico das fases, decisões, revisões, trilhas paralelas e ideias adiadas permanece em [`docs/roadmap.md`](docs/roadmap.md). As marcações históricas não são uma fila de trabalho obrigatória. Novas tarefas seguem o pedido do usuário e os princípios do projeto.

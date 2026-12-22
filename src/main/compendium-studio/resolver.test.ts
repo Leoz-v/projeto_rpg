@@ -31,6 +31,8 @@ describe('fragmentos de regras de pacotes', () => {
       await resolver.prepare(state, hash => Promise.resolve(store.read(hash)?.bytes));
       expect(resolver.ready(state)).toBe(true);
       const entries = resolver.entries(state);
+      expect(entries.every(entry => resolver.revisionOf(entry.definition) === descriptor.revision)).toBe(true);
+      expect(resolver.revisionOf({ ...entries[0]?.definition })).toBeUndefined();
       expect(entries.map(entry => entry.kind)).toEqual(expect.arrayContaining(['item', 'spell']));
       const merged = campaignCompendium(loadSrdCompendium(), {}, entries);
       expect(merged.items.some(item => item.name === 'Sample gear')).toBe(true);
