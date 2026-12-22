@@ -60,7 +60,7 @@ Implementado:
 
 Pendências:
 
-- Migração explícita de regras em uso além dos itens e criaturas; backup portátil de
+- Migração de efeitos ativos, pergaminhos e referências incompatíveis; backup portátil de
   pacotes; seleção visual de dependências externas.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
@@ -139,6 +139,6 @@ nas regras e exige a revisão ativa esperada. A troca preserva os objetos
 da mesa e rejeita remoções e alterações incompatíveis em uso, incluindo
 dependências transitivas. Quando itens compatíveis mudam, a reconciliação
 nativa ajusta as cópias em inventários e encontros após confirmação do
-plano (nota 0301). A revisão e a migração são atômicas. Criaturas de identidade estável também podem receber o novo bloco, preservando PV, inventário, usos gastos, retrato e tamanho da instância; modelos de encontro conservam a pegada padrão. Mudanças incompatíveis em recursos usados, transformações e áreas ativas são recusadas (nota 0302). A troca para uma revisão anterior usa as mesmas verificações.
-Ambas as revisões permanecem instaladas. A migração das demais regras alteradas
+plano (nota 0301). A revisão e a migração são atômicas. Criaturas de identidade estável também podem receber o novo bloco, preservando PV, inventário, usos gastos, retrato e tamanho da instância; modelos de encontro conservam a pegada padrão. Mudanças incompatíveis em recursos usados, transformações e áreas ativas são recusadas (nota 0302). Classes, espécies, antecedentes, talentos e magias em fichas podem mudar se o motor validar a construção anterior e prospectiva sem perder escolhas ou reservas em uso. O mesmo plano confirmado preserva o estado e recalcula as fichas (nota 0303). A troca para uma revisão anterior usa as mesmas verificações.
+Ambas as revisões permanecem instaladas. A migração das demais referências alteradas
 em uso e o backup portátil de pacotes ainda não estão implementados.

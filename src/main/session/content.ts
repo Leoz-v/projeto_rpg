@@ -237,7 +237,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       let migrationOps: PatchOp[] = [];
       let visionMapIds: string[] = [];
       if (replacing) {
-        const plan = studioRevisionMigration(ctx.current, before, entries, prospective);
+        const plan = studioRevisionMigration(ctx.current, before, entries, prospective, ctx.deps.compendium(ctx.current));
         if (plan.problem) throw violation(plan.problem);
         if (plan.migration?.digest !== intent.data.migrationDigest) {
           throw violation('A migração mudou ou ainda não foi confirmada. Confira a prévia novamente.');

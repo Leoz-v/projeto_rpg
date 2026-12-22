@@ -1,7 +1,8 @@
 import { join, resolve } from 'node:path';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { ContentPayloadSchema } from '../src/shared/protocol/content';
-import { StudioManifestSchema, StudioPackRecordsSchema } from '../src/shared/compendium-studio';
+import { StudioCatalogSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioReportSchema } from '../src/shared/compendium-studio';
+import { CharacterSchema } from 'rules-engine/schemas';
 import type { VttApi } from '../src/shared/ipc';
 import { confirm, expect, joinTable, openTool, test } from './support/app';
 import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
@@ -382,4 +383,81 @@ test('GM upgrades creature statistics and retains the placed NPC state on both c
   await expect.poll(() => tokenOf(player, 'Existing NPC')).toMatchObject({ id: original.id, hp: original.hp, npcPortrait: original.npcPortrait, image: original.image });
   const block = await player.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), original.monsterId);
   expect(block).toMatchObject({ ok: true, value: { creature: { ac: 17, hp: { average: 20 }, size: ['medium', 'small'] } } });
+});
+
+test('GM updates a character class revision and both clients derive the new sheet from unchanged choices', async ({ table: { gm, player } }, testInfo) => {
+  const source = resolve('src/main/compendium-studio/fixtures/v2');
+  const rules = StudioPackRecordsSchema.parse(JSON.parse(await readFile(resolve('packages/rules-engine/src/srd/data/classes.json'), 'utf8')));
+  const fighter = rules.find(entry => entry.id === 'fighter');
+  if (!fighter) throw new Error('Missing fighter fixture');
+  const alias = 'fixture_class';
+  const name = 'Package fighter';
+  const first = ContentPayloadSchema.parse({ kind: 'class', definition: { ...fighter, id: 'homebrew_fixture_class', name } });
+  if (first.kind !== 'class') throw new Error('Wrong class fixture');
+  const manifests = await Promise.all(['1.0.0', '1.0.1'].map(async (version, index) => {
+    const folder = testInfo.outputPath('class-revision-' + String(index));
+    await cp(source, folder, { recursive: true });
+    const manifest = StudioManifestSchema.parse(JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8')));
+    const pack = { id: 'classes', title: 'Classes', type: 'class', count: 1, format: 'rules-engine', path: 'packs/classes.json', supplement: 'supplements/classes.json' };
+    await writeFile(join(folder, 'manifest.json'), JSON.stringify({ ...manifest, version, packs: [...manifest.packs, pack] }));
+    const catalog = StudioCatalogSchema.parse(JSON.parse(await readFile(join(folder, 'catalog.json'), 'utf8')));
+    catalog[alias] = { name, collection: 'classes', sourcePack: 'classes', sourceId: 'synthetic_fighter', links: {} };
+    await writeFile(join(folder, 'catalog.json'), JSON.stringify(catalog));
+    const report = StudioReportSchema.parse(JSON.parse(await readFile(join(folder, 'conversion-report.json'), 'utf8')));
+    await writeFile(join(folder, 'conversion-report.json'), JSON.stringify({ ...report, converted: { ...report.converted, classes: 1 } }));
+    await writeFile(join(folder, pack.path), JSON.stringify([{ ...first.definition, id: alias, ...(index ? { hitDie: 12 } : {}) }]));
+    await writeFile(join(folder, pack.supplement), JSON.stringify({ [alias]: { _id: 'synthetic_fighter' } }));
+    return join(folder, 'manifest.json');
+  }));
+  const [oldManifest, newManifest] = manifests;
+  if (!oldManifest || !newManifest) throw new Error('Missing package revisions');
+  const choose = async (path: string) => gm.app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+  }, path);
+  await choose(oldManifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  const install = async (version: string) => {
+    await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+    await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+    await expect(studio.getByText('Revisão instalada: fixture · ' + version)).toBeVisible();
+  };
+  await install('1.0.0');
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.version).toBe('1.0.0');
+  const options = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.contentTemplates('class'));
+  if (!options.ok) throw new Error('No class templates');
+  const classId = options.value.find(entry => entry.name === name)?.id;
+  if (!classId) throw new Error('Missing imported class');
+  expect(await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Migrating character' } })))
+    .toMatchObject({ ok: true, value: { status: 'applied' } });
+  const characterId = Object.values((await stateOf(player)).characters).find(character => character.name === 'Migrating character')?.id;
+  if (!characterId) throw new Error('Missing character');
+  const fixture = CharacterSchema.parse((JSON.parse(await readFile(resolve('packages/rules-engine/tests/fixtures/dwarf-fighter-5.json'), 'utf8')) as { character: unknown }).character);
+  const steps = CharacterSchema.shape.steps.parse(JSON.parse(JSON.stringify(fixture.steps.slice(0, 3)).replaceAll('"fighter"', JSON.stringify(classId))));
+  expect(await player.page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.update', data }),
+    { characterId, baseScores: fixture.baseScores, steps })).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const original = (await stateOf(gm)).characters[characterId];
+  if (!original) throw new Error('Missing GM character');
+  const originalSheet = await player.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.characterSheet(id), characterId);
+  if (!originalSheet.ok || !originalSheet.value.sheet) throw new Error('Missing initial sheet');
+  const expectedHp = originalSheet.value.sheet.hpMax.total + 2;
+  await choose(newManifest);
+  await install('1.0.1');
+  await expect(library.getByLabel('Pacote e revisão').locator('option')).toHaveCount(2);
+  const installed = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.listStudioPackages());
+  if (!installed.ok) throw new Error('Missing package list');
+  const next = installed.value.find(pkg => pkg.version === '1.0.1');
+  if (!next) throw new Error('Missing new revision');
+  await library.getByLabel('Pacote e revisão').selectOption(next.revision);
+  await library.getByRole('button', { name: 'Trocar revisão ativa' }).click();
+  await expect(gm.page.getByText(/Personagens em uso: Migrating character .*PV máximos/)).toBeVisible();
+  await confirm(gm, 'Trocar revisão');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(next.revision);
+  expect((await stateOf(gm)).characters[characterId]).toEqual(original);
+  await expect.poll(() => player.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.characterSheet(id), characterId))
+    .toMatchObject({ ok: true, value: { sheet: { complete: true, hpMax: { total: expectedHp } } } });
 });

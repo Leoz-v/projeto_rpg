@@ -117,15 +117,21 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium,
   return view;
 }
 
-function computeSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
-  if (record.baseScores === null) return { sheet: null, names: {}, details: {} };
+/** Cálculo nativo compartilhado com a validação de uma revisão de compêndio. */
+export function deriveSessionCharacter(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): DerivedSheet | null {
+  if (record.baseScores === null) return null;
   const character: Character = { id: ENGINE_CHARACTER_ID, name: record.name, baseScores: record.baseScores, steps: record.steps };
   // O motor usa ids snake_case; a ordem dos ajustes é estável no estado.
   const adjustments = record.adjustments.flatMap((a, i) => a.suspendedEffects ? [] : [{ id: `adjustment_${i + 1}`, name: a.name, effects: a.effects, ...(a.weapon !== undefined ? { weapon: a.weapon } : {}) }]);
   // A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha.
   const creature = record.form ? compendium.creatures.find((c) => c.id === record.form?.monsterId) : undefined;
   const form = record.form && creature ? { creature, keepMental: record.form.keepMental, keepItems: record.form.keepItems } : undefined;
-  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) }, requestedToolCheck);
+  return deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) }, requestedToolCheck);
+}
+
+function computeSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
+  const sheet = deriveSessionCharacter(record, compendium, requestedToolCheck);
+  if (!sheet) return { sheet: null, names: {}, details: {} };
   const index = indexOf(compendium);
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).

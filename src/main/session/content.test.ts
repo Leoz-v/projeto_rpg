@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
   ContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
-  type SessionCharacter, type SessionState, SessionStateSchema,
+  type ContentPayload, type SessionCharacter, type SessionState, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
 import { makeToken } from '../../shared/protocol/test-fixtures';
@@ -897,5 +897,86 @@ describe('migração de criaturas em uso de revisões do compêndio', () => {
       expect(reason(session.handle(GM.playerId, upgrade('f'.repeat(64))))).toMatch(/tamanho em uso|recurso gasto/);
       expect(session.state).toEqual(snapshot);
     }
+  });
+});
+
+describe('migração de regras de personagem em revisões do compêndio', () => {
+  const fighter = compendium.classes.find(entry => entry.id === 'fighter');
+  if (!fighter) throw new Error('Missing class');
+  const classId = 'homebrew_cst_' + 'd'.repeat(64);
+  const spellId = 'homebrew_cst_' + 'e'.repeat(64);
+  const speciesId = 'homebrew_cst_' + 'f'.repeat(64);
+  const imported = ContentPayloadSchema.parse({ kind: 'class', definition: { ...fighter, id: classId, name: 'Imported fighter' } });
+  const updated = ContentPayloadSchema.parse({ kind: 'class', definition: { ...fighter, id: classId, name: 'Imported fighter', hitDie: 12 } });
+  const spell = (level: number, description: string) => ContentPayloadSchema.parse({ kind: 'spell', definition: {
+    id: spellId, name: 'Imported cantrip', level, school: 'evocation', castingTime: '1 action', range: 'Self',
+    components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false, ritual: false,
+    classes: [], description, resolution: [],
+  } });
+  const species = ContentPayloadSchema.parse({ kind: 'species', definition: { ...dwarf, id: speciesId,
+    levels: dwarf.levels.map((row, index) => index === 0 ? { ...row, grants: [...row.grants,
+      { kind: 'effect', effect: { type: 'grant_spell', spellId, ability: 'wis', uses: 'at_will' } }] } : row),
+  } });
+  const oldRevision = '1'.repeat(64), newRevision = '2'.repeat(64);
+  function setup(old: ContentPayload[], next: ContentPayload[], rule: 'class' | 'species') {
+    const pkg = (revision: string) => ({ revision, namespace: 'module:builds', title: 'Builds', version: revision.slice(0, 1), records: old.length, bytes: 200, shards: [revision] });
+    const entries = (state: Pick<SessionState, 'compendiumPackages'> | undefined) => (state?.compendiumPackages ?? []).flatMap(pkg => pkg.revision === oldRevision ? old : next);
+    const resolve = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined) => campaignCompendium(compendium, state?.content, entries(state));
+    const { session } = table({ packageEntries: entries, compendium: resolve,
+      characterSheet: (character, state) => characterSheet(character, resolve(state)).sheet ?? undefined });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Adventurer' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    const steps = CharacterSchema.shape.steps.parse(JSON.parse(JSON.stringify(fixture.steps.slice(0, 3))
+      .replaceAll(rule === 'class' ? '"fighter"' : '"dwarf"', JSON.stringify(rule === 'class' ? classId : speciesId))));
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps } }))).toBe(true);
+    const record = () => {
+      const character = session.state.characters[characterId];
+      if (!character) throw new Error('Missing character');
+      return character;
+    };
+    const sheet = () => characterSheet(record(), resolve(session.state)).sheet;
+    const preview = () => studioRevisionMigration(session.state, old, next, resolve({ ...session.state, compendiumPackages: [pkg(newRevision)] }), resolve(session.state));
+    const upgrade = (migrationDigest?: string): Intent => ({ kind: 'content.enable_package', data: { package: pkg(newRevision),
+      expectedRevision: oldRevision, ...(migrationDigest ? { migrationDigest } : {}) } });
+    return { session, characterId, record, sheet, preview, upgrade };
+  }
+
+  it('recalcula uma classe compatível sem refazer escolhas e rejeita a confirmação obsoleta', () => {
+    const { session, characterId, record, sheet, preview, upgrade } = setup([imported], [updated], 'class');
+    const before = sheet()?.hpMax.total;
+    const plan = preview();
+    expect(plan.problem).toBeUndefined();
+    expect(plan.migration?.characters).toMatchObject([{ id: characterId, rules: 1 }]);
+    expect(reason(session.handle(GM.playerId, upgrade()))).toContain('confirmada');
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
+    const edited = record();
+    expect(reason(session.handle(GM.playerId, upgrade(plan.migration?.digest)))).toContain('prévia novamente');
+    const fresh = preview();
+    expect(applied(session.handle(GM.playerId, upgrade(fresh.migration?.digest)))).toBe(true);
+    expect(record()).toEqual(edited);
+    expect(sheet()?.complete).toBe(true);
+    expect(sheet()?.hpMax.total).toBe((before ?? 0) + 2);
+  });
+
+  it('atualiza magia concedida por uma espécie sem perder seu vínculo', () => {
+    const { session, record, sheet, preview, upgrade } = setup([species, spell(0, 'old')], [species, spell(0, 'new')], 'species');
+    expect(sheet()?.spellcasting.castable).toEqual(expect.arrayContaining([expect.objectContaining({ spellId, level: 0 })]));
+    const snapshot = record();
+    const plan = preview();
+    expect(plan.problem).toBeUndefined();
+    expect(plan.migration?.characters[0]?.rules).toBe(2);
+    expect(applied(session.handle(GM.playerId, upgrade(plan.migration?.digest)))).toBe(true);
+    expect(record()).toEqual(snapshot);
+    expect(sheet()?.spellcasting.castable).toEqual(expect.arrayContaining([expect.objectContaining({ spellId, level: 0 })]));
+  });
+
+  it('recusa a mudança de círculo de uma magia conhecida e conserva a ficha', () => {
+    const { session, preview, upgrade } = setup([species, spell(0, 'old')], [species, spell(1, 'new')], 'species');
+    const snapshot = session.state;
+    expect(preview().problem).toMatch(/círculo|validação|escolhas/);
+    expect(reason(session.handle(GM.playerId, upgrade('a'.repeat(64))))).toMatch(/círculo|validação|escolhas/);
+    expect(session.state).toEqual(snapshot);
   });
 });

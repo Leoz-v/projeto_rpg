@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import type { Compendium } from 'rules-engine';
+import { loadSrdCompendium, type Compendium } from 'rules-engine';
 import type { Inventory } from 'rules-engine/schemas';
 import { applyPatch, type PatchOp } from '../../shared/protocol';
 import { itemEditImpact } from '../session/item-edit';
 import { creatureCopies, creatureRevisionImpact } from './creature-revision';
+import { characterRevisionImpact } from './character-revision';
+import { campaignCompendium } from '../campaign-compendium';
 import type { ContentPayload, SessionState } from '../../shared/protocol';
 import type { StudioMigrationPreview, StudioRevisionPreview } from '../../shared/compendium-studio';
 
@@ -26,20 +28,24 @@ export function studioRevisionSummary(before: readonly ContentPayload[], after: 
 
 /** Identidades exatas, inclusive o ID da magia nos blocos montados. Nunca
  * interpreta texto livre nem procura substrings. */
-function visitReferences(root: unknown, visit: (id: string) => void, allowedItems?: ReadonlySet<string>, inventoryRows?: WeakSet<object>, allowedCreatures?: ReadonlySet<string>, creatureRows?: WeakSet<object>): void {
-  const stack: unknown[] = [root];
+function visitReferences(root: unknown, visit: (id: string) => void, allowedItems?: ReadonlySet<string>, inventoryRows?: WeakSet<object>,
+  allowedCreatures?: ReadonlySet<string>, creatureRows?: WeakSet<object>, allowedCharacterIds?: ReadonlySet<string>, characterTrees?: WeakSet<object>): void {
+  const stack: { value: unknown; character: boolean }[] = [{ value: root, character: false }];
   while (stack.length) {
-    const value = stack.pop();
+    const node = stack.pop();
+    if (!node) break;
+    const { value } = node;
     if (typeof value === 'string') {
-      visit(value);
+      if (!node.character || !allowedCharacterIds?.has(value)) visit(value);
       const spell = /^spell_block:([^:]+):/.exec(value)?.[1];
       if (spell) visit(spell);
     } else if (value !== null && typeof value === 'object') {
+      const character = node.character || (characterTrees?.has(value) ?? false);
       for (const [key, child] of Object.entries(value)) {
-        visit(key);
+        if (!character || !allowedCharacterIds?.has(key)) visit(key);
         if (typeof child === 'string' && ((key === 'itemId' && allowedItems?.has(child) && inventoryRows?.has(value)) ||
             (key === 'monsterId' && allowedCreatures?.has(child) && creatureRows?.has(value)))) continue;
-        stack.push(child);
+        stack.push({ value: child, character });
       }
     }
   }
@@ -100,7 +106,7 @@ interface StudioMigrationPlan {
 
 /** Protege referências transitivas e resolve apenas as migrações de itens
  * e criaturas contempladas pelos respectivos planos. Nenhum patch é aplicado aqui. */
-export function studioRevisionMigration(state: SessionState, before: readonly ContentPayload[], after: readonly ContentPayload[], prospective?: Compendium): StudioMigrationPlan {
+export function studioRevisionMigration(state: SessionState, before: readonly ContentPayload[], after: readonly ContentPayload[], prospective?: Compendium, previous?: Compendium): StudioMigrationPlan {
   if (state.combat !== null || Object.keys(state.pendingAttacks).length || Object.keys(state.pendingSaves).length) {
     return { ops: [], problem: 'Encerre o combate e as ações pendentes antes de trocar uma revisão.' };
   }
@@ -147,23 +153,34 @@ export function studioRevisionMigration(state: SessionState, before: readonly Co
   const candidateCreatures = new Set(changed.filter(entry => entry.kind === 'creature' && !indirect.has(entry.definition.id)).map(entry => entry.definition.id));
   const creatures = creatureCopies(state, candidateCreatures);
   const allowedCreatures = new Set(prospective ? [...creatures.copies.keys()] : []);
+  const nextKeys = new Set(next.map(identity));
+  const progression = new Set(old.filter(entry => affected.has(entry.definition.id) && nextKeys.has(identity(entry)) &&
+    (entry.kind === 'class' || entry.kind === 'subclass' || entry.kind === 'species' || entry.kind === 'background' || entry.kind === 'feat' || entry.kind === 'spell'))
+    .map(entry => entry.definition.id));
+  // O mapa anterior vem do mesmo resolvedor; o fallback é o catálogo
+  // nativo com as regras anteriores para os consumidores de teste.
+  const characters = prospective && progression.size
+    ? characterRevisionImpact(state, previous ?? campaignCompendium(loadSrdCompendium(), state.content, before), prospective, progression)
+    : undefined;
+  if (characters?.problem) return { ops: [], problem: characters.problem };
   let reference: string | undefined;
   for (const [key, value] of Object.entries(state)) {
     if (key === 'compendiumPackages' || key === 'chat') continue;
-    visitReferences(value, id => { if (affected.has(id)) reference ??= id; }, allowed, rows, allowedCreatures, creatures.rows);
+    visitReferences(value, id => { if (affected.has(id)) reference ??= id; }, allowed, rows, allowedCreatures, creatures.rows, progression, characters?.trees);
     if (reference) return { ops: [], problem: 'Uma entrada alterada ou removida ainda está em uso: ' + reference };
   }
-  if (!prospective || (!allowed.size && !allowedCreatures.size)) return { ops: [] };
+  if (!prospective || (!allowed.size && !allowedCreatures.size && !characters?.characters.length)) return { ops: [] };
 
   // Cada operação parte do inventário já ajustado pelo item anterior,
   // para nunca sobrescrever mudanças de outro item no mesmo dono.
   const items: StudioMigrationPreview['items'] = [];
   const migratedCreatures: StudioMigrationPreview['creatures'] = [];
-  const visionMapIds = new Set<string>();
+  const visionMapIds = new Set<string>(characters?.mapIds ?? []);
   const ops: PatchOp[] = [];
   const nextItems = new Map(next.filter(entry => entry.kind === 'item').map(entry => [entry.definition.id, entry]));
   let working = state;
   const hash = createHash('sha256').update(state.campaign.id);
+  if (characters?.characters.length) hash.update(JSON.stringify(characters.confirmed));
   for (const entry of changed) {
     const id = entry.definition.id;
     if (entry.kind !== 'item' || !allowed.has(id)) continue;
@@ -207,7 +224,7 @@ export function studioRevisionMigration(state: SessionState, before: readonly Co
     hash.update(JSON.stringify([entry, replacement, confirmed]));
   }
   return { ops: [...new Map(ops.map(op => [op.path, op])).values()],
-    migration: { digest: hash.digest('hex'), items, creatures: migratedCreatures }, visionMapIds: [...visionMapIds] };
+    migration: { digest: hash.digest('hex'), items, creatures: migratedCreatures, characters: characters?.characters ?? [] }, visionMapIds: [...visionMapIds] };
 }
 
 export function studioRevisionProblem(state: SessionState, before: readonly ContentPayload[], after: readonly ContentPayload[]): string | undefined {

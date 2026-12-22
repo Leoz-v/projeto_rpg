@@ -423,7 +423,7 @@ async function enableStudioPackage(table: TableController, assets: AssetStore, r
     if (preview) {
       if (!replacing) return summary;
       const prospective = { ...current, compendiumPackages: checked.data };
-      const plan = studioRevisionMigration(current, studioResolver.entries(current), studioResolver.entries(prospective), getCompendium(prospective));
+      const plan = studioRevisionMigration(current, studioResolver.entries(current), studioResolver.entries(prospective), getCompendium(prospective), getCompendium(current));
       return { ...summary, ...(plan.problem ? { problem: plan.problem } : {}), ...(plan.migration ? { migration: plan.migration } : {}) };
     }
     const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg, ...(expectedRevision ? { expectedRevision } : {}),

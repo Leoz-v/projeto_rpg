@@ -135,6 +135,7 @@ export interface StudioMigrationPreview {
   digest: string;
   items: { id: string; name: string; copies: number; changes: string[] }[];
   creatures: { id: string; name: string; tokens: number; encounters: number; changes: string[] }[];
+  characters: { id: string; name: string; rules: number; changes: string[] }[];
 }
 export interface StudioRevisionPreview { added: number; removed: number; changed: number; unchanged: number; problem?: string; migration?: StudioMigrationPreview }
 export const STUDIO_LIBRARY_PAGE_SIZE = 30;
