@@ -1,16 +1,19 @@
 import { ConditionSchema, CreatureSchema, type Creature } from 'rules-engine/schemas';
+import { monsterProficiencyBonus } from 'rules-engine/math';
 import { effectiveConditions } from 'rules-engine/conditions';
 import { confirmAction, confirmThen } from '../../../store/confirm';
-import { NpcAbilityEdit, NpcDefinitionSidebar, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
+import { NpcAbilityEdit, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
+import { NpcDefinitionSidebar } from '../components/NpcDefinitionSidebar';
+import { npcDraftEffectPills } from '../components/npc-trait-draft';
 import { createPortal } from 'react-dom';
-import { useItemTableControls } from '../components/TidyItemTable';
+import { ItemsActionBar, useItemTableControls } from '../components/TidyItemTable';
+import { NPC_GEAR_SECTION, NPC_CONTAINER_SECTION, NPC_INVENTORY_GROUPS, npcInventorySectionKey, NpcGearTable, type NpcInventoryPanelOptions } from '../components/NpcGearTable';
 import { NpcSpellReferenceWindow } from '../components/NpcSpellReferenceWindow';
 import { npcSpellReference } from '../components/npc-spell-presentation';
 import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcSpellbookEditor';
 import type { LoadNpcSpellCatalog } from '../components/NpcSpellCatalog';
 import { spellChatMessage } from '../spellbook';
-import { npcGearRows, type NpcGearSort } from './npc-gear';
-import { Fragment, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { NpcTraits, npcCreatureTypeLabel, npcMovementPills, type NpcEffectiveDefenses } from '../components/NpcTraits';
 import { SecondaryAbilityScore } from '../components/SecondaryAbilityScore';
@@ -84,9 +87,9 @@ export interface TidyNpcSheetProps {
   inCombat?: boolean;
   tokenInCombat?: boolean;
   /** Host-owned persistent inventory; statblock gear remains a separate reference. */
-  inventoryPanel?: ReactNode;
+  inventoryPanel?: ((options: NpcInventoryPanelOptions) => ReactNode) | null;
   /** Existing host-owned effects and duration controls for the linked token. */
-  actorEffectsPanel?: ReactNode;
+  actorEffectsPanel?: ((options: { draft?: Creature; change: (next: Creature) => void; disabled: boolean; unlocked: boolean; active: boolean; theme: TidyTheme }) => ReactNode) | null;
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
   editorPanel?: ReactNode;
   definitionEdit?: NpcDefinitionEdit;
@@ -177,21 +180,34 @@ function NpcSheetInstance({
   const [definitionBusy, setDefinitionBusy] = useState(false);
   const [spellEditRequest, setSpellEditRequest] = useState<NpcSpellEditRequest | null>(null);
   const [editSidebarExpanded, setEditSidebarExpanded] = useState(true);
+  const [privateEditingTab, setPrivateEditingTab] = useState<'biography' | 'journal' | null>(null);
   const definitionPending = useRef(false);
-  const unlocked = isGm && definitionDraft !== null && definitionEdit !== undefined;
+  const unlocked = isGm && definitionDraft !== null;
   const draft = unlocked ? definitionDraft.value : undefined;
   const draftDirty = definitionDraft !== null && JSON.stringify(definitionDraft.original) !== JSON.stringify(definitionDraft.value);
   const draftStale = definitionDraft !== null && definitionDraft.sourceKey !== definitionEdit?.sourceKey;
+  const draftDisabled = definitionBusy || draftStale || !definitionEdit?.available;
   const validation = draft ? CreatureSchema.safeParse(draft) : null;
-  const changeDefinition = (value: Creature) => { if (!definitionPending.current) setDefinitionDraft(current => current ? { ...current, value } : current); };
+  const latestDefinition = useRef({ active: true, draft: definitionDraft, available: definitionEdit?.available === true, sourceKey: definitionEdit?.sourceKey });
+  useLayoutEffect(() => {
+    latestDefinition.current = { active: true, draft: definitionDraft, available: definitionEdit?.available === true, sourceKey: definitionEdit?.sourceKey };
+    return () => { latestDefinition.current = { ...latestDefinition.current, active: false }; };
+  }, [definitionDraft, definitionEdit?.available, definitionEdit?.sourceKey]);
+  const currentDraft = () => {
+    const now = latestDefinition.current;
+    return now.active && now.draft === definitionDraft && now.available && now.sourceKey === definitionDraft?.sourceKey;
+  };
+  const changeDefinition = (value: Creature) => {
+    if (!definitionPending.current && currentDraft()) setDefinitionDraft(current => current && current === definitionDraft ? { ...current, value } : current);
+  };
   const discardDefinition = () => {
     if (definitionPending.current) return;
-    if (draftDirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, () => setDefinitionDraft(null));
+    if (draftDirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, () => { if (!definitionPending.current && latestDefinition.current.active && latestDefinition.current.draft === definitionDraft) setDefinitionDraft(null); });
     else setDefinitionDraft(null);
   };
   const closeSheet = () => {
     if (definitionPending.current) return;
-    if (draftDirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, onClose);
+    if (draftDirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, () => { if (!definitionPending.current && latestDefinition.current.active && latestDefinition.current.draft === definitionDraft) onClose(); });
     else onClose();
   };
   const saveDefinition = async () => {
@@ -200,6 +216,7 @@ function NpcSheetInstance({
     setDefinitionBusy(true);
     try {
       if (!(await confirmAction({ title: 'Salvar variante da criatura?', detail: 'Uma nova definição será publicada no compêndio da campanha e usada somente por este token. O bloco original, os outros tokens e os PV atuais permanecem iguais.', action: 'Salvar variante' }))) return;
+      if (!currentDraft()) { setErrorBanner('O bloco ou a disponibilidade da edição mudou. Revise o estado atual.'); return; }
       const problem = await definitionEdit.save(validation.data);
       setErrorBanner(problem);
       if (!problem) setDefinitionDraft(null);
@@ -210,8 +227,6 @@ function NpcSheetInstance({
       setDefinitionBusy(false);
     }
   };
-  const [gearSearch, setGearSearch] = useState('');
-  const [gearSort, setGearSort] = useState<NpcGearSort>('name');
   const headerRef = useRef<HTMLElement>(null);
   const [deathTray, setDeathTray] = useState<DeathTrayPreference | null>(null);
   const [deathConfigOpen, setDeathConfigOpen] = useState(false);
@@ -230,12 +245,18 @@ function NpcSheetInstance({
   const [spellReference, setSpellReference] = useState<{ blockKey: string | undefined; entry: MonsterSpellEntry } | null>(null);
   const [detailTarget, setDetailTarget] = useState<NpcRollTarget | null>(null);
   const [menusEnabled] = useTidySetting('useContextMenu');
-  const { openMenu } = useTidyContextMenu();
+  const { openMenu, closeMenu } = useTidyContextMenu();
+  useEffect(() => {
+    closeMenu();
+    setDetailTarget(null); setShowArmorDetails(false); setExhaustionOpen(false); setSpellReference(null);
+    if (!unlocked) setSpellEditRequest(null);
+  }, [unlocked, closeMenu]);
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
   const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
+  const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', false);
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
   const setPortraitShape = (shape: PortraitShape) => {
-    if (!unlocked || !scope) return;
+    if (!unlocked || draftDisabled || !scope || !currentDraft()) return;
     tidyThemeEngine.saveSheetThemeSettings({ id: sheetId, documentName: 'Actor', type: 'npc', scope }, {
       ...tidyThemeEngine.getRawSheetThemeSettings(sheetId, scope), portraitShape: shape,
     });
@@ -243,13 +264,7 @@ function NpcSheetInstance({
   const journalKey = scope
     ? scopedStorageKey('vtt:tidy5e:npc-journal', scope, sheetId)
     : `vtt:tidy5e:npc-journal:${sheetId}`;
-  const [journalDraft, setJournalDraft] = useState<string>(() => {
-    try {
-      return globalThis.localStorage?.getItem(journalKey) ?? '';
-    } catch {
-      return '';
-    }
-  });
+
 
   const monsterId = token?.monsterId ?? null;
   const current = loaded?.api === api && loaded.monsterId === monsterId ? loaded : null;
@@ -275,7 +290,6 @@ function NpcSheetInstance({
   }, [api, monsterId, providedBlock, transformed]);
 
   const creature = loadedBlock?.creature ?? null;
-  const gearRows = npcGearRows(creature?.gear ?? [], gearSearch, gearSort);
   const loyaltyEligible = isGm && token?.npcDeathSaves !== undefined && token.characterId === null && !!token.monsterId && !token.summon && token.hp != null;
   const loyalty = loyaltyEligible ? token.npcLoyalty : undefined;
   const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length + (loyalty !== undefined ? 1 : 0), creature !== null);
@@ -308,9 +322,11 @@ function NpcSheetInstance({
   };
   const resetHpAvailable = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift;
   const canResetHp = resetHpAvailable && !unlocked && !(npcDeath?.dead);
-  const committedBiography = canEdit && token?.characterId === null && token.monsterId !== null ? npcBiography ?? token.npcBiography : undefined;
+  const privateAccess = canEdit && token?.characterId === null && token.monsterId !== null;
+  const committedBiography = privateAccess ? npcBiography ?? token?.npcBiography : undefined;
+  const committedJournal = privateAccess ? token?.npcJournal : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
-    normalizeBiography(undefined), canEdit, api.adapter, 'npc');
+    normalizeBiography(undefined), privateAccess, api.adapter, 'npc');
   const resourceUses = token?.characterId === null && !!loadedBlock && (!transformed || !!resolvedBlockKey) ? token.uses : undefined;
   const portraitSrc = token?.image ? `vtt-asset://${token.image}` : null;
   const title = token?.name ?? creature?.name ?? 'PdM / Monstro';
@@ -331,6 +347,22 @@ function NpcSheetInstance({
     { id: 'journal', title: 'Diário', iconClass: 'fas fa-feather' },
     { id: 'editor', title: 'Editar', iconClass: 'fas fa-pen-to-square', available: editorPanel != null },
   ], customTabs, editorPanel != null ? 'editor' : 'statblock', { documentName: 'Actor', type: 'npc', id: sheetId });
+  if (privateEditingTab !== null && (!privateAccess || !tabSelection.isTabActive(privateEditingTab) || unlocked)) setPrivateEditingTab(null);
+  const beginDefinitionEdit = () => {
+    if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current || resourcePending.current || !latestDefinition.current.active || latestDefinition.current.sourceKey !== definitionEdit.sourceKey) return;
+    setSpellEditRequest(null);
+    const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
+    setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
+    setEditSidebarExpanded(true);
+    setPrivateEditingTab(null);
+  };
+  const beginPrivateEdit = (tab: 'biography' | 'journal') => {
+    if (!privateAccess || !tabSelection.isTabActive(tab)) return;
+    if (isGm && definitionEdit?.available) beginDefinitionEdit();
+    else setPrivateEditingTab(tab);
+  };
+  const privateMode = (tab: 'biography' | 'journal') => privateAccess && (unlocked || privateEditingTab === tab);
+  const finishPrivateEdit = () => setPrivateEditingTab(null);
   const sidebar = useActorSidebarPreference('npc', tabSelection.selectedTabId);
   const sidebarExpanded = unlocked ? editSidebarExpanded : sidebar.expanded;
   const conditionPermissions = { canEdit: canEdit && tabSelection.isTabActive('effects'), isGm };
@@ -360,15 +392,22 @@ function NpcSheetInstance({
     if (!loyaltyEligible || !tokenId) return;
     runResourceAction(() => api.adapter.dispatch({ kind: 'monster.loyalty', data: { tokenId, value, expected: loyalty ?? null } }));
   };
-  const contextualRoll = canEdit && !!loadedBlock && !!onNpcRoll;
+  const contextualRoll = canEdit && !unlocked && !!loadedBlock && !!onNpcRoll;
   const previews = contextualRoll ? rollPreviews : undefined;
   const previewFor = (target: NpcRollTarget) => findNpcRollPreview(previews, target);
   const initiativePreview = previewFor({ kind: 'initiative' });
   const initiativeDisplay = npcDisplayedModifier(creature?.initiative, initiativePreview);
   useEffect(() => { if (!contextualRoll) setDetailTarget(null); }, [contextualRoll]);
   const canRoll = canEdit && !resourceBusy && !unlocked;
+  const play = useRef({ active: true, canEdit, unlocked, tokenId, spellBlockKey });
+  useLayoutEffect(() => {
+    play.current = { active: true, canEdit, unlocked, tokenId, spellBlockKey };
+    return () => { play.current = { ...play.current, active: false }; };
+  }, [canEdit, unlocked, tokenId, spellBlockKey]);
+  const canUseCurrentPlay = () => play.current.active && play.current.canEdit && !play.current.unlocked &&
+    play.current.tokenId === tokenId && play.current.spellBlockKey === spellBlockKey;
   const requestRoll = (target: NpcRollTarget, label: string, base: number, mode: DeclaredRollMode = 'normal') => {
-    if (!canRoll) return;
+    if (!canRoll || !canUseCurrentPlay()) return;
     if (contextualRoll && onNpcRoll) {
       runResourceAction(() => onNpcRoll({ target, mode, visibility: secretRoll ? 'gm' : 'public' }));
     } else if (mode === 'normal') {
@@ -423,7 +462,7 @@ function NpcSheetInstance({
     })).has('incapacitated') ? 'Incapacitado' : undefined;
   const castBlocked = concentrationBlocked ?? (effectiveDefenses?.armorCastBlocked ? 'Armadura sem treinamento' : undefined);
   const runSpellResource = async (action: () => Promise<string | null>, concentrationCheck = false): Promise<string | null> => {
-    if (!canEdit || !tokenId || !resourceUses || unlocked || (concentrationCheck ? concentrationBlocked : castBlocked) || resourcePending.current) return 'Ação indisponível.';
+    if (!canEdit || !tokenId || !resourceUses || unlocked || !canUseCurrentPlay() || (concentrationCheck ? concentrationBlocked : castBlocked) || resourcePending.current) return 'Ação indisponível.';
     resourcePending.current = true; setResourceBusy(true);
     try {
       const error = await action();
@@ -460,13 +499,13 @@ function NpcSheetInstance({
       const accepted = await confirmAction({ title: mode === 'roll' ? 'Rolar PV máximos?' : 'Aplicar PV médios?',
         detail: mode === 'roll' ? 'Usa a fórmula do bloco. Se estiver ferido, conserva os PV atuais até o novo máximo.' : 'Usa a média publicada do bloco e restaura os PV atuais ao máximo. PV temporários são preservados.',
         action: mode === 'roll' ? 'Rolar' : 'Aplicar média' });
-      return accepted ? api.adapter.dispatch({ kind: 'monster.hp_reset', data }) : null;
+      return accepted && canUseCurrentPlay() ? api.adapter.dispatch({ kind: 'monster.hp_reset', data }) : null;
     });
   };
   const castSpell = (spellId: string, actionId?: string, extraSpellIds?: readonly string[], effects?: NpcSpellEffects) =>
     tokenId ? runSpellResource(() => api.adapter.monsterCast(tokenId, spellId, actionId, extraSpellIds, effects)) : Promise.resolve('Conjuração indisponível.');
   const beginSpellEdit = (entry: MonsterSpellEntry, command: NpcSpellEditRequest['command']) => {
-    if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current) return;
+    if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current || resourcePending.current || !latestDefinition.current.active || latestDefinition.current.sourceKey !== definitionEdit.sourceKey) return;
     const source = definitionEdit.definition.actions.find(action => entry.action ? action.id === entry.action.id
       : action.kind === 'spellcasting' && action.spells.some(spell => spell.spellId === entry.spellId));
     if (!source) return;
@@ -482,12 +521,12 @@ function NpcSheetInstance({
     edit: isGm && definitionEdit?.available && !unlocked ? beginSpellEdit : undefined,
     createScroll: canEdit && createSpellScroll && !unlocked ? (entry: MonsterSpellEntry) => {
       confirmThen({ title: 'Criar pergaminho de ' + entry.name + '?', detail: 'Adiciona um pergaminho do círculo original ao inventário deste NPC, sem conjurar a magia. Não é uma atividade de fabricação.', action: 'Criar pergaminho' },
-        () => runResourceAction(() => createSpellScroll(entry)));
+        () => { if (canUseCurrentPlay()) runResourceAction(() => createSpellScroll(entry)); });
     } : undefined,
     canEndConcentration: (entry: MonsterSpellEntry) => canEdit && !unlocked && !resourceBusy && token?.concentration?.spellId === entry.spellId,
     endConcentration: (entry: MonsterSpellEntry) => {
       const concentration = token?.concentration;
-      if (!canEdit || unlocked || !tokenId || concentration?.spellId !== entry.spellId) return;
+      if (!canEdit || unlocked || !canUseCurrentPlay() || !tokenId || concentration?.spellId !== entry.spellId) return;
       runResourceAction(() => api.adapter.dispatch({ kind: 'concentration.end', data: { tokenId, spellId: concentration.spellId,
         ...(concentration.castingId ? { castingId: concentration.castingId } : {}) } }));
     },
@@ -496,9 +535,13 @@ function NpcSheetInstance({
     } : undefined,
   };
 
-  const headerSpeed = effectiveDefenses?.speed ?? creature?.speed;
+  const concentrationDisplay = draft ? draft.saves.con ?? abilityMod(draft.abilities.con) : resources.concentrationModifier ?? creature?.saves?.con ?? (creature ? abilityMod(creature.abilities.con) : 0);
+  const headerSpeed = draft?.speed ?? effectiveDefenses?.speed ?? creature?.speed;
   const speedParts = headerSpeed ? npcMovementPills(headerSpeed).filter(speed => speed.value !== undefined) : [];
-  const headerSenses = effectiveDefenses?.senseEntries ?? loadedBlock?.defenses?.senseEntries;
+  const headerSenses = draft ? npcDraftEffectPills(draft, 'senses') :
+    (effectiveDefenses?.senseEntries ?? loadedBlock?.defenses?.senseEntries ?? []).map(sense => ({
+      label: senseLabel(sense.sense), value: sense.feet, units: 'ft', sign: undefined, title: undefined,
+    }));
   return (
     <>
     <SheetWindow
@@ -514,13 +557,7 @@ function NpcSheetInstance({
       unlocked={unlocked}
       onToggleUnlocked={() => {
         if (unlocked) discardDefinition();
-        else if (definitionEdit?.available) {
-          setSpellEditRequest(null);
-          const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
-          setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
-          setEditSidebarExpanded(true);
-          tabSelection.selectTab('statblock');
-        }
+        else beginDefinitionEdit();
       }}
       onToggleTheme={() => {
         setTheme((t) => (t === 'theme-dark' ? 'theme-light' : 'theme-dark'));
@@ -535,7 +572,7 @@ function NpcSheetInstance({
           disabled={resourceBusy} onClick={() => setSecretRoll(value => !value)}>
           <i className={secretRoll ? 'fas fa-eye-slash' : 'fas fa-eye'} aria-hidden="true" /><span>{secretRoll ? 'Secreta' : 'Pública'}</span>
         </button>}
-        {canEdit && token?.characterId === null && formControls &&
+        {canEdit && !unlocked && token?.characterId === null && formControls &&
           <NpcFormControl controls={formControls} pending={resourceBusy} execute={runResourceAction} error={errorBanner} />}
       </>}
       controlContext={sheetCtx}
@@ -564,7 +601,7 @@ function NpcSheetInstance({
             {draftStale && <span role="alert">O bloco mudou no Host. Descarte e reabra a edição.</span>}
             {!draftStale && !definitionEdit?.available && <span role="status">Edição indisponível neste momento.</span>}
             {validation && !validation.success && <span role="alert">Revise os campos: {validation.error.issues[0]?.path.join('.')} — {validation.error.issues[0]?.message}</span>}
-            <button type="button" className="button button-primary" disabled={definitionBusy || !draftDirty || !validation?.success || draftStale || !definitionEdit?.available} onClick={() => { void saveDefinition(); }}>Salvar variante</button>
+            <button type="button" className="button button-primary" disabled={draftDisabled || !draftDirty || !validation?.success} onClick={() => { void saveDefinition(); }}>Salvar variante</button>
             <button type="button" className="button button-secondary" disabled={definitionBusy} onClick={discardDefinition}>Cancelar</button>
           </div>}
           <header ref={headerRef} className="sheet-header flexcol theme-dark">
@@ -574,7 +611,7 @@ function NpcSheetInstance({
                   <div className="flexcol flex1">
                     <div className="actor-details-name-row">
                       <h1 className="actor-name flex1" title={draft?.name ?? title}>
-                        {draft ? <input className="npc-edit-name" aria-label="Nome da criatura" maxLength={100} value={draft.name}
+                        {draft ? <input className="npc-edit-name" aria-label="Nome da criatura" maxLength={100} disabled={draftDisabled} value={draft.name}
                           onChange={event => changeDefinition({ ...draft, name: event.target.value })} /> : <span>{title}</span>}
                       </h1>
                       {!unlocked && isGm && tokenId !== undefined && resourceUses && (
@@ -594,7 +631,7 @@ function NpcSheetInstance({
                             title="Atualizar NPC (recuperação longa)" aria-label="Atualizar NPC" disabled={resourceBusy}
                             onClick={() => runResourceAction(async () => {
                               const accepted = await confirmAction({ title: 'Atualizar este NPC?', detail: 'Aplica a recuperação longa aos recursos e PV deste token.', action: 'Atualizar' });
-                              return accepted ? api.adapter.monsterRest(tokenId, 'refresh') : null;
+                              return accepted && canUseCurrentPlay() ? api.adapter.monsterRest(tokenId, 'refresh') : null;
                             })}><i className="fas fa-arrows-rotate" aria-hidden="true" /></TooltipButton>
                           <button
                             type="button"
@@ -628,14 +665,14 @@ function NpcSheetInstance({
                       <div className="actor-subtitle flexrow">
                         {speedParts.map((speed, index) => <Fragment key={speed.key ?? speed.label}>
                           {index > 0 && <div className="divider-dot" />}
-                          <span className="npc-header-speed" title={effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>
+                          <span className="npc-header-speed" title={draft ? "Deslocamento declarado do rascunho" : effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>
                             <span className="color-text-gold font-label-medium">{speed.label}</span>{' '}<span className="font-data-medium color-text-default">{speed.value}</span>{' '}<span className="font-label-medium color-text-lighter">{speed.units}</span>
                           </span>
                         </Fragment>)}
-                        {headerSenses?.map(sense => <Fragment key={sense.sense}>
+                        {headerSenses.map((sense, index) => <Fragment key={sense.label + ':' + index}>
                           <div className="divider-dot" />
-                          <span className="npc-header-sense" title={effectiveDefenses?.senseEntries ? "Sentido efetivo do token" : "Sentido do bloco"}>
-                            <span className="color-text-gold font-label-medium">{senseLabel(sense.sense)} </span><span className="font-data-medium color-text-default">{sense.feet}</span> <span className="font-label-medium color-text-lighter">ft</span>
+                          <span className="npc-header-sense" title={draft ? sense.title ?? "Sentido declarado do rascunho" : effectiveDefenses?.senseEntries ? "Sentido efetivo do token" : "Sentido do bloco"}>
+                            <span className="color-text-gold font-label-medium">{sense.label} </span><span className="font-data-medium color-text-default">{sense.sign}{sense.value}</span> <span className="font-label-medium color-text-lighter">{sense.units}</span>
                           </span>
                         </Fragment>)}
                         <div className="divider-dot" />
@@ -653,7 +690,7 @@ function NpcSheetInstance({
                         <span className="font-label-medium color-text-lighter">Perc. Passiva {(draft ?? creature).passivePerception}</span>
                         <div className="divider-dot" />
                         <span className="npc-header-xp font-label-medium" title={uses.lair && creature.lairXp ? 'XP no covil' : 'XP do bloco'}><span className="color-text-gold">XP </span>
-                          {draft ? <NpcNumber label="XP do bloco" value={draft.xp} min={0} onChange={value => changeDefinition({ ...draft, xp: value ?? -1 })} /> : <span className="color-text-default">{(uses.lair ? creature.lairXp ?? creature.xp : creature.xp).toLocaleString('pt-BR')}</span>}
+                          {draft ? <NpcNumber label="XP do bloco" disabled={draftDisabled} value={draft.xp} min={0} onChange={value => changeDefinition({ ...draft, xp: value ?? -1 })} /> : <span className="color-text-default">{(uses.lair ? creature.lairXp ?? creature.xp : creature.xp).toLocaleString('pt-BR')}</span>}
                         </span>
                         <div className="divider-dot" />
                         <button type="button" className="unbutton concentration-roll-button header-control npc-header-concentration"
@@ -668,20 +705,20 @@ function NpcSheetInstance({
                             : rollMenu({ kind: 'save', ability: 'con' }, 'Concentração', creature.saves?.con ?? abilityMod(creature.abilities.con))}>
                           {token?.concentration && <i className="active-concentration-icon fas fa-arrow-rotate-left fa-spin fa-spin-reverse color-text-gold-emphasis" aria-hidden="true" />}
                           <span className="font-label-medium color-text-gold">{token?.concentration ? 'Concentrando' : 'Concentração'}</span>{' '}
-                          <span className="font-data-medium">{(resources.concentrationModifier ?? creature.saves?.con ?? abilityMod(creature.abilities.con)) >= 0 ? '+' : ''}{resources.concentrationModifier ?? creature.saves?.con ?? abilityMod(creature.abilities.con)}</span>
+                          <span className="font-data-medium">{concentrationDisplay >= 0 ? '+' : ''}{concentrationDisplay}</span>
                         </button>
                       </div>
-                      {loadedBlock?.proficiencyBonus !== undefined && <div className="proficiency-bonus flexrow" title="Bônus de proficiência do bloco publicado">
+                      {(draft || loadedBlock?.proficiencyBonus !== undefined) && <div className="proficiency-bonus flexrow" title={draft ? 'Bônus de proficiência do rascunho' : 'Bônus de proficiência do bloco publicado'}>
                         <span className="label font-label-medium color-text-gold">Proficiência</span>
                         <span className="modifier font-label-medium color-text-lightest">+</span>
-                        <span className="value font-data-medium color-text-default">{loadedBlock.proficiencyBonus}</span>
+                        <span className="value font-data-medium color-text-default">{draft ? monsterProficiencyBonus(draft.cr) : loadedBlock?.proficiencyBonus}</span>
                       </div>}
                     </div>
                   </div>
 
                   <div className="level-container challenge-rating flex0 flexrow" title={`Nível de Desafio — ${creature.xp} XP`}>
                     <span className="label font-label-medium color-text-gold-emphasis">ND</span>
-                    {draft ? <select className="challenge-rating-input" aria-label="Nível de desafio" value={draft.cr}
+                    {draft ? <select className="challenge-rating-input" aria-label="Nível de desafio" disabled={draftDisabled} value={draft.cr}
                       onChange={event => changeDefinition({ ...draft, cr: Number(event.target.value) as Creature['cr'] })}>
                       {[0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)].map(cr => <option key={cr} value={cr}>{formatCr(cr)}</option>)}
                     </select> : <span className="value font-data-xlarge color-text-default">{formatCr(creature.cr)}</span>}
@@ -693,7 +730,7 @@ function NpcSheetInstance({
                   <div className="abilities-container-inner">
                     <div className="ability initiative flexcol">
                       {draft ? <div className="initiative-score-container npc-edit-initiative"><div className="ability-roll-button"><span className="ability-abbr color-text-gold">INI</span>
-                        <span className="ability-label-container"><span className="modifier color-text-lightest">{draft.initiative >= 0 ? '+' : ''}</span><NpcNumber label="Iniciativa do bloco" className="npc-hex-input" value={draft.initiative} onChange={value => changeDefinition({ ...draft, initiative: value ?? 0 })} /></span>
+                        <span className="ability-label-container"><span className="modifier color-text-lightest">{draft.initiative >= 0 ? '+' : ''}</span><NpcNumber label="Iniciativa do bloco" disabled={draftDisabled} className="npc-hex-input" value={draft.initiative} onChange={value => changeDefinition({ ...draft, initiative: value ?? 0 })} /></span>
                       </div></div> :
                       <div className={`initiative-score-container${Math.abs(initiativeDisplay ?? creature.initiative) >= 10 ? ' double-digit' : ''}`}>
                         <button
@@ -720,7 +757,7 @@ function NpcSheetInstance({
                     </div>
 
                     {ABILITIES.map(ab => {
-                      if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} swap={swapAbilityScoreAndBonus} />;
+                      if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} disabled={draftDisabled} swap={swapAbilityScoreAndBonus} />;
                       const score = creature.abilities[ab];
                       const mod = abilityMod(score);
                       const saveBonus = creature.saves?.[ab] ?? mod;
@@ -744,10 +781,10 @@ function NpcSheetInstance({
                 <TidyActorPortrait src={portraitSrc} name={title}
                   shape={themeSettings.portraitShape ?? api.config.defaultPortraitShape}
                   placeholderIcon="fas fa-dragon" dead={token?.dead ?? false}
-                  onEdit={unlocked && portraitEdit ? () => runResourceAction(portraitEdit.choose) : undefined}
-                  onRemove={unlocked && portraitEdit && token?.image ? () => runResourceAction(portraitEdit.remove) : undefined}
+                  onEdit={unlocked && !draftDisabled && portraitEdit ? () => runResourceAction(portraitEdit.choose) : undefined}
+                  onRemove={unlocked && !draftDisabled && portraitEdit && token?.image ? () => runResourceAction(portraitEdit.remove) : undefined}
                   showDeathSaves={showDeath}
-                  onShapeChange={unlocked ? setPortraitShape : undefined}>
+                  onShapeChange={unlocked && !draftDisabled ? setPortraitShape : undefined}>
                   {showDeath && npcDeath && tokenId && <div className="death-saves-overlay" role="group" aria-label="Salvaguardas contra a morte">
                     <div className="failures flexcol">
                       {[0, 1, 2].map(i => <TooltipButton key={i} type="button" aria-label="Falha na salvaguarda contra a morte" aria-pressed={npcDeath.failures > i}
@@ -816,7 +853,7 @@ function NpcSheetInstance({
                 </div>
                 {draft ? <div className="shield aux-config npc-header-ac">
                   <span className="ac-label font-label-medium color-text-gold">CA</span>
-                  <NpcNumber label="Classe de Armadura do bloco" className="npc-hex-input" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} />
+                  <NpcNumber label="Classe de Armadura do bloco" disabled={draftDisabled} className="npc-hex-input" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} />
                 </div> : <TooltipButton type="button" className="unbutton shield aux-config npc-header-ac" aria-haspopup="dialog"
                   aria-label={'Classe de Armadura: ' + String(armorClass)} title="Classe de Armadura - clique para ver a conta" onClick={() => setShowArmorDetails(true)}>
                   <span className="ac-label font-label-medium color-text-gold">CA</span>
@@ -844,14 +881,16 @@ function NpcSheetInstance({
               {/* NPC Sidebar: Skills, Defenses, Languages */}
               <div className={`sidebar flexcol${sidebarExpanded ? ' expanded' : ''}`} inert={!sidebarExpanded} data-tidy-sheet-part="sidebar-container">
                 <div className="sidebar-tab-contents flexcol">
-                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} /> : <><NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />
+                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} visible={sidebarExpanded} disabled={draftDisabled} /> : <NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />}
                   {loadedBlock && <NpcSkillsCard block={loadedBlock} sheetId={sheetId} theme={theme}
+                    draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: draftDisabled } : undefined}
                     canRoll={canRoll} onRoll={(key, bonus) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], bonus)}
                     previews={previews} onInspect={key => setDetailTarget({ kind: 'skill', skill: key })}
                     onRollWithMode={contextualRoll ? (key, mode) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], 0, mode) : undefined} />}
                   <NpcLegendaries creature={creature} uses={resourceUses}
                     canEdit={canEdit && !!resourceUses} canSetLair={isGm && !!resourceUses}
-                    pending={resourceBusy} onChange={changeResource} onLair={setLair} /></>}
+                    pending={resourceBusy} onChange={changeResource} onLair={setLair}
+                    draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: draftDisabled } : undefined} />
                   {loyaltyEligible && (unlocked || loyalty !== undefined) && <NpcLoyaltyTracker value={loyalty} pending={resourceBusy} onChange={changeLoyalty} />}
 
                 </div>
@@ -861,49 +900,23 @@ function NpcSheetInstance({
               <div className={tabSelection.contentsClass} style={tabSelection.contentsStyle}>
                 <TidyPersistentTab active={tabSelection.isTabActive('statblock')} available={tabSelection.isTabAvailable('statblock')}>
                   <div {...tabPanelAttributes('statblock', tabSelection.isTabActive('statblock'), 'tidy-tab statblock')}>
-                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId}
+                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, draftDisabled, theme) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId}
                       resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
                       combatActions={canEdit && resourceUses ? combatActions : undefined} execute={runResourceAction} /> }
                   </div>
                 </TidyPersistentTab>
 
                 <TidyPersistentTab active={tabSelection.isTabActive('inventory')} available={tabSelection.isTabAvailable('inventory')}>
-                  <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab')}>
-                    <div className="action-bar flexrow" style={{ gap: '0.5rem' }}>
-                      <div className="search-container flex1">
-                        <i className="fas fa-search" />
-                        <input type="search" className="search uninput" aria-label="Buscar equipamento" placeholder="Filtrar equipamento…" value={gearSearch} onChange={e => setGearSearch(e.target.value)} />
-                      </div>
-                      <select aria-label="Ordenar equipamento" value={gearSort} onChange={e => setGearSort(e.target.value === 'quantity' ? 'quantity' : 'name')}>
-                        <option value="name">Nome</option><option value="quantity">Quantidade</option>
-                      </select>
-                    </div>
+                  <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab inventory')}>
+                    <ItemsActionBar controls={inventoryControls} placeholder="Buscar equipamento."
+                      sectionKeys={[...(inventoryPanel ? [...NPC_INVENTORY_GROUPS.map(([kind]) => npcInventorySectionKey(kind)), NPC_CONTAINER_SECTION] : []), NPC_GEAR_SECTION]} />
                     <div className="tab-content">
-                      {inventoryPanel != null && <div className="tidy5e-embedded-panel">{inventoryPanel}</div>}
-                      <section className="tidy-table">
-                        <header className="tidy-table-header-row theme-dark">
-                          <div className="tidy-table-header-cell header-label-cell primary">
-                            <h3>{inventoryPanel != null ? 'Equipamento do bloco (referência)' : 'Equipamento'}</h3>
-                            <span className="table-header-count">{gearRows.length}/{creature.gear?.length ?? 0}</span>
-                          </div>
-                        </header>
-                        <div className="item-table-body">
-                          {gearRows.length === 0 ? (
-                            <div className="empty-state-container" style={{ padding: '1rem' }}>
-                              <span className="color-text-lighter font-default-medium">
-                                {creature.gear?.length ? 'Nenhum equipamento encontrado.' : 'Nenhum equipamento listado no bloco.'}
-                              </span>
-                            </div>
-                          ) : (
-                            gearRows.map(({ item, index }) => (
-                              <div key={`${item.name}-${index}`} className="tidy-table-row flexrow" style={{ padding: '0.4rem 0.65rem' }}>
-                                <span className="font-label-medium color-text-default flex1">{item.name}</span>
-                                <span className="font-data-medium color-text-lighter">×{item.quantity ?? 1}</span>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </section>
+                      {(() => {
+                        const reference = <NpcGearTable gear={draft?.gear ?? creature.gear ?? []} controls={inventoryControls} theme={theme} instanceInventory={!!inventoryPanel}
+                          draft={draft && definitionEdit ? { value: draft, change: changeDefinition, disabled: draftDisabled,
+                            renderEditor: index => definitionEdit.renderGear(draft, index, changeDefinition, draftDisabled) } : undefined} />;
+                        return inventoryPanel ? inventoryPanel({ controls: inventoryControls, unlocked, draftDisabled, theme, reference }) : reference;
+                      })()}
                     </div>
                   </div>
                 </TidyPersistentTab>
@@ -911,17 +924,19 @@ function NpcSheetInstance({
                 <TidyPersistentTab active={tabSelection.isTabActive('spellbook')} available={tabSelection.isTabAvailable('spellbook')}>
                   <div {...tabPanelAttributes('spellbook', tabSelection.isTabActive('spellbook'), 'tidy-tab spellbook')}>
                     {draft && loadSpellCatalog && validation?.success
-                      ? <NpcSpellbookEditor draft={validation.data} change={changeDefinition} sheetId={sheetId} entries={spells} load={loadSpellCatalog} theme={theme} disabled={definitionBusy || draftStale || !definitionEdit?.available} initialRequest={spellEditRequest} playControls={spellbookControls} api={api} onShare={spellActions.share} />
+                      ? <NpcSpellbookEditor draft={validation.data} change={changeDefinition} sheetId={sheetId} entries={spells} load={loadSpellCatalog} theme={theme} disabled={draftDisabled} initialRequest={spellEditRequest} playControls={spellbookControls} api={api} onShare={spellActions.share} />
                       : draft && !validation?.success ? <p role="alert">Corrija os dados inválidos do rascunho antes de editar as magias.</p> :
                         <NpcSpellbookContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId} resources={resources} onCast={castSpell} spellActions={spellActions} loadCatalog={loadSpellCatalog} controls={spellbookControls} />}
                   </div>
                 </TidyPersistentTab>
 
                 <TidyPersistentTab active={tabSelection.isTabActive('effects')} available={tabSelection.isTabAvailable('effects')}>
-                  <div {...tabPanelAttributes('effects', tabSelection.isTabActive('effects'), 'tidy-tab')}>
+                  <div {...tabPanelAttributes('effects', tabSelection.isTabActive('effects'), 'tidy-tab effects')}>
                     <div className="tab-content">
-                      {tokenId && actorEffectsPanel != null && <div className="tidy5e-embedded-panel">{actorEffectsPanel}</div>}
+                      {actorEffectsPanel?.({ draft, change: changeDefinition, disabled: draftDisabled,
+                        unlocked, active: tabSelection.isTabActive('effects'), theme })}
                       <section className="tidy-table" data-tidy-section-key="conditions">
+                        {unlocked && <p className="hint">Condições atuais da instância; alterações são salvas imediatamente.</p>}
                         <header className="tidy-table-header-row theme-dark">
                           <div className="tidy-table-header-cell header-label-cell primary">
                             <h3>Condições</h3>
@@ -968,38 +983,20 @@ function NpcSheetInstance({
 
                 <TidyPersistentTab active={tabSelection.isTabActive('biography')} available={tabSelection.isTabAvailable('biography')}>
                   <div {...tabPanelAttributes('biography', tabSelection.isTabActive('biography'), 'tidy-tab biography')}>
-                    <NpcBiography creature={creature} editor={biographyEditor} committed={committedBiography} canEdit={canEdit} theme={theme} />
+                    <NpcBiography creature={creature} editor={biographyEditor} committed={committedBiography} canEdit={privateAccess} theme={theme}
+                      unlocked={privateMode('biography')} onUnlock={() => beginPrivateEdit('biography')}
+                      onFinish={privateEditingTab === 'biography' ? finishPrivateEdit : undefined}
+                      definition={draft ? { value: draft, change: changeDefinition, disabled: draftDisabled } : undefined} />
                   </div>
                 </TidyPersistentTab>
 
                 <TidyPersistentTab active={tabSelection.isTabActive('journal')} available={tabSelection.isTabAvailable('journal')}>
-                  <div {...tabPanelAttributes('journal', tabSelection.isTabActive('journal'), 'tidy-tab')}>
+                  <div {...tabPanelAttributes('journal', tabSelection.isTabActive('journal'), 'tidy-tab journal')}>
                     <div className="tab-content">
-                      {tokenId && token?.npcJournal !== undefined ? <NpcJournalEditor tokenId={tokenId} journal={token.npcJournal} canEdit={canEdit} legacy={journalDraft} storageKey={journalKey + ':draft'} save={(revision, text) => api.adapter.updateNpcJournal(tokenId, revision, text)} /> : <textarea
-                        rows={14}
-                        disabled={!isGm}
-                        placeholder="Anotações do mestre sobre este PdM / Monstro…"
-                        value={journalDraft}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setJournalDraft(next);
-                          try {
-                            globalThis.localStorage?.setItem(journalKey, next);
-                          } catch {
-                            // Ignore quota errors
-                          }
-                        }}
-                        style={{
-                          width: '100%',
-                          resize: 'vertical',
-                          background: 'rgba(0,0,0,0.2)',
-                          color: 'var(--t5e-color-text-default)',
-                          border: '1px solid rgba(159, 146, 117, 0.35)',
-                          borderRadius: '4px',
-                          padding: '0.55rem',
-                          fontFamily: 'var(--t5e-font-family-longform)',
-                        }}
-                      />}
+                      {tokenId && committedJournal !== undefined ? <NpcJournalEditor tokenId={tokenId} journal={committedJournal} canEdit={privateAccess}
+                        legacyKey={journalKey} storageKey={journalKey + ':draft'} save={(revision, text) => api.adapter.updateNpcJournal(tokenId, revision, text)}
+                        theme={theme} unlocked={privateMode('journal')} onUnlock={() => beginPrivateEdit('journal')}
+                        onFinish={privateEditingTab === 'journal' ? finishPrivateEdit : undefined} /> : <p className="color-text-lighter">Diário privado indisponível.</p>}
                     </div>
                   </div>
                 </TidyPersistentTab>

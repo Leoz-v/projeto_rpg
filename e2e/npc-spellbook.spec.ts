@@ -112,6 +112,11 @@ test('NPC spellbook edits uses and adds catalog spells to a variant', async ({ t
   const book = sheet.locator('.tidy-tab[data-tab="spellbook"]');
   await book.getByRole('button', { name: 'Editar Fireball', exact: true }).click();
   await book.getByRole('spinbutton', { name: 'Quantidade de usos: Fireball' }).fill('3');
+  await sheet.locator('button[data-tab="statblock"]').click();
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  await expect(book.getByRole('spinbutton', { name: 'Quantidade de usos: Fireball' })).toHaveCount(0);
+  await book.getByRole('button', { name: 'Editar Fireball', exact: true }).click();
+  await expect(book.getByRole('spinbutton', { name: 'Quantidade de usos: Fireball' })).toHaveValue('3');
   await book.getByRole('button', { name: 'Duplicar Fireball', exact: true }).click();
   await book.getByRole('button', { name: 'Adicionar magia: Spellcasting', exact: true }).click();
   const catalog = gm.page.getByRole('dialog', { name: /Comp.ndio de magias/ });

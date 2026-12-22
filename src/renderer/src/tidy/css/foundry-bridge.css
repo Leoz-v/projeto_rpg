@@ -837,16 +837,16 @@
 
 /* Native Quadrone starts names next to the row icon. The Host's general
  * button centering must not leak into the character table's expand trigger. */
-.tidy5e-sheet.application.quadrone.character .tidy-table-row-v2 .item-name {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .tidy-table-row-v2 .item-name {
   justify-content: flex-start;
   text-align: start;
 }
 
-.tidy5e-sheet.application.quadrone.character .tidy-table-row-v2 .item-name .cell-text {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .tidy-table-row-v2 .item-name .cell-text {
   min-inline-size: 0;
 }
 
-.tidy5e-sheet.application.quadrone.character .character-item-quantity {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .character-item-quantity {
   display: inline-flex;
   align-items: center;
   gap: var(--t5e-size-halfx);
@@ -854,7 +854,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tidy5e-sheet.application.quadrone.character .character-item-quantity > button {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .character-item-quantity > button {
   flex: 0 0 auto;
   inline-size: 1.125rem;
   min-inline-size: 1.125rem;

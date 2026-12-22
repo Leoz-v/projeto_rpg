@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type MouseEvent } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { ABILITIES, type Ability, type Creature } from 'rules-engine/schemas';
 import type { MonsterSpellEntry } from '../host-api';
 import { ABILITY_LABEL, humanizeId } from '../labels';
@@ -18,6 +18,7 @@ import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { buildItemContextMenu } from '../context-menu/builders';
 import type { TidyTheme } from '../types';
 import { confirmThen } from '../../../store/confirm';
+import { useTabPanelActive } from './TidyPersistentTab';
 
 type Action = Creature['actions'][number];
 type Casting = Extract<Action, { kind: 'spellcasting' }>;
@@ -41,6 +42,13 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
   initialRequest?: NpcSpellEditRequest | null; playControls: ItemTableControls; api: ProjetoRpgTidyApi;
   onShare?: (entry: MonsterSpellEntry) => void;
 }) {
+  const active = useTabPanelActive();
+  const available = active && !disabled;
+  const latestAvailability = useRef(available);
+  useLayoutEffect(() => {
+    latestAvailability.current = available;
+    return () => { latestAvailability.current = false; };
+  }, [available]);
   const [catalog, setCatalog] = useState<{ sourceId: string; level: number }>();
   const [known, setKnown] = useState<Record<string, NpcSpellCatalogEntry>>({});
   const [editing, setEditing] = useState<string | undefined>(() => initialRequest ? initialRequest.sourceId + ':' + initialRequest.spellId : '');
@@ -52,9 +60,15 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
   const [newAbility, setNewAbility] = useState<Ability | ''>('');
   const controls = useItemTableControls(sheetId, 'spellbook-edit', 'npc', false);
   const { openMenu } = useTidyContextMenu();
+  if (!available) {
+    if (catalog) setCatalog(undefined);
+    if (viewed) setViewed(undefined);
+    if (section) setSection(undefined);
+    if (editing) setEditing(undefined);
+  }
   const sources = draft.actions.filter(isSource);
   const updateSource = (id: string, update: (source: Source) => Action | undefined) => {
-    if (disabled) return;
+    if (!latestAvailability.current) return;
     change({ ...draft, actions: draft.actions.flatMap(action => {
       if (action.id !== id || !isSource(action)) return [action];
       const next = update(action);
@@ -78,7 +92,7 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
     }));
   };
   const duplicateSpell = (source: Source, row: SpellRow) => {
-    if (disabled) return;
+    if (!latestAvailability.current) return;
     if (row.base?.note && /\bno Concentration\b/.test(row.base.note)) {
       setError('Esta magia dispensa concentração; a ação nomeada não representa essa exceção.');
       return;
@@ -100,7 +114,7 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
     change({ ...draft, actions: [...draft.actions, duplicate] });
   };
   const add = (entry: NpcSpellCatalogEntry): string | undefined => {
-    if (disabled || !catalog) return 'Edição indisponível.';
+    if (!latestAvailability.current || !catalog) return 'Edição indisponível.';
     const source = sources.find(action => action.id === catalog.sourceId);
     if (!source) {
       if (!newAbility) return 'Escolha o atributo de conjuração.';
@@ -125,8 +139,9 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
     })).filter(row => matchesItem(controls.search, row.name)),
   }));
   useEffect(() => {
-    if (!initialRequest || initialHandled.current || disabled) return;
+    if (!initialRequest || initialHandled.current) return;
     initialHandled.current = true;
+    if (!available) return;
     const source = sources.find(action => action.id === initialRequest.sourceId);
     const spell = source && spellsOf(source).find(choice => choice.spellId === initialRequest.spellId);
     if (!source || !spell) return;
@@ -134,8 +149,8 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
       name: nameOf(spell.spellId), ...('uses' in spell ? { base: spell } : { choice: spell }) };
     if (initialRequest.command === 'duplicate') duplicateSpell(source, row);
     else if (initialRequest.command === 'remove') removeSpell(row);
-    else requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-item-id="' + source.id + ':' + spell.spellId + '"]')?.scrollIntoView({ block: 'nearest' }));
-  }, [initialRequest, disabled]);
+    else requestAnimationFrame(() => { if (latestAvailability.current) document.querySelector<HTMLElement>('[data-item-id="' + source.id + ':' + spell.spellId + '"]')?.scrollIntoView({ block: 'nearest' }); });
+  }, [initialRequest, available]);
   return <>
     <ItemsActionBar controls={controls} sectionKeys={sections.map(section => section.key)} placeholder="Buscar magias do rascunho." />
     <div className="tab-content npc-spellbook-editor">
@@ -202,12 +217,12 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
           const liveRow = exact && npcSpellRows([exact])[0];
           const assignmentId = liveRow ? 'spell:' + liveRow.key : undefined;
           const menu = (event: MouseEvent<HTMLElement>) => {
-            if (disabled) return;
+            if (!latestAvailability.current) return;
             openMenu(event, buildItemContextMenu({ canEdit: true,
               onInspect: () => setViewed(reference),
               onEdit: () => setEditing(id), onDelete: () => removeSpell(row),
               onDuplicate: () => duplicateSpell(source, row),
-              onDisplayInChat: onShare ? () => onShare(reference) : undefined,
+              onDisplayInChat: onShare ? () => { if (latestAvailability.current) onShare(reference); } : undefined,
               onChooseSection: assignmentId ? () => setSection({ id: assignmentId, name: liveRow?.name ?? row.name }) : undefined,
             }), theme);
           };
@@ -256,9 +271,9 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
       </select></label>
       <button type="button" className="button button-primary" disabled={disabled} onClick={() => setCatalog({ sourceId: footerSource && sources.some(source => source.id === footerSource) ? footerSource : sources[0]!.id, level: 1 })}><i className="fas fa-plus" aria-hidden="true" /> Adicionar magia</button>
     </div>}
-    {viewed && typeof document !== 'undefined' && createPortal(<NpcSpellReferenceWindow entry={viewed} sheetId={sheetId} theme={theme}
+    {available && viewed && typeof document !== 'undefined' && createPortal(<NpcSpellReferenceWindow entry={viewed} sheetId={sheetId} theme={theme}
       api={api} controls={playControls} onClose={() => setViewed(undefined)} />, document.body)}
-    {section && <SectionAssignmentPicker controls={playControls} id={section.id} name={section.name} initialTheme={theme} onClose={() => setSection(undefined)} />}
-    {catalog && !disabled && <NpcSpellCatalog load={load} initialLevel={catalog.level} theme={theme} onChoose={add} onClose={() => setCatalog(undefined)} />}
+    {available && section && <SectionAssignmentPicker controls={playControls} id={section.id} name={section.name} initialTheme={theme} onClose={() => setSection(undefined)} />}
+    {catalog && available && <NpcSpellCatalog load={load} initialLevel={catalog.level} theme={theme} onChoose={add} onClose={() => setCatalog(undefined)} />}
   </>;
 }

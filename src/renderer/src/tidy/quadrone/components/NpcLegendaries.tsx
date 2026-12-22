@@ -1,8 +1,11 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { Creature } from 'rules-engine/schemas';
+import { LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID } from 'rules-engine/monster-uses';
+import { NpcNumber, type NpcDraftChange } from './NpcDefinitionFields';
 import type { CreatureData, MonsterUseLimit, SessionToken } from '../host-api';
 import { FieldToggle } from './FieldToggle';
 
-export const LEGENDARY_ACTIONS_ID = 'legendary_actions';
-export const LEGENDARY_RESISTANCE_ID = 'legendary_resistance';
+export { LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID };
 type Uses = NonNullable<SessionToken['uses']>;
 export type LegendaryPool = { id: string; label: string; icon: string; max: number; spent?: number; remaining?: number };
 
@@ -52,18 +55,101 @@ function NpcScoreTrackerCard({ pool, canEdit, pending, onChange, showFiligree }:
 
 /** Legendaries.svelte, modern-rules inside-lair switch. No fake lair
  * initiative, custom maximum, or independent per-action counter. */
-export function NpcLegendaries({ creature, uses, canEdit, canSetLair, pending, onChange, onLair, showFiligree = false }: {
+export function NpcLegendaries({ creature, uses, canEdit, canSetLair, pending, onChange, onLair, showFiligree = false, draft }: {
+  draft?: { value: Creature; change: NpcDraftChange; visible: boolean; disabled: boolean };
   creature: CreatureData; uses?: Uses; canEdit: boolean; canSetLair: boolean; pending: boolean; showFiligree?: boolean;
   onChange: (id: string, change: 'spend' | 'restore') => void;
   onLair: (inside: boolean) => void;
 }) {
   const pools = legendaryPools(creature, uses);
   return <>
-    {pools.map(pool => <NpcScoreTrackerCard key={pool.id} pool={pool} canEdit={canEdit && !!uses} pending={pending} onChange={onChange} showFiligree={showFiligree} />)}
+    {draft && <NpcLegendaryDraftEditor {...draft} />}
+    {draft && (pools.length > 0 || hasLairResources(creature)) && <small className="color-text-lighter">Recursos atuais da instância (salvos imediatamente).</small>}
+    {pools.map(pool => <NpcScoreTrackerCard key={pool.id} pool={pool} canEdit={canEdit && !!uses && !draft?.disabled} pending={pending} onChange={onChange} showFiligree={showFiligree} />)}
     {hasLairResources(creature) && <div className="npc-score-tracker card lair-tracker">
       {showFiligree ? <div className="card-header flexrow"><h4>No covil</h4></div> : <h3 className="font-label-medium bordered"><i className="fa-solid fa-dungeon color-icon-button" aria-hidden="true" /> No covil</h3>}
       <span className="card-content value">{uses ? <FieldToggle checked={uses.lair} label="No covil"
-        disabled={!canSetLair || pending} onChange={() => onLair(!uses.lair)} /> : '—'}</span>
+        disabled={!canSetLair || pending || !!draft?.disabled} onChange={() => onLair(!uses.lair)} /> : '—'}</span>
     </div>}
   </>;
+}
+
+
+/** Configuration changes affect the variant only; current uses remain on the
+ * published instance below, including when the draft changes its maximum. */
+export function setNpcResistanceLimit(creature: Creature, count: number, lairCount?: number): Creature {
+  const resistance = creature.traits.find(trait => trait.id === LEGENDARY_RESISTANCE_ID);
+  if (resistance?.limit && 'recharge' in resistance.limit) return creature;
+  const prior = resistance?.limit;
+  const limit = { per: prior && 'per' in prior ? prior.per : 'day' as const, count, lairCount };
+  return { ...creature, traits: resistance
+    ? creature.traits.map(trait => trait.id === resistance.id ? { ...trait, limit } : trait)
+    : [...creature.traits, { id: LEGENDARY_RESISTANCE_ID, name: 'Resistência Lendária',
+      description: 'Se falhar em uma salvaguarda, a criatura pode optar por passar em vez disso.', effects: [], limit }] };
+}
+
+function NpcLegendaryDraftEditor({ value, change, visible, disabled }: {
+  value: Creature; change: NpcDraftChange; visible: boolean; disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const editable = visible && !disabled;
+  const close = () => { dialog.current?.close(); setOpen(false); };
+  useEffect(() => {
+    const node = dialog.current;
+    if (open && editable && node && !node.open) node.showModal();
+    else if ((!open || !editable) && node?.open) { node.close(); setOpen(false); }
+  }, [open, editable]);
+  useEffect(() => {
+    const node = dialog.current;
+    return () => { node?.close(); };
+  }, []);
+  const actions = value.legendaryActionUses;
+  const resistance = value.traits.find(trait => trait.id === LEGENDARY_RESISTANCE_ID);
+  const limit = resistance?.limit;
+  const counts = limit && 'count' in limit ? limit : undefined;
+  const update = (next: Creature) => { if (editable) change(next); };
+  return <div className="npc-score-tracker list-entry npc-legendary-draft">
+    <h4 className="font-label-medium bordered flexrow"><i className="fa-solid fa-dragon color-icon-button" aria-hidden="true" />
+      <span>Recursos lendários do bloco</span><button type="button" className="button button-icon-only button-borderless"
+        aria-label="Configurar recursos lendários do bloco" title="Configurar recursos lendários do bloco" aria-haspopup="dialog"
+        disabled={!editable} onClick={() => setOpen(true)}><i className="fa-solid fa-gear" aria-hidden="true" /></button></h4>
+    <div className="flexcol font-default-small">
+      <span>Ações: {actions?.count ?? '—'}{actions?.lairCount !== undefined ? ' / ' + actions.lairCount + ' no covil' : ''}</span>
+      <span>Resistências: {counts?.count ?? (limit ? 1 : '—')}{counts?.lairCount !== undefined ? ' / ' + counts.lairCount + ' no covil' : ''}</span>
+      {value.lairXp !== undefined && <span>XP no covil: {value.lairXp.toLocaleString('pt-BR')}</span>}
+    </div>
+    <dialog ref={dialog} className="tidy-sidebar-config npc-trait-config" aria-labelledby={titleId} onClose={() => setOpen(false)}
+      onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
+      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}>
+      {open && editable && <><h2 id={titleId}>Configurar recursos lendários do bloco</h2>
+        <small>Os máximos só mudam ao salvar a variante. Os gastos da instância não são redefinidos.</small>
+        <fieldset className="npc-trait-config-fields">
+          <legend>Ações lendárias</legend>
+          {actions ? <><div className="npc-edit-fields">
+            <label>Máximo de ações lendárias<NpcNumber label="Máximo de ações lendárias" value={actions.count} min={1}
+              onChange={count => update({ ...value, legendaryActionUses: { ...actions, count: count ?? 0 } })} /></label>
+            <label>Máximo de ações no covil<NpcNumber label="Máximo de ações no covil" value={actions.lairCount} min={1}
+              onChange={lairCount => update({ ...value, legendaryActionUses: { ...actions, lairCount } })} /></label>
+          </div><button type="button" className="button" onClick={() => update({ ...value, legendaryActionUses: undefined })}>Remover limite de ações lendárias</button></>
+            : <button type="button" className="button" onClick={() => update({ ...value, legendaryActionUses: { count: 1 } })}>Adicionar usos de ações lendárias</button>}
+        </fieldset>
+        <fieldset className="npc-trait-config-fields">
+          <legend>Resistências lendárias</legend>
+          {counts ? <div className="npc-edit-fields">
+            <label>Máximo de resistências lendárias<NpcNumber label="Máximo de resistências lendárias" min={1} value={counts.count}
+              onChange={count => update(setNpcResistanceLimit(value, count ?? 0, counts.lairCount))} /></label>
+            <label>Máximo de resistências no covil<NpcNumber label="Máximo de resistências no covil" min={1} value={counts.lairCount}
+              onChange={lairCount => update(setNpcResistanceLimit(value, counts.count, lairCount))} /></label>
+            <small>A recarga e a descrição podem ser alteradas na linha do traço.</small>
+          </div> : limit ? <small>Este traço usa recarga. Edite seu limite na linha do traço.</small>
+            : <button type="button" className="button" onClick={() => update(setNpcResistanceLimit(value, 1))}>Adicionar usos de resistência lendária</button>}
+        </fieldset>
+        <div className="npc-edit-fields"><label>XP no covil<NpcNumber label="XP no covil" min={1} value={value.lairXp}
+          onChange={lairXp => update({ ...value, lairXp })} /></label></div>
+        <div className="flexrow"><button type="button" className="button button-primary" onClick={close}>Concluir</button></div>
+      </>}
+    </dialog>
+  </div>;
 }

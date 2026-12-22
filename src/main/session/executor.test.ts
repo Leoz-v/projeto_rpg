@@ -4037,6 +4037,31 @@ describe('HostSession: private NPC biography', () => {
   });
 });
 
+describe('HostSession: private NPC journal', () => {
+  it('checks ownership, rejects stale revisions and redacts journal snapshots and patches', () => {
+    const session = setup();
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
+      mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId],
+    } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id;
+    if (!tokenId) throw new Error('Missing goblin token');
+    const edit = (playerId: string, expectedRevision: number, text: string) =>
+      session.handle(playerId, { kind: 'token.journal', data: { tokenId, expectedRevision, text } });
+    expect(rejection(edit(BRUNO.playerId, 0, 'Unauthorized'))).toBe('not_allowed');
+    const saved = edit(ANA.playerId, 0, 'Private journal');
+    expect(applied(saved)).toBe(true);
+    expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcJournal).toEqual({ text: 'Private journal', revision: 1 });
+    expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcJournal).toBeUndefined();
+    if (!saved.change) throw new Error('Missing journal change');
+    expect(JSON.stringify(session.patchFor(saved.change, BRUNO.playerId).ops)).not.toContain('Private journal');
+    expect(JSON.stringify(session.patchFor(saved.change, ANA.playerId).ops)).toContain('Private journal');
+    expect(applied(edit(GM.playerId, 0, 'Stale draft'))).toBe(false);
+    expect(applied(edit(GM.playerId, 1, 'New revision'))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcJournal).toEqual({ text: 'New revision', revision: 2 });
+  });
+});
+
 describe('HostSession: private homebrew item definition drafts', () => {
   const definition = {
     id: 'homebrew_training_sword', name: 'Training sword', kind: 'weapon' as const,

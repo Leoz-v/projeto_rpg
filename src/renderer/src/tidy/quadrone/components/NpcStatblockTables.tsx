@@ -77,7 +77,7 @@ interface ResourceProps {
   checkConcentration?: (dc: number, mode: DeclaredRollMode) => Promise<string | null>;
   renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
 }
-const GROUPS = [
+export const NPC_FEATURE_GROUPS = [
   ['action', 'Ações'], ['bonus_action', 'Ações Bônus'], ['reaction', 'Reações'], ['legendary', 'Ações Lendárias'],
 ] as const;
 const PER_LABEL: Record<string, string> = {
@@ -101,16 +101,16 @@ function featureAction(feature: Feature): CreatureAction | undefined {
 }
 function featureSections(creature: CreatureData) {
   const actions = creature.actions ?? [];
-  const known: readonly string[] = GROUPS.map(([key]) => key);
+  const known: readonly string[] = NPC_FEATURE_GROUPS.map(([key]) => key);
   return [
     { key: 'feature:npc:traits', title: 'Traços', rows: creature.traits ?? [] as readonly Feature[] },
-    ...GROUPS.map(([activation, title]) => ({
+    ...NPC_FEATURE_GROUPS.map(([activation, title]) => ({
       key: 'feature:npc:' + activation, title, rows: actions.filter(action => (action.activation ?? 'action') === activation),
     })),
     { key: 'feature:npc:other', title: 'Outras ações', rows: actions.filter(action => !known.includes(action.activation ?? 'action')) },
   ].filter(section => section.rows.length > 0);
 }
-const FEATURE_COLUMNS: readonly ItemColumn[] = [
+export const FEATURE_COLUMNS: readonly ItemColumn[] = [
   { key: 'roll', label: 'Acerto / CD', widthRems: 4, priority: 3 },
   { key: 'uses', label: 'Usos', widthRems: 6, priority: 2 },
   { key: 'damage', label: 'Dano', widthRems: 6, priority: 1 },
@@ -123,7 +123,7 @@ function publishedRoll(feature: Feature): string {
     ? 'CD ' + action.dc + (action.ability ? ' ' + ABILITY_LABEL[action.ability].short : '')
     : action.toHit !== undefined ? signed(action.toHit) : action.dc !== undefined ? 'CD ' + action.dc : '';
 }
-function publishedDetails(feature: Feature): string {
+export function publishedDetails(feature: Feature): string {
   const action = featureAction(feature);
   if (!action) return '';
   return [
@@ -132,6 +132,11 @@ function publishedDetails(feature: Feature): string {
     action.reach !== undefined ? 'Alcance corpo a corpo: ' + action.reach + ' ft' : '',
     action.range !== undefined ? 'Alcance: ' + action.range + ' ft' : '',
   ].filter(Boolean).join(' · ');
+}
+
+export function publishedFeatureCell(feature: Feature, key: string, uses?: string): string {
+  const action = featureAction(feature);
+  return key === 'roll' ? publishedRoll(feature) || '—' : key === 'damage' ? action?.damage?.map(d => d.dice + ' ' + damageLabel(d.type)).join(' + ') || '—' : key === 'range' ? [action?.reach !== undefined ? action.reach + ' ft (corpo a corpo)' : '', action?.range !== undefined ? action.range + ' ft' : ''].filter(Boolean).join(' / ') || '—' : uses ?? '—';
 }
 
 function NpcFeatureRow({ feature, sectionKey, columns, resources, sharedLegendary, combatActions, execute, activeAction, selectAction }: {
@@ -164,7 +169,7 @@ function NpcFeatureRow({ feature, sectionKey, columns, resources, sharedLegendar
     subtitle={[details, info?.text].filter(Boolean).join(' · ')}
     expanded={expanded} onExpand={() => setExpanded(value => !value)} onUse={canExecute ? openCombat : undefined}
     summary={<>{feature.description || 'Descrição não publicada.'}{structured && !hasCombat && <p>Para resolver a ação com alvos, use os controles de combate do Host.</p>}</>}
-    columns={columns} cell={key => key === 'roll' ? publishedRoll(feature) || '—' : key === 'damage' ? action?.damage?.map(d => d.dice + ' ' + damageLabel(d.type)).join(' + ') || '—' : key === 'range' ? [action?.reach !== undefined ? action.reach + ' ft (corpo a corpo)' : '', action?.range !== undefined ? action.range + ' ft' : ''].filter(Boolean).join(' / ') || '—' : info?.text ?? '—'}
+    columns={columns} cell={key => publishedFeatureCell(feature, key, info?.text)}
     actionWidthRems={canChange ? 6 : 0}
     actions={canChange && <>
       {hasCombat && <button type="button" className="button button-borderless button-icon-only"

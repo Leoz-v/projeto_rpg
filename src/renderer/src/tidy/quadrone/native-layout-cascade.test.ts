@@ -195,7 +195,8 @@ describe('native character trait entries', () => {
     expect(row).toContain("configButtonLocation === 'label'");
     expect(row).toContain("configButtonLocation === 'end'");
     expect(row).toContain('const custom = !!onConfigure && !!ctx?.canEdit && ctx.unlocked');
-    expect(row).toContain('if (!entries.length && !target && !custom) return null');
+    expect(row).toContain('if (!entries.length && !target && !custom && !draftConfiguration) return null');
+    expect(row).toContain('disabled={draftConfiguration.disabled}');
     expect(row).toContain('(target || custom) && visible');
     expect(row).toContain('if (!ctx?.canEdit || !ctx.unlocked || !visible) return');
     expect(row).toContain('data-tooltip-direction="UP"');
@@ -290,15 +291,15 @@ describe('native NPC skills and legendary resources', () => {
   it('uses host skill entries and only published rows by default', () => {
     const card = source('./components/NpcSkillsCard.tsx');
     expect(card).toContain('block.skillEntries ?? SKILLS.flatMap');
-    expect(card).toContain('rows.filter(row => row.listed)');
+    expect(card).toContain('rows.filter(row => row.listed || (editing && row.key === selected))');
+    expect(card).toContain('draft ? npcDraftSkillRows(draft.value) : npcSkillRows(block)');
     expect(card).toContain("useTidySetting('npcSkillsExpanded')");
     expect(card).toContain('data-tidy-sheet-part="skill-roller"');
     expect(card).toContain("row.passive ?? '—'");
   });
   it('uses shared resource identifiers and never fabricates remaining uses', () => {
     const tracker = source('./components/NpcLegendaries.tsx');
-    expect(tracker).toContain("'legendary_actions'");
-    expect(tracker).toContain("'legendary_resistance'");
+    expect(tracker).toContain("import { LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID } from 'rules-engine/monster-uses'");
     expect(tracker).toContain('limit.lairCount ?? limit.count');
     expect(tracker).toContain('spent === undefined ? undefined');
     expect(tracker).toContain("pool.remaining ?? '—'");
@@ -371,7 +372,7 @@ describe('host-resolved NPC forms', () => {
 describe('NPC form control slot', () => {
   it('keeps authorized form controls reachable from the window even while the block is unavailable', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
-    expect(npc).toContain('{canEdit && token?.characterId === null && formControls &&');
+    expect(npc).toContain('{canEdit && !unlocked && token?.characterId === null && formControls &&');
     expect(npc).toContain('<NpcFormControl controls={formControls} pending={resourceBusy} execute={runResourceAction} error={errorBanner}');
     const control = source('./components/NpcFormControl.tsx');
     expect(control).toContain('className="header-control"');
@@ -427,11 +428,17 @@ describe('native NPC biography', () => {
   it('keeps catalog notes separate from private synchronized fields and journals', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     const biography = source('./components/NpcBiography.tsx');
-    expect(npc).toContain('const committedBiography = canEdit && token?.characterId === null');
+    expect(npc).toContain('const privateAccess = canEdit && token?.characterId === null');
+    expect(npc).toContain('const committedBiography = privateAccess');
+    expect(npc).toContain('const committedJournal = privateAccess');
     expect(npc).toContain("journalKey + ':biography-draft'");
     expect(npc).toContain("api.adapter, 'npc'");
     expect(npc).toContain('<NpcBiography creature={creature}');
     expect(npc).toContain('<NpcJournalEditor');
+    expect(npc).toContain("unlocked={privateMode('biography')}");
+    expect(npc).toContain("unlocked={privateMode('journal')}");
+    expect(biography).toContain('normalizeBiography(committed)');
+    expect(source('./components/NpcJournalEditor.tsx')).toContain('journal-entry-viewer');
     expect(biography).toContain('biography-editor-container collapsible-editor');
     expect(biography).toContain('flexible-editor-container singleton');
     expect(biography).toContain('Notas do bloco (compêndio)');

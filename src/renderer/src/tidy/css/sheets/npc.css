@@ -491,10 +491,6 @@
     min-width: 0;
     text-align: center;
   }
-  .npc-definition-fields {
-    gap: .5rem;
-    width: 100%;
-  }
   .npc-edit-fields {
     display: grid;
     gap: .3rem;
@@ -512,7 +508,41 @@
     width: 100%;
   }
   .npc-edit-fields input[type="checkbox"] { width: auto; justify-self: end; }
-  .npc-advanced-fields { padding: .5rem; min-width: 0; }
+  .npc-trait-config {
+    inline-size: min(30rem, 90vw);
+    max-block-size: 85vh;
+    overflow: auto;
+    padding: var(--t5e-size-4x);
+  }
+  .npc-legendary-draft h4 { gap: var(--t5e-size-2x); }
+  .npc-legendary-draft h4 > span { flex: 1; }
+  .npc-legendary-draft > .flexcol { gap: var(--t5e-size-1x); padding-block: var(--t5e-size-2x); }
+  .npc-trait-config-fields {
+    border: none;
+    padding: 0;
+    min-inline-size: 0;
+    margin: 0 0 var(--t5e-size-3x);
+    gap: var(--t5e-size-2x);
+  }
+  .npc-draft-effect-editor { gap: var(--t5e-size-2x); }
+  .npc-draft-effect { padding: var(--t5e-size-2x); gap: var(--t5e-size-1x); }
+  .npc-draft-effect > label { display: flex; gap: var(--t5e-size-2x); align-items: center; }
+  .npc-draft-effect > label input, .npc-draft-effect > label select { flex: 1; min-inline-size: 0; }
+  .npc-trait-config .npc-edit-fields p, .npc-trait-config .npc-edit-fields small { grid-column: 1 / -1; }
+  .npc-advanced-fields { padding: .5rem; min-width: 0; border: 0; margin: 0; }
+  .npc-statblock-edit .tidy-table-actions > .button {
+    --t5e-button-size: 1.5rem;
+    flex: 0 0 1.5rem;
+    min-inline-size: 0;
+  }
+  .npc-statblock-edit .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
+  .statblock > .tidy-shared-action-bar:has(+ .npc-statblock-edit) {
+    flex-wrap: wrap;
+    search { flex: 1 1 10rem; min-inline-size: min(10rem, 100%); }
+    .button-group { flex-wrap: wrap; max-inline-size: 100%; }
+  }
+  .npc-feature-draft-editor { padding: .5rem; min-width: 0; }
+  .npc-feature-schema { min-width: 0; border: 0; margin: 0; padding: .25rem 0; }
   .npc-edit-section > summary {
     display: list-item;
     cursor: pointer;
@@ -520,4 +550,49 @@
   }
   .npc-edit-section > summary h3 { display: inline; }
   .npc-edit-section > .schema-object { padding: .45rem; }
+}
+
+
+.tidy5e-sheet.application.npc {
+  .npc-instance-inventory { gap: var(--t5e-size-2x); min-width: 0; }
+  .npc-inventory-heading { align-items: center; border-bottom: 1px solid var(--t5e-component-card-default); }
+  .npc-inventory-heading h3 { margin: 0; }
+  .npc-inventory-detail > summary { cursor: pointer; padding-block: var(--t5e-size-2x); }
+  .npc-instance-inventory > .hint { margin: 0; }
+  .inventory .tidy-table-actions > .button {
+    --t5e-button-size: 1.5rem;
+    flex: 0 0 1.5rem;
+    min-inline-size: 0;
+  }
+  .inventory .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
+  .npc-gear-editor { min-width: 0; padding: .35rem; }
+}
+
+
+.tidy5e-sheet.application.npc {
+  .npc-journal { flex: 1; min-width: 0; min-height: 0; gap: var(--t5e-size-2x); padding-block: var(--t5e-size-2x); }
+  .npc-journal > .journal-entry-viewer { padding-top: var(--t5e-size-2x); min-width: 0; }
+  .npc-journal .title i { margin-inline-end: var(--t5e-size-1x); }
+  .npc-journal .flexible-editor-container { gap: var(--t5e-size-2x); }
+  .npc-journal .flexible-editor-container label { display: flex; flex-direction: column; gap: var(--t5e-size-1x); }
+  :is(.npc-journal, .biography) .flexible-editor-container textarea {
+    width: 100%;
+    min-inline-size: 0;
+    resize: vertical;
+    font-family: var(--t5e-font-family-longform);
+  }
+  .biography .collapsible-editor .title { text-align: start; }
+  :is(.npc-journal, .biography) .editor { overflow-wrap: anywhere; }
+}
+
+
+.tidy5e-sheet.application.npc {
+  .npc-draft-effects { gap: var(--t5e-size-2x); }
+  .npc-draft-effects .tidy-table-actions > .button {
+    --t5e-button-size: 1.5rem;
+    flex: 0 0 1.5rem;
+    min-inline-size: 0;
+  }
+  .npc-draft-effects .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
+  .npc-effect-editor { min-width: 0; padding: .35rem; }
 }

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./schemas": "./src/schemas/index.ts",
+    "./math": "./src/engine/math.ts",
     "./space": "./src/engine/space.ts",
     "./areas": "./src/engine/areas.ts",
     "./hit-points": "./src/engine/hit-points.ts",

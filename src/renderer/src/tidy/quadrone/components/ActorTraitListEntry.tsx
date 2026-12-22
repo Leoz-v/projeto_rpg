@@ -49,7 +49,7 @@ export function ActorTraitPills({ entries, pillClass = '' }: { entries: readonly
  * sidebar and end-side configuration on Attributes. A supported host editor
  * is required before empty editable groups or configuration buttons appear. */
 export function ActorTraitListEntry({ ctx, label, icon, entries, pillClass, traitClass, configButtonLocation,
-  config, trait, preferAdjustments = false, visible = true, onConfigure }: {
+  config, trait, preferAdjustments = false, visible = true, onConfigure, draftConfiguration }: {
   /** Omit for read-only NPC and other statblock rows. */
   ctx?: TidyCharacterContext;
   label: string;
@@ -63,12 +63,20 @@ export function ActorTraitListEntry({ ctx, label, icon, entries, pillClass, trai
   preferAdjustments?: boolean;
   visible?: boolean;
   onConfigure?: () => void;
+  /** Native NPC draft editor, independent of character progression. */
+  draftConfiguration?: { open: () => void; disabled: boolean; expanded: boolean };
 }) {
   const target = ctx && (config || trait) ? traitEditor(ctx, preferAdjustments) : undefined;
   const custom = !!onConfigure && !!ctx?.canEdit && ctx.unlocked;
-  if (!entries.length && !target && !custom) return null;
+  if (!entries.length && !target && !custom && !draftConfiguration) return null;
   const destination = custom ? 'traços especiais' : target === 'effects' ? 'ajustes do mestre' : 'construção do personagem';
-  const button = (target || custom) && visible ? <TooltipButton type="button"
+  const button = draftConfiguration && visible ? <TooltipButton type="button"
+    className="button button-borderless button-icon-only button-config flexshrink aux-config-target"
+    aria-label={'Configurar ' + label} title={'Configurar ' + label} aria-haspopup="dialog"
+    aria-expanded={draftConfiguration.expanded} disabled={draftConfiguration.disabled}
+    data-action="showConfiguration" data-config={config} data-trait={trait} onClick={draftConfiguration.open}>
+    <i className="fa-solid fa-cog" aria-hidden="true" />
+  </TooltipButton> : (target || custom) && visible ? <TooltipButton type="button"
     className="button button-borderless button-icon-only button-config flexshrink aux-config-target"
     aria-label={`Configurar ${label} — abrir ${destination}`}
     title={`Configurar ${label} — abrir ${destination}`}

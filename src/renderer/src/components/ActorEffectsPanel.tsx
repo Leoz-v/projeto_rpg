@@ -108,9 +108,16 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
     if (pending.current || !action || !canRunEffectAction(action, latest.current.canEdit, latest.current.unlocked)) return;
     const current = resolveCurrent(expected);
     if (!current || JSON.stringify(current) !== JSON.stringify(expected)) { setError('O efeito mudou. Revise o estado atual.'); return; }
-    if (action.confirm && !(await confirmAction({ title: action.confirm, action: action.label }))) return;
     pending.current = true; setBusy(true); setError(null);
     try {
+      if (action.confirm && !(await confirmAction({ title: action.confirm, action: action.label }))) return;
+      // Confirmation is asynchronous. Recheck the active sheet, row identity
+      // and permission after it returns, not just when the menu was opened.
+      const confirmed = resolveCurrent(expected);
+      if (!confirmed || JSON.stringify(confirmed) !== JSON.stringify(expected) ||
+          !canRunEffectAction(confirmed[kind], latest.current.canEdit, latest.current.unlocked)) {
+        setError('O efeito mudou ou deixou de estar disponível. Revise o estado atual.'); return;
+      }
       const result = await window.vtt.sendIntent(action.intent);
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
