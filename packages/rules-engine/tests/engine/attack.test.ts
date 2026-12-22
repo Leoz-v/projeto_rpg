@@ -1,4 +1,4 @@
-import { monsterSaveBreakdown } from '../../src/engine/math';
+import { monsterSaveBreakdown, monsterSkillBreakdown } from '../../src/engine/math';
 import { describe, expect, it } from 'vitest';
 import { creatureDefenses, creatureSaveBonus, creatureSaveContributions, criticalDice, resolveAttack, resolveSave, rollActionDamage } from '../../src/engine/attack';
 import { damageNotes } from '../../src/engine/damage';
@@ -67,6 +67,19 @@ describe('half damage on a miss (Acid Arrow)', () => {
 
   it('a hit deals the full damage', () => {
     expect(resolveAttack({ d20: { modifier: 5, mode: 'normal' }, targetAc: 10, rollDamage: acid, defenses: NONE, onMiss: 'half' }, fixed([9])).damage?.applied.total).toBe(11);
+  });
+});
+
+describe('declared NPC skill training', () => {
+  it('calculates the selected ability and half proficiency, preserving explicit totals', () => {
+    const goblin = creature('goblin_warrior');
+    const trained = { ...goblin, cr: 5 as const, skills: { acrobatics: 0 },
+      skillProficiencies: { acrobatics: 2 as const, stealth: 1 as const, arcana: 0.5 as const },
+      skillAbilities: { stealth: 'wis' as const, arcana: 'dex' as const } };
+    expect(monsterSkillBreakdown(trained, 'acrobatics')).toMatchObject({ total: 0, declared: 2, listed: true });
+    expect(monsterSkillBreakdown(trained, 'arcana')).toMatchObject({ ability: 'dex', total: 3, proficiency: 1, listed: true });
+    expect(monsterSkillBreakdown(trained, 'stealth')).toMatchObject({ ability: 'wis', total: 2, proficiency: 3 });
+    expect(monsterSkillBreakdown(goblin, 'stealth').declared).toBeUndefined();
   });
 });
 

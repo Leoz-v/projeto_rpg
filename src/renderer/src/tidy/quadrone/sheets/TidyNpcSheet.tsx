@@ -91,6 +91,8 @@ export interface TidyNpcSheetProps {
   tokenInCombat?: boolean;
   /** Host-owned persistent inventory; statblock gear remains a separate reference. */
   inventoryPanel?: ((options: NpcInventoryPanelOptions) => ReactNode) | null;
+  /** Names only from the viewer's filtered session projection. */
+  conditionTokens?: Readonly<Record<string, { name: string }>>;
   /** Existing host-owned effects and duration controls for the linked token. */
   actorEffectsPanel?: ((options: { draft?: Creature; change: (next: Creature) => void; disabled: boolean; unlocked: boolean; active: boolean; theme: TidyTheme }) => ReactNode) | null;
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
@@ -157,6 +159,7 @@ function NpcSheetInstance({
   tokenInCombat = false,
   inventoryPanel,
   actorEffectsPanel,
+  conditionTokens = {},
   editorPanel,
   definitionEdit,
   portraitEdit,
@@ -244,6 +247,7 @@ function NpcSheetInstance({
   const [swapAbilityScoreAndBonus] = useTidySetting('swapAbilityScoreAndBonus');
   const [headerCheckKey, setHeaderCheckKey] = useState<string | null>(null);
   const [shortRestOpen, setShortRestOpen] = useState(false);
+  const [conditionsOpen, setConditionsOpen] = useState(true);
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [secretRoll, setSecretRoll] = useState(false);
@@ -386,7 +390,7 @@ function NpcSheetInstance({
   const sidebarExpanded = unlocked ? editSidebarExpanded : sidebar.expanded;
   const conditionPermissions = { canEdit: canEdit && tabSelection.isTabActive('effects'), isGm };
   const conditionImmunities = npcConditionImmunities(effectiveDefenses?.conditionImmunities);
-  const stateFor = (condition: string) => conditionPresentation(condition, conditions, conditionImmunities, {});
+  const stateFor = (condition: string) => conditionPresentation(condition, conditions, conditionImmunities, conditionTokens);
   const exhaustionState = stateFor('exhaustion');
   const canIncreaseExhaustion = canChangeCondition(exhaustionState, conditionPermissions, 'add');
 
@@ -984,11 +988,30 @@ function NpcSheetInstance({
                         {unlocked && <p className="hint">Condições atuais da instância; alterações são salvas imediatamente.</p>}
                         <header className="tidy-table-header-row theme-dark">
                           <div className="tidy-table-header-cell header-label-cell primary">
+                            <TooltipButton type="button" className={'button button-borderless expand-button ' + (conditionsOpen ? 'expanded' : 'collapsed')}
+                              aria-label={conditionsOpen ? 'Recolher condições' : 'Expandir condições'} aria-expanded={conditionsOpen}
+                              onClick={() => setConditionsOpen(value => !value)}><i className="fas fa-angle-right" aria-hidden="true" /></TooltipButton>
                             <h3>Condições</h3>
                           </div>
                         </header>
-                        <ul className="conditions-list">
-                          {TABLE_CONDITIONS.map((cond) => {
+                        {conditionsOpen && <ul className="conditions-list tidy-effects-conditions">
+                          {(['blinded', 'charmed', 'deafened', 'exhaustion', ...TABLE_CONDITIONS.slice(3)] as const).map((cond) => {
+                            if (cond === 'exhaustion') return (
+                                <li key="exhaustion" className={`condition exhaustion${conditions.exhaustion > 0 ? ' active' : ''}`} data-condition-id="exhaustion">
+                                  <div className="condition-toggle-label effect-toggle" data-tidy-sheet-part="condition-toggle">
+                                    <GameIcon name="exhaustion" />
+                                    <span className="flex1 truncate">{CONDITION_LABEL.exhaustion}</span>
+                                    {exhaustionState.immune && <i className="fas fa-shield-virus color-text-lighter" role="img" aria-label="Imunidade a exaustão" title={exhaustionState.immunityLabel} />}
+                                    <article className={`tidy-inline-quantity-tracker${!canEdit ? ' disabled' : ''}`}>
+                                      <button type="button" className="unbutton command decrementer" disabled={!conditionPermissions.canEdit || conditions.exhaustion <= 0} aria-label="Diminuir exaustão"
+                                        onClick={() => { if (tokenId && conditionPermissions.canEdit && conditions.exhaustion > 0) runAction(api.adapter.setTokenExhaustion(tokenId, conditions.exhaustion - 1)); }}><i className="fa-solid fa-minus" /></button>
+                                      <span className="quantity-tracker-input-wrapper"><input type="text" className="uninput quantity-tracker-input" aria-label="Exaustão" value={conditions.exhaustion} readOnly disabled={!canEdit} /></span>
+                                      <button type="button" className="unbutton command incrementer" disabled={!canIncreaseExhaustion || conditions.exhaustion >= MAX_EXHAUSTION_LEVEL} aria-label="Aumentar exaustão"
+                                        onClick={() => { if (tokenId && canIncreaseExhaustion && conditions.exhaustion < MAX_EXHAUSTION_LEVEL) runAction(api.adapter.setTokenExhaustion(tokenId, conditions.exhaustion + 1)); }}><i className="fa-solid fa-plus" /></button>
+                                    </article>
+                                  </div>
+                                </li>
+                            );
                             const state = stateFor(cond);
                             const isActive = state.active;
                             const canToggle = canChangeCondition(state, conditionPermissions, isActive ? 'remove' : 'add');
@@ -1006,21 +1029,7 @@ function NpcSheetInstance({
                               </li>
                             );
                           })}
-                          <li className={`condition exhaustion${conditions.exhaustion > 0 ? ' active' : ''}`} data-condition-id="exhaustion">
-                            <div className="condition-toggle-label effect-toggle" data-tidy-sheet-part="condition-toggle">
-                              <GameIcon name="exhaustion" />
-                              <span className="flex1 truncate">{CONDITION_LABEL.exhaustion}</span>
-                              {exhaustionState.immune && <i className="fas fa-shield-virus color-text-lighter" role="img" aria-label="Imunidade a exaustão" title={exhaustionState.immunityLabel} />}
-                              <article className={`tidy-inline-quantity-tracker${!canEdit ? ' disabled' : ''}`}>
-                                <button type="button" className="unbutton command decrementer" disabled={!conditionPermissions.canEdit || conditions.exhaustion <= 0} aria-label="Diminuir exaustão"
-                                  onClick={() => { if (tokenId && conditionPermissions.canEdit && conditions.exhaustion > 0) runAction(api.adapter.setTokenExhaustion(tokenId, conditions.exhaustion - 1)); }}><i className="fa-solid fa-minus" /></button>
-                                <span className="quantity-tracker-input-wrapper"><input type="text" className="uninput quantity-tracker-input" aria-label="Exaustão" value={conditions.exhaustion} readOnly disabled={!canEdit} /></span>
-                                <button type="button" className="unbutton command incrementer" disabled={!canIncreaseExhaustion || conditions.exhaustion >= MAX_EXHAUSTION_LEVEL} aria-label="Aumentar exaustão"
-                                  onClick={() => { if (tokenId && canIncreaseExhaustion && conditions.exhaustion < MAX_EXHAUSTION_LEVEL) runAction(api.adapter.setTokenExhaustion(tokenId, conditions.exhaustion + 1)); }}><i className="fa-solid fa-plus" /></button>
-                              </article>
-                            </div>
-                          </li>
-                        </ul>
+                        </ul>}
                       </section>
                     </div>
                   </div>

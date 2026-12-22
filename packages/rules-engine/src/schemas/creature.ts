@@ -72,6 +72,9 @@ export const CreatureSchema = z.strictObject({
    * Ausente = não informada; o total publicado em saves tem prioridade. */
   saveProficiencies: z.partialRecord(AbilitySchema, z.boolean()).optional(),
   skills: z.partialRecord(SkillSchema, z.int()).default({}),
+  /** Metadados declarados; totais publicados continuam prioritários. */
+  skillProficiencies: z.partialRecord(SkillSchema, z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)])).optional(),
+  skillAbilities: z.partialRecord(SkillSchema, AbilitySchema).optional(),
   passivePerception: z.int().min(0),
   /** Idiomas como publicados (ex.: `Understands Common but can't speak`); ausente = nenhum. */
   languages: z.string().optional(),

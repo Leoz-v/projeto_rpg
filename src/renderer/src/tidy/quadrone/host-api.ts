@@ -533,6 +533,8 @@ export interface CreatureData {
   saves?: Partial<Record<Ability, number>>;
   saveProficiencies?: Partial<Record<Ability, boolean>>;
   skills?: Partial<Record<Skill, number>>;
+  skillProficiencies?: Partial<Record<Skill, 0 | 0.5 | 1 | 2>>;
+  skillAbilities?: Partial<Record<Skill, Ability>>;
   passivePerception: number;
   languages?: string;
   telepathy?: number;
@@ -584,6 +586,7 @@ export interface NpcSkillEntry {
   ability?: Ability;
   bonus: number;
   listed: boolean;
+  proficiency?: 0 | 0.5 | 1 | 2;
   passive?: number;
 }
 

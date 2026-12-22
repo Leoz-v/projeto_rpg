@@ -234,7 +234,7 @@ export interface MonsterBlockView {
   };
   abilities: Record<Ability, { modifier: number; save: number }>;
   /** Published totals or base ability modifiers, not contextual token checks. */
-  skillEntries?: { key: Skill; ability: Ability; bonus: number; listed: boolean; passive?: number }[];
+  skillEntries?: { key: Skill; ability: Ability; bonus: number; listed: boolean; proficiency?: 0 | 0.5 | 1 | 2; passive?: number }[];
   /** Magias do bloco (nota 0067), com o nome e o que a mesa resolve. */
   spells: {
     spellId: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beastFormLimit, beastFormProblem, creatureSaveBonus, shapeProblem, shiftedCreature, shiftedVariant } from '../../src/engine';
+import { monsterSkillBreakdown, beastFormLimit, beastFormProblem, creatureSaveBonus, shapeProblem, shiftedCreature, shiftedVariant } from '../../src/engine';
 import { loadSrdCompendium } from '../../src/srd';
 import { derive } from './helpers';
 
@@ -72,6 +72,15 @@ describe('a monster in another form (note 0124)', () => {
     // True Polymorph: o tipo também é o da forma.
     expect(shiftedCreature(own, toad, { mental: false, type: false }).type).toBe('beast');
   });
+  it('keeps the form skill proficiency at its own CR instead of recalculating from the original monster', () => {
+    const own = creature('adult_red_dragon');
+    const form = { ...creature('giant_toad'), skills: {}, skillProficiencies: { athletics: 2 as const }, skillAbilities: { athletics: 'str' as const } };
+    const shifted = shiftedCreature(own, form, { mental: false, type: false });
+    expect(shifted.cr).toBe(own.cr);
+    expect(monsterSkillBreakdown(shifted, 'athletics').total).toBe(monsterSkillBreakdown(form, 'athletics').total);
+    expect(shifted.skillProficiencies).toEqual({ athletics: 2 });
+  });
+
   it('retains explicitly declared save proficiency and the correct source CR when shifting', () => {
     const own = { ...creature('adult_red_dragon'), saves: {}, saveProficiencies: { wis: true, con: true } };
     const form = { ...creature('giant_toad'), saves: {}, saveProficiencies: { dex: true, wis: false } };

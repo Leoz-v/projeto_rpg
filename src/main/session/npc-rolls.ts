@@ -1,5 +1,5 @@
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
-import { abilityModifier, creatureD20, d20StepNotes, rollD20, SKILL_ABILITY, ABILITIES, SKILLS, type ConditionRoll } from 'rules-engine';
+import { abilityModifier, creatureD20, d20StepNotes, rollD20, monsterSkillBreakdown, ABILITIES, SKILLS, type ConditionRoll } from 'rules-engine';
 import type { ChatEntry, IntentData, Role, Token, NpcRollTarget } from '../../shared/protocol';
 import type { NpcRollPreview } from '../../shared/ipc';
 import { notAllowed, violation, type SessionContext } from './context';
@@ -17,13 +17,17 @@ export function resolveNpcD20(ctx: SessionContext, token: Token, target: NpcRoll
   const creature = ctx.blockOf(token);
   if (!creature) throw violation('Bloco de monstro indisponível');
   if (target.kind === 'save') return saveOf(ctx, token, target.ability, undefined, declared);
-  const ability = target.kind === 'skill' ? SKILL_ABILITY[target.skill] : target.kind === 'ability' ? target.ability : 'dex';
+  const skill = target.kind === 'skill' ? monsterSkillBreakdown(creature, target.skill) : undefined;
+  const ability = skill?.ability ?? (target.kind === 'ability' ? target.ability : 'dex');
   const roll: ConditionRoll = target.kind === 'initiative' ? { kind: 'initiative' }
-    : target.kind === 'skill' ? { kind: 'check', ability, skill: target.skill } : { kind: 'check', ability };
+    : target.kind === 'skill' ? { kind: 'check', ability, skill: target.skill, proficient: (skill?.declared ?? 0) > 0 } : { kind: 'check', ability };
   const modifier = target.kind === 'initiative' ? creature.initiative
-    : target.kind === 'skill' ? creature.skills[target.skill] ?? abilityModifier(creature.abilities[ability])
+    : skill ? skill.total
       : abilityModifier(creature.abilities[ability]);
-  return creatureD20({ label: 'Bônus do bloco', modifier }, ctx.conditionsOf(token), roll, declared,
+  const parts = skill && skill.published === undefined && skill.declared !== undefined
+    ? [{ label: 'Modificador do atributo', value: skill.base }, { label: 'Proficiência', value: skill.proficiency }]
+    : undefined;
+  return creatureD20({ label: 'Bônus do bloco', modifier, ...(parts ? { parts } : {}) }, ctx.conditionsOf(token), roll, declared,
     [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id),
       target.kind === 'initiative' ? 'initiative' : 'check')], monsterTraitRoll(ctx, token, roll));
 }

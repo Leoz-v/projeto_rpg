@@ -1,4 +1,4 @@
-import type { Ability } from '../schemas/common';
+import { SKILL_ABILITY, type Ability, type Skill } from '../schemas/common';
 
 /**
  * Fórmulas e tabelas básicas do SRD 5.2.1 (Playing the Game, Character
@@ -40,6 +40,25 @@ export function monsterSaveBreakdown(creature: MonsterSaveData, ability: Ability
 }
 export function monsterSaveBonus(creature: MonsterSaveData, ability: Ability): number {
   return monsterSaveBreakdown(creature, ability).total;
+}
+
+export interface MonsterSkillData {
+  cr: number;
+  abilities: Readonly<Record<Ability, number>>;
+  skills?: Readonly<Partial<Record<Skill, number>>>;
+  skillProficiencies?: Readonly<Partial<Record<Skill, 0 | 0.5 | 1 | 2>>>;
+  skillAbilities?: Readonly<Partial<Record<Skill, Ability>>>;
+}
+
+/** Published totals are authoritative; declared training is never inferred. */
+export function monsterSkillBreakdown(creature: MonsterSkillData, skill: Skill) {
+  const ability = creature.skillAbilities?.[skill] ?? SKILL_ABILITY[skill];
+  const base = abilityModifier(creature.abilities[ability]);
+  const declared = creature.skillProficiencies?.[skill];
+  const published = creature.skills?.[skill];
+  const proficiency = Math.floor(monsterProficiencyBonus(creature.cr) * (declared ?? 0));
+  return { ability, base, declared, published, proficiency, total: published ?? base + proficiency,
+    listed: published !== undefined || (declared ?? 0) > 0 };
 }
 
 /** PV fixos por nível depois do 1 (Fixed Hit Points by Class): metade do dado + 1. */

@@ -55,7 +55,7 @@ const AUTO_CRITICAL_WITHIN_5: readonly Condition[] = ['paralyzed', 'unconscious'
 /** Distância em que o Caído e o crítico automático mudam ("within 5 feet"). */
 export const CLOSE_RANGE_FT = 5;
 
-export type ConditionRoll = { kind: 'attack'; attackKind?: 'melee' | 'ranged' | 'spell' | undefined } | { kind: 'check'; ability?: Ability; skill?: Skill } | { kind: 'initiative' } | { kind: 'save'; ability?: Ability | undefined; deathSave?: boolean };
+export type ConditionRoll = { kind: 'attack'; attackKind?: 'melee' | 'ranged' | 'spell' | undefined } | { kind: 'check'; ability?: Ability; skill?: Skill; proficient?: boolean } | { kind: 'initiative' } | { kind: 'save'; ability?: Ability | undefined; deathSave?: boolean };
 
 export interface ConditionRollEffects {
   advantage: SourceLabel[];

@@ -510,6 +510,7 @@ export function TidyNpcSheetHost({
           action: { kind: 'add', itemId: 'spell_scroll', variantId: level === 0 ? 'cantrip' : 'level_' + String(level), spellId: entry.spellId, quantity: 1 } } });
       } : undefined}
       token={toTidyNpcToken(token)}
+      conditionTokens={view.state.tokens}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} {...options} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {

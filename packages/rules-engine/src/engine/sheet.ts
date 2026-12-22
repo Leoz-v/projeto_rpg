@@ -40,6 +40,7 @@ import {
   MAX_EXHAUSTION,
   proficiencyBonus,
   monsterSaveBonus,
+  monsterSkillBreakdown,
   spellSlots,
 } from './math';
 import type {
@@ -485,7 +486,8 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       if (declared) saves[a] = { ...saves[a], proficient: true };
     }
     for (const skill of SKILLS) {
-      const published = form.creature.skills[skill];
+      const formSkill = monsterSkillBreakdown(form.creature, skill);
+      const published = formSkill.listed ? formSkill.total : undefined;
       if (published !== undefined && published > skills[skill].total) skills[skill] = { ...skills[skill], ...stat([{ label: `Forma: ${form.creature.name}`, value: published, source: formSource }]) };
     }
   }

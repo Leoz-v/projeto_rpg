@@ -194,9 +194,12 @@ test('NPC skill and legendary edit controls preserve published instance resource
   await expect(skills.locator('[data-action="roll"]')).toHaveCount(0);
   await skills.getByRole('button', { name: 'Configurar Acrobacia', exact: true }).click();
   const acrobatics = gm.page.getByRole('dialog', { name: 'Configurar Acrobacia' });
+  await acrobatics.getByRole('combobox', { name: 'Atributo da perícia' }).selectOption('wis');
+  await acrobatics.getByRole('combobox', { name: 'Proficiência da perícia' }).selectOption('2');
   await acrobatics.getByRole('spinbutton', { name: 'Bônus total publicado' }).fill('0');
   await acrobatics.getByRole('button', { name: 'Concluir' }).click();
   await expect(skills.locator('li[data-key="acrobatics"] .modifier')).toHaveText('+0');
+  await expect(skills.locator('li[data-key="acrobatics"] [data-proficiency]')).toHaveAttribute('data-proficiency', '2');
   await skills.getByRole('button', { name: 'Configurar Percepção', exact: true }).click();
   const perception = gm.page.getByRole('dialog', { name: 'Configurar Percepção' });
   await perception.getByRole('spinbutton', { name: 'Bônus total publicado' }).fill('12');
@@ -225,7 +228,7 @@ test('NPC skill and legendary edit controls preserve published instance resource
   if (!changed?.monsterId) throw new Error('Missing saved variant');
   expect(changed.uses.spent.legendary_actions).toBe(1);
   const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
-  expect(block).toMatchObject({ ok: true, value: { creature: { skills: { acrobatics: 0, perception: 12 },
+  expect(block).toMatchObject({ ok: true, value: { creature: { skills: { acrobatics: 0, perception: 12 }, skillProficiencies: { acrobatics: 2 }, skillAbilities: { acrobatics: 'wis' },
     passivePerception: 22, legendaryActionUses: { count: 5, lairCount: 4 }, lairXp: 12000,
     traits: expect.arrayContaining([expect.objectContaining({ id: 'legendary_resistance', limit: expect.objectContaining({ count: 6 }) })]) } } });
 });
@@ -509,6 +512,12 @@ test('NPC effects edit declarations separately from live conditions and reject p
   const live = tab.locator('[data-tidy-sheet-part="actor-effect-tables"]');
   await expect(live).toContainText('Visão no Escuro 60 ft');
   await expect(live).toContainText('Efeitos inativos');
+  const conditions = tab.locator('.tidy-effects-conditions');
+  await expect(conditions.locator('li').nth(3)).toHaveAttribute('data-condition-id', 'exhaustion');
+  await tab.getByRole('button', { name: 'Recolher condições' }).click();
+  await expect(conditions).toHaveCount(0);
+  await tab.getByRole('button', { name: 'Expandir condições' }).click();
+  await expect(conditions.locator('li')).toHaveCount(15);
   await expect(tab.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
   await sheet.getByTitle('Alternar para Modo Edição').click();
   await expect(tab).toBeVisible();

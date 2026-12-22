@@ -466,6 +466,22 @@ describe('NPC sheet creature variants', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
+  it('publishes declared skill training and uses the configured ability on Host rolls', () => {
+    const { session, records, source, first, second, intent } = setup();
+    const definition = { ...intent.data.definition, cr: 5 as const, skills: { acrobatics: 0 },
+      skillProficiencies: { stealth: 2 as const, acrobatics: 1 as const }, skillAbilities: { stealth: 'wis' as const } };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(records()[0]).toMatchObject({ kind: 'creature', definition: { skillProficiencies: { stealth: 2, acrobatics: 1 }, skillAbilities: { stealth: 'wis' } } });
+    expect(session.state.tokens[second.id]?.monsterId).toBe(source.id);
+    expect(source.skillProficiencies).toBeUndefined();
+    for (const [skill, modifier] of [['stealth', 10], ['acrobatics', 0]] as const) {
+      const rolled = session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'skill', skill }, visibility: 'public' } });
+      expect(applied(rolled), reason(rolled)).toBe(true);
+      expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier });
+    }
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('rejects owners, missing references and combat without committing a variant', () => {
     const { session, records, first, intent } = setup();
     expect(applied(session.handle(ANA.playerId, intent))).toBe(false);

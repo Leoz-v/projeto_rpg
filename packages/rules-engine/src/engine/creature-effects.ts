@@ -148,7 +148,7 @@ function rollTargets(roll: ConditionRoll): string[] {
       // Iniciativa é um teste de Destreza.
       return ['d20_test', 'check.all', 'check.dex', 'initiative'];
     case 'check':
-      return ['d20_test', 'check.all', ...(roll.ability ? [`check.${roll.ability}`] : []), ...(roll.skill ? [`skill.${roll.skill}`] : [])];
+      return ['d20_test', 'check.all', ...(roll.proficient ? ['check.proficient'] : []), ...(roll.ability ? [`check.${roll.ability}`] : []), ...(roll.skill ? [`skill.${roll.skill}`] : [])];
   }
 }
 

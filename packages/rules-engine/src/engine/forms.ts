@@ -1,7 +1,7 @@
-import { ABILITIES, type CreatureType, type Size } from '../schemas/common';
+import { ABILITIES, SKILLS, type CreatureType, type Size } from '../schemas/common';
 import type { ShapeShift } from '../schemas/action';
 import type { Creature } from '../schemas/creature';
-import { monsterSaveBonus } from './math';
+import { monsterSaveBonus, monsterSkillBreakdown } from './math';
 import type { BeastFormLimit } from '../schemas/source';
 
 /**
@@ -85,6 +85,12 @@ export function shiftedCreature(own: Creature, form: Creature, keep: { mental: b
     // total so it is not accidentally recalculated from the wrong challenge rating.
     if (source.saves[ability] !== undefined || declared === true) saves[ability] = monsterSaveBonus(source, ability);
   }
+  const skills = { ...form.skills };
+  for (const skill of SKILLS) {
+    const details = monsterSkillBreakdown({ ...form, abilities }, skill);
+    // Preserve the form's proficiency bonus even though the shifted block keeps own.cr.
+    if (details.published === undefined && (details.declared ?? 0) > 0) skills[skill] = details.total;
+  }
   const rest: Creature = { ...form };
   delete rest.saveProficiencies;
   delete rest.lairXp;
@@ -97,6 +103,7 @@ export function shiftedCreature(own: Creature, form: Creature, keep: { mental: b
     cr: own.cr,
     xp: own.xp,
     abilities,
+    skills,
     saves,
     ...(Object.keys(saveProficiencies).length ? { saveProficiencies } : {}),
   };
