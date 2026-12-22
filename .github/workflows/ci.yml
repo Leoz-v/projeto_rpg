@@ -60,16 +60,40 @@ jobs:
       - name: Test
         run: pnpm test
 
+  # Distribui os testes entre as máquinas; um PR só de documentação não tem nenhum (nota 0269).
+  e2e-plan:
+    name: e2e (plan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      machines: ${{ steps.split.outputs.machines }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Num PR, o commit é o merge com a base: o primeiro pai é a `main`.
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Split tests
+        id: split
+        run: node scripts/e2e-split.mjs ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+
   # Testes de ponta a ponta (nota 0073): só no Linux, com tela virtual.
   e2e-shard:
-    name: e2e (shard ${{ matrix.shard }}/4)
+    name: e2e (${{ matrix.machine.name }})
+    needs: e2e-plan
+    if: ${{ needs.e2e-plan.outputs.machines != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Um worker por runner: os testes abrem várias instâncias do Electron.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        machine: ${{ fromJSON(needs.e2e-plan.outputs.machines) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -98,29 +122,38 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: End-to-end tests
-        run: xvfb-run --auto-servernum pnpm test:e2e --shard=${{ matrix.shard }}/4
+        env:
+          TESTS: ${{ matrix.machine.tests }}
+        # Sem aspas: um argumento por teste (`e2e/arquivo.spec.ts:linha`).
+        run: xvfb-run --auto-servernum pnpm test:e2e $TESTS
 
       # Capturas de tela dos testes que falharam.
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ strategy.job-index }}
           path: playwright-report
           retention-days: 7
 
-  # Mantém o check e2e estável para a proteção de branches e exige sucesso de todos os shards.
+  # Mantém o check e2e estável para a proteção de branches e exige sucesso de todas as máquinas (ou nenhum teste a rodar).
   e2e:
     name: e2e
     runs-on: ubuntu-latest
-    needs: e2e-shard
+    needs: [e2e-plan, e2e-shard]
     if: ${{ always() }}
     timeout-minutes: 2
     steps:
       - name: Verify all E2E shards
         env:
+          PLAN_RESULT: ${{ needs.e2e-plan.result }}
+          MACHINES: ${{ needs.e2e-plan.outputs.machines }}
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
         run: |
+          if [ "$PLAN_RESULT" = success ] && [ "$MACHINES" = '[]' ]; then
+            echo "No E2E tests for these changes"
+            exit 0
+          fi
           if [ "$SHARD_RESULT" != success ]; then
             echo "E2E shards did not all succeed: $SHARD_RESULT"
             exit 1
