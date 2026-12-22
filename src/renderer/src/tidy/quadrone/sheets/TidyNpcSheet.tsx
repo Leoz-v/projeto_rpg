@@ -1,6 +1,14 @@
-import { CreatureSchema, type Creature } from 'rules-engine/schemas';
+import { ConditionSchema, CreatureSchema, type Creature } from 'rules-engine/schemas';
+import { effectiveConditions } from 'rules-engine/conditions';
 import { confirmAction, confirmThen } from '../../../store/confirm';
 import { NpcAbilityEdit, NpcDefinitionSidebar, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
+import { createPortal } from 'react-dom';
+import { useItemTableControls } from '../components/TidyItemTable';
+import { NpcSpellReferenceWindow } from '../components/NpcSpellReferenceWindow';
+import { npcSpellReference } from '../components/npc-spell-presentation';
+import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcSpellbookEditor';
+import type { LoadNpcSpellCatalog } from '../components/NpcSpellCatalog';
+import { spellChatMessage } from '../spellbook';
 import { npcGearRows, type NpcGearSort } from './npc-gear';
 import { type CSSProperties, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
@@ -15,11 +23,12 @@ import { buildSkillRollContextMenu } from '../context-menu/builders';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { NpcRollDetails, NpcRollIndicator, findNpcRollPreview, npcRollTooltip, npcDisplayedModifier } from '../components/NpcRollDetails';
 import { NpcSkillsCard } from '../components/NpcSkillsCard';
-import { NpcStatblockContents, NpcSpellbookContents, type NpcCombatActions } from '../components/NpcStatblockTables';
+import { NpcStatblockContents, NpcSpellbookContents, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
 import type {
   MonsterBlockView,
+  MonsterSpellEntry,
   CharacterBiography,
   SessionToken,
   NpcRollRequest,
@@ -72,6 +81,9 @@ export interface TidyNpcSheetProps {
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
   editorPanel?: ReactNode;
   definitionEdit?: NpcDefinitionEdit;
+  loadSpellCatalog?: LoadNpcSpellCatalog;
+  createSpellScroll?: (entry: MonsterSpellEntry) => Promise<string | null>;
+  renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
   /** Existing host combat controls for explicitly supported action IDs. */
   combatActions?: NpcCombatActions;
   /** Host-advertised form selection/reversion, independent of block loading. */
@@ -129,6 +141,9 @@ function NpcSheetInstance({
   actorEffectsPanel,
   editorPanel,
   definitionEdit,
+  loadSpellCatalog,
+  createSpellScroll,
+  renderSpellTargets,
   combatActions,
   formControls,
   onNpcRoll,
@@ -147,6 +162,7 @@ function NpcSheetInstance({
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
   const [definitionDraft, setDefinitionDraft] = useState<{ sourceKey: string; original: Creature; value: Creature } | null>(null);
   const [definitionBusy, setDefinitionBusy] = useState(false);
+  const [spellEditRequest, setSpellEditRequest] = useState<NpcSpellEditRequest | null>(null);
   const [editSidebarExpanded, setEditSidebarExpanded] = useState(true);
   const definitionPending = useRef(false);
   const unlocked = isGm && definitionDraft !== null && definitionEdit !== undefined;
@@ -189,10 +205,12 @@ function NpcSheetInstance({
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [secretRoll, setSecretRoll] = useState(false);
+  const [spellReference, setSpellReference] = useState<{ blockKey: string | undefined; entry: MonsterSpellEntry } | null>(null);
   const [detailTarget, setDetailTarget] = useState<NpcRollTarget | null>(null);
   const [menusEnabled] = useTidySetting('useContextMenu');
   const { openMenu } = useTidyContextMenu();
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
+  const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
   const journalKey = scope
     ? scopedStorageKey('vtt:tidy5e:npc-journal', scope, sheetId)
@@ -232,6 +250,10 @@ function NpcSheetInstance({
   const gearRows = npcGearRows(creature?.gear ?? [], gearSearch, gearSort);
   const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length, creature !== null);
   const spells = loadedBlock?.spells ?? [];
+  const spellBlockKey = resolvedBlockKey ?? creature?.id;
+  const viewedSpell = spellReference?.blockKey === spellBlockKey && spellReference
+    ? spells.find(entry => entry.spellId === spellReference.entry.spellId && entry.action?.id === spellReference.entry.action?.id && entry.use?.id === spellReference.entry.use?.id)
+    : undefined;
   const armorClass = effectiveDefenses?.ac ?? creature?.ac;
   const tokenId = token?.id;
   const uses = token?.uses ?? { spent: {}, lair: false };
@@ -364,10 +386,64 @@ function NpcSheetInstance({
     }
   };
 
-  const resources = { uses: resourceUses, canEdit: canEdit && !!resourceUses, pending: resourceBusy, onChange: changeResource };
-  const castSpell = (spellId: string, actionId?: string, extraSpellIds?: readonly string[]) => {
-    if (!canEdit || !tokenId || !resourceUses) return;
-    runResourceAction(() => api.adapter.monsterCast(tokenId, spellId, actionId, extraSpellIds));
+  const castBlocked = token?.dead || (token?.hp != null && hpCurrent <= 0)
+    ? 'Sem PV ou morto' : effectiveDefenses?.armorCastBlocked ? 'Armadura sem treinamento' : effectiveConditions(conditions.active.flatMap(condition => {
+      const parsed = ConditionSchema.safeParse(condition.condition);
+      return parsed.success ? [parsed.data] : [];
+    })).has('incapacitated') ? 'Incapacitado' : undefined;
+  const runSpellResource = async (action: () => Promise<string | null>): Promise<string | null> => {
+    if (!canEdit || !tokenId || !resourceUses || unlocked || castBlocked || resourcePending.current) return 'Conjuração indisponível.';
+    resourcePending.current = true; setResourceBusy(true);
+    try {
+      const error = await action();
+      setErrorBanner(error);
+      return error;
+    } finally {
+      resourcePending.current = false; setResourceBusy(false);
+    }
+  };
+
+  const resources = { renderSpellTargets, uses: resourceUses, canEdit: canEdit && !!resourceUses && !unlocked, pending: resourceBusy, onChange: changeResource,
+    castBlocked, concentration: canEdit ? token?.concentration : undefined,
+    concentrationModifier: previewFor({ kind: 'save', ability: 'con' })?.modifier,
+    inspectConcentration: contextualRoll && previewFor({ kind: 'save', ability: 'con' }) ? () => setDetailTarget({ kind: 'save', ability: 'con' }) : undefined,
+    checkConcentration: canEdit && tokenId && token?.concentration && !unlocked ? (dc: number) => runSpellResource(() => {
+      const current = token.concentration;
+      if (!current) return Promise.resolve('Concentração indisponível.');
+      return api.adapter.dispatch({ kind: 'monster.concentration_check', data: { tokenId, spellId: current.spellId, ...(current.castingId ? { castingId: current.castingId } : {}), dc } });
+    }) : undefined,
+    endConcentration: canEdit && tokenId && token?.concentration && !unlocked ? () => runResourceAction(() => api.adapter.dispatch({ kind: 'concentration.end', data: { tokenId } })) : undefined };
+  const castSpell = (spellId: string, actionId?: string, extraSpellIds?: readonly string[], effects?: NpcSpellEffects) =>
+    tokenId ? runSpellResource(() => api.adapter.monsterCast(tokenId, spellId, actionId, extraSpellIds, effects)) : Promise.resolve('Conjuração indisponível.');
+  const beginSpellEdit = (entry: MonsterSpellEntry, command: NpcSpellEditRequest['command']) => {
+    if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current) return;
+    const source = definitionEdit.definition.actions.find(action => entry.action ? action.id === entry.action.id
+      : action.kind === 'spellcasting' && action.spells.some(spell => spell.spellId === entry.spellId));
+    if (!source) return;
+    const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
+    setSpellEditRequest({ sourceId: source.id, spellId: entry.spellId, command });
+    setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
+    setEditSidebarExpanded(true);
+    tabSelection.selectTab('spellbook');
+  };
+  const spellActions = {
+    theme,
+    inspect: (entry: MonsterSpellEntry) => setSpellReference({ blockKey: spellBlockKey, entry }),
+    edit: isGm && definitionEdit?.available && !unlocked ? beginSpellEdit : undefined,
+    createScroll: canEdit && createSpellScroll && !unlocked ? (entry: MonsterSpellEntry) => {
+      confirmThen({ title: 'Criar pergaminho de ' + entry.name + '?', detail: 'Adiciona um pergaminho do círculo original ao inventário deste NPC, sem conjurar a magia. Não é uma atividade de fabricação.', action: 'Criar pergaminho' },
+        () => runResourceAction(() => createSpellScroll(entry)));
+    } : undefined,
+    canEndConcentration: (entry: MonsterSpellEntry) => canEdit && !unlocked && !resourceBusy && token?.concentration?.spellId === entry.spellId,
+    endConcentration: (entry: MonsterSpellEntry) => {
+      const concentration = token?.concentration;
+      if (!canEdit || unlocked || !tokenId || concentration?.spellId !== entry.spellId) return;
+      runResourceAction(() => api.adapter.dispatch({ kind: 'concentration.end', data: { tokenId, spellId: concentration.spellId,
+        ...(concentration.castingId ? { castingId: concentration.castingId } : {}) } }));
+    },
+    share: canEdit ? (entry: MonsterSpellEntry) => {
+      runAction(api.adapter.dispatch({ kind: 'chat.message', data: { text: spellChatMessage(entry, entry.presentation, entry.presentation?.body) } }));
+    } : undefined,
   };
 
   const speedParts: string[] = [];
@@ -380,6 +456,7 @@ function NpcSheetInstance({
   }
 
   return (
+    <>
     <SheetWindow
       extensionApi={api}
       sheetClass="actor npc"
@@ -395,6 +472,7 @@ function NpcSheetInstance({
       onToggleUnlocked={() => {
         if (unlocked) discardDefinition();
         else if (definitionEdit?.available) {
+          setSpellEditRequest(null);
           const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
           setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
           setEditSidebarExpanded(true);
@@ -704,7 +782,7 @@ function NpcSheetInstance({
                 <TidyPersistentTab active={tabSelection.isTabActive('statblock')} available={tabSelection.isTabAvailable('statblock')}>
                   <div {...tabPanelAttributes('statblock', tabSelection.isTabActive('statblock'), 'tidy-tab statblock')}>
                     {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId}
-                      resources={resources} onCast={castSpell} canSetLair={isGm && !!resourceUses} onLair={setLair}
+                      resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
                       combatActions={canEdit && resourceUses ? combatActions : undefined} execute={runResourceAction} /> }
                   </div>
                 </TidyPersistentTab>
@@ -751,8 +829,11 @@ function NpcSheetInstance({
                 </TidyPersistentTab>
 
                 <TidyPersistentTab active={tabSelection.isTabActive('spellbook')} available={tabSelection.isTabAvailable('spellbook')}>
-                  <div {...tabPanelAttributes('spellbook', tabSelection.isTabActive('spellbook'), 'tidy-tab')}>
-                    <NpcSpellbookContents key={resolvedBlockKey ?? creature.id} spells={spells} sheetId={sheetId} resources={resources} onCast={castSpell} />
+                  <div {...tabPanelAttributes('spellbook', tabSelection.isTabActive('spellbook'), 'tidy-tab spellbook')}>
+                    {draft && loadSpellCatalog && validation?.success
+                      ? <NpcSpellbookEditor draft={validation.data} change={changeDefinition} sheetId={sheetId} entries={spells} load={loadSpellCatalog} theme={theme} disabled={definitionBusy || draftStale || !definitionEdit?.available} initialRequest={spellEditRequest} playControls={spellbookControls} api={api} onShare={spellActions.share} />
+                      : draft && !validation?.success ? <p role="alert">Corrija os dados inválidos do rascunho antes de editar as magias.</p> :
+                        <NpcSpellbookContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId} resources={resources} onCast={castSpell} spellActions={spellActions} loadCatalog={loadSpellCatalog} controls={spellbookControls} />}
                   </div>
                 </TidyPersistentTab>
 
@@ -880,5 +961,11 @@ function NpcSheetInstance({
         </>
       )}
     </SheetWindow>
+    {viewedSpell && typeof document !== 'undefined' && createPortal(
+      <NpcSpellReferenceWindow key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls}
+        api={api} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',
+          data: { tokenId, spellId: viewedSpell.spellId, ...(viewedSpell.action?.id ? { actionId: viewedSpell.action.id } : {}), marker } }) : undefined}
+        onClose={() => setSpellReference(null)} />, document.body)}
+    </>
   );
 }

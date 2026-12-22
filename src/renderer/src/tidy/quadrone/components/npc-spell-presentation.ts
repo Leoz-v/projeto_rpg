@@ -1,0 +1,77 @@
+import type { MonsterSpellEntry, TidyItemSheetData } from '../host-api';
+import { ABILITY_LABEL, humanizeId, signed } from '../labels';
+import { matchesTiming, type SpellFilterChoices } from '../spellbook';
+
+/** NPCs cast according to their own block, not the character preparation/slot
+ * model. A named action can override the catalog casting time. */
+export function npcSpellTime(entry: MonsterSpellEntry): string | undefined {
+  if (!entry.action) return entry.presentation?.castingTime;
+  switch (entry.activation) {
+    case 'action': return 'Action';
+    case 'bonus_action': return 'Bonus Action';
+    case 'reaction': return 'Reaction';
+    case 'legendary': return 'Lendária';
+    default: return entry.presentation?.castingTime;
+  }
+}
+
+export function npcSpellRoll(entry: MonsterSpellEntry): string {
+  const casting = entry.casting;
+  if (!casting) return '-';
+  const resolutions = entry.presentation?.resolutions ?? [];
+  const rolls = new Set<string>();
+  if (resolutions.some(part => part.kind === 'attack')) rolls.add(signed(casting.attackBonus));
+  for (const part of resolutions) {
+    if (part.kind !== 'save') continue;
+    const ability = part.saveAbility && Object.hasOwn(ABILITY_LABEL, part.saveAbility)
+      ? ABILITY_LABEL[part.saveAbility as keyof typeof ABILITY_LABEL].short : part.saveAbility;
+    rolls.add('CD ' + String(casting.saveDc) + (ability ? ' ' + ability : ''));
+  }
+  return [...rolls].join(' / ') || '-';
+}
+
+export function npcMatchesSpellFilters(entry: MonsterSpellEntry, filters: SpellFilterChoices): boolean {
+  const ritual = entry.presentation?.ritual;
+  return (filters.ritual === undefined || ritual === filters.ritual) &&
+    (filters.concentration === undefined || entry.concentration === filters.concentration) &&
+    matchesTiming(npcSpellTime(entry), filters);
+}
+
+export function npcSpellcastingProfiles(spells: readonly MonsterSpellEntry[]) {
+  const profiles = new Map<string, NonNullable<MonsterSpellEntry['casting']> & { sources: string[] }>();
+  for (const entry of spells) {
+    const profile = entry.casting;
+    if (!profile) continue;
+    const key = JSON.stringify([profile.ability, profile.modifier, profile.attackBonus, profile.saveDc]);
+    const sources = [...new Set([...(profiles.get(key)?.sources ?? []), entry.action?.name ?? 'Conjuração do bloco'])];
+    profiles.set(key, { ...profile, sources });
+  }
+  return [...profiles.entries()].map(([id, casting]) => ({ id, ...casting }));
+}
+
+/** A read-only native item sheet; its details never grant a casting route. */
+export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): TidyItemSheetData {
+  const meta = entry.presentation;
+  const level = entry.level === 0 ? 'Truque' : String(entry.level) + 'º círculo';
+  const fields: [string, string | undefined][] = [
+    ['Tempo', npcSpellTime(entry)], ['Alcance', meta?.range], ['Alvo', meta?.target],
+    ['Componentes', meta?.components], ['Ressalva de componentes', meta?.componentNote], ['Duração', meta?.duration],
+    ['Origem', entry.action?.name], ['Observação do bloco', entry.note],
+  ];
+  const rows = fields.flatMap(([label, value]) => value ? [{ label, value }] : []);
+  const roll = npcSpellRoll(entry);
+  return {
+    id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
+    name: entry.name, subtype: 'spell', image: meta?.image ?? null,
+    subtitle: [level, meta?.school ? humanizeId(meta.school) : undefined].filter(Boolean).join(' • '),
+    description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
+    details: { level: entry.level, school: meta?.school, castingTime: npcSpellTime(entry), range: meta?.range,
+      components: meta?.components, materials: meta?.materials, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
+    activities: meta?.resolutions?.map((part, index) => ({
+      id: entry.spellId + ':' + String(index), name: part.label ?? humanizeId(part.kind), type: part.kind,
+      activation: npcSpellTime(entry), ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
+    })),
+    reference: { conditionReferences: meta?.conditionReferences, defaultSection: level, source: entry.action?.name ?? 'Conjuração NPC',
+      sidebar: [{ title: 'Magia', rows }, ...(roll === '-' ? [] : [{ title: 'Ataque / CD do bloco', rows: [{ value: roll }] }])] },
+  };
+}

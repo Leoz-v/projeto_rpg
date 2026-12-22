@@ -73,6 +73,28 @@ describe('monsterActions', () => {
 });
 
 describe('monsterBlock', () => {
+  it('publishes spell details and actual NPC casting numbers without inventing slot pools', () => {
+    const block = monsterBlock(loadSrdCompendium(), 'mage');
+    const entry = block?.spells.find(spell => spell.spellId === 'fireball');
+    expect(entry).toMatchObject({
+      level: 4,
+      use: { id: 'spell_fireball', perDay: 2 },
+      casting: { saveDc: 14 },
+      effectPreview: { initialParts: [0], area: { shape: 'sphere', radius: 20 } },
+      presentation: { level: 3, school: 'evocation', resolutions: [{ kind: 'save', saveAbility: 'dex' }] },
+    });
+    expect(entry?.presentation?.body).toContain('Fire damage');
+    expect(entry?.presentation?.definition).toBeUndefined();
+  });
+  it('projects explicit component exceptions and structured target counts', () => {
+    const block = monsterBlock(loadSrdCompendium(), 'adult_red_dragon');
+    const fireball = block?.spells.find(spell => spell.spellId === 'fireball');
+    expect(fireball?.presentation).toMatchObject({ components: 'V, S', target: 'Esfera de 20 ft de raio' });
+    expect(fireball?.presentation?.materials).toBeUndefined();
+    const scorchingRay = block?.spells.find(spell => spell.spellId === 'scorching_ray');
+    expect(scorchingRay?.presentation?.target).toMatch(/ataques?/);
+  });
+
   it('gives the whole stat block with modifiers and saves', () => {
     const block = monsterBlock(loadSrdCompendium(), 'adult_red_dragon');
     expect(block?.abilities).toMatchObject({ str: { modifier: 8, save: 8 }, dex: { modifier: 0, save: 6 } });

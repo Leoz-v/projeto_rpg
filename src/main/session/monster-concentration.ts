@@ -51,7 +51,12 @@ export function tokenDamaged(ctx: SessionContext, playerId: string, token: Token
   if (hp.damage >= hp.max) return endTokenConcentration(ctx, playerId, token, 'dead');
   // Sem bloco, não há salvaguarda a rolar: o mestre decide.
   if (!ctx.creatureOf(token)) return [];
-  const dc = concentrationDc(damage);
+  return rollTokenConcentration(ctx, playerId, token, concentrationDc(damage));
+}
+
+/** Salvaguarda manual com a mesma resolução do dano automático. */
+export function rollTokenConcentration(ctx: SessionContext, playerId: string, token: Token, dc: number): PatchOp[] {
+  if (!token.concentration || !ctx.creatureOf(token)) throw violation('Concentração indisponível');
   const save = saveOf(ctx, token, 'con', undefined);
   const result = rollD20({ ...save.input, dc }, ctx.deps.rng);
   const success = result.success === true;

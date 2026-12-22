@@ -1,8 +1,9 @@
-import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { homebrewRestoration, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
 import { castNpcItemSpell } from './casting';
+import { npcArmorCastBlocked } from './token-block';
 import { changeNpcCharges } from './npc-charge-state';
 import { createEnvironmentRollBudget, recordDice } from './environment-rolls';
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
@@ -57,7 +58,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const permission = current?.scrollPermissions?.find(row => row.instanceId === action.instanceId);
     const reading = creature && entry ? npcScrollReading(creature, entry, item, spell, permission) : undefined;
     if (!creature || !entry || !item || !spell || !reading || ctx.deps.itemProblems(entry).length) throw violation('Pergaminho inválido ou sem elegibilidade confirmada pelo mestre');
-    if (current?.armorLoadout && npcArmorDefense(creature, inventory, current.armorLoadout, id => ctx.deps.item(id)).untrained) throw violation('Armadura sem treinamento impede conjuração');
+    if (npcArmorCastBlocked(creature, token, id => ctx.deps.item(id))) throw violation('Armadura sem treinamento impede conjuração');
     const itemName = usedItemName(item, entry.variantId).slice(0, 100);
     if (entry.quantity === 1) inventory.items = inventory.items.filter(e => e.instanceId !== entry.instanceId);
     else entry.quantity--;
@@ -99,7 +100,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const choice = spell && npcItemSpellChoices(item, spell.id, spell.level).find(c => c.charges === action.charges);
     if (!known || !spell || !choice) throw violation('Magia ou custo de cargas inválido');
     const consumed = isConsumed(item);
-    if (!consumed && current?.armorLoadout && npcArmorDefense(creature, inventory, current.armorLoadout, id => ctx.deps.item(id)).untrained) throw violation('Armadura sem treinamento impede conjuração');
+    if (!consumed && npcArmorCastBlocked(creature, token, id => ctx.deps.item(id))) throw violation('Armadura sem treinamento impede conjuração');
     const itemName = usedItemName(item, entry.variantId).slice(0, 100);
     const caster = npcItemCaster(creature, item);
     const { notes, roll } = item.charges ? changeNpcCharges(ctx, inventory, entry, choice.charges, 'spend') : { notes: [] };

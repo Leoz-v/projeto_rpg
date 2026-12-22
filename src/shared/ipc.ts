@@ -4,7 +4,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
+import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
@@ -208,6 +208,8 @@ export interface NpcRollPreview {
 export interface NpcDefenseView {
   /** Visible-snapshot predictions, never authoritative rolls. */
   rollPreviews?: NpcRollPreview[];
+  /** True when equipped armor without training prohibits spellcasting. */
+  armorCastBlocked?: boolean;
   /** Matched block and executable actions for the authorized visible token. */
   resolved?: NpcResolvedBlock;
   baseAc: number;
@@ -236,6 +238,10 @@ export interface MonsterBlockView {
     level: number;
     concentration: boolean;
     structured: boolean;
+    presentation?: SpellPresentation;
+    effectPreview?: { parts: SpellEffectPart[]; initialParts: number[]; area?: Spell['area'] };
+    casting?: { ability: Ability; modifier: number; attackBonus: number; saveDc: number };
+    activation?: Creature['actions'][number]['activation'];
     note?: string;
     use?: { id: string; perDay: number };
     /** A ação que conjura (nota 0096), com o limite dela; `count`: quantas magias de uma vez (Hellfire Spellcasting; nota 0138). */
@@ -331,6 +337,8 @@ export interface SpellPresentation {
   duration?: string;
   target?: string;
   materials?: string;
+  componentNote?: string;
+  damageTypes?: readonly string[];
   body?: string;
   conditionReferences?: readonly SheetConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
@@ -362,6 +370,7 @@ export interface CharacterSheetView {
 
 /** Entrada pública do compêndio, sem estado ou permissões do personagem. */
 export interface SpellCatalogEntry {
+  presentation?: SpellPresentation;
   id: string;
   name: string;
   level: number;

@@ -32,7 +32,7 @@ type OpenMenuState = {
   invocation: number;
   items: readonly ContextMenuItem[];
   theme?: 'theme-dark' | 'theme-light';
-} & ({ button: HTMLButtonElement } | { button: null; x: number; y: number });
+} & ({ button: HTMLButtonElement } | { button: null; x: number; y: number; scrollOffsets: ContextMenuScrollOffsets });
 
 export type MenuEvent = Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'> & Partial<Pick<MouseEvent, 'type' | 'detail' | 'target' | 'currentTarget'>>;
 
@@ -76,6 +76,32 @@ const buttonMenuPositionOptions: ComputePositionConfig = {
 export function getContextMenuAnchor(event: Pick<MenuEvent, 'clientX' | 'clientY' | 'detail'>, rect?: Pick<DOMRect, 'left' | 'bottom'>) {
   if (rect && event.clientX === 0 && event.clientY === 0 && !event.detail) return {x:rect.left,y:rect.bottom};
   return {x:event.clientX,y:event.clientY};
+}
+
+type ScrollOrigin = Pick<Element, 'scrollLeft' | 'scrollTop'>;
+type ContextMenuScrollOffsets = ReadonlyMap<EventTarget, { origin: ScrollOrigin; x: number; y: number }>;
+
+function captureContextMenuScrollOffsets(anchor: HTMLElement | null, document: Document): ContextMenuScrollOffsets {
+  const offsets = new Map<EventTarget, { origin: ScrollOrigin; x: number; y: number }>();
+  const capture = (target: EventTarget, origin: ScrollOrigin) => {
+    offsets.set(target, { origin, x: origin.scrollLeft, y: origin.scrollTop });
+  };
+  for (let element: Element | null = anchor; element; element = element.parentElement) {
+    capture(element, element);
+  }
+  if (document.scrollingElement) {
+    capture(document, document.scrollingElement);
+    if (document.defaultView) capture(document.defaultView, document.scrollingElement);
+  }
+  return offsets;
+}
+
+/** Chromium can deliver a queued scroll notification after the pointer event
+ * that opened the menu. Only dismiss if the scroll position actually changed
+ * since that invocation. A scroll outside the anchor tree still dismisses it. */
+export function contextMenuScrollChanged(offsets: ContextMenuScrollOffsets, target: EventTarget | null): boolean {
+  const before = target && offsets.get(target);
+  return !before || before.x !== before.origin.scrollLeft || before.y !== before.origin.scrollTop;
 }
 
 function usableAnchor(element: HTMLElement | null): element is HTMLElement {
@@ -126,7 +152,8 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
       const anchor = target ?? invoking ?? focused;
       owner.current = invoking ?? anchor;
       previousFocus.current = target ?? (invoking && invoking.contains(focused) ? focused : invoking?.matches('button, a[href], input, [tabindex]') ? invoking : null) ?? (invoking ? null : focused);
-      const position = button ? { button } : { button: null, ...getContextMenuAnchor(event, anchor?.getBoundingClientRect()) };
+      const position = button ? { button } : { button: null, ...getContextMenuAnchor(event, anchor?.getBoundingClientRect()),
+        scrollOffsets: captureContextMenuScrollOffsets(anchor, document) };
       const id = ++invocation.current;
       liveInvocation.current = id;
       setMenu({ ...position, invocation:id, items: visibleItems, theme });
@@ -205,10 +232,11 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     const first = menuRef.current?.querySelector<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)');
-    (first ?? menuRef.current)?.focus();
+    (first ?? menuRef.current)?.focus({ preventScroll: true });
     window.addEventListener('keydown', onKeyDown, true);
     const onScroll = (event: Event) => {
       if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      if (!menu.button && !contextMenuScrollChanged(menu.scrollOffsets, event.target)) return;
       closeMenu();
     };
     if (!menu.button) window.addEventListener('scroll', onScroll, true);

@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import type { MonsterSpellEntry } from '../host-api';
+import { npcMatchesSpellFilters, npcSpellcastingProfiles, npcSpellReference, npcSpellRoll, npcSpellTime } from './npc-spell-presentation';
+import { npcSpellRows } from './NpcStatblockTables';
+
+const base: MonsterSpellEntry = {
+  spellId: 'fireball', name: 'Fireball', level: 4, concentration: false, structured: true,
+  use: { id: 'spell_fireball', perDay: 2 },
+  casting: { ability: 'int', modifier: 3, attackBonus: 6, saveDc: 14 },
+  presentation: { level: 3, school: 'evocation', castingTime: 'Action', components: 'V, S, M', body: 'Fire spreads.', resolutions: [{ kind: 'save', saveAbility: 'dex' }] },
+};
+
+describe('NPC spellbook presentation', () => {
+  it('uses the actual cast level and published DC, not base spell level or PC slots', () => {
+    expect(npcSpellRoll(base)).toBe('CD 14 DES');
+    expect(npcSpellReference(base, 'token')).toMatchObject({ name: 'Fireball', details: { level: 4, school: 'evocation' }, description: 'Fire spreads.' });
+    expect(npcSpellRoll({ ...base, casting: undefined })).toBe('-');
+    expect(npcSpellRoll({ ...base, presentation: { resolutions: [{ kind: 'attack' }] } })).toBe('+6');
+  });
+
+  it('filters the action timing, not the underlying spell timing, and actual concentration', () => {
+    const action = { ...base, action: { id: 'quick', name: 'Quick magic' }, activation: 'bonus_action' };
+    expect(npcSpellTime(action)).toBe('Bonus Action');
+    expect(npcMatchesSpellFilters(action, { bonus: true, action: false })).toBe(true);
+    expect(npcMatchesSpellFilters(action, { reaction: true })).toBe(false);
+    expect(npcMatchesSpellFilters({ ...action, concentration: false, presentation: { ...base.presentation, concentration: true } }, { concentration: true })).toBe(false);
+  });
+
+  it('preserves separate action sources and deduplicates only identical casting profiles', () => {
+    const other = { ...base, action: { id: 'special', name: 'Special' }, casting: { ability: 'wis' as const, modifier: 4, attackBonus: 8, saveDc: 16 } };
+    expect(npcSpellRows([base, other])).toHaveLength(2);
+    expect(npcSpellcastingProfiles([base, other, base])).toHaveLength(2);
+  });
+});

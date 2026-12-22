@@ -13,7 +13,7 @@ const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const rejection = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.code : undefined);
 
 /** Dragão vermelho adulto (Fire Breath com recarga 5–6, Resistência Lendária 3/dia) e um goblin. */
-function table(rolls: number[]) {
+function table(rolls: number[], spellText?: { id: string; description: string }) {
   let i = 0;
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: () => rolls[i++ % rolls.length] ?? 1 },
@@ -27,7 +27,10 @@ function table(rolls: number[]) {
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
     item: () => undefined,
-    spell: (id) => compendium.spells.find((s) => s.id === id),
+    spell: (id) => {
+      const spell = compendium.spells.find(s => s.id === id);
+      return spell && spellText?.id === id ? { ...spell, description: spellText.description } : spell;
+    },
   });
   session.connect(ANA);
   session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Covil', width: 20, height: 20 } });
@@ -263,6 +266,22 @@ describe('HostSession: monster spells (note 0067)', () => {
     return { ...t, caster, cast, entry, use };
   }
 
+  it('rejects incapacitated NPC casts without spending a use or publishing chat', () => {
+    const t = setupCaster('mage', [3]);
+    t.session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId: t.caster }, condition: 'stunned' } });
+    const before = t.session.state;
+    expect(rejection(t.cast('fireball'))).toBe('rule_violation');
+    expect(t.session.state).toBe(before);
+  });
+
+  it('rejects an NPC with no hit points before spending a spell use', () => {
+    const t = setupCaster('mage', [3]);
+    t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.caster }, change: { kind: 'damage', amount: 999 } } });
+    const before = t.session.state;
+    expect(rejection(t.cast('fireball'))).toBe('rule_violation');
+    expect(t.session.state).toBe(before);
+  });
+
   it('casts at the level of the block, with its DC, and spends the uses per day', () => {
     const t = setupCaster('mage', [3]);
     expect(applied(t.cast('fireball'))).toBe(true);
@@ -319,6 +338,22 @@ describe('HostSession: monster spells (note 0067)', () => {
   });
 });
 
+it('rolls an NPC description marker only from a spell in its current block', () => {
+  const marker = '[[/gr 1d6+2]]{Resultado reservado}';
+  const t = table([3], { id: 'fireball', description: marker });
+  const mapId = t.session.state.activeMapId ?? '';
+  t.session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Mago', position: { x: 1100, y: 0 }, size: 'medium', monsterId: 'mage' } });
+  const token = Object.values(t.session.state.tokens).find(entry => entry.name === 'Mago');
+  if (!token) throw new Error('Expected NPC');
+  const request = { kind: 'dice.npc_spell_inline_roll', data: { tokenId: token.id, spellId: 'fireball', marker } } as const;
+  expect(rejection(t.session.handle(ANA.playerId, request))).toBe('not_allowed');
+  expect(rejection(t.session.handle(GM.playerId, { ...request, data: { ...request.data, actionId: 'fake' } }))).toBe('rule_violation');
+  expect(rejection(t.session.handle(GM.playerId, { ...request, data: { ...request.data, marker: '[[/r 100d6]]' } }))).toBe('rule_violation');
+  expect(applied(t.session.handle(GM.playerId, request))).toBe(true);
+  expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'roll', formula: '1d6+2', total: 5, visibility: 'gm' });
+  expect(t.session.state.tokens[token.id]?.uses).toEqual(token.uses);
+});
+
 describe('HostSession: monster concentration (note 0068)', () => {
   /** Um Mage invisível (Concentração) com dados fixos. */
   function concentrating(rolls: number[]) {
@@ -339,6 +374,16 @@ describe('HostSession: monster concentration (note 0068)', () => {
     return { ...t, mage, cast, use, token, goblinConditions: goblin, hurt };
   }
 
+  it('cannot end a newer concentration from an older spell menu', () => {
+    const t = concentrating([20]);
+    const old = t.token()?.concentration;
+    if (!old?.castingId) throw new Error('Missing casting');
+    t.cast('fly');
+    const before = t.session.state;
+    expect(rejection(t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.mage, spellId: old.spellId, castingId: old.castingId } }))).toBe('rule_violation');
+    expect(t.session.state).toBe(before);
+  });
+
   it('starts with the cast and a new spell replaces it, ending what it kept', () => {
     const t = concentrating([10]);
     expect(t.token()?.concentration).toMatchObject({ spellId: 'invisibility', name: 'Invisibility', castingId: expect.any(String) as unknown });
@@ -348,6 +393,24 @@ describe('HostSession: monster concentration (note 0068)', () => {
     expect(t.goblinConditions()).toEqual([]);
     expect(t.session.state.chat.some((e) => e.kind === 'concentration' && e.reason === 'replaced' && e.tokenId === t.mage)).toBe(true);
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+
+  it('manually checks only the current concentration, using the same save and cleanup as damage', () => {
+    const rolls = [20];
+    const t = concentrating(rolls);
+    const current = t.token()?.concentration;
+    if (!current?.castingId) throw new Error('Expected active casting');
+    const check = { kind: 'monster.concentration_check', data: { tokenId: t.mage, spellId: current.spellId, castingId: current.castingId, dc: 10 } } as const;
+    expect(rejection(t.session.handle(ANA.playerId, check))).toBe('not_allowed');
+    expect(rejection(t.session.handle(GM.playerId, { ...check, data: { ...check.data, castingId: randomUUID() } }))).toBe('rule_violation');
+    expect(applied(t.session.handle(GM.playerId, check))).toBe(true);
+    expect(t.session.state.chat.findLast(e => e.kind === 'concentration_save')).toMatchObject({ tokenId: t.mage, dc: 10, success: true });
+    expect(t.token()?.concentration).toEqual(current);
+    rolls[0] = 1;
+    expect(applied(t.session.handle(GM.playerId, check))).toBe(true);
+    expect(t.token()?.concentration).toBeNull();
+    expect(t.goblinConditions()).toEqual([]);
+    expect(rejection(t.session.handle(GM.playerId, check))).toBe('rule_violation');
   });
 
   it('damage forces a Constitution save: kept on a success, ended on a failure', () => {

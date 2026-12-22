@@ -60,6 +60,25 @@ test('skill action menus follow the button until clipped and toggle independentl
   await expect(trigger).toBeFocused();
   await expect(menu).toHaveCount(0);
 
+  // A layout scroll followed by right-click may defer its notification until
+  // after the menu opens. Replay that notification without additional motion.
+  await trigger.evaluate(button => {
+    const scroll = button.closest('[data-tidy-sheet-part="skills-list"]');
+    if (!scroll) throw new Error('Skills list missing');
+    scroll.scrollBy(0, 6);
+    const rect = button.getBoundingClientRect();
+    button.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true, button: 2, clientX: rect.left + 2, clientY: rect.top + 2,
+    }));
+  });
+  await expect(menu).toHaveCSS('opacity', '1');
+  await list.evaluate(node => node.dispatchEvent(new Event('scroll')));
+  await expect(menu).toHaveCount(1);
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
   await trigger.click({ button: 'right' });
   await expect(menu).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');

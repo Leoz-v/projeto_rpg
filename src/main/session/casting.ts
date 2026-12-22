@@ -59,6 +59,7 @@ import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, 
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
 import { requireCombatTargets } from './combat-targets';
+import { npcArmorCastBlocked } from './token-block';
 import { teleportToken } from './teleportation';
 import { retaliationTarget } from './damage-events';
 
@@ -523,7 +524,10 @@ function castOverchannel(
 export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'monster.cast'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+  if (token.dead || (token.hp && token.hp.damage >= token.hp.max)) throw violation(token.name + ' está sem PV ou morto');
+  if (ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation(token.name + ' está Incapacitado');
   const block = ctx.creatureOf(token);
+  if (block && npcArmorCastBlocked(block.creature, token, id => ctx.deps.item(id))) throw violation('Armadura sem treinamento impede conjuração');
   // Sem `actionId`, a do Spellcasting vem antes; com ele, a da ação (nota 0096), que gasta o uso dela.
   const options = block ? monsterSpells(block.creature).filter((s) => s.action?.id === data.actionId) : [];
   const ids = [data.spellId, ...(data.extraSpellIds ?? [])];
@@ -539,13 +543,26 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
   });
   const [first] = casts;
   if (!first) throw violation('Escolha a magia');
+  if (data.effects !== undefined) {
+    if (casts.length !== 1) throw violation('Resolva magias múltiplas pelo chat');
+    const initial = initialSpellPartIndices(first.spell);
+    if (initial.length === 0 || data.effects.length !== initial.length || new Set(data.effects.map(effect => effect.part)).size !== initial.length ||
+      data.effects.some(effect => !initial.includes(effect.part))) {
+      throw violation('Configure apenas as partes iniciais da magia ou resolva depois');
+    }
+    const mapId = ctx.current.activeMapId;
+    if (mapId === null || token.mapId !== mapId || data.effects.some(effect => effect.targetTokenIds.some(id => ctx.current.tokens[id]?.mapId !== mapId))) {
+      throw violation('Escolha alvos no mapa ativo');
+    }
+    for (const effect of data.effects) requireCombatTargets(ctx, playerId, role, effect.targetTokenIds, { tokenId: token.id });
+  }
   const useOps = first.known.action ? spendMonsterUse(ctx, token, first.known.action.id) : first.known.use ? spendMonsterUse(ctx, token, first.known.use.id) : [];
   // O Sanctuary do monstro que conjura acaba (nota 0141).
   useOps.push(...sanctuaryBroken(ctx, playerId, token));
   // Cada magia parte do estado da anterior (a Concentração da segunda substitui a da primeira).
   return ctx.inSequence(
     useOps,
-    casts.map((cast, index) => () => monsterCast(ctx, playerId, token, cast, casts.length > 1 ? `${index + 1}ª de ${casts.length}` : undefined)),
+    casts.map((cast, index) => () => monsterCast(ctx, playerId, token, cast, casts.length > 1 ? `${index + 1}ª de ${casts.length}` : undefined, undefined, data.effects ? { role, effects: data.effects } : undefined)),
   );
 }
 
@@ -563,6 +580,7 @@ function monsterCast(
   cast: { known: ReturnType<typeof monsterSpells>[number]; spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>; cr: number },
   order: string | undefined,
   source?: NpcItemSpellSource,
+  resolve?: { role: Role; effects: NonNullable<IntentData<'monster.cast'>['effects']> },
 ): PatchOp[] {
   const { known, spell } = cast;
   const current = ctx.token(token.id);
@@ -571,7 +589,7 @@ function monsterCast(
   const base = ctx.entryBase(playerId);
   const concentrationOps = concentration ? concentrateToken(ctx, playerId, current, spell, base.id) : [];
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: 1, modifier: known.modifier });
-  return [
+  const castOps: PatchOp[] = [
     ctx.appendChat({
       kind: 'spell_cast',
       ...base,
@@ -611,6 +629,7 @@ function monsterCast(
     }),
     ...concentrationOps,
   ];
+  return resolve ? ctx.inSequence(castOps, [...resolve.effects].sort((a, b) => a.part - b.part).map(effect => () => useSpellEffect(ctx, playerId, resolve.role, { ...effect, entryId: base.id }))) : castOps;
 }
 
 /** Usa o mesmo registro e resolução de partes do monstro, sem gastar usos do bloco. */

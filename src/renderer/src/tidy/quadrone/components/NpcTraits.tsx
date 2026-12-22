@@ -3,6 +3,7 @@ import { humanizeId, senseLabel, sizeLabel } from '../labels';
 import { ActorTraitListEntry, ActorTraitPills, type TraitPill } from './ActorTraitListEntry';
 
 export interface NpcEffectiveDefenses extends NpcDefenseTraits {
+  armorCastBlocked?: boolean;
   baseAc: number;
   ac: number;
   resistances: readonly string[];

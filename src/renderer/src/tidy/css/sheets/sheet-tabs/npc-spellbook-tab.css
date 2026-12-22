@@ -1,4 +1,56 @@
 .tidy5e-sheet:where(.application.npc) {
+  :is(.spell-section, .npc-spellbook-editor) .item-name {
+    justify-content: flex-start;
+    text-align: left;
+    .cell-text { align-items: flex-start; text-align: left; }
+  }
+  .npc-spell-uses {
+    justify-content: center;
+    align-items: center;
+    gap: .05rem;
+    white-space: nowrap;
+    > button { padding-inline: .1rem; font-size: .7rem; }
+  }
+  .npc-spellbook-note { margin: .35rem .65rem; }
+  .npc-spell-artwork {
+    --spell-hue: 36;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    color: hsl(var(--spell-hue) 85% 83%);
+    background: radial-gradient(circle at 46% 42%, hsl(var(--spell-hue) 58% 39%), hsl(var(--spell-hue) 42% 12%) 75%);
+    box-shadow: inset 0 0 0 1px hsl(var(--spell-hue) 45% 50%);
+    position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity var(--t5e-transition-default);
+    > span { font-size: 1.1rem; }
+    > svg { width: 80%; height: 80%; fill: currentColor; }
+    &[data-school="abjuration"] { --spell-hue: 205; }
+    &[data-school="conjuration"] { --spell-hue: 261; }
+    &[data-school="divination"] { --spell-hue: 46; }
+    &[data-school="enchantment"] { --spell-hue: 310; }
+    &[data-school="evocation"] { --spell-hue: 16; }
+    &[data-school="illusion"] { --spell-hue: 282; }
+    &[data-school="necromancy"] { --spell-hue: 137; }
+    &[data-school="transmutation"] { --spell-hue: 174; }
+  }
+  button.tidy-table-row-use-button:not(:disabled):is(:hover, :focus-visible) > .npc-spell-artwork { opacity: 0; }
+  .npc-pin-config, .npc-spell-draft-fields { display: flex; gap: .4rem; padding: .5rem; }
+  .npc-spell-source-editor { margin-block-end: .65rem; }
+  .npc-source-fields { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: .35rem; margin-block: .35rem; }
+  .npc-source-fields label { display: flex; gap: .25rem; align-items: center; }
+  .npc-source-fields input { max-width: 4rem; }
+  .npc-spell-draft-fields label, .npc-spell-create-source label { display: flex; align-items: center; gap: .5rem; }
+  .npc-spell-choice-links { flex-wrap: wrap; gap: .25rem; }
+  .tidy-tab.spellbook > .spellbook-footer {
+    position: static;
+    flex: 0 0 auto;
+    padding: .3rem 1rem 0;
+    border-top: 1px solid var(--t5e-component-field-border);
+  }
+  .tidy-tab.spellbook > .npc-spellbook-note { flex: 0 0 auto; }
+  .tidy-tab.spellbook .spellbook-footer > .sheet-footer-left { flex: 1 1 auto; min-width: 0; }
+  .tidy-tab.spellbook .spellbook-footer .sheet-footer-left .spellcasting-class-card { width: 100%; flex: 1 1 auto; }
+  .tidy-tab.spellbook .spellcasting-class-card .info { justify-content: flex-end; }
+  .npc-active-concentration { align-items: center; flex-wrap: wrap; max-width: 40%; }
   .spellbook-footer {
     .info {
       > * {

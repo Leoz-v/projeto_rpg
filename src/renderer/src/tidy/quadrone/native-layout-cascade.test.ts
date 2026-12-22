@@ -324,11 +324,11 @@ describe('native NPC statblock tables', () => {
     const tables = source('./components/NpcStatblockTables.tsx');
     expect(tables).toContain("'multi:' + spell.action!.id");
     expect(tables).toContain('choices.filter(spell => spell?.replaces).length <= 1');
-    expect(tables).toContain('onCast(spellId, entry.action?.id, extra)');
+    expect(tables).toContain('onCast(spellId, entry.action?.id, extra, effects)');
     const sheet = source('./sheets/TidyNpcSheet.tsx');
     expect(sheet).toContain('<NpcStatblockContents');
     expect(sheet).toContain('<NpcSpellbookContents');
-    expect(sheet).toContain('runResourceAction(() => api.adapter.monsterCast(tokenId, spellId, actionId, extraSpellIds))');
+    expect(sheet).toContain('runSpellResource(() => api.adapter.monsterCast(tokenId, spellId, actionId, extraSpellIds, effects))');
   });
 });
 
