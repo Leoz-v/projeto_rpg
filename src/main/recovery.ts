@@ -1,7 +1,7 @@
 import { sessionAssets } from './assets/session-assets';
 import { z } from 'zod';
 import { SessionStateSchema, type SessionState } from '../shared/protocol';
-import { TableError } from './table';
+import { TableError } from './table/error';
 
 const RecoverySchema = z.strictObject({
   format: z.literal('vtt-campaign-recovery'),

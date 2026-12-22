@@ -16,6 +16,22 @@ type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content
 
 const srdIds = new Map<ContentKind, Set<string>>();
 
+/** Mesmas regras de precedência na ativação e na recuperação portátil. */
+export function studioCatalogProblem(state: SessionState, prospective: Compendium, entries: readonly ContentPayload[]): string | undefined {
+  const seen = new Set<string>();
+  const overrides = new Set(Object.values(state.content ?? {}).filter(record => record.status === 'published')
+    .map(record => record.kind + ':' + record.definition.id));
+  for (const entry of entries) {
+    const key = entry.kind + ':' + entry.definition.id;
+    if (seen.has(key) || inSrd(entry.kind, entry.definition.id)) return 'Identificador de pacote repetido: ' + entry.definition.id;
+    seen.add(key);
+    if (overrides.has(key)) continue;
+    const issue = contentReferenceProblem(prospective, entry);
+    if (issue) return issue;
+  }
+  return undefined;
+}
+
 /** O id já existe no SRD, na mesma lista do compêndio. */
 function inSrd(kind: ContentKind, id: string): boolean {
   let ids = srdIds.get(kind);
@@ -245,17 +261,8 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         migrationOps = plan.ops;
         visionMapIds = plan.visionMapIds ?? [];
       }
-      const seen = new Set<string>();
-      const overrides = new Set(Object.values(ctx.current.content ?? {}).filter(record => record.status === 'published')
-        .map(record => record.kind + ':' + record.definition.id));
-      for (const entry of entries) {
-        const key = entry.kind + ':' + entry.definition.id;
-        if (seen.has(key) || inSrd(entry.kind, entry.definition.id)) throw violation('Identificador de pacote repetido: ' + entry.definition.id);
-        seen.add(key);
-        if (overrides.has(key)) continue;
-        const issue = contentReferenceProblem(prospective, entry);
-        if (issue) throw violation(issue);
-      }
+      const problem = studioCatalogProblem(state, prospective, entries);
+      if (problem) throw violation(problem);
       if (replacing) {
         for (const record of Object.values(ctx.current.content ?? {})) {
           if (record.status !== 'published') continue;
