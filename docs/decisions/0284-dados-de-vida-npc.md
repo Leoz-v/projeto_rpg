@@ -10,4 +10,4 @@ Derivar a reserva exclusivamente da fórmula publicada de PV quando ela declara 
 
 ## Consequências
 
-Protocolo 256 e coluna opcional no banco. Dados já gastos não são derivados do ND nem do PV atual; campanhas anteriores começam sem gasto declarado. O ajuste de PV máximos temporário e PV temporários continuam separados.
+Protocolo 257 e coluna opcional no banco. Dados já gastos não são derivados do ND nem do PV atual; campanhas anteriores começam sem gasto declarado. O ajuste de PV máximos temporário e PV temporários continuam separados.

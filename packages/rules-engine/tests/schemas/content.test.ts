@@ -227,6 +227,16 @@ describe('CreatureSchema', () => {
 });
 
 describe('SpellSchema', () => {
+  it('accepts a look for the map, in any part, and nothing else in it (note 0278)', () => {
+    const base = { id: 'spark', name: 'Spark', level: 0, school: 'evocation', castingTime: 'Action', range: '30 feet', components: { verbal: true, somatic: true }, duration: 'Instantaneous', description: 'A spark.' };
+    for (const animation of [{}, { motion: 'missiles' }, { look: 'fire' }, { color: '#12aBff' }, { motion: 'no_animation', look: 'cold', color: '#000000' }]) {
+      expect(SpellSchema.safeParse({ ...base, animation }).success).toBe(true);
+    }
+    for (const animation of [{ motion: 'spin' }, { color: 'red' }, { color: '#12345' }, { url: 'https://example.com' }]) {
+      expect(SpellSchema.safeParse({ ...base, animation }).success).toBe(false);
+    }
+  });
+
   it('accepts a cantrip', () => {
     const light = {
       id: 'light',

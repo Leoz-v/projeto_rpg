@@ -10,4 +10,4 @@ Reutilizar o mesmo componente com operações de Host dirigidas ao token. O diá
 
 ## Consequências
 
-Protocolo 254 e migração do JSON do diário: texto anterior não vazio vira uma única página privada com a revisão preservada e data desconhecida. Rascunhos ou anotações locais antigas podem ser importados explicitamente como novas páginas privadas, sem apagar os originais. Não há duplicação de editores nem compartilhamento automático.
+Protocolo 255 e migração do JSON do diário: texto anterior não vazio vira uma única página privada com a revisão preservada e data desconhecida. Rascunhos ou anotações locais antigas podem ser importados explicitamente como novas páginas privadas, sem apagar os originais. Não há duplicação de editores nem compartilhamento automático.

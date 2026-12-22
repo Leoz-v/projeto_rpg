@@ -1,4 +1,4 @@
-# 0278 – Organização do inventário de NPC
+# 0288 – Organização do inventário de NPC
 
 ## Contexto
 

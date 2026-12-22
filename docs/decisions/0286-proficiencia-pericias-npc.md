@@ -10,4 +10,4 @@ Guardar declarações opcionais de proficiência (0, 0,5, 1 ou 2) e atributo no 
 
 ## Consequências
 
-Protocolo 257, sem migração SQL: as declarações vivem no JSON do bloco. A percepção passiva publicada permanece independente. A ficha mostra o ícone de treinamento declarado, sem inventar proficiência para blocos anteriores.
+Protocolo 258, sem migração SQL: as declarações vivem no JSON do bloco. A percepção passiva publicada permanece independente. A ficha mostra o ícone de treinamento declarado, sem inventar proficiência para blocos anteriores.

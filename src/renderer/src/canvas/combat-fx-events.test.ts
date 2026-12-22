@@ -1,3 +1,4 @@
+import type { SpellAnimation } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import type { AreaTemplate, ChatEntry } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
@@ -19,9 +20,9 @@ const attack = (overrides: Partial<Attack> = {}): Attack => ({
   critical: false, fumble: false, advantage: [], disadvantage: [], notes: [], reminders: [], hit: true,
   damage: { groups: [group('slashing')], bonus: 0, total: 5, defenses: [], proposalId: 'proposal' }, ...overrides,
 });
-const cast = (part: object): Cast => ({
+const cast = (part: object, animation?: SpellAnimation): Cast => ({
   kind: 'spell_cast', id: 'cast', at: 1, authorId: 'p', characterId: 'char', characterName: 'Hero', spellName: 'Any', level: 1,
-  effect: { spellId: 'any', parts: [part] },
+  effect: { spellId: 'any', parts: [part], ...(animation ? { animation } : {}) },
 } as unknown as Cast);
 const spellDamage = (targets: string[]): SpellDamage => ({
   kind: 'spell_damage', id: 'damage', at: 2, authorId: 'p', spellOf: { entryId: 'cast', part: 0 }, casterName: 'Hero', label: 'Any', visibility: 'public',
@@ -199,5 +200,36 @@ describe('hit points on the token', () => {
     const hurt = { ...orc, hp: { max: 20, damage: 12, temp: 0 } };
     expect(derive([heal('orc')], { tokens: { hero, orc: hurt }, then: { hero, orc: { ...hurt, hp: { max: 20, damage: 4, temp: 0 } } } }))
       .toMatchObject([{ change: 'healing', amount: 8 }]);
+  });
+});
+
+describe('the animation chosen for a spell (note 0278)', () => {
+  const bolt = (animation: SpellAnimation, overrides: Partial<Attack> = {}) =>
+    derive([attack({ range: 'ranged', spellOf: { entryId: 'cast', part: 0 }, damage: { groups: [group('fire')], bonus: 0, total: 5, defenses: [], proposalId: 'x' }, ...overrides })],
+      { past: [cast({ kind: 'attack', attackKind: 'ranged', count: 1, damage: [{ dice: '1d10', type: 'fire' }], onHitConditions: [] }, animation)] })[0];
+  const blast = (animation: SpellAnimation, shape: AreaTemplate['area'] = { shape: 'sphere', radius: 20 }, placed = true) => derive([{
+    kind: 'save_roll', id: 'save', at: 3, authorId: 'p', actorName: 'Hero', label: 'Any', ability: 'dex', dc: 15, onSuccess: 'half', visibility: 'public',
+    damage: { groups: [group('fire')], total: 28 }, conditions: [], spellOf: { entryId: 'cast', part: 0 }, results: [{ targetTokenId: 'orc', targetName: 'orc', success: false }],
+  } as unknown as ChatEntry], {
+    past: [cast({ kind: 'save', damage: [{ dice: '8d6', type: 'fire' }] }, animation)],
+    templates: placed ? [{ id: 't', mapId: 'map', authorId: 'p', label: 'Any', area: shape, at: { x: 6, y: 1 }, fromTokenId: 'hero', source: { entryId: 'cast', part: 0 }, targets: [], lasting: false }] : [],
+  });
+
+  it('changes the movement, the matter and the color on their own', () => {
+    expect(bolt({ motion: 'arrow_shot' })).toMatchObject({ style: 'arrow', element: 'fire' });
+    expect(bolt({ look: 'cold' })).toMatchObject({ style: 'bolt', element: 'frost' });
+    expect(bolt({ color: '#00ff80' })).toMatchObject({ style: 'bolt', element: 'fire', color: 0x00ff80 });
+    expect(bolt({ look: 'cold', color: '#00ff80' })).toMatchObject({ element: 'frost', color: 0x00ff80 });
+  });
+
+  it('keeps what the attack did when there is no animation', () => {
+    expect(bolt({ motion: 'no_animation' }, { hit: false })).toMatchObject({ style: 'words', hit: false });
+  });
+
+  it('applies to areas and to saves without one', () => {
+    expect(blast({ motion: 'impact_only' })).toMatchObject([{ style: 'area', arrival: 'none' }]);
+    expect(blast({ motion: 'projectile' }, { shape: 'cylinder', radius: 10, height: 40 })).toMatchObject([{ style: 'area', arrival: 'shot' }]);
+    expect(blast({ motion: 'missiles', look: 'radiant' }, undefined, false)).toMatchObject([{ style: 'dart', element: 'holy', sourceTokenId: 'hero' }]);
+    expect(blast({ motion: 'no_animation' })).toEqual([]);
   });
 });

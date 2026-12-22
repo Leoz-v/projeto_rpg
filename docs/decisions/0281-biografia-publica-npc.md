@@ -10,4 +10,4 @@ Texto público por instância, independente da variante e dos campos privados. R
 
 ## Consequências
 
-Protocolo 253 e coluna opcional no banco. Campanhas anteriores continuam sem biografia pública até que alguém publique explicitamente.
+Protocolo 254 e coluna opcional no banco. Campanhas anteriores continuam sem biografia pública até que alguém publique explicitamente.

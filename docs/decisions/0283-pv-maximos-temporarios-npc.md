@@ -10,4 +10,4 @@ Manter `hp.max` como máximo efetivo em todas as rotas existentes. Guardar `hp.t
 
 ## Consequências
 
-Protocolo 255; o JSON de PV no banco aceita o campo opcional sem migração. Dano, cura, PV temporários, morte e efeitos preservam o ajuste. Não lhe atribuir uma duração ou magia específica: o ajuste manual permanece até ser alterado.
+Protocolo 256; o JSON de PV no banco aceita o campo opcional sem migração. Dano, cura, PV temporários, morte e efeitos preservam o ajuste. Não lhe atribuir uma duração ou magia específica: o ajuste manual permanece até ser alterado.

@@ -10,4 +10,4 @@ Guardar `npcPortrait` por instância. Ausência mantém a apresentação antiga 
 
 ## Consequências
 
-Protocolo 252 e migração do banco com coluna opcional: não substitui imagens anteriores nem altera outras instâncias. Não se criou um catálogo global de retratos nem se duplicou a ficha do personagem.
+Protocolo 253 e migração do banco com coluna opcional: não substitui imagens anteriores nem altera outras instâncias. Não se criou um catálogo global de retratos nem se duplicou a ficha do personagem.

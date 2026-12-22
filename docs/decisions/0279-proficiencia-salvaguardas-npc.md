@@ -12,4 +12,4 @@ As formas preservam as salvaguardas da fonte correta, inclusive seu ND original.
 
 ## Consequências
 
-O protocolo passa a 251 por aceitar o campo nos blocos sincronizados. Definições legadas e bancos existentes continuam válidos, sem migração ou alteração dos totais.
+O protocolo passa a 252 por aceitar o campo nos blocos sincronizados. Definições legadas e bancos existentes continuam válidos, sem migração ou alteração dos totais.

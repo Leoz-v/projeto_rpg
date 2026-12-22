@@ -10,4 +10,4 @@ O bloco declara ferramentas do compêndio, nível de treinamento (0, 0,5, 1, 2) 
 
 ## Consequências
 
-Protocolo 258. Os dados opcionais permanecem no JSON do bloco, sem migração SQL. A lista de ferramentas e a prévia vêm do compêndio e do estado autorizado. O chat grava o nome da ferramenta e mantém a privacidade das rolagens de NPC. Formas sem acesso ao inventário não utilizam ferramentas carregadas; treinamento da forma usa seu próprio ND.
+Protocolo 259. Os dados opcionais permanecem no JSON do bloco, sem migração SQL. A lista de ferramentas e a prévia vêm do compêndio e do estado autorizado. O chat grava o nome da ferramenta e mantém a privacidade das rolagens de NPC. Formas sem acesso ao inventário não utilizam ferramentas carregadas; treinamento da forma usa seu próprio ND.
