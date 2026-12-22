@@ -75,3 +75,15 @@ test('attacks and missiles play on the map after the dice, for those who see the
   // Turning it back on does not replay what was missed.
   await expect.poll(() => played(player)).toEqual(['arrow', 'dart', 'dart', 'dart', 'arrow']);
 });
+
+test('the GM sees the effects with a token selected, when the map shows what that token sees', async ({ hostedTable: { gm } }) => {
+  await createMap(gm, 'Arena');
+  // The middle cell: the click selects this token, as opening its sheet does.
+  const attacker = await addToken(gm, 'Goblin', 500, 300);
+  const target = await addToken(gm, 'Alvo', 600, 300, { monsterId: 'commoner', hpMax: 500 });
+  await canvas(gm).click();
+  for (let i = 1; i <= 2; i++) {
+    await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
+    await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(Array<string>(i).fill('slash'));
+  }
+});

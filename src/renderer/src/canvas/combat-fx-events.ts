@@ -35,6 +35,14 @@ const UNKNOWN_ACTOR = 'Desconhecido';
 type Attack = Extract<ChatEntry, { kind: 'attack_roll' }>;
 type SpellOf = NonNullable<Attack['spellOf']>;
 
+/** Keeps the effects whose target is seen, and forgets an origin that is not. */
+export function visibleFx(events: readonly CombatFxEvent[], seen: (tokenId: string) => boolean): CombatFxEvent[] {
+  return events.flatMap(({ sourceTokenId, ...event }) => {
+    if (!seen(event.targetTokenId)) return [];
+    return [sourceTokenId !== undefined && seen(sourceTokenId) ? { ...event, sourceTokenId } : event];
+  });
+}
+
 /** The part of the spell behind an entry, while the cast is still in the chat window. */
 function spellPart(chat: readonly ChatEntry[], spellOf: SpellOf | undefined) {
   if (!spellOf) return undefined;

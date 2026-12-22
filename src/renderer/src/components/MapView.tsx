@@ -10,6 +10,7 @@ import type { TableView } from '../../../shared/ipc';
 import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
 import type { CombatFxEvent } from '../canvas/combat-fx-events';
+import { preciselySeen } from '../canvas/live-entries';
 import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { LoadingNotice } from './LoadingNotice';
@@ -286,6 +287,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const routeToken = selectedIds.length === 1 && selectedToken && selectedToken.mapId === map?.id
     && (isGm || selectedToken.ownerIds.includes(info.playerId)) ? selectedToken : null;
+  const previewSeen = useRef<{ tokenId: string; seen: ReadonlySet<string> } | null>(null);
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !teleportPlacement ? primarySelectedId : null);
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
@@ -422,7 +424,15 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
 
   useEffect(() => {
     const previewToken = previewId === null ? undefined : state.tokens[previewId];
+    // The preview is recomputed on every change and is briefly absent: the
+    // effects keep what this token last saw, or they would vanish halfway.
+    if (previewId !== null && (preview || previewSeen.current?.tokenId !== previewId)) {
+      previewSeen.current = { tokenId: previewId, seen: new Set([previewId,
+        ...(preview?.tokens ?? []).filter((token) => preciselySeen(token, false)).map((token) => token.id)]) };
+    }
+    const effectTokens = Object.values(state.tokens).filter((token) => previewId === null || previewSeen.current?.seen.has(token.id));
     stage?.setScene({
+      effectTokens,
       map: renderedMap,
       ...(renderedMap && !state.combat && previewId === null && !lightPlacement.pending && !routeActive && !rendering3d
         ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
@@ -456,11 +466,11 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
   const mapEffects = useMapEffects();
   const playCombatFx = useCallback((events: readonly CombatFxEvent[]) => {
-    stage?.playCombatFx(events);
+    const shown = stage?.playCombatFx(events) ?? [];
     const node = host.current;
-    if (node) node.dataset.combatFx = [node.dataset.combatFx, ...events.map((event) => event.style)].filter(Boolean).join(' ').slice(-200);
+    if (node) node.dataset.combatFx = [node.dataset.combatFx, ...shown.map((event) => event.style)].filter(Boolean).join(' ').slice(-200);
   }, [stage]);
-  useCombatFx(view, mapEffects && stage !== null && previewId === null, playCombatFx);
+  useCombatFx(view, mapEffects && stage !== null, playCombatFx);
 
   useEffect(() => {
     if (!stage || !rulerActive || teleportPlacement || fogTool !== 'none' || wallTool !== 'none' || !map?.id) return;
