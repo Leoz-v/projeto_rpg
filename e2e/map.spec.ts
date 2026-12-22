@@ -436,6 +436,52 @@ test('the GM places, cancels and moves a point light on the 2D map', async ({ ho
   expect(after[0]?.id).toBe(before.id);
 });
 
+test('GM hides light markers and nudges the emitter independently in 2D and 3D', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Ajustes de luz');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const result = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'light.add', data: { mapId: id, light: { name: 'Centro', kind: 'light', attach: { kind: 'point', x: 5.5, y: 3.5 } } },
+  }), mapId);
+  expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const toggle = gm.page.getByRole('button', { name: 'Ícones das fontes de luz', exact: true });
+  const gizmo = gm.page.getByRole('group', { name: 'Ajustar centro da luz' });
+  const current = async () => (await stateOf(gm)).maps[mapId]?.lights[0];
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(player.page.getByRole('button', { name: 'Ícones das fontes de luz' })).toHaveCount(0);
+  await canvas(gm).click();
+  const xPlus = gizmo.getByRole('button', { name: 'X positivo' });
+  await expect(xPlus).toBeVisible();
+  await xPlus.click();
+  await expect.poll(async () => (await current())?.offset?.x).toBe(0.05);
+  expect((await current())?.attach).toEqual({ kind: 'point', x: 5.5, y: 3.5 });
+  await expect.poll(async () => (await stateOf(player)).maps[mapId]?.lights[0]?.offset?.x).toBe(0.05);
+  const handle = await xPlus.boundingBox();
+  if (!handle) throw new Error('Missing light gizmo handle');
+  await gm.page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await gm.page.mouse.down();
+  await gm.page.mouse.move(handle.x + handle.width / 2 + 6, handle.y + handle.height / 2, { steps: 4 });
+  await gm.page.mouse.up();
+  await expect.poll(async () => (await current())?.offset?.x).toBeGreaterThan(0.05);
+  expect((await current())?.attach).toEqual({ kind: 'point', x: 5.5, y: 3.5 });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(gizmo).toHaveCount(0);
+  await canvas(gm).click();
+  await expect(gizmo).toHaveCount(0);
+  expect((await current())?.enabled).toBe(true);
+  await gm.page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+  await expect(gm.page.getByText('Carregando mapa 3D.')).toBeHidden();
+  await gm.page.getByRole('button', { name: 'Topo', exact: true }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await canvas(gm).click();
+  const up = gizmo.getByRole('button', { name: 'Elevar luz' });
+  await expect(up).toBeVisible();
+  await up.click();
+  await expect.poll(async () => (await current())?.offset?.elevationFeet).toBe(0.25);
+  expect((await current())?.attach).toEqual({ kind: 'point', x: 5.5, y: 3.5 });
+});
+
 test('the GM controls a map light from its right-click HUD', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Luzes');
   const region = gm.page.getByRole('region', { name: 'Mapa 2D: Luzes' });

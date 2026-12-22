@@ -33,6 +33,22 @@ export const LightAttachmentSchema = z.discriminatedUnion('kind', [
 ]);
 export type LightAttachment = z.infer<typeof LightAttachmentSchema>;
 
+/** Ajuste fino da posição do emissor: X/Y em células, altura em pés.
+ * Não altera a posição do token ou do modelo que contém a luz. */
+export const LightOffsetSchema = z.strictObject({
+  x: z.number().min(-10).max(10),
+  y: z.number().min(-10).max(10),
+  elevationFeet: z.number().min(-50).max(50),
+});
+export type LightOffset = z.infer<typeof LightOffsetSchema>;
+export const ZERO_LIGHT_OFFSET: LightOffset = { x: 0, y: 0, elevationFeet: 0 };
+
+/** A light carried to the edge remains inside the map. */
+export function offsetLightCenter(x: number, y: number, offset: LightOffset | undefined, width: number, height: number) {
+  return { x: Math.max(0, Math.min(width, x + (offset?.x ?? 0))),
+    y: Math.max(0, Math.min(height, y + (offset?.y ?? 0))) };
+}
+
 export const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const LightRadiusFeetSchema = z.int().min(0).max(300);
 
@@ -58,6 +74,7 @@ export const MapLightSourceSchema = z.strictObject({
   layer: MapLayerSchema.default('surface'),
   elevationFeet: z.number().min(-20).max(100).default(5),
   attach: LightAttachmentSchema,
+  offset: LightOffsetSchema.optional(),
   ownerId: UuidSchema.nullable().default(null),
   spell: ConditionSpellSchema.optional(),
   itemInstanceId: InstanceIdSchema.optional(),
@@ -94,6 +111,7 @@ export type PropLightOverrides = z.infer<typeof PropLightOverridesSchema>;
 
 /** Ajustes de sessão sobre uma fonte embutida, independentes do estado ligada/desligada. */
 export const PropLightSettingsSchema = z.strictObject({
+  offset: LightOffsetSchema.optional(),
   color: HexColorSchema.optional(),
   brightFeet: LightRadiusFeetSchema.optional(),
   dimFeet: LightRadiusFeetSchema.optional(),

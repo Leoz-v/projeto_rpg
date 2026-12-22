@@ -9,6 +9,7 @@ import type { useMapToolPanel } from './useMapToolPanel';
 interface Props {
   tools: ReturnType<typeof useMapToolPanel>;
   isGm: boolean;
+  lightIcons?: { visible: boolean; toggle: () => void } | undefined;
   targetCount: number;
   onClearTargets: () => void;
   onViewerModeChange: (mode: MapViewerMode) => void;
@@ -29,7 +30,7 @@ const cameras = [
   ['top_down', 'Topo', 'camera-top'],
 ] as const;
 
-export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerModeChange, onEdit, onEscape, camera }: Props) {
+export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerModeChange, onEdit, onEscape, camera, lightIcons }: Props) {
   const { active, toggle, button } = tools;
   const mode = camera ? '3d' : '2d';
 
@@ -91,6 +92,11 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
       <button type="button" {...button('lighting')} aria-label="Luz" title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão">
         <Icon name="lightbulb" />
       </button>
+      {isGm && lightIcons && (
+        <button type="button" className={lightIcons.visible ? 'active' : ''} aria-pressed={lightIcons.visible}
+          aria-label="Ícones das fontes de luz" title={lightIcons.visible ? 'Ocultar ícones das fontes de luz' : 'Mostrar ícones das fontes de luz'}
+          onClick={lightIcons.toggle}><Icon name={lightIcons.visible ? 'light-markers' : 'light-markers-off'} /></button>
+      )}
       {isGm && !camera && (
         <button type="button" {...button('walls')} aria-label="Paredes" title="Desenhar paredes, portas, janelas e bloqueios no mapa">
           <Icon name="door-open" />

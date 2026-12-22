@@ -4,6 +4,7 @@ import { WORLD_UNITS_PER_CELL, type Point } from '../../../shared/protocol';
 import { spaceSquares } from 'rules-engine/space';
 import { ScenePins } from './ScenePins';
 import { MapToolbar } from './MapToolbar';
+import { MapLightGizmo } from './MapLightGizmo';
 import { useMapToolPanel } from './useMapToolPanel';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { ImageSource, Texture } from 'pixi.js';
@@ -89,6 +90,8 @@ interface DraftTeleportPicker {
 }
 
 interface Props {
+  showGmLightIcons?: boolean;
+  toggleGmLightIcons?: () => void;
   /** Local draft mode: never dispatch movement, fog, targeting or spell intents. */
   draftTeleport?: DraftTeleportPicker;
   view: TableView;
@@ -144,7 +147,7 @@ function runtimeLightsSignature(map: GameMap, tokens: readonly Token[]): string 
               const t = tokenMap.get(l.attach.tokenId);
               return t ? `t:${t.id}:${t.position.x},${t.position.y}` : `t:${l.attach.tokenId}`;
             })();
-      return `${l.id}:${l.kind}:${l.enabled ? '1' : '0'}:${l.brightFeet}/${l.dimFeet}/${l.darknessFeet}:${l.color}:${l.tintStrength2d ?? ''}:${l.flicker}:${l.layer}:${l.elevationFeet}:${l.angleDeg}:${l.directionDeg}:${att}`;
+      return `${l.id}:${l.kind}:${l.enabled ? '1' : '0'}:${l.brightFeet}/${l.dimFeet}/${l.darknessFeet}:${l.color}:${l.tintStrength2d ?? ''}:${l.flicker}:${l.layer}:${l.elevationFeet}:${l.angleDeg}:${l.directionDeg}:${JSON.stringify(l.offset ?? null)}:${att}`;
     })
     .join(';');
   const ovPart = Object.entries(map.propLightOverrides)
@@ -168,7 +171,7 @@ function load2dBackgroundImage(sha256: string): Promise<HTMLImageElement> {
   });
 }
 
-export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap, draftTeleport }: Props) {
+export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap, draftTeleport }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const draftOnly=draftTeleport!==undefined;
   const draftRef=useRef(draftTeleport);
@@ -190,7 +193,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [gridVisible, setGridVisible] = useState(true);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
-  const { hud, hudEvents } = useMapHud();
+  const { hud, hudEvents, selectedLight } = useMapHud();
+  useEffect(() => { if (!showGmLightIcons) hudEvents.onCloseHud(); }, [showGmLightIcons, hudEvents]);
   const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
 
   const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken });
@@ -755,6 +759,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     const fogViewer: FogViewer = previewPlayerId ? { role: 'player', playerId: previewPlayerId } : viewerInfo;
     viewer.tokens3d.setScene({
       map: renderedMap,
+      showGmLightIcons: showGmLightIcons && !draftOnly,
       ...(!state.combat && previewId === null && !lightPlacement.pending && !draftOnly && !loading && !placing
         ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
       tokens,
@@ -777,7 +782,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       bakedPropLights,
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
-  }, [effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
+  }, [showGmLightIcons, effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
 
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&effectsMode==='full',events=>{recordFx(hostRef.current,viewer?.tokens3d.playTeleportMist(events).map(()=>({style:'teleport'})));});
@@ -956,9 +961,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           : 'Mova o cursor sobre o chão e clique para escolher.'} A decisão final é do Host.</p>
       </div>}
       <MapToolbar
-        onEscape={cancelAreaPlacement}
+        onEscape={() => { cancelAreaPlacement(); hudEvents.onCloseHud(); }}
         tools={tools}
         isGm={isGm}
+        lightIcons={toggleGmLightIcons ? { visible: showGmLightIcons, toggle: toggleGmLightIcons } : undefined}
         targetCount={targetedIds.length}
         onClearTargets={onClearTargets}
         onViewerModeChange={onViewerModeChange}
@@ -1007,6 +1013,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           )}
         </div>
       )}
+      {isGm && showGmLightIcons && previewId === null && !picking && !placing && !lightPlacement.pending && fogTool === 'none' && selectedLight && <MapLightGizmo
+        key={selectedLight.target.kind + selectedLight.target.id} selection={selectedLight} map={map} bakedPropLights={bakedPropLights}
+        tokens={state.tokens} onError={setError} />}
       {hud && <MapHud hud={hud} map={map} view={view} maxima={maxima} visionProfiles={visionProfiles}
         bakedPropLights={bakedPropLights} targetedIds={targetedIds} onToggleTarget={onToggleTarget}
         onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}

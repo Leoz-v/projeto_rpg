@@ -1,3 +1,4 @@
+import { offsetLightCenter } from '../lighting';
 import { FEET_PER_SQUARE, spaceSquares } from 'rules-engine/space';
 import {
   ambientLightLevel,
@@ -151,7 +152,7 @@ function hasOccludedLineOfSight(
 
 /** Resolve todas as fontes de luz ativas (dinâmicas + props 3D não apagados/removidos) em coordenadas de células. */
 export function resolveActiveLightSources(
-  map: Pick<LightingVisionMapLike, 'id' | 'lights' | 'propLightOverrides' | 'propLightSettings'>,
+  map: Pick<LightingVisionMapLike, 'id' | 'width' | 'height' | 'lights' | 'propLightOverrides' | 'propLightSettings'>,
   tokens: readonly LightingVisionTokenLike[],
   bakedPropLights?: readonly ExtractedPropLight[],
 ): ResolvedLightSource[] {
@@ -180,8 +181,7 @@ export function resolveActiveLightSources(
     out.push({
       id: light.id,
       kind: light.kind,
-      x,
-      y,
+      ...offsetLightCenter(x, y, light.offset, map.width, map.height),
       brightFeet: light.brightFeet,
       dimFeet: light.dimFeet,
       darknessFeet: light.darknessFeet,
@@ -192,7 +192,7 @@ export function resolveActiveLightSources(
       ...(light.tintStrength2d !== undefined ? { tintStrength2d: light.tintStrength2d } : {}),
       flicker: light.flicker,
       layer: light.layer,
-      elevationFeet: light.elevationFeet,
+      elevationFeet: light.elevationFeet + (light.offset?.elevationFeet ?? 0),
       source: 'runtime',
     });
   }
@@ -205,8 +205,7 @@ export function resolveActiveLightSources(
       out.push({
         id: prop.id,
         kind: 'light',
-        x: prop.x,
-        y: prop.y,
+        ...offsetLightCenter(prop.x, prop.y, settings?.offset, map.width, map.height),
         brightFeet: settings?.brightFeet ?? prop.brightFeet,
         dimFeet: settings?.dimFeet ?? prop.dimFeet,
         darknessFeet: 0,
@@ -217,7 +216,7 @@ export function resolveActiveLightSources(
         ...(settings?.tintStrength2d !== undefined ? { tintStrength2d: settings.tintStrength2d } : {}),
         flicker: settings?.flicker ?? prop.flicker,
         layer: prop.layer,
-        elevationFeet: prop.elevationFeet,
+        elevationFeet: prop.elevationFeet + (settings?.offset?.elevationFeet ?? 0),
         source: 'prop',
       });
     }

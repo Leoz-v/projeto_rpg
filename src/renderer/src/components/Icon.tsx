@@ -29,6 +29,8 @@ const paths = {
   lock: 'M4 10h16v12H4ZM7 10V7a5 5 0 0 1 10 0v3m-5 5v2',
   crosshairs: 'M12 4a8 8 0 1 0 .01 16A8 8 0 0 0 12 4M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1',
   ruler: 'M2 16 16 2l6 6L8 22Zm4-4 3 3m1-7 2 2m2-6 3 3',
+  'light-markers': 'M9 16q0-2-2-4a6 6 0 1 1 10 0q-2 2-2 4ZM9 19h6M12 1V0M2 6l2 1m16 0 2-1M3 18l3-2m12 0 3 2',
+  'light-markers-off': 'M9 16q0-2-2-4a6 6 0 1 1 10 0q-2 2-2 4ZM9 19h6M3 3l18 18',
   lightbulb: 'M9 17q0-2-2-4a7 7 0 1 1 10 0q-2 2-2 4ZM9 20h6m-5 2h4',
   'door-open': 'M2 20h20M5 20V4h14v16M5 4l10-2v20L5 20m7-8v1',
   cloud: 'M3 14a4 4 0 0 1 2-7 7 7 0 0 1 13 1 4 4 0 0 1 3 6M4 17h13m-9 4h12',

@@ -853,3 +853,36 @@
   box-shadow: var(--depth);
 }
 .player-roll-request strong { color: var(--accent); }
+
+
+/* Precision light emitter handles over the selected marker. */
+.map-light-gizmo {
+  position: absolute;
+  z-index: 12;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.map-light-gizmo .light-gizmo-axis {
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 5px;
+  background: #111827e8;
+  border: 1px solid currentColor;
+  cursor: grab;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.map-light-gizmo .light-gizmo-axis[hidden] { display: none; }
+.map-light-gizmo .light-gizmo-axis:active { cursor: grabbing; }
+.map-light-gizmo .light-gizmo-axis:focus-visible { outline: 2px solid #fff; }
+.map-light-gizmo .light-gizmo-axis span { transform: rotate(var(--axis-rotation, 0rad)); font-size: 18px; }
+.map-light-gizmo .axis-x { color: #fb7185; }
+.map-light-gizmo .axis-y { color: #86efac; }
+.map-light-gizmo .axis-elevationFeet { color: #93c5fd; }

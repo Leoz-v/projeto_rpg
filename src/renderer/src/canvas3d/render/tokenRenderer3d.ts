@@ -563,7 +563,7 @@ export class TokenRenderer3d {
     this.lightMarkers.removeChildren().forEach((child) => { child.destroy({ children: true }); });
     this.lightEntries = [];
     const { map, viewer, bakedPropLights } = this.sceneState;
-    if (!map || viewer.role !== 'gm' || viewer.previewTokenId) return;
+    if (!map || viewer.role !== 'gm' || viewer.previewTokenId || this.sceneState.showGmLightIcons === false) return;
     const add = (target: LightHudTarget, x: number, z: number, elevation: number, active: boolean, glyph: string, color: string, tokenId: string | null = null): void => {
       const badge = new Container();
       badge.eventMode = 'none';
@@ -584,15 +584,16 @@ export class TokenRenderer3d {
       const glyph = light.kind === 'darkness' ? '🌑' : '💡';
       const color = light.kind === 'darkness' ? '#a855f7' : light.color;
       if (light.attach.kind === 'point') {
-        add(target, light.attach.x, light.attach.y, light.elevationFeet, light.enabled, glyph, color);
+        add(target, light.attach.x + (light.offset?.x ?? 0), light.attach.y + (light.offset?.y ?? 0), light.elevationFeet + (light.offset?.elevationFeet ?? 0), light.enabled, glyph, color);
       } else if (this.entries.has(light.attach.tokenId)) {
-        add(target, 0, 0, light.elevationFeet, light.enabled, glyph, color, light.attach.tokenId);
+        add(target, light.offset?.x ?? 0, light.offset?.y ?? 0, light.elevationFeet + (light.offset?.elevationFeet ?? 0), light.enabled, glyph, color, light.attach.tokenId);
       }
     }
     for (const prop of bakedPropLights ?? []) {
       if (prop.layer !== 'surface') continue;
       const state = map.propLightOverrides[prop.id];
-      add({ kind: 'prop', id: prop.id, mapId: map.id }, prop.x, prop.y, prop.elevationFeet,
+      const offset = map.propLightSettings?.[prop.id]?.offset;
+      add({ kind: 'prop', id: prop.id, mapId: map.id }, prop.x + (offset?.x ?? 0), prop.y + (offset?.y ?? 0), prop.elevationFeet + (offset?.elevationFeet ?? 0),
         state === undefined, state === 'removed' ? '×' : '🔥', map.propLightSettings?.[prop.id]?.color ?? prop.color);
     }
   }
@@ -600,8 +601,8 @@ export class TokenRenderer3d {
   private projectLightMarkers(): void {
     for (const entry of this.lightEntries) {
       const holder = entry.tokenId === null ? undefined : this.entries.get(entry.tokenId);
-      const x = holder ? holder.worldX : entry.x * TILE_SIZE_METERS;
-      const z = holder ? holder.worldZ : entry.z * TILE_SIZE_METERS;
+      const x = (holder?.worldX ?? 0) + entry.x * TILE_SIZE_METERS;
+      const z = (holder?.worldZ ?? 0) + entry.z * TILE_SIZE_METERS;
       const ground = this.grid.sampleHeightAtTileCoord(x / TILE_SIZE_METERS, z / TILE_SIZE_METERS) * METERS_PER_HEIGHT_UNIT;
       const screen = this.sceneMgr.view.worldToScreen({ x, y: ground + entry.elevation * METERS_PER_FOOT, z });
       entry.badge.visible = Boolean(screen);
@@ -609,8 +610,31 @@ export class TokenRenderer3d {
     }
   }
 
+  private selectLight(target: LightHudTarget): void {
+    this.events.onSelectLight?.(target, () => {
+      if (this.destroyed || this.sceneState.map?.id !== target.mapId || this.sceneState.showGmLightIcons === false) return null;
+      const marker = this.lightEntries.find(entry => entry.target.kind === target.kind && entry.target.id === target.id);
+      if (!marker?.badge.visible) return null;
+      const holder = marker.tokenId ? this.entries.get(marker.tokenId) : undefined;
+      const x = (holder?.worldX ?? 0) + marker.x * TILE_SIZE_METERS;
+      const z = (holder?.worldZ ?? 0) + marker.z * TILE_SIZE_METERS;
+      const y = this.grid.sampleHeightAtTileCoord(x / TILE_SIZE_METERS, z / TILE_SIZE_METERS) * METERS_PER_HEIGHT_UNIT + marker.elevation * METERS_PER_FOOT;
+      const center = this.sceneMgr.view.worldToScreen({ x, y, z });
+      if (!center) return null;
+      const project = (point: { x: number; y: number; z: number }) => {
+        const p = this.sceneMgr.view.worldToScreen(point);
+        return p ? { x: p.x - center.x, y: p.y - center.y } : { x: 0, y: 0 };
+      };
+      return { x: center.x, y: center.y, axes: {
+        x: project({ x: x + TILE_SIZE_METERS, y, z }),
+        y: project({ x, y, z: z + TILE_SIZE_METERS }),
+        elevationFeet: project({ x, y: y + METERS_PER_FOOT, z }),
+      } };
+    });
+  }
+
   private pickLightMarker(clientX: number, clientY: number): LightHudTarget | null {
-    if (!this.interactionEnabled || this.sceneState.viewer.role !== 'gm' || this.sceneState.fogTool !== 'none') return null;
+    if (!this.interactionEnabled || this.sceneState.viewer.role !== 'gm' || this.sceneState.showGmLightIcons === false || this.sceneState.fogTool !== 'none') return null;
     const rect = this.sceneMgr.app.canvas.getBoundingClientRect();
     const markers = this.lightEntries.filter((entry) => entry.badge.visible)
       .map((entry) => ({ target: entry.target, x: entry.badge.x, y: entry.badge.y }));
@@ -1082,6 +1106,14 @@ export class TokenRenderer3d {
         }
 
         if (!this.interactionEnabled || e.button !== 0) return;
+        const light = this.pickLightMarker(e.clientX, e.clientY);
+        if (light && this.events.onSelectLight && !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.downClient = null;
+          this.selectLight(light);
+          return;
+        }
 
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
@@ -1216,6 +1248,7 @@ export class TokenRenderer3d {
           if (down.light && this.sceneState.viewer.role === 'gm' && this.sceneState.map?.id === down.light.mapId) {
             this.lastRightClick = null;
             const light = down.light;
+            this.selectLight(light);
             this.events.onOpenLightHud(light, () => {
               if (this.destroyed || this.sceneState.map?.id !== light.mapId) return null;
               const marker = this.lightEntries.find(({ target }) => target.id === light.id && target.kind === light.kind);

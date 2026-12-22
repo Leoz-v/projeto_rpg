@@ -748,9 +748,9 @@ export class LightingManager {
       if (overrideState === 'off' || overrideState === 'removed') continue;
 
       const groundY = grid.sampleHeightAtTileCoord(cl.tileX, cl.tileZ) * METERS_PER_HEIGHT_UNIT + layerOffsetY;
-      const wx = cl.tileX * TILE_SIZE_METERS;
-      const wz = cl.tileZ * TILE_SIZE_METERS;
-      const wy = groundY + cl.elevationFeet * METERS_PER_FOOT;
+      const wx = (cl.tileX + (settings?.offset?.x ?? 0)) * TILE_SIZE_METERS;
+      const wz = (cl.tileZ + (settings?.offset?.y ?? 0)) * TILE_SIZE_METERS;
+      const wy = groundY + (cl.elevationFeet + (settings?.offset?.elevationFeet ?? 0)) * METERS_PER_FOOT;
       const colorHex = hexStringToNumber(settings?.color ?? cl.color, 0xff9442);
 
       if (this.managedLights.length < MAX_ACTIVE_POINT_LIGHTS) {
@@ -832,11 +832,11 @@ export class LightingManager {
       // For wall decorations, push the light slightly outward along local +Z so it illuminates
       // the wall face cleanly instead of sitting buried inside the wall masonry!
       const fwd = isWallDecorEntry(p.entry) ? profile.forwardOffsetMeters : 0;
-      const wx = p.tileX * TILE_SIZE_METERS + Math.sin(yaw) * fwd;
-      const wz = p.tileZ * TILE_SIZE_METERS + Math.cos(yaw) * fwd;
-      const wy = groundY + extraY + profile.heightMeters * Math.max(0.5, p.scaleY);
-
       const settings = p.propLightId ? options?.propLightSettings?.[p.propLightId] : undefined;
+      const wx = (p.tileX + (settings?.offset?.x ?? 0)) * TILE_SIZE_METERS + Math.sin(yaw) * fwd;
+      const wz = (p.tileZ + (settings?.offset?.y ?? 0)) * TILE_SIZE_METERS + Math.cos(yaw) * fwd;
+      const wy = groundY + extraY + profile.heightMeters * Math.max(0.5, p.scaleY) +
+        (settings?.offset?.elevationFeet ?? 0) * METERS_PER_FOOT;
       const color = settings?.color ?? p.lightColor;
       const range = settings?.brightFeet !== undefined && settings.dimFeet !== undefined
         ? Math.max(1.5, (settings.brightFeet + settings.dimFeet) * METERS_PER_FOOT)
