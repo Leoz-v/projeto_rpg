@@ -8,8 +8,9 @@ import { useTidySetting } from '../settings/store';
 import { calculateRowActionWidthRems } from '../features/row-actions';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import type { TidyTheme } from '../types';
-import { ItemsActionBar, TidyItemRow, TidyItemTable, matchesItem, sortItems, useItemTableControls } from './TidyItemTable';
-import { FEATURE_COLUMNS, NPC_FEATURE_GROUPS, npcUseInfo, publishedDetails, publishedFeatureCell } from './NpcStatblockTables';
+import { ItemsActionBar, TidyItemRow, TidyItemTable, matchesItem, sortItems, type ItemTableControls } from './TidyItemTable';
+import { FEATURE_COLUMNS, NPC_FEATURE_GROUPS, npcUseInfo, publishedDetails, publishedFeatureCell, npcFeatureKey } from './NpcStatblockTables';
+import { applyCustomSections } from '../features/custom-item-sections';
 import { useTabPanelActive } from './TidyPersistentTab';
 import { addNpcDraftFeature, duplicateNpcDraftFeature, npcDraftFeature, npcDraftFeatures, removeNpcDraftFeature, type NpcDraftFeatureRef, type NpcDraftSection } from './npc-statblock-draft';
 
@@ -22,15 +23,14 @@ const makeId = () => 'npc_feature_' + crypto.randomUUID().replaceAll('-', '');
 
 /** The same native tables and rows as the play statblock. Changes affect only
  * the local variant draft; no roll or use intents are sent by these commands. */
-export function NpcDraftFeatureTables({ draft, change, sheetId, theme, disabled, renderEditor, advanced }: {
-  draft: Creature; change: (next: Creature) => void; sheetId: string; theme: TidyTheme; disabled: boolean;
+export function NpcDraftFeatureTables({ draft, change, controls, initialFeature, theme, disabled, renderEditor, advanced }: {
+  draft: Creature; change: (next: Creature) => void; controls: ItemTableControls; initialFeature?: NpcDraftFeatureRef; theme: TidyTheme; disabled: boolean;
   renderEditor: (ref: NpcDraftFeatureRef) => ReactNode; advanced: ReactNode;
 }) {
-  const controls = useItemTableControls(sheetId, 'statblock-edit', 'npc', false);
   const [menusEnabled] = useTidySetting('useContextMenu');
   const { openMenu } = useTidyContextMenu();
   const active = useTabPanelActive();
-  const [editing, setEditing] = useState<string>();
+  const [editing, setEditing] = useState<string | undefined>(() => initialFeature ? featureKey(initialFeature) : undefined);
   const [filter, setFilter] = useState<NpcDraftSection>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const latest = useRef({ draft, change, active, disabled });
@@ -82,8 +82,14 @@ export function NpcDraftFeatureTables({ draft, change, sheetId, theme, disabled,
       setEditing(previous => previous === featureKey(ref) ? undefined : previous);
     });
   };
+  const defaults = visibleSections.map(({ section, title }) => ({ key: 'feature:npc:' + section, title,
+    rows: npcDraftFeatures(draft, section) }));
+  const assigned = applyCustomSections(defaults, 'feature', controls.customSections.assignments, row => npcFeatureKey(row.feature));
+  // Keep empty native sections as insertion targets, even when all rows are assigned elsewhere.
+  const groups = controls.orderSections([...assigned, ...defaults.filter(section => !assigned.some(row => row.key === section.key)).map(section => ({ ...section, rows: [] }))]);
   return <>
-    <ItemsActionBar controls={controls} sectionKeys={visibleSections.map(({ section }) => 'feature:npc:' + section)}
+    <ItemsActionBar controls={controls} sectionKeys={groups.map(row => row.key)}
+      configSections={[...defaults, ...assigned.filter(row => row.key.startsWith('custom:'))].map(row => ({ key: row.key, label: row.title }))}
       placeholder="Buscar traços e ações do rascunho.">
       <div className="button-group" role="group" aria-label="Filtrar ações do rascunho">
         {filters.map(({ section, label, short }) => <TooltipButton key={section} type="button"
@@ -94,13 +100,13 @@ export function NpcDraftFeatureTables({ draft, change, sheetId, theme, disabled,
     </ItemsActionBar>
     <div className="tab-content npc-statblock-edit">
       <div className="tidy-table-container">
-        {visibleSections.map(({ section, title, addLabel }) => {
-          const sectionKey = 'feature:npc:' + section;
-          const rows = sortItems(npcDraftFeatures(draft, section).filter(({ ref, feature }) =>
+        {groups.map(({ key: sectionKey, title, rows: source }) => {
+          const native = sections.find(row => 'feature:npc:' + row.section === sectionKey);
+          const rows = sortItems(source.filter(({ ref, feature }) =>
             featureKey(ref) === editing || matchesItem(controls.search, feature.name, feature.description ?? '', publishedDetails(feature))), controls.sort, row => row.feature.name);
           return <TidyItemTable key={sectionKey} sectionKey={sectionKey} title={title} rows={rows} controls={controls}
             columns={FEATURE_COLUMNS} actionWidthRems={actionWidth}
-            headerActions={<TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={addLabel} title={addLabel} disabled={!mutable} onClick={() => add(section)}><i className="fas fa-plus" aria-hidden="true" /></TooltipButton>}
+            headerActions={native && <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={native.addLabel} title={native.addLabel} disabled={!mutable} onClick={() => add(native.section)}><i className="fas fa-plus" aria-hidden="true" /></TooltipButton>}
             empty={controls.search ? <p className="font-default-small color-text-lighter npc-edit-empty">Nenhum resultado.</p> : undefined}
             renderRow={({ ref, feature }, columns) => {
               const id = featureKey(ref);

@@ -2,6 +2,8 @@ import type { Creature } from 'rules-engine/schemas';
 import type { ReactNode } from 'react';
 import type { TidyTheme } from '../types';
 import { ABILITY_LABEL } from '../labels';
+import type { ItemTableControls } from './TidyItemTable';
+import type { NpcDraftFeatureRef } from './npc-statblock-draft';
 import type { Ability } from '../host-api';
 
 export interface NpcDefinitionEdit {
@@ -10,7 +12,7 @@ export interface NpcDefinitionEdit {
   available: boolean;
   save: (definition: Creature) => Promise<string | null>;
   renderGear: (definition: Creature, index: number, change: (next: Creature) => void, disabled: boolean) => ReactNode;
-  renderAdvanced: (definition: Creature, change: (next: Creature) => void, disabled: boolean, theme: TidyTheme) => ReactNode;
+  renderAdvanced: (definition: Creature, change: (next: Creature) => void, disabled: boolean, theme: TidyTheme, controls: ItemTableControls, initialFeature?: NpcDraftFeatureRef) => ReactNode;
 }
 
 export type NpcDraftChange = (next: Creature) => void;

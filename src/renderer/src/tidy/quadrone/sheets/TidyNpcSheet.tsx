@@ -1,3 +1,4 @@
+import { itemDescriptionChatMessage } from '../features/item-description-chat';
 import { ConditionSchema, CreatureSchema, type Creature } from 'rules-engine/schemas';
 import { monsterProficiencyBonus } from 'rules-engine/math';
 import { effectiveConditions } from 'rules-engine/conditions';
@@ -28,7 +29,7 @@ import { buildSkillRollContextMenu } from '../context-menu/builders';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { NpcRollDetails, NpcRollIndicator, findNpcRollPreview, npcRollTooltip, npcDisplayedModifier } from '../components/NpcRollDetails';
 import { NpcSkillsCard } from '../components/NpcSkillsCard';
-import { NpcStatblockContents, NpcSpellbookContents, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
+import { NpcStatblockContents, NpcSpellbookContents, type NpcFeature, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
 import { NpcLoyaltyBadge, NpcLoyaltyTracker } from '../components/NpcLoyalty';
@@ -178,6 +179,7 @@ function NpcSheetInstance({
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
   const [definitionDraft, setDefinitionDraft] = useState<{ sourceKey: string; original: Creature; value: Creature } | null>(null);
   const [definitionBusy, setDefinitionBusy] = useState(false);
+  const [featureEditRequest, setFeatureEditRequest] = useState<import('../components/npc-statblock-draft').NpcDraftFeatureRef>();
   const [spellEditRequest, setSpellEditRequest] = useState<NpcSpellEditRequest | null>(null);
   const [editSidebarExpanded, setEditSidebarExpanded] = useState(true);
   const [privateEditingTab, setPrivateEditingTab] = useState<'biography' | 'journal' | null>(null);
@@ -249,9 +251,10 @@ function NpcSheetInstance({
   useEffect(() => {
     closeMenu();
     setDetailTarget(null); setShowArmorDetails(false); setExhaustionOpen(false); setSpellReference(null);
-    if (!unlocked) setSpellEditRequest(null);
+    if (!unlocked) { setSpellEditRequest(null); setFeatureEditRequest(undefined); }
   }, [unlocked, closeMenu]);
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
+  const statblockControls = useItemTableControls(sheetId, 'statblock', 'npc');
   const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
   const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', false);
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
@@ -350,6 +353,7 @@ function NpcSheetInstance({
   if (privateEditingTab !== null && (!privateAccess || !tabSelection.isTabActive(privateEditingTab) || unlocked)) setPrivateEditingTab(null);
   const beginDefinitionEdit = () => {
     if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current || resourcePending.current || !latestDefinition.current.active || latestDefinition.current.sourceKey !== definitionEdit.sourceKey) return;
+    setFeatureEditRequest(undefined);
     setSpellEditRequest(null);
     const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
     setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
@@ -514,6 +518,15 @@ function NpcSheetInstance({
     setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
     setEditSidebarExpanded(true);
     tabSelection.selectTab('spellbook');
+  };
+  const beginFeatureEdit = (feature: NpcFeature) => {
+    if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current || resourcePending.current ||
+      !latestDefinition.current.active || latestDefinition.current.sourceKey !== definitionEdit.sourceKey) return;
+    const collection = 'kind' in feature ? 'actions' : 'traits';
+    if (!definitionEdit.definition[collection].some(row => row.id === feature.id)) return;
+    beginDefinitionEdit();
+    setFeatureEditRequest({ collection, id: feature.id });
+    tabSelection.selectTab('statblock');
   };
   const spellActions = {
     theme,
@@ -900,8 +913,9 @@ function NpcSheetInstance({
               <div className={tabSelection.contentsClass} style={tabSelection.contentsStyle}>
                 <TidyPersistentTab active={tabSelection.isTabActive('statblock')} available={tabSelection.isTabAvailable('statblock')}>
                   <div {...tabPanelAttributes('statblock', tabSelection.isTabActive('statblock'), 'tidy-tab statblock')}>
-                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, draftDisabled, theme) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId}
-                      resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
+                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, draftDisabled, theme, statblockControls, featureEditRequest) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId} controls={statblockControls} api={api}
+                      onEditFeature={isGm && definitionEdit?.available && !unlocked ? beginFeatureEdit : undefined}
+                      onShareFeature={canEdit && !unlocked ? feature => { if (canUseCurrentPlay()) runAction(api.adapter.dispatch({ kind: 'chat.message', data: { text: itemDescriptionChatMessage('Característica: ' + feature.name, creature.name, feature.description) } })); } : undefined} resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
                       combatActions={canEdit && resourceUses ? combatActions : undefined} execute={runResourceAction} /> }
                   </div>
                 </TidyPersistentTab>

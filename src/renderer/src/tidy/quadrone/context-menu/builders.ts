@@ -32,6 +32,7 @@ export function buildItemContextMenu(params: {
   duplicateLabel?: string;
   onCreateScroll?: (() => void) | undefined;
   onEndConcentration?: (() => void) | undefined;
+  spendUseLabel?: string;
   onSpendUse?: (() => void) | undefined;
   onRestoreUse?: (() => void) | undefined;
   onChooseSection?: (() => void) | undefined;
@@ -52,7 +53,7 @@ export function buildItemContextMenu(params: {
   if (params.onToggleFavorite) items.push({
     id:'favorite',label:params.isFavorite?'Remover dos favoritos':'Fixar nos favoritos',icon:params.isFavorite?'fa-regular fa-star fa-fw':'fa-solid fa-star fa-fw inactive',group:'common',onSelect:params.onToggleFavorite,
   });
-  if (params.canEdit && params.onSpendUse) items.push({id:'spend-use',label:'Gastar uso sem conjurar',icon:'fas fa-minus fa-fw',group:'common',onSelect:params.onSpendUse});
+  if (params.canEdit && params.onSpendUse) items.push({id:'spend-use',label:params.spendUseLabel ?? 'Gastar uso sem conjurar',icon:'fas fa-minus fa-fw',group:'common',onSelect:params.onSpendUse});
   if (params.canEdit && params.onRestoreUse) items.push({id:'restore-use',label:'Recuperar uso',icon:'fas fa-plus fa-fw',group:'common',onSelect:params.onRestoreUse});
   if (params.canEdit && params.onDuplicate) items.push({id:'duplicate',label:params.duplicateLabel ?? 'Duplicar como ação',icon:'fas fa-clone fa-fw',group:'common',onSelect:params.onDuplicate});
   // Standalone use routes to existing Host controls rather than running Foundry activities.

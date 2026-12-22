@@ -468,7 +468,7 @@ export function TidyNpcSheetHost({
       return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
     },
     renderGear: (draft, index, change, disabled) => <NpcGearField view={view} tokenId={token.id} draft={draft} index={index} change={change} disabled={disabled} />,
-    renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} />,
+    renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme, controls, initialFeature) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} controls={controls} initialFeature={initialFeature} />,
   } : undefined;
   const actions = resolved?.actions ?? [];
   const compound = block ? multiattackRows(block.creature.actions) : [];
