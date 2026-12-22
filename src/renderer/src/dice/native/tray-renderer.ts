@@ -1,11 +1,12 @@
 import { installDiceStudioLighting } from './studio-lighting'
+import { createDiceWebGLRenderer } from './webgl-renderer'
 import { defaultMedia, drawScaleFor, qualityLevels, type DiceMedia } from './media'
 import { createPhysicalGrip, type HandBody } from './physics'
 import { createThormund } from './thormund'
 import { createSurfaceClock } from './surface-motion'
 import {
   DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera, PCFShadowMap,
-  PlaneGeometry, Quaternion, Scene, ShadowMaterial, WebGLRenderer
+  PlaneGeometry, Quaternion, Scene, ShadowMaterial
 } from 'three'
 import type { DieKind, DieQuaternion, Vec3 } from './geometry'
 import { createDieGeometry, orientationForValue } from './geometry'
@@ -163,7 +164,7 @@ function joinThrow(held: readonly TrayVisualPose[], initial: readonly TrayVisual
 export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?: NativeDiceTrayOptions): NativeDiceTrayRenderer {
   const width = validSize(options?.width, DEFAULT_WIDTH)
   const depth = validSize(options?.depth, DEFAULT_DEPTH)
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+  const renderer = createDiceWebGLRenderer(canvas)
   const originalPointerEvents = canvas.style.pointerEvents
   const originalBleed = canvas.style.getPropertyValue('--tray-bleed')
   canvas.style.pointerEvents = 'none'
