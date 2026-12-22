@@ -1,0 +1,17 @@
+{
+  "fixture_2fb4480ea63b20ea99a4": {
+    "_id": "test_journal",
+    "name": "Sample journal",
+    "pages": [
+      {
+        "_id": "page",
+        "name": "Notes",
+        "type": "text",
+        "sort": 0,
+        "text": {
+          "content": "<p>Sample notes.</p>"
+        }
+      }
+    ]
+  }
+}

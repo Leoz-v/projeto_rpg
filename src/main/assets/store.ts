@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isSafeSvg, MAX_SVG_BYTES } from './svg';
 import { type AssetMime, MAX_ASSET_BYTES, Sha256Schema } from '../../shared/protocol';
 
 /**
@@ -45,7 +46,7 @@ async function readSlice(file: FileHandle, offset: number, length: number): Prom
 /** O JSON já foi validado no put; aqui só identificamos o tipo sem reler o documento inteiro. */
 async function downloadMime(file: FileHandle, size: number, signal: AbortSignal): Promise<AssetMime | undefined> {
   const head = await readSlice(file, 0, Math.min(size, 4_096));
-  const media = sniffImageMime(head) ?? sniffAudioMime(head);
+  const media = sniffRasterMime(head) ?? sniffAudioMime(head);
   if (media) return media;
   let start = startsWith(head, [0xef, 0xbb, 0xbf]) ? 3 : 0;
   let offset = 0;
@@ -54,7 +55,13 @@ async function downloadMime(file: FileHandle, size: number, signal: AbortSignal)
     signal.throwIfAborted();
     for (let i = start; i < part.length; i++) {
       const b = part[i];
-      if (b !== 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d) return b === 0x7b ? 'application/json' : undefined;
+      if (b !== 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d) {
+        if (b === 0x3c && size <= MAX_SVG_BYTES) {
+          const bytes = size <= head.length ? head : await readSlice(file, 0, size);
+          return isSafeSvg(bytes) ? 'image/svg+xml' : undefined;
+        }
+        return b === 0x7b ? 'application/json' : undefined;
+      }
     }
     offset += part.length;
     if (offset >= size) return undefined;
@@ -70,12 +77,17 @@ export function sha256Hex(bytes: Uint8Array): string {
 const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0): boolean => signature.every((b, i) => bytes[offset + i] === b);
 
 /** O tipo da imagem pela assinatura dos primeiros bytes; `undefined` se não for PNG, JPEG nem WebP. */
-export function sniffImageMime(bytes: Uint8Array): Extract<AssetMime, `image/${string}`> | undefined {
+function sniffRasterMime(bytes: Uint8Array): Extract<AssetMime, `image/${string}`> | undefined {
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg';
   // RIFF....WEBP
   if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
   return undefined;
+}
+
+/** Identifica imagens rasterizadas ou um documento SVG estático inteiramente validado. */
+export function sniffImageMime(bytes: Uint8Array): Extract<AssetMime, `image/${string}`> | undefined {
+  return sniffRasterMime(bytes) ?? (isSafeSvg(bytes) ? 'image/svg+xml' : undefined);
 }
 
 /** O tipo do áudio pela assinatura; `undefined` se não for MP3, OGG, WAV nem FLAC (nota 0290). */
@@ -166,7 +178,7 @@ export class AssetStore {
     if (bytes.length === 0) throw new AssetError('Arquivo vazio');
     if (bytes.length > MAX_ASSET_BYTES) throw new AssetError('Arquivo maior que 32 MiB');
     const mime = sniffMime(bytes);
-    if (!mime) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, MP3, OGG, WAV, FLAC ou JSON de mapa 3D');
+    if (!mime) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, SVG estático, MP3, OGG, WAV, FLAC ou JSON de mapa 3D');
     const sha256 = sha256Hex(bytes);
     if (expected !== undefined && expected !== sha256) throw new AssetError('O conteúdo não confere com o SHA-256');
 

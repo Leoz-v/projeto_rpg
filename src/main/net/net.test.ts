@@ -678,6 +678,15 @@ describe('chat window (note 0047)', () => {
       expect(store.read(pngSha)).toEqual({ bytes: png, mime: 'image/png' });
       expect(store.has(sha)).toBe(false);
 
+      const maliciousSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+      const maliciousSha = sha256Hex(maliciousSvg);
+      await expect(ana.uploadAsset(maliciousSha, 'image/svg+xml', maliciousSvg)).rejects.toThrow('A imagem não corresponde ao formato anunciado');
+      expect(store.has(maliciousSha)).toBe(false);
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="green"/></svg>');
+      const svgSha = sha256Hex(svg);
+      await expect(ana.uploadAsset(svgSha, 'image/svg+xml', svg)).resolves.toBeUndefined();
+      expect(store.read(svgSha)).toEqual({bytes:svg,mime:'image/svg+xml'});
+
       // JSON continua permitido no armazenamento usado pelo mestre.
       expect(store.put(json).mime).toBe('application/json');
     } finally {

@@ -68,6 +68,7 @@ export function toTidyItemSheetData(
   return {
     id: JSON.stringify([characterId, line.instanceId]),
     name: line.name,
+    ...(metadata?.image ? { image: metadata.image } : {}),
     subtype,
     description,
     quantity: line.quantity,

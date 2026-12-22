@@ -6,6 +6,7 @@ import { ContentWorkspace } from './content/ContentWorkspace';
 import { EffectStudioButton } from './effects/EffectStudio';
 import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Icon } from './Icon';
+import { startMapDrag, clearActiveMapDrag } from './map-drag';
 import { CompendiumResultRow } from './CompendiumSheetDrop';
 
 const CATEGORY_OPTIONS = [
@@ -31,9 +32,9 @@ const PACKS = {
   origins: { title: 'Origens', description: 'Espécies e antecedentes.', icon: 'users' },
   progression: { title: 'Classes e talentos', description: 'Progressão de personagem.', icon: 'address-book' },
   hazards: { title: 'Perigos e aflições', description: 'Armadilhas, maldições e contágios.', icon: 'compass' },
-  'published-items': { title: 'Itens publicados', description: 'Homebrew da campanha.', icon: 'feather-pointed' },
-  'campaign-spells': { title: 'Magias publicadas', description: 'Homebrew da campanha.', icon: 'hat-wizard' },
-  'campaign-bestiary': { title: 'Criaturas publicadas', description: 'Homebrew da campanha.', icon: 'chess-pawn' },
+  'published-items': { title: 'Itens publicados', description: 'Conteúdo publicado e pacotes ativos.', icon: 'feather-pointed' },
+  'campaign-spells': { title: 'Magias publicadas', description: 'Conteúdo publicado e pacotes ativos.', icon: 'hat-wizard' },
+  'campaign-bestiary': { title: 'Criaturas publicadas', description: 'Conteúdo publicado e pacotes ativos.', icon: 'chess-pawn' },
   'campaign-origins': { title: 'Origens publicadas', description: 'Espécies e antecedentes da campanha.', icon: 'users' },
   'campaign-progression': { title: 'Classes e talentos publicados', description: 'Progressão homebrew da campanha.', icon: 'address-book' },
   'campaign-hazards': { title: 'Perigos publicados', description: 'Armadilhas, maldições e contágios da campanha.', icon: 'compass' },
@@ -69,7 +70,7 @@ function PackDirectory({ counts, onOpen }: { counts: CompendiumPage['packCounts'
 
 type Result = { key: string; data: CompendiumPage } | { key: string; error: string };
 
-function Library({ active, revision }: { active: boolean; revision: string }) {
+function Library({ active, revision, canPlaceCreatures }: { active: boolean; revision: string; canPlaceCreatures: boolean }) {
   const [query, setQuery] = useState('');
   const [directory, setDirectory] = useState(true);
   const [pack, setPack] = useState<CompendiumPackId>();
@@ -169,10 +170,14 @@ function Library({ active, revision }: { active: boolean; revision: string }) {
       {!directory && data && data.entries.length > 0 && <ul className="compendium-results unlist" aria-label="Entradas do compêndio">
         {data.entries.map(entry => (
           <CompendiumResultRow entry={entry} key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`} summary={<>
-            <span className="compendium-entry-label"><strong>{entry.name}</strong><small>{entry.kind}</small></span>
+            {entry.image && <img className="compendium-entry-art" src={entry.image} alt="" draggable={false} />}<span className="compendium-entry-label"><strong>{entry.name}</strong><small>{entry.kind}</small></span>
             <span className="tag">{entry.source === 'srd' ? 'SRD' : 'Campanha'}</span>
           </>}>
               <div className="compendium-entry-body">
+                {entry.image && <img className="compendium-detail-art" src={entry.image} alt={entry.name} />}
+                {canPlaceCreatures && entry.creatureSize && <button type="button" draggable className="secondary" onDragStart={event => {
+                  if (entry.creatureSize) startMapDrag(event.dataTransfer, { kind: 'monster', monsterId: entry.id, name: entry.name, size: entry.creatureSize });
+                }} onDragEnd={clearActiveMapDrag}><Icon name="chess-pawn" /> Arrastar para o mapa</button>}
                 {entry.facts.length > 0 && <ul className="compendium-facts unlist" aria-label="Resumo">
                   {entry.facts.map((fact, i) => <li className="tag" key={`${i}:${fact}`}>{fact}</li>)}
                 </ul>}
@@ -198,7 +203,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
   const [section, setSection] = useState<'library' | 'homebrew'>('library');
   const gm = view.info.role === 'gm';
   const showLibrary = !gm || section === 'library';
-  const revision = publishedContent(view.state.content).map(entry => `${entry.id}:${entry.revision}`).sort().join(',');
+  const revision = publishedContent(view.state.content).map(entry => `${entry.id}:${entry.revision}`).sort().join(',') + ':' + JSON.stringify(view.state.compendiumPackages ?? []);
   return <div className="compendium-panel stack">
     {gm && <div className="compendium-switch row" role="group" aria-label="Seções do compêndio">
       <button type="button" className="secondary" aria-pressed={showLibrary} onClick={() => { setSection('library'); }}>
@@ -209,7 +214,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
       </button>
     </div>}
     <div hidden={!showLibrary}>
-      <Library active={active && showLibrary} revision={revision} />
+      <Library active={active && showLibrary} revision={revision} canPlaceCreatures={gm} />
     </div>
     {gm && <div hidden={showLibrary}>
       <EffectStudioButton view={view} />

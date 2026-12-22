@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { spaceSquares } from 'rules-engine';
 import {
   type ChatEntry,
@@ -315,14 +316,25 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
   if (data.characterId !== undefined && linkedCharacter === undefined) throw violation('Personagem não encontrado');
   // PV próprios só para tokens que não são personagem: os informados, ou a média do monstro.
   const hpMax = data.characterId !== undefined ? undefined : (data.hpMax ?? (data.monsterId !== undefined ? ctx.deps.monsterHpMax(data.monsterId) : undefined));
+  const id = ctx.deps.newId();
+  const artwork = data.monsterId !== undefined && data.characterId === undefined && data.image === undefined
+    ? ctx.deps.packageArtwork?.(ctx.current, 'creature', data.monsterId) : undefined;
+  // Variantes de origem (inclusive pesos por repetição) escolhidas pelo Host,
+  // derivadas do UUID do token para não consumir a sequência de dados de jogo.
+  const variants = (artwork?.variants ?? []).filter(hash => ctx.deps.assetExists(hash));
+  const variant = variants.length ? variants[createHash('sha256').update(id).digest().readUInt32BE(0) % variants.length] : undefined;
+  const defaultToken = variant ?? (artwork?.token && ctx.deps.assetExists(artwork.token) ? artwork.token : undefined)
+    ?? (artwork?.image && ctx.deps.assetExists(artwork.image) ? artwork.image : undefined);
+  const portrait = artwork?.image && ctx.deps.assetExists(artwork.image) ? artwork.image : undefined;
   const token: Token = {
-    id: ctx.deps.newId(),
+    id,
     mapId: data.mapId,
     name: data.name,
     position: data.position,
     size: data.size,
     monsterId: data.monsterId ?? null,
-    image: data.image ?? linkedCharacter?.portrait ?? null,
+    image: data.image ?? linkedCharacter?.portrait ?? defaultToken ?? null,
+    ...(portrait ? { npcPortrait: portrait } : {}),
     ownerIds,
     ...(data.characterId === undefined && data.monsterId !== undefined ? { npcJournal: [], npcBiography: {} } : {}),
     characterId: data.characterId ?? null,

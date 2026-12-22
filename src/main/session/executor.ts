@@ -14,6 +14,7 @@ import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromS
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateNpcPublicBiography, updateCharacter, updateItem } from './characters';
 import { mutatePin } from './pins';
 import { mutateJournal, mutateNpcJournal } from './journal';
+import { studioReferenceOps } from './studio-references';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
@@ -132,6 +133,7 @@ export class HostSession extends SessionContext {
       // Sempre presente: os patches do catálogo vão direto a /content/<id> (nota 0232).
       content: restored?.content ?? {},
       ...(restored?.mapEffects === undefined ? {} : { mapEffects: restored.mapEffects }),
+      ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
       encounters: restored?.encounters ?? {},
@@ -280,6 +282,8 @@ export class HostSession extends SessionContext {
 
   private opsFor(playerId: string, role: Role, intent: Exclude<Intent, { kind: 'session.resync' | 'map.ping' } | ManualSheetRollIntent>): PatchOp[] {
     switch (intent.kind) {
+      case 'studio.reference':
+        return studioReferenceOps(this, playerId, role, intent.data);
       case 'chat.clear':
         this.requireGm(role);
         if (this.current.pendingTrayRolls?.length) throw violation('Termine os arremessos pendentes antes de limpar o chat.');
@@ -549,8 +553,12 @@ export class HostSession extends SessionContext {
         return mutateItemDefinition(this, role, intent);
       case 'monster.edit_variant':
       case 'content.create':
+      case 'content.enable_package':
+      case 'content.disable_package':
+      case 'content.import_batch':
       case 'content.update':
       case 'content.publish':
+      case 'content.publish_batch':
       case 'content.remove':
         return mutateContent(this, role, intent);
       case 'bastion.template.create':

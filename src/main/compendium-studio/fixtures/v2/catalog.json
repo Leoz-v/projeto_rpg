@@ -1,0 +1,23 @@
+{
+  "fixture_d8deac9f5dd3cb8616d1": {
+    "name": "Sample gear",
+    "collection": "equipment",
+    "sourcePack": "fixture",
+    "sourceId": "test_gear",
+    "links": {}
+  },
+  "fixture_b9fc9d68f6b1566a5c3b": {
+    "name": "Sample spell",
+    "collection": "spells",
+    "sourcePack": "fixture",
+    "sourceId": "test_spell",
+    "links": {}
+  },
+  "fixture_2fb4480ea63b20ea99a4": {
+    "name": "Sample journal",
+    "collection": "journals",
+    "sourcePack": "fixture",
+    "sourceId": "test_journal",
+    "links": {}
+  }
+}

@@ -21,7 +21,7 @@ const GROUPS = [
 export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, theme, controls, initialFeature }: {
   view: TableView; tokenId: string; draft: Creature; change: (next: Creature) => void; disabled: boolean; theme: TidyTheme; controls: ItemTableControls; initialFeature?: NpcDraftFeatureRef;
 }) {
-  const refs = useContentRefs(view.state.content, true);
+  const refs = useContentRefs(view.state.content, true, (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','));
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
   const checked = CreatureSchema.safeParse(draft);
   const issues = issuesByPath(checked.success ? [] : checked.error.issues);
@@ -75,7 +75,7 @@ export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, them
 export function NpcGearField({ view, tokenId, draft, index, change, disabled }: {
   view: TableView; tokenId: string; draft: Creature; index: number; change: (next: Creature) => void; disabled: boolean;
 }) {
-  const refs = useContentRefs(view.state.content, true);
+  const refs = useContentRefs(view.state.content, true, (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','));
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
   const list = root.properties?.gear;
   const node = list && itemsOf(resolve(list, root));
@@ -96,7 +96,7 @@ export function NpcGearField({ view, tokenId, draft, index, change, disabled }: 
 export function NpcEffectField({ view, tokenId, draft, index, change, disabled }: {
   view: TableView; tokenId: string; draft: Creature; index: number; change: (next: Creature) => void; disabled: boolean;
 }) {
-  const refs = useContentRefs(view.state.content, true);
+  const refs = useContentRefs(view.state.content, true, (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','));
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
   const list = root.properties?.effects;
   const node = list && itemsOf(resolve(list, root));

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Rng } from 'rules-engine';
 import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResultPayload, JoinTableRequest, TableEvent, TableInfo, TableView } from '../../shared/ipc';
-import { type AssetMime, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
+import { type AssetMime, type SessionState, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
 import { sniffImageMime } from '../assets/store';
@@ -26,7 +26,14 @@ export interface TableControllerDeps {
   /** Imagens: as do mestre (Host) e o cache do que veio do Host (jogador). */
   assets: AssetStore;
   rng: Rng;
-  monsterExists(id: string): boolean;
+  monsterExists: SessionDeps['monsterExists'];
+  compendium?: SessionDeps['compendium'];
+  packageEntries?: SessionDeps['packageEntries'];
+  packageArtwork?: SessionDeps['packageArtwork'];
+  packageAssetHashes?(state: SessionState): Iterable<string>;
+  packageRulesReady?(state: Pick<SessionState, 'compendiumPackages'>): boolean;
+  retainPackageRules?(state: Pick<SessionState, 'compendiumPackages'>): void;
+  preparePackageRules?(state: Pick<SessionState, 'compendiumPackages'>, read: (hash: string) => Promise<Buffer | undefined>): Promise<void>;
   pruneSteps: SessionDeps['pruneSteps'];
   itemProblems: SessionDeps['itemProblems'];
   characterSheet: SessionDeps['characterSheet'];
@@ -60,7 +67,7 @@ type HostedTable = { mode: 'host'; info: TableInfo; session: HostSession; server
 
 type Table =
   | HostedTable
-  | { mode: 'player'; info: TableInfo; client: HostClient; unsubscribe: () => void };
+  | { mode: 'player'; info: TableInfo; client: HostClient; view: TableView; loadingRules: boolean; unsubscribe: () => void };
 
 interface OpeningTable {
   phase: 'opening';
@@ -96,7 +103,7 @@ export class TableController {
     const table = this.table;
     if (!table) return null;
     if (table.mode === 'host') return { info: table.info, rev: table.session.rev, ...chatWindow(table.session.viewFor(table.info.playerId)), persistence: table.persistence };
-    return { info: table.info, rev: table.client.rev, ...chatWindow(table.client.state, table.client.chatFrom), ...(table.client.chatEpoch ? { chatEpoch: table.client.chatEpoch } : {}) };
+    return table.view;
   }
 
   /** Inclui abertura/encerramento, inclusive enquanto a rede está sendo fechada. */
@@ -141,10 +148,14 @@ export class TableController {
       const campaign = this.openCampaign(request.campaign);
       store = campaign;
       opening.campaignId = campaign.campaign.id;
+      if (campaign.restored?.compendiumPackages?.length) {
+        await this.ensurePackageRules(campaign.restored, hash => Promise.resolve(deps.assets.read(hash)?.bytes));
+        opening.abort.signal.throwIfAborted();
+      }
       const session = new HostSession(
         campaign.campaign,
         { playerId: deps.playerId, displayName: request.displayName },
-        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell, ...(deps.log ? { log: deps.log } : {}) },
+        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: deps.monsterExists, ...(deps.compendium ? { compendium: deps.compendium } : {}), ...(deps.packageEntries ? { packageEntries: deps.packageEntries } : {}), ...(deps.packageArtwork ? { packageArtwork: deps.packageArtwork } : {}), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell, ...(deps.log ? { log: deps.log } : {}) },
         campaign.restored,
       );
       server = new HostServer({
@@ -152,6 +163,7 @@ export class TableController {
         identityKeys: campaign.identityKeys,
         appVersion: deps.appVersion,
         assets: deps.assets,
+        ...(deps.packageAssetHashes ? { packageAssetHashes: state => deps.packageAssetHashes?.(state) ?? [] } : {}),
         ...(deps.log ? { log: deps.log } : {}),
         port: request.port ?? DEFAULT_PORT,
         ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),
@@ -177,6 +189,7 @@ export class TableController {
       this.persist(table, undefined, false);
       opening.abort.signal.throwIfAborted();
       this.lifecycle = { phase: 'active', table };
+      deps.retainPackageRules?.(session.state);
       return { info, rev: session.rev, ...chatWindow(session.state), persistence: table.persistence };
     } catch (err: unknown) {
       try {
@@ -227,6 +240,7 @@ export class TableController {
   }
 
   private publishHostState(table: HostedTable): void {
+    this.deps.retainPackageRules?.(table.session.state);
     // Só a janela do chat vai à tela (nota 0047). O status nunca vai pela rede.
     this.deps.emit({ kind: 'state', rev: table.session.rev, ...chatWindow(table.session.viewFor(table.info.playerId)), persistence: table.persistence });
   }
@@ -266,6 +280,25 @@ export class TableController {
     return this.openTable((opening) => this.startJoining(request, opening));
   }
 
+  private async ensurePackageRules(state: SessionState, read: (hash: string) => Promise<Buffer | undefined>): Promise<void> {
+    if (!state.compendiumPackages?.length) return;
+    if (!this.deps.preparePackageRules) throw new TableError('Biblioteca de regras indisponível.');
+    try { await this.deps.preparePackageRules(state, read); }
+    catch (error) { throw new TableError(error instanceof Error ? error.message : 'Não foi possível carregar as regras dos pacotes.'); }
+  }
+
+  private packageRulesReady(state: SessionState): boolean {
+    return !state.compendiumPackages?.length || this.deps.packageRulesReady?.(state) === true;
+  }
+
+  private async readPackageAsset(client: HostClient, hash: string): Promise<Buffer | undefined> {
+    const local = this.deps.assets.read(hash);
+    if (local) return local.bytes;
+    const downloaded = await client.requestAsset(hash);
+    this.deps.assets.put(downloaded.bytes, hash);
+    return downloaded.bytes;
+  }
+
   private async startJoining(request: JoinTableRequest, opening: OpeningTable): Promise<TableView> {
     const { deps } = this;
     const playerId = request.returningPlayerId ?? deps.playerId;
@@ -300,8 +333,43 @@ export class TableController {
       client = connected;
       opening.abort.signal.throwIfAborted();
       const info: TableInfo = { mode: 'player', role: connected.welcome.role, playerId, campaignName: connected.welcome.campaignName };
-      const view = { info, rev: connected.rev, ...chatWindow(connected.state, connected.chatFrom) };
-      stopState = connected.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, connected.chatFrom), ...(connected.chatEpoch ? { chatEpoch: connected.chatEpoch } : {}) }); });
+      // A entrada e qualquer ativação posterior aguardam os fragmentos autorizados
+      // antes de entregar um estado que depende dessas regras ao renderer.
+      while (!this.packageRulesReady(connected.state)) {
+        await this.ensurePackageRules(connected.state, async hash => {
+          opening.abort.signal.throwIfAborted();
+          return this.readPackageAsset(connected, hash);
+        });
+        opening.abort.signal.throwIfAborted();
+      }
+      const currentView = (): TableView => ({ info, rev: connected.rev, ...chatWindow(connected.state, connected.chatFrom), ...(connected.chatEpoch ? { chatEpoch: connected.chatEpoch } : {}) });
+      const view = currentView();
+      const flush = (): void => {
+        const open = this.table;
+        if (open?.mode !== 'player' || open.client !== connected) return;
+        if (this.packageRulesReady(connected.state)) {
+          open.view = currentView();
+          deps.retainPackageRules?.(connected.state);
+          deps.emit({ kind: 'state', rev: open.view.rev, ...chatWindow(connected.state, connected.chatFrom), ...(connected.chatEpoch ? { chatEpoch: connected.chatEpoch } : {}) });
+          return;
+        }
+        if (open.loadingRules) return;
+        open.loadingRules = true;
+        const loading = JSON.stringify(connected.state.compendiumPackages ?? []);
+        void this.ensurePackageRules(connected.state, hash => this.readPackageAsset(connected, hash)).then(() => {
+          open.loadingRules = false;
+          flush();
+        }, (error: unknown) => {
+          if (this.table !== open) return;
+          if (loading !== JSON.stringify(connected.state.compendiumPackages ?? [])) { open.loadingRules = false; flush(); return; }
+          deps.log?.('falha ao carregar regras de pacote: ' + describeError(error));
+          open.unsubscribe();
+          this.lifecycle = { phase: 'idle' };
+          void connected.closeAndWait().catch((error: unknown) => { this.logCleanup(error); });
+          deps.emit({ kind: 'closed', message: 'Não foi possível carregar as regras dos pacotes ativos. Entre novamente na mesa.' });
+        });
+      };
+      stopState = connected.subscribe(() => { flush(); });
       stopClose = connected.onClose((message) => {
         // Uma mesa encerrada (ou substituída) não aceita eventos do cliente anterior.
         const table = this.table;
@@ -313,8 +381,9 @@ export class TableController {
       });
       this.lifecycle = {
         phase: 'active',
-        table: { mode: 'player', info, client: connected, unsubscribe: () => { stopState?.(); stopClose?.(); } },
+        table: { mode: 'player', info, client: connected, view, loadingRules: false, unsubscribe: () => { stopState?.(); stopClose?.(); } },
       };
+      deps.retainPackageRules?.(connected.state);
       return view;
     } catch (err: unknown) {
       stopState?.();
@@ -417,6 +486,7 @@ export class TableController {
       }
       return table.server.dispatch(this.deps.playerId, intent).result;
     }
+    if (!this.packageRulesReady(table.client.state)) throw new TableError('Aguarde o carregamento dos pacotes ativos.');
     return table.client.send(intent);
   }
 
@@ -431,7 +501,8 @@ export class TableController {
     if (table?.mode !== 'player') return undefined;
     try {
       const downloaded = await table.client.requestAsset(sha256);
-      this.deps.assets.put(downloaded.bytes, sha256);
+      const stored = this.deps.assets.put(downloaded.bytes, sha256);
+      if (stored.mime !== downloaded.mime) throw new AssetError('O formato do asset não confere com o anunciado');
       return downloaded;
     } catch (err: unknown) {
       if (err instanceof AssetError) {
@@ -451,7 +522,7 @@ export class TableController {
     if (table?.mode !== 'player') return;
     const local = this.deps.assets.read(sha256);
     const mime = local && sniffImageMime(local.bytes);
-    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP) podem ser enviadas');
+    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP, SVG estático) podem ser enviadas');
     await table.client.uploadAsset(sha256, mime, local.bytes);
   }
 

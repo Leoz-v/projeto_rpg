@@ -36,7 +36,7 @@ describe('sniffMime', () => {
     expect(sniffMime(Buffer.from('[1,2,3]'))).toBeUndefined();
     expect(sniffMime(Buffer.from('{invalid'))).toBeUndefined();
     expect(sniffMime(Buffer.from('GIF89a…'))).toBeUndefined();
-    expect(sniffMime(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBeUndefined();
+    expect(sniffMime(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('image/svg+xml');
     expect(sniffMime(Buffer.alloc(0))).toBeUndefined();
   });
 });

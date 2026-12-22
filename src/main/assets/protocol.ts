@@ -1,4 +1,5 @@
 import { Sha256Schema } from '../../shared/protocol';
+import { isSafeSvg } from './svg';
 
 /**
  * Resposta do protocolo `vtt-asset://<sha256>` (registrado com
@@ -30,10 +31,15 @@ export async function assetResponse(request: Request, resolve: AssetResolver): P
   try {
     const asset = await resolve(sha256);
     if (!asset) return new Response(null, { status: 404 });
+    if (asset.mime === 'image/svg+xml' && !isSafeSvg(asset.bytes)) return new Response(null, { status: 415 });
     return new Response(new Uint8Array(asset.bytes), {
       status: 200,
       headers: {
         'Content-Type': asset.mime,
+        'X-Content-Type-Options': 'nosniff',
+        ...(asset.mime === 'image/svg+xml' ? {
+          'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        } : {}),
         // O conteúdo de um hash nunca muda.
         'Cache-Control': 'public, max-age=31536000, immutable',
         // A tela vem de `file://` (outra origem): sem isto, o `fetch` do PixiJS é bloqueado. O esquema só existe dentro do app.

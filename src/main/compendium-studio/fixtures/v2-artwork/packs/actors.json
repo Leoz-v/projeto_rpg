@@ -1,0 +1,20 @@
+[
+  {
+    "id": "fixture_actor",
+    "name": "Sample actor",
+    "type": "character",
+    "abilities": {
+      "str": {
+        "value": 17
+      }
+    },
+    "inventory": [
+      {
+        "id": "embedded_gear",
+        "name": "Imported gear",
+        "type": "loot"
+      }
+    ],
+    "description": "Source biography."
+  }
+]

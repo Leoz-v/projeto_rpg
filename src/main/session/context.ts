@@ -1,5 +1,7 @@
+import type { StudioArtwork } from '../../shared/protocol/studio-packages';
+import type { ContentKind, ContentPayload } from '../../shared/protocol/content';
 import { spellStateBlock } from '../../shared/spell-state';
-import { type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, type ToolCheckTarget, withoutRevealed } from 'rules-engine';
+import { type Compendium, type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, type ToolCheckTarget, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type MapPing, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
@@ -16,7 +18,10 @@ export interface SessionDeps {
   /** UUID para mapas, tokens e entradas do chat. */
   newId(): string;
   /** O id existe entre as criaturas do compêndio. */
-  monsterExists(id: string): boolean;
+  monsterExists(id: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): boolean;
+  compendium?: (state: Pick<SessionState, 'content' | 'compendiumPackages'>) => Compendium;
+  packageEntries?(state: Pick<SessionState, 'compendiumPackages'>): readonly ContentPayload[];
+  packageArtwork?(state: Pick<SessionState, 'compendiumPackages'>, kind: ContentKind, id: string): StudioArtwork | undefined;
   /** O Host tem o asset (imagem de fundo ou de token). */
   assetExists(sha256: string): boolean;
   /** Lê os bytes de um asset armazenado no Host (ex.: JSON de mapa 3D para extrair paredes). */
@@ -24,19 +29,19 @@ export interface SessionDeps {
   /** Resolve metadados do catálogo 3D (`rawBounds`, `unitsPerTile`, `anchor`) para extrair paredes com escala e orientação reais. */
   resolve3dAssetMetrics?: WallAssetMetricsResolver;
   /** Tira dos passos as seleções que nenhuma escolha usa mais (`pruneSelections` do motor, com o compêndio). */
-  pruneSteps(steps: SessionCharacter['steps'], state?: Pick<SessionState, 'content'>): SessionCharacter['steps'];
+  pruneSteps(steps: SessionCharacter['steps'], state?: Pick<SessionState, 'content' | 'compendiumPackages'>): SessionCharacter['steps'];
   /** Problemas de uma entrada nova do inventário (`inventoryEntryProblems` do motor); vazio = pode entrar. */
-  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: Pick<SessionState, 'content'>): string[];
+  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): string[];
   /** Ficha calculada pelo motor; `undefined` sem ficha (atributos não definidos). */
-  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'content'>, requestedToolCheck?: ToolCheckTarget): DerivedSheet | undefined;
+  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'content' | 'compendiumPackages'>, requestedToolCheck?: ToolCheckTarget): DerivedSheet | undefined;
   /** PV médios do bloco de estatísticas de um monstro do compêndio. */
-  monsterHpMax(monsterId: string): number | undefined;
+  monsterHpMax(monsterId: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): number | undefined;
   /** Bloco de estatísticas de um monstro do compêndio. */
-  creature(monsterId: string, state?: Pick<SessionState, 'content'>): Creature | undefined;
+  creature(monsterId: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): Creature | undefined;
   /** Item do compêndio (usar um item, nota 0074). */
-  item(itemId: string, state?: Pick<SessionState, 'content'>): Item | undefined;
+  item(itemId: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */
-  spell(spellId: string, state?: Pick<SessionState, 'content'>): Spell | undefined;
+  spell(spellId: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): Spell | undefined;
   /** Falhas inesperadas, para o registro local do Host. */
   log?(message: string): void;
 }
@@ -98,9 +103,11 @@ export class SessionContext {
     // O cálculo sem as auras fica guardado por objeto: o estado troca o objeto quando o personagem muda.
     let cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
     let catalog: SessionState['content'];
+    let packages: SessionState['compendiumPackages'];
     const raw = (character: SessionCharacter): ReturnType<SessionDeps['characterSheet']> => {
-      if (catalog !== this.current.content) {
+      if (catalog !== this.current.content || packages !== this.current.compendiumPackages) {
         catalog = this.current.content;
+        packages = this.current.compendiumPackages;
         cache = new WeakMap();
       }
       if (!cache.has(character)) cache.set(character, deps.characterSheet(character, this.current));
@@ -116,6 +123,8 @@ export class SessionContext {
           return term.values;
         },
       },
+      monsterExists: id => deps.monsterExists(id, this.current),
+      monsterHpMax: id => deps.monsterHpMax(id, this.current),
       pruneSteps: steps => deps.pruneSteps(steps, this.current),
       itemProblems: entry => deps.itemProblems(entry, this.current),
       creature: id => deps.creature(id, this.current),

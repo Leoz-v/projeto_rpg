@@ -3,6 +3,7 @@ import type { SessionState } from '../../shared/protocol';
 /** Use a visão filtrada de quem pede o download, ou o estado completo para recuperação. */
 export function sessionAssets(state: SessionState): Set<string> {
   const hashes = [
+    ...(state.compendiumPackages ?? []).flatMap(pkg => pkg.shards),
     ...Object.values(state.maps).flatMap(m => [
       m.background, m.scene3d, ...m.pins.map(p => p.content.kind === 'image' ? p.content.image : null),
     ]),

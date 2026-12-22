@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fixture_d8deac9f5dd3cb8616d1",
+    "name": "Sample gear",
+    "activation": "equipped",
+    "effects": [],
+    "kind": "gear",
+    "consumable": false,
+    "contents": []
+  }
+]

@@ -32,7 +32,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const [restoreExhaustion, setRestoreExhaustion] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [rulesId, setRulesId] = useState<string | null>(null);
-  const refs = useContentRefs(view.state.content, view.info.role === 'gm');
+  const refs = useContentRefs(view.state.content, view.info.role === 'gm', (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','));
   const [editPublished, setEditPublished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

@@ -1,5 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
+import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -71,6 +72,16 @@ export const IpcChannel = {
   previewMonsterBlock: 'compendium:preview-monster-block',
   exportHomebrew: 'content:export-homebrew',
   importHomebrew: 'content:import-homebrew',
+  previewStudioPackage: 'content:preview-studio-package',
+  cancelStudioPreview: 'content:cancel-studio-preview',
+  importStudioPackage: 'content:import-studio-package',
+  installStudioPackage: 'content:install-studio-package',
+  enableStudioPackage: 'content:enable-studio-package',
+  listStudioPackages: 'content:list-studio-packages',
+  browseStudioPackage: 'content:browse-studio-package',
+  detailStudioEntry: 'content:detail-studio-entry',
+  applyStudioReference: 'content:apply-studio-reference',
+  importStudioSelection: 'content:import-studio-selection',
   previewItemEdit: 'content:preview-item-edit',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
@@ -119,6 +130,7 @@ export interface CampaignSummary {
 
 /** Um monstro do compêndio, para colocar como token. */
 export interface MonsterSummary {
+  image?: string;
   id: string;
   name: string;
   size: Size;
@@ -167,6 +179,7 @@ export interface NpcToolEntry extends NpcToolDefinition {
   held: boolean;
 }
 export interface ItemSummary {
+  image?: string;
   id: string;
   name: string;
   kind: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';
@@ -242,6 +255,8 @@ export interface NpcDefenseView {
 }
 
 export interface MonsterBlockView {
+  artwork?: string;
+  tokenArtwork?: string;
   creature: Creature;
   proficiencyBonus?: number;
   /** Published block only, without token equipment or situational effects. */
@@ -324,7 +339,7 @@ export interface EffectTargets { spells: { id: string; name: string }[]; weapons
 
 export interface ImportedAsset {
   sha256: string;
-  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/json';
+  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml' | 'application/json';
   size: number;
 }
 
@@ -335,6 +350,7 @@ export interface ImportedAsset {
  */
 /** Definições do compêndio de uma entrada válida do inventário, indexadas por instanceId. */
 export interface InventoryItemDetail {
+  image?: string;
   definition: Item;
   base?: Item;
   variantId?: string;
@@ -349,6 +365,7 @@ export interface SheetConditionReference {
 }
 
 export interface SpellPresentation {
+  image?: string;
   /** Definição usada somente para pré-visualizar escolhas; o Host recalcula a magia. */
   definition?: Spell;
   level: number;
@@ -370,6 +387,7 @@ export interface SpellPresentation {
 
 /** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */
 export interface ProgressionSource {
+  image?: string;
   kind: 'class' | 'subclass' | 'species' | 'background';
   id: string;
   name: string;
@@ -566,6 +584,16 @@ export interface VttApi {
   exportHomebrew(contentIds: readonly string[]): Promise<IpcResult<number | null>>;
   /** Lê e valida um arquivo de homebrew escolhido pelo mestre (nota 0247), sem alterar a campanha; `null` se cancelou. */
   importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
+  previewStudioPackage(): Promise<IpcResult<StudioPreview | null>>;
+  cancelStudioPreview(): Promise<IpcResult<null>>;
+  importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;
+  installStudioPackage(id: string): Promise<IpcResult<StudioInstalledPackage | null>>;
+  enableStudioPackage(revision: string): Promise<IpcResult<null>>;
+  listStudioPackages(): Promise<IpcResult<StudioInstalledPackage[]>>;
+  browseStudioPackage(query: StudioLibraryQuery): Promise<IpcResult<StudioLibraryPage>>;
+  detailStudioEntry(query: StudioLibraryDetailQuery): Promise<IpcResult<StudioLibraryDetail>>;
+  applyStudioReference(request: StudioReferenceRequest): Promise<IpcResult<null>>;
+  importStudioSelection(selection: StudioLibrarySelection): Promise<IpcResult<StudioImportResult>>;
   /** O que a mecânica nova de um item publicado muda nas cópias da mesa (nota 0248), sem alterar nada. Só o mestre. */
   previewItemEdit(request: { contentId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */

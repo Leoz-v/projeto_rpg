@@ -52,7 +52,9 @@ export function CharacterIdentityRows({ ctx }: { ctx: TidyCharacterContext }) {
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); inspect(kind, id); }
       }}>
       {nested && <i className="sub-entry-icon fa-solid fa-arrow-turn-down-right color-text-lighter" aria-hidden="true" />}
-      <span className="item-image-link"><GameIcon name={kind === 'subclass' ? 'class' : kind} className="item-image flex0" /></span>
+      <span className="item-image-link">{sourceFor(kind, id)?.image
+        ? <img className="item-image flex0" src={sourceFor(kind, id)?.image} alt="" draggable={false} />
+        : <GameIcon name={kind === 'subclass' ? 'class' : kind} className="item-image flex0" />}</span>
       <span className="trait-name font-label-medium">{labelFor(kind, id)}</span>
       {children}
     </a>;

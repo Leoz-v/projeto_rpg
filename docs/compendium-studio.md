@@ -1,0 +1,131 @@
+# Compendium Studio — contrato de importação (v2)
+
+O mestre escolhe `projeto_rpg/manifest.json` gerado pelo Compendium Studio.
+O formato não requer Foundry instalado. O app apenas lê conteúdo escolhido
+pelo usuário; não distribui livros externos e não executa código de terceiros.
+
+## Contrato
+
+O manifesto tem `formatVersion: 2`, `id`, `title`, `version`,
+`ruleset: "dnd5e-2024"`, `source` opcional e caminhos relativos para
+`catalog`, `assets`, `report`, `dependencies` e `packs`.
+Cada coleção declara id, título, tipo, contagem, formato (rules-engine ou
+reference), caminho do array de registros e suplemento por id.
+O produtor pode incluir `producer.version` e `producer.rulesSchema`;
+o último identifica a versão binária do conversor por SHA-256, não garante
+compatibilidade nem autentica o conteúdo. Exportações v2 antigas continuam válidas.
+
+O catálogo associa cada id ao documento de origem (pack e id), pasta,
+imagens, variantes e vínculos. A lista de assets aponta para caminhos com
+hash no nome. O relatório de conversão indica registros de referência,
+problemas e programas de automação opcionais.
+Consulte `src/shared/compendium-studio.ts` para o schema exato.
+
+## Prévia
+
+- Entradas lidas em worker com timeout de 120 s e cancelamento. O IPC
+  devolve apenas contagens e avisos limitados, nunca suplementos ou código.
+- Até 50 mil registros e imagens, 16 MB por JSON, 64 MB de JSON no total,
+  profundidade de até 64 níveis e 32 MB por imagem. Caminhos relativos
+  portáteis, arquivos regulares, sem links simbólicos internos ou aliases.
+- Verifica ids únicos, correspondência de contagens, origens dos suplementos,
+  vínculos internos e identidade/contagem dos programas de automação.
+- Compatibilidade de schema usa temporariamente o prefixo homebrew (sem
+  resolver vínculos ou gravar ids). É diagnóstico, não autorização de publicação.
+- A prévia informa a disponibilidade dos assets. A instalação valida os
+  bytes, o formato e os hashes antes de armazenar imagens. Programas de
+  automação permanecem inertes.
+
+A fixture v2 de teste foi produzida pelo conversor Studio 01cf471b a partir
+de três documentos sintéticos (equipamento, magia e diário), sem conteúdo
+de livros. A evolução do contrato é testada contra essa exportação e as
+alterações de produtor são opcionais.
+
+## Estado da integração
+
+Implementado:
+
+- Identidade estável, mapeamento de referências e importação atômica de rascunhos.
+- Biblioteca de revisões indexada, publicação em grupo e ativação por campanha
+  sem aumentar os snapshots com as definições dos pacotes.
+- Assets verificados, SVG nativo, navegação por pastas e ações nativas para
+  páginas de diário, tabelas declarativas e rascunhos de personagem.
+
+Pendências:
+
+- Troca segura de revisão, migração de referências, dependências externas e
+  backup portátil de pacotes.
+- Cobertura dos formatos de referência ainda não materializados, conforme a
+  nota 0297.
+- Interpretador declarativo de automações, com validação de capacidades e
+  fallback explícito. Nunca executar simultaneamente as duas resoluções.
+
+## Importação inicial como rascunhos (nota 0293)
+
+O mapeamento usa a identidade do módulo ou ID de exportação, pack e
+documento de origem. O prefixo homebrew_cst_ seguido do hash identifica
+o conteúdo independentemente da ordem, versão e ID de cada registro no
+arquivo. Pacotes soltos podem mudar de identidade ao renomear a origem;
+isso fica explícito na prévia. O mapeamento de referências usa somente
+campos conhecidos dos schemas já validados, não substituição textual.
+Vínculos internos e IDs exatos do SRD são conferidos; referências ausentes,
+incompatíveis e suas dependências são excluídas do plano.
+
+O botão de importação cria somente as entradas prontas no limite de homebrew
+(1.000 entradas e 4 milhões de caracteres de definições). O plano permanece
+no processo main vinculado à campanha e à prévia. O Host revalida e grava
+a unidade inteira; reimportar definições idênticas não duplica nem modifica.
+Conflitos ou limites recusam toda a unidade. Essa ação não publica conteúdo,
+não resolve dependências externas por nome e não instala imagens. A instalação
+e a publicação em grupo são ações distintas, descritas abaixo.
+
+## Biblioteca instalada e publicação em grupo (nota 0294)
+
+A biblioteca local usa SQLite separado do catálogo da campanha. Revisões
+são imutáveis e identificadas pela impressão digital dos JSONs validados e
+dos registros mapeados. Durante instalação o worker relê e confere essa
+impressão; os registros e as referências são indexados, com paginação de
+30 entradas e busca por nome. A instalação conserva diferentes revisões e
+não altera a campanha. Copiar uma seleção resolve dependências transitivas
+internas na revisão instalada e utiliza a mesma transação de rascunhos do
+Host. O limite de homebrew aplica-se à seleção, não à biblioteca.
+
+A publicação em conjunto valida o catálogo completo das entradas
+selecionadas, inclusive vínculos cíclicos, antes de publicar em uma revisão.
+
+Durante a instalação, imagens indexadas com hash correto e formato
+PNG/JPEG/WebP ou SVG estático validado são armazenadas no AssetStore.
+O SVG conserva os bytes originais e usa as restrições da nota 0298.
+Formatos incompatíveis são sinalizados. O painel de detalhes mostra
+arte local e páginas de diário/tabela como texto inerte. Programas de
+automação ficam armazenados, mas não são executados.
+
+A biblioteca permite navegar pastas aninhadas, copiar páginas de texto
+para diários nativos de personagens ou NPCs, rolar tabelas declarativas
+com o Host e criar rascunhos de personagem com retrato e notas de origem.
+Tabelas sem reposição, fórmulas dinâmicas, mídias especiais de diário e
+a reconstrução completa de escolhas de personagem são pendências
+(nota 0297).
+
+## Pacotes ativos na campanha (nota 0295)
+
+O mestre pode ativar a revisão instalada. O worker gera fragmentos de
+regras nativas (até 512 KB por JSON), armazenados por SHA-256. A campanha
+persiste apenas os descritores, não os livros. Clientes usam a transferência
+de assets autorizada da mesa e validam hash, envelope, índice, contagem e
+tamanho antes de apresentar o estado que depende dessas regras. O cache
+do motor usa a mesma composição para regras do Host e consultas locais.
+SRD e edições publicadas da campanha conservam prioridade. Rascunhos
+continuam privados. Suplementos e automações não são transmitidos. Metadados de arte por
+definição acompanham os fragmentos; o Host autoriza os hashes de imagens
+de pacotes ativos para busca sob demanda. Retratos, ícones, fichas e
+variantes de token usam esses assets sem inserir bytes no snapshot.
+Reinstalar a revisão e atualizar a arte modifica somente a apresentação,
+não as regras.
+
+A desativação conserva o pacote instalado; bloqueia a remoção enquanto
+uma definição removida estiver em uso no estado atual ou houver combate
+ou ações de ataque/salvaguarda pendentes. A campanha aberta em outra
+instalação precisa dos fragmentos de assets, assim como os mapas existentes.
+A troca de revisão com migração de referências e o backup portátil de
+pacotes ainda não estão implementados.

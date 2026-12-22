@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import type { StudioPreview } from '../../../../shared/compendium-studio';
+import { SidebarSection } from '../SidebarSection';
+
+export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void }) {
+  const [preview, setPreview] = useState<StudioPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [outcome, setOutcome] = useState('');
+
+  async function inspect() {
+    if (busy || importing || installing) return;
+    setBusy(true);
+    setError('');
+    setOutcome('');
+    setPreview(null);
+    try {
+      const result = await window.vtt.previewStudioPackage();
+      if (!result.ok) setError(result.error.message);
+      else setPreview(result.value);
+    } catch {
+      setError('Não foi possível abrir a prévia do pacote.');
+    } finally { setBusy(false); }
+  }
+
+  async function importDrafts() {
+    if (busy || importing || installing || !preview?.importId) return;
+    setImporting(true);
+    setError('');
+    try {
+      const result = await window.vtt.importStudioPackage(preview.importId);
+      if (!result.ok) { setError(result.error.message); return; }
+      setOutcome(String(result.value.created) + ' rascunhos criados · ' + String(result.value.unchanged) + ' entradas idênticas preservadas.');
+      setPreview(null);
+    } catch {
+      setError('Não foi possível importar os rascunhos.');
+    } finally { setImporting(false); }
+  }
+
+  async function install() {
+    if (busy || importing || installing || !preview?.installId) return;
+    setInstalling(true); setError(''); setOutcome('');
+    try {
+      const response = await window.vtt.installStudioPackage(preview.installId);
+      if (!response.ok) { setError(response.error.message); return; }
+      if (response.value) {
+        setOutcome('Revisão instalada: ' + response.value.title + ' · ' + response.value.version);
+        onInstalled();
+      }
+    } catch { setError('Não foi possível instalar o pacote.'); }
+    finally { setInstalling(false); }
+  }
+
+  return <SidebarSection id="studio-package-preview" title="Compendium Studio" className="panel content-kind">
+    <div className="stack">
+      <p className="hint">Abra o manifest.json da pasta projeto_rpg exportada pelo Compendium Studio. A prévia não altera a campanha. Entradas compatíveis podem ser importadas como rascunhos.</p>
+      <div className="row content-transfer-actions">
+        <button type="button" className="secondary" disabled={busy || importing || installing} onClick={() => { void inspect(); }}>
+          {busy ? 'Analisando pacote…' : 'Escolher pacote…'}
+        </button>
+        {busy && <button type="button" className="secondary" onClick={() => { void window.vtt.cancelStudioPreview(); }}>Cancelar</button>}
+      </div>
+      {busy && <p role="status" className="hint">Conferindo arquivos e compatibilidade com o motor de regras.</p>}
+      {error && <p role="alert" className="error">{error}</p>}
+      {outcome && <p role="status">{outcome}</p>}
+      {preview && <div className="stack" role="region" aria-label="Prévia do pacote">
+        <strong>{preview.title} · {preview.version}</strong>
+        {!preview.source && <p className="hint">Sem módulo de origem: a identidade depende do identificador exportado.</p>}
+        <p className="hint">{preview.records} entradas · {preview.assets} imagens · {preview.dependencies} dependências · {preview.automation} programas de automação</p>
+        <ul className="content-transfer-list content-transfer-rows">
+          {preview.packs.map(pack => <li key={pack.id} className="stack content-transfer-row">
+            <strong>{pack.title} ({pack.total})</strong>
+            <span className="hint">{pack.schemaCompatible} compatíveis com o schema · {pack.referenceOnly} referências · {pack.invalid} incompatíveis</span>
+            <span className="hint">{pack.referenceReady} com vínculos resolvidos · {pack.unresolvedRecords} com vínculos pendentes</span>
+          </li>)}
+        </ul>
+        <p className="hint">A prévia confere vínculos internos e do SRD, mas não confirma execução de regras ou integridade das imagens. As automações ainda não são executadas.</p>
+        <p role="status" className="hint">Relatório de origem: {preview.report.review} revisões · {preview.report.fallback} conversões de referência · {preview.report.skipped} ignoradas · {preview.report.missingDependencies} dependências ausentes · {preview.report.unresolvedLinks} vínculos pendentes · {preview.report.missingImages} imagens ausentes.</p>
+        {preview.importLimitExceeded && <p className="hint">O pacote excede o limite de importação homebrew. Instale a revisão na biblioteca e copie seleções menores.</p>}
+        {preview.installId && <button type="button" className="secondary" disabled={busy || importing || installing} onClick={() => { void install(); }}>
+          {installing ? 'Instalando…' : 'Instalar na biblioteca local'}
+        </button>}
+        {preview.importId && <div className="stack">
+          <p className="hint">Só as {preview.importable} entradas com vínculos resolvidos serão importadas. Entradas idênticas são preservadas; conflitos impedem a importação inteira.</p>
+          <button type="button" disabled={importing || busy || installing} onClick={() => { void importDrafts(); }}>
+            {importing ? 'Importando…' : 'Importar ' + String(preview.importable) + ' como rascunhos'}
+          </button>
+        </div>}
+        {preview.warningCount > 0 && <div className="content-error-summary">
+          <strong>{preview.warningCount} avisos de compatibilidade</strong>
+          <ul className="content-transfer-problems">{preview.warnings.map((warning, index) => <li key={index}><strong>{warning.label}</strong>: {warning.message}</li>)}</ul>
+          {preview.warningCount > preview.warnings.length && <p className="hint">Exibindo os primeiros {preview.warnings.length} avisos.</p>}
+        </div>}
+      </div>}
+    </div>
+  </SidebarSection>;
+}

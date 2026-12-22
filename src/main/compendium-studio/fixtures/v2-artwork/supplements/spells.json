@@ -1,0 +1,28 @@
+{
+  "fixture_b9fc9d68f6b1566a5c3b": {
+    "_id": "test_spell",
+    "name": "Sample spell",
+    "type": "spell",
+    "system": {
+      "level": 0,
+      "school": "evo",
+      "properties": [
+        "vocal"
+      ],
+      "activation": {
+        "type": "action",
+        "value": 1
+      },
+      "range": {
+        "value": 30,
+        "units": "ft"
+      },
+      "duration": {
+        "units": "inst"
+      },
+      "description": {
+        "value": "<p>A harmless glow.</p>"
+      }
+    }
+  }
+}

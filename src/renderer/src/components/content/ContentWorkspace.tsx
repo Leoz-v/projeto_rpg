@@ -9,6 +9,9 @@ import { CONTENT_EDITORS, type ContentEditorKind, contentEditorOf, newContentId 
 import { type ContentRef, type ContentRefs, withReferences } from './references';
 import { fieldLabel } from './labels';
 import { HomebrewTransfer } from './HomebrewTransfer';
+import { StudioPackagePreview } from './StudioPackagePreview';
+import { BatchContentPublish } from './BatchContentPublish';
+import { InstalledStudioLibrary } from './InstalledStudioLibrary';
 import { SchemaField } from './SchemaForm';
 import { issuesByPath, type JsonSchema, type JsonValue } from './schema-form';
 
@@ -31,7 +34,7 @@ async function submit(intent: Intent): Promise<string | null> {
 }
 
 /** As entradas que um campo pode citar: as do SRD e as da campanha, inclusive rascunhos (notas 0238 e 0239). */
-export function useContentRefs(content: TableView['state']['content'], active: boolean): ContentRefs {
+export function useContentRefs(content: TableView['state']['content'], active: boolean, packageRevision = ''): ContentRefs {
   const [srd, setSrd] = useState<Record<RefKind, ContentRef[]>>({ class: [], spell: [], feat: [], creature: [], item: [], species: [] });
   useEffect(() => {
     if (!active) return;
@@ -40,7 +43,7 @@ export function useContentRefs(content: TableView['state']['content'], active: b
       void window.vtt.contentTemplates(kind).then(result => { if (live && result.ok) setSrd(current => ({ ...current, [kind]: result.value })); });
     }
     return () => { live = false; };
-  }, [active]);
+  }, [active, packageRevision]);
   return useMemo(() => {
     const campaign = (kind: RefKind): ContentRef[] => [...srd[kind], ...Object.values(content ?? {}).filter(record => record.kind === kind)
       .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' }))];
@@ -53,13 +56,17 @@ type RefKind = typeof REF_KINDS[number];
 
 export function ContentWorkspace({ view }: { view: TableView }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const refs = useContentRefs(view.state.content, view.info.role === 'gm');
+  const [studioRefresh, setStudioRefresh] = useState(0);
+  const refs = useContentRefs(view.state.content, view.info.role === 'gm', (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','));
   if (view.info.role !== 'gm') return null;
   const records = Object.values(view.state.content ?? {});
   const open = openId ? view.state.content?.[openId] : undefined;
   const editor = open && open.kind !== 'item' ? contentEditorOf(open.kind) : undefined;
   return <>
     <HomebrewTransfer view={view} />
+    <StudioPackagePreview key={view.state.campaign.id} onInstalled={() => { setStudioRefresh(value => value + 1); }} />
+    <InstalledStudioLibrary view={view} key={view.state.campaign.id} refresh={studioRefresh} activePackages={view.state.compendiumPackages ?? []} />
+    <BatchContentPublish key={view.state.campaign.id} records={records} />
     {CONTENT_EDITORS.map(entry => <KindSection key={entry.kind} editor={entry} records={records.filter(r => r.kind === entry.kind)} onOpen={setOpenId} />)}
     {open && editor && createPortal(
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>

@@ -387,7 +387,7 @@ export class HostClient {
   }
 
   /** Envia uma imagem local ao Host em pedaços e aguarda a confirmação (`AssetUploadAck`). */
-  uploadAsset(sha256: string, mime: 'image/png' | 'image/jpeg' | 'image/webp', bytes: Buffer): Promise<void> {
+  uploadAsset(sha256: string, mime: Extract<AssetMime, `image/${string}`>, bytes: Buffer): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       if (this.socket.readyState !== WebSocket.OPEN) {
         reject(new AssetError('Sem conexão com o Host'));

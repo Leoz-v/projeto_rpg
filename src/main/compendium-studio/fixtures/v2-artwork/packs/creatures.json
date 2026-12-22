@@ -1,0 +1,30 @@
+[
+  {
+    "id": "fixture_creature",
+    "name": "Sample creature",
+    "size": [
+      "medium"
+    ],
+    "type": "beast",
+    "ac": 12,
+    "initiative": 1,
+    "hp": {
+      "average": 8,
+      "formula": "2d8"
+    },
+    "speed": {
+      "walk": 30
+    },
+    "abilities": {
+      "str": 10,
+      "dex": 12,
+      "con": 10,
+      "int": 3,
+      "wis": 10,
+      "cha": 5
+    },
+    "passivePerception": 10,
+    "cr": 0.25,
+    "xp": 50
+  }
+]

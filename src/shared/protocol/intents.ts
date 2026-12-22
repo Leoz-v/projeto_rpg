@@ -1,7 +1,9 @@
+import { ActiveStudioPackageSchema } from './studio-packages';
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { EffectUseSchema, MapEffectDataSchema } from '../map-effect';
+import { StudioReferenceIntentDataSchema } from './studio-references';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, NpcLoyaltySchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_PARTY_TRANSFER_TOKENS, MAX_ROUTE_WAYPOINTS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
@@ -10,7 +12,7 @@ import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominationSchema } from './custom-dice';
 import { InlineRollRequestSchema } from './inline-rolls';
-import { ContentPayloadSchema } from './content';
+import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
@@ -146,8 +148,18 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   // Catálogo de conteúdo de todos os tipos (nota 0232).
   z.strictObject({ kind: z.literal('content.create'), data: z.strictObject({ content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.enable_package'), data: z.strictObject({ package: ActiveStudioPackageSchema }) }),
+  z.strictObject({ kind: z.literal('content.disable_package'), data: z.strictObject({ revision: Sha256Schema }) }),
+  z.strictObject({ kind: z.literal('content.import_batch'), data: z.strictObject({
+    entries: z.array(ContentPayloadSchema).min(1).max(MAX_CONTENT_ENTRIES)
+      .refine(entries => entries.reduce((sum, entry) => sum + JSON.stringify(entry.definition).length, 0) <= MAX_CONTENT_TOTAL_SIZE,
+        'Pacote acima do limite de conteúdo homebrew'),
+  }) }),
   z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('content.publish_batch'), data: z.strictObject({
+    entries: z.array(z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() })).min(1).max(MAX_CONTENT_ENTRIES),
+  }) }),
   z.strictObject({ kind: z.literal('monster.edit_variant'), data: z.strictObject({
     tokenId: UuidSchema, expectedMonsterId: z.string().min(1), expectedRevision: z.int().positive().nullable(),
     definition: CreatureSchema,
@@ -161,6 +173,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('effect_sound.add'), data: z.strictObject({ sha256: Sha256Schema, name: NameSchema }) }),
   z.strictObject({ kind: z.literal('effect_sound.remove'), data: z.strictObject({ sha256: Sha256Schema }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
+  z.strictObject({ kind: z.literal('studio.reference'), data: StudioReferenceIntentDataSchema }),
   z.strictObject({ kind: z.literal('chat.clear'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
   z.strictObject({ kind: z.literal('dice.actor_style'), data: z.strictObject({

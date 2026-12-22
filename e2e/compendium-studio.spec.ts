@@ -1,0 +1,215 @@
+import { resolve } from 'node:path';
+import type { VttApi } from '../src/shared/ipc';
+import { confirm, expect, joinTable, openTool, test } from './support/app';
+import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
+
+test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  const preview = studio.getByRole('region', { name: 'Prévia do pacote' });
+  await expect(preview.getByText('fixture · 1.0.0')).toBeVisible();
+  await expect(preview.getByText('3 entradas · 0 imagens · 0 dependências · 0 programas de automação')).toBeVisible();
+  await expect(preview.getByText('Equipment (1)')).toBeVisible();
+  await expect(preview.getByText('Spells (1)')).toBeVisible();
+  await expect(preview.getByText('Journals (1)')).toBeVisible();
+  expect(Object.values((await stateOf(gm)).content ?? {})).toEqual([]);
+  expect(Object.values((await stateOf(player)).content ?? {})).toEqual([]);
+  await preview.getByRole('button', { name: 'Importar 2 como rascunhos' }).click();
+  await expect(studio.getByRole('status')).toContainText('2 rascunhos criados');
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {}).map(record => record.status)).toEqual(['draft', 'draft']);
+  expect(Object.values((await stateOf(player)).content ?? {})).toEqual([]);
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await preview.getByRole('button', { name: 'Importar 2 como rascunhos' }).click();
+  await expect(studio.getByRole('status')).toContainText('0 rascunhos criados · 2 entradas idênticas preservadas.');
+  const drafts = Object.values((await stateOf(gm)).content ?? {});
+  expect(drafts).toHaveLength(2);
+  for (const draft of drafts) {
+    const published = await gm.page.evaluate(async data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+      kind: 'content.publish', data,
+    }), { id: draft.id, expectedRevision: draft.revision });
+    expect(published).toMatchObject({ ok: true, value: { status: 'applied' } });
+  }
+  await expect.poll(async () => Object.values((await stateOf(player)).content ?? {}).map(record => record.status)).toEqual(['published', 'published']);
+  for (const draft of drafts) {
+    const result = await player.page.evaluate(async request => {
+      const api = (window as unknown as { vtt: VttApi }).vtt;
+      return request.kind === 'item' ? api.searchItems(request.name) : api.spellCatalog(0);
+    }, { kind: draft.kind, name: draft.definition.name });
+    expect(result).toMatchObject({ ok: true, value: expect.arrayContaining([
+      expect.objectContaining({ id: draft.definition.id, name: draft.definition.name }),
+    ]) });
+  }
+  await openTool(player, 'Compêndio');
+  await expect(player.page.getByRole('region', { name: 'Compendium Studio', exact: true })).toHaveCount(0);
+  expect(await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.previewStudioPackage())).toMatchObject({ ok: false });
+});
+
+test('GM installs an indexed library, reads journal and copies selected entries', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ver Sample journal' }).click();
+  await expect(library.getByText('Sample notes.')).toBeVisible();
+  await library.getByRole('checkbox', { name: 'Sample gear' }).check();
+  await library.getByRole('checkbox', { name: 'Sample spell' }).check();
+  await library.getByRole('button', { name: 'Copiar selecionados (2)' }).click();
+  await expect(library.getByText(/2 rascunhos criados/)).toBeVisible();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {}).length).toBe(2);
+  expect(Object.values((await stateOf(player)).content ?? {})).toHaveLength(0);
+  const batch = gm.page.getByRole('region', { name: 'Publicar rascunhos em conjunto' });
+  await batch.getByRole('button', { name: 'Publicar rascunhos em conjunto' }).click();
+  await batch.getByRole('button', { name: 'Marcar tudo' }).click();
+  await batch.getByRole('button', { name: 'Publicar selecionados (2)' }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => Object.values((await stateOf(player)).content ?? {}).map(entry => entry.status)).toEqual(['published', 'published']);
+});
+
+test('active package rules synchronize to connected and newly joined players without drafts', async ({ table: { gm, player, port }, open }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  expect(Object.values((await stateOf(player)).content ?? {})).toHaveLength(0);
+  const gear = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  expect(gear).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample gear' })]) });
+  const third = await open('Bruno');
+  await joinTable(third, port);
+  const spells = await third.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(0));
+  expect(spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell' })]) });
+  await library.getByRole('button', { name: 'Desativar fixture' }).click();
+  await confirm(gm, 'Desativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages ?? []).toEqual([]);
+  await expect.poll(async () => (await stateOf(third)).compendiumPackages ?? []).toEqual([]);
+  const absent = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  expect(absent).toMatchObject({ ok: true, value: [] });
+});
+
+test('active artwork is visible to players and creature tokens use packaged variants', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2-artwork/manifest.json');
+  const portrait = 'e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555';
+  const variants = ['b4f1acdfd6aa2a1a71c2ef3ee0959754bc7f145cfa2a56fe8bcff61d2ab5879b', '93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff'] as const;
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  const result = await player.page.evaluate(async () => {
+    const api = (window as unknown as { vtt: VttApi }).vtt;
+    const [gear, spells, browser] = await Promise.all([
+      api.searchItems('Sample gear'), api.spellCatalog(0),
+      api.browseCompendium({ query: 'Sample creature', category: 'all', source: 'all', page: 0 }),
+    ]);
+    return { gear, spells, browser };
+  });
+  expect(result.gear).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample gear', image: 'vtt-asset://' + portrait })]) });
+  expect(result.spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell', presentation: expect.objectContaining({ image: expect.stringMatching(/^vtt-asset:\/\/[a-f0-9]{64}$/) }) })]) });
+  expect(result.browser).toMatchObject({ ok: true, value: { entries: expect.arrayContaining([expect.objectContaining({ name: 'Sample creature', image: 'vtt-asset://' + portrait })]) } });
+  const loaded = await player.page.evaluate(async hash => {
+    const img = new Image();
+    img.src = 'vtt-asset://' + hash;
+    await img.decode();
+    return img.naturalWidth;
+  }, portrait);
+  expect(loaded).toBe(1);
+  if (!result.spells.ok) throw new Error('Spell catalog unavailable');
+  const spellImage = result.spells.value.find(entry=>entry.name==='Sample spell')?.presentation?.image;
+  if (!spellImage) throw new Error('SVG spell icon missing');
+  expect(spellImage).toBe('vtt-asset://abf3c3e4e877ac5f66e2dd5e7302972539e367db4974ed9113a740b7b67f128f');
+  const svgMime=await player.page.evaluate(async src=>(await fetch(src)).headers.get('content-type'),spellImage);
+  expect(svgMime).toBe('image/svg+xml');
+  const dimensions=await player.page.evaluate(async src=>{
+    const img=new Image(); img.src=src; await img.decode();
+    return [img.naturalWidth,img.naturalHeight];
+  },spellImage);
+  expect(dimensions).toEqual([64,32]);
+  await createMap(gm, 'Artwork map');
+  await placeMonster(gm, 'Sample creature', { name: 'Painted creature', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Painted creature');
+  expect(token?.npcPortrait).toBe(portrait);
+  expect(variants).toContain(token?.image);
+  await expect.poll(() => tokenOf(player, 'Painted creature')).toMatchObject({ npcPortrait: portrait, image: token?.image });
+});
+
+test('GM materializes reference journals, roll tables and actor drafts without exposing private rolls', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2-artwork/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ver Sample actor', exact: true }).click();
+  let actions = library.getByRole('region', { name: 'Usar na campanha' });
+  await actions.getByRole('button', { name: 'Criar personagem a partir do modelo' }).click();
+  await confirm(gm, 'Confirmar');
+  await expect(actions.getByRole('status')).toContainText('Rascunho de personagem criado');
+  const actor = Object.values((await stateOf(gm)).characters).find(entry=>entry.name==='Sample actor');
+  expect(actor).toMatchObject({baseScores:null,steps:[],inventory:{items:[]},portrait:'e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555'});
+  expect(actor?.journal?.[0]?.content).toContain('Imported gear');
+  if (!actor) throw new Error('Actor missing');
+  await library.getByRole('button',{name:'Ver Sample journal',exact:true}).click();
+  actions=library.getByRole('region',{name:'Usar na campanha'});
+  await actions.getByLabel('Diário de destino').selectOption(actor.id);
+  await actions.getByRole('button',{name:'Copiar páginas para a ficha'}).click();
+  await confirm(gm,'Confirmar');
+  await expect(actions.getByRole('status')).toContainText('Páginas copiadas');
+  expect((await stateOf(gm)).characters[actor.id]?.journal?.[0]?.content).toBe('Sample notes.');
+  await library.getByRole('button',{name:'Abrir pasta Sample folder',exact:true}).click();
+  await library.getByRole('button',{name:'Abrir pasta Nested folder',exact:true}).click();
+  await expect(library.getByRole('navigation',{name:'Pasta do pacote'})).toContainText('Nested folder');
+  await library.getByRole('button',{name:'Ver Sample table',exact:true}).click();
+  actions=library.getByRole('region',{name:'Usar na campanha'});
+  await actions.getByRole('button',{name:'Rolar tabela'}).click();
+  await confirm(gm,'Confirmar');
+  await expect(actions.getByRole('status')).toContainText('Resultado registrado');
+  expect((await stateOf(gm)).chat.at(-1)).toMatchObject({kind:'roll',visibility:'gm',tableResult:'A secret reward.'});
+  await expect.poll(async ()=>(await stateOf(player)).chat.at(-1)).toMatchObject({kind:'hidden_roll'});
+  expect(JSON.stringify((await stateOf(player)).chat)).not.toContain('A secret reward.');
+  await actions.getByLabel('Resultado público').check();
+  await actions.getByRole('button',{name:'Rolar tabela'}).click();
+  await confirm(gm,'Confirmar');
+  await expect.poll(async ()=>(await stateOf(player)).chat.at(-1)).toMatchObject({kind:'roll',visibility:'public',tableResult:'A secret reward.'});
+  await library.getByRole('button',{name:'Todas as pastas',exact:true}).click();
+  await library.getByRole('button',{name:'Ver Unique table',exact:true}).click();
+  await expect(library.getByText(/Tabela sem reposição/)).toBeVisible();
+  await expect(library.getByRole('button',{name:'Rolar tabela'})).toHaveCount(0);
+  const unauthorized=await player.page.evaluate(async ()=>(window as unknown as {vtt:VttApi}).vtt.sendIntent({kind:'studio.reference',data:{action:'table',table:{name:'Forbidden',formula:'1d6',rows:[{range:[1,6],text:'Forbidden'}]},visibility:'public'}}));
+  expect(unauthorized).toMatchObject({ok:true,value:{status:'rejected'}});
+});

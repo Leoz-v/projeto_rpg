@@ -1,3 +1,4 @@
+import { ActiveStudioPackagesSchema } from './studio-packages';
 import { SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
@@ -384,6 +385,7 @@ const ChatFreeRollSchema = z.strictObject({
     sharedGroup: SharedDiceGroupPlaybackSchema.optional(),
     rolls: z.array(ChatFreeRollDieSchema),
     total: z.int(),
+    tableResult: z.string().min(1).max(2000).optional(),
     trayPresented: z.literal(true).optional(),
     revealWith: UuidSchema.optional(),
 });
@@ -2262,6 +2264,7 @@ export const SessionStateSchema = z.strictObject({
   content: ContentCatalogSchema.optional(),
   /** Efeitos, vínculos e sons da campanha (nota 0290). Os jogadores recebem só a aparência em uso. */
   mapEffects: MapEffectsSchema.optional(),
+  compendiumPackages: ActiveStudioPackagesSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),

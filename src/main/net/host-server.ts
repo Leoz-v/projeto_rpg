@@ -8,6 +8,7 @@ import {
   ASSET_CHUNK_BYTES,
   type AssetMime,
   type ClientMessage,
+  type SessionState,
   ClientMessageSchema,
   DEFAULT_MAX_PLAYERS,
   DEFAULT_PORT,
@@ -51,6 +52,7 @@ export interface HostServerOptions {
   /** Prazos (só os testes mudam). */
   timings?: Partial<{ handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number }>;
   onMapPing?: (ping: MapPing) => void;
+  packageAssetHashes?: (state: SessionState) => Iterable<string>;
   /** Cada mudança de estado, para a tela do mestre (visão completa). */
   onChange?: (change: StateChange) => void;
   /** Problemas que não chegam a nenhum cliente. */
@@ -226,7 +228,10 @@ export class HostServer {
     if (!peer.playerId) return false;
     const { session } = this.options;
     if (peer.visibleAssets?.rev !== session.rev) {
-      peer.visibleAssets = { rev: session.rev, hashes: sessionAssets(session.snapshotFor(peer.playerId).state) };
+      const state = session.snapshotFor(peer.playerId).state;
+      const hashes = sessionAssets(state);
+      for (const hash of this.options.packageAssetHashes?.(state) ?? []) hashes.add(hash);
+      peer.visibleAssets = { rev: session.rev, hashes };
     }
     return peer.visibleAssets.hashes.has(sha);
   }

@@ -21,6 +21,14 @@ import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dCont
 import { sniffAudioMime, sniffImageMime } from './assets/store';
 import { MAX_SOUND_BYTES } from '../shared/map-effect';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
+import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
+import type { ContentPayload } from '../shared/protocol/content';
+import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioRevisionSchema, type StudioImportResult } from '../shared/compendium-studio';
+import { StudioLibrary } from './db/studio-library';
+import { StudioPackageResolver } from './compendium-studio/resolver';
+import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
+import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
+import { runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
@@ -149,18 +157,17 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
-const getCompendium = (state: Pick<SessionState, 'content'> | undefined = table?.view()?.state): Compendium =>
-  campaignCompendium(compendium ??= loadSrdCompendium(), state?.content);
-let monsterIds: Set<string> | undefined;
+const studioResolver = new StudioPackageResolver();
+const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return (kind, id) => studioResolver.artwork(state, kind, id); };
+const getCompendium = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined = table?.view()?.state): Compendium =>
+  campaignCompendium(compendium ??= loadSrdCompendium(), state?.content, studioResolver.entries(state));
+
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
-const creatureOf = (id: string, state?: Pick<SessionState, 'content'>) => {
+const creatureOf = (id: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>) => {
   const { creatures, spells } = getCompendium(state);
   return resolveCreature(creatures, spells, id);
 };
-const monsterExists = (id: string): boolean => {
-  monsterIds ??= new Set(getCompendium().creatures.map((c) => c.id));
-  return monsterIds.has(id) || creatureOf(id) !== undefined;
-};
+const monsterExists = (id: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): boolean => creatureOf(id, state) !== undefined;
 
 const feed = new StateFeed();
 const emit = (event: TableEvent): void => {
@@ -193,7 +200,7 @@ async function importAsset(assets: AssetStore, table: TableController): Promise<
   const options: Electron.OpenDialogOptions = {
     title: 'Escolher imagem',
     properties: ['openFile'],
-    filters: [{ name: 'Imagens (PNG, JPEG, WebP)', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    filters: [{ name: 'Imagens (PNG, JPEG, WebP, SVG)', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }],
   };
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   const file = result.filePaths[0];
@@ -201,7 +208,7 @@ async function importAsset(assets: AssetStore, table: TableController): Promise<
   // Confere o tamanho antes de ler tudo para a memória.
   if (statSync(file).size > MAX_ASSET_BYTES) throw new AssetError('Imagem maior que 32 MiB');
   const bytes = readFileSync(file);
-  if (!sniffImageMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG ou WebP');
+  if (!sniffImageMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP ou SVG estático');
   const stored = assets.put(bytes);
   await table.uploadAsset(stored.sha256);
   return stored;
@@ -306,6 +313,117 @@ async function importHomebrew(table: TableController): Promise<HomebrewImport | 
   return readHomebrewFile(text, basename(file));
 }
 
+let studioJob: AbortController | undefined;
+let studioPending: { id: string; campaign: string; manifest: string; revision: string; entries: ContentPayload[] } | undefined;
+function studioDatabasePath(): string { return join(app.getPath('userData'), 'studio-compendium.db'); }
+function studioWorkerPath(): string {
+  return app.isPackaged ? studioPreviewWorkerPath.replace(/app\.asar([/\\])/, 'app.asar.unpacked$1') : studioPreviewWorkerPath;
+}
+function withStudioLibrary<T>(run: (library: StudioLibrary) => T): T {
+  const library = StudioLibrary.open(studioDatabasePath());
+  try { return run(library); }
+  catch (error) { throw new TableError(error instanceof Error ? error.message : 'Erro na biblioteca de pacotes.'); }
+  finally { library.close(); }
+}
+
+async function previewStudioPackage(table: TableController) {
+  gmContent(table);
+  if (studioJob) throw new TableError('Já existe uma prévia de pacote em andamento.');
+  const campaign = table.view()?.state.campaign.id;
+  if (!campaign) throw new TableError('Mesa inexistente.');
+  studioPending = undefined;
+  const job = new AbortController();
+  studioJob = job;
+  try {
+    const win = BrowserWindow.getFocusedWindow();
+    const options: Electron.OpenDialogOptions = {
+      title: 'Abrir pacote do Compendium Studio', properties: ['openFile'],
+      filters: [{ name: 'Manifesto (JSON)', extensions: ['json'] }],
+    };
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    const file = result.filePaths[0];
+    if (job.signal.aborted || result.canceled || !file) return null;
+    gmContent(table);
+    if (campaign !== table.view()?.state.campaign.id) return null;
+    const inspection = await runStudioPreview(studioWorkerPath(), file, job.signal);
+    gmContent(table);
+    if (campaign !== table.view()?.state.campaign.id) return null;
+    if (!inspection) return null;
+    const { preview, entries, revision } = inspection;
+    const id = randomUUID();
+    studioPending = { id, campaign, manifest: file, revision, entries };
+    return { ...preview, installId: id, ...(entries.length ? { importId: id } : {}) };
+  } catch (error) {
+    throw new TableError(error instanceof Error ? error.message : 'Não foi possível abrir o pacote.');
+  } finally {
+    studioJob = undefined;
+  }
+}
+
+function currentStudioPending(table: TableController, id: string) {
+  gmContent(table);
+  const pending = studioPending;
+  if (!pending || pending.id !== id || pending.campaign !== table.view()?.state.campaign.id) {
+    throw new TableError('A prévia do pacote expirou. Abra o manifesto novamente.');
+  }
+  return pending;
+}
+
+async function importStudioPackage(table: TableController, id: string): Promise<StudioImportResult> {
+  const pending = currentStudioPending(table, id);
+  const result = await importStudioEntries(table, pending.entries);
+  if (studioPending === pending) studioPending = undefined;
+  return result;
+}
+
+async function installStudioPackage(table: TableController, id: string) {
+  const pending = currentStudioPending(table, id);
+  if (studioJob) throw new TableError('Já existe uma operação com pacote em andamento.');
+  const job = new AbortController();
+  studioJob = job;
+  try {
+    // Inicialização do esquema antes de abrir o worker de escrita.
+    withStudioLibrary(() => undefined);
+    return await runStudioInstall(studioWorkerPath(), pending.manifest, pending.revision, studioDatabasePath(), join(app.getPath('userData'), 'assets'), job.signal);
+  } catch (error) {
+    throw new TableError(error instanceof Error ? error.message : 'Não foi possível instalar o pacote.');
+  } finally { studioJob = undefined; }
+}
+
+async function enableStudioPackage(table: TableController, assets: AssetStore, revision: string): Promise<null> {
+  gmContent(table);
+  const campaign = table.view()?.state.campaign.id;
+  if (!campaign || studioJob) throw new TableError('Aguarde a operação com pacote em andamento.');
+  const job = new AbortController();
+  studioJob = job;
+  try {
+    const pkg = await runStudioPrepare(studioWorkerPath(), revision, studioDatabasePath(), join(app.getPath('userData'), 'assets'), job.signal);
+    gmContent(table);
+    const state = table.view()?.state;
+    if (!pkg || !state || state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
+    const existing = state.compendiumPackages ?? [];
+    const previous = existing.find(old => old.namespace === pkg.namespace);
+    if (previous && previous.revision !== pkg.revision) throw new TableError('Outra revisão dessa origem já está ativa.');
+    const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
+    if (!checked.success) throw new TableError('Origem já ativa ou biblioteca acima dos limites.');
+    await studioResolver.prepare({ compendiumPackages: checked.data }, hash => Promise.resolve(assets.read(hash)?.bytes));
+    gmContent(table);
+    if (table.view()?.state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
+    const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg } }));
+    if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Ativação não concluída.');
+    return null;
+  } catch (error) { throw new TableError(error instanceof Error ? error.message : 'Não foi possível habilitar o pacote.'); }
+  finally { studioJob = undefined; }
+}
+async function importStudioEntries(table: TableController, entries: ContentPayload[]): Promise<StudioImportResult> {
+  const catalog = gmContent(table);
+  // Planos e definições vieram do worker, e o Host valida tudo de novo.
+  const existing = new Set(Object.values(catalog).map(record => record.kind + ':' + record.definition.id));
+  const unchanged = entries.filter(entry => existing.has(entry.kind + ':' + entry.definition.id)).length;
+  const result = await table.send(parse(IntentSchema, { kind: 'content.import_batch', data: { entries } }));
+  if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Importação não concluída.');
+  return { created: entries.length - unchanged, unchanged };
+}
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
   handle(IpcChannel.importAsset, () => importAsset(assets, table));
   handle(IpcChannel.importSound, () => {
@@ -350,10 +468,17 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.getPreferences, () => appDb.preferences());
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
-  handle(IpcChannel.browseCompendium, (payload) => browseCompendium(
-    compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload),
-  ));
-  handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
+  handle(IpcChannel.browseCompendium, (payload) => {
+    const page = browseCompendium(
+      compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload), studioResolver.entries(table.view()?.state),
+    );
+    const lookup = lookupArtwork();
+    return { ...page, entries: page.entries.map(entry => {
+      const image = entry.contentKind ? artworkUrl(lookup(entry.contentKind, entry.id)) : undefined;
+      return image ? { ...entry, image } : entry;
+    }) };
+  });
+  handle(IpcChannel.searchMonsters, (payload) => decorateMonsters(searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)), lookupArtwork()));
   const requireLobby = () => {
     if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de usar a recuperação.');
   };
@@ -491,12 +616,12 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return table.chatHistory(before, limit);
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
-  handle(IpcChannel.spellCatalog, (payload) => spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)));
+  handle(IpcChannel.spellCatalog, (payload) => decorateSpellCatalog(spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)), lookupArtwork()));
   // Só o SRD: o conteúdo da campanha já está no estado da mesa (nota 0234).
-  handle(IpcChannel.contentTemplates, (payload) => contentTemplates(compendium ??= loadSrdCompendium(), parse(ContentKindSchema, payload)));
+  handle(IpcChannel.contentTemplates, (payload) => contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)));
   handle(IpcChannel.contentTemplate, (payload) => {
     const { kind, id } = parse(z.strictObject({ kind: ContentKindSchema, id: z.string().max(100) }), payload);
-    return contentTemplate(compendium ??= loadSrdCompendium(), kind, id);
+    return contentTemplate(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), kind, id);
   });
   handle(IpcChannel.previewMonsterBlock, (payload) => {
     // A definição em edição: inválida ou grande demais vira `null`, como um bloco que não existe.
@@ -507,6 +632,38 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
+  handle(IpcChannel.previewStudioPackage, () => previewStudioPackage(table));
+  handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
+  handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
+  handle(IpcChannel.installStudioPackage, payload => installStudioPackage(table, parse(UuidSchema, payload)));
+  handle(IpcChannel.enableStudioPackage, payload => enableStudioPackage(table, assets, parse(StudioRevisionSchema, payload)));
+  handle(IpcChannel.listStudioPackages, () => { gmContent(table); return withStudioLibrary(library => library.list()); });
+  handle(IpcChannel.browseStudioPackage, payload => {
+    gmContent(table);
+    const query = parse(StudioLibraryQuerySchema, payload);
+    return withStudioLibrary(library => library.browse(query));
+  });
+  handle(IpcChannel.detailStudioEntry, payload => {
+    gmContent(table);
+    const query = parse(StudioLibraryDetailQuerySchema, payload);
+    return withStudioLibrary(library => library.detail(query));
+  });
+  handle(IpcChannel.applyStudioReference, async payload => {
+    gmContent(table);
+    const request = parse(StudioReferenceRequestSchema, payload);
+    try {
+      const data = withStudioLibrary(library => library.prepareReference(request));
+      const result = await table.send(parse(IntentSchema, {kind:'studio.reference',data}));
+      if(result.status!=='applied') throw new TableError(result.status==='rejected'?result.message:'Operação não concluída.');
+      return null;
+    } catch(error) { throw new TableError(error instanceof Error?error.message:'Referência incompatível.'); }
+  });
+  handle(IpcChannel.importStudioSelection, payload => {
+    gmContent(table);
+    const selection = parse(StudioLibrarySelectionSchema, payload);
+    const entries = withStudioLibrary(library => library.resolveSelection(selection));
+    return importStudioEntries(table, entries);
+  });
   handle(IpcChannel.previewItemEdit, (payload): ItemEditPreview => {
     const { contentId, definition } = parse(z.strictObject({ contentId: UuidSchema, definition: z.unknown() }), payload);
     const view = table.view();
@@ -515,12 +672,12 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const item = DraftItemDefinitionSchema.safeParse(definition);
     if (!item.success) return { owners: [], problem: item.error.issues[0]?.message ?? 'Definição inválida' };
     if (item.data.id !== record.definition.id) return { owners: [], problem: 'Identificador e tipo do conteúdo são imutáveis' };
-    const impact = publishedItemImpact(view.state, record.definition, { ...record, definition: item.data });
+    const impact = publishedItemImpact(view.state, record.definition, { ...record, definition: item.data }, getCompendium);
     return { owners: impact.owners, problem: impact.problem };
   });
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
-    return monsterBlock(getCompendium(), id);
+    return decorateMonsterArtwork(monsterBlock(getCompendium(), id), lookupArtwork());
   });
   handle(IpcChannel.npcDefenses, (payload) => {
     const id = parse(UuidSchema, payload);
@@ -528,7 +685,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const token = view?.state.tokens[id];
     if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
     const compendium = getCompendium();
-    const defenses = npcDefenseView(compendium, token);
+    const defenses = decorateNpcDefenses(npcDefenseView(compendium, token), lookupArtwork());
     if (!defenses?.resolved) return defenses;
     // Derive from the already-filtered local snapshot; no hidden state, RNG,
     // mutation or chat entry is available to this preview context.
@@ -587,7 +744,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       creature: creatureOf,
     });
   });
-  handle(IpcChannel.searchItems, (payload) => searchItems(getCompendium(), parse(z.string().max(100), payload)));
+  handle(IpcChannel.searchItems, (payload) => decorateItems(searchItems(getCompendium(), parse(z.string().max(100), payload)), lookupArtwork()));
   handle(IpcChannel.inventoryLabels, (payload) => {
     const ref = z.string().min(1).max(200);
     const entries = parse(z.array(z.strictObject({ itemId: ref, variantId: ref.optional(), baseItemId: ref.optional(), spellId: ref.optional() })).max(500), payload);
@@ -612,7 +769,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.characterSheet, (payload) => {
     const record = table.view()?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
-    return characterSheet(record, getCompendium());
+    return decorateCharacterArtwork(characterSheet(record, getCompendium()), lookupArtwork());
   });
 }
 
@@ -675,9 +832,16 @@ void app.whenReady().then(() => {
     campaigns: library,
     rng: cryptoRng,
     monsterExists,
+    compendium: getCompendium,
+    packageEntries: state => studioResolver.entries(state),
+    packageArtwork: (state, kind, id) => studioResolver.artwork(state, kind, id),
+    packageAssetHashes: state => studioResolver.assetHashes(state),
+    packageRulesReady: state => studioResolver.ready(state),
+    retainPackageRules: state => { studioResolver.retain(state); },
+    preparePackageRules: (state, read) => studioResolver.prepare(state, read),
     pruneSteps: (steps, state) => pruneSelections(steps, getCompendium(state)),
     characterSheet: (character, state, requestedToolCheck) => characterSheet(character, getCompendium(state), requestedToolCheck).sheet ?? undefined,
-    monsterHpMax: (id) => creatureOf(id)?.hp.average,
+    monsterHpMax: (id, state) => creatureOf(id, state)?.hp.average,
     creature: creatureOf,
     item: (id, state) => getCompendium(state).items.find((i) => i.id === id),
     spell: (id, state) => getCompendium(state).spells.find((s) => s.id === id),

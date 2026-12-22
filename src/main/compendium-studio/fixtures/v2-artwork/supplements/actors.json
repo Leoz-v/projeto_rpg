@@ -1,0 +1,8 @@
+{
+  "fixture_actor": {
+    "_id": "test_actor",
+    "name": "Sample actor",
+    "type": "character",
+    "system": {}
+  }
+}

@@ -69,6 +69,7 @@ interface MapVisionContext {
   readonly tokens: readonly Token[];
   readonly characters: SessionState['characters'];
   readonly content: SessionState['content'];
+  readonly compendiumPackages: SessionState['compendiumPackages'];
   readonly scene: Scene3dVisionData | undefined;
 
   readonly lightGrid?: MapLightGrid;
@@ -754,7 +755,7 @@ function computeVisionCache(
     const scene = map.fog.autoEnabled ? vision.sceneFor(map) : undefined;
     const old = previous.get(map.id);
     if (old?.map === map && old.scene === scene && old.characters === state.characters &&
-        old.content === state.content && sameTokens(old.tokens, tokens)) {
+        old.content === state.content && old.compendiumPackages === state.compendiumPackages && sameTokens(old.tokens, tokens)) {
       cache.set(map.id, old);
       continue;
     }
@@ -763,6 +764,7 @@ function computeVisionCache(
       tokens,
       characters: state.characters,
       content: state.content,
+      compendiumPackages: state.compendiumPackages,
       scene,
       manualFogBits: decodeFogBits(map.fog.manual, map.width, map.height),
       ...(scene ? {
@@ -1520,7 +1522,7 @@ export function opsFor(
 
   // Chat, combate e filas não mudam a visão: sem isso, luzes, tokens e o log já enviado continuam iguais.
   if (prevState.tokens === state.tokens && prevState.maps === state.maps &&
-      prevState.characters === state.characters && prevState.content === state.content) return filtered;
+      prevState.characters === state.characters && prevState.content === state.content && prevState.compendiumPackages === state.compendiumPackages) return filtered;
 
   // A projeção muda também com movimento, névoa, sentidos ou oclusão, sem edição da luz.
   for (const map of Object.values(state.maps)) {

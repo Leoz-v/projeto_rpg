@@ -1,0 +1,14 @@
+[
+  {
+    "id": "fixture_2fb4480ea63b20ea99a4",
+    "name": "Sample journal",
+    "pages": [
+      {
+        "id": "page",
+        "name": "Notes",
+        "type": "text",
+        "text": "Sample notes."
+      }
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "fixture_folder": {
+    "_id": "test_folder",
+    "name": "Sample folder"
+  },
+  "fixture_child": {
+    "_id": "test_child",
+    "name": "Nested folder"
+  }
+}

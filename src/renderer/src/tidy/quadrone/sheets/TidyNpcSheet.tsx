@@ -351,8 +351,8 @@ function NpcSheetInstance({
   const resourceUses = token?.characterId === null && !!loadedBlock && (!transformed || !!resolvedBlockKey) ? token.uses : undefined;
   const portraitShape = themeSettings.portraitShape ?? api.config.defaultPortraitShape;
   const tokenPortrait = portraitShape === 'token';
-  const actorPortrait = token?.npcPortrait === undefined ? token?.image : token.npcPortrait;
-  const portraitHash = tokenPortrait ? token?.image ?? actorPortrait : actorPortrait;
+  const actorPortrait = token?.npcPortrait === undefined ? token?.image ?? loadedBlock?.artwork : token.npcPortrait;
+  const portraitHash = tokenPortrait ? token?.image ?? (token ? actorPortrait : loadedBlock?.tokenArtwork ?? actorPortrait) : actorPortrait;
   const portraitSrc = portraitHash ? `vtt-asset://${portraitHash}` : null;
   const title = token?.name ?? creature?.name ?? 'PdM / Monstro';
 
