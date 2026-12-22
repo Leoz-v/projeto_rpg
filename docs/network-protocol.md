@@ -6,7 +6,8 @@
 - **Transporte:** WebSocket puro (`ws://`) sobre rede virtual (Tailscale/ZeroTier). Porta padrão do Host: `47820`.
 - **Formato:** um objeto JSON (UTF-8) por frame de texto. Frames binários não são usados.
 - **Validação:** toda mensagem recebida, nos dois lados, passa pelo schema Zod antes de qualquer processamento. Mensagem inválida gera `Error` com `code: "invalid_message"` e é descartada. A conexão **não** cai por causa disso.
-- **Tamanho máximo de frame:** 1 MiB. Assets maiores trafegam em `AssetChunk`; snapshots e patches maiores trafegam em `StateTransferChunk`. Um frame maior fecha a conexão com o código WebSocket `1009` (o limite é aplicado antes de ler a mensagem).
+- **Tamanho máximo de frame:** 1 MiB. Assets maiores trafegam em `AssetChunk`; snapshots e patches maiores trafegam em `StateTransferChunk`. Um frame maior fecha a conexão com o código WebSocket `1009` (o limite é aplicado antes de ler a mensagem, sobre o tamanho descomprimido).
+- **Compressão:** o Host aceita `permessage-deflate` (RFC 7692), sem contexto entre mensagens e só para mensagens a partir de 1 KiB. É negociada na abertura do WebSocket: quem não a oferece continua entrando, e o conteúdo das mensagens não muda ([nota 0268](decisions/0268-compressao-e-imagens.md)).
 - **Lotação:** até 8 jogadores remotos conectados por padrão; o Host pode mudar o limite.
 
 ## 1. Envelope
@@ -218,11 +219,11 @@ Quando o JSON UTF-8 de um `StateSnapshot` ou `StatePatch` filtrado excede 1 MiB,
 
 - Pedaços de até **512 KiB** de dados brutos, antes do Base64, enviados em ordem (`index` de `0` a `count - 1`). Todos repetem `sha256`, `mime`, `totalSize` e `count`.
 - Tamanho máximo de um asset: **32 MiB** (`totalSize`).
-- O cliente junta os pedaços, recalcula o SHA-256 e descarta o asset se o hash não bater, se faltar ou sobrar pedaço, ou se o tamanho for diferente de `totalSize`. Sem pedaço novo por **30 s**, o pedido falha.
+- O cliente junta os pedaços, recalcula o SHA-256 e descarta o asset se o hash não bater, se faltar ou sobrar pedaço, ou se o tamanho for diferente de `totalSize`. O cliente mantém até 8 pedidos ao mesmo tempo. Sem nenhuma resposta do Host a eles por **30 s**, os pedidos falham.
 - Asset inexistente → `Error` com `code: "asset_not_found"` e `replyTo` do pedido.
 - MIME permitidos: `image/png`, `image/jpeg`, `image/webp` e `application/json` (documentos de mapa 3D). O tipo é conferido pelos primeiros bytes do arquivo (assinatura ou objeto JSON válido), não pela extensão.
 
-O Host lê o arquivo de forma assíncrona e monta um único pedaço por vez (nota 0246). Cada jogador tem um download ativo e até 32 pedidos na fila, com prazo de 25 segundos desde o pedido. A taxa é de até 8 MiB/s de dados brutos, com até 8 novos pedidos/s sustentados e uma rajada inicial para encher a fila. Se a fila de saída do socket passar de 1 MiB, a leitura do próximo pedaço aguarda; o Host também espera a confirmação de escrita de cada frame antes de avançar. Excesso de pedidos é recusado, com avisos agrupados para não inflar a própria fila. O limite de 32 MiB por asset e as mensagens existentes não mudam.
+O Host lê o arquivo de forma assíncrona e monta um único pedaço por vez (nota 0246). Cada jogador tem um download ativo e até 32 pedidos na fila, sem prazo enquanto espera. Iniciado, o download é cancelado se passar 25 segundos sem entregar um pedaço, ou 5 minutos no total. A taxa é de até 8 MiB/s de dados brutos, e, depois de uma rajada inicial, a fila anda a até 8 pedidos/s. Se a fila de saída do socket passar de 1 MiB, a leitura do próximo pedaço aguarda; o Host também espera a confirmação de escrita de cada frame antes de avançar. Pedidos além da fila são recusados, com avisos agrupados para não inflar a própria fila. O limite de 32 MiB por asset e as mensagens existentes não mudam.
 
 ### 2.9.1 `AssetUploadChunk` / `AssetUploadAck`
 

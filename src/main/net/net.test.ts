@@ -239,6 +239,31 @@ describe('invalid messages', () => {
     expect(await next()).toMatchObject({ type: 'Pong', payload: { t: 7 } });
   });
 
+  it('compresses for clients that offer it and still accepts those that do not', async () => {
+    const { url } = await host();
+    const opened = async (perMessageDeflate: boolean): Promise<WebSocket> => {
+      const socket = new WebSocket(url, { perMessageDeflate });
+      await new Promise<void>((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); });
+      return socket;
+    };
+    const modern = await opened(true);
+    const plain = await opened(false);
+    expect(modern.extensions).toContain('permessage-deflate');
+    expect(plain.extensions).toBe('');
+    modern.terminate();
+    plain.terminate();
+  });
+
+  it('applies the 1 MiB limit to the decompressed frame', async () => {
+    const { url } = await host();
+    const socket = new WebSocket(url);
+    await new Promise<void>((resolve) => { socket.once('open', resolve); });
+    const code = new Promise<number>((resolve) => { socket.once('close', resolve); });
+    // Alguns KB comprimidos que viram 8 MiB.
+    socket.send(' '.repeat(8 * 1024 * 1024));
+    expect(await code).toBe(1009);
+  });
+
   it('closes the connection on frames over 1 MiB', async () => {
     const { url } = await host();
     const { socket, closed } = await raw(url);
@@ -561,6 +586,24 @@ describe('chat window (note 0047)', () => {
     server.dispatch(GM.playerId, { kind: 'chat.message', data: { text: 'nova' } });
     const state = await until(client, (s) => s.chat.length === 201);
     expect(state.chat.at(-1)).toMatchObject({ kind: 'message', text: 'nova' });
+  });
+
+  it('delivers more images than the Host queue holds', async () => {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-many-'));
+    try {
+      const store = new AssetStore(dir);
+      const { url, session } = await host({ assets: store });
+      const hashes = Array.from({ length: 40 }, (_, i) => {
+        const { sha256 } = store.put(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, i]));
+        session.handle(GM.playerId, { kind: 'map.create', data: { name: `Mapa ${i}`, width: 10, height: 10, background: sha256 } });
+        return sha256;
+      });
+      const ana = await join(url, 'Ana');
+      const images = await Promise.all(hashes.map((sha) => ana.requestAsset(sha)));
+      expect(images.map((image) => image.bytes[8])).toEqual(hashes.map((_, i) => i));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('streams a stored asset while chat and another player’s download proceed', async () => {

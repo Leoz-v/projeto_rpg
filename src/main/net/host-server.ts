@@ -78,6 +78,14 @@ const DEFAULT_MAX_PLAYERS = 8;
 // Limita a fila por jogador, incluindo a expansão Base64 de um estado máximo.
 const MAX_STATE_QUEUE_BYTES = 48 * 1024 * 1024;
 
+/**
+ * Compressão negociada no WebSocket (nota 0268); o cliente `ws` já a oferece.
+ * Nível 1: o estado cai a cerca de um quinto em ~1 ms. Sem contexto entre
+ * mensagens, uma conexão parada não segura memória do zlib. O `maxPayload`
+ * vale para o tamanho descomprimido.
+ */
+const COMPRESSION = { zlibDeflateOptions: { level: 1 }, threshold: 1024, serverNoContextTakeover: true, clientNoContextTakeover: true };
+
 export class HostServer {
   private server: WebSocketServer | undefined;
   private heartbeat: NodeJS.Timeout | undefined;
@@ -98,7 +106,7 @@ export class HostServer {
 
   /** Abre a porta e devolve o número dela. */
   async start(): Promise<number> {
-    const server = new WebSocketServer({ port: this.options.port ?? DEFAULT_PORT, host: this.options.host, maxPayload: MAX_FRAME_BYTES });
+    const server = new WebSocketServer({ port: this.options.port ?? DEFAULT_PORT, host: this.options.host, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: COMPRESSION });
     await new Promise<void>((resolve, reject) => {
       server.once('listening', resolve);
       server.once('error', reject);

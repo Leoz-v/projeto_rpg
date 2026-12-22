@@ -83,6 +83,9 @@ interface PendingIntent {
   awaitingGm: boolean;
 }
 
+/** Pedidos ao Host ao mesmo tempo: bem menos que a fila dele (32), que recusa o excesso. */
+const MAX_ACTIVE_DOWNLOADS = 8;
+
 interface AssetDownload {
   sha256: string;
   assembler: ChunkAssembler;
@@ -113,6 +116,8 @@ export class HostClient {
   private chatViewEpoch = 0;
   /** Pedidos de histórico do chat em andamento, pelo `id` do `ChatHistoryRequest`. */
   private readonly histories = new Map<string, { resolve: (page: ChatHistoryPage) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
+  /** Downloads que ainda não foram pedidos ao Host. */
+  private readonly waitingDownloads: Pick<AssetDownload, 'sha256' | 'resolve' | 'reject'>[] = [];
   /** Downloads em andamento, pelo `id` do `AssetRequest`. */
   private readonly downloads = new Map<string, AssetDownload>();
   /** O mesmo hash pedido de novo antes de terminar reaproveita o download. */
@@ -140,6 +145,7 @@ export class HostClient {
       for (const id of this.pending.keys()) {
         this.finishIntent(id, { status: 'rejected', code: 'internal_error', message: 'Conexão com o Host perdida' });
       }
+      for (const waiting of this.waitingDownloads.splice(0)) waiting.reject(new AssetError('Conexão com o Host perdida'));
       for (const [id, download] of this.downloads) this.failDownload(id, download, new AssetError('Conexão com o Host perdida'));
       for (const upload of new Set(this.uploads.values())) this.failUpload(upload, new AssetError('Conexão com o Host perdida'));
       for (const history of this.histories.values()) {
@@ -349,10 +355,8 @@ export class HostClient {
         reject(new AssetError('Sem conexão com o Host'));
         return;
       }
-      const id = randomUUID();
-      const download: AssetDownload = { sha256, assembler: new ChunkAssembler(sha256), timer: this.assetTimer(id), resolve, reject };
-      this.downloads.set(id, download);
-      this.write({ type: 'AssetRequest', id, payload: { sha256 } });
+      this.waitingDownloads.push({ sha256, resolve, reject });
+      this.startDownloads();
     });
     this.downloadsBySha.set(sha256, promise);
     const forget = (): void => {
@@ -360,6 +364,17 @@ export class HostClient {
     };
     promise.then(forget, forget);
     return promise;
+  }
+
+  /** Pede ao Host o que couber; o resto espera aqui, sem prazo correndo. */
+  private startDownloads(): void {
+    while (this.downloads.size < MAX_ACTIVE_DOWNLOADS) {
+      const next = this.waitingDownloads.shift();
+      if (!next) return;
+      const id = randomUUID();
+      this.downloads.set(id, { ...next, assembler: new ChunkAssembler(next.sha256), timer: this.assetTimer(id) });
+      this.write({ type: 'AssetRequest', id, payload: { sha256: next.sha256 } });
+    }
   }
 
   /** Envia uma imagem local ao Host em pedaços e aguarda a confirmação (`AssetUploadAck`). */
@@ -409,24 +424,32 @@ export class HostClient {
     }, this.assetTimeoutMs);
   }
 
+  /** O Host entrega um arquivo por vez: a resposta a qualquer um renova o prazo dos que esperam a vez. */
+  private renewDownloads(): void {
+    for (const [id, download] of this.downloads) {
+      clearTimeout(download.timer);
+      download.timer = this.assetTimer(id);
+    }
+  }
+
   private failDownload(id: string, download: AssetDownload, error: AssetError): void {
     clearTimeout(download.timer);
     this.downloads.delete(id);
     download.reject(error);
+    this.startDownloads();
   }
 
   private receiveChunk(replyTo: string, chunk: Parameters<ChunkAssembler['add']>[0]): void {
     const download = this.downloads.get(replyTo);
     if (!download) return;
-    clearTimeout(download.timer);
+    this.renewDownloads();
     try {
       const asset = download.assembler.add(chunk);
-      if (!asset) {
-        download.timer = this.assetTimer(replyTo);
-        return;
-      }
+      if (!asset) return;
+      clearTimeout(download.timer);
       this.downloads.delete(replyTo);
       download.resolve(asset);
+      this.startDownloads();
     } catch (err: unknown) {
       this.failDownload(replyTo, download, err instanceof AssetError ? err : new AssetError('Imagem inválida'));
     }
@@ -508,6 +531,7 @@ export class HostClient {
       case 'Error': {
         const download = message.replyTo !== undefined ? this.downloads.get(message.replyTo) : undefined;
         if (download && message.replyTo !== undefined) {
+          this.renewDownloads();
           this.failDownload(message.replyTo, download, new AssetError(message.payload.code === 'asset_not_found' ? 'O Host não tem essa imagem' : message.payload.message));
           return;
         }

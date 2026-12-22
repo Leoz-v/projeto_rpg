@@ -66,6 +66,7 @@ import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
 import { TeleportMist } from './teleport-mist';
 import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
+import { TextureCache } from './texture-cache';
 
 /**
  * O mapa em PixiJS v8, desacoplado do React (CLAUDE.md): a tela entrega a
@@ -381,7 +382,7 @@ export class MapStage {
   private readonly rulerBadgeText: Text;
   private readonly views = new Map<string, TokenView>();
   private scatterOffsets = new Map<string, Point>();
-  private readonly textures = new Map<string, Promise<Texture | null>>();
+  private readonly textures = new TextureCache<Texture>();
   private visionMask: VisionMaskBuffer | undefined;
   private visionMaskSprite: Sprite | undefined;
   private visionMaskTexture: Texture | undefined;
@@ -521,6 +522,7 @@ export class MapStage {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.textures.close();
     this.observer.disconnect();
     this.renderedBgTexture?.destroy(true);
     this.renderedBgTexture = null;
@@ -584,7 +586,10 @@ export class MapStage {
     if (mapKey !== this.shownMapKey) {
       const changedMap = map?.id !== this.shownMapKey.split(':')[0];
       this.shownMapKey = mapKey;
-      if (changedMap) this.clearRuler();
+      if (changedMap) {
+        this.clearRuler();
+        this.textures.mapChanged();
+      }
       this.drawMap(map, scene.renderedBackground ?? null);
       if (map && changedMap) this.setCamera(fitMap(map, this.app.screen));
     }
@@ -969,31 +974,20 @@ export class MapStage {
   }
 
   private texture(sha256: string): Promise<Texture | null> {
-    let texture = this.textures.get(sha256);
-    if (!texture) {
-      texture = loadTexture(sha256);
-      this.textures.set(sha256, texture);
-    }
-    return texture;
+    return this.textures.get(sha256, () => loadTexture(sha256));
   }
 
   private customImageTexture(url: string): Promise<Texture | null> {
-    const key = `url:${url}`;
-    let texture = this.textures.get(key);
-    if (!texture) {
-      texture = new Promise<Texture | null>((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          resolve(new Texture({ source: new ImageSource({ resource: img }) }));
-        };
-        img.onerror = () => {
-          resolve(null);
-        };
-        img.src = url;
-      });
-      this.textures.set(key, texture);
-    }
-    return texture;
+    return this.textures.get(`url:${url}`, () => new Promise<Texture | null>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        resolve(new Texture({ source: new ImageSource({ resource: img }) }));
+      };
+      img.onerror = () => {
+        resolve(null);
+      };
+      img.src = url;
+    }));
   }
 
   private syncTokens(): void {

@@ -49,24 +49,57 @@ it('does not read the next chunk before the active write drains, and closes on s
   expect(fail).not.toHaveBeenCalled();
 });
 
-it('applies the request budget even when quick requests have already finished', async () => {
-  let now = 0;
-  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+it('paces requests beyond the burst instead of refusing them', async () => {
+  vi.useFakeTimers();
   const open = vi.fn(() => Promise.resolve(undefined));
   const fail = vi.fn();
   const queue = new AssetDownloads({ open, ready: () => Promise.resolve(), send: () => Promise.resolve(), fail, log: vi.fn() });
   try {
-    for (let index = 0; index < 33; index++) queue.request(`r${index}`, `asset-${index}`);
-    await vi.waitFor(() => { expect(fail).toHaveBeenCalledTimes(33); });
-    queue.request('over-budget', 'next-asset');
-    expect(fail).toHaveBeenLastCalledWith('over-budget', 'invalid_message', expect.stringContaining('Limite de downloads'));
+    for (let index = 0; index < 32; index++) queue.request(`r${index}`, `asset-${index}`);
+    await vi.advanceTimersByTimeAsync(0);
+    for (let index = 32; index < 42; index++) queue.request(`r${index}`, `asset-${index}`);
+    await vi.advanceTimersByTimeAsync(0);
     expect(open).toHaveBeenCalledTimes(33);
-
-    now = 125;
-    queue.request('after-refill', 'different-asset');
-    await vi.waitFor(() => { expect(open).toHaveBeenCalledTimes(34); });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(open).toHaveBeenCalledTimes(41);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(open).toHaveBeenCalledTimes(42);
+    expect(fail).not.toHaveBeenCalledWith(expect.anything(), 'invalid_message', expect.anything());
   } finally {
     queue.stop();
-    clock.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it('counts the deadline from the last progress, not from the time in the queue', async () => {
+  vi.useFakeTimers();
+  const chunks = 4;
+  const open = vi.fn(() => Promise.resolve({
+    size: chunks * ASSET_CHUNK_BYTES, mime: 'image/png' as const,
+    read: (_: number, bytes: number) => Promise.resolve(Buffer.alloc(bytes)), close: () => Promise.resolve(),
+  }));
+  let stuck = false;
+  const send = vi.fn((_id: string, _chunk: unknown, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+    signal.addEventListener('abort', () => { reject(new Error('cancelado')); }, { once: true });
+    if (!stuck) setTimeout(resolve, 20_000);
+  }));
+  const fail = vi.fn();
+  const queue = new AssetDownloads({ open, ready: () => Promise.resolve(), send, fail, log: vi.fn() });
+  try {
+    // Conexão lenta: 80 s por arquivo, sempre avançando. O segundo espera 80 s na fila.
+    queue.request('slow', 'hash-a');
+    queue.request('queued', 'hash-b');
+    await vi.advanceTimersByTimeAsync(161_000);
+    expect(send).toHaveBeenCalledTimes(2 * chunks);
+    expect(fail).not.toHaveBeenCalled();
+    stuck = true;
+    queue.request('stalled', 'hash-c');
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(fail).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(fail).toHaveBeenCalledExactlyOnceWith('stalled', 'internal_error', expect.stringContaining('Tempo esgotado'));
+  } finally {
+    queue.stop();
+    vi.useRealTimers();
   }
 });

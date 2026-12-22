@@ -14,12 +14,14 @@ const MAX_QUEUED = 32;
 const REQUEST_BURST = MAX_QUEUED + 1;
 const REQUESTS_PER_SECOND = 8;
 const BYTES_PER_SECOND = 8 * 1024 * 1024;
-const DEADLINE_MS = 25_000;
+/** Sem conseguir entregar nenhum pedaço por este tempo, o download é cancelado. */
+const STALL_MS = 25_000;
+/** Limite do download inteiro, mesmo que avance devagar. */
+const MAX_TRANSFER_MS = 5 * 60_000;
 
 interface Request {
   replyTo: string;
   sha: string;
-  deadline: number;
 }
 
 /** Uma transferência ativa por jogador; a fila retém só hashes, sem abrir arquivos. */
@@ -39,18 +41,15 @@ export class AssetDownloads {
   request(replyTo: string, sha: string): void {
     if (this.stopped) return;
     const now = performance.now();
-    this.requestCredits = Math.min(REQUEST_BURST, this.requestCredits + (now - this.lastRefill) / 1000 * REQUESTS_PER_SECOND);
-    this.lastRefill = now;
-    if (this.requestCredits < 1 || this.pending.length >= MAX_QUEUED || this.activeHashes.has(sha)) {
+    if (this.pending.length >= MAX_QUEUED || this.activeHashes.has(sha)) {
       if (now - this.lastLimitNotice >= 1000) {
         this.lastLimitNotice = now;
         this.transport.fail(replyTo, 'invalid_message', 'Limite de downloads atingido. Aguarde e tente novamente.');
       }
       return;
     }
-    this.requestCredits--;
     this.activeHashes.add(sha);
-    this.pending.push({ replyTo, sha, deadline: now + DEADLINE_MS });
+    this.pending.push({ replyTo, sha });
     if (!this.pumping) void this.pump().catch((err: unknown) => { this.report(err); });
   }
 
@@ -71,6 +70,8 @@ export class AssetDownloads {
       let request: Request | undefined;
       while ((request = this.pending.shift()) !== undefined) {
         try {
+          await this.takeCredit();
+          if (this.stopped) return;
           await this.transfer(request);
         } finally {
           this.activeHashes.delete(request.sha);
@@ -81,14 +82,25 @@ export class AssetDownloads {
     }
   }
 
-  private async transfer({ replyTo, sha, deadline }: Request): Promise<void> {
-    const remaining = deadline - performance.now();
-    if (remaining <= 0) {
-      this.timeout(replyTo);
-      return;
+  /** Depois da rajada inicial, os pedidos da fila esperam a vez em vez de serem recusados. */
+  private async takeCredit(): Promise<void> {
+    for (;;) {
+      const now = performance.now();
+      this.requestCredits = Math.min(REQUEST_BURST, this.requestCredits + (now - this.lastRefill) / 1000 * REQUESTS_PER_SECOND);
+      this.lastRefill = now;
+      if (this.requestCredits >= 1 || this.stopped) break;
+      const ms = Math.ceil((1 - this.requestCredits) / REQUESTS_PER_SECOND * 1000);
+      await new Promise((resolve) => { setTimeout(resolve, ms); });
     }
+    this.requestCredits--;
+  }
+
+  private async transfer({ replyTo, sha }: Request): Promise<void> {
+    // O prazo conta a partir daqui: o tempo na fila não é culpa deste arquivo.
     const abort = new AbortController();
-    const timer = setTimeout(() => { abort.abort(); }, remaining);
+    const cancel = (): void => { abort.abort(); };
+    let stall = setTimeout(cancel, STALL_MS);
+    const timer = setTimeout(cancel, MAX_TRANSFER_MS);
     this.active = abort;
     let source: AssetDownloadSource | undefined;
     try {
@@ -112,6 +124,8 @@ export class AssetDownloads {
         abort.signal.throwIfAborted();
         this.nextSend = performance.now() + bytes / BYTES_PER_SECOND * 1000;
         await this.transport.send(replyTo, { sha256: sha, mime: source.mime, totalSize, count, index, data: part.toString('base64') }, abort.signal);
+        clearTimeout(stall);
+        stall = setTimeout(cancel, STALL_MS);
       }
     } catch (err: unknown) {
       if (this.stopped) return;
@@ -122,6 +136,7 @@ export class AssetDownloads {
       }
     } finally {
       this.active = undefined;
+      clearTimeout(stall);
       clearTimeout(timer);
       try {
         await source?.close();
