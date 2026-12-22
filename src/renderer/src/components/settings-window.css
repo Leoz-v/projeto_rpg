@@ -1,0 +1,55 @@
+.vtt-settings-heading { flex-wrap: wrap; }
+.vtt-settings-heading h2 { margin-inline-end: auto !important; }
+.vtt-settings-notice { border: 1px solid var(--brass); padding: .85rem; margin-bottom: 1rem; background: var(--bg); border-radius: var(--radius); }
+.vtt-settings-notice p { margin: 0 0 .6rem; }
+.vtt-settings-dialog { inline-size: min(65rem, 95vw); block-size: min(49rem, 92dvh); background: var(--panel); color: var(--text);
+  padding: 0; overflow: hidden; border: 1px solid var(--brass); border-radius: var(--radius); box-shadow: 0 24px 80px #000a; }
+.vtt-settings-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.vtt-settings-dialog::backdrop { background: #080912ad; }
+.vtt-settings-heading, .vtt-settings-title, .vtt-settings-heading h2, .vtt-settings-heading button { display: flex; align-items: center; gap: .65rem; }
+.vtt-settings-heading, .vtt-settings-title { justify-content: space-between; }
+.vtt-settings-heading { background: var(--banner); padding: .8rem 1.25rem; border-bottom: 1px solid var(--brass); }
+.vtt-settings-heading h2, .vtt-settings-title h3 { margin: 0; font: 400 1.75rem/1.2 var(--display); color: var(--crit); }
+.vtt-settings-title { margin-bottom: 1.1rem; border-bottom: 1px solid var(--edge); padding-bottom: .8rem; }
+.vtt-settings-title h3 { color: var(--text); font-size: 1.55rem; }
+.vtt-settings-title span, .vtt-settings-nav h3 { font-size: .76rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 600; color: var(--accent); }
+.vtt-settings-layout { display: grid; grid-template-columns: 14.75rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.vtt-settings-compact { display: none; }
+.vtt-settings-nav, .vtt-settings-content { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--field-border) transparent; }
+.vtt-settings-nav { padding: 1rem .75rem; background: var(--bg); border-right: 1px solid var(--edge); }
+.vtt-settings-nav h3 { margin: .35rem .7rem .5rem; }
+.vtt-settings-nav > div + div { margin-top: .9rem; border-top: 1px solid var(--edge); padding-top: .65rem; }
+.vtt-settings-content { padding: 1.25rem 1.45rem 2rem; min-width: 0; }
+.vtt-settings-dialog .vtt-settings-nav button { display: flex; align-items: center; text-align: start; gap: .65rem; width: 100%; padding: .55rem .68rem; background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: .35rem; font-weight: 500; }
+.vtt-settings-dialog .vtt-settings-nav button:hover { background: var(--raised); color: var(--text); }
+.vtt-settings-dialog .vtt-settings-nav button[aria-pressed="true"] { background: var(--accent-soft); color: var(--crit); border-color: var(--edge); box-shadow: inset 3px 0 var(--accent); }
+.vtt-settings-dialog :focus-visible { outline: 2px solid var(--crit); outline-offset: 2px; }
+.vtt-settings-content :is(input, select, textarea) { max-inline-size: 100%; min-inline-size: 0; accent-color: var(--accent); }
+.vtt-settings-content .hint { line-height: 1.4; color: var(--muted); }
+@media (max-width: 860px) {
+  .vtt-settings-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+  .vtt-settings-compact { display: flex; align-items: center; gap: 1rem; padding: .65rem 1rem; background: var(--bg); }
+  .vtt-settings-compact select { flex: 1; min-width: 0; }
+  .vtt-settings-nav { display: none; }
+  .vtt-settings-content { padding: 1rem; }
+}
+@media (max-width: 610px) {
+  .vtt-settings-title span { display: none; }
+}
+.vtt-settings-dialog form { margin-block-start: .5rem; }
+.vtt-settings-content :is(select, input:not([type="checkbox"], [type="color"], [type="range"])) { background: var(--bg); color: var(--text); border: 1px solid var(--field-border); border-radius: .35rem; padding: .48rem .6rem; }
+.vtt-settings-content fieldset { min-inline-size: 0; border-color: var(--edge); border-radius: var(--radius); }
+.vtt-settings-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1rem; }
+.vtt-settings-fields label { display: grid; align-content: start; gap: .35rem; min-width: 0; }
+.vtt-settings-fields label:has(input[type="checkbox"]) { display: flex; align-items: center; justify-content: flex-start; gap: .5rem; }
+.vtt-settings-fields input[type="checkbox"] { width: auto; flex: none; order: -1; }
+.vtt-settings-fields input[type="color"] { min-width: 3rem; }
+.vtt-settings-fields input[type="range"] { width: 100%; }
+.vtt-settings-fields .event-presets { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.vtt-settings-content .settings-targeting { background: transparent; border: 0; padding: 0; gap: 1rem; }
+.vtt-settings-content .settings-targeting .fog-popover-row { padding: .9rem; border: 1px solid var(--edge); border-radius: var(--radius); gap: .6rem; }
+.vtt-settings-content .settings-targeting .fog-popover-row > .ruler-hint:first-child { width: 100%; font-size: 1rem; color: var(--text); }
+.vtt-settings-content .settings-targeting button { font-size: .9rem; padding: .45rem .65rem; }
+.vtt-settings-content .settings-targeting label { font-size: .9rem; }
+.vtt-settings-content .map-effects-controls { max-width: 32rem; }
+.vtt-settings-content .about-body { padding: 0; }
