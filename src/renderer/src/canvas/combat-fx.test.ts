@@ -73,7 +73,7 @@ describe('area playback', () => {
     { shape: 'square', corner: { x: 3, y: 3 }, size: 15 },
     { shape: 'emanation', around: { x: 5, y: 5, size: 'medium' }, radius: 10 },
   ] as const;
-  const area: AreaFxEvent = { entryId: 'e', mapId: 'map', style: 'area', shape: circle, arrival: 'none', color: 0xff0000, element: 'fire', index: 0, count: 1 };
+  const area: AreaFxEvent = { entryId: 'e', mapId: 'map', style: 'area', shape: circle, arrival: 'none', witnessIds: [], color: 0xff0000, element: 'fire', index: 0, count: 1 };
 
   it('fills each shape up to its exact edge, in map units', () => {
     const widest = (points: readonly { x: number; y: number }[]) => Math.max(...points.map((p) => Math.hypot(p.x - 500, p.y - 500)));
@@ -95,6 +95,21 @@ describe('area playback', () => {
         expect(drawn(fx), shape.shape + element).toBe(false);
       }
     }
+  });
+
+  it('lies on the ground of a tilted view, and shows nothing behind its camera', () => {
+    const at = (lens?: Parameters<CombatFx['tick']>[3]) => {
+      const fx = new CombatFx();
+      fx.play([area]);
+      for (const now of [1000, 1300]) fx.tick('map', () => undefined, now, lens);
+      return fx;
+    };
+    const flat = at().view.getBounds();
+    const tilted = at((x, y, rise) => ({ x: x / 2, y: y / 4 - rise / 2, scale: 0.5 })).view.getBounds();
+    // Slanted strokes turn a little under the tilt, so the edges are not exact.
+    expect(Math.abs(tilted.width / (flat.width / 2) - 1)).toBeLessThan(0.05);
+    expect(tilted.height).toBeLessThan(flat.height / 2);
+    expect(drawn(at(() => undefined))).toBe(false);
   });
 
   it('waits for the shot to arrive and stops when the map changes', () => {

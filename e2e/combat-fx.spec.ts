@@ -127,3 +127,30 @@ test('applied damage shows on the token for the GM and the player, only once app
   await send(gm, { kind: 'damage.apply', data: { proposalId } });
   for (const person of [gm, player]) await expect.poll(async () => (await played(person)).filter((style) => style === 'hp').length).toBe(1);
 });
+
+test('attacks and areas play on the 3D map too, for those who see someone in them', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Arena');
+  await expect(canvas(player)).toBeVisible();
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const goblin = await addToken(gm, 'Goblin', 300, 300);
+  const target = await addToken(gm, 'Alvo', 700, 300, { monsterId: 'commoner', hpMax: 500 });
+  const wizard = await addWizard(gm);
+  for (const person of [gm, player]) {
+    await person.page.emulateMedia({ reducedMotion: 'reduce' });
+    await person.page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+    await expect(person.page.getByText('Carregando mapa 3D…')).toBeHidden({ timeout: 30_000 });
+    await expect(person.page.getByRole('button', { name: 'Efeitos no mapa', exact: true })).toBeVisible();
+  }
+  await expect.poll(async () => Object.keys((await stateOf(player)).tokens).length).toBe(3);
+
+  await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: goblin, actionId: 'shortbow' }, targetTokenId: target, visibility: 'public' } });
+  for (const person of [gm, player]) await expect.poll(() => played(person)).toEqual(['arrow']);
+
+  await send(gm, { kind: 'spell.cast', data: { characterId: wizard, spellId: 'fireball', using: { slot: { level: 3 } } } });
+  const cast = (await stateOf(gm)).chat.findLast((entry) => entry.kind === 'spell_cast')?.id ?? '';
+  await send(gm, { kind: 'template.place', data: { mapId, at: { x: 7, y: 3 }, source: { entryId: cast, part: 0 } } });
+  const template = Object.values((await stateOf(gm)).templates)[0];
+  if (!template) throw new Error('Missing template');
+  await send(gm, { kind: 'spell.effect', data: { entryId: cast, part: 0, targetTokenIds: template.targets, templateId: template.id } });
+  for (const person of [gm, player]) await expect.poll(() => played(person)).toEqual(['arrow', 'area']);
+});

@@ -117,8 +117,13 @@ describe('area effects', () => {
 
   it('throws a sphere from the caster to the center of its template, once for all targets', () => {
     expect(derive([save()], { past: casts, templates: [template()] })).toMatchObject([{
-      style: 'area', element: 'fire', arrival: 'shot', sourceTokenId: 'hero', shape: { shape: 'circle', center: { x: 6, y: 1 }, radius: 20 },
+      style: 'area', element: 'fire', arrival: 'shot', sourceTokenId: 'hero', witnessIds: ['orc', 'wolf'], shape: { shape: 'circle', center: { x: 6, y: 1 }, radius: 20 },
     }]);
+  });
+
+  it('counts as witnesses only the targets the viewer sees', () => {
+    const tokens = { hero, orc, wolf: { ...wolf, detectionLevel: 'imprecise' as const } };
+    expect(derive([save()], { past: casts, tokens, templates: [template()] })).toMatchObject([{ witnessIds: ['orc'] }]);
   });
 
   it('follows the shape: cones leave the caster and cylinders fall', () => {

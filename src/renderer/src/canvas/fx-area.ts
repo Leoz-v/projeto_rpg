@@ -152,8 +152,6 @@ export function outline(shape: AreaShape, grown = 1): Point[] {
   }
 }
 
-const flat = (points: readonly Point[]): number[] => points.flatMap(({ x, y }) => [x, y]);
-
 /** What each damage type leaves over the ground, piece by piece. */
 function matter(brush: FxBrush, { color, element }: AreaFxEvent, at: Point, size: number, angle: number, life: number, index: number): void {
   const { core, spark, smoke } = MATTER[element];
@@ -166,7 +164,7 @@ function matter(brush: FxBrush, { color, element }: AreaFxEvent, at: Point, size
       brush.puff({ ...at, width: size * (1.9 + 1.3 * life), angle: turn + life, color: smoke ?? color, alpha: swell(life, 0.6) });
       brush.puff({ ...at, width: size * (1.9 + 0.9 * life), angle: turn - life, color: life < 0.3 ? spark : index % 3 ? color : 0xd8400f, alpha: 1.3 * alpha * heat });
       brush.glow({ ...at, width: size * 2, color: index % 3 ? color : 0xff4a12, alpha: 0.4 * alpha * heat ** 1.5 });
-      brush.glow({ x: at.x, y: at.y - size * 0.3 * life, width: size * 1.1 * heat, color: core, alpha: 0.6 * alpha * heat ** 4 });
+      brush.glow({ ...at, rise: size * 0.3 * life, width: size * 1.1 * heat, color: core, alpha: 0.6 * alpha * heat ** 4 });
       return;
     }
     case 'frost':
@@ -186,7 +184,7 @@ function matter(brush: FxBrush, { color, element }: AreaFxEvent, at: Point, size
     case 'holy':
       // Shafts of light standing over the ground.
       brush.glow({ ...at, width: size * 1.8, color, alpha: 0.35 * alpha });
-      if (index % 2 === 0) brush.streak({ x: at.x, y: at.y - size * 0.7, width: size * 2.6, height: size * 0.6, angle: Math.PI / 2, color: spark, alpha: 0.7 * alpha });
+      if (index % 2 === 0) brush.streak({ ...at, rise: size * 0.7, upright: true, width: size * 2.6, height: size * 0.6, angle: Math.PI / 2, color: spark, alpha: 0.7 * alpha });
       return;
     case 'storm':
       brush.glow({ ...at, width: size * 1.6, color, alpha: 0.3 * alpha });
@@ -244,15 +242,19 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
 
   // The true shape, always readable under the matter.
   const edge = outline(shape, grown);
-  brush.ink.poly(flat(edge)).fill({ color, alpha: 0.2 * (1 - p) ** 1.2 });
+  brush.patch(edge, color, 0.2 * (1 - p) ** 1.2);
 
   for (const [i, { from, to, angle, delay }] of spots.entries()) {
     const life = (age - delay) / (620 + 330 * noise(seed + i));
     if (life <= 0 || life >= 1) continue;
     const u = easeOut((age - delay) / (SPREAD_MS * 1.15));
     const at = { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u };
+    // On a tilted map the matter has body: it billows up from the ground.
+    brush.altitude = size * (0.2 + 0.75 * noise(seed + i * 11) * (0.35 + life));
     matter(brush, event, at, size * (0.8 + 0.4 * noise(seed + i * 2)), angle, life, i);
   }
+
+  brush.altitude = 0;
 
   // Loose sparks ride ahead of the matter and settle inside the edge.
   for (const [i, { from, to, angle, delay }] of spots.entries()) {
@@ -260,9 +262,14 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
     if (life <= 0 || life >= 1 || element === 'shadow') continue;
     const u = easeOut(life * 1.4) * (0.75 + 0.25 * noise(seed + i * 6));
     const swirl = (noise(seed + i * 8) - 0.5) * size * 0.9;
-    const at = { x: from.x + (to.x - from.x) * u - Math.sin(angle) * swirl, y: from.y + (to.y - from.y) * u + Math.cos(angle) * swirl - (element === 'fire' ? size * 0.5 * life * life : 0) };
+    const at = { x: from.x + (to.x - from.x) * u - Math.sin(angle) * swirl, y: from.y + (to.y - from.y) * u + Math.cos(angle) * swirl };
+    brush.altitude = size * 0.5 * u;
+    // From above, embers drift up the screen.
+    if (element === 'fire' && !brush.lens) at.y -= size * 0.5 * life * life;
     particle(brush, { color, element, critical: false, seed }, at, angle, WORLD_UNITS_PER_CELL * (0.12 + 0.16 * noise(seed + i * 5)), life, i);
   }
+
+  brush.altitude = 0;
 
   if (element === 'storm' && shape.shape !== 'line') {
     const beat = Math.floor(age / 95);
@@ -304,13 +311,15 @@ export function drawFall(brush: FxBrush, event: AreaFxEvent, age: number): void 
   const p = clamp01(age / FALL_MS);
   const { center, reach } = fillingOf(event.shape);
   const { core } = MATTER[event.element];
-  brush.ring({ ...center, width: reach * 2.2 * (1 - 0.8 * easeOut(p)), color: event.color, alpha: 0.8 * p });
+  const closing = reach * (1 - 0.8 * easeOut(p));
+  const ring = Array.from({ length: 49 }, (_, i) => ({ x: center.x + Math.cos((i / 48) * TAU) * closing, y: center.y + Math.sin((i / 48) * TAU) * closing }));
+  brush.softBand(ring, event.color, reach * 0.2, 1.3 * p);
   brush.glow({ ...center, width: reach * (0.4 + p), color: event.color, alpha: 0.7 * p });
   for (let i = 0; i < 9; i++) {
     const angle = (i / 9) * TAU + noise(i);
     const far = reach * 0.75 * noise(i * 3 + 1);
-    // Strikes seen from above: they come in from the top of the screen.
-    const y = center.y + Math.sin(angle) * far - reach * 1.3 * (1 - clamp01(p * 1.4 - noise(i * 7) * 0.4));
-    brush.streak({ x: center.x + Math.cos(angle) * far, y, width: reach * 0.9, height: reach * 0.14, angle: Math.PI / 2, color: i % 2 ? core : event.color, alpha: 0.9 * p });
+    // Strikes seen from above come in from the top of the screen.
+    const rise = reach * 1.3 * (1 - clamp01(p * 1.4 - noise(i * 7) * 0.4));
+    brush.streak({ x: center.x + Math.cos(angle) * far, y: center.y + Math.sin(angle) * far, rise, upright: true, width: reach * 0.9, height: reach * 0.14, angle: Math.PI / 2, color: i % 2 ? core : event.color, alpha: 0.9 * p });
   }
 }

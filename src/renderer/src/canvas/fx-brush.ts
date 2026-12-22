@@ -47,9 +47,19 @@ function paint(shape: Shape): Texture {
   return Texture.from(canvas);
 }
 
+/**
+ * Where a point of the map, in its own units, falls on a tilted view, and how
+ * long a unit is there. Nothing when it is behind the camera.
+ */
+export type FxLens = (x: number, y: number, rise: number) => (Point & { scale: number }) | undefined;
+
 interface Mark {
   x: number;
   y: number;
+  /** Height over the ground. Seen from above, it moves up the screen. */
+  rise?: number;
+  /** Stands up instead of lying on the map: `angle` is then the one on the screen. */
+  upright?: boolean;
   width: number;
   height?: number;
   angle?: number;
@@ -73,6 +83,10 @@ export class FxBrush {
   /** Words and numbers, apart from the rest: they belong above fog and dim light. */
   readonly labels = new Container();
   private written = 0;
+  /** Set while drawing something that lies on a tilted map. */
+  lens: FxLens | undefined;
+  /** Extra height that only a tilted view can show. */
+  altitude = 0;
   private readonly layers: Record<Layer, Container> = { haze: new Container(), light: new Container() };
   private readonly used: Record<Layer, number> = { haze: 0, light: 0 };
   private readonly textures = new Map<Shape, Texture>();
@@ -108,8 +122,21 @@ export class FxBrush {
     return this.written + this.used.haze + this.used.light + this.ink.context.instructions.length + this.shine.context.instructions.length > 0;
   }
 
-  private stamp(layer: Layer, shape: Shape, { x, y, width, height = width, angle = 0, color, alpha }: Mark): void {
+  private stamp(layer: Layer, shape: Shape, mark: Mark): void {
+    const { color, alpha, rise = 0 } = mark;
+    let { x, y, width, height = mark.width, angle = 0 } = mark;
     if (alpha <= 0.004 || width <= 0 || height <= 0) return;
+    if (this.lens) {
+      const at = this.lens(x, y, rise + this.altitude);
+      if (!at) return;
+      if (angle !== 0 && !mark.upright) {
+        const ahead = this.lens(x + Math.cos(angle) * 10, y + Math.sin(angle) * 10, rise + this.altitude);
+        if (ahead) angle = Math.atan2(ahead.y - at.y, ahead.x - at.x);
+      }
+      ({ x, y } = at);
+      width *= at.scale;
+      height *= at.scale;
+    } else y -= rise;
     let texture = this.textures.get(shape);
     if (!texture) this.textures.set(shape, texture = paint(shape));
     const pool = this.layers[layer];
@@ -164,15 +191,38 @@ export class FxBrush {
   }
 
   /** A four-pointed glint. */
-  glint(x: number, y: number, size: number, color: number, alpha: number, angle = 0): void {
-    this.streak({ x, y, width: size, height: size * 0.5, angle, color, alpha });
-    this.streak({ x, y, width: size * 0.7, height: size * 0.4, angle: angle + Math.PI / 2, color, alpha });
+  glint(x: number, y: number, size: number, color: number, alpha: number, angle = 0, rise = 0): void {
+    this.streak({ x, y, rise, upright: true, width: size, height: size * 0.5, angle, color, alpha });
+    this.streak({ x, y, rise, upright: true, width: size * 0.7, height: size * 0.4, angle: angle + Math.PI / 2, color, alpha });
+  }
+
+  dot(x: number, y: number, radius: number, color: number, alpha: number): void {
+    const at = this.lens ? this.lens(x, y, this.altitude) : { x, y, scale: 1 };
+    if (at && radius > 0) this.ink.circle(at.x, at.y, radius * at.scale).fill({ color, alpha });
+  }
+
+  /** A filled polygon that follows the map when it is tilted. */
+  patch(points: readonly Point[], color: number, alpha: number): void {
+    const flat: number[] = [];
+    for (const point of points) {
+      const at = this.lens ? this.lens(point.x, point.y, this.altitude) : point;
+      if (!at) return;
+      flat.push(at.x, at.y);
+    }
+    if (flat.length >= 6) this.ink.poly(flat).fill({ color, alpha });
   }
 
   /** A band through the points whose width and opacity vary along it, without visible joints. */
-  ribbon(target: Graphics, points: readonly Point[], color: number, width: (u: number) => number, alpha: (u: number) => number): void {
-    const last = points.length - 1;
+  ribbon(target: Graphics, path: readonly Point[], color: number, width: (u: number) => number, alpha: (u: number) => number): void {
+    const last = path.length - 1;
     if (last < 1) return;
+    const { lens } = this;
+    const points: (Point & { scale?: number })[] = [];
+    for (const point of path) {
+      const at = lens ? lens(point.x, point.y, this.altitude) : point;
+      if (!at) return;
+      points.push(at);
+    }
     const first = points[0];
     const end = points[last];
     const closed = first !== undefined && end !== undefined && Math.hypot(first.x - end.x, first.y - end.y) < 0.01;
@@ -180,7 +230,7 @@ export class FxBrush {
       const a = points[i > 0 ? i - 1 : closed ? last - 1 : 0] ?? point;
       const b = points[i < last ? i + 1 : closed ? 1 : last] ?? point;
       const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const half = width(i / last) / 2;
+      const half = (width(i / last) * (point.scale ?? 1)) / 2;
       const nx = (-(b.y - a.y) / length) * half;
       const ny = ((b.x - a.x) / length) * half;
       return [point.x + nx, point.y + ny, point.x - nx, point.y - ny] as const;
