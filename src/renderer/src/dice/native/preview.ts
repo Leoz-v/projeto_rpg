@@ -1,4 +1,5 @@
 import { installDiceStudioLighting } from './studio-lighting'
+import { createDiceWebGLRenderer } from './webgl-renderer'
 import { defaultFinish, defaultMedia, drawScaleFor, type DiceMedia, type DieFinish } from './media'
 import { createSurfaceClock, type SurfaceClock } from './surface-motion'
 import { installSurfaceArt } from './surface-art'
@@ -7,7 +8,7 @@ import { customBody, cutGeometry, type DieModel } from './die-model'
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, EdgesGeometry,
   Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  OrthographicCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer
+  OrthographicCamera, Quaternion, Scene, SRGBColorSpace, Vector3
 } from 'three'
 import { createDieGeometry, orientationForValue, type DieGeometry, type DieKind, type DieQuaternion } from './geometry'
 import { createDieMesh, type DieMesh } from './mesh'
@@ -362,7 +363,7 @@ export function createNativeDiceVisual(document: Document, kind: DieKind, appear
 }
 
 export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePreview {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+  const renderer = createDiceWebGLRenderer(canvas)
   renderer.setClearColor(0x000000, 0)
   const scene = new Scene()
   const lighting = installDiceStudioLighting(renderer, scene, render)
