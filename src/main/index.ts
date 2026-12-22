@@ -84,9 +84,13 @@ function createWindow(): void {
   // Os testes de layout usam uma janela de tamanho conhecido; o app normal segue a preferência.
   const fixedTestWindow = !app.isPackaged && process.env['VTT_E2E_WINDOWED'] !== undefined;
   const maximized = !fixedTestWindow && windowDisplay.startupMode === 'maximized';
+  const invisibleNativeTest = offscreenWindow && !fixedTestWindow && process.platform === 'win32';
+  const trackPlacement = !fixedTestWindow && (!offscreenWindow || invisibleNativeTest);
+  const bounds = trackPlacement ? windowDisplay.startupBounds() : undefined;
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
+    ...bounds,
     // Aparece logo, já com o fundo da tela: o aviso de abertura está no `index.html`.
     show: false,
     backgroundColor: '#101217',
@@ -98,16 +102,16 @@ function createWindow(): void {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
+      zoomFactor: windowDisplay.interfaceScale / 100,
       ...(offscreenWindow ? { backgroundThrottling: false } : {}),
     },
-    ...(offscreenWindow ? { x: -20_000, y: 0, focusable: false, skipTaskbar: true,
-      // A maximização nativa tira a janela de fora do monitor. Só o teste dessa
-      // preferência precisa iniciá-la assim, invisível no Windows.
-      ...(maximized && process.platform === 'win32' ? { opacity: 0 } : {}),
+    ...(offscreenWindow ? { focusable: false, skipTaskbar: true,
+      // Os testes nativos exercitam a posição real sem cobrir a tela do desenvolvedor.
+      ...(invisibleNativeTest ? { opacity: 0 } : { x: -20_000, y: 0 }),
     } : {}),
   });
 
-  windowDisplay.attach(win);
+  windowDisplay.attach(win, trackPlacement);
 
   let closeApproved = false;
   win.on('close', (event) => {

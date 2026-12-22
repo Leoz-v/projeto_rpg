@@ -7,6 +7,7 @@ import { MapEffectsControls } from './MapEffectsMenu';
 import { SettingsWindow } from './SettingsWindow';
 import { TargetHudControls } from './TargetHudControls';
 import type { useWindowDisplay } from './useWindowDisplay';
+import type { WindowInterfaceScale } from '../../../shared/ipc';
 
 interface WindowProps { open: boolean; onClose: () => void }
 
@@ -65,8 +66,8 @@ export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingCha
   const { clear, ...reset } = useReset(() => {
     setMapEffects(parseMapEffects(null, null));
     onTargetingChange({ ...DEFAULT_TARGETING_SETTINGS });
-    void display.change({ showMenuBar: false, startupMode: 'maximized' });
-  }, 'Restaurar as preferências locais de efeitos, som, mira, inicialização e barra de menu? O modo de tela cheia atual e a campanha não serão alterados.');
+    void display.change({ showMenuBar: false, startupMode: 'maximized', interfaceScale: 100, rememberPlacement: true });
+  }, 'Restaurar as preferências locais de efeitos, som, mira e janela? O modo de tela cheia atual e a campanha não serão alterados.');
   return <SettingsWindow title="VTT" icon="gear" navigationLabel="Configurações do VTT"
     open={open} onClose={() => { clear(); onClose(); }} sections={vttSections} icons={vttIcons} groups={vttGroups}
     section={section} onSection={setSection} scope={section === 'about' ? 'Aplicativo' : 'Só para mim'} {...reset}>
@@ -106,9 +107,27 @@ function DisplaySettings({ display }: { display: ReturnType<typeof useWindowDisp
         <input type="checkbox" aria-label="Tela cheia (F11)" aria-describedby={id + '-fullscreen'} checked={state?.fullscreen ?? false}
           onChange={event => { void change({ fullscreen: event.currentTarget.checked }); }} />
       </label>
+      <label className="window-setting-row">
+        <span className="window-setting-copy">
+          <strong>Lembrar tamanho e posição da janela</strong>
+          <span className="hint" id={id + '-placement'}>Reabre no último monitor e preserva o tamanho de janela normal. Se o monitor não estiver conectado, usa o principal.</span>
+        </span>
+        <input type="checkbox" aria-label="Lembrar tamanho e posição da janela" aria-describedby={id + '-placement'} checked={state?.rememberPlacement ?? true}
+          onChange={event => { void change({ rememberPlacement: event.currentTarget.checked }); }} />
+      </label>
     </fieldset>
     <fieldset className="window-settings-group" disabled={!state || busy}>
       <legend>Interface do aplicativo</legend>
+      <label className="window-setting-row window-setting-select">
+        <span className="window-setting-copy">
+          <strong>Escala da interface</strong>
+          <span className="hint" id={id + '-scale'}>Ajusta o tamanho dos textos, painéis e controles sem comandar o zoom do mapa.</span>
+        </span>
+        <select aria-label="Escala da interface" aria-describedby={id + '-scale'} value={state?.interfaceScale ?? 100}
+          onChange={event => { void change({ interfaceScale: Number(event.currentTarget.value) as WindowInterfaceScale }); }}>
+          {[80, 90, 100, 110, 125, 150].map(scale => <option key={scale} value={scale}>{scale}%{scale === 100 ? ' (padrão)' : ''}</option>)}
+        </select>
+      </label>
       <label className="window-setting-row">
         <span className="window-setting-copy">
           <strong>Mostrar barra de menu</strong>

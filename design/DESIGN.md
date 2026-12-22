@@ -14,7 +14,7 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | Jornada | Descanso, passagem de tempo e viagem | Mestre |
 | Compêndio | Navegar por pacotes do SRD e da campanha ou buscar na biblioteca; Homebrew mantém rascunhos e publicação | Ambos (edição só para o mestre) |
 | Opções | Temas e regras das fichas e janelas de Dados 3D, Carrossel de combate e VTT (efeitos, mira, tela e janela, Sobre) | Ambos |
-| Tela cheia | Botão no cabeçalho ou F11; as preferências de inicialização e menu ficam em Opções → VTT → Tela e janela | Ambos |
+| Tela cheia | Botão no cabeçalho ou F11; as preferências de inicialização, escala, posição e menu ficam em Opções → VTT → Tela e janela | Ambos |
 | Sessão | Consultar participantes e pedidos de rolagem. O anfitrião pode copiar o endereço e exportar a campanha com pacotes ativos | Ambos |
 | Mapa | Alternar visualização, mirar, medir e acessar o menu do token. Em 2D, usar os controles de zoom e enquadramento no canto inferior direito. O mestre coloca gabaritos em Área livre. Ferramentas de edição seguem as permissões do mestre | Ambos |
 | Chat | Responder às pendências, enviar mensagens ou rolar dados | Ambos |

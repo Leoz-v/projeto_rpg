@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { generateIdentityPrivateKey, identityPublicKey } from '../identity';
 import { z } from 'zod';
-import { type Preferences, PreferencesSchema, type WindowStartupMode } from '../../shared/ipc-schemas';
+import { type Preferences, PreferencesSchema, type WindowStartupMode, type WindowInterfaceScale, WindowInterfaceScaleSchema } from '../../shared/ipc-schemas';
+import { WindowPlacementSchema, type WindowPlacement } from '../window-placement';
 import { migrate, type MigrateResult } from './migrate';
 import { type Database, openDatabase } from './sqlite';
 
@@ -109,6 +110,37 @@ export class AppDb {
 
   setWindowStartupMode(mode: WindowStartupMode): void {
     this.setSetting('window_startup_mode', mode);
+  }
+
+  windowInterfaceScale(): WindowInterfaceScale {
+    const parsed = WindowInterfaceScaleSchema.safeParse(Number(this.setting('window_interface_scale')));
+    return parsed.success ? parsed.data : 100;
+  }
+
+  setWindowInterfaceScale(scale: WindowInterfaceScale): void {
+    this.setSetting('window_interface_scale', String(scale));
+  }
+
+  rememberWindowPlacement(): boolean {
+    return this.setting('remember_window_placement') !== 'false';
+  }
+
+  setRememberWindowPlacement(remember: boolean): void {
+    this.setSetting('remember_window_placement', String(remember));
+    if (!remember) this.db.prepare('DELETE FROM settings WHERE key = ?').run('window_placement');
+  }
+
+  windowPlacement(): WindowPlacement | undefined {
+    const value = this.setting('window_placement');
+    if (value === undefined) return undefined;
+    try {
+      const parsed = WindowPlacementSchema.safeParse(JSON.parse(value));
+      return parsed.success ? parsed.data : undefined;
+    } catch { return undefined; }
+  }
+
+  setWindowPlacement(placement: WindowPlacement): void {
+    this.setSetting('window_placement', JSON.stringify(WindowPlacementSchema.parse(placement)));
   }
 
   savePreferences(changes: Preferences): Preferences {

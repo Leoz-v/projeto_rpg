@@ -1,5 +1,6 @@
 import type { VttApi, WindowDisplayPatch } from '../src/shared/ipc';
 import { expect, type Person, openTool, test } from './support/app';
+import { createMap, placeMonster, tokenOf } from './support/map';
 
 const nativeDisplay = (person: Person) => person.app.evaluate(({ BrowserWindow }) => {
   const win = BrowserWindow.getAllWindows()[0];
@@ -92,4 +93,52 @@ test('a fresh app opens maximized without entering fullscreen', async ({ open })
     const win = BrowserWindow.getAllWindows()[0];
     return win ? { maximized: win.isMaximized(), fullscreen: win.isFullScreen() } : null;
   })).toEqual({ maximized: true, fullscreen: false });
+});
+
+test('interface scale is local and keeps the manually chosen map zoom', async ({ table: { gm, player } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Arena');
+  const zoom = page.getByRole('group', { name: 'Zoom do mapa' });
+  await zoom.getByRole('button', { name: 'Aproximar' }).click();
+  const mapZoom = await zoom.locator('output').innerText();
+  await openTool(gm, 'Opções');
+  await page.getByRole('button', { name: 'VTT', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'VTT', exact: true });
+  await settings.getByRole('button', { name: 'Tela e janela' }).click();
+  const scale = settings.getByRole('combobox', { name: 'Escala da interface' });
+  await expect(scale).toHaveValue('100');
+  const originalPixelRatio = await page.evaluate(() => window.devicePixelRatio);
+  await scale.selectOption('125');
+  const nativeScale = (person: Person) => person.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor());
+  await expect.poll(() => nativeScale(gm)).toBeCloseTo(1.25);
+  await expect.poll(() => page.evaluate(() => window.devicePixelRatio)).toBeCloseTo(originalPixelRatio * 1.25);
+  await expect.poll(() => nativeScale(player)).toBe(1);
+  await expect(scale).toHaveValue('125');
+  await settings.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await expect(zoom.locator('output')).toHaveText(mapZoom);
+  await placeMonster(gm, 'Wolf', { name: 'Lobo' });
+  expect(await tokenOf(gm, 'Lobo')).toBeDefined();
+});
+
+test('native window reopens at its saved normal size and position with the saved interface scale', async ({ open }) => {
+  const person = await open('Posição da janela', { nativeStartup: true });
+  const configured = await person.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.setWindowDisplay({
+    startupMode: 'normal', interfaceScale: 90,
+  }));
+  expect(configured.ok).toBe(true);
+  const bounds = await person.app.evaluate(({ BrowserWindow, screen }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) throw new Error('Janela não encontrada.');
+    win.unmaximize();
+    const area = screen.getPrimaryDisplay().workArea;
+    win.setBounds({ x: area.x + 50, y: area.y + 60, width: Math.min(980, area.width - 50), height: Math.min(650, area.height - 60) });
+    return win.getBounds();
+  });
+  await person.app.close();
+  const reopened = await open(person.name, { nativeStartup: true });
+  await expect.poll(() => reopened.app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    return win ? { bounds: win.getBounds(), scale: win.webContents.getZoomFactor(), maximized: win.isMaximized() } : null;
+  })).toEqual({ bounds, scale: 0.9, maximized: false });
 });

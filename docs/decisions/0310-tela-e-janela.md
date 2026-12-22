@@ -6,7 +6,7 @@ A barra de menu nativa é útil principalmente no desenvolvimento e ocupa espaç
 
 ## Decisão
 
-Abrir maximizado por padrão, sem entrar em tela cheia. Permitir iniciar em janela normal e ocultar a barra de menu por padrão, com escolhas locais persistidas em \`app.db\`. A seção Tela e janela das opções do VTT permite mostrar o menu em modo janela e alternar tela cheia. O cabeçalho também oferece um botão de tela cheia, sincronizado com F11 e os eventos nativos do Electron. Ao sair da tela cheia, a barra segue a preferência salva.
+Abrir maximizado por padrão, sem entrar em tela cheia. Permitir iniciar em janela normal e ocultar a barra de menu por padrão, com escolhas locais persistidas em \`app.db\`. A seção Tela e janela das opções do VTT permite mostrar o menu em modo janela e alternar tela cheia. O cabeçalho também oferece um botão de tela cheia, sincronizado com F11 e os eventos nativos do Electron. Ao sair da tela cheia, a barra segue a preferência salva. Também permite ajustar a escala da interface (80%–150%) sem emitir comandos de zoom da cena, e lembrar o tamanho normal, a posição e o monitor da janela. A posição restaurada é limitada à área útil, com retorno ao monitor principal se o anterior estiver desconectado.
 
 ## Alternativas descartadas
 

@@ -124,6 +124,27 @@ describe('AppDb', () => {
     reopened.close();
   });
 
+  it('preserves interface scale and placement independently and forgets placement when disabled', () => {
+    const path = join(tempDir(), 'app.db');
+    const db = AppDb.open(path);
+    const placement = { displayId: 2, workArea: { x: -1920, y: 0, width: 1920, height: 1040 },
+      bounds: { x: -1800, y: 100, width: 1000, height: 760 } };
+    expect(db.windowInterfaceScale()).toBe(100);
+    expect(db.rememberWindowPlacement()).toBe(true);
+    expect(db.windowPlacement()).toBeUndefined();
+    db.setWindowInterfaceScale(125);
+    db.setWindowPlacement(placement);
+    db.close();
+    const reopened = AppDb.open(path);
+    expect(reopened.windowInterfaceScale()).toBe(125);
+    expect(reopened.windowPlacement()).toEqual(placement);
+    reopened.setRememberWindowPlacement(false);
+    expect(reopened.rememberWindowPlacement()).toBe(false);
+    expect(reopened.windowPlacement()).toBeUndefined();
+    expect(reopened.windowInterfaceScale()).toBe(125);
+    reopened.close();
+  });
+
   it('lists campaigns from the most recently opened', () => {
     const app = AppDb.open(':memory:');
     app.touchCampaign({ id: 'a', name: 'Antiga', file: '/a.db' }, 1);
