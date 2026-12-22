@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
@@ -998,6 +998,13 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Metade da cura: a Weakness da Sewer Plague (nota 0133). */
     halved: z.literal(true).optional(),
   }),
+  /** Dado de Vida de NPC: privado ao mestre e donos do token. */
+  z.strictObject({
+    kind: z.literal('npc_hit_die'), ...entryBase, tokenId: UuidSchema, tokenName: NameSchema,
+    die: NpcHitDieSchema, roll: z.int().min(1).max(20), conModifier: z.int(),
+    healed: z.int().nonnegative(), diceTerms: RecordedDiceTermsSchema.optional(),
+    blocked: z.string().max(100).optional(),
+  }).refine(entry => entry.roll <= entry.die, 'Dado de Vida inválido'),
   /** Concentração que começou, terminou ou resistiu ao dano sem salvaguarda (nota 0045). */
   z.strictObject({
     kind: z.literal('concentration'),
@@ -1660,6 +1667,7 @@ export const TokenSchema = z.strictObject({
   npcPortrait: Sha256Schema.nullable().optional(),
   ownerIds: z.array(UuidSchema),
   npcInventory: NpcInventorySchema.optional(),
+  npcHitDiceSpent: NpcHitDiceSpentSchema.optional(),
   npcBiography: CharacterBiographySchema.optional(),
   /** Texto público separado da biografia privada, visível apenas com identificação precisa do NPC. */
   npcPublicBiography: BiographyLongText.optional(),

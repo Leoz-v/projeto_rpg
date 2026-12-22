@@ -158,7 +158,7 @@ describe('CampaignDb', () => {
     maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [] } },
     activeMapId: MAP,
     tokens: {
-      [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', npcDeathSaves: { successes: 0, failures: 3, stable: false, dead: true }, npcLoyalty: 0, npcJournal: [], npcBiography: { biography: 'História privada', appearance: 'Capa verde' }, npcPublicBiography: 'Vigia conhecido', npcInventory: { revision: 1, inventory: { items: [{ instanceId: 'rope', itemId: 'rope', quantity: 1, equipped: false, attuned: false }], currency: { cp: 0, sp: 0, ep: 0, gp: 2, pp: 0 } } }, hp: { max: 7, damage: 2, temp: 0, tempMax: 2 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' }, shift: { formId: 'wolf', size: 'small' } }),
+      [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', npcDeathSaves: { successes: 0, failures: 3, stable: false, dead: true }, npcLoyalty: 0, npcHitDiceSpent: 2, npcJournal: [], npcBiography: { biography: 'História privada', appearance: 'Capa verde' }, npcPublicBiography: 'Vigia conhecido', npcInventory: { revision: 1, inventory: { items: [{ instanceId: 'rope', itemId: 'rope', quantity: 1, equipped: false, attuned: false }], currency: { cp: 0, sp: 0, ep: 0, gp: 2, pp: 0 } } }, hp: { max: 7, damage: 2, temp: 0, tempMax: 2 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' }, shift: { formId: 'wolf', size: 'small' } }),
       [HERO_TOKEN]: makeToken({ id: HERO_TOKEN, mapId: MAP, name: 'Thorin', position: { x: 0, y: 0 }, size: 'medium', ownerIds: [ANA], characterId: HERO, visionFeet: 120 }),
     },
     characters: {
@@ -234,7 +234,7 @@ describe('CampaignDb', () => {
 
   it('converts a legacy NPC journal into a private page without losing content', () => {
     const path = join(tempDir(), 'npc-old-journal.db');
-    const former = CAMPAIGN_DB_SCHEMA_VERSION - 1;
+    const former = CAMPAIGN_DB_SCHEMA_VERSION - 2;
     const old = openDatabase(path);
     migrate(old, CAMPAIGN_DB_MIGRATIONS.slice(0, former));
     old.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
@@ -255,7 +255,7 @@ describe('CampaignDb', () => {
 
   it('migrates NPC portraits, retaining legacy map art and persisting explicit empty artwork', () => {
     const path = join(tempDir(), 'npc-portrait.db');
-    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 3;
+    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 4;
     const legacy = openDatabase(path);
     migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
     legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
@@ -906,7 +906,7 @@ describe('CampaignDb', () => {
 
   it('migrates the pre-loyalty NPC vitals database without inventing loyalty scores', () => {
     const path = join(tempDir(), 'npc-loyalty.db');
-    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 4;
+    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 5;
     const legacy = openDatabase(path);
     migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
     legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);

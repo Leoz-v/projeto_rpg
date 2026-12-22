@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { loadSrdCompendium, monsterProficiencyBonus } from 'rules-engine';
+import { loadSrdCompendium, monsterProficiencyBonus, npcHitDice, hitDieHealing, abilityModifier } from 'rules-engine';
 import { describe, expect, it, vi } from 'vitest';
 import { IntentSchema, SessionStateSchema } from '../../shared/protocol';
 import { HostSession } from './executor';
@@ -9,8 +9,8 @@ const GM = { playerId: randomUUID(), displayName: 'Mestre' };
 const OWNER = { playerId: randomUUID(), displayName: 'Ana' };
 const STRANGER = { playerId: randomUUID(), displayName: 'Outra pessoa' };
 
-function setup(owned = true) {
-  const creature = compendium.creatures.find(c => c.id === 'goblin_warrior');
+function setup(owned = true, requestedId = 'goblin_warrior') {
+  const creature = compendium.creatures.find(c => c.id === requestedId);
   if (!creature) throw new Error('Missing Goblin Warrior');
   const creatureId = creature.id;
   const rng = { roll: vi.fn((sides: number) => sides) };
@@ -125,6 +125,58 @@ describe('NPC temporary maximum HP', () => {
     expect(t.session.handle(GM.playerId, { kind: 'monster.hp_temp_max', data: { tokenId: t.a, value: 4, expected: 0, expectedBase: base } }).result.status).toBe('applied');
     expect(t.current()).toEqual({ max: base + 4, tempMax: 4, damage: base + 4, temp: 0 });
     expect(t.session.state.tokens[t.a]?.dead).toBe(true);
+  });
+});
+
+describe('NPC Hit Dice', () => {
+  it('spends only the published reserve and restores it on a long rest', () => {
+    const t = setup();
+    const pool = npcHitDice(t.creature.hp.formula);
+    if (!pool) throw new Error('Missing published dice');
+    const base = t.current().max;
+    const beforeOther = t.session.state.tokens[t.b];
+    // Preserve the separate maximum/temporary HP state during short-rest healing.
+    expect(t.session.handle(GM.playerId, { kind: 'monster.hp_temp_max', data: { tokenId: t.a, value: 3, expected: 0, expectedBase: base } }).result.status).toBe('applied');
+    const damage = base + 1;
+    expect(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.a }, change: { kind: 'damage', amount: damage } } }).result.status).toBe('applied');
+    expect(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.a }, change: { kind: 'temp', amount: 2 } } }).result.status).toBe('applied');
+    const spend = (count: number, expectedSpent: number, who = GM.playerId) => t.session.handle(who, {
+      kind: 'monster.rest', data: { tokenId: t.a, kind: 'short', hitDice: { count, die: pool.die, expectedCount: pool.count, expectedSpent } },
+    }).result;
+    expect(spend(1, 0, OWNER.playerId).status).toBe('rejected');
+    expect(spend(pool.count + 1, 0).status).toBe('rejected');
+    expect(t.rng.roll).not.toHaveBeenCalled();
+    expect(spend(1, 0).status).toBe('applied');
+    const healed = Math.min(damage, hitDieHealing(pool.die, abilityModifier(t.creature.abilities.con)));
+    expect(t.current()).toEqual({ max: base + 3, damage: damage - healed, temp: 2, tempMax: 3 });
+    expect(t.session.state.tokens[t.a]?.npcHitDiceSpent).toBe(1);
+    expect(t.session.state.tokens[t.b]).toBe(beforeOther);
+    const chat = t.session.state.chat.findLast(entry => entry.kind === 'npc_hit_die');
+    expect(chat).toMatchObject({ tokenId: t.a, die: pool.die, roll: pool.die, healed, diceTerms: [{ sides: pool.die, results: [{ face: pool.die, status: 'kept' }] }] });
+    expect(t.session.viewFor(OWNER.playerId).chat.some(entry => entry.kind === 'npc_hit_die')).toBe(true);
+    expect(t.session.viewFor(STRANGER.playerId).chat.some(entry => entry.kind === 'npc_hit_die')).toBe(false);
+    expect(t.session.viewFor(STRANGER.playerId).tokens[t.a]?.npcHitDiceSpent).toBeUndefined();
+    expect(spend(1, 0).status).toBe('rejected');
+    if (pool.count > 1) expect(spend(pool.count - 1, 1).status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcHitDiceSpent).toBe(pool.count);
+    expect(spend(1, pool.count).status).toBe('rejected');
+    expect(t.session.handle(GM.playerId, { kind: 'monster.rest', data: { tokenId: t.a, kind: 'long' } }).result.status).toBe('applied');
+    expect(t.session.state.tokens[t.a]?.npcHitDiceSpent).toBe(0);
+    expect(t.current()).toEqual({ max: base + 3, damage: 0, temp: 0, tempMax: 3 });
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+});
+
+describe('NPC Hit Dice and restricted healing', () => {
+  it('honors healing restrictions from the actual creature block', () => {
+    const t = setup(true, 'swarm_of_bats');
+    const pool = npcHitDice(t.creature.hp.formula);
+    if (!pool) throw new Error('Missing published swarm dice');
+    expect(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.a }, change: { kind: 'damage', amount: 2 } } }).result.status).toBe('applied');
+    expect(t.session.handle(GM.playerId, { kind: 'monster.rest', data: { tokenId: t.a, kind: 'short', hitDice: { count: 1, die: pool.die, expectedCount: pool.count, expectedSpent: 0 } } }).result.status).toBe('applied');
+    expect(t.current().damage).toBe(2);
+    expect(t.session.state.tokens[t.a]?.npcHitDiceSpent).toBe(1);
+    expect(t.session.state.chat.findLast(entry => entry.kind === 'npc_hit_die')).toMatchObject({ healed: 0, blocked: 'Swarm' });
   });
 });
 

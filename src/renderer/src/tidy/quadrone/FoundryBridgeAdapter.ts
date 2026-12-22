@@ -430,10 +430,10 @@ export class FoundryBridgeAdapter {
     });
   }
 
-  monsterRest(tokenId: string, kind: 'short' | 'long' | 'refresh'): Promise<string | null> {
+  monsterRest(tokenId: string, kind: 'short' | 'long' | 'refresh', hitDice?: Extract<ProjetoRpgIntent, { kind: 'monster.rest' }>['data']['hitDice']): Promise<string | null> {
     return this.dispatch({
       kind: 'monster.rest',
-      data: { tokenId, kind },
+      data: { tokenId, kind, ...(hitDice ? { hitDice } : {}) },
     });
   }
 

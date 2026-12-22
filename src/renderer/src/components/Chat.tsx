@@ -340,6 +340,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
     case 'rest':
       return <RestBody entry={entry} header={header} />;
     case 'hit_die':
+    case 'npc_hit_die':
       return <HitDieBody entry={entry} header={header} />;
     case 'concentration':
       return <ConcentrationBody entry={entry} header={header} />;

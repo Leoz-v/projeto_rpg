@@ -144,6 +144,8 @@ export function concentrationMatchesLink(current: Concentration | null | undefin
 export const HitDieSchema = z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]);
 
 /** Dados de Vida gastos por tamanho do dado, como texto ("10": 2) (nota 0050). */
+export const NpcHitDieSchema = z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(10), z.literal(12), z.literal(20)]);
+export const NpcHitDiceSpentSchema = z.int().min(0).max(200);
 export const HitDiceSpentSchema = z.partialRecord(z.enum(['6', '8', '10', '12']), z.int().min(1).max(20));
 
 /** Espaços de magia gastos: por círculo ("1": 2) e os da Magia de Pacto (nota 0051). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableHitDice, exhaustionAfterLongRest, hitDieHealing } from '../../src/engine/rest';
+import { availableHitDice, npcHitDice, exhaustionAfterLongRest, hitDieHealing } from '../../src/engine/rest';
 
 /** Descansos e Dados de Vida (SRD 5.2.1, Rules Glossary; nota 0050). */
 describe('rests and Hit Point Dice', () => {
@@ -28,4 +28,11 @@ describe('rests and Hit Point Dice', () => {
     expect(exhaustionAfterLongRest(3)).toBe(2);
     expect(exhaustionAfterLongRest(0)).toBe(0);
   });
+});
+
+it('derives the NPC reserve only from a single published hit-die pool', () => {
+  expect(npcHitDice('2d4-2')).toEqual({ die: 4, count: 2, available: 2 });
+  expect(npcHitDice('30d20+180', 2)).toEqual({ die: 20, count: 30, available: 28 });
+  expect(npcHitDice('3d8', 7)).toEqual({ die: 8, count: 3, available: 0 });
+  for (const formula of ['10', '2d8+1d6', '2d100', '0d8', '201d12']) expect(npcHitDice(formula)).toBeUndefined();
 });

@@ -1,6 +1,8 @@
 import { itemDescriptionChatMessage } from '../features/item-description-chat';
 import { ConditionSchema, CreatureSchema, type Creature } from 'rules-engine/schemas';
-import { monsterProficiencyBonus, monsterSaveBonus } from 'rules-engine/math';
+import { monsterProficiencyBonus, monsterSaveBonus, abilityModifier } from 'rules-engine/math';
+import { npcHitDice } from 'rules-engine/rest';
+import { NpcShortRestDialog } from '../components/NpcShortRestDialog';
 import { effectiveConditions } from 'rules-engine/conditions';
 import { confirmAction, confirmThen } from '../../../store/confirm';
 import { NpcAbilityEdit, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
@@ -241,6 +243,7 @@ function NpcSheetInstance({
   const [showArmorDetails, setShowArmorDetails] = useState(false);
   const [swapAbilityScoreAndBonus] = useTidySetting('swapAbilityScoreAndBonus');
   const [headerCheckKey, setHeaderCheckKey] = useState<string | null>(null);
+  const [shortRestOpen, setShortRestOpen] = useState(false);
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [secretRoll, setSecretRoll] = useState(false);
@@ -250,6 +253,7 @@ function NpcSheetInstance({
   const { openMenu, closeMenu } = useTidyContextMenu();
   useEffect(() => {
     closeMenu();
+    setShortRestOpen(false);
     setDetailTarget(null); setShowArmorDetails(false); setExhaustionOpen(false); setSpellReference(null);
     if (!unlocked) { setSpellEditRequest(null); setFeatureEditRequest(undefined); }
   }, [unlocked, closeMenu]);
@@ -325,6 +329,10 @@ function NpcSheetInstance({
   };
   const resetHpAvailable = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift;
   const canResetHp = resetHpAvailable && !unlocked && !(npcDeath?.dead);
+  const hitDiceSpent = token?.npcHitDiceSpent ?? 0;
+  const hitDicePool = token?.characterId === null && !token.summon && !token.form && !token.shift && creature ? npcHitDice(creature.hp.formula, hitDiceSpent) : undefined;
+  const canRestNpc = isGm && resetHpAvailable && !unlocked && !inCombat && !token?.dead && hpCurrent > 0;
+  useEffect(() => { if (!canRestNpc) setShortRestOpen(false); }, [canRestNpc]);
   const privateAccess = canEdit && token?.characterId === null && token.monsterId !== null;
   const committedBiography = privateAccess ? npcBiography ?? token?.npcBiography : undefined;
   const committedJournal = privateAccess ? token?.npcJournal : undefined;
@@ -658,9 +666,10 @@ function NpcSheetInstance({
                             className="button button-icon-only button-gold"
                             title="Descanso curto do monstro"
                             aria-label="Descanso curto"
-                            disabled={resourceBusy}
+                            disabled={resourceBusy || !canRestNpc}
                             onClick={() => {
-                              runResourceAction(() => api.adapter.monsterRest(tokenId, 'short'));
+                              if (hitDicePool) setShortRestOpen(true);
+                              else runResourceAction(() => api.adapter.monsterRest(tokenId, 'short'));
                             }}
                           >
                             <i className="fas fa-utensils" />
@@ -670,7 +679,7 @@ function NpcSheetInstance({
                             className="button button-icon-only button-gold"
                             title="Descanso longo do monstro"
                             aria-label="Descanso longo"
-                            disabled={resourceBusy}
+                            disabled={resourceBusy || !canRestNpc}
                             onClick={() => {
                               runResourceAction(() => api.adapter.monsterRest(tokenId, 'long'));
                             }}
@@ -712,6 +721,10 @@ function NpcSheetInstance({
                         <span className="npc-header-xp font-label-medium" title={uses.lair && creature.lairXp ? 'XP no covil' : 'XP do bloco'}><span className="color-text-gold">XP </span>
                           {draft ? <NpcNumber label="XP do bloco" disabled={draftDisabled} value={draft.xp} min={0} onChange={value => changeDefinition({ ...draft, xp: value ?? -1 })} /> : <span className="color-text-default">{(uses.lair ? creature.lairXp ?? creature.xp : creature.xp).toLocaleString('pt-BR')}</span>}
                         </span>
+                        {hitDicePool && <><div className="divider-dot" />
+                          <span className="font-label-medium color-text-gold" aria-label={'Dados de Vida: ' + hitDicePool.available + ' de ' + hitDicePool.count + ' d' + hitDicePool.die}
+                            title={'Dados de Vida disponíveis (' + creature.hp.formula + ')'}>DV <span className="color-text-default">{hitDicePool.available}/{hitDicePool.count} d{hitDicePool.die}</span></span>
+                        </>}
                         <div className="divider-dot" />
                         <button type="button" className="unbutton concentration-roll-button header-control npc-header-concentration"
                           aria-label={token?.concentration ? 'Teste de concentração no cabeçalho' : 'Rolar salvaguarda de concentração'}
@@ -1072,6 +1085,15 @@ function NpcSheetInstance({
         </>
       )}
     </SheetWindow>
+    {shortRestOpen && canRestNpc && hitDicePool && tokenId && creature && <NpcShortRestDialog name={title}
+      pool={{ ...hitDicePool, spent: hitDiceSpent }} constitutionModifier={abilityModifier(creature.abilities.con)}
+      current={hpCurrent} maximum={hpMax} theme={theme} onClose={() => setShortRestOpen(false)}
+      onRest={async (pool, count) => {
+        if (!canRestNpc || !canUseCurrentPlay() || resourcePending.current) return 'Descanso indisponível.';
+        resourcePending.current = true; setResourceBusy(true);
+        try { return await api.adapter.monsterRest(tokenId, 'short', count > 0 ? { count, die: pool.die, expectedCount: pool.count, expectedSpent: pool.spent } : undefined); }
+        finally { resourcePending.current = false; setResourceBusy(false); }
+      }} />}
     {viewedSpell && typeof document !== 'undefined' && createPortal(
       <NpcSpellReferenceWindow key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls}
         api={api} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',

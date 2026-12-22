@@ -462,7 +462,7 @@ export class HostSession extends SessionContext {
         return setNpcDeath(this, playerId, intent.data);
       case 'monster.rest':
         this.requireGm(role);
-        return restMonster(this, intent.data);
+        return restMonster(this, playerId, intent.data);
       case 'monster.lair':
         this.requireGm(role);
         return setMonsterLair(this, intent.data);

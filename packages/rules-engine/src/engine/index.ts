@@ -21,7 +21,7 @@ export { applyHitPointChange, clampHitPoints, currentHitPoints, instanceBaseMaxi
 export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHealing, type DeathSaveOutcome, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, revivedHp, reviveProblem, stabilized, wanedPenalty, zeroHpDc } from './death';
 export { concentrationDc } from './concentration';
 export { addDice, addFlat, applySpellBoosts, cantripTier, maxDice, multiplyDice, type ResolvedSpellDamage, type ResolvedSpellPart, resolveSpellParts, type SpellBoostCast, type SpellCastOptions, spellDamageWith, spellMatches } from './spells';
-export { availableHitDice, exhaustionAfterLongRest, type HitDiceSpent, hitDieHealing, MIN_HP_TO_REST } from './rest';
+export { availableHitDice, npcHitDice, MAX_NPC_HIT_DICE, type NpcHitDie, exhaustionAfterLongRest, type HitDiceSpent, hitDieHealing, MIN_HP_TO_REST } from './rest';
 export { availableSpellSlots, NO_SPELL_SLOTS_SPENT, recoverChosenSlots, recoverPactSlots, type SlotPool, type SpellSlotsSpent, spellSlotsAfterRest, withCreatedSlot, withSpentSlot } from './spell-slots';
 export { availableUses, type ResourceRechargeRule, type ResourcesSpent, resourcesAfterRest, resourcesAtTurnStart } from './resources';
 export {
