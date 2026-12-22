@@ -1,6 +1,10 @@
 # Compendium Studio — contrato de importação (v2)
 
 O mestre escolhe `projeto_rpg/manifest.json` gerado pelo Compendium Studio.
+Em **Escolher pasta…**, também pode abrir a pasta `projeto_rpg` ou a
+exportação que a contém. O leitor procura apenas essas duas posições,
+sem percorrer o backup bruto. Se ambas contiverem manifesto, escolha
+o arquivo desejado diretamente.
 O formato não requer Foundry instalado. O app apenas lê conteúdo escolhido
 pelo usuário; não distribui livros externos e não executa código de terceiros.
 

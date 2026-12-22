@@ -327,7 +327,7 @@ function withStudioLibrary<T>(run: (library: StudioLibrary) => T): T {
   finally { library.close(); }
 }
 
-async function previewStudioPackage(table: TableController) {
+async function previewStudioPackage(table: TableController, directory: boolean) {
   gmContent(table);
   if (studioJob) throw new TableError('Já existe uma prévia de pacote em andamento.');
   const campaign = table.view()?.state.campaign.id;
@@ -337,7 +337,9 @@ async function previewStudioPackage(table: TableController) {
   studioJob = job;
   try {
     const win = BrowserWindow.getFocusedWindow();
-    const options: Electron.OpenDialogOptions = {
+    const options: Electron.OpenDialogOptions = directory ? {
+      title: 'Abrir pasta da exportação do Compendium Studio', properties: ['openDirectory'],
+    } : {
       title: 'Abrir pacote do Compendium Studio', properties: ['openFile'],
       filters: [{ name: 'Manifesto (JSON)', extensions: ['json'] }],
     };
@@ -672,7 +674,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
-  handle(IpcChannel.previewStudioPackage, () => previewStudioPackage(table));
+  handle(IpcChannel.previewStudioPackage, payload =>
+    previewStudioPackage(table, parse(z.literal('directory').optional(), payload) === 'directory'));
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
   handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
   handle(IpcChannel.installStudioPackage, payload => installStudioPackage(table, parse(UuidSchema, payload)));

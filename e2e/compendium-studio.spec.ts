@@ -7,6 +7,27 @@ import type { VttApi } from '../src/shared/ipc';
 import { confirm, expect, joinTable, openTool, test } from './support/app';
 import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
 
+test('GM previews and installs the nested package from a Studio export directory', async ({ hostedTable: { gm } }) => {
+  const parent = test.info().outputPath('prism_export');
+  await cp(resolve('src/main/compendium-studio/fixtures/v2-artwork'), join(parent, 'projeto_rpg'), { recursive: true });
+  await writeFile(join(parent, 'summary.json'), '{}');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = (...args: [Electron.OpenDialogOptions] | [Electron.BaseWindow, Electron.OpenDialogOptions]) => {
+      const options = args.length === 2 ? args[1] : args[0];
+      if (!options.properties?.includes('openDirectory')) throw new Error('Expected directory picker');
+      return Promise.resolve({ canceled: false, filePaths: [path] });
+    };
+  }, parent);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pasta…' }).click();
+  await expect(studio.getByText('fixture · 1.0.0', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  expect((await stateOf(gm)).compendiumPackages ?? []).toEqual([]);
+});
+
 test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
   const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
   await gm.app.evaluate(({ dialog }, path) => {

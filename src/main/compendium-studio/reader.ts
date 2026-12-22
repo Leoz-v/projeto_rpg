@@ -23,6 +23,27 @@ export class StudioPackageError extends Error {}
 
 function reject(message: string): never { throw new StudioPackageError(message); }
 
+/** O seletor aceita apenas a raiz ou seu pai imediato. Não percorre backups
+ * do Foundry, outras subpastas ou atalhos encontrados na seleção. */
+export async function resolveStudioManifest(selection: string): Promise<string> {
+  const selected = await lstat(selection);
+  if (selected.isSymbolicLink()) reject('Escolha a pasta ou o arquivo original do pacote.');
+  if (selected.isFile() && basename(selection) === 'manifest.json') return selection;
+  if (!selected.isDirectory()) reject('Escolha o manifest.json ou a pasta da exportação.');
+  const root = await realpath(selection);
+  async function candidate(path: string): Promise<string | undefined> {
+    try { return await packageFile(root, path); }
+    catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
+      throw error;
+    }
+  }
+  const direct = await candidate('manifest.json');
+  const nested = await candidate('projeto_rpg/manifest.json');
+  if (direct && nested) reject('Há dois manifestos. Escolha o arquivo manifest.json desejado.');
+  return direct ?? nested ?? reject('A pasta não contém manifest.json nem projeto_rpg/manifest.json.');
+}
+
 function inside(root: string, path: string): boolean {
   const rest = relative(root, path);
   return Boolean(rest) && !isAbsolute(rest) && rest !== '..' && !rest.startsWith('..' + sep);
