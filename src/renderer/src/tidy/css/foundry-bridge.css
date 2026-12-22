@@ -470,6 +470,21 @@
   font-size: 3.5rem;
 }
 
+/* Unmasked portraits should not acquire a rectangular frame just because
+ * no artwork has been selected. Keep the fallback inside the gold ring. */
+.tidy5e-sheet.application.quadrone .actor-image:is(.transparent, .full) .portrait-placeholder {
+  background: radial-gradient(circle closest-side, rgba(159, 146, 117, 0.28), transparent 95%);
+}
+.tidy5e-sheet.application.quadrone .actor-image.token .portrait-placeholder {
+  background: transparent;
+  filter: var(--t5e-filter-drop-shadow-token);
+}
+.tidy5e-sheet.application.quadrone .actor-image:is(.dead, .death-saves-open):is(.transparent, .full) .portrait-placeholder,
+.tidy5e-sheet.application.quadrone .actor-image.dead.token .portrait-placeholder {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
 /* Foundry normally supplies video media sizing and ImagePopout. Use the same
  * upstream portrait dimensions for video and a constrained native dialog for
  * artwork; neither changes the original image/shape CSS. */
@@ -483,6 +498,11 @@
   inline-size: 100%;
   block-size: auto;
   aspect-ratio: 1;
+}
+
+.tidy5e-sheet.application.quadrone .actor-vitals-container .actor-image.full video {
+  object-fit: contain;
+  object-position: center;
 }
 
 .tidy5e-sheet.application.quadrone .actor-image.dead.transparent video,

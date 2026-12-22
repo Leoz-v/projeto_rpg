@@ -20,7 +20,7 @@ A CA efetiva tem atribuição calculada pelo Host, que também fornece os desloc
 
 Os descansos de NPC enviam o tipo aceito pelo Host. O curto recupera usos conforme o período; o longo e a atualização restauram os recursos, PV e exaustão conforme a regra aplicável, sem reviver. Mantém-se a chamada antiga que só recupera usos. Não há Dados de Vida armazenados para NPCs independentes.
 
-Com o bloco desbloqueado, o mestre pode trocar ou remover a imagem do token, com comparação da imagem anterior e validação do asset. A imagem é do token e é aplicada imediatamente, separada do rascunho da variante; o formato do retrato é uma preferência pessoal. O fluxo de personagem continua distinto. Não se criam salvaguardas contra a morte ou lealdade fictícias para NPCs comuns: isso exige estado e regras próprios.
+Com o bloco desbloqueado, o mestre pode trocar ou remover a imagem do token, com comparação da imagem anterior e validação do asset. A imagem é do token e é aplicada imediatamente, separada do rascunho da variante; o formato do retrato é uma preferência pessoal (Redondo, Transparente, Quadrado, Completo sem corte ou Token). O fluxo de personagem continua distinto. Não se criam salvaguardas contra a morte ou lealdade fictícias para NPCs comuns: isso exige estado e regras próprios.
 
 ## PdMs importantes
 

@@ -57,7 +57,7 @@ export interface ProjetoRpgHeaderControl {
 
 export interface ProjetoRpgSheetConfig {
   defaultTheme: 'theme-dark' | 'theme-light';
-  defaultPortraitShape: 'round' | 'square' | 'transparent' | 'token';
+  defaultPortraitShape: 'round' | 'square' | 'transparent' | 'full' | 'token';
   showExhaustionBar: boolean;
   showDeathSavesToggle: boolean;
   /** Default sheet override flags keyed by sheet type (`character`, `npc`, `item`). */

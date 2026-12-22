@@ -23,6 +23,15 @@ describe('Theme 3.0 engine (1-to-1 port)', () => {
     expect(fg.startsWith('rgb(')).toBe(true);
   });
 
+  it('retains all five upstream portrait shapes, including uncropped full artwork', () => {
+    expect(TidyThemeEngine.getActorPortraitShapes()).toEqual(['round', 'transparent', 'square', 'full', 'token']);
+    const parsed = ThemeImportService.parseThemeJson(
+      JSON.stringify({ version: 3, id: 'full-art', settings: { portraitShape: 'full' } }),
+      'Full artwork',
+    );
+    expect(parsed?.settings.portraitShape).toBe('full');
+  });
+
   it('generates full CSS variable declarations for accent, header, rarity, and spellcasting', () => {
     const settings = TidyThemeEngine.getDefaultThemeSettings({
       accentColor: '#3a747e',
