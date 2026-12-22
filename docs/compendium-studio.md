@@ -56,11 +56,11 @@ Pendências:
 - Troca segura de revisão, migração de referências, dependências externas e
   backup portátil de pacotes.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
-  nota 0296.
+  nota 0297.
 - Interpretador declarativo de automações, com validação de capacidades e
   fallback explícito. Nunca executar simultaneamente as duas resoluções.
 
-## Importação inicial como rascunhos (nota 0292)
+## Importação inicial como rascunhos (nota 0293)
 
 O mapeamento usa a identidade do módulo ou ID de exportação, pack e
 documento de origem. O prefixo homebrew_cst_ seguido do hash identifica
@@ -79,7 +79,7 @@ Conflitos ou limites recusam toda a unidade. Essa ação não publica conteúdo,
 não resolve dependências externas por nome e não instala imagens. A instalação
 e a publicação em grupo são ações distintas, descritas abaixo.
 
-## Biblioteca instalada e publicação em grupo (nota 0293)
+## Biblioteca instalada e publicação em grupo (nota 0294)
 
 A biblioteca local usa SQLite separado do catálogo da campanha. Revisões
 são imutáveis e identificadas pela impressão digital dos JSONs validados e
@@ -95,7 +95,7 @@ selecionadas, inclusive vínculos cíclicos, antes de publicar em uma revisão.
 
 Durante a instalação, imagens indexadas com hash correto e formato
 PNG/JPEG/WebP ou SVG estático validado são armazenadas no AssetStore.
-O SVG conserva os bytes originais e usa as restrições da nota 0297.
+O SVG conserva os bytes originais e usa as restrições da nota 0298.
 Formatos incompatíveis são sinalizados. O painel de detalhes mostra
 arte local e páginas de diário/tabela como texto inerte. Programas de
 automação ficam armazenados, mas não são executados.
@@ -105,9 +105,9 @@ para diários nativos de personagens ou NPCs, rolar tabelas declarativas
 com o Host e criar rascunhos de personagem com retrato e notas de origem.
 Tabelas sem reposição, fórmulas dinâmicas, mídias especiais de diário e
 a reconstrução completa de escolhas de personagem são pendências
-(nota 0296).
+(nota 0297).
 
-## Pacotes ativos na campanha (nota 0294)
+## Pacotes ativos na campanha (nota 0295)
 
 O mestre pode ativar a revisão instalada. O worker gera fragmentos de
 regras nativas (até 512 KB por JSON), armazenados por SHA-256. A campanha

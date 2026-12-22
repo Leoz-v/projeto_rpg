@@ -1,4 +1,4 @@
-# 0297 - Suporte nativo a SVG estático
+# 0298 - Suporte nativo a SVG estático
 
 ## Contexto
 
@@ -16,7 +16,7 @@ O hash e os bytes originais ficam intactos: a imagem é servida por
 vtt-asset:// com MIME image/svg+xml, nosniff e política CSP com sandbox.
 Não se injeta SVG no DOM; as telas continuam carregando imagens por URL.
 
-O protocolo passa a 266 e permite SVG tanto em downloads quanto uploads
+O protocolo passa a 267 e permite SVG tanto em downloads quanto uploads
 validados pelo Host. O worker do Compendium Studio verifica o hash da
 origem e usa o mesmo AssetStore. Reinstalar uma revisão atualiza somente
 associações de arte verificadas; não precisa remover o pacote ou mudar

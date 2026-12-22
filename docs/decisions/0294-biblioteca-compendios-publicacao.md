@@ -1,4 +1,4 @@
-# 0293 — Biblioteca instalada e publicação em grupo
+# 0294 — Biblioteca instalada e publicação em grupo
 
 ## Contexto
 
@@ -9,7 +9,7 @@ multiplayer. A publicação de classes e magias também pode exigir ciclos.
 ## Decisão
 
 - O mestre pode publicar rascunhos selecionados em uma única revisão
-  (content.publish_batch, protocolo 262). O Host valida revisões, IDs e
+  (content.publish_batch, protocolo 263). O Host valida revisões, IDs e
   referências no catálogo prospectivo, sem aplicar parcialmente.
 - A biblioteca local de revisões imutáveis vive em studio-compendium.db,
   com migrações SQLite próprias, índice de busca e coleções. A instalação
