@@ -323,7 +323,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
 });
 
 
-test('NPC biography and journal pages preserve private drafts across variants and concurrent edits', async ({ table: { gm, player } }, testInfo) => {
+test('NPC biography and journal preserve private drafts across variant saves', async ({ table: { gm, player } }, testInfo) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena biografia');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -382,6 +382,24 @@ test('NPC biography and journal pages preserve private drafts across variants an
   await sheet.locator('button[data-tab="journal"]').click();
   // Like the PC journal, this editor is independent of the statblock lock.
   await expect(journal.getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue('Local unsaved journal');
+});
+
+test('NPC journal handles concurrent edits, page order and deletion', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena diário');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token) throw new Error('Missing NPC');
+  const seed: Intent = { kind: 'npc.journal.create', data: { tokenId: token.id,
+    entry: { title: 'Primeira página', content: 'First private note', visibility: 'private' } } };
+  expect(await gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), seed))
+    .toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.length).toBe(1);
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await sheet.locator('button[data-tab="journal"]').click();
+  const journal = sheet.locator('.tidy-tab[data-tab="journal"]');
+  await journal.getByRole('button', { name: 'Editar: Primeira página', exact: true }).click();
   await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('GM private draft');
 
   await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
@@ -419,6 +437,23 @@ test('NPC biography and journal pages preserve private drafts across variants an
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Excluir', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página']);
 
+});
+
+test('NPC owner edits private biography independently of the statblock lock', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Arena biografia privada');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token) throw new Error('Missing NPC');
+  const seed: Intent = { kind: 'npc.biography', data: { tokenId: token.id, edits: [
+    { field: 'age', expected: '', value: '42' },
+    { field: 'biography', expected: '', value: '**Secret** history' },
+  ] } };
+  expect(await gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), seed))
+    .toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcBiography?.age).toBe('42');
+  await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const owner = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await expect(owner.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await owner.locator('button[data-tab="biography"]').click();
   const ownerBio = owner.locator('.tidy-tab[data-tab="biography"]');
   await expect(ownerBio.locator('[data-prop="biography"] strong')).toHaveText('Secret');

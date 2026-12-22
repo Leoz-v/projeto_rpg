@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TableView } from '../../../../shared/ipc';
 import { StudioReferenceActions } from './StudioReferenceActions';
-import type { StudioInstalledPackage, StudioLibraryPage, StudioLibraryDetail } from '../../../../shared/compendium-studio';
+import type { StudioActivation, StudioInstalledPackage, StudioLibraryPage, StudioLibraryDetail } from '../../../../shared/compendium-studio';
 import { STUDIO_LIBRARY_PAGE_SIZE } from '../../../../shared/compendium-studio';
 import { SidebarSection } from '../SidebarSection';
 import type { ActiveStudioPackage } from '../../../../shared/protocol/studio-packages';
@@ -27,7 +27,9 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
   const active = packages.find(pkg => pkg.revision === revision);
   const enabledSource = active && activePackages.find(pkg => pkg.namespace === active.namespace);
   const refreshArtwork = enabledSource?.revision === active?.revision && active !== undefined;
-  const currentlyEnabled = enabledSource !== undefined && !refreshArtwork;
+  const replacing = enabledSource !== undefined && !refreshArtwork;
+  const missingDependencies = (active?.externalDependencies ?? []).filter(lock => !activePackages.some(
+    pkg => pkg.namespace === lock.namespace && pkg.revision === lock.revision));
 
   useEffect(() => {
     let live = true;
@@ -79,13 +81,30 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
     });
   }
   async function activate() {
-    if (!active || busy || currentlyEnabled) return;
+    if (!active || busy) return;
     setBusy(true); setError(''); setOutcome('');
     try {
-      if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;
-      const response = await window.vtt.enableStudioPackage(active.revision);
+      const request: StudioActivation = { revision: active.revision, ...(replacing ? { expectedRevision: enabledSource.revision } : {}) };
+      if (replacing) {
+        const preview = await window.vtt.previewStudioRevision(request);
+        if (!preview.ok) { setError(preview.error.message); return; }
+        const { added, removed, changed, unchanged, problem, migration } = preview.value;
+        if (problem) { setError(problem); return; }
+        const detail = enabledSource.version + ' (' + enabledSource.revision.slice(0, 8) + ') → ' + active.version + ' (' + active.revision.slice(0, 8) + '). '
+          + String(added) + ' novas, ' + String(changed) + ' alteradas, ' + String(removed) + ' removidas e ' + String(unchanged) + ' preservadas. '
+          + 'Regras incompatíveis em uso impedem a troca; ambas as revisões ficam instaladas.'
+          + (migration?.items.length ? ' Itens em uso: ' + migration.items.map(item => item.name + ' (' + String(item.copies) + ' linhas): '
+            + (item.changes.join('; ') || 'regras atualizadas sem alterar as cópias')).join('. ') + '.' : '')
+          + (migration?.creatures.length ? ' Criaturas em uso: ' + migration.creatures.map(creature => creature.name + ' (' +
+            String(creature.tokens) + ' tokens, ' + String(creature.encounters) + ' linhas de encontro): ' + creature.changes.join('; ')).join('. ') + '.' : '')
+          + (migration?.characters.length ? ' Personagens em uso: ' + migration.characters.map(character => character.name + ' (' +
+            String(character.rules) + ' regras): ' + character.changes.join('; ')).join('. ') + '.' : '');
+        if (!await confirmAction({ title: 'Trocar revisão ativa?', detail, action: 'Trocar revisão' })) return;
+        if (migration) request.migrationDigest = migration.digest;
+      } else if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;
+      const response = await window.vtt.enableStudioPackage(request);
       if (!response.ok) setError(response.error.message);
-      else setOutcome(refreshArtwork ? 'Apresentação do pacote atualizada.' : 'Pacote ativado nesta campanha.');
+      else setOutcome(replacing ? 'Revisão ativa substituída.' : refreshArtwork ? 'Apresentação do pacote atualizada.' : 'Pacote ativado nesta campanha.');
     } catch { setError('Não foi possível ativar o pacote.'); }
     finally { setBusy(false); }
   }
@@ -132,9 +151,24 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
             {packages.map(pkg => <option value={pkg.revision} key={pkg.revision}>{pkg.title} · {pkg.version} ({pkg.revision.slice(0, 8)})</option>)}
           </select>
         </label>
+        <details>
+          <summary>Identidade da revisão</summary>
+          <p className="hint" style={{ overflowWrap: 'anywhere' }}>Origem: {active.namespace}</p>
+          <code style={{ overflowWrap: 'anywhere' }}>{active.revision}</code>
+          <button type="button" className="secondary small" onClick={() => {
+            void navigator.clipboard.writeText(active.revision).then(() => { setOutcome('Identidade da revisão copiada.'); })
+              .catch(() => { setError('Não foi possível copiar a identidade.'); });
+          }}>Copiar revisão</button>
+        </details>
         <p className="hint">{active.records} entradas · {active.ready} compatíveis · {active.installedAssets} imagens · {active.unsupportedAssets} formatos não suportados</p>
-        <button type="button" disabled={busy || currentlyEnabled || active.ready === 0} onClick={() => { void activate(); }}>
-          {currentlyEnabled ? 'Outra revisão ativa' : refreshArtwork ? 'Atualizar arte da revisão ativa' : 'Ativar pacote na campanha'}
+        {active.externalDependencies?.length ? <details>
+          <summary>{active.externalDependencies.length} dependências externas</summary>
+          <ul className="content-transfer-list">{active.externalDependencies.map(lock => <li key={lock.kind + ':' + lock.id}>
+            {lock.namespace} · {lock.revision.slice(0, 8)} · {missingDependencies.includes(lock) ? 'Revisão não ativa' : 'Revisão ativa'}
+          </li>)}</ul>
+        </details> : null}
+        <button type="button" disabled={busy || active.ready === 0 || missingDependencies.length > 0} onClick={() => { void activate(); }}>
+          {replacing ? 'Trocar revisão ativa' : refreshArtwork ? 'Atualizar arte da revisão ativa' : 'Ativar pacote na campanha'}
         </button>
         <form className="stack" onSubmit={event => { event.preventDefault(); if (query !== input.trim() || page !== 0) { setQuery(input.trim()); setPage(0); setResult(null); } }}>
           <label className="stack">Pesquisar no pacote
@@ -157,12 +191,12 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
           <ul className="content-transfer-list content-transfer-rows">
             {result.entries.map(entry => <li className="stack content-transfer-row" key={entry.id}>
               <label className="row content-transfer-check">
-                <input type="checkbox" disabled={entry.status !== 'ready' || busy} checked={selected.has(entry.id)} onChange={() => { toggle(entry.id, entry.name); }} />
+                <input type="checkbox" disabled={entry.status !== 'ready' || entry.requiresExternalPackage === true || busy} checked={selected.has(entry.id)} onChange={() => { toggle(entry.id, entry.name); }} />
                 <span>{entry.name}</span>
               </label>
               {entry.collection==='folders' && <button type="button" className="secondary small" onClick={()=>{openFolder(entry.id);}}>Abrir pasta {entry.name}</button>}
               <button type="button" className="secondary small" onClick={() => { openDetail(entry.id); }}>Ver {entry.name}</button>
-              <span className="hint">{entry.collection} · {STATUS[entry.status]}{entry.dependencyCount > 0 ? ' · ' + String(entry.dependencyCount) + ' vínculos' : ''}</span>
+              <span className="hint">{entry.collection} · {STATUS[entry.status]}{entry.requiresExternalPackage ? ' · requer pacote externo' : ''}{entry.dependencyCount > 0 ? ' · ' + String(entry.dependencyCount) + ' vínculos' : ''}</span>
             </li>)}
           </ul>
           <div className="row content-transfer-actions">

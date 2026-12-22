@@ -1,7 +1,7 @@
 import { journalDrafts, referenceTable, actorNotes } from '../compendium-studio/references';
 import type { StudioReferenceIntentData } from '../../shared/protocol/studio-references';
 import type { StudioReferenceRequest, StudioReferenceCapability } from '../../shared/compendium-studio';
-import type { StudioArtwork } from '../../shared/protocol/studio-packages';
+import { StudioDependencyLocksSchema, type StudioArtwork } from '../../shared/protocol/studio-packages';
 import { z } from 'zod';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
 import { STUDIO_LIBRARY_PAGE_SIZE, StudioLibraryStatusSchema, type StudioInstalledPackage, type StudioLibraryPage, type StudioLibraryQuery, type StudioLibrarySelection, type StudioLibraryDetail, type StudioLibraryDetailQuery } from '../../shared/compendium-studio';
@@ -19,24 +19,28 @@ const MIGRATIONS = [
   'ALTER TABLE studio_packages ADD COLUMN unsupported_assets INTEGER NOT NULL DEFAULT 0;' +
   'CREATE TABLE studio_assets (revision TEXT NOT NULL REFERENCES studio_packages(revision) ON DELETE CASCADE, path TEXT NOT NULL, status TEXT NOT NULL, sha256 TEXT, PRIMARY KEY(revision,path)) STRICT;',
   "CREATE INDEX studio_folder ON studio_records(revision, json_extract(metadata, '$.folder'), normalized_name, id);",
+  "ALTER TABLE studio_packages ADD COLUMN external_dependencies TEXT NOT NULL DEFAULT '[]';" +
+  'ALTER TABLE studio_records ADD COLUMN requires_external INTEGER NOT NULL DEFAULT 0;',
 ] as const;
 export const STUDIO_DB_SCHEMA_VERSION = MIGRATIONS.length;
 const PackageRow = z.object({
   revision: z.string(), namespace: z.string(), title: z.string(), version: z.string(), source: z.string().nullable(),
-  records: z.number(), ready: z.number(), installed_at: z.number(), collections: z.string(), installed_assets: z.number(), unsupported_assets: z.number(),
+  records: z.number(), ready: z.number(), installed_at: z.number(), collections: z.string(), installed_assets: z.number(), unsupported_assets: z.number(), external_dependencies: z.string(),
 });
 const CollectionList = z.array(z.object({ id: z.string(), title: z.string(), count: z.number() }));
 const RecordRow = z.object({
   id: z.string(), name: z.string(), collection: z.string(), source_pack: z.string(), status: StudioLibraryStatusSchema,
-  dependency_count: z.number(),
+  dependency_count: z.number(), requires_external: z.number(),
 });
-const PlanRow = z.object({ status: StudioLibraryStatusSchema, payload: z.string().nullable(), dependencies: z.string() });
+const PlanRow = z.object({ status: StudioLibraryStatusSchema, payload: z.string().nullable(), dependencies: z.string(), requires_external: z.number() });
 
 function searchKey(value: string): string {
   return value.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().trim();
 }
 function packageSummary(row: z.infer<typeof PackageRow>): StudioInstalledPackage {
+  const externalDependencies = StudioDependencyLocksSchema.parse(JSON.parse(row.external_dependencies));
   return {
+    ...(externalDependencies.length ? { externalDependencies } : {}),
     revision: row.revision, namespace: row.namespace, title: row.title, version: row.version,
     ...(row.source === null ? {} : { source: row.source }), records: row.records, ready: row.ready,
     installedAt: row.installed_at, installedAssets: row.installed_assets, unsupportedAssets: row.unsupported_assets, collections: CollectionList.parse(JSON.parse(row.collections)),
@@ -65,7 +69,7 @@ export class StudioLibrary {
       const existing = this.db.prepare('SELECT * FROM studio_packages WHERE revision=?').get(pkg.revision);
       if (existing) {
         // A revisão é imutável, mas um formato de imagem antes incompatível
-        // pode ganhar uma representação rasterizada no cache. Nunca rebaixa
+        // pode ganhar representação nativa validada no cache. Nunca rebaixa
         // uma imagem existente nem altera as regras da revisão.
         const upsert = this.db.prepare(
           "INSERT INTO studio_assets VALUES (?, ?, ?, ?) ON CONFLICT(revision,path) DO UPDATE SET status=excluded.status,sha256=excluded.sha256 WHERE excluded.status='ready'"
@@ -82,17 +86,18 @@ export class StudioLibrary {
         records: pkg.records.length, ready: pkg.records.filter(record => record.status === 'ready').length,
         installedAt: now, collections, installedAssets: assets.filter(asset => asset.status === 'ready').length,
         unsupportedAssets: assets.filter(asset => asset.status === 'unsupported').length,
+        ...(pkg.externalDependencies?.length ? { externalDependencies: StudioDependencyLocksSchema.parse(pkg.externalDependencies) } : {}),
       };
-      this.db.prepare('INSERT INTO studio_packages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      this.db.prepare('INSERT INTO studio_packages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         summary.revision, summary.namespace, summary.title, summary.version, summary.source ?? null,
-        summary.records, summary.ready, summary.installedAt, JSON.stringify(collections), summary.installedAssets, summary.unsupportedAssets,
+        summary.records, summary.ready, summary.installedAt, JSON.stringify(collections), summary.installedAssets, summary.unsupportedAssets, JSON.stringify(summary.externalDependencies ?? []),
       );
-      const insert = this.db.prepare('INSERT INTO studio_records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      const insert = this.db.prepare('INSERT INTO studio_records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
       for (const record of pkg.records) {
         insert.run(pkg.revision, record.id, record.name, searchKey(record.name), record.collection, record.sourcePack,
           record.sourceId, record.status, JSON.stringify(record.metadata), record.reference === undefined ? null : JSON.stringify(record.reference),
           record.automation === undefined ? null : JSON.stringify(record.automation),
-          record.payload === undefined ? null : JSON.stringify(record.payload), JSON.stringify(record.dependencies), record.dependencies.length);
+          record.payload === undefined ? null : JSON.stringify(record.payload), JSON.stringify(record.dependencies), record.dependencies.length, Number(record.requiresExternalPackage === true));
       }
       const insertAsset = this.db.prepare('INSERT INTO studio_assets VALUES (?, ?, ?, ?)');
       for (const asset of assets) insertAsset.run(pkg.revision, asset.path, asset.status, asset.sha256 ?? null);
@@ -109,11 +114,11 @@ export class StudioLibrary {
     if (query.folder) params.push(query.folder);
     const total = z.object({ total: z.number() }).parse(this.db.prepare('SELECT count(*) AS total FROM studio_records WHERE ' + filter).get(...params)).total;
     const page = Math.min(query.page, Math.max(0, Math.ceil(total / STUDIO_LIBRARY_PAGE_SIZE) - 1));
-    const entries = this.db.prepare('SELECT id,name,collection,source_pack,status,dependency_count FROM studio_records WHERE ' + filter +
+    const entries = this.db.prepare('SELECT id,name,collection,source_pack,status,dependency_count,requires_external FROM studio_records WHERE ' + filter +
       ' ORDER BY normalized_name, id LIMIT ? OFFSET ?').all(...params, STUDIO_LIBRARY_PAGE_SIZE, page * STUDIO_LIBRARY_PAGE_SIZE)
       .map(raw => {
         const row = RecordRow.parse(raw);
-        return { id: row.id, name: row.name, collection: row.collection, sourcePack: row.source_pack, status: row.status, dependencyCount: row.dependency_count };
+        return { id: row.id, name: row.name, collection: row.collection, sourcePack: row.source_pack, status: row.status, dependencyCount: row.dependency_count, ...(row.requires_external ? { requiresExternalPackage: true } : {}) };
       });
     const folderTrail = query.folder ? this.folderTrail(query.revision, query.folder) : undefined;
     return { total, page, entries, ...(folderTrail ? {folderTrail} : {}) };
@@ -261,7 +266,7 @@ export class StudioLibrary {
 
   /** Busca fechamento transitivo dos vínculos sem carregar a biblioteca inteira. */
   resolveSelection(selection: StudioLibrarySelection): ContentPayload[] {
-    const read = this.db.prepare('SELECT status,payload,dependencies FROM studio_records WHERE revision=? AND id=?');
+    const read = this.db.prepare('SELECT status,payload,dependencies,requires_external FROM studio_records WHERE revision=? AND id=?');
     const pending = [...new Set(selection.ids)];
     const queued = new Set(pending);
     const entries: ContentPayload[] = [];
@@ -274,6 +279,7 @@ export class StudioLibrary {
       if (!raw) throw new Error('Entrada ou dependência não encontrada na revisão instalada: ' + id);
       const row = PlanRow.parse(raw);
       if (row.status !== 'ready' || row.payload === null) throw new Error('Entrada sem definição nativa compatível: ' + id);
+      if (row.requires_external) throw new Error('A entrada depende de pacote externo; use a ativação da revisão, não a cópia como rascunho.');
       const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
       size += JSON.stringify(payload.definition).length;
       if (size > MAX_CONTENT_TOTAL_SIZE) throw new Error('A seleção e suas dependências excedem o tamanho máximo de homebrew.');

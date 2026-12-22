@@ -5,13 +5,15 @@ import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
   ContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
-  type SessionCharacter, type SessionState, SessionStateSchema,
+  type ContentPayload, type SessionCharacter, type SessionState, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
+import { makeToken } from '../../shared/protocol/test-fixtures';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
 import { presentMonsterBlock } from '../compendium';
 import { contentReferenceProblem } from './content';
+import { studioRevisionMigration, studioRevisionProblem, studioRevisionSummary } from '../compendium-studio/revision-change';
 import { HostSession, type IntentOutcome, type SessionDeps } from './executor';
 
 /** Catálogo de conteúdo de todos os tipos (nota 0232). */
@@ -625,5 +627,356 @@ describe('pacotes de campanha ativos', () => {
     session.handle(GM.playerId, { kind: 'content.remove', data: { id: draft.id, expectedRevision: draft.revision } });
     expect(applied(session.handle(GM.playerId, disable))).toBe(true);
     expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([]);
+  });
+});
+
+describe('troca explícita de revisão do compêndio', () => {
+  const oldRevision = 'a'.repeat(64);
+  const newRevision = 'b'.repeat(64);
+  const alternateRevision = 'c'.repeat(64);
+  const makeSpell = (id: string, description = 'Test') => ContentPayloadSchema.parse({ kind: 'spell', definition: {
+    id, name: id, level: 0, school: 'evocation', castingTime: '1 action', range: 'Self',
+    components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false,
+    ritual: false, classes: [], description, resolution: [],
+  } });
+  const shared = makeSpell('homebrew_cst_shared');
+  const altered = makeSpell('homebrew_cst_altered');
+  const removed = makeSpell('homebrew_cst_removed');
+  const added = makeSpell('homebrew_cst_added');
+  const newAltered = makeSpell('homebrew_cst_altered', 'New text');
+  const old = [shared, altered, removed];
+  const next = [shared, newAltered, added];
+  const pkg = (revision: string, records = 3) => ({ revision, namespace: 'fixture:revisions', title: 'Fixture',
+    version: revision.slice(0, 1), records, bytes: 200, shards: [revision] });
+  function setup() {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'>) => (state.compendiumPackages ?? []).flatMap(entry =>
+      entry.revision === oldRevision ? old : entry.revision === newRevision ? next : [shared]);
+    const fixture = table({ packageEntries: entries, compendium: state => campaignCompendium(compendium, state.content, entries(state)) });
+    expect(applied(fixture.session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    return fixture;
+  }
+  const update: Intent = { kind: 'content.enable_package', data: { package: pkg(newRevision), expectedRevision: oldRevision } };
+  const draftWithSpell = (spellId: string) => ContentPayloadSchema.parse({ kind: 'feat', definition: {
+    id: 'homebrew_test_revision_feat', name: 'Dependency', category: 'origin', grants: [
+      { kind: 'effect', effect: { type: 'grant_spell', spellId, ability: 'wis', uses: 'at_will' } },
+    ],
+  } });
+
+  it('conta diferenças e troca atomicamente só com a revisão ativa esperada', () => {
+    expect(studioRevisionSummary(old, next)).toEqual({ added: 1, changed: 1, removed: 1, unchanged: 1 });
+    const { session, records } = setup();
+    expect(reason(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(newRevision) } }))).toContain('revisão ativa mudou');
+    expect(reason(session.handle(ANA.playerId, update))).toBeDefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: draftWithSpell(shared.definition.id) } }))).toBe(true);
+    const original = records();
+    const outcome = session.handle(GM.playerId, update);
+    expect(applied(outcome)).toBe(true);
+    expect(outcome.change?.ops).toEqual([{ op: 'add', path: '/compendiumPackages', value: [pkg(newRevision)] }]);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(newRevision)]);
+    expect(records()).toEqual(original);
+    expect(reason(session.handle(GM.playerId, update))).toContain('revisão ativa mudou');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision), expectedRevision: newRevision } }))).toBe(true);
+  });
+
+  it.each([altered.definition.id, removed.definition.id])('protege a entrada em uso %s sem alterar o estado', id => {
+    const { session } = setup();
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: draftWithSpell(id) } }))).toBe(true);
+    const original = session.state;
+    expect(reason(session.handle(GM.playerId, update))).toContain('em uso');
+    expect(session.state).toEqual(original);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(oldRevision)]);
+  });
+
+
+  it('protege dependências transitivas da regra usada e blocos de magia montados', () => {
+    const { session } = setup();
+    const grant = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+      id: 'homebrew_cst_dependent_feat', name: 'Dependent feat', category: 'origin', grants: [
+        { kind: 'effect', effect: { type: 'grant_spell', spellId: altered.definition.id, ability: 'wis', uses: 'at_will' } },
+      ],
+    } });
+    const draft = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+      id: 'homebrew_user_nested_feat', name: 'Nested feat', category: 'origin',
+      grants: [{ kind: 'feat', featId: grant.definition.id }],
+    } });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: draft } }))).toBe(true);
+    expect(studioRevisionProblem(session.state, [...old, grant], [...next, grant])).toContain(grant.definition.id);
+    // A referência montada aparece como ID composto em estado vivo, não como o ID da magia.
+    const blockId = 'spell_block:' + altered.definition.id + ':-:1:0:10:0';
+    const token = makeToken({ monsterId: blockId });
+    const state = { ...session.state, tokens: { [token.id]: token } };
+    expect(studioRevisionProblem(state, old, next)).toContain(altered.definition.id);
+  });
+
+  it('não aceita trocar uma revisão por outra origem ou quando a confirmação expirou', () => {
+    const { session } = setup();
+    const wrong: Intent = { kind: 'content.enable_package', data: { package: { ...pkg(newRevision), namespace: 'other' }, expectedRevision: oldRevision } };
+    expect(reason(session.handle(GM.playerId, wrong))).toContain('revisão ativa mudou');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(alternateRevision, 1), expectedRevision: oldRevision } }))).toBe(true);
+    expect(reason(session.handle(GM.playerId, update))).toContain('revisão ativa mudou');
+  });
+});
+
+describe('travas de dependência externa do compêndio', () => {
+  const targetId = 'homebrew_cst_' + 'a'.repeat(64);
+  const provider = { revision: '1'.repeat(64), namespace: 'module:provider', title: 'Provider', version: '1', records: 1, bytes: 200, shards: ['a'.repeat(64)] };
+  const upgrade = { ...provider, revision: '2'.repeat(64), version: '2', shards: ['b'.repeat(64)] };
+  const consumer = { revision: '3'.repeat(64), namespace: 'module:consumer', title: 'Consumer', version: '1', records: 1, bytes: 200, shards: ['c'.repeat(64)],
+    dependencies: [{ namespace: provider.namespace, revision: provider.revision, kind: 'spell' as const, id: targetId }] };
+  const spell = ContentPayloadSchema.parse({ kind: 'spell', definition: {
+    id: targetId, name: 'Provider spell', level: 0, school: 'evocation', castingTime: '1 action', range: 'Self',
+    components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false, ritual: false,
+    classes: [], description: 'Test', resolution: [],
+  } });
+  const grant = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+    id: 'homebrew_cst_' + 'b'.repeat(64), name: 'Consumer feat', category: 'origin', grants: [
+      { kind: 'effect', effect: { type: 'grant_spell', spellId: targetId, ability: 'wis', uses: 'at_will' } },
+    ],
+  } });
+  const enable = (pkg: typeof provider | typeof consumer): Intent => ({ kind: 'content.enable_package', data: { package: pkg } });
+  function setup() {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'>) => (state.compendiumPackages ?? []).flatMap(pkg =>
+      pkg.namespace === provider.namespace ? [spell] : [grant]);
+    return table({ packageEntries: entries, compendium: state => campaignCompendium(compendium, state.content, entries(state)) });
+  }
+
+  it('exige a revisão provedora e impede sua troca ou remoção enquanto houver dependente ativo', () => {
+    const { session } = setup();
+    expect(reason(session.handle(GM.playerId, enable(consumer)))).toContain('dependência externa');
+    expect(applied(session.handle(GM.playerId, enable(provider)))).toBe(true);
+    expect(reason(session.handle(GM.playerId, enable({ ...consumer, dependencies: [] })))).toContain('sem trava');
+    expect(reason(session.handle(GM.playerId, enable({ ...consumer, dependencies: [{ namespace: provider.namespace, revision: provider.revision, kind: 'spell', id: 'homebrew_cst_' + 'd'.repeat(64) }] })))).toContain('não encontrado');
+    expect(applied(session.handle(GM.playerId, enable(consumer)))).toBe(true);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([provider, consumer]);
+    const before = session.state;
+    expect(reason(session.handle(GM.playerId, { kind: 'content.disable_package', data: { revision: provider.revision } }))).toContain('depende desta revisão');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: upgrade, expectedRevision: provider.revision } }))).toContain('dependência externa');
+    expect(session.state).toEqual(before);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.disable_package', data: { revision: consumer.revision } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: upgrade, expectedRevision: provider.revision } }))).toBe(true);
+    expect(reason(session.handle(GM.playerId, enable(consumer)))).toContain('dependência externa');
+  });
+});
+
+describe('migração de itens em uso de revisões do compêndio', () => {
+  const ring = compendium.items.find(item => item.id === 'ring_of_protection');
+  if (!ring || ring.kind !== 'magic_item') throw new Error('Missing ring');
+  const ids = ['homebrew_cst_' + 'a'.repeat(64), 'homebrew_cst_' + 'b'.repeat(64)];
+  const old = ids.map((id, index) => ContentPayloadSchema.parse({ kind: 'item', definition: { ...ring, id, name: 'Ring ' + String(index) } }));
+  const next = ids.map((id, index) => ContentPayloadSchema.parse({ kind: 'item', definition: { ...ring, id, name: 'Ring ' + String(index),
+    attunement: undefined, activation: 'equipped' } }));
+  const oldRevision = 'a'.repeat(64), newRevision = 'b'.repeat(64);
+  const pkg = (revision: string) => ({ revision, namespace: 'module:items', title: 'Items', version: revision.slice(0, 1),
+    records: ids.length, bytes: 200, shards: [revision] });
+  function setup(replacement = next) {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'> | undefined) => (state?.compendiumPackages ?? []).flatMap(pkg =>
+      pkg.revision === oldRevision ? old : replacement);
+    const resolve = (state: Pick<SessionState, 'compendiumPackages' | 'content'> | undefined) => campaignCompendium(compendium, state?.content, entries(state));
+    const { session } = table({ packageEntries: entries, compendium: resolve, item: (id, state) => resolve(state).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, resolve(state)) });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Ana' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const copies = () => session.state.characters[characterId]?.inventory.items ?? [];
+    for (const id of ids) {
+      expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: id } }))).toBe(true);
+      const instanceId = copies().find(entry => entry.itemId === id)?.instanceId ?? '';
+      expect(applied(session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId, instanceId, equipped: true, attuned: true } }))).toBe(true);
+    }
+    const preview = () => studioRevisionMigration(session.state, old, replacement, resolve({ ...session.state, compendiumPackages: [pkg(newRevision)] }));
+    const upgrade = (migrationDigest?: string): Intent => ({ kind: 'content.enable_package', data: {
+      package: pkg(newRevision), expectedRevision: oldRevision, ...(migrationDigest ? { migrationDigest } : {}),
+    } });
+    return { session, characterId, copies, preview, upgrade };
+  }
+
+  it('perde sintonização de dois itens na mesma ficha apenas após confirmar o plano atualizado', () => {
+    const { session, characterId, copies, preview, upgrade } = setup();
+    const initial = copies().map(entry => ({ ...entry }));
+    const plan = preview();
+    expect(plan.problem).toBeUndefined();
+    expect(plan.ops).toHaveLength(1);
+    expect(plan.migration?.items).toHaveLength(2);
+    expect(plan.migration?.items.every(item => item.copies === 1 && item.changes.some(change => change.includes('sintonização')))).toBe(true);
+    expect(reason(session.handle(GM.playerId, upgrade()))).toContain('confirmada');
+    expect(copies()).toEqual(initial);
+    const instanceId = initial[0]?.instanceId ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId, instanceId, equipped: false } }))).toBe(true);
+    const afterPlayerEdit = session.state;
+    expect(reason(session.handle(GM.playerId, upgrade(plan.migration?.digest)))).toContain('prévia novamente');
+    expect(session.state).toEqual(afterPlayerEdit);
+    const fresh = preview();
+    expect(fresh.migration?.digest).not.toBe(plan.migration?.digest);
+    const outcome = session.handle(GM.playerId, upgrade(fresh.migration?.digest));
+    expect(applied(outcome)).toBe(true);
+    expect(copies()).toMatchObject(initial.map((entry, index) => ({ instanceId: entry.instanceId, itemId: entry.itemId, quantity: entry.quantity,
+      equipped: index !== 0, attuned: false })));
+    expect(outcome.change?.ops.map(op => op.path)).toEqual(['/compendiumPackages', '/characters/' + characterId + '/inventory']);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(newRevision)]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('recusa substituir o tipo de um item em uso e não altera nenhuma cópia', () => {
+    const weapon = compendium.items.find(item => item.id === 'longsword');
+    if (!weapon || !ids[0]) throw new Error('Missing item');
+    const incompatible = [ContentPayloadSchema.parse({ kind: 'item', definition: { ...weapon, id: ids[0] } }), ...next.slice(1)];
+    const { session, preview, upgrade } = setup(incompatible);
+    const before = session.state;
+    expect(preview().problem).toContain('tipo');
+    expect(reason(session.handle(GM.playerId, upgrade('f'.repeat(64))))).toContain('tipo');
+    expect(session.state).toEqual(before);
+  });
+});
+
+describe('migração de criaturas em uso de revisões do compêndio', () => {
+  const source = compendium.creatures.find(creature => creature.id === 'goblin_warrior');
+  if (!source) throw new Error('Missing goblin');
+  const id = 'homebrew_cst_' + 'c'.repeat(64);
+  const trait = { id: 'daily_trait', name: 'Daily trait', description: 'Two uses', limit: { per: 'day' as const, count: 2 }, effects: [] };
+  const oldCreature = { ...source, id, name: 'Imported creature', size: ['small' as const], traits: [...source.traits, trait] };
+  const old = ContentPayloadSchema.parse({ kind: 'creature', definition: oldCreature });
+  const nextCreature = { ...oldCreature, name: 'Corrected creature', ac: 19, size: ['small' as const, 'medium' as const], hp: { average: 30, formula: '6d6+9' },
+    traits: [...source.traits, { ...trait, limit: { per: 'day' as const, count: 1 } }] };
+  const next = ContentPayloadSchema.parse({ kind: 'creature', definition: nextCreature });
+  const oldRevision = 'a'.repeat(64), newRevision = 'b'.repeat(64);
+  const pkg = (revision: string) => ({ revision, namespace: 'module:creatures', title: 'Creatures', version: revision.slice(0, 1), records: 1, bytes: 200, shards: [revision] });
+  function setup(replacement = next) {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'> | undefined) => (state?.compendiumPackages ?? []).map(pkg => pkg.revision === oldRevision ? old : replacement);
+    const resolve = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined) => campaignCompendium(compendium, state?.content, entries(state));
+    const lookup = (key: string, state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined) => resolve(state).creatures.find(creature => creature.id === key);
+    const { session } = table({ compendium: resolve, packageEntries: entries, creature: lookup,
+      monsterExists: (key, state) => lookup(key, state) !== undefined, monsterHpMax: (key, state) => lookup(key, state)?.hp.average });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 20, height: 20 } }))).toBe(true);
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Carl', position: { x: 0, y: 0 }, size: 'small',
+      monsterId: id, ownerIds: [ANA.playerId], hpMax: 27 } }))).toBe(true);
+    const tokenId = Object.keys(session.state.tokens)[0] ?? '';
+    const spend = () => session.handle(ANA.playerId, { kind: 'monster.use', data: { tokenId, featureId: trait.id, change: 'spend' } });
+    expect(applied(spend())).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'encounter.create', data: { name: 'Patrol', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const encounter = Object.values(session.state.encounters ?? {})[0];
+    if (!encounter) throw new Error('Missing encounter');
+    expect(applied(session.handle(GM.playerId, { kind: 'encounter.blueprint.save', data: { encounterId: encounter.id, expectedRevision: encounter.revision,
+      blueprint: { variants: [{ name: 'Normal', enemies: [{ monsterId: id, min: 1, positions: [{ x: 0, y: 0 }], equipment: [] }], loot: [] }] } } }))).toBe(true);
+    const preview = () => studioRevisionMigration(session.state, [old], [replacement], resolve({ ...session.state, compendiumPackages: [pkg(newRevision)] }));
+    const upgrade = (migrationDigest?: string): Intent => ({ kind: 'content.enable_package', data: { package: pkg(newRevision),
+      expectedRevision: oldRevision, ...(migrationDigest ? { migrationDigest } : {}) } });
+    return { session, tokenId, spend, preview, upgrade };
+  }
+
+  it('preserva a instância, a reserva de usos e o modelo de encontro, usando as novas estatísticas', () => {
+    const { session, tokenId, spend, preview, upgrade } = setup();
+    const initial = preview();
+    expect(initial.problem).toBeUndefined();
+    expect(initial.migration?.creatures).toMatchObject([{ id, tokens: 1, encounters: 1 }]);
+    expect(reason(session.handle(GM.playerId, upgrade()))).toContain('confirmada');
+    expect(applied(spend())).toBe(true);
+    const snapshot = session.state;
+    expect(reason(session.handle(GM.playerId, upgrade(initial.migration?.digest)))).toContain('prévia novamente');
+    expect(session.state).toEqual(snapshot);
+    const confirmed = preview();
+    expect(applied(session.handle(GM.playerId, upgrade(confirmed.migration?.digest)))).toBe(true);
+    expect(session.state.tokens[tokenId]).toEqual(snapshot.tokens[tokenId]);
+    expect(session.state.tokens[tokenId]).toMatchObject({ hp: { max: 27 }, size: 'small', uses: { spent: { daily_trait: 2 } } });
+    expect(session.state.encounters).toEqual(snapshot.encounters);
+    expect(session.blockOf(session.state.tokens[tokenId] ?? makeToken())?.ac).toBe(19);
+    expect(reason(spend())).toContain('sem usos');
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(newRevision)]);
+  });
+
+  it('recusa tamanho incompatível e mudança da identidade de um uso gasto, sem alterar estado', () => {
+    const incompatible = [
+      ContentPayloadSchema.parse({ kind: 'creature', definition: { ...nextCreature, size: ['large'] } }),
+      ContentPayloadSchema.parse({ kind: 'creature', definition: { ...nextCreature, traits: source.traits } }),
+    ];
+    for (const replacement of incompatible) {
+      const { session, preview, upgrade } = setup(replacement);
+      const snapshot = session.state;
+      expect(preview().problem).toMatch(/tamanho em uso|recurso gasto/);
+      expect(reason(session.handle(GM.playerId, upgrade('f'.repeat(64))))).toMatch(/tamanho em uso|recurso gasto/);
+      expect(session.state).toEqual(snapshot);
+    }
+  });
+});
+
+describe('migração de regras de personagem em revisões do compêndio', () => {
+  const fighter = compendium.classes.find(entry => entry.id === 'fighter');
+  if (!fighter) throw new Error('Missing class');
+  const classId = 'homebrew_cst_' + 'd'.repeat(64);
+  const spellId = 'homebrew_cst_' + 'e'.repeat(64);
+  const speciesId = 'homebrew_cst_' + 'f'.repeat(64);
+  const imported = ContentPayloadSchema.parse({ kind: 'class', definition: { ...fighter, id: classId, name: 'Imported fighter' } });
+  const updated = ContentPayloadSchema.parse({ kind: 'class', definition: { ...fighter, id: classId, name: 'Imported fighter', hitDie: 12 } });
+  const spell = (level: number, description: string) => ContentPayloadSchema.parse({ kind: 'spell', definition: {
+    id: spellId, name: 'Imported cantrip', level, school: 'evocation', castingTime: '1 action', range: 'Self',
+    components: { verbal: true, somatic: false }, duration: 'Instantaneous', concentration: false, ritual: false,
+    classes: [], description, resolution: [],
+  } });
+  const species = ContentPayloadSchema.parse({ kind: 'species', definition: { ...dwarf, id: speciesId,
+    levels: dwarf.levels.map((row, index) => index === 0 ? { ...row, grants: [...row.grants,
+      { kind: 'effect', effect: { type: 'grant_spell', spellId, ability: 'wis', uses: 'at_will' } }] } : row),
+  } });
+  const oldRevision = '1'.repeat(64), newRevision = '2'.repeat(64);
+  function setup(old: ContentPayload[], next: ContentPayload[], rule: 'class' | 'species') {
+    const pkg = (revision: string) => ({ revision, namespace: 'module:builds', title: 'Builds', version: revision.slice(0, 1), records: old.length, bytes: 200, shards: [revision] });
+    const entries = (state: Pick<SessionState, 'compendiumPackages'> | undefined) => (state?.compendiumPackages ?? []).flatMap(pkg => pkg.revision === oldRevision ? old : next);
+    const resolve = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined) => campaignCompendium(compendium, state?.content, entries(state));
+    const { session } = table({ packageEntries: entries, compendium: resolve,
+      characterSheet: (character, state) => characterSheet(character, resolve(state)).sheet ?? undefined });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Adventurer' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    const steps = CharacterSchema.shape.steps.parse(JSON.parse(JSON.stringify(fixture.steps.slice(0, 3))
+      .replaceAll(rule === 'class' ? '"fighter"' : '"dwarf"', JSON.stringify(rule === 'class' ? classId : speciesId))));
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps } }))).toBe(true);
+    const record = () => {
+      const character = session.state.characters[characterId];
+      if (!character) throw new Error('Missing character');
+      return character;
+    };
+    const sheet = () => characterSheet(record(), resolve(session.state)).sheet;
+    const preview = () => studioRevisionMigration(session.state, old, next, resolve({ ...session.state, compendiumPackages: [pkg(newRevision)] }), resolve(session.state));
+    const upgrade = (migrationDigest?: string): Intent => ({ kind: 'content.enable_package', data: { package: pkg(newRevision),
+      expectedRevision: oldRevision, ...(migrationDigest ? { migrationDigest } : {}) } });
+    return { session, characterId, record, sheet, preview, upgrade };
+  }
+
+  it('recalcula uma classe compatível sem refazer escolhas e rejeita a confirmação obsoleta', () => {
+    const { session, characterId, record, sheet, preview, upgrade } = setup([imported], [updated], 'class');
+    const before = sheet()?.hpMax.total;
+    const plan = preview();
+    expect(plan.problem).toBeUndefined();
+    expect(plan.migration?.characters).toMatchObject([{ id: characterId, rules: 1 }]);
+    expect(reason(session.handle(GM.playerId, upgrade()))).toContain('confirmada');
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
+    const edited = record();
+    expect(reason(session.handle(GM.playerId, upgrade(plan.migration?.digest)))).toContain('prévia novamente');
+    const fresh = preview();
+    expect(applied(session.handle(GM.playerId, upgrade(fresh.migration?.digest)))).toBe(true);
+    expect(record()).toEqual(edited);
+    expect(sheet()?.complete).toBe(true);
+    expect(sheet()?.hpMax.total).toBe((before ?? 0) + 2);
+  });
+
+  it('atualiza magia concedida por uma espécie sem perder seu vínculo', () => {
+    const { session, record, sheet, preview, upgrade } = setup([species, spell(0, 'old')], [species, spell(0, 'new')], 'species');
+    expect(sheet()?.spellcasting.castable).toEqual(expect.arrayContaining([expect.objectContaining({ spellId, level: 0 })]));
+    const snapshot = record();
+    const plan = preview();
+    expect(plan.problem).toBeUndefined();
+    expect(plan.migration?.characters[0]?.rules).toBe(2);
+    expect(applied(session.handle(GM.playerId, upgrade(plan.migration?.digest)))).toBe(true);
+    expect(record()).toEqual(snapshot);
+    expect(sheet()?.spellcasting.castable).toEqual(expect.arrayContaining([expect.objectContaining({ spellId, level: 0 })]));
+  });
+
+  it('recusa a mudança de círculo de uma magia conhecida e conserva a ficha', () => {
+    const { session, preview, upgrade } = setup([species, spell(0, 'old')], [species, spell(1, 'new')], 'species');
+    const snapshot = session.state;
+    expect(preview().problem).toMatch(/círculo|validação|escolhas/);
+    expect(reason(session.handle(GM.playerId, upgrade('a'.repeat(64))))).toMatch(/círculo|validação|escolhas/);
+    expect(session.state).toEqual(snapshot);
   });
 });

@@ -23,9 +23,10 @@ import { MAX_SOUND_BYTES } from '../shared/map-effect';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
 import type { ContentPayload } from '../shared/protocol/content';
-import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioRevisionSchema, type StudioImportResult } from '../shared/compendium-studio';
+import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioActivationSchema, type StudioImportResult, type StudioActivation, type StudioRevisionPreview } from '../shared/compendium-studio';
 import { StudioLibrary } from './db/studio-library';
 import { StudioPackageResolver } from './compendium-studio/resolver';
+import { studioRevisionMigration, studioRevisionSummary } from './compendium-studio/revision-change';
 import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
 import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
 import { runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
@@ -390,7 +391,8 @@ async function installStudioPackage(table: TableController, id: string) {
   } finally { studioJob = undefined; }
 }
 
-async function enableStudioPackage(table: TableController, assets: AssetStore, revision: string): Promise<null> {
+async function enableStudioPackage(table: TableController, assets: AssetStore, request: StudioActivation, preview: boolean): Promise<StudioRevisionPreview> {
+  const { revision, expectedRevision, migrationDigest } = request;
   gmContent(table);
   const campaign = table.view()?.state.campaign.id;
   if (!campaign || studioJob) throw new TableError('Aguarde a operação com pacote em andamento.');
@@ -403,15 +405,31 @@ async function enableStudioPackage(table: TableController, assets: AssetStore, r
     if (!pkg || !state || state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
     const existing = state.compendiumPackages ?? [];
     const previous = existing.find(old => old.namespace === pkg.namespace);
-    if (previous && previous.revision !== pkg.revision) throw new TableError('Outra revisão dessa origem já está ativa.');
+    const replacing = previous !== undefined && previous.revision !== pkg.revision;
+    if (replacing ? previous.revision !== expectedRevision : expectedRevision !== undefined) {
+      throw new TableError('A revisão ativa mudou. Confira a troca novamente.');
+    }
     const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
-    if (!checked.success) throw new TableError('Origem já ativa ou biblioteca acima dos limites.');
+    if (!checked.success) throw new TableError(checked.error.issues[0]?.message ?? 'Origem já ativa ou biblioteca acima dos limites.');
     await studioResolver.prepare({ compendiumPackages: checked.data }, hash => Promise.resolve(assets.read(hash)?.bytes));
     gmContent(table);
-    if (table.view()?.state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
-    const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg } }));
+    const current = table.view()?.state;
+    if (!current || current.campaign.id !== campaign ||
+        JSON.stringify(current.compendiumPackages ?? []) !== JSON.stringify(existing)) {
+      throw new TableError('A mesa ou a revisão ativa mudou durante a preparação do pacote.');
+    }
+    const summary = studioRevisionSummary(previous ? studioResolver.entries({ compendiumPackages: [previous] }) : [],
+      studioResolver.entries({ compendiumPackages: [pkg] }));
+    if (preview) {
+      if (!replacing) return summary;
+      const prospective = { ...current, compendiumPackages: checked.data };
+      const plan = studioRevisionMigration(current, studioResolver.entries(current), studioResolver.entries(prospective), getCompendium(prospective), getCompendium(current));
+      return { ...summary, ...(plan.problem ? { problem: plan.problem } : {}), ...(plan.migration ? { migration: plan.migration } : {}) };
+    }
+    const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg, ...(expectedRevision ? { expectedRevision } : {}),
+      ...(migrationDigest ? { migrationDigest } : {}) } }));
     if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Ativação não concluída.');
-    return null;
+    return summary;
   } catch (error) { throw new TableError(error instanceof Error ? error.message : 'Não foi possível habilitar o pacote.'); }
   finally { studioJob = undefined; }
 }
@@ -636,7 +654,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
   handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
   handle(IpcChannel.installStudioPackage, payload => installStudioPackage(table, parse(UuidSchema, payload)));
-  handle(IpcChannel.enableStudioPackage, payload => enableStudioPackage(table, assets, parse(StudioRevisionSchema, payload)));
+  handle(IpcChannel.enableStudioPackage, payload => enableStudioPackage(table, assets, parse(StudioActivationSchema, payload), false));
+  handle(IpcChannel.previewStudioRevision, payload => enableStudioPackage(table, assets, parse(StudioActivationSchema, payload), true));
   handle(IpcChannel.listStudioPackages, () => { gmContent(table); return withStudioLibrary(library => library.list()); });
   handle(IpcChannel.browseStudioPackage, payload => {
     gmContent(table);

@@ -9,6 +9,8 @@ import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
+import { studioRevisionMigration } from '../compendium-studio/revision-change';
+import { studioDependencyProblem } from '../compendium-studio/dependency-locks';
 
 type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
 
@@ -206,20 +208,43 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       const pkg = intent.data.package;
       const existing = ctx.current.compendiumPackages ?? [];
       const previous = existing.find(old => old.namespace === pkg.namespace);
-      if (previous && previous.revision !== pkg.revision) throw violation('Já existe outra revisão ativa dessa origem.');
+      const replacing = previous !== undefined && previous.revision !== pkg.revision;
+      if (replacing ? previous.revision !== intent.data.expectedRevision : intent.data.expectedRevision !== undefined) {
+        throw violation('A revisão ativa mudou. Confira a troca novamente.');
+      }
+      if (!replacing && intent.data.migrationDigest !== undefined) throw violation('Não há migração de revisão para confirmar.');
       if (previous && isDeepStrictEqual(previous, pkg)) return [];
       const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
-      if (!checked.success || !ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Pacote acima dos limites ou biblioteca indisponível.');
+      if (!checked.success) throw violation(checked.error.issues[0]?.message ?? 'Pacote acima dos limites.');
+      if (!ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Biblioteca indisponível.');
       const state = { ...ctx.current, compendiumPackages: checked.data };
       let prospective: Compendium;
       let entries: readonly ContentPayload[];
+      let before: readonly ContentPayload[];
+      let dependencyProblem: string | undefined;
+      const packageEntries = ctx.deps.packageEntries.bind(ctx.deps);
       try {
+        before = ctx.deps.packageEntries(ctx.current);
         entries = ctx.deps.packageEntries(state);
-        if (previous && !isDeepStrictEqual(ctx.deps.packageEntries(ctx.current), entries)) {
-          throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
-        }
         prospective = ctx.deps.compendium(state);
+        dependencyProblem = studioDependencyProblem(checked.data, pkg => packageEntries({ compendiumPackages: [pkg] }));
       } catch { throw violation('Os fragmentos do pacote ainda não estão disponíveis.'); }
+      if (dependencyProblem) throw violation(dependencyProblem);
+      if (previous && !replacing && (!isDeepStrictEqual(before, entries) ||
+          !isDeepStrictEqual(previous.dependencies ?? [], pkg.dependencies ?? []))) {
+        throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
+      }
+      let migrationOps: PatchOp[] = [];
+      let visionMapIds: string[] = [];
+      if (replacing) {
+        const plan = studioRevisionMigration(ctx.current, before, entries, prospective, ctx.deps.compendium(ctx.current));
+        if (plan.problem) throw violation(plan.problem);
+        if (plan.migration?.digest !== intent.data.migrationDigest) {
+          throw violation('A migração mudou ou ainda não foi confirmada. Confira a prévia novamente.');
+        }
+        migrationOps = plan.ops;
+        visionMapIds = plan.visionMapIds ?? [];
+      }
       const seen = new Set<string>();
       const overrides = new Set(Object.values(ctx.current.content ?? {}).filter(record => record.status === 'published')
         .map(record => record.kind + ':' + record.definition.id));
@@ -231,12 +256,22 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         const issue = contentReferenceProblem(prospective, entry);
         if (issue) throw violation(issue);
       }
-      return [{ op: 'add', path: '/compendiumPackages', value: checked.data }];
+      if (replacing) {
+        for (const record of Object.values(ctx.current.content ?? {})) {
+          if (record.status !== 'published') continue;
+          const issue = contentReferenceProblem(prospective, record);
+          if (issue) throw violation(issue);
+        }
+      }
+      const ops: PatchOp[] = [{ op: 'add', path: '/compendiumPackages', value: checked.data }, ...migrationOps];
+      return visionMapIds.length ? ctx.inSequence(ops, visionMapIds.map(mapId =>
+        () => recordExploredOps(ctx, ctx.map(mapId), Object.values(ctx.current.tokens)))) : ops;
     }
     case 'content.disable_package': {
       const existing = ctx.current.compendiumPackages ?? [];
       const next = existing.filter(pkg => pkg.revision !== intent.data.revision);
       if (next.length === existing.length || !ctx.deps.packageEntries || !ctx.deps.compendium) throw violation('Pacote ativo inexistente.');
+      if (!ActiveStudioPackagesSchema.safeParse(next).success) throw violation('Outro pacote ativo depende desta revisão. Desative-o primeiro.');
       if (ctx.current.combat !== null || Object.keys(ctx.current.pendingAttacks).length || Object.keys(ctx.current.pendingSaves).length) {
         throw violation('Encerre o combate e as ações pendentes antes de desativar um pacote.');
       }

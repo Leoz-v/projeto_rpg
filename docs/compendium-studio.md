@@ -13,7 +13,14 @@ Cada coleção declara id, título, tipo, contagem, formato (rules-engine ou
 reference), caminho do array de registros e suplemento por id.
 O produtor pode incluir `producer.version` e `producer.rulesSchema`;
 o último identifica a versão binária do conversor por SHA-256, não garante
-compatibilidade nem autentica o conteúdo. Exportações v2 antigas continuam válidas.
+compatibilidade nem autentica o conteúdo. Exportações v2 antigas continuam válidas. O manifesto pode declarar
+externalReferences: [{ alias, kind, namespace, sourcePack, sourceId, revision }].
+Cada alias aponta para a identidade de uma regra e para a revisão SHA-256
+exata de outro pacote. O provedor deve estar ativo antes do dependente.
+Não há busca por nome nem conversão implícita dos documentos brutos.
+A instalação registra as travas das referências utilizadas; a cópia para
+rascunhos não inclui regras que dependam delas. A troca ou desativação do
+provedor fica bloqueada enquanto houver dependentes ativos (nota 0300).
 
 O catálogo associa cada id ao documento de origem (pack e id), pasta,
 imagens, variantes e vínculos. A lista de assets aponta para caminhos com
@@ -53,8 +60,8 @@ Implementado:
 
 Pendências:
 
-- Troca segura de revisão, migração de referências, dependências externas e
-  backup portátil de pacotes.
+- Migração de efeitos ativos, pergaminhos e referências incompatíveis; backup portátil de
+  pacotes; seleção visual de dependências externas.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
 - Interpretador declarativo de automações, com validação de capacidades e
@@ -136,5 +143,11 @@ A desativação conserva o pacote instalado; bloqueia a remoção enquanto
 uma definição removida estiver em uso no estado atual ou houver combate
 ou ações de ataque/salvaguarda pendentes. A campanha aberta em outra
 instalação precisa dos fragmentos de assets, assim como os mapas existentes.
-A troca de revisão com migração de referências e o backup portátil de
-pacotes ainda não estão implementados.
+A troca explícita de revisão (nota 0299) mostra uma prévia das diferenças
+nas regras e exige a revisão ativa esperada. A troca preserva os objetos
+da mesa e rejeita remoções e alterações incompatíveis em uso, incluindo
+dependências transitivas. Quando itens compatíveis mudam, a reconciliação
+nativa ajusta as cópias em inventários e encontros após confirmação do
+plano (nota 0301). A revisão e a migração são atômicas. Criaturas de identidade estável também podem receber o novo bloco, preservando PV, inventário, usos gastos, retrato e tamanho da instância; modelos de encontro conservam a pegada padrão. Mudanças incompatíveis em recursos usados, transformações e áreas ativas são recusadas (nota 0302). Classes, espécies, antecedentes, talentos e magias em fichas podem mudar se o motor validar a construção anterior e prospectiva sem perder escolhas ou reservas em uso. O mesmo plano confirmado preserva o estado e recalcula as fichas (nota 0303). A troca para uma revisão anterior usa as mesmas verificações.
+Ambas as revisões permanecem instaladas. A migração das demais referências alteradas
+em uso e o backup portátil de pacotes ainda não estão implementados.

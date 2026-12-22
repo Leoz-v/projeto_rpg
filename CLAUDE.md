@@ -216,7 +216,7 @@ Posições de tokens e medições usam unidades lógicas do grid (`1 célula = 5
 
 ## Importação de compêndios
 
-- A prévia de pacotes do Compendium Studio lê o manifesto v2 em worker do main, sem executar programas. A importação de pequenos pacotes cria rascunhos atomicamente pelo Host, com identidade e referências mapeadas e sem publicação automática. Veja [contrato de importação](docs/compendium-studio.md) e notas 0292–0298. Revisões locais são indexadas em studio-compendium.db; seleções e suas dependências podem virar rascunhos e ser publicadas em grupo. Revisões ativas guardam apenas descritores na campanha; fragmentos de regras nativas usam o AssetStore e são carregados antes de entregar o estado a cada cliente.
+- A prévia de pacotes do Compendium Studio lê o manifesto v2 em worker do main, sem executar programas. A importação de pequenos pacotes cria rascunhos atomicamente pelo Host, com identidade e referências mapeadas e sem publicação automática. Veja [contrato de importação](docs/compendium-studio.md) e notas 0292–0303. A revisão de regras de personagem usa as mesmas escolhas no motor anterior e prospectivo e exige validação e confirmação. Os blocos de criaturas migráveis atualizam estatísticas e visão sem recriar tokens ou redefinir PV e recursos. A reconciliação de itens em uso usa o mesmo motor dos itens publicados e exige confirmação do plano. As dependências externas são identificadas por origem e travadas na revisão exata do provedor. A troca explícita da revisão ativa protege referências em uso e preserva revisões instaladas. Revisões locais são indexadas em studio-compendium.db; seleções e suas dependências podem virar rascunhos e ser publicadas em grupo. Revisões ativas guardam apenas descritores na campanha; fragmentos de regras nativas usam o AssetStore e são carregados antes de entregar o estado a cada cliente.
 
 ## Histórico do projeto
 
@@ -245,7 +245,7 @@ pnpm test:e2e
 # Checagem de tipos (4 projetos em paralelo) e lint em todo o workspace
 pnpm typecheck && pnpm lint
 
-# Lint completo, sem cache (o da CI; nota 0249)
+# Lint completo, sem cache, em processos isolados (CI; notas 0249 e 0304)
 pnpm lint:full
 
 # Um arquivo de ponta a ponta, depois de `pnpm exec electron-vite build`

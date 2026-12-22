@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { isPackagePath, StudioManifestSchema, StudioPackRecordsSchema } from '../../shared/compendium-studio';
-import { inspectStudioPackage } from './reader';
+import { inspectStudioPackage, readStudioPackage } from './reader';
+import { StudioLibrary } from '../db/studio-library';
+import { prepareStudioRevision } from './prepare';
+import { studioDefinitionId } from './mapping';
 
 const fixture = fileURLToPath(new URL('./fixtures/v2/', import.meta.url));
 const temporary: string[] = [];
@@ -89,6 +92,38 @@ describe('prévia de pacote Compendium Studio', () => {
     const root = await copyFixture();
     await writeFile(join(root, 'dependencies.json'), '{"x":'.repeat(70) + '0' + '}'.repeat(70));
     await expect(inspectStudioPackage(join(root, 'manifest.json'))).rejects.toThrow('estrutura profunda');
+  });
+
+  it('resolve alias externo declarado, preserva a trava e não cria rascunho sem provedor', async () => {
+    const root = await copyFixture();
+    const reference = { alias: 'fixture_external_class', kind: 'class' as const, namespace: 'module:provider',
+      sourcePack: 'classes', sourceId: 'external-class', revision: 'a'.repeat(64) };
+    await mutate(root, 'manifest.json', StudioManifestSchema, manifest => { manifest.externalReferences = [reference]; });
+    await mutate(root, 'packs/spells.json', StudioPackRecordsSchema, records => {
+      if (records[0]) records[0].classes = [reference.alias];
+    });
+    const inspection = await readStudioPackage(join(root, 'manifest.json'));
+    const expected = { namespace: reference.namespace, revision: reference.revision, kind: reference.kind,
+      id: studioDefinitionId(reference.namespace, reference) };
+    expect(inspection.preview.externalDependencies).toEqual([expected]);
+    expect(inspection.preview.importable).toBe(1);
+    const record = inspection.library.records.find(row => row.collection === 'spells');
+    expect(record?.payload).toMatchObject({ kind: 'spell', definition: { classes: [expected.id] } });
+    expect(record?.requiresExternalPackage).toBe(true);
+    if (!record) throw new Error('Missing spell');
+    const database = join(root, 'library.db');
+    const library = StudioLibrary.open(database);
+    try {
+      expect(library.install(inspection.library, 1).externalDependencies).toEqual([expected]);
+      expect(library.browse({ revision: inspection.revision, query: '', page: 0 }).entries.find(row => row.id === record.id))
+        .toMatchObject({ requiresExternalPackage: true });
+      expect(() => library.resolveSelection({ revision: inspection.revision, ids: [record.id] })).toThrow('pacote externo');
+    } finally { library.close(); }
+    const descriptor = prepareStudioRevision(database, inspection.revision, join(root, 'cache'));
+    expect(descriptor.dependencies).toEqual([expected]);
+    await mutate(root, 'manifest.json', StudioManifestSchema, manifest => { manifest.externalReferences = []; });
+    const undeclared = await readStudioPackage(join(root, 'manifest.json'));
+    expect(undeclared.library.records.find(row => row.collection === 'spells')?.status).toBe('blocked');
   });
 
   it('aceita metadados opcionais do novo produtor', async () => {
