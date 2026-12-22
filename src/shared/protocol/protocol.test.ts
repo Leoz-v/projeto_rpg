@@ -151,6 +151,33 @@ describe('client messages', () => {
   });
 });
 
+describe('NPC spellbook protocol', () => {
+  it('validates NPC spell markers without accepting arbitrary roll formulas', () => {
+    const data = { tokenId: TOKEN, spellId: 'fireball', marker: '[[/r 1d6]]' };
+    expect(ok(IntentSchema, { kind: 'dice.npc_spell_inline_roll', data })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'dice.npc_spell_inline_roll', data: { ...data, formula: '100d20' } })).toBe(false);
+    expect(ok(IntentSchema, { kind: 'dice.npc_spell_inline_roll', data: { ...data, marker: '' } })).toBe(false);
+  });
+
+  it('checks concentration identity and manual save DC, keeping legacy end requests', () => {
+    const data = { tokenId: TOKEN, spellId: 'hold_person', castingId: ID };
+    expect(ok(IntentSchema, { kind: 'monster.concentration_check', data: { ...data, dc: 10 } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'monster.concentration_check', data: { ...data, dc: 31 } })).toBe(false);
+    expect(ok(IntentSchema, { kind: 'concentration.end', data })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'concentration.end', data: { tokenId: TOKEN } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'concentration.end', data: { tokenId: TOKEN, castingId: ID } })).toBe(false);
+    expect(ok(IntentSchema, { kind: 'concentration.end', data: { characterId: HERO } })).toBe(true);
+  });
+
+  it('accepts immediate initial spell effects but not duplicate or client-generated entry IDs', () => {
+    const part = { part: 0, targetTokenIds: [TOKEN] };
+    const data = { tokenId: TOKEN, spellId: 'fireball' };
+    expect(ok(IntentSchema, { kind: 'monster.cast', data: { ...data, effects: [part] } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'monster.cast', data: { ...data, effects: [part, part] } })).toBe(false);
+    expect(ok(IntentSchema, { kind: 'monster.cast', data: { ...data, effects: [{ ...part, entryId: ID }] } })).toBe(false);
+  });
+});
+
 describe('host messages', () => {
   it('accepts the documented examples', () => {
     const messages = [
