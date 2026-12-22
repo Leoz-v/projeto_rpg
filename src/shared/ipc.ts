@@ -10,6 +10,9 @@ import type { SpellClassOption } from './spell-class-sources';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 
+/** Tamanho máximo de um erro que a tela manda ao registro local. */
+export const MAX_ERROR_REPORT_CHARS = 4_000;
+
 /** As cópias de um item publicado que mudam com a definição nova, por dono, ou o que impede a mudança (nota 0248). */
 export interface ItemEditPreview {
   owners: { owner: string; changes: string[] }[];
@@ -31,6 +34,8 @@ export interface TokenVisionPreview {
 /** Canais de IPC. `table:event` vai do main para o renderer; os outros são `invoke`. */
 export const IpcChannel = {
   getAppInfo: 'app:get-info',
+  reportError: 'diagnostics:report',
+  copyDiagnostics: 'diagnostics:copy',
   getPreferences: 'app:get-preferences',
   listCampaigns: 'campaigns:list',
   deleteCampaign: 'campaigns:delete',
@@ -459,6 +464,10 @@ export interface RecoveryPreview {
 /** API exposta pelo preload em `window.vtt`. */
 export interface VttApi {
   getAppInfo(): Promise<IpcResult<AppInfo>>;
+  /** Põe um erro da tela no registro local (nota 0272). */
+  reportError(text: string): Promise<IpcResult<null>>;
+  /** Copia o registro local de erros para a área de transferência. */
+  copyDiagnostics(): Promise<IpcResult<null>>;
   getPreferences(): Promise<IpcResult<Preferences>>;
   /** Campanhas hospedadas aqui, da mais recente para a mais antiga. */
   listCampaigns(): Promise<IpcResult<CampaignSummary[]>>;

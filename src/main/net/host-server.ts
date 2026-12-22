@@ -1,3 +1,4 @@
+import { describeError } from '../diagnostics';
 import { sessionAssets } from '../assets/session-assets';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { memoryIdentityKeys, type PlayerIdentityKeys, verifyIdentity } from '../identity';
@@ -179,7 +180,7 @@ export class HostServer {
       }
       if (peer.socket.readyState === WebSocket.OPEN) this.route(peer, decoded.value);
     } catch (err: unknown) {
-      this.log(`erro ao processar mensagem: ${err instanceof Error ? err.message : String(err)}`);
+      this.log(`erro ao processar mensagem: ${describeError(err)}`);
       this.send(peer, { type: 'Error', payload: { code: 'internal_error', message: 'Erro interno do Host' } });
     }
   }

@@ -1,3 +1,4 @@
+import { reportError } from '../store/diagnostics';
 import { LoadingNotice } from './LoadingNotice';
 import { WORLD_UNITS_PER_CELL, type Point } from '../../../shared/protocol';
 import { spaceSquares } from 'rules-engine/space';
@@ -702,6 +703,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     const mount = sceneHash !== null ? mountNative3dMap(sceneHash) : mountFlat2dMap();
     void mount.catch((err: unknown) => {
       if (isCancelled()) return;
+      reportError('Falha ao abrir o mapa 3D', err);
       setLoading(false);
       setFailed(true);
       setError(err instanceof Error ? err.message : 'Não foi possível abrir o mapa 3D');
