@@ -212,7 +212,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
       <Library active={active && showLibrary} revision={revision} />
     </div>
     {gm && <div hidden={showLibrary}>
-      <EffectStudioButton />
+      <EffectStudioButton view={view} />
       <ContentWorkspace view={view} />
       <HomebrewItemCatalog view={view} />
     </div>}

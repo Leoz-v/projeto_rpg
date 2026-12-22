@@ -1,7 +1,7 @@
 import { SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
-import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
+import { type EffectTargets, npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
 import { homebrewRestoration, type Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses, tokenNpcMovementSpeeds } from './session/token-block';
 import { resolveNpcVisionProfile } from './session/vision';
@@ -30,6 +30,12 @@ export function searchMonsters(creatures: readonly Creature[], query: string, li
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact'];
 
 /** Itens cujo nome contém `query`, com as variantes e os itens base que a tela precisa para escolher. */
+/** As magias e armas que podem ter um efeito próprio no mapa (nota 0290). */
+export function effectTargets({ spells, items }: Compendium): EffectTargets {
+  const named = (list: readonly { id: string; name: string }[]) => list.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  return { spells: named(spells), weapons: named(items.filter((item) => item.kind === 'weapon' || (item.kind === 'magic_item' && item.category === 'weapon'))) };
+}
+
 export function searchItems(compendium: Compendium, query: string, limit = 30): ItemSummary[] {
   const q = normalize(query.trim());
   if (q === '') return [];

@@ -54,7 +54,7 @@ export interface HpFxEvent extends FxBase {
 
 export type CombatFxEvent = TokenFxEvent | AreaFxEvent | HpFxEvent;
 
-type Look = Pick<CombatFxEvent, 'color' | 'element'>;
+type Look = Pick<CombatFxEvent, 'color' | 'element' | 'design'>;
 const STEEL: Look = { color: 0xe8edf5, element: 'steel' };
 const ARCANE: Look = { color: 0xb9a5ff, element: 'arcane' };
 /** Damage of an unknown or physical kind, when it is a number. */
@@ -75,8 +75,12 @@ export const MOTIONS: Record<NonNullable<SpellAnimation['motion']> | MapEffect['
 };
 const FLIES: ReadonlySet<CombatFxStyle | undefined> = new Set<CombatFxStyle>(['bolt', 'dart', 'arrow']);
 
+/** What the GM chose for a spell or weapon: an effect of the campaign (note 0290) or, without one, the spell's own animation. */
+type Chosen = Pick<SpellAnimation, 'look' | 'color'> & { motion?: SpellAnimation['motion'] | MapEffect['motion']; design?: MapEffect };
+
 /** The look of the damage, unless the spell chose another. */
-function lookOf(type: DamageType | undefined, chosen: SpellAnimation | undefined, fallback: Look): Look {
+function lookOf(type: DamageType | undefined, chosen: Chosen | undefined, fallback: Look): Look {
+  if (chosen?.design) return { color: Number.parseInt(chosen.design.colors.main.slice(1), 16), element: chosen.design.matter, design: chosen.design };
   const base = chosen?.look ? LOOKS[chosen.look] : type ? LOOKS[type] : fallback;
   return chosen?.color ? { ...base, color: Number.parseInt(chosen.color.slice(1), 16) } : base;
 }
@@ -105,10 +109,16 @@ export function numbersOnly(events: readonly CombatFxEvent[]): CombatFxEvent[] {
 }
 
 /** The part of the spell behind an entry, while the cast is still in the chat window. */
-function spellPart(chat: readonly ChatEntry[], spellOf: SpellOf | undefined) {
+function spellPart(chat: readonly ChatEntry[], spellOf: SpellOf | undefined, campaign: SessionState['mapEffects']) {
   if (!spellOf) return undefined;
   const cast = chat.find((entry) => entry.id === spellOf.entryId);
-  return cast?.kind === 'spell_cast' ? { cast, part: cast.effect?.parts[spellOf.part], chosen: cast.effect?.animation } : undefined;
+  return cast?.kind === 'spell_cast' ? { cast, part: cast.effect?.parts[spellOf.part], chosen: designed(campaign, cast.effect?.mapEffect) ?? cast.effect?.animation } : undefined;
+}
+
+/** An effect that was deleted since leaves the automatic look. */
+function designed(campaign: SessionState['mapEffects'], id: string | undefined): Chosen | undefined {
+  const design = id === undefined ? undefined : campaign?.effects[id]?.effect;
+  return design && { motion: design.motion, design };
 }
 
 function attackStyle(entry: Attack, type: DamageType | undefined): CombatFxStyle {
@@ -121,7 +131,7 @@ function attackStyle(entry: Attack, type: DamageType | undefined): CombatFxStyle
 type Seen = EffectToken & Pick<Token, 'characterId' | 'position' | 'size' | 'hp'>;
 type Templates = SessionState['templates'];
 type Characters = Readonly<Record<string, Pick<SessionState['characters'][string], 'hp'>>>;
-type FxSnapshot<T extends Seen> = LiveSnapshot<T> & { state: { templates: Templates; characters: Characters } };
+type FxSnapshot<T extends Seen> = LiveSnapshot<T> & { state: { templates: Templates; characters: Characters; mapEffects?: SessionState['mapEffects'] } };
 
 /**
  * The template an effect was resolved with. The Host names the spell part on
@@ -192,7 +202,8 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
     if (entry.kind === 'damage_applied') {
       tell({ entryId: entry.id, targetTokenId: entry.targetTokenId, change: 'damage', amount: entry.amount, ...woundOf(state.chat, entry.revealWith, entry.targetTokenId) });
     } else if (entry.kind === 'attack_roll') {
-      const { part, chosen } = spellPart(state.chat, entry.spellOf) ?? {};
+      const { part, chosen: spell } = spellPart(state.chat, entry.spellOf, state.mapEffects) ?? {};
+      const chosen = spell ?? designed(state.mapEffects, entry.mapEffect);
       const declared = part?.kind === 'attack' ? part.damage[0]?.type : undefined;
       // A miss records no damage; the spell still says its type.
       const type = entry.damage?.groups[0]?.type ?? (typeof declared === 'string' ? declared : undefined);
@@ -201,7 +212,7 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
         ...lookOf(type, chosen, entry.spellOf ? ARCANE : STEEL), hit: entry.hit, critical: entry.critical,
       });
     } else if (entry.kind === 'spell_damage') {
-      const spell = spellPart(state.chat, entry.spellOf);
+      const spell = spellPart(state.chat, entry.spellOf, state.mapEffects);
       const darts = spell?.part?.kind === 'damage' && spell.part.count > 1;
       const caster = entry.casterName === UNKNOWN_ACTOR ? undefined : casterOf(spell?.cast);
       const style = spell?.chosen?.motion ? MOTIONS[spell.chosen.motion] : darts ? 'dart' : 'burst';
@@ -214,7 +225,7 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
       }
     } else if (entry.kind === 'save_roll' && entry.damage) {
       const type = entry.damage.groups[0]?.type;
-      const spell = spellPart(state.chat, entry.spellOf);
+      const spell = spellPart(state.chat, entry.spellOf, state.mapEffects);
       const look = lookOf(type, spell?.chosen, ARCANE);
       const motion = spell?.chosen?.motion && MOTIONS[spell.chosen.motion];
       if (motion === 'words') continue;

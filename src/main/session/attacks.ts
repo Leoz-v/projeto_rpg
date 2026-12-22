@@ -1,3 +1,4 @@
+import { mapEffectFor } from './map-effects';
 import { recordedDiceTerms, withRecordedDamageTerms } from './damage-playback';
 import { tokenEquipmentRollEffects } from './token-block';
 import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, creatureSaveContributions, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
@@ -466,7 +467,7 @@ export function makeAttack(
   /** O ataque de uma magia com a arma (True Strike; nota 0143): a parte da magia, na entrada. */
   spellOf?: { entryId: string; part: number },
   /** Ação de arma derivada exclusivamente pelo Host após validar o inventário do NPC. */
-  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
+  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[]; /** O item e a arma em que ele se baseia, para o efeito no mapa. */ weaponIds?: (string | undefined)[] },
   sheetLaunch?: SharedDieFlick,
 ): PatchOp[] {
   requireCombatTargets(ctx, playerId, role, [data.targetTokenId], data.attacker);
@@ -491,7 +492,7 @@ function rollAttack(
   cleaveOf?: string,
   resume?: { roll: D20RollResult; notes: string[]; modifierDice?: ModifierDice; diceTerms?: AttackDiceTerms; hit?: boolean },
   spellOf?: { entryId: string; part: number },
-  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
+  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[]; /** O item e a arma em que ele se baseia, para o efeito no mapa. */ weaponIds?: (string | undefined)[] },
   sheetLaunch?: SharedDieFlick,
 ): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
@@ -515,7 +516,7 @@ function rollAttack(
   /** Savage Attacker (nota 0086): os dois totais dos dados da arma, se rolou duas vezes. */
   let savage: (NonNullable<ReturnType<typeof rollWeaponDamage>['twice']> & { name: string; type: DamageType; oncePerTurn: boolean }) | undefined;
   /** Arma da ficha: o que a maestria dela permite depois do resultado. */
-  let weapon: { ref: { characterId: string; instanceId: string }; swapped?: string; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
+  let weapon: { ref: { characterId: string; instanceId: string }; mapEffect: { mapEffect?: string }; swapped?: string; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
   /** O dano extra que abre mão da Vantagem (Brutal Strike; nota 0105). */
   const forgo: string[] = [];
   /** Os tipos do dano do personagem que ignoram a Resistência do alvo (Overcome Defenses; nota 0106). */
@@ -534,6 +535,7 @@ function rollAttack(
 
   if ('characterId' in data.attacker) {
     const { character, sheet, instanceId, attack, roll, use, pactType, swap } = prepareCharacterWeapon(ctx, playerId, role, data.attacker, data);
+    const carried = character.inventory.items.find((entry) => entry.instanceId === instanceId);
     // Conta na hora do d20; o ataque que esperou a inspiração e o segundo do Cleave já contaram ou não contam.
     if (!resume && cleaveOf === undefined) counted = countAttack(ctx, character, use, attacksPerAction(sheet.attackAction, attack));
     d20 = roll;
@@ -573,6 +575,8 @@ function rollAttack(
     };
     weapon = {
       ref: { characterId: character.id, instanceId },
+      // O item da ficha e, sem efeito próprio, a arma em que ele se baseia.
+      mapEffect: mapEffectFor(ctx, 'weapon', carried?.itemId, carried?.baseItemId),
       ...(swap !== undefined && attack.mastery ? { swapped: `Tactical Master: ${MASTERY_NAME[swap]} no lugar de ${MASTERY_NAME[attack.mastery.property]}` } : {}),
       mastery: (hit, damaged) =>
         attack.mastery?.available === true
@@ -812,7 +816,7 @@ function rollAttack(
     hit: result.hit,
     ...(mirror?.dice ? { mirrorDice: mirror.dice } : {}),
     ...(damage ? { damage } : {}),
-    ...(weapon ? { weapon: weapon.ref } : {}),
+    ...(weapon ? { weapon: weapon.ref, ...weapon.mapEffect } : mapEffectFor(ctx, 'weapon', ...(npcWeapon?.weaponIds ?? []))),
     ...(mastery && (mastery.action || mastery.notes.length > 0)
       ? { mastery: { property: mastery.property, ...(mastery.action ? { action: mastery.action } : {}), notes: mastery.notes } }
       : {}),

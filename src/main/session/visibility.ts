@@ -1,3 +1,4 @@
+import { playerMapEffects } from './map-effects';
 import {
   DEFAULT_VISION_PROFILE,
   DETECTION_LEVELS,
@@ -239,6 +240,11 @@ export function redactEntry(
         entry = { ...entry };
         delete entry.diceFinish;
       }
+    }
+    // A aparência da arma diria quem atacou.
+    if (entry.kind === 'attack_roll' && entry.mapEffect && entry.attackerName === UNKNOWN_ACTOR) {
+      entry = { ...entry };
+      delete entry.mapEffect;
     }
     if (entry.kind === 'attack_roll' && (entry.modifierDice || entry.diceTerms)) {
       const source = entry.attackerTokenId;
@@ -1130,6 +1136,7 @@ export function viewOf(
     ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
     ...(state.sheetPreferences === undefined ? {} : { sheetPreferences: ownSheetPreferences(state, viewer.playerId) }),
     ...(state.encounters === undefined ? {} : { encounters: {} }),
+    ...(state.mapEffects === undefined ? {} : { mapEffects: playerMapEffects(state.mapEffects) }),
     ...combatQueuesFor(state, viewer, (id) => detections.get(id)?.level ?? DETECTION_LEVELS.NONE),
     combat: redactCombat(state.combat, viewer, state.tokens, isPreciseForCombat),
     // Os alvos do gabarito: só os tokens que o jogador vê (nota 0099).
@@ -1335,6 +1342,7 @@ export function opsFor(
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
     if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
+    if (op.path === '/mapEffects') return [];
     if (op.path === '/content' || op.path.startsWith('/content/')) return contentOps(op, state, prevState);
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
@@ -1478,6 +1486,10 @@ export function opsFor(
   if (ops.some((op) => op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/'))) {
     const after = ownSheetPreferences(state, viewer.playerId);
     if (!prevState || JSON.stringify(ownSheetPreferences(prevState, viewer.playerId)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/sheetPreferences', value: after });
+  }
+  if (state.mapEffects !== undefined && ops.some((op) => op.path === '/mapEffects')) {
+    const after = playerMapEffects(state.mapEffects);
+    if (!prevState?.mapEffects || JSON.stringify(playerMapEffects(prevState.mapEffects)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/mapEffects', value: after });
   }
   const factionOps = ops.some((op) => op.path === '/factions' || op.path.startsWith('/factions/'));
   if (state.factions !== undefined && (factionOps || (prevState && JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(visibleFactions(state, viewer))))) {

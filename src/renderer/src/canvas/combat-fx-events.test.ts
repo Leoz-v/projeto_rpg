@@ -1,3 +1,4 @@
+import type { MapEffect } from '../../../shared/map-effect';
 import type { SpellAnimation } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import type { AreaTemplate, ChatEntry } from '../../../shared/protocol';
@@ -31,12 +32,13 @@ const spellDamage = (targets: string[]): SpellDamage => ({
 
 const byId = (list: AreaTemplate[] = []): Record<string, AreaTemplate> => Object.fromEntries(list.map((t) => [t.id, t]));
 
-function derive(fresh: ChatEntry[], options: { role?: 'gm' | 'player'; past?: ChatEntry[]; tokens?: Record<string, typeof hero>; rev?: number; templates?: AreaTemplate[]; left?: AreaTemplate[]; hp?: number; healed?: { damage: number; temp: number }; then?: Record<string, typeof hero> } = {}) {
+function derive(fresh: ChatEntry[], options: { role?: 'gm' | 'player'; past?: ChatEntry[]; tokens?: Record<string, typeof hero>; rev?: number; templates?: AreaTemplate[]; left?: AreaTemplate[]; hp?: number; healed?: { damage: number; temp: number }; then?: Record<string, typeof hero>; design?: MapEffect } = {}) {
   const past = options.past ?? [];
   const before = {
     rev: 4, chatFrom: 0, info: { role: options.role ?? 'player' as const, playerId: 'p' },
     state: { campaign: { id: 'c', name: 'C' }, activeMapId: 'map', tokens: options.tokens ?? { hero, orc, wolf }, chat: past,
-      templates: byId(options.templates), characters: { char: { hp: { damage: options.hp ?? 0, temp: 0 } } } },
+      templates: byId(options.templates), characters: { char: { hp: { damage: options.hp ?? 0, temp: 0 } } },
+      ...(options.design ? { mapEffects: { effects: { own: { id: 'own', revision: 1, name: 'Own', scene: 'token' as const, effect: options.design } }, uses: [], sounds: {} } } : {}) },
   };
   return deriveCombatFx(before, { ...before, rev: options.rev ?? 5, state: { ...before.state, templates: byId(options.left), tokens: options.then ?? before.state.tokens,
     characters: options.healed ? { char: { hp: options.healed } } : before.state.characters, chat: [...past, ...fresh] } });
@@ -238,5 +240,26 @@ describe('the animation chosen for a spell (note 0278)', () => {
     expect(blast({ motion: 'projectile' }, { shape: 'cylinder', radius: 10, height: 40 })).toMatchObject([{ style: 'area', arrival: 'shot' }]);
     expect(blast({ motion: 'missiles', look: 'radiant' }, undefined, false)).toMatchObject([{ style: 'dart', element: 'holy', sourceTokenId: 'hero' }]);
     expect(blast({ motion: 'no_animation' })).toEqual([]);
+  });
+});
+
+describe('the campaign effect of a spell or weapon (note 0290)', () => {
+  const design: MapEffect = {
+    motion: 'missiles', matter: 'shadow', colors: { main: '#00ff80', core: '#ffffff', spark: '#ffffff', smoke: null },
+    size: 1, speed: 1, glow: 1, particles: 1, smoke: 1, trail: 1, weight: 1, sounds: { leave: null, land: null },
+  };
+  const own = { style: 'dart', element: 'shadow', color: 0x00ff80, design };
+  const spell = (effect: object): ChatEntry[] => [{ ...cast({ kind: 'damage', count: 1, damage: { dice: '1d4', type: 'fire' } }, { motion: 'blade' }), effect: { spellId: 'any', parts: [{ kind: 'damage', count: 1 }], ...effect } } as unknown as ChatEntry];
+
+  it('replaces the look of a weapon, and wins over the animation of a spell', () => {
+    expect(derive([attack({ mapEffect: 'own' })], { design })).toMatchObject([own]);
+    expect(derive([spellDamage(['orc'])], { design, past: spell({ mapEffect: 'own', animation: { motion: 'blade' } }) })).toMatchObject([own]);
+  });
+
+  it('leaves the automatic look when it no longer exists', () => {
+    const [gone] = derive([attack({ mapEffect: 'removed' })], { design });
+    expect(gone).toMatchObject({ style: 'slash', element: 'steel' });
+    expect(gone?.design).toBeUndefined();
+    expect(derive([attack({ mapEffect: 'own' })])).toMatchObject([{ style: 'slash' }]);
   });
 });

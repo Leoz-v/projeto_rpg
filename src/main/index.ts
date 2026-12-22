@@ -2,13 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { release } from 'node:os';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
-import { type AppInfo, type Asset3dFolder, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
+import { type AppInfo, type Asset3dFolder, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
@@ -18,13 +18,15 @@ import { captureConsole, describeError, ErrorLog } from './diagnostics';
 import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
+import { sniffAudioMime, sniffImageMime } from './assets/store';
+import { MAX_SOUND_BYTES } from '../shared/map-effect';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { browseCompendium } from './compendium-browser';
 import { campaignCompendium, contentTemplate, contentTemplates } from './campaign-compendium';
-import { monsterActions, monsterBlock, npcDefenseView, presentMonsterBlock, searchItems, searchMonsters, spellCatalog } from './compendium';
+import { effectTargets, monsterActions, monsterBlock, npcDefenseView, presentMonsterBlock, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { identityPublicKey } from './identity';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
@@ -198,9 +200,28 @@ async function importAsset(assets: AssetStore, table: TableController): Promise<
   if (result.canceled || file === undefined) return null;
   // Confere o tamanho antes de ler tudo para a memória.
   if (statSync(file).size > MAX_ASSET_BYTES) throw new AssetError('Imagem maior que 32 MiB');
-  const stored = assets.put(readFileSync(file));
+  const bytes = readFileSync(file);
+  if (!sniffImageMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG ou WebP');
+  const stored = assets.put(bytes);
   await table.uploadAsset(stored.sha256);
   return stored;
+}
+
+/** Escolhe um áudio para os efeitos da campanha (nota 0290). A tela confere a duração antes de enviá-lo à mesa. */
+async function importSound(assets: AssetStore): Promise<ImportedSound | null> {
+  const win = BrowserWindow.getFocusedWindow();
+  const options: Electron.OpenDialogOptions = {
+    title: 'Escolher som',
+    properties: ['openFile'],
+    filters: [{ name: 'Sons (MP3, OGG, WAV, FLAC)', extensions: ['mp3', 'ogg', 'wav', 'flac'] }],
+  };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const file = result.filePaths[0];
+  if (result.canceled || file === undefined) return null;
+  if (statSync(file).size > MAX_SOUND_BYTES) throw new AssetError('Som maior que 8 MiB');
+  const bytes = readFileSync(file);
+  if (!sniffAudioMime(bytes)) throw new AssetError('Formato não suportado: use MP3, OGG, WAV ou FLAC');
+  return { sha256: assets.put(bytes).sha256, name: basename(file, extname(file)).trim().slice(0, 60) || 'Som' };
 }
 
 async function listAsset3dFolders(appDb: AppDb): Promise<Asset3dFolder[]> {
@@ -287,6 +308,11 @@ async function importHomebrew(table: TableController): Promise<HomebrewImport | 
 
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
   handle(IpcChannel.importAsset, () => importAsset(assets, table));
+  handle(IpcChannel.importSound, () => {
+    if (table.view()?.info.role !== 'gm') throw new TableError('Só o mestre importa sons');
+    return importSound(assets);
+  });
+  handle(IpcChannel.effectTargets, () => effectTargets(getCompendium()));
   handle(IpcChannel.save3dMapAsset, (payload) => {
     const json = parse(z.string().min(2).max(MAX_ASSET_BYTES), payload);
     const bytes = Buffer.from(json, 'utf8');

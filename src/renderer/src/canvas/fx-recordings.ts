@@ -1,4 +1,4 @@
-import { EFFECT_MATTERS } from '../../../shared/map-effect';
+import { EFFECT_MATTERS, MAX_SOUND_SECONDS } from '../../../shared/map-effect';
 import type { FxCue } from './fx-sound';
 
 /**
@@ -7,6 +7,7 @@ import type { FxCue } from './fx-sound';
  * `gain` and `at` mean the same for all.
  */
 export interface Take {
+  /** `asset:<sha256>` is an audio file imported into the campaign (note 0290). */
   clip: string | FxCue;
   gain: number;
   /** Seconds. `cut` is how long it is heard, `fade` how long it takes to leave. */
@@ -88,6 +89,8 @@ export const mixNames = (moment: 'swing' | 'launch' | 'hit' | 'area'): string[] 
 /** The sound behind the `source` of a design, or nothing if this version of the app does not have it. */
 export function soundSource(source: string): Recording | undefined {
   const [kind, moment = '', matter = ''] = source.split(':');
+  // Until it arrives from the Host, the synthesized sound of the matter covers for it.
+  if (kind === 'asset') return { level: 0.7, parts: [{ clip: source, gain: 1, cut: MAX_SOUND_SECONDS, fade: 0.2 }] };
   if (kind === 'file') return RECORDED_FILES.includes(moment) ? { level: 0.7, parts: [{ clip: moment, gain: 1 }] } : undefined;
   const found = RECORDINGS[matter ? `${moment}:${matter}` : moment];
   if (found) return found;

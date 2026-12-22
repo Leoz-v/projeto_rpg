@@ -210,6 +210,24 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('keeps the effects of the campaign, whole or as a single change', () => {
+    const s = state();
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().mapEffects).toBeUndefined();
+    const id = randomUUID();
+    const mapEffects: NonNullable<SessionState['mapEffects']> = {
+      effects: { [id]: { id, revision: 3, name: 'Geada', scene: 'cone', effect: {
+        motion: 'projectile', matter: 'frost', colors: { main: '#00ff80', core: '#ffffff', spark: '#ffffff', smoke: null },
+        size: 1.5, speed: 1, glow: 0, particles: 1, smoke: 1, trail: 1, weight: 2, sounds: { leave: null, land: { source: `asset:${'d'.repeat(64)}`, volume: 1, pitch: 1, bass: 1, echo: 0 } },
+      } } },
+      uses: [{ kind: 'spell', contentId: 'fireball', effectId: id }], sounds: { ['d'.repeat(64)]: { name: 'Sino' } },
+    };
+    db.save({ ...s, mapEffects }, [{ op: 'add', path: '/mapEffects', value: mapEffects }]);
+    expect(db.load().mapEffects).toEqual(mapEffects);
+    db.close();
+  });
+
   it('enrolls and rotates only an existing player, retaining ownership across restarts', () => {
     const s = state();
     const path = join(tempDir(), 'identity.db');

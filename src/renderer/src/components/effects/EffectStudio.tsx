@@ -1,11 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { EFFECT_MATTERS, EFFECT_MOTIONS, type EffectMatter, type EffectSound, type MapEffect } from '../../../../shared/map-effect';
+import type { TableView } from '../../../../shared/ipc';
+import { EFFECT_MATTERS, EFFECT_MOTIONS, type EffectMatter, type EffectSound, type MapEffect, type MapEffects } from '../../../../shared/map-effect';
 import { EFFECT_PRESETS, isMelee, mixSound, type StageScene } from '../../canvas/effect-presets';
 import { EffectStage, type StageClock } from '../../canvas/EffectStage';
 import { mixNames, RECORDED_FILES } from '../../canvas/fx-recordings';
 import { type FxMoment, fxAudio } from '../../canvas/fx-sound';
 import { setMapEffects, useMapEffects } from '../../store/map-effects';
+import { confirmAction } from '../../store/confirm';
+import { sendIntent } from '../../store/table';
+import { EffectUses } from './EffectUses';
+import { ImportedSounds } from './ImportedSounds';
 import { Icon } from '../Icon';
 import { fileLabel, MATTER_LABEL, MOTION_LABEL, SCENE_LABEL, soundLabel } from './labels';
 import '../../styles/effects.css';
@@ -21,7 +26,8 @@ function Slider({ label, value, min = 0, max = 2, onChange }: { label: string; v
   </label>;
 }
 
-function SoundFields({ title, moments, value, moment, onChange }: {
+function SoundFields({ title, moments, value, moment, imported, onChange }: {
+  imported: MapEffects['sounds'];
   title: string; moments: readonly ('swing' | 'launch' | 'hit' | 'area')[]; value: EffectSound | null; moment: FxMoment; onChange: (sound: EffectSound | null) => void;
 }) {
   const change = (part: Partial<EffectSound>) => { if (value) onChange({ ...value, ...part }); };
@@ -36,6 +42,9 @@ function SoundFields({ title, moments, value, moment, onChange }: {
         {moments.map((each) => <optgroup key={each} label={{ swing: 'Golpes no ar', launch: 'Lançamentos', hit: 'Impactos', area: 'Explosões' }[each]}>
           {mixNames(each).map((name) => <option key={name} value={`mix:${name}`}>{soundLabel(name)}</option>)}
         </optgroup>)}
+        {Object.keys(imported).length > 0 && <optgroup label="Importados">
+          {Object.entries(imported).map(([sha, { name }]) => <option key={sha} value={`asset:${sha}`}>{name}</option>)}
+        </optgroup>}
         <optgroup label="Gravações avulsas">
           {RECORDED_FILES.map((file) => <option key={file} value={`file:${file}`}>{fileLabel(file)}</option>)}
         </optgroup>
@@ -56,8 +65,17 @@ function SoundFields({ title, moments, value, moment, onChange }: {
 const COLORS: readonly (readonly ['main' | 'core' | 'spark', string])[] = [['main', 'Principal'], ['core', 'Centro'], ['spark', 'Partículas']];
 const first = EFFECT_PRESETS.find((preset) => preset.id === 'area-fire') ?? EFFECT_PRESETS[0];
 
-function Studio({ onClose }: { onClose: () => void }) {
+const SAVED = 'saved:';
+const NOTHING: MapEffects = { effects: {}, uses: [], sounds: {} };
+
+function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
+  const campaign = view.state.mapEffects ?? NOTHING;
   const [presetId, setPresetId] = useState(first?.id ?? '');
+  /** The saved effect being edited, by id; by name while a new one comes back from the Host. */
+  const [open, setOpen] = useState<{ id: string } | { name: string } | null>(null);
+  const [name, setName] = useState(first?.label ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [effect, setEffect] = useState<MapEffect | undefined>(first?.effect);
   const [scene, setScene] = useState<StageScene>(first?.scene ?? 'token');
   const [clock, setClock] = useState<StageClock>({ time: 0, length: 1, playing: false });
@@ -71,6 +89,9 @@ function Studio({ onClose }: { onClose: () => void }) {
   const { volume } = useMapEffects();
   const title = useId();
   const preset = EFFECT_PRESETS.find((each) => each.id === presetId);
+  const saved = Object.values(campaign.effects).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const record = open && ('id' in open ? campaign.effects[open.id] : saved.find((each) => each.name === open.name));
+  const start = record ?? (preset && { name: preset.label, scene: preset.scene, effect: preset.effect });
   const groups = useMemo(() => [...new Set(EFFECT_PRESETS.map((each) => each.group))], []);
 
   useEffect(() => {
@@ -101,6 +122,7 @@ function Studio({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  useEffect(() => { if (volume > 0) fxAudio.loadImported(Object.keys(campaign.sounds)); }, [campaign.sounds, volume]);
   useEffect(() => { if (stage && effect) stage.show(effect, scene); }, [stage, effect, scene]);
   useEffect(() => { stage?.setBright(bright); }, [stage, bright]);
   useEffect(() => { stage?.setPace(rate, loop); }, [stage, rate, loop]);
@@ -110,16 +132,49 @@ function Studio({ onClose }: { onClose: () => void }) {
   const amount = (key: Amounts, label: string, min = 0) => <Slider label={label} value={effect[key]} min={min} onChange={(value) => { change({ [key]: value }); }} />;
   const area = scene !== 'token';
   const melee = !area && isMelee(effect);
-  const changed = JSON.stringify(effect) !== JSON.stringify(preset?.effect);
+  const changed = JSON.stringify(effect) !== JSON.stringify(start?.effect) || (record ? name !== record.name || scene !== record.scene : false);
 
-  return <dialog ref={dialog} className="effect-studio" aria-labelledby={title} onClose={onClose}>
+  const show = (next: { name: string; scene: StageScene; effect: MapEffect }) => { setName(next.name); setScene(next.scene); setEffect(next.effect); setError(null); };
+  const mayLeave = async (): Promise<boolean> => !changed || confirmAction({ title: 'Descartar as mudanças do efeito?', detail: 'O que não foi salvo se perde.', action: 'Descartar', danger: true });
+  const leave = () => { void mayLeave().then((ok) => { if (ok) onClose(); }); };
+  const pick = async (value: string) => {
+    if (!await mayLeave()) return;
+    const next = value.startsWith(SAVED) ? campaign.effects[value.slice(SAVED.length)] : undefined;
+    if (next) { setOpen({ id: next.id }); show(next); return; }
+    const model = EFFECT_PRESETS.find((each) => each.id === value);
+    if (!model) return;
+    setOpen(null);
+    setPresetId(model.id);
+    show({ name: model.label, scene: model.scene, effect: model.effect });
+  };
+  const run = async (work: () => Promise<string | null>): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    const problem = await work().catch(() => 'Não foi possível falar com a mesa.');
+    setBusy(false);
+    setError(problem);
+    return problem === null;
+  };
+  const data = { name: name.trim(), scene, effect };
+  const create = async () => { if (await run(() => sendIntent({ kind: 'map_effect.create', data }))) { setName(data.name); setOpen({ name: data.name }); } };
+  const update = async () => {
+    if (record && await run(() => sendIntent({ kind: 'map_effect.update', data: { ...data, id: record.id, expectedRevision: record.revision } }))) { setName(data.name); setOpen({ id: record.id }); }
+  };
+  const remove = async () => {
+    if (!record) return;
+    const uses = campaign.uses.filter((use) => use.effectId === record.id).length;
+    if (!await confirmAction({ title: `Excluir o efeito ${record.name}?`, ...(uses ? { detail: 'As magias e armas ligadas a ele voltam ao efeito automático.' } : {}), action: 'Excluir', danger: true })) return;
+    if (await run(() => sendIntent({ kind: 'map_effect.remove', data: { id: record.id, expectedRevision: record.revision } }))) setOpen(null);
+  };
+
+  return <dialog ref={dialog} className="effect-studio" aria-labelledby={title} onCancel={(event) => { event.preventDefault(); leave(); }}>
     <header>
       <h2 id={title}><Icon name="sparkles" /> Estúdio de efeitos</h2>
-      <button type="button" className="secondary" onClick={onClose}><Icon name="xmark" /> Fechar</button>
+      <button type="button" className="secondary" onClick={leave}><Icon name="xmark" /> Fechar</button>
     </header>
     <div className="effect-studio-body">
       <section className="effect-preview" aria-label="Prévia">
-        <div ref={host} className="effect-stage" role="img" aria-label={`Prévia do efeito: ${preset?.label ?? ''}`} data-playing={clock.playing} data-time={Math.round(clock.time)} />
+        <div ref={host} className="effect-stage" role="img" aria-label={`Prévia do efeito: ${start?.name ?? ''}`} data-playing={clock.playing} data-time={Math.round(clock.time)} />
         {failed && <p role="alert">Não foi possível abrir a prévia neste computador.</p>}
         <div className="effect-transport" role="group" aria-label="Controles da prévia">
           <button type="button" disabled={!stage} onClick={() => { if (clock.playing) stage?.pause(); else stage?.play(); }}>
@@ -142,21 +197,27 @@ function Studio({ onClose }: { onClose: () => void }) {
         {volume === 0 && <p className="hint">Os efeitos estão sem som. <button type="button" className="link" onClick={() => { setMapEffects({ volume: 50 }); fxAudio.load(); }}>Ligar o som</button></p>}
       </section>
       <section className="effect-controls" aria-label="Ajustes do efeito">
-        <p className="hint">Área de testes: nada aqui muda a mesa, e as alterações se perdem ao fechar. Salvar e ligar a magias vem na próxima etapa.</p>
         <label>Começar de
-          <select value={presetId} onChange={(event) => {
-            const next = EFFECT_PRESETS.find((each) => each.id === event.target.value);
-            if (!next) return;
-            setPresetId(next.id);
-            setEffect(next.effect);
-            setScene(next.scene);
-          }}>
+          <select value={record ? SAVED + record.id : presetId} disabled={busy} onChange={(event) => { void pick(event.target.value); }}>
+            {saved.length > 0 && <optgroup label="Da campanha">
+              {saved.map((each) => <option key={each.id} value={SAVED + each.id}>{each.name}</option>)}
+            </optgroup>}
             {groups.map((group) => <optgroup key={group} label={group}>
               {EFFECT_PRESETS.filter((each) => each.group === group).map((each) => <option key={each.id} value={each.id}>{each.label}</option>)}
             </optgroup>)}
           </select>
         </label>
-        <button type="button" className="secondary" disabled={!changed} onClick={() => { if (preset) { setEffect(preset.effect); setScene(preset.scene); } }}>Voltar ao modelo</button>
+        <label>Nome do efeito
+          <input type="text" value={name} maxLength={60} onChange={(event) => { setName(event.target.value); }} />
+        </label>
+        <div className="effect-save">
+          {record && <button type="button" disabled={busy || !changed || !data.name} onClick={() => { void update(); }}>Salvar</button>}
+          <button type="button" className={record ? 'secondary' : undefined} disabled={busy || !data.name} onClick={() => { void create(); }}>{record ? 'Salvar como novo' : 'Salvar na campanha'}</button>
+          <button type="button" className="secondary" disabled={!changed} onClick={() => { if (start) show(start); }}>{record ? 'Desfazer mudanças' : 'Voltar ao modelo'}</button>
+          {record && <button type="button" className="secondary danger" disabled={busy} onClick={() => { void remove(); }}>Excluir</button>}
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
+        <EffectUses campaign={campaign} record={record ?? undefined} onSend={run} />
         <fieldset>
           <legend>Movimento</legend>
           <label>Testar em
@@ -194,20 +255,22 @@ function Studio({ onClose }: { onClose: () => void }) {
           {amount('weight', 'Peso do impacto')}
         </fieldset>
         <SoundFields title={melee ? 'Som do golpe no ar' : 'Som ao sair'} moments={melee ? ['swing', 'launch'] : ['launch', 'swing']} moment={melee ? 'swing' : 'launch'}
-          value={effect.sounds.leave} onChange={(leave) => { change({ sounds: { ...effect.sounds, leave } }); }} />
+          imported={campaign.sounds} value={effect.sounds.leave} onChange={(leave) => { change({ sounds: { ...effect.sounds, leave } }); }} />
         <SoundFields title={area ? 'Som da explosão' : 'Som do impacto'} moments={area ? ['area', 'hit'] : ['hit', 'area']} moment={area ? 'area' : 'hit'}
-          value={effect.sounds.land} onChange={(land) => { change({ sounds: { ...effect.sounds, land } }); }} />
+          imported={campaign.sounds} value={effect.sounds.land} onChange={(land) => { change({ sounds: { ...effect.sounds, land } }); }} />
+        <ImportedSounds sounds={campaign.sounds} onSend={run} onError={setError} busy={busy} />
       </section>
     </div>
   </dialog>;
 }
 
 /** The entrance to the studio, among the GM's homebrew tools. */
-export function EffectStudioButton() {
+export function EffectStudioButton({ view }: { view: TableView }) {
   const [open, setOpen] = useState(false);
+  if (view.info.role !== 'gm') return null;
   return <>
     <button type="button" className="secondary" onClick={() => { setOpen(true); }}><Icon name="sparkles" /> Estúdio de efeitos</button>
     {/* Out of the compendium panel, whose styles are made for a narrow column. */}
-    {open && createPortal(<Studio onClose={() => { setOpen(false); }} />, document.body)}
+    {open && createPortal(<Studio view={view} onClose={() => { setOpen(false); }} />, document.body)}
   </>;
 }

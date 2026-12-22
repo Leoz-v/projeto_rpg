@@ -43,3 +43,11 @@
   .effect-stage { flex: none; height: 32vh; min-height: 180px; }
   .effect-controls { border-left: 0; border-top: 1px solid var(--border); }
 }
+.effect-save { display: flex; flex-wrap: wrap; gap: 8px; }
+.effect-controls .hint, .effect-controls .error { margin: 0; }
+.effect-controls input[type='text'] { width: 100%; min-width: 0; }
+.effect-controls .effect-source { display: flex; gap: 8px; }
+.effect-list button { margin: 0; }
+.effect-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.effect-list li { display: flex; align-items: center; gap: 6px; }
+.effect-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
