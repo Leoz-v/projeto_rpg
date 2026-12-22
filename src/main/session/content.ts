@@ -9,7 +9,7 @@ import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
-import { studioRevisionProblem } from '../compendium-studio/revision-change';
+import { studioRevisionMigration } from '../compendium-studio/revision-change';
 import { studioDependencyProblem } from '../compendium-studio/dependency-locks';
 
 type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
@@ -212,6 +212,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       if (replacing ? previous.revision !== intent.data.expectedRevision : intent.data.expectedRevision !== undefined) {
         throw violation('A revisão ativa mudou. Confira a troca novamente.');
       }
+      if (!replacing && intent.data.migrationDigest !== undefined) throw violation('Não há migração de revisão para confirmar.');
       if (previous && isDeepStrictEqual(previous, pkg)) return [];
       const checked = ActiveStudioPackagesSchema.safeParse(previous ? existing.map(old => old === previous ? pkg : old) : [...existing, pkg]);
       if (!checked.success) throw violation(checked.error.issues[0]?.message ?? 'Pacote acima dos limites.');
@@ -233,9 +234,14 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
           !isDeepStrictEqual(previous.dependencies ?? [], pkg.dependencies ?? []))) {
         throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
       }
+      let migrationOps: PatchOp[] = [];
       if (replacing) {
-        const problem = studioRevisionProblem(ctx.current, before, entries);
-        if (problem) throw violation(problem);
+        const plan = studioRevisionMigration(ctx.current, before, entries, prospective);
+        if (plan.problem) throw violation(plan.problem);
+        if (plan.migration?.digest !== intent.data.migrationDigest) {
+          throw violation('A migração dos itens mudou ou ainda não foi confirmada. Confira a prévia novamente.');
+        }
+        migrationOps = plan.ops;
       }
       const seen = new Set<string>();
       const overrides = new Set(Object.values(ctx.current.content ?? {}).filter(record => record.status === 'published')
@@ -255,7 +261,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
           if (issue) throw violation(issue);
         }
       }
-      return [{ op: 'add', path: '/compendiumPackages', value: checked.data }];
+      return [{ op: 'add', path: '/compendiumPackages', value: checked.data }, ...migrationOps];
     }
     case 'content.disable_package': {
       const existing = ctx.current.compendiumPackages ?? [];

@@ -1,4 +1,7 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { cp, readFile, writeFile } from 'node:fs/promises';
+import { ContentPayloadSchema } from '../src/shared/protocol/content';
+import { StudioManifestSchema, StudioPackRecordsSchema } from '../src/shared/compendium-studio';
 import type { VttApi } from '../src/shared/ipc';
 import { confirm, expect, joinTable, openTool, test } from './support/app';
 import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
@@ -258,4 +261,73 @@ test('GM previews and replaces an active package revision without losing rules o
   await library.getByRole('button', { name: 'Trocar revisão ativa' }).click();
   await confirm(gm, 'Trocar revisão');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(first.revision);
+});
+
+test('GM confirms live item reconciliation and both clients retain the same inventory instance', async ({ table: { gm, player } }, testInfo) => {
+  // Two synthetic revisions use the SRD ring mechanics with the stable fixture source identity.
+  const source = resolve('src/main/compendium-studio/fixtures/v2');
+  const files = await readFile(resolve('packages/rules-engine/src/srd/data/magic-items.json'), 'utf8');
+  const ring = StudioPackRecordsSchema.parse(JSON.parse(files)).find(entry => entry.id === 'ring_of_protection');
+  if (!ring) throw new Error('Ring fixture missing');
+  const identity = StudioPackRecordsSchema.parse(JSON.parse(await readFile(join(source, 'packs/equipment.json'), 'utf8')))[0];
+  if (!identity) throw new Error('Gear fixture missing');
+  const first = ContentPayloadSchema.parse({ kind: 'item', definition: { ...ring, id: 'homebrew_ring_fixture', name: identity.name } });
+  if (first.kind !== 'item' || first.definition.kind !== 'magic_item') throw new Error('Invalid ring fixture');
+  const versions = await Promise.all(['1.0.0', '1.0.1'].map(async (version, index) => {
+    const folder = testInfo.outputPath('revision-' + String(index));
+    await cp(source, folder, { recursive: true });
+    const manifest = StudioManifestSchema.parse(JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8')));
+    await writeFile(join(folder, 'manifest.json'), JSON.stringify({ ...manifest, version }));
+    const definition = { ...first.definition, id: identity.id, ...(index ? { attunement: undefined, activation: 'equipped' } : {}) };
+    await writeFile(join(folder, 'packs/equipment.json'), JSON.stringify([definition]));
+    return join(folder, 'manifest.json');
+  }));
+  const [oldManifest, newManifest] = versions;
+  if (!oldManifest || !newManifest) throw new Error('Missing revisions');
+  const choose = async (path: string) => gm.app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+  }, path);
+  await choose(oldManifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  const install = async (version: string) => {
+    await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+    await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+    await expect(studio.getByText('Revisão instalada: fixture · ' + version)).toBeVisible();
+  };
+  await install('1.0.0');
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.version).toBe('1.0.0');
+  const search = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  if (!search.ok || !search.value[0]) throw new Error('Imported item missing');
+  const itemId = search.value[0].id;
+  expect(await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Ana migration' } })))
+    .toMatchObject({ ok: true, value: { status: 'applied' } });
+  const characterId = Object.values((await stateOf(player)).characters).find(character => character.name === 'Ana migration')?.id;
+  if (!characterId) throw new Error('Missing character');
+  expect(await player.page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'inventory.add', data }), { characterId, itemId }))
+    .toMatchObject({ ok: true, value: { status: 'applied' } });
+  const copy = (await stateOf(player)).characters[characterId]?.inventory.items.find(row => row.itemId === itemId);
+  if (!copy) throw new Error('Missing inventory instance');
+  expect(await player.page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'inventory.update', data }),
+    { characterId, instanceId: copy.instanceId, attuned: true, equipped: true })).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await choose(newManifest);
+  await install('1.0.1');
+  await expect(library.getByLabel('Pacote e revisão').locator('option')).toHaveCount(2);
+  const installed = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.listStudioPackages());
+  if (!installed.ok) throw new Error('Missing package list');
+  const second = installed.value.find(pkg => pkg.version === '1.0.1');
+  if (!second) throw new Error('Missing target revision');
+  await library.getByLabel('Pacote e revisão').selectOption(second.revision);
+  await library.getByRole('button', { name: 'Trocar revisão ativa' }).click();
+  await expect(gm.page.getByText(/Sample gear .*sintonização foi desfeita/)).toBeVisible();
+  expect((await stateOf(gm)).characters[characterId]?.inventory.items[0]).toMatchObject({ instanceId: copy.instanceId, attuned: true });
+  await confirm(gm, 'Trocar revisão');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(second.revision);
+  const migrated = { instanceId: copy.instanceId, itemId, equipped: true, attuned: false, quantity: copy.quantity };
+  await expect.poll(async () => (await stateOf(player)).characters[characterId]?.inventory.items[0]).toMatchObject(migrated);
+  await expect.poll(async () => (await stateOf(gm)).characters[characterId]?.inventory.items[0]).toMatchObject(migrated);
 });

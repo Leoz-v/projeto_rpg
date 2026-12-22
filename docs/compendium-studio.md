@@ -60,8 +60,8 @@ Implementado:
 
 Pendências:
 
-- Migração explícita de regras alteradas em uso, dependências externas e
-  backup portátil de pacotes.
+- Migração explícita de regras em uso além dos itens; backup portátil de
+  pacotes; seleção visual de dependências externas.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
 - Interpretador declarativo de automações, com validação de capacidades e
@@ -136,7 +136,9 @@ ou ações de ataque/salvaguarda pendentes. A campanha aberta em outra
 instalação precisa dos fragmentos de assets, assim como os mapas existentes.
 A troca explícita de revisão (nota 0299) mostra uma prévia das diferenças
 nas regras e exige a revisão ativa esperada. A troca preserva os objetos
-da mesa e rejeita alterações ou remoções em uso, incluindo dependências
-transitivas. A troca para uma revisão anterior usa as mesmas verificações.
-Ambas as revisões permanecem instaladas. A migração de regras alteradas
+da mesa e rejeita remoções e alterações incompatíveis em uso, incluindo
+dependências transitivas. Quando itens compatíveis mudam, a reconciliação
+nativa ajusta as cópias em inventários e encontros após confirmação do
+plano (nota 0301). A revisão e a migração são atômicas. A troca para uma revisão anterior usa as mesmas verificações.
+Ambas as revisões permanecem instaladas. A migração das demais regras alteradas
 em uso e o backup portátil de pacotes ainda não estão implementados.

@@ -26,7 +26,7 @@ import type { ContentPayload } from '../shared/protocol/content';
 import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioActivationSchema, type StudioImportResult, type StudioActivation, type StudioRevisionPreview } from '../shared/compendium-studio';
 import { StudioLibrary } from './db/studio-library';
 import { StudioPackageResolver } from './compendium-studio/resolver';
-import { studioRevisionProblem, studioRevisionSummary } from './compendium-studio/revision-change';
+import { studioRevisionMigration, studioRevisionSummary } from './compendium-studio/revision-change';
 import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
 import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
 import { runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
@@ -392,7 +392,7 @@ async function installStudioPackage(table: TableController, id: string) {
 }
 
 async function enableStudioPackage(table: TableController, assets: AssetStore, request: StudioActivation, preview: boolean): Promise<StudioRevisionPreview> {
-  const { revision, expectedRevision } = request;
+  const { revision, expectedRevision, migrationDigest } = request;
   gmContent(table);
   const campaign = table.view()?.state.campaign.id;
   if (!campaign || studioJob) throw new TableError('Aguarde a operação com pacote em andamento.');
@@ -421,10 +421,13 @@ async function enableStudioPackage(table: TableController, assets: AssetStore, r
     const summary = studioRevisionSummary(previous ? studioResolver.entries({ compendiumPackages: [previous] }) : [],
       studioResolver.entries({ compendiumPackages: [pkg] }));
     if (preview) {
-      const problem = replacing ? studioRevisionProblem(current, studioResolver.entries(current), studioResolver.entries({ compendiumPackages: checked.data })) : undefined;
-      return problem ? { ...summary, problem } : summary;
+      if (!replacing) return summary;
+      const prospective = { ...current, compendiumPackages: checked.data };
+      const plan = studioRevisionMigration(current, studioResolver.entries(current), studioResolver.entries(prospective), getCompendium(prospective));
+      return { ...summary, ...(plan.problem ? { problem: plan.problem } : {}), ...(plan.migration ? { migration: plan.migration } : {}) };
     }
-    const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg, ...(expectedRevision ? { expectedRevision } : {}) } }));
+    const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg, ...(expectedRevision ? { expectedRevision } : {}),
+      ...(migrationDigest ? { migrationDigest } : {}) } }));
     if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Ativação não concluída.');
     return summary;
   } catch (error) { throw new TableError(error instanceof Error ? error.message : 'Não foi possível habilitar o pacote.'); }

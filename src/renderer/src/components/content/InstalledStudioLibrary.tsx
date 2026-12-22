@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TableView } from '../../../../shared/ipc';
 import { StudioReferenceActions } from './StudioReferenceActions';
-import type { StudioInstalledPackage, StudioLibraryPage, StudioLibraryDetail } from '../../../../shared/compendium-studio';
+import type { StudioActivation, StudioInstalledPackage, StudioLibraryPage, StudioLibraryDetail } from '../../../../shared/compendium-studio';
 import { STUDIO_LIBRARY_PAGE_SIZE } from '../../../../shared/compendium-studio';
 import { SidebarSection } from '../SidebarSection';
 import type { ActiveStudioPackage } from '../../../../shared/protocol/studio-packages';
@@ -84,16 +84,19 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
     if (!active || busy) return;
     setBusy(true); setError(''); setOutcome('');
     try {
-      const request = { revision: active.revision, ...(replacing ? { expectedRevision: enabledSource.revision } : {}) };
+      const request: StudioActivation = { revision: active.revision, ...(replacing ? { expectedRevision: enabledSource.revision } : {}) };
       if (replacing) {
         const preview = await window.vtt.previewStudioRevision(request);
         if (!preview.ok) { setError(preview.error.message); return; }
-        const { added, removed, changed, unchanged, problem } = preview.value;
+        const { added, removed, changed, unchanged, problem, migration } = preview.value;
         if (problem) { setError(problem); return; }
         const detail = enabledSource.version + ' (' + enabledSource.revision.slice(0, 8) + ') → ' + active.version + ' (' + active.revision.slice(0, 8) + '). '
           + String(added) + ' novas, ' + String(changed) + ' alteradas, ' + String(removed) + ' removidas e ' + String(unchanged) + ' preservadas. '
-          + 'Regras alteradas ou removidas em uso impedem a troca; ambas as revisões ficam instaladas.';
+          + 'Regras incompatíveis em uso impedem a troca; ambas as revisões ficam instaladas.'
+          + (migration ? ' Itens em uso: ' + migration.items.map(item => item.name + ' (' + String(item.copies) + ' linhas): '
+            + (item.changes.join('; ') || 'regras atualizadas sem alterar as cópias')).join('. ') + '.' : '');
         if (!await confirmAction({ title: 'Trocar revisão ativa?', detail, action: 'Trocar revisão' })) return;
+        if (migration) request.migrationDigest = migration.digest;
       } else if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;
       const response = await window.vtt.enableStudioPackage(request);
       if (!response.ok) setError(response.error.message);
