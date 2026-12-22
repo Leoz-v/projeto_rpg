@@ -64,6 +64,9 @@ import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
+import { CombatFx, type FxAnchor } from './combat-fx';
+import type { CombatFxEvent } from './combat-fx-events';
+import { preciselySeen } from './live-entries';
 import { TeleportMist } from './teleport-mist';
 import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
 import { TextureCache } from './texture-cache';
@@ -367,6 +370,20 @@ export class MapStage {
       return {x:t.position.x+side/2,y:t.position.y+side/2,radius:side*0.55};
     }),event=>mistStillVisible(event,this.scene.map?.id,this.scene.tokens,this.scene.viewer.role==='gm'));
   }
+  private readonly combatFx = new CombatFx();
+
+  playCombatFx(events: readonly CombatFxEvent[]): void {
+    if (!this.destroyed && !this.scene.viewer.previewTokenId) this.combatFx.play(events);
+  }
+  private tickCombatFx(): void {
+    if (this.scene.viewer.previewTokenId) { this.combatFx.clear(); return; }
+    this.combatFx.tick(this.scene.map?.id, (id): FxAnchor | undefined => {
+      const token = this.scene.tokens.find((t) => t.id === id);
+      if (!preciselySeen(token, this.scene.viewer.role === 'gm')) return undefined;
+      const radius = tokenSide(token.size) / 2;
+      return { x: token.position.x + radius, y: token.position.y + radius, radius };
+    });
+  }
   private readonly sceneLayer: Container;
   private readonly backgroundLayer: Container;
   private readonly gridLayer: Graphics;
@@ -446,8 +463,8 @@ export class MapStage {
     const layers = createWorldLayers();
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
-    this.sceneLayer.addChild(this.teleportMist.graphics);
-    app.ticker.add(()=>{this.tickTeleportMist();});
+    this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.graphics);
+    app.ticker.add(()=>{this.tickTeleportMist();this.tickCombatFx();});
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
     this.lightTintLayer = layers.lightTintLayer;

@@ -1,0 +1,25 @@
+# 0277 — Efeitos de ataques e magias no mapa
+
+## Contexto
+
+Só o teleporte tinha animação no mapa. Um ataque ou os projéteis do Magic Missile apareciam apenas como texto no chat e dados na bandeja.
+
+## Decisão
+
+Cada tela deriva os efeitos de dois estados seguidos da própria mesa, como o teleporte: só as entradas novas de uma revisão contam. Histórico, reconexão e troca de mapa não repetem nada (`canvas/live-entries.ts`, usado pelos dois).
+
+- **Estilo pelos dados:** o alcance e o tipo de dano do `attack_roll` escolhem corte, estocada, impacto, flecha ou projétil mágico. Um `spell_damage` com mais de um projétil lança um por resultado; sem projéteis, só o alvo mostra o impacto. Nenhuma magia é reconhecida por nome ou ID, então o homebrew funciona igual.
+- **Hora:** o efeito espera os dados 3D da sua entrada, junto com o texto do chat. Não espera o mestre aplicar o dano.
+- **Privacidade:** o alvo precisa ser visto com precisão. Quem não vê o atacante recebe só o efeito no alvo, sem origem. Perder um dos tokens de vista encerra o efeito na hora.
+- **Desenho:** formas do PixiJS (`canvas/combat-fx.ts`), sob a névoa e a máscara de visão, sem imagens nem sons.
+- **Preferência:** o botão "Efeitos no mapa", ao lado do zoom, vale para este computador e vem ligado. Com movimento reduzido no sistema, só um anel parado marca o alvo.
+
+## Alternativas descartadas
+
+- **Mensagem de efeito enviada pelo Host:** exigiria mudar o protocolo para repetir o que as entradas já dizem.
+- **Imagens animadas:** exigem arte com licença compatível e aumentam o app.
+- **Animação por magia:** obrigaria a configurar cada uma; pode vir depois como campo opcional.
+
+## Consequências
+
+Um erro de arma não registra o tipo de dano: corpo a corpo, vira um corte genérico. Um personagem com mais de um token no mapa não tem origem definida nos projéteis sem ataque. Áreas, reação do alvo com números e o mapa 3D ficam para as próximas entregas.

@@ -16,6 +16,7 @@ const paths = {
   'window-maximize': 'M3 4h18v16H3ZM3 8h18',
   plus: 'M12 4v16M4 12h16',
   minus: 'M4 12h16',
+  sparkles: 'M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 2v5m-2.5-2.5h5M19 17v5m-2.5-2.5h5',
   fit: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M8 8h8v8H8Z',
   area: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 2v20M2 12h20M6 6l12 12M6 18 18 6',
   list: 'M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1',
