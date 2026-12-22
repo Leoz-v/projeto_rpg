@@ -107,3 +107,23 @@ test('a placed Fireball breaks out on its template for everyone', async ({ table
   await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(['area']);
   expect(Object.keys((await stateOf(gm)).templates)).toEqual([]);
 });
+
+test('applied damage shows on the token for the GM and the player, only once applied', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Arena');
+  await expect(canvas(player)).toBeVisible();
+  const goblin = await addToken(gm, 'Goblin', 300, 300);
+  const target = await addToken(gm, 'Alvo', 400, 300, { monsterId: 'commoner', hpMax: 500 });
+  await player.page.emulateMedia({ reducedMotion: 'reduce' });
+  await gm.page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => Object.keys((await stateOf(player)).tokens).length).toBe(2);
+
+  // Attack until one lands: the damage waits for the GM, and so does the number.
+  await expect(async () => {
+    await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: goblin, actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
+    expect(Object.keys((await stateOf(gm)).proposals).length).toBeGreaterThan(0);
+  }).toPass();
+  expect((await played(player)).includes('hp')).toBe(false);
+  const proposalId = Object.keys((await stateOf(gm)).proposals)[0] ?? '';
+  await send(gm, { kind: 'damage.apply', data: { proposalId } });
+  for (const person of [gm, player]) await expect.poll(async () => (await played(person)).filter((style) => style === 'hp').length).toBe(1);
+});

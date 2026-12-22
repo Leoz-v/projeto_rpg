@@ -1,5 +1,5 @@
 import { type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
-import type { AreaFxEvent, CombatFxEvent, TokenFxEvent } from './combat-fx-events';
+import type { AreaFxEvent, CombatFxEvent, HpFxEvent, TokenFxEvent } from './combat-fx-events';
 import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
 import { clamp01, easeOut, FxBrush, noise, swell } from './fx-brush';
 import { burst, BURST_MS, castFlare, shot } from './fx-elements';
@@ -15,6 +15,8 @@ const SWING_MS = 420;
 /** When a swing touches the target. */
 const CONTACT_MS = 120;
 const STILL_MS = 700;
+/** Long enough to read a number, short enough not to pile up. */
+const LABEL_MS = 1250;
 
 /** Longer shots take longer, within limits that never hold the table back. */
 export function flightMs(distance: number, radius: number): number {
@@ -214,6 +216,61 @@ function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: F
   }
 }
 
+interface Wording { text: string; color: number; size: number }
+
+/** What an attack did, for whoever is not reading the chat. */
+export function verdictOf(event: TokenFxEvent): Wording | undefined {
+  if (!event.hit) return { text: 'Errou', color: 0xc9d0db, size: 0.62 };
+  return event.critical ? { text: 'Crítico!', color: 0xffd257, size: 0.8 } : undefined;
+}
+
+export function wordingOf({ change, amount, color }: HpFxEvent): Wording | undefined {
+  if (amount === undefined) return undefined;
+  if (change === 'damage') return amount === 0 ? { text: 'Sem dano', color: 0xc9d0db, size: 0.62 } : { text: '\u2212' + String(amount), color, size: 0.95 };
+  return { text: '+' + String(amount) + (change === 'temporary' ? ' temp.' : ''), color, size: change === 'temporary' ? 0.72 : 0.95 };
+}
+
+/** Words that pop over the token, rise and fade. `slot` keeps several apart. Returns whether they still show. */
+function drawWords(brush: FxBrush, target: FxAnchor, { text, color, size }: Wording, age: number, slot: number, reduced: boolean): boolean {
+  if (age >= LABEL_MS) return false;
+  if (age < 0) return true;
+  const p = age / LABEL_MS;
+  // One size for every creature: a number on a dragon is not a bigger number.
+  const line = brush.lineHeight(WORLD_UNITS_PER_CELL * 0.5 * size);
+  const pop = reduced ? 1 : p < 0.09 ? 0.55 + 0.65 * (p / 0.09) : 1 + 0.2 * (1 - clamp01((p - 0.09) / 0.1));
+  const rise = reduced ? 0.5 : easeOut(p * 1.2);
+  brush.label({
+    x: target.x, y: target.y - target.radius * 0.55 - line * (0.25 + 0.85 * rise + slot * 1.05),
+    text, size: line * pop, color, alpha: 1 - clamp01((p - 0.7) / 0.3),
+  });
+  return true;
+}
+
+/** The light on a token as its hit points change. */
+function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: number): boolean {
+  const r = target.radius;
+  if (event.change === 'damage') {
+    const p = age / 380;
+    if (p >= 1 || event.amount === 0) return false;
+    brush.veil({ ...target, width: r * 2.5, color: event.color, alpha: 0.75 * (1 - p) ** 2 });
+    brush.glow({ ...target, width: r * 2.8, color: event.color, alpha: 0.6 * (1 - p) ** 2 });
+    return true;
+  }
+  const p = age / 950;
+  if (p >= 1) return false;
+  const seed = event.index * 13 + 7;
+  brush.veil({ ...target, width: r * 2.7, color: event.color, alpha: 0.4 * swell(p, 0.25) });
+  brush.glow({ ...target, width: r * 3.1, color: event.color, alpha: 0.6 * swell(p, 0.25) });
+  brush.ring({ ...target, width: r * 2 * (0.7 + 0.5 * easeOut(p)), color: event.color, alpha: 0.7 * (1 - p) ** 1.6 });
+  for (let i = 0; i < 12; i++) {
+    const life = (p - noise(seed + i) * 0.35) / 0.6;
+    const aside = (noise(seed + i * 3) - 0.5) * r * 1.7;
+    const y = target.y + r * (0.75 - noise(seed + i * 5) * 0.6) - r * 1.5 * easeOut(life * 0.8);
+    brush.glint(target.x + aside, y, r * (0.28 + 0.24 * noise(seed + i * 7)), i % 3 ? event.color : 0xffffff, swell(life, 0.25), 0);
+  }
+  return true;
+}
+
 /** Returns whether the area still has something to show. */
 function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean): boolean {
   if (reduced) {
@@ -237,17 +294,50 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
   return age < lead + AREA_MS;
 }
 
+/** When the attack reaches its target, or passes it. */
+function contactMs(event: TokenFxEvent, source: FxAnchor | undefined, target: FxAnchor): number {
+  if (source && travels(event)) return flightMs(Math.hypot(target.x - source.x, target.y - source.y), target.radius);
+  return swings(event) ? CONTACT_MS : 0;
+}
+
+function drawStill(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, age: number): boolean {
+  if (age >= STILL_MS) return false;
+  brush.ink.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
+  return true;
+}
+
+/** Returns whether the effect still has something to show. */
+function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, target: FxAnchor, age: number): boolean {
+  if (source && travels(event)) {
+    const flight = contactMs(event, source, target);
+    if (age >= flight + BURST_MS) return false;
+    drawShot(brush, event, source, target, age, flight);
+    return true;
+  }
+  if (swings(event)) {
+    if (age >= CONTACT_MS + BURST_MS) return false;
+    drawSwing(brush, event, target, source ? Math.atan2(target.y - source.y, target.x - source.x) : Math.PI / 4, age);
+    return true;
+  }
+  // The origin is unknown to this viewer, or the spell has no path.
+  if (!event.hit || age >= BURST_MS) return false;
+  burst(brush, target, target.radius, age, { ...event, seed: event.index * 29 + 3 });
+  return true;
+}
+
 /** Local attack and spell effects, drawn by code. No assets, sound, network or state. */
 export class CombatFx {
   private readonly brush = new FxBrush();
   readonly view = this.brush.view;
-  private active: { event: CombatFxEvent; started: number | null }[] = [];
+  /** Goes above the fog: a token this viewer sees keeps its number readable. */
+  readonly labels = this.brush.labels;
+  private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number }[] = [];
 
   /** Whether anything is on the map right now. */
   get drawing(): boolean { return this.brush.drawing; }
 
   play(events: readonly CombatFxEvent[]): void {
-    this.active = [...this.active, ...events.map((event) => ({ event, started: null }))].slice(-MAX_ACTIVE);
+    this.active = [...this.active, ...events.map((event) => ({ event, started: null, slot: 0 }))].slice(-MAX_ACTIVE);
   }
 
   /** `anchor` answers only for tokens this viewer sees right now; losing one ends its effect at once. */
@@ -269,28 +359,26 @@ export class CombatFx {
       item.started ??= now + (reduced ? 0 : staggerMs(event));
       const age = now - item.started;
       if (age < 0) return true;
-      if (reduced) {
-        if (age >= STILL_MS) return false;
-        brush.ink.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
-        return true;
+      if (event.style === 'hp') {
+        const lit = !reduced && drawHpLight(brush, event, target, age);
+        return this.write(item, target, wordingOf(event), age, reduced) || lit;
       }
-      if (source && travels(event)) {
-        const flight = flightMs(Math.hypot(target.x - source.x, target.y - source.y), target.radius);
-        if (age >= flight + BURST_MS) return false;
-        drawShot(brush, event, source, target, age, flight);
-        return true;
-      }
-      if (swings(event)) {
-        if (age >= CONTACT_MS + BURST_MS) return false;
-        drawSwing(brush, event, target, source ? Math.atan2(target.y - source.y, target.x - source.x) : Math.PI / 4, age);
-        return true;
-      }
-      // The origin is unknown to this viewer, or the spell has no path.
-      if (!event.hit || age >= BURST_MS) return false;
-      burst(brush, target, target.radius, age, { ...event, seed: event.index * 29 + 3 });
-      return true;
+      const drawn = reduced ? drawStill(brush, event, target, age) : drawToken(brush, event, source, target, age);
+      return this.write(item, target, verdictOf(event), reduced ? age : age - contactMs(event, source, target), reduced) || drawn;
     });
     brush.end();
+  }
+
+  /** Words over a token. Those already there push the new ones up. */
+  private write(item: { event: CombatFxEvent; slot: number; written?: number }, target: FxAnchor, wording: Wording | undefined, age: number, reduced: boolean): boolean {
+    if (!wording) return false;
+    if (age >= 0 && item.written === undefined) {
+      const id = 'targetTokenId' in item.event ? item.event.targetTokenId : undefined;
+      const taken = this.active.filter((other) => other !== item && other.written !== undefined && 'targetTokenId' in other.event && other.event.targetTokenId === id).map((other) => other.slot);
+      while (taken.includes(item.slot)) item.slot++;
+      item.written = 1;
+    }
+    return drawWords(this.brush, target, wording, age, item.slot, reduced);
   }
 
   destroy(): void {

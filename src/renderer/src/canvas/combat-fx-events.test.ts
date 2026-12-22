@@ -30,14 +30,15 @@ const spellDamage = (targets: string[]): SpellDamage => ({
 
 const byId = (list: AreaTemplate[] = []): Record<string, AreaTemplate> => Object.fromEntries(list.map((t) => [t.id, t]));
 
-function derive(fresh: ChatEntry[], options: { role?: 'gm' | 'player'; past?: ChatEntry[]; tokens?: Record<string, typeof hero>; rev?: number; templates?: AreaTemplate[]; left?: AreaTemplate[] } = {}) {
+function derive(fresh: ChatEntry[], options: { role?: 'gm' | 'player'; past?: ChatEntry[]; tokens?: Record<string, typeof hero>; rev?: number; templates?: AreaTemplate[]; left?: AreaTemplate[]; hp?: number; healed?: { damage: number; temp: number }; then?: Record<string, typeof hero> } = {}) {
   const past = options.past ?? [];
   const before = {
     rev: 4, chatFrom: 0, info: { role: options.role ?? 'player' as const, playerId: 'p' },
     state: { campaign: { id: 'c', name: 'C' }, activeMapId: 'map', tokens: options.tokens ?? { hero, orc, wolf }, chat: past,
-      templates: byId(options.templates) },
+      templates: byId(options.templates), characters: { char: { hp: { damage: options.hp ?? 0, temp: 0 } } } },
   };
-  return deriveCombatFx(before, { ...before, rev: options.rev ?? 5, state: { ...before.state, templates: byId(options.left), chat: [...past, ...fresh] } });
+  return deriveCombatFx(before, { ...before, rev: options.rev ?? 5, state: { ...before.state, templates: byId(options.left), tokens: options.then ?? before.state.tokens,
+    characters: options.healed ? { char: { hp: options.healed } } : before.state.characters, chat: [...past, ...fresh] } });
 }
 
 describe('combat effects from live entries', () => {
@@ -152,5 +153,46 @@ describe('area effects', () => {
     expect(derive([entry], { templates: [breath] })).toMatchObject([{ style: 'area', shape: { shape: 'cone' } }]);
     // Still on the map: it belongs to something else.
     expect(derive([entry], { templates: [breath], left: [breath] }).map((e) => e.style)).toEqual(['burst', 'burst']);
+  });
+});
+
+describe('hit points on the token', () => {
+  const applied = (overrides: Partial<Extract<ChatEntry, { kind: 'damage_applied' }>> = {}): ChatEntry =>
+    ({ kind: 'damage_applied', id: 'applied', at: 4, authorId: 'gm', targetTokenId: 'orc', targetName: 'Orc', amount: 9, notes: [], ...overrides });
+  const heal = (targetTokenId: string, temporary = false): ChatEntry => ({
+    kind: 'spell_applied', id: 'heal', at: 4, authorId: 'p', spellOf: { entryId: 'cast', part: 0 }, casterName: 'Hero', label: 'Any',
+    healing: { rolls: [], total: 8, full: false, temporary }, results: [{ targetTokenId, targetName: targetTokenId, notes: [] }],
+  });
+
+  it('shows the damage the GM applied, in the color of its main type', () => {
+    const past = [attack({ damage: { groups: [group('slashing'), { ...group('fire'), total: 9 }], bonus: 0, total: 14, defenses: [], proposalId: 'x' } })];
+    const [burning] = derive([applied({ revealWith: 'hit' })], { past });
+    expect(burning).toMatchObject({ style: 'hp', change: 'damage', amount: 9, targetTokenId: 'orc', element: 'fire' });
+    // Without the source, which the Host may withhold, the type stays unknown.
+    expect(derive([applied()], { past })[0]).toMatchObject({ amount: 9, element: 'steel' });
+  });
+
+  it('says nothing about a token the viewer does not see', () => {
+    expect(derive([applied()], { tokens: { hero } })).toEqual([]);
+    expect(derive([applied()], { tokens: { orc: { ...orc, detectionLevel: 'imprecise' } } })).toEqual([]);
+  });
+
+  it('counts what was recovered, not what was rolled', () => {
+    expect(derive([heal('hero')], { hp: 3, healed: { damage: 0, temp: 0 } })).toMatchObject([{ change: 'healing', amount: 3, targetTokenId: 'hero' }]);
+    expect(derive([heal('hero', true)], { healed: { damage: 0, temp: 8 } })).toMatchObject([{ change: 'temporary', amount: 8 }]);
+  });
+
+  it('lights up without a number when the hit points are hidden or already full', () => {
+    for (const target of ['orc', 'hero']) {
+      const events = derive([heal(target)]);
+      expect(events).toMatchObject([{ change: 'healing', targetTokenId: target }]);
+      expect(events[0]).not.toHaveProperty('amount');
+    }
+  });
+
+  it('reads the hit points of a monster for who sees them', () => {
+    const hurt = { ...orc, hp: { max: 20, damage: 12, temp: 0 } };
+    expect(derive([heal('orc')], { tokens: { hero, orc: hurt }, then: { hero, orc: { ...hurt, hp: { max: 20, damage: 4, temp: 0 } } } }))
+      .toMatchObject([{ change: 'healing', amount: 8 }]);
   });
 });
