@@ -46,7 +46,7 @@ describe('searchItems (SRD compendium)', () => {
     expect(tools.length).toBeGreaterThan(10);
     expect(tools.every(item => item.kind === 'tool' && item.tool)).toBe(true);
     expect(searchItems(compendium, 'tool:thieves')).toEqual([expect.objectContaining({
-      id: 'thieves_tools', tool: { id: 'thieves_tools', name: "Thieves' Tools", ability: 'dex', utilize: expect.stringContaining('Pick a lock') },
+      id: 'thieves_tools', tool: { id: 'thieves_tools', name: "Thieves' Tools", ability: 'dex', utilize: 'Pick a lock (DC 15), or disarm a trap (DC 15)' },
     })]);
     expect(searchItems(compendium, 'tool:longsword')).toEqual([]);
   });

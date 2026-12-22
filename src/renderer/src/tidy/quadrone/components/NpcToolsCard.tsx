@@ -56,12 +56,11 @@ export function NpcToolsCard({ entries, draft, visible, theme, canRoll, previews
   const editable = !!draft && !draft.disabled && visible;
   const rows = draft ? npcDraftToolRows(draft.value, entries, added) : entries;
   const available = canRoll && visible && !draft;
-  const latest = useRef({ available, rows, previews });
-  latest.current = { available, rows, previews };
+  const latest = useRef({ available, rows });
+  latest.current = { available, rows };
   const currentRoll = (id: string) => {
     const now = latest.current;
-    return now.available && now.previews?.some(row => row.target.kind === 'tool' && row.target.toolId === id)
-      ? now.rows.find(row => row.id === id) : undefined;
+    return now.available ? now.rows.find(row => row.id === id) : undefined;
   };
   useEffect(() => {
     if (!editable) setConfigure(false);

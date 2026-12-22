@@ -31,18 +31,18 @@ export function ToolCheckDialog({ tool, roller, onClose }: {
       <h3>{tool.name}</h3>
       <p className="hint">{tool.utilize}</p>
       <label>Atributo
-        <select value={ability} onChange={event => setAbility(event.target.value as Ability)}>
+        <select aria-label="Atributo" value={ability} onChange={event => setAbility(event.target.value as Ability)}>
           {abilities.map(key => <option key={key} value={key}>{ABILITY_LABEL[key].long}</option>)}
         </select>
       </label>
       <label>Perícia relevante
-        <select value={skill} onChange={event => setSkill(event.target.value as Skill | '')}>
+        <select aria-label="Perícia relevante" value={skill} onChange={event => setSkill(event.target.value as Skill | '')}>
           <option value="">Nenhuma</option>
           {skills.map(key => <option key={key} value={key}>{SKILL_LABEL[key]}</option>)}
         </select>
       </label>
       {roller.rollWithMode && <label>Modo de rolagem
-        <select value={mode} onChange={event => setMode(event.target.value as DeclaredRollMode)}>
+        <select aria-label="Modo de rolagem" value={mode} onChange={event => setMode(event.target.value as DeclaredRollMode)}>
           <option value="normal">Normal</option>
           <option value="advantage">Vantagem</option>
           <option value="disadvantage">Desvantagem</option>

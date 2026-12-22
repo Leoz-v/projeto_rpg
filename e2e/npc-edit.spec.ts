@@ -754,13 +754,16 @@ test('NPC tools configure draft-only training and use Host tool checks', async (
   if (!saved?.monsterId) throw new Error('Missing variant');
   const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), saved.monsterId);
   expect(block).toMatchObject({ ok: true, value: { creature: { toolTraining: [{ toolId: 'thieves_tools', proficiency: 2, ability: 'wis' }] } } });
+  const sidebarToggle = sheet.locator('.sidebar-toggle');
+  if (await sidebarToggle.getAttribute('aria-expanded') !== 'true') await sidebarToggle.click();
   const roller = row.getByRole('button', { name: "Rolar Thieves' Tools" });
   await expect(roller).toBeEnabled();
   await roller.click();
   await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, label: "Thieves' Tools", modifier: 3 });
   await row.getByRole('button', { name: "Configurar teste: Thieves' Tools" }).click();
   const check = gm.page.getByRole('dialog', { name: "Teste de Thieves' Tools" });
-  await check.getByLabel('Atributo', { exact: true }).selectOption('dex');
+  await expect(check).toBeVisible();
+  await check.getByRole('combobox', { name: 'Atributo', exact: true }).selectOption('dex');
   await check.getByLabel('Modo de rolagem').selectOption('advantage');
   await check.getByRole('button', { name: 'Rolar', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 6, mode: 'advantage',
