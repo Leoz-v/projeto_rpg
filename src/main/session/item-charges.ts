@@ -132,6 +132,7 @@ export function itemSpellEntry(
             attackBonus: caster.attackBonus,
             parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
               ...(spell.area ? { area: spell.area } : {}),
+              ...(spell.animation ? { animation: spell.animation } : {}),
           },
         }
       : {}),

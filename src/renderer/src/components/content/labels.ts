@@ -27,6 +27,7 @@ const FIELDS: Record<string, string> = {
   reaction: 'Reação', resolution: 'Partes da resolução', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
   spellIds: 'Magias', rangeFeet: 'Alcance (ft)', length: 'Comprimento (ft)', width: 'Largura (ft)', height: 'Altura (ft)',
   size: 'Tamanho', origin: 'Origem',
+  animation: 'Animação no mapa', motion: 'Movimento', look: 'Aparência de', color: 'Cor',
   swarmOf: 'Enxame de', tags: 'Rótulos', alignment: 'Tendência', ac: 'CA', initiative: 'Iniciativa', hp: 'Pontos de vida',
   average: 'Média', formula: 'Fórmula', saves: 'Salvaguardas', skills: 'Perícias', passivePerception: 'Percepção passiva',
   languages: 'Idiomas', telepathy: 'Telepatia (ft)', gear: 'Equipamento', cr: 'Nível de desafio', xp: 'XP', lairXp: 'XP no covil',
@@ -95,6 +96,9 @@ const VALUES: Record<string, string> = {
   attack: 'Ataque', buff: 'Benefício', counterspell: 'Contramágica', cure: 'Remover condição', damage: 'Dano',
   damage_retaliation: 'Retaliação', heal: 'Cura', revive: 'Reviver', save: 'Salvaguarda', teleport: 'Teletransporte',
   weapon_attack: 'Ataque com arma',
+  // Animação de uma magia (nota 0278)
+  projectile: 'Projétil', missiles: 'Vários projéteis em curva', arrow_shot: 'Flecha', blade: 'Lâmina', impact_only: 'Só o impacto',
+  no_animation: 'Sem animação',
   // Ações de criatura
   text: 'Texto', reaction: 'Reação', action: 'Ação', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
   // Perigos, maldições e contágios

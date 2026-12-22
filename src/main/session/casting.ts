@@ -229,6 +229,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
               attackBonus: caster.attack.total,
               parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
               ...(spell.area ? { area: spell.area } : {}),
+              ...(spell.animation ? { animation: spell.animation } : {}),
             },
           }
         : {}),
@@ -623,6 +624,7 @@ function monsterCast(
               attackBonus: known.attackBonus,
               parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
               ...(spell.area ? { area: spell.area } : {}),
+              ...(spell.animation ? { animation: spell.animation } : {}),
             },
           }
         : {}),

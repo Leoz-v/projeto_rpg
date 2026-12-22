@@ -114,6 +114,9 @@ export function variantIndex(variants: readonly JsonSchema[], discriminator: str
   return found >= 0 ? found : 0;
 }
 
+/** O padrão das cores `#rrggbb` do motor (`HEX_COLOR_PATTERN`): o campo vira um seletor de cor. */
+export const isColor = (node: JsonSchema): boolean => node.pattern === '^#[0-9a-fA-F]{6}$';
+
 /** Um valor inicial válido o bastante para começar a editar: só os campos obrigatórios. */
 export function defaultFor(node: JsonSchema, root: JsonSchema, depth = 0): JsonValue {
   const schema = resolve(node, root);
@@ -143,7 +146,7 @@ export function defaultFor(node: JsonSchema, root: JsonSchema, depth = 0): JsonV
       const count = schema.minItems ?? 0;
       return items && depth < 16 ? Array.from({ length: count }, () => defaultFor(items, root, depth + 1)) : [];
     }
-    case 'string': return '';
+    case 'string': return isColor(schema) ? '#b48cff' : '';
     case 'integer':
     case 'number': {
       const low = schema.minimum ?? (schema.exclusiveMinimum !== undefined ? schema.exclusiveMinimum + (schema.multipleOf ?? 1) : undefined);

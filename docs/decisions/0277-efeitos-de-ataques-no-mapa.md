@@ -21,8 +21,8 @@ Cada tela deriva os efeitos de dois estados seguidos da própria mesa, como o te
 
 - **Mensagem de efeito enviada pelo Host:** exigiria mudar o protocolo para repetir o que as entradas já dizem.
 - **Imagens animadas:** exigem arte com licença compatível e aumentam o app.
-- **Animação por magia:** obrigaria a configurar cada uma; pode vir depois como campo opcional.
+- **Animação por magia:** obrigaria a configurar cada uma. O campo opcional veio na nota 0278.
 
 ## Consequências
 
-Um erro de arma não registra o tipo de dano: corpo a corpo, vira um corte genérico. Um personagem com mais de um token no mapa não tem origem definida nos projéteis sem ataque. Uma área sem ninguém dentro não gera rolagem e, por isso, não tem efeito. Magias com várias áreas (Meteor Swarm) mostram só a do gabarito. A escolha da animação no homebrew fica para a próxima entrega.
+Um erro de arma não registra o tipo de dano: corpo a corpo, vira um corte genérico. Um personagem com mais de um token no mapa não tem origem definida nos projéteis sem ataque. Uma área sem ninguém dentro não gera rolagem e, por isso, não tem efeito. Magias com várias áreas (Meteor Swarm) mostram só a do gabarito.

@@ -338,7 +338,7 @@ function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undef
     return true;
   }
   // The origin is unknown to this viewer, or the spell has no path.
-  if (!event.hit || age >= BURST_MS) return false;
+  if (event.style === 'words' || !event.hit || age >= BURST_MS) return false;
   burst(brush, target, target.radius, age, { ...event, seed: event.index * 29 + 3 });
   return true;
 }
