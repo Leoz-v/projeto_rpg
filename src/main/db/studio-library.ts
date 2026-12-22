@@ -63,7 +63,18 @@ export class StudioLibrary {
   install(pkg: StudioLibraryPackage, now: number, assets: readonly StudioLibraryAsset[] = []): StudioInstalledPackage {
     return transaction(this.db, () => {
       const existing = this.db.prepare('SELECT * FROM studio_packages WHERE revision=?').get(pkg.revision);
-      if (existing) return packageSummary(PackageRow.parse(existing));
+      if (existing) {
+        // A revisão é imutável, mas um formato de imagem antes incompatível
+        // pode ganhar uma representação rasterizada no cache. Nunca rebaixa
+        // uma imagem existente nem altera as regras da revisão.
+        const upsert = this.db.prepare(
+          "INSERT INTO studio_assets VALUES (?, ?, ?, ?) ON CONFLICT(revision,path) DO UPDATE SET status=excluded.status,sha256=excluded.sha256 WHERE excluded.status='ready'"
+        );
+        for (const asset of assets) upsert.run(pkg.revision, asset.path, asset.status, asset.sha256 ?? null);
+        this.db.prepare("UPDATE studio_packages SET installed_assets=(SELECT count(*) FROM studio_assets WHERE revision=? AND status='ready'),unsupported_assets=(SELECT count(*) FROM studio_assets WHERE revision=? AND status='unsupported') WHERE revision=?")
+          .run(pkg.revision,pkg.revision,pkg.revision);
+        return packageSummary(PackageRow.parse(this.db.prepare('SELECT * FROM studio_packages WHERE revision=?').get(pkg.revision)));
+      }
       const collections = pkg.preview.packs.map(pack => ({ id: pack.id, title: pack.title, count: pack.total }));
       const summary: StudioInstalledPackage = {
         revision: pkg.revision, namespace: pkg.namespace, title: pkg.preview.title, version: pkg.preview.version,

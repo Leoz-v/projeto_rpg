@@ -135,7 +135,7 @@ test('active artwork is visible to players and creature tokens use packaged vari
     return { gear, spells, browser };
   });
   expect(result.gear).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample gear', image: 'vtt-asset://' + portrait })]) });
-  expect(result.spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell', presentation: expect.objectContaining({ image: 'vtt-asset://' + variants[1] }) })]) });
+  expect(result.spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell', presentation: expect.objectContaining({ image: expect.stringMatching(/^vtt-asset:\/\/[a-f0-9]{64}$/) }) })]) });
   expect(result.browser).toMatchObject({ ok: true, value: { entries: expect.arrayContaining([expect.objectContaining({ name: 'Sample creature', image: 'vtt-asset://' + portrait })]) } });
   const loaded = await player.page.evaluate(async hash => {
     const img = new Image();
@@ -144,6 +144,14 @@ test('active artwork is visible to players and creature tokens use packaged vari
     return img.naturalWidth;
   }, portrait);
   expect(loaded).toBe(1);
+  if (!result.spells.ok) throw new Error('Spell catalog unavailable');
+  const spellImage = result.spells.value.find(entry=>entry.name==='Sample spell')?.presentation?.image;
+  if (!spellImage) throw new Error('SVG spell icon missing');
+  const dimensions=await player.page.evaluate(async src=>{
+    const img=new Image(); img.src=src; await img.decode();
+    return [img.naturalWidth,img.naturalHeight];
+  },spellImage);
+  expect(dimensions).toEqual([64,32]);
   await createMap(gm, 'Artwork map');
   await placeMonster(gm, 'Sample creature', { name: 'Painted creature', owner: 'Ana' });
   const token = await tokenOf(gm, 'Painted creature');

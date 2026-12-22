@@ -69,7 +69,7 @@ it('reconstrói arte verificada, pesos de variantes e rejeita arte sem regra', a
     const artwork = resolver.artwork(state, 'creature', creature.definition.id);
     expect(artwork?.variants).toHaveLength(3);
     expect(artwork?.variants?.[1]).toBe(artwork?.variants?.[2]);
-    expect(new Set(resolver.assetHashes(state)).size).toBe(3);
+    expect(new Set(resolver.assetHashes(state)).size).toBe(4);
     expect([...resolver.assetHashes({ compendiumPackages: [] })]).toEqual([]);
     const bytes = store.read(descriptor.shards[0] ?? '')?.bytes;
     if (!bytes) throw new Error('Fragmento ausente.');

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { rasterizeStudioSvg } from './svg-raster';
 import { AssetStore, sha256Hex, sniffImageMime } from '../assets/store';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
@@ -248,6 +249,12 @@ export async function installStudioAssets(manifestFile: string, paths: readonly 
     total += bytes.length;
     if (total > 2_000_000_000) reject('As imagens do pacote excedem o limite de instalação de 2 GB.');
     if (sha256Hex(bytes) !== expected) reject('Hash da imagem não confere: ' + path);
+    if (ext === 'svg') {
+      const png = await rasterizeStudioSvg(bytes);
+      if (!png) { results.push({ path, status: 'unsupported' }); continue; }
+      results.push({ path, status: 'ready', sha256: store.put(png).sha256 });
+      continue;
+    }
     const mime = sniffImageMime(bytes);
     const supportedMime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : undefined;
     if (supportedMime === undefined) { results.push({ path, status: 'unsupported' }); continue; }

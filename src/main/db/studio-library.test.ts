@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { AssetStore } from '../assets/store';
 import { StudioLibrary } from './studio-library';
 import { installStudioAssets, readStudioPackage } from '../compendium-studio/reader';
 
@@ -51,7 +52,7 @@ describe('biblioteca instalada de compêndios', () => {
     } finally { library.close(); }
   });
 
-  it('verifica hash e formato dos assets e mantém SVG inerte', async () => {
+  it('verifica hash e formato dos assets e converte SVG a PNG inerte', async () => {
     const root = await mkdtemp(join(tmpdir(), 'studio-assets-'));
     try {
       await mkdir(join(root, 'assets'));
@@ -59,11 +60,27 @@ describe('biblioteca instalada de compêndios', () => {
       const pngHash = createHash('sha256').update(png).digest('hex');
       const pngPath = 'assets/' + pngHash + '.png';
       await writeFile(join(root, pngPath), png);
-      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256"><rect width="512" height="256" fill="red"/></svg>');
       const svgPath = 'assets/' + createHash('sha256').update(svg).digest('hex') + '.svg';
       await writeFile(join(root, svgPath), svg);
       const assets = await installStudioAssets(join(root, 'manifest.json'), [pngPath, svgPath], join(root, 'cache'));
-      expect(assets).toEqual([{ path: pngPath, status: 'ready', sha256: pngHash }, { path: svgPath, status: 'unsupported' }]);
+      expect(assets[0]).toEqual({ path: pngPath, status: 'ready', sha256: pngHash });
+      expect(assets[1]).toMatchObject({path:svgPath,status:'ready'});
+      const converted=assets.find(asset=>asset.path===svgPath);
+      if(!converted?.sha256) throw new Error('SVG não convertido');
+      const image=new AssetStore(join(root,'cache')).read(converted.sha256);
+      expect(image?.mime).toBe('image/png');
+      expect(image?.bytes.readUInt32BE(16)).toBe(512);
+      expect(image?.bytes.readUInt32BE(20)).toBe(256);
+      const {library:pkg}=await readStudioPackage(manifest);
+      const library=StudioLibrary.open(':memory:');
+      try {
+        const first=library.install(pkg,1,[{path:svgPath,status:'unsupported'}]);
+        expect(first.unsupportedAssets).toBe(1);
+        const updated=library.install(pkg,2,assets);
+        expect(updated).toMatchObject({revision:pkg.revision,installedAt:1,installedAssets:2,unsupportedAssets:0});
+        expect(library.install(pkg,3,[{path:svgPath,status:'unsupported'}])).toEqual(updated);
+      } finally {library.close();}
       await writeFile(join(root, pngPath), 'tampered');
       await expect(installStudioAssets(join(root, 'manifest.json'), [pngPath], join(root, 'cache'))).rejects.toThrow('Hash da imagem');
     } finally { await rm(root, { recursive: true, force: true }); }

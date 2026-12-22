@@ -1,0 +1,8 @@
+@resvg/resvg-wasm 2.6.2 — Mozilla Public License, version 2.0.
+
+The upstream WebAssembly package is used unmodified to rasterize imported
+SVG images. Its covered source is available at:
+https://github.com/yisibl/resvg-js/tree/9ca058462ac529120c8cc84ddcd6fef644cc5406
+
+The bundled license is the upstream LICENSE from that revision. Projeto RPG's
+own source license is unchanged.

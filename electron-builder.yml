@@ -8,6 +8,8 @@ files:
   - package.json
   - '!**/*.map'
 extraResources:
+  - from: resources/licenses/resvg-wasm
+    to: licenses/resvg-wasm
   - from: resources/3d-assets
     to: 3d-assets
   - from: node_modules/cannon-es
