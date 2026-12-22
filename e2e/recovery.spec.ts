@@ -1,7 +1,50 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { VttApi } from '../src/shared/ipc';
-import { chat, confirm, expect, lobbyForm, say, test } from './support/app';
+import { chat, confirm, expect, lobbyForm, openTool, say, test } from './support/app';
+
+test('a fresh host profile restores active Studio rules and artwork without installing the book', async ({ hostedTable: { gm, port }, open }) => {
+  const file = test.info().outputPath('campaign.vttbackup');
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2-artwork/manifest.json');
+  await gm.app.evaluate(({ dialog }, paths) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [paths.manifest] });
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: paths.file });
+  }, { manifest, file });
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await gm.page.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await openTool(gm, 'Sessão');
+  await gm.page.getByRole('button', { name: 'Exportar campanha com pacotes ativos' }).click();
+  await expect(gm.page.getByText(/Cópia com pacotes ativos exportada/)).toBeVisible();
+  await gm.app.close();
+
+  const fresh = await open('Outro mestre');
+  await fresh.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, file);
+  const form = lobbyForm(fresh, 'Hospedar mesa');
+  await form.getByRole('button', { name: /Restaurar cópia/ }).click();
+  await confirm(fresh, 'Criar cópia', 'Pacotes ativos incluídos (1), com 4 imagem');
+  await expect(form.getByRole('option', { name: /Recuperada/ })).toHaveCount(1);
+  await form.getByLabel('Seu nome').fill(fresh.name);
+  await form.getByLabel('Porta', { exact: true }).fill(String(port));
+  await form.getByRole('button', { name: 'Hospedar' }).click();
+  await expect(fresh.page.getByRole('heading', { name: /Recuperada/ })).toBeVisible();
+  const width = await fresh.page.evaluate(async () => {
+    const result = await (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear');
+    const url = result.ok && result.value.find(item => item.name === 'Sample gear')?.image;
+    if (!url) throw new Error('Missing restored artwork');
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image.naturalWidth;
+  });
+  expect(width).toBe(1);
+});
 
 test('a GM can restore an emergency export as a separate campaign after restarting', async ({ hostedTable: { gm }, open }) => {
   const file = test.info().outputPath('recovery.json');

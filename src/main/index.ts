@@ -29,7 +29,7 @@ import { StudioPackageResolver } from './compendium-studio/resolver';
 import { studioRevisionMigration, studioRevisionSummary } from './compendium-studio/revision-change';
 import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
 import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
-import { runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
+import { runStudioBackup, runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
@@ -567,19 +567,27 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return null;
   });
   // O arquivo já conferido, à espera da resposta na tela: só o último aberto vale.
-  let recovery: { id: string; state: SessionState } | null = null;
+  const assetDirectory = join(app.getPath('userData'), 'assets');
+  let recovery: { id: string; state: SessionState } | { id: string; path: string; digest: string } | null = null;
   handle(IpcChannel.openRecovery, async () => {
     recovery = null;
     requireLobby();
     const result = await dialog.showOpenDialog({
       title: 'Restaurar campanha de um arquivo de recuperação',
-      properties: ['openFile'], filters: [{ name: 'Recuperação (JSON)', extensions: ['json'] }],
+      properties: ['openFile'], filters: [{ name: 'Recuperação de campanha', extensions: ['json', 'vttbackup'] }],
     });
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
     try {
+      if (extname(path).toLowerCase() === '.vttbackup') {
+        const preview = await runStudioBackup(studioWorkerPath(), { kind: 'read-backup', path, assetDirectory });
+        if (preview.kind !== 'backup-read') throw new TableError('Prévia de recuperação indisponível.');
+        requireLobby();
+        recovery = { id: randomUUID(), path, digest: preview.result.digest };
+        return { id: recovery.id, campaignName: preview.result.state.campaign.name, details: preview.result.details };
+      }
       const info = await stat(path);
-      if (!info.isFile() || info.size > 128 * 1024 * 1024) throw new TableError('Selecione um arquivo de recuperação de até 128 MB.');
+      if (!info.isFile() || info.size > 128 * 1024 * 1024) throw new TableError('Selecione um JSON de recuperação de até 128 MB.');
       const { state, exportedAt } = readRecovery(await readFile(path, 'utf8'));
       recovery = { id: randomUUID(), state };
       return {
@@ -591,30 +599,44 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       throw new TableError('Não foi possível ler a cópia. Verifique o arquivo.');
     }
   });
-  handle(IpcChannel.restoreRecovery, (payload) => {
+  handle(IpcChannel.restoreRecovery, async (payload) => {
     const id = parse(UuidSchema, payload);
     const opened = recovery;
     if (opened?.id !== id) throw new TableError('Abra o arquivo de recuperação de novo.');
     recovery = null;
     requireLobby();
     try {
-      return library.restoreCopy(opened.state);
+      if ('state' in opened) return library.restoreCopy(opened.state);
+      const restored = await runStudioBackup(studioWorkerPath(), {
+        kind: 'read-backup', path: opened.path, assetDirectory, confirmedDigest: opened.digest,
+      });
+      if (restored.kind !== 'backup-read') throw new TableError('Cópia indisponível.');
+      requireLobby();
+      return library.restoreCopy(restored.result.state);
     } catch (error) {
       if (error instanceof TableError) throw error;
       throw new TableError('Não foi possível gravar a cópia. Verifique o espaço disponível.');
     }
   });
-  handle(IpcChannel.exportRecovery, async () => {
+  handle(IpcChannel.exportRecovery, async payload => {
+    const portable = parse(z.literal('with-packages').optional(), payload) === 'with-packages';
     const capture = table.prepareRecoveryExport();
     const win = BrowserWindow.getFocusedWindow();
     const options: Electron.SaveDialogOptions = {
-      title: 'Exportar recuperação da campanha',
-      defaultPath: `campanha-recuperacao-${Date.now()}.json`,
-      filters: [{ name: 'Estado da campanha (JSON)', extensions: ['json'] }],
+      title: portable ? 'Exportar campanha com pacotes ativos' : 'Exportar recuperação da campanha',
+      defaultPath: `campanha-recuperacao-${Date.now()}.${portable ? 'vttbackup' : 'json'}`,
+      filters: portable ? [{ name: 'Campanha com pacotes ativos', extensions: ['vttbackup'] }]
+        : [{ name: 'Estado da campanha (JSON)', extensions: ['json'] }],
     };
     const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return false;
     const snapshot = capture();
+    if (portable) {
+      const path = result.filePath;
+      if (extname(path).toLowerCase() !== '.vttbackup') throw new TableError('Use a extensão .vttbackup.');
+      await runStudioBackup(studioWorkerPath(), { kind: 'write-backup', path, assetDirectory, snapshot });
+      return true;
+    }
     try {
       // Não sobrescreva outra cópia de emergência.
       await writeFile(result.filePath, snapshot, { encoding: 'utf8', flag: 'wx', mode: 0o600 });

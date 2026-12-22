@@ -2,7 +2,24 @@ import { Worker } from 'node:worker_threads';
 import type { ActiveStudioPackage } from '../../shared/protocol/studio-packages';
 import type { StudioInstalledPackage } from '../../shared/compendium-studio';
 import type { StudioPreviewInspection } from './reader';
-import type { StudioWorkerMessage, StudioWorkerRequest } from './preview-worker';
+import type { BackupRequest, StudioWorkerMessage, StudioWorkerRequest } from './preview-worker';
+import { TableError } from '../table/error';
+
+let backupRunning = false;
+
+export async function runStudioBackup(path: string, request: BackupRequest) {
+  if (backupRunning) throw new TableError('Já existe uma operação de recuperação em andamento.');
+  backupRunning = true;
+  try {
+    const result = await runStudioJob(path, request, new AbortController().signal);
+    if (result?.kind === 'backup-read' || result?.kind === 'backup-written') return result;
+    throw new Error('Resposta inesperada da recuperação.');
+  } catch (error) {
+    throw new TableError(error instanceof Error ? error.message : 'Erro na recuperação com pacotes.');
+  } finally {
+    backupRunning = false;
+  }
+}
 
 function runStudioJob(path: string, request: StudioWorkerRequest, signal: AbortSignal): Promise<StudioWorkerMessage | null> {
   if (signal.aborted) return Promise.resolve(null);
