@@ -330,6 +330,9 @@ function NpcSheetInstance({
   const committedJournal = privateAccess ? token?.npcJournal : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
     normalizeBiography(undefined), privateAccess, api.adapter, 'npc');
+  const publicBiography = token?.npcPublicBiography ?? '';
+  const publicBiographyEditor = useBiographyEditor(journalKey + ':public-biography-draft', tokenId ?? '', privateAccess ? { biography: publicBiography } : undefined,
+    normalizeBiography(undefined), privateAccess, api.adapter, 'npc-public');
   const resourceUses = token?.characterId === null && !!loadedBlock && (!transformed || !!resolvedBlockKey) ? token.uses : undefined;
   const portraitShape = themeSettings.portraitShape ?? api.config.defaultPortraitShape;
   const tokenPortrait = portraitShape === 'token';
@@ -1002,7 +1005,7 @@ function NpcSheetInstance({
 
                 <TidyPersistentTab active={tabSelection.isTabActive('biography')} available={tabSelection.isTabAvailable('biography')}>
                   <div {...tabPanelAttributes('biography', tabSelection.isTabActive('biography'), 'tidy-tab biography')}>
-                    <NpcBiography creature={creature} editor={biographyEditor} committed={committedBiography} canEdit={privateAccess} theme={theme}
+                    <NpcBiography creature={creature} editor={biographyEditor} committed={committedBiography} publicEditor={publicBiographyEditor} publicBiography={publicBiography} canEdit={privateAccess} theme={theme}
                       unlocked={privateMode('biography')} onUnlock={() => beginPrivateEdit('biography')}
                       onFinish={privateEditingTab === 'biography' ? finishPrivateEdit : undefined}
                       definition={draft ? { value: draft, change: changeDefinition, disabled: draftDisabled } : undefined} />

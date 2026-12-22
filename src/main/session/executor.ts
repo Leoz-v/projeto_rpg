@@ -11,7 +11,7 @@ import { chatRollOps, expireTrayRolls, trayRollOps } from './pending-tray-rolls'
 import { sharedDiceOps } from './shared-dice';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
-import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
+import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateNpcPublicBiography, updateCharacter, updateItem } from './characters';
 import { mutatePin } from './pins';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
@@ -374,6 +374,8 @@ export class HostSession extends SessionContext {
         return updateBiography(this, playerId, role, intent.data);
       case 'npc.biography':
         return updateNpcBiography(this, playerId, role, intent.data);
+      case 'npc.public_biography':
+        return updateNpcPublicBiography(this, playerId, role, intent.data);
       case 'npc.inventory':
         return mutateNpcInventory(this, playerId, role, intent.data);
       case 'token.journal': {

@@ -46,8 +46,8 @@ export interface BiographyEditor {
 }
 
 /** Keep edits above the tab lifecycle, and retain a separately scoped unsaved draft. */
-export function useBiographyEditor(key: string, characterId: string, host: CharacterBiography | undefined, legacy: TidyBiographyStub, canEdit: boolean, adapter: FoundryBridgeAdapter, target: 'character' | 'npc' = 'character'): BiographyEditor {
-  const [draft, setDraft] = useState<BiographyEdit[]>(() => readDraft(key));
+export function useBiographyEditor(key: string, characterId: string, host: CharacterBiography | undefined, legacy: TidyBiographyStub, canEdit: boolean, adapter: FoundryBridgeAdapter, target: 'character' | 'npc' | 'npc-public' = 'character'): BiographyEditor {
+  const [draft, setDraft] = useState<BiographyEdit[]>(() => readDraft(key).filter(entry => target !== 'npc-public' || entry.field === 'biography'));
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +91,10 @@ export function useBiographyEditor(key: string, characterId: string, host: Chara
     setBusy(true);
     setError(null);
     try {
-      const failure = await (target === 'npc' ? adapter.updateNpcBiography(characterId, edits) : adapter.updateBiography(characterId, edits));
+      const publicEdit = edits.find(entry => entry.field === 'biography');
+      const failure = await (target === 'npc-public'
+        ? publicEdit ? adapter.updateNpcPublicBiography(characterId, publicEdit.expected, publicEdit.value) : Promise.resolve('Campo público inválido')
+        : target === 'npc' ? adapter.updateNpcBiography(characterId, edits) : adapter.updateBiography(characterId, edits));
       setError(failure);
       if (failure === null) setDraft([]);
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }

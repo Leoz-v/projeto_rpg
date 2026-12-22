@@ -172,6 +172,7 @@ export interface SessionToken {
   dead?: boolean;
   concentration?: { spellId: string; name: string; castingId?: string } | null;
   npcBiography?: CharacterBiography;
+  npcPublicBiography?: string;
   id: string;
   mapId: string;
   name: string;
@@ -1067,6 +1068,7 @@ export interface TidyActorLimitedData {
   subtitle?: string;
   appearance?: string;
   biography?: string;
+  publicBiography?: string;
   sharedJournal?: readonly CharacterJournalEntry[];
 }
 
@@ -1143,6 +1145,7 @@ export type ProjetoRpgIntent =
   | { kind: 'character.update'; data: { characterId: string; name?: string; portrait?: string | null; baseScores?: { method: 'manual' | 'point_buy'; scores: Record<Ability, number> } } }
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }
+  | { kind: 'npc.public_biography'; data: { tokenId: string; expected: string; value: string } }
   | { kind: 'token.journal'; data: { tokenId: string; expectedRevision: number; text: string } }
   | { kind: 'journal.create'; data: { characterId: string; entry: JournalDraft } }
   | { kind: 'journal.update'; data: { characterId: string; entryId: string; expectedRevision: number; entry: JournalDraft } }

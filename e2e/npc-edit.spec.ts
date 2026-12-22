@@ -424,6 +424,46 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
 });
 
 
+test('NPC public biography is deliberate, editable, and readable without private sheet access', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Praça');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Observador', owner: 'Ana' });
+  const observer = await tokenOf(gm, 'Observador');
+  if (!observer) throw new Error('Missing observer');
+  await gm.page.evaluate(tokenId => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'token.move', data: { tokenId, to: { x: 100, y: 100 } },
+  }), observer.id);
+  await placeMonster(gm, 'Mage', { name: 'Vigia público' });
+  const token = await tokenOf(gm, 'Vigia público');
+  if (!token) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Vigia público')).toBeDefined();
+  const hud = await openHud(gm, 'Vigia público');
+  await hud.getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia público', exact: true });
+  await sheet.locator('button[data-tab="biography"]').click();
+  const bio = sheet.locator('.tidy-tab[data-tab="biography"]');
+  await bio.getByRole('button', { name: 'Editar biografia', exact: true }).click();
+  await bio.getByRole('button', { name: 'Editar: Biografia privada' }).click();
+  await bio.getByRole('textbox', { name: 'Biografia privada', exact: true }).fill('Identidade secreta');
+  await bio.getByRole('button', { name: 'Salvar biografia', exact: true }).click();
+  await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
+  await bio.getByRole('button', { name: 'Editar: Biografia pública' }).click();
+  await bio.getByRole('textbox', { name: 'Biografia pública', exact: true }).fill('Conhecido na cidade como vigia.');
+  expect((await stateOf(player)).tokens[token.id]?.npcPublicBiography).toBeUndefined();
+  await bio.getByRole('button', { name: 'Salvar biografia pública' }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Publicar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcPublicBiography).toBe('Conhecido na cidade como vigia.');
+  expect((await stateOf(player)).tokens[token.id]?.npcBiography).toBeUndefined();
+  await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-public-biography-edit.png') });
+  await (await openHud(player, 'Vigia público')).getByRole('button', { name: 'Ver informações', exact: true }).click();
+  const limited = player.page.getByRole('dialog', { name: 'Vigia público', exact: true });
+  await expect(limited).toContainText('Conhecido na cidade como vigia.');
+  await expect(limited).not.toContainText('Identidade secreta');
+  await expect(limited.getByRole('button', { name: 'Editar biografia' })).toHaveCount(0);
+  await player.page.screenshot({ path: testInfo.outputPath('npc-public-biography-limited.png') });
+});
+
 test('NPC effects edit declarations separately from live conditions and reject publication when combat starts', async ({ table: { gm, player } }, testInfo) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena efeitos NPC');

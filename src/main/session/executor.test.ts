@@ -4031,6 +4031,15 @@ describe('HostSession: private NPC biography', () => {
     expect(JSON.stringify(session.patchFor(saved.change, ANA.playerId).ops)).toContain('Private history');
     expect(applied(edit(GM.playerId, [{ field: 'appearance', expected: '', value: 'Green cloak' }, { field: 'biography', expected: '', value: 'Stale' }]))).toBe(false);
     expect(session.state.tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
+    const publish = (playerId: string, expected: string, value: string) =>
+      session.handle(playerId, { kind: 'npc.public_biography', data: { tokenId, expected, value } });
+    expect(rejection(publish(BRUNO.playerId, '', 'Unauthorized'))).toBe('not_allowed');
+    expect(applied(publish(ANA.playerId, '', 'Known history'))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
+    expect(session.state.tokens[tokenId]?.npcPublicBiography).toBe('Known history');
+    expect(applied(publish(GM.playerId, '', 'Stale'))).toBe(false);
+    expect(applied(publish(GM.playerId, 'Known history', ''))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcPublicBiography).toBe('');
     expect(applied(edit(GM.playerId, [{ field: 'biography', expected: 'Private history', value: '' }]))).toBe(true);
     expect(session.state.tokens[tokenId]?.npcBiography).toEqual({});
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);

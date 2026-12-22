@@ -324,7 +324,7 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     applyAndCheckViews(
       session,
       GM.playerId,
-      { kind: 'token.create', data: { mapId, name: 'Inimigo Perto', position: { x: 8 * WORLD_UNITS_PER_CELL, y: 5 * WORLD_UNITS_PER_CELL }, size: 'medium' } },
+      { kind: 'token.create', data: { mapId, name: 'Inimigo Perto', monsterId: 'goblin_warrior', position: { x: 8 * WORLD_UNITS_PER_CELL, y: 5 * WORLD_UNITS_PER_CELL }, size: 'medium' } },
       views,
     );
     applyAndCheckViews(
@@ -343,6 +343,12 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     // Elf Bruno sees near precisely (Darkvision 60 ft) but not far (100 ft).
     expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
     expect(views[ANA.playerId]?.tokens[nearId]?.name).toBe('Desconhecido');
+    applyAndCheckViews(session, GM.playerId, { kind: 'npc.biography', data: { tokenId: nearId, edits: [{ field: 'biography', expected: '', value: 'Segredo' }] } }, views);
+    applyAndCheckViews(session, GM.playerId, { kind: 'npc.public_biography', data: { tokenId: nearId, expected: '', value: 'Vigia conhecido' } }, views);
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.npcPublicBiography).toBe('Vigia conhecido');
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.npcBiography).toBeUndefined();
+    expect(views[ANA.playerId]?.tokens[nearId]?.npcPublicBiography).toBeUndefined();
+    expect(views[ANA.playerId]?.tokens[nearId]?.npcBiography).toBeUndefined();
     expect(views[ANA.playerId]?.tokens[elariaTokenId]?.detectionLevel).toBe('imprecise');
     expect(hasAnyFogBit(decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 30, 10))).toBe(false);
     expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');

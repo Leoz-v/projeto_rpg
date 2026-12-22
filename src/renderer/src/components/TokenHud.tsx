@@ -134,7 +134,7 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
         >
           {isTargeted ? 'Alvo ativo' : 'Marcar alvo'}
         </button>
-        {(token.characterId !== null || (token.monsterId !== null && canControl)) && (
+        {(token.characterId !== null || token.monsterId !== null) && (
           <button
             type="button"
             className="secondary small"
@@ -143,7 +143,7 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
               onClose();
             }}
           >
-            {token.characterId !== null ? 'Abrir ficha' : 'Ver bloco'}
+            {token.characterId !== null ? 'Abrir ficha' : canControl ? 'Ver bloco' : 'Ver informações'}
           </button>
         )}
       </div>

@@ -580,6 +580,7 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
     token = { ...token };
     delete token.diceFinish;
     delete token.diceStyles;
+    delete token.npcPublicBiography;
     return {
       ...token,
       name: UNKNOWN_ACTOR,

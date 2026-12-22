@@ -1643,6 +1643,8 @@ export const TokenSchema = z.strictObject({
   ownerIds: z.array(UuidSchema),
   npcInventory: NpcInventorySchema.optional(),
   npcBiography: CharacterBiographySchema.optional(),
+  /** Texto público separado da biografia privada, visível apenas com identificação precisa do NPC. */
+  npcPublicBiography: BiographyLongText.optional(),
   /** Presente apenas em PdMs importantes, por instância. */
   npcDeathSaves: DeathSavesSchema.optional(),
   /** Nota privada do mestre; ausente quando não configurada. */
