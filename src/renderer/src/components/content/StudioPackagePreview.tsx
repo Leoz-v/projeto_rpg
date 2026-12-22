@@ -31,7 +31,7 @@ export function StudioPackagePreview() {
     try {
       const result = await window.vtt.importStudioPackage(preview.importId);
       if (!result.ok) { setError(result.error.message); return; }
-      setOutcome(result.value.created + ' rascunhos criados · ' + result.value.unchanged + ' entradas idênticas preservadas.');
+      setOutcome(String(result.value.created) + ' rascunhos criados · ' + String(result.value.unchanged) + ' entradas idênticas preservadas.');
       setPreview(null);
     } catch {
       setError('Não foi possível importar os rascunhos.');
@@ -67,7 +67,7 @@ export function StudioPackagePreview() {
         {preview.importId && <div className="stack">
           <p className="hint">Só as {preview.importable} entradas com vínculos resolvidos serão importadas. Entradas idênticas são preservadas; conflitos impedem a importação inteira.</p>
           <button type="button" disabled={importing || busy} onClick={() => { void importDrafts(); }}>
-            {importing ? 'Importando…' : 'Importar ' + preview.importable + ' como rascunhos'}
+            {importing ? 'Importando…' : 'Importar ' + String(preview.importable) + ' como rascunhos'}
           </button>
         </div>}
         {preview.warningCount > 0 && <div className="content-error-summary">

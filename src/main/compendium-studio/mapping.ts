@@ -56,7 +56,7 @@ const ARRAY_REFS = new Map<string, ContentKind>([
 
 /** Percorre apenas definições já validadas; não substitui texto ou IDs locais. */
 function rewriteReferences(value: unknown, resolve: ResolveReference, path = '', parent = ''): unknown {
-  if (Array.isArray(value)) return value.map((child, index) => rewriteReferences(child, resolve, path + '/' + index, parent));
+  if (Array.isArray(value)) return value.map((child, index) => rewriteReferences(child, resolve, path + '/' + String(index), parent));
   if (value === null || typeof value !== 'object') return value;
   const object = value as Record<string, unknown>;
   return Object.fromEntries(Object.entries(object).map(([key, child]) => {
@@ -73,7 +73,7 @@ function rewriteReferences(value: unknown, resolve: ResolveReference, path = '',
     if (key === 'ids' && parent === 'base') multiple = 'item';
     if (single && typeof child === 'string') return [key, resolve(single, child, field)];
     if (multiple && Array.isArray(child)) return [key, child.map((id: unknown, index) =>
-      typeof id === 'string' ? resolve(multiple, id, field + '/' + index) : id)];
+      typeof id === 'string' ? resolve(multiple, id, field + '/' + String(index)) : id)];
     return [key, rewriteReferences(child, resolve, field, key)];
   }));
 }
