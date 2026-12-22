@@ -179,6 +179,7 @@ function NpcSheetInstance({
   const [definitionBusy, setDefinitionBusy] = useState(false);
   const [spellEditRequest, setSpellEditRequest] = useState<NpcSpellEditRequest | null>(null);
   const [editSidebarExpanded, setEditSidebarExpanded] = useState(true);
+  const [privateEditingTab, setPrivateEditingTab] = useState<'biography' | 'journal' | null>(null);
   const definitionPending = useRef(false);
   const unlocked = isGm && definitionDraft !== null && definitionEdit !== undefined;
   const draft = unlocked ? definitionDraft.value : undefined;
@@ -244,13 +245,7 @@ function NpcSheetInstance({
   const journalKey = scope
     ? scopedStorageKey('vtt:tidy5e:npc-journal', scope, sheetId)
     : `vtt:tidy5e:npc-journal:${sheetId}`;
-  const [journalDraft, setJournalDraft] = useState<string>(() => {
-    try {
-      return globalThis.localStorage?.getItem(journalKey) ?? '';
-    } catch {
-      return '';
-    }
-  });
+
 
   const monsterId = token?.monsterId ?? null;
   const current = loaded?.api === api && loaded.monsterId === monsterId ? loaded : null;
@@ -308,9 +303,11 @@ function NpcSheetInstance({
   };
   const resetHpAvailable = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift;
   const canResetHp = resetHpAvailable && !unlocked && !(npcDeath?.dead);
-  const committedBiography = canEdit && token?.characterId === null && token.monsterId !== null ? npcBiography ?? token.npcBiography : undefined;
+  const privateAccess = canEdit && token?.characterId === null && token.monsterId !== null;
+  const committedBiography = privateAccess ? npcBiography ?? token?.npcBiography : undefined;
+  const committedJournal = privateAccess ? token?.npcJournal : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
-    normalizeBiography(undefined), canEdit, api.adapter, 'npc');
+    normalizeBiography(undefined), privateAccess, api.adapter, 'npc');
   const resourceUses = token?.characterId === null && !!loadedBlock && (!transformed || !!resolvedBlockKey) ? token.uses : undefined;
   const portraitSrc = token?.image ? `vtt-asset://${token.image}` : null;
   const title = token?.name ?? creature?.name ?? 'PdM / Monstro';
@@ -331,6 +328,22 @@ function NpcSheetInstance({
     { id: 'journal', title: 'Diário', iconClass: 'fas fa-feather' },
     { id: 'editor', title: 'Editar', iconClass: 'fas fa-pen-to-square', available: editorPanel != null },
   ], customTabs, editorPanel != null ? 'editor' : 'statblock', { documentName: 'Actor', type: 'npc', id: sheetId });
+  if (privateEditingTab !== null && (!privateAccess || !tabSelection.isTabActive(privateEditingTab) || unlocked)) setPrivateEditingTab(null);
+  const beginDefinitionEdit = () => {
+    if (!isGm || !definitionEdit?.available || unlocked || definitionPending.current) return;
+    setSpellEditRequest(null);
+    const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
+    setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
+    setEditSidebarExpanded(true);
+    setPrivateEditingTab(null);
+  };
+  const beginPrivateEdit = (tab: 'biography' | 'journal') => {
+    if (!privateAccess || !tabSelection.isTabActive(tab)) return;
+    if (isGm && definitionEdit?.available) beginDefinitionEdit();
+    else setPrivateEditingTab(tab);
+  };
+  const privateMode = (tab: 'biography' | 'journal') => privateAccess && (unlocked || privateEditingTab === tab);
+  const finishPrivateEdit = () => setPrivateEditingTab(null);
   const sidebar = useActorSidebarPreference('npc', tabSelection.selectedTabId);
   const sidebarExpanded = unlocked ? editSidebarExpanded : sidebar.expanded;
   const conditionPermissions = { canEdit: canEdit && tabSelection.isTabActive('effects'), isGm };
@@ -517,12 +530,7 @@ function NpcSheetInstance({
       unlocked={unlocked}
       onToggleUnlocked={() => {
         if (unlocked) discardDefinition();
-        else if (definitionEdit?.available) {
-          setSpellEditRequest(null);
-          const value = { ...structuredClone(definitionEdit.definition), name: token?.name ?? definitionEdit.definition.name };
-          setDefinitionDraft({ sourceKey: definitionEdit.sourceKey, original: value, value });
-          setEditSidebarExpanded(true);
-        }
+        else beginDefinitionEdit();
       }}
       onToggleTheme={() => {
         setTheme((t) => (t === 'theme-dark' ? 'theme-light' : 'theme-dark'));
@@ -946,38 +954,20 @@ function NpcSheetInstance({
 
                 <TidyPersistentTab active={tabSelection.isTabActive('biography')} available={tabSelection.isTabAvailable('biography')}>
                   <div {...tabPanelAttributes('biography', tabSelection.isTabActive('biography'), 'tidy-tab biography')}>
-                    <NpcBiography creature={creature} editor={biographyEditor} committed={committedBiography} canEdit={canEdit} theme={theme} />
+                    <NpcBiography creature={creature} editor={biographyEditor} committed={committedBiography} canEdit={privateAccess} theme={theme}
+                      unlocked={privateMode('biography')} onUnlock={() => beginPrivateEdit('biography')}
+                      onFinish={privateEditingTab === 'biography' ? finishPrivateEdit : undefined}
+                      definition={draft ? { value: draft, change: changeDefinition, disabled: definitionBusy || draftStale || !definitionEdit?.available } : undefined} />
                   </div>
                 </TidyPersistentTab>
 
                 <TidyPersistentTab active={tabSelection.isTabActive('journal')} available={tabSelection.isTabAvailable('journal')}>
-                  <div {...tabPanelAttributes('journal', tabSelection.isTabActive('journal'), 'tidy-tab')}>
+                  <div {...tabPanelAttributes('journal', tabSelection.isTabActive('journal'), 'tidy-tab journal')}>
                     <div className="tab-content">
-                      {tokenId && token?.npcJournal !== undefined ? <NpcJournalEditor tokenId={tokenId} journal={token.npcJournal} canEdit={canEdit} legacy={journalDraft} storageKey={journalKey + ':draft'} save={(revision, text) => api.adapter.updateNpcJournal(tokenId, revision, text)} /> : <textarea
-                        rows={14}
-                        disabled={!isGm}
-                        placeholder="Anotações do mestre sobre este PdM / Monstro…"
-                        value={journalDraft}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setJournalDraft(next);
-                          try {
-                            globalThis.localStorage?.setItem(journalKey, next);
-                          } catch {
-                            // Ignore quota errors
-                          }
-                        }}
-                        style={{
-                          width: '100%',
-                          resize: 'vertical',
-                          background: 'rgba(0,0,0,0.2)',
-                          color: 'var(--t5e-color-text-default)',
-                          border: '1px solid rgba(159, 146, 117, 0.35)',
-                          borderRadius: '4px',
-                          padding: '0.55rem',
-                          fontFamily: 'var(--t5e-font-family-longform)',
-                        }}
-                      />}
+                      {tokenId && committedJournal !== undefined ? <NpcJournalEditor tokenId={tokenId} journal={committedJournal} canEdit={privateAccess}
+                        legacyKey={journalKey} storageKey={journalKey + ':draft'} save={(revision, text) => api.adapter.updateNpcJournal(tokenId, revision, text)}
+                        theme={theme} unlocked={privateMode('journal')} onUnlock={() => beginPrivateEdit('journal')}
+                        onFinish={privateEditingTab === 'journal' ? finishPrivateEdit : undefined} /> : <p className="color-text-lighter">Diário privado indisponível.</p>}
                     </div>
                   </div>
                 </TidyPersistentTab>

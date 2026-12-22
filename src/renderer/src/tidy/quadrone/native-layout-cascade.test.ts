@@ -428,11 +428,17 @@ describe('native NPC biography', () => {
   it('keeps catalog notes separate from private synchronized fields and journals', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     const biography = source('./components/NpcBiography.tsx');
-    expect(npc).toContain('const committedBiography = canEdit && token?.characterId === null');
+    expect(npc).toContain('const privateAccess = canEdit && token?.characterId === null');
+    expect(npc).toContain('const committedBiography = privateAccess');
+    expect(npc).toContain('const committedJournal = privateAccess');
     expect(npc).toContain("journalKey + ':biography-draft'");
     expect(npc).toContain("api.adapter, 'npc'");
     expect(npc).toContain('<NpcBiography creature={creature}');
     expect(npc).toContain('<NpcJournalEditor');
+    expect(npc).toContain("unlocked={privateMode('biography')}");
+    expect(npc).toContain("unlocked={privateMode('journal')}");
+    expect(biography).toContain('normalizeBiography(committed)');
+    expect(source('./components/NpcJournalEditor.tsx')).toContain('journal-entry-viewer');
     expect(biography).toContain('biography-editor-container collapsible-editor');
     expect(biography).toContain('flexible-editor-container singleton');
     expect(biography).toContain('Notas do bloco (compêndio)');
