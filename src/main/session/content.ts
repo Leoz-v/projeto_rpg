@@ -235,13 +235,15 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         throw violation('As regras da revisão não podem mudar numa atualização de apresentação.');
       }
       let migrationOps: PatchOp[] = [];
+      let visionMapIds: string[] = [];
       if (replacing) {
         const plan = studioRevisionMigration(ctx.current, before, entries, prospective);
         if (plan.problem) throw violation(plan.problem);
         if (plan.migration?.digest !== intent.data.migrationDigest) {
-          throw violation('A migração dos itens mudou ou ainda não foi confirmada. Confira a prévia novamente.');
+          throw violation('A migração mudou ou ainda não foi confirmada. Confira a prévia novamente.');
         }
         migrationOps = plan.ops;
+        visionMapIds = plan.visionMapIds ?? [];
       }
       const seen = new Set<string>();
       const overrides = new Set(Object.values(ctx.current.content ?? {}).filter(record => record.status === 'published')
@@ -261,7 +263,9 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
           if (issue) throw violation(issue);
         }
       }
-      return [{ op: 'add', path: '/compendiumPackages', value: checked.data }, ...migrationOps];
+      const ops: PatchOp[] = [{ op: 'add', path: '/compendiumPackages', value: checked.data }, ...migrationOps];
+      return visionMapIds.length ? ctx.inSequence(ops, visionMapIds.map(mapId =>
+        () => recordExploredOps(ctx, ctx.map(mapId), Object.values(ctx.current.tokens)))) : ops;
     }
     case 'content.disable_package': {
       const existing = ctx.current.compendiumPackages ?? [];

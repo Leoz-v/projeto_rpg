@@ -93,8 +93,10 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
         const detail = enabledSource.version + ' (' + enabledSource.revision.slice(0, 8) + ') → ' + active.version + ' (' + active.revision.slice(0, 8) + '). '
           + String(added) + ' novas, ' + String(changed) + ' alteradas, ' + String(removed) + ' removidas e ' + String(unchanged) + ' preservadas. '
           + 'Regras incompatíveis em uso impedem a troca; ambas as revisões ficam instaladas.'
-          + (migration ? ' Itens em uso: ' + migration.items.map(item => item.name + ' (' + String(item.copies) + ' linhas): '
-            + (item.changes.join('; ') || 'regras atualizadas sem alterar as cópias')).join('. ') + '.' : '');
+          + (migration?.items.length ? ' Itens em uso: ' + migration.items.map(item => item.name + ' (' + String(item.copies) + ' linhas): '
+            + (item.changes.join('; ') || 'regras atualizadas sem alterar as cópias')).join('. ') + '.' : '')
+          + (migration?.creatures.length ? ' Criaturas em uso: ' + migration.creatures.map(creature => creature.name + ' (' +
+            String(creature.tokens) + ' tokens, ' + String(creature.encounters) + ' linhas de encontro): ' + creature.changes.join('; ')).join('. ') + '.' : '');
         if (!await confirmAction({ title: 'Trocar revisão ativa?', detail, action: 'Trocar revisão' })) return;
         if (migration) request.migrationDigest = migration.digest;
       } else if (!await confirmAction({ title: refreshArtwork ? 'Atualizar arte do pacote?' : 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos; edições existentes são preservadas.', action: refreshArtwork ? 'Atualizar' : 'Ativar' })) return;

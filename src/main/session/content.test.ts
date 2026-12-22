@@ -827,3 +827,75 @@ describe('migração de itens em uso de revisões do compêndio', () => {
     expect(session.state).toEqual(before);
   });
 });
+
+describe('migração de criaturas em uso de revisões do compêndio', () => {
+  const source = compendium.creatures.find(creature => creature.id === 'goblin_warrior');
+  if (!source) throw new Error('Missing goblin');
+  const id = 'homebrew_cst_' + 'c'.repeat(64);
+  const trait = { id: 'daily_trait', name: 'Daily trait', description: 'Two uses', limit: { per: 'day' as const, count: 2 }, effects: [] };
+  const oldCreature = { ...source, id, name: 'Imported creature', size: ['small' as const], traits: [...source.traits, trait] };
+  const old = ContentPayloadSchema.parse({ kind: 'creature', definition: oldCreature });
+  const nextCreature = { ...oldCreature, name: 'Corrected creature', ac: 19, size: ['small' as const, 'medium' as const], hp: { average: 30, formula: '6d6+9' },
+    traits: [...source.traits, { ...trait, limit: { per: 'day' as const, count: 1 } }] };
+  const next = ContentPayloadSchema.parse({ kind: 'creature', definition: nextCreature });
+  const oldRevision = 'a'.repeat(64), newRevision = 'b'.repeat(64);
+  const pkg = (revision: string) => ({ revision, namespace: 'module:creatures', title: 'Creatures', version: revision.slice(0, 1), records: 1, bytes: 200, shards: [revision] });
+  function setup(replacement = next) {
+    const entries = (state: Pick<SessionState, 'compendiumPackages'> | undefined) => (state?.compendiumPackages ?? []).map(pkg => pkg.revision === oldRevision ? old : replacement);
+    const resolve = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined) => campaignCompendium(compendium, state?.content, entries(state));
+    const lookup = (key: string, state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined) => resolve(state).creatures.find(creature => creature.id === key);
+    const { session } = table({ compendium: resolve, packageEntries: entries, creature: lookup,
+      monsterExists: (key, state) => lookup(key, state) !== undefined, monsterHpMax: (key, state) => lookup(key, state)?.hp.average });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.enable_package', data: { package: pkg(oldRevision) } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 20, height: 20 } }))).toBe(true);
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Carl', position: { x: 0, y: 0 }, size: 'small',
+      monsterId: id, ownerIds: [ANA.playerId], hpMax: 27 } }))).toBe(true);
+    const tokenId = Object.keys(session.state.tokens)[0] ?? '';
+    const spend = () => session.handle(ANA.playerId, { kind: 'monster.use', data: { tokenId, featureId: trait.id, change: 'spend' } });
+    expect(applied(spend())).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'encounter.create', data: { name: 'Patrol', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const encounter = Object.values(session.state.encounters ?? {})[0];
+    if (!encounter) throw new Error('Missing encounter');
+    expect(applied(session.handle(GM.playerId, { kind: 'encounter.blueprint.save', data: { encounterId: encounter.id, expectedRevision: encounter.revision,
+      blueprint: { variants: [{ name: 'Normal', enemies: [{ monsterId: id, min: 1, positions: [{ x: 0, y: 0 }], equipment: [] }], loot: [] }] } } }))).toBe(true);
+    const preview = () => studioRevisionMigration(session.state, [old], [replacement], resolve({ ...session.state, compendiumPackages: [pkg(newRevision)] }));
+    const upgrade = (migrationDigest?: string): Intent => ({ kind: 'content.enable_package', data: { package: pkg(newRevision),
+      expectedRevision: oldRevision, ...(migrationDigest ? { migrationDigest } : {}) } });
+    return { session, tokenId, spend, preview, upgrade };
+  }
+
+  it('preserva a instância, a reserva de usos e o modelo de encontro, usando as novas estatísticas', () => {
+    const { session, tokenId, spend, preview, upgrade } = setup();
+    const initial = preview();
+    expect(initial.problem).toBeUndefined();
+    expect(initial.migration?.creatures).toMatchObject([{ id, tokens: 1, encounters: 1 }]);
+    expect(reason(session.handle(GM.playerId, upgrade()))).toContain('confirmada');
+    expect(applied(spend())).toBe(true);
+    const snapshot = session.state;
+    expect(reason(session.handle(GM.playerId, upgrade(initial.migration?.digest)))).toContain('prévia novamente');
+    expect(session.state).toEqual(snapshot);
+    const confirmed = preview();
+    expect(applied(session.handle(GM.playerId, upgrade(confirmed.migration?.digest)))).toBe(true);
+    expect(session.state.tokens[tokenId]).toEqual(snapshot.tokens[tokenId]);
+    expect(session.state.tokens[tokenId]).toMatchObject({ hp: { max: 27 }, size: 'small', uses: { spent: { daily_trait: 2 } } });
+    expect(session.state.encounters).toEqual(snapshot.encounters);
+    expect(session.blockOf(session.state.tokens[tokenId] ?? makeToken())?.ac).toBe(19);
+    expect(reason(spend())).toContain('sem usos');
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg(newRevision)]);
+  });
+
+  it('recusa tamanho incompatível e mudança da identidade de um uso gasto, sem alterar estado', () => {
+    const incompatible = [
+      ContentPayloadSchema.parse({ kind: 'creature', definition: { ...nextCreature, size: ['large'] } }),
+      ContentPayloadSchema.parse({ kind: 'creature', definition: { ...nextCreature, traits: source.traits } }),
+    ];
+    for (const replacement of incompatible) {
+      const { session, preview, upgrade } = setup(replacement);
+      const snapshot = session.state;
+      expect(preview().problem).toMatch(/tamanho em uso|recurso gasto/);
+      expect(reason(session.handle(GM.playerId, upgrade('f'.repeat(64))))).toMatch(/tamanho em uso|recurso gasto/);
+      expect(session.state).toEqual(snapshot);
+    }
+  });
+});

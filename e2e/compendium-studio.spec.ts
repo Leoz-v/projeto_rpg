@@ -331,3 +331,55 @@ test('GM confirms live item reconciliation and both clients retain the same inve
   await expect.poll(async () => (await stateOf(player)).characters[characterId]?.inventory.items[0]).toMatchObject(migrated);
   await expect.poll(async () => (await stateOf(gm)).characters[characterId]?.inventory.items[0]).toMatchObject(migrated);
 });
+
+test('GM upgrades creature statistics and retains the placed NPC state on both clients', async ({ table: { gm, player } }, testInfo) => {
+  const source = resolve('src/main/compendium-studio/fixtures/v2-artwork');
+  const folder = testInfo.outputPath('creature-revision');
+  await cp(source, folder, { recursive: true });
+  const manifest = StudioManifestSchema.parse(JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8')));
+  await writeFile(join(folder, 'manifest.json'), JSON.stringify({ ...manifest, version: '1.1.0' }));
+  const creatures = StudioPackRecordsSchema.parse(JSON.parse(await readFile(join(folder, 'packs/creatures.json'), 'utf8')));
+  await writeFile(join(folder, 'packs/creatures.json'), JSON.stringify(creatures.map(creature => ({
+    ...creature, ac: 17, hp: { average: 20, formula: '4d8+2' }, size: ['medium', 'small'],
+  }))));
+  const choose = async (path: string) => gm.app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+  }, path);
+  await choose(join(source, 'manifest.json'));
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  const install = async (version: string) => {
+    await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+    await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+    await expect(studio.getByText('Revisão instalada: fixture · ' + version)).toBeVisible();
+  };
+  await install('1.0.0');
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.version).toBe('1.0.0');
+  await createMap(gm, 'Migration map');
+  await placeMonster(gm, 'Sample creature', { name: 'Existing NPC', owner: 'Ana' });
+  const original = await tokenOf(gm, 'Existing NPC');
+  if (!original?.monsterId) throw new Error('Missing NPC');
+  expect(original.hp?.max).toBe(8);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await choose(join(folder, 'manifest.json'));
+  await install('1.1.0');
+  await expect(library.getByLabel('Pacote e revisão').locator('option')).toHaveCount(2);
+  const installed = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.listStudioPackages());
+  if (!installed.ok) throw new Error('Missing packages');
+  const second = installed.value.find(pkg => pkg.version === '1.1.0');
+  if (!second) throw new Error('Missing new revision');
+  await library.getByLabel('Pacote e revisão').selectOption(second.revision);
+  await library.getByRole('button', { name: 'Trocar revisão ativa' }).click();
+  await expect(gm.page.getByText(/Criaturas em uso: Sample creature .*PV das instâncias preservados/)).toBeVisible();
+  await confirm(gm, 'Trocar revisão');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(second.revision);
+  await expect.poll(() => tokenOf(gm, 'Existing NPC')).toEqual(original);
+  await expect.poll(() => tokenOf(player, 'Existing NPC')).toMatchObject({ id: original.id, hp: original.hp, npcPortrait: original.npcPortrait, image: original.image });
+  const block = await player.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), original.monsterId);
+  expect(block).toMatchObject({ ok: true, value: { creature: { ac: 17, hp: { average: 20 }, size: ['medium', 'small'] } } });
+});

@@ -131,11 +131,12 @@ export interface StudioImportResult { created: number; unchanged: number }
 export const StudioRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const StudioActivationSchema = z.strictObject({ revision: StudioRevisionSchema, expectedRevision: StudioRevisionSchema.optional(), migrationDigest: Sha256Schema.optional() });
 export type StudioActivation = z.infer<typeof StudioActivationSchema>;
-export interface StudioItemMigrationPreview {
+export interface StudioMigrationPreview {
   digest: string;
   items: { id: string; name: string; copies: number; changes: string[] }[];
+  creatures: { id: string; name: string; tokens: number; encounters: number; changes: string[] }[];
 }
-export interface StudioRevisionPreview { added: number; removed: number; changed: number; unchanged: number; problem?: string; migration?: StudioItemMigrationPreview }
+export interface StudioRevisionPreview { added: number; removed: number; changed: number; unchanged: number; problem?: string; migration?: StudioMigrationPreview }
 export const STUDIO_LIBRARY_PAGE_SIZE = 30;
 export const StudioLibraryQuerySchema = z.strictObject({
   revision: StudioRevisionSchema,
