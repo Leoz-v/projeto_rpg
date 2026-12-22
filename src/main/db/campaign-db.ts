@@ -193,6 +193,11 @@ export const CAMPAIGN_DB_MIGRATIONS = [
   `ALTER TABLE tokens ADD COLUMN npc_loyalty INTEGER CHECK (npc_loyalty BETWEEN 0 AND 20);`,
   `ALTER TABLE tokens ADD COLUMN npc_portrait TEXT;`,
   `ALTER TABLE tokens ADD COLUMN npc_public_biography TEXT;`,
+  `UPDATE tokens SET npc_journal = CASE
+      WHEN length(json_extract(npc_journal, '$.text')) > 0
+      THEN json_array(json_object('id', id, 'title', 'Diário anterior', 'content', json_extract(npc_journal, '$.text'),
+           'visibility', 'private', 'revision', max(1, json_extract(npc_journal, '$.revision')), 'updatedAt', 0))
+      ELSE '[]' END WHERE json_type(npc_journal) = 'object';`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
@@ -208,6 +213,15 @@ const ContentRow = z.object({ id: z.string(), record: z.string() });
 const CampaignRow = z.object({ interactive_dice_policy: z.string().nullable(), pending_tray_rolls_json: z.string(), world_dice_designs_json: z.string(), dice_role_styles_json: z.string(), dice_roll_effects_json: z.string(), dice_roll_finishes_json: z.string(), custom_dice_terms_json: z.string(), shared_dice_default_effect: z.string().nullable(), shared_dice_default_finish: z.string().nullable(), shared_dice_access: z.string().nullable(), shared_dice_json: z.string(), id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), spell_areas_json: z.string(), banked_inspiration_json: z.string() });
 const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string(), shared_roll_finish: z.string().nullable() });
 const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string(), pins: z.string() });
+// A coluna legada ainda tem o DEFAULT antigo no SQLite. Aceita esse valor
+// apenas durante a leitura e converte sem inventar data ou compartilhar texto.
+const LegacyNpcJournal = z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() });
+function readNpcJournal(raw: string, tokenId: string): unknown {
+  const value: unknown = JSON.parse(raw);
+  const old = LegacyNpcJournal.safeParse(value);
+  if (!old.success) return value;
+  return old.data.text ? [{ id: tokenId, title: 'Diário anterior', content: old.data.text, visibility: 'private', revision: Math.max(1, old.data.revision), updatedAt: 0 }] : [];
+}
 const TokenRow = z.object({
   id: z.string(),
   map_id: z.string(),
@@ -400,7 +414,7 @@ export class CampaignDb {
               ...(t.npc_public_biography === null ? {} : { npcPublicBiography: t.npc_public_biography }),
               ...(t.npc_death_saves === 'null' ? {} : { npcDeathSaves: JSON.parse(t.npc_death_saves) as unknown }),
               ...(t.dice_styles === 'null' ? {} : { diceStyles: JSON.parse(t.dice_styles) as unknown }),
-              ...(t.character_id === null && t.monster_id !== null ? { npcJournal: JSON.parse(t.npc_journal) as unknown, npcBiography: JSON.parse(t.npc_biography) as unknown, ...(t.npc_inventory === 'null' ? {} : { npcInventory: JSON.parse(t.npc_inventory) as unknown }) } : {}),
+              ...(t.character_id === null && t.monster_id !== null ? { npcJournal: readNpcJournal(t.npc_journal, t.id), npcBiography: JSON.parse(t.npc_biography) as unknown, ...(t.npc_inventory === 'null' ? {} : { npcInventory: JSON.parse(t.npc_inventory) as unknown }) } : {}),
             },
           ];
         }),
@@ -491,7 +505,7 @@ export class CampaignDb {
              conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography, dice_finish = excluded.dice_finish, dice_styles = excluded.dice_styles, npc_death_saves = excluded.npc_death_saves, npc_loyalty = excluded.npc_loyalty, npc_portrait = excluded.npc_portrait, npc_public_biography = excluded.npc_public_biography`,
         );
         for (const [, t] of affectedRows(state.tokens, changes?.rows.tokens)) {
-          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}), t.diceFinish ?? null, JSON.stringify(t.diceStyles ?? null), JSON.stringify(t.npcDeathSaves ?? null), t.npcLoyalty ?? null, t.npcPortrait === undefined ? null : JSON.stringify(t.npcPortrait), t.npcPublicBiography ?? null);
+          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? []), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}), t.diceFinish ?? null, JSON.stringify(t.diceStyles ?? null), JSON.stringify(t.npcDeathSaves ?? null), t.npcLoyalty ?? null, t.npcPortrait === undefined ? null : JSON.stringify(t.npcPortrait), t.npcPublicBiography ?? null);
         }
       }
 

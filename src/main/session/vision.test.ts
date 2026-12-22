@@ -349,6 +349,14 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(views[BRUNO.playerId]?.tokens[nearId]?.npcBiography).toBeUndefined();
     expect(views[ANA.playerId]?.tokens[nearId]?.npcPublicBiography).toBeUndefined();
     expect(views[ANA.playerId]?.tokens[nearId]?.npcBiography).toBeUndefined();
+    applyAndCheckViews(session, GM.playerId, { kind: 'npc.journal.create', data: { tokenId: nearId, entry: { title: 'Segredo', content: 'Privado', visibility: 'private' } } }, views);
+    applyAndCheckViews(session, GM.playerId, { kind: 'npc.journal.create', data: { tokenId: nearId, entry: { title: 'Rumor', content: 'Partilhado', visibility: 'shared' } } }, views);
+    const shared = session.state.tokens[nearId]?.npcJournal?.[0];
+    if (!shared) throw new Error('Missing shared note');
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.npcJournal).toEqual([shared]);
+    expect(views[ANA.playerId]?.tokens[nearId]?.npcJournal).toBeUndefined();
+    applyAndCheckViews(session, GM.playerId, { kind: 'npc.journal.update', data: { tokenId: nearId, entryId: shared.id, expectedRevision: shared.revision, entry: { title: 'Rumor', content: 'Partilhado', visibility: 'private' } } }, views);
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.npcJournal).toEqual([]);
     expect(views[ANA.playerId]?.tokens[elariaTokenId]?.detectionLevel).toBe('imprecise');
     expect(hasAnyFogBit(decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 30, 10))).toBe(false);
     expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');

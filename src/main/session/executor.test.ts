@@ -4046,8 +4046,8 @@ describe('HostSession: private NPC biography', () => {
   });
 });
 
-describe('HostSession: private NPC journal', () => {
-  it('checks ownership, rejects stale revisions and redacts journal snapshots and patches', () => {
+describe('HostSession: NPC journal pages', () => {
+  it('uses per-page revisions, validates ownership and ordering, and projects shared pages only', () => {
     const session = setup();
     const { mapId } = withMap(session);
     expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
@@ -4055,19 +4055,34 @@ describe('HostSession: private NPC journal', () => {
     } }))).toBe(true);
     const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id;
     if (!tokenId) throw new Error('Missing goblin token');
-    const edit = (playerId: string, expectedRevision: number, text: string) =>
-      session.handle(playerId, { kind: 'token.journal', data: { tokenId, expectedRevision, text } });
-    expect(rejection(edit(BRUNO.playerId, 0, 'Unauthorized'))).toBe('not_allowed');
-    const saved = edit(ANA.playerId, 0, 'Private journal');
+    const privatePage = { title: 'Secret', content: 'Private journal', visibility: 'private' as const };
+    const sharedPage = { title: 'Public', content: 'Known fact', visibility: 'shared' as const };
+    const create = (who: string, entry: typeof privatePage | typeof sharedPage) =>
+      session.handle(who, { kind: 'npc.journal.create', data: { tokenId, entry } });
+    expect(rejection(create(BRUNO.playerId, privatePage))).toBe('not_allowed');
+    const saved = create(ANA.playerId, privatePage);
     expect(applied(saved)).toBe(true);
-    expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcJournal).toEqual({ text: 'Private journal', revision: 1 });
-    expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcJournal).toBeUndefined();
-    if (!saved.change) throw new Error('Missing journal change');
+    const first = session.state.tokens[tokenId]?.npcJournal?.[0];
+    if (!first || !saved.change) throw new Error('Missing journal change');
+    expect(first).toMatchObject({ ...privatePage, revision: 1 });
     expect(JSON.stringify(session.patchFor(saved.change, BRUNO.playerId).ops)).not.toContain('Private journal');
     expect(JSON.stringify(session.patchFor(saved.change, ANA.playerId).ops)).toContain('Private journal');
-    expect(applied(edit(GM.playerId, 0, 'Stale draft'))).toBe(false);
-    expect(applied(edit(GM.playerId, 1, 'New revision'))).toBe(true);
-    expect(session.state.tokens[tokenId]?.npcJournal).toEqual({ text: 'New revision', revision: 2 });
+    expect(applied(create(GM.playerId, sharedPage))).toBe(true);
+    const second = session.state.tokens[tokenId]?.npcJournal?.[0];
+    if (!second) throw new Error('Missing public page');
+    const update = (who: string, entryId: string, expectedRevision: number, entry: typeof privatePage | typeof sharedPage) =>
+      session.handle(who, { kind: 'npc.journal.update', data: { tokenId, entryId, expectedRevision, entry } });
+    expect(applied(update(GM.playerId, first.id, 1, { ...privatePage, content: 'New revision' }))).toBe(true);
+    expect(applied(update(ANA.playerId, first.id, 1, privatePage))).toBe(false);
+    const reorder = (expectedOrder: string[], order: string[]) => session.handle(GM.playerId, { kind: 'npc.journal.reorder', data: { tokenId, expectedOrder, order } });
+    expect(applied(reorder([first.id, second.id], [second.id, first.id]))).toBe(false);
+    expect(applied(reorder([second.id, first.id], [first.id, second.id]))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcJournal?.map(entry => entry.id)).toEqual([first.id, second.id]);
+    expect(session.state.tokens[tokenId]?.npcJournal?.[0]).toMatchObject({ content: 'New revision', revision: 2 });
+    expect(applied(session.handle(GM.playerId, { kind: 'npc.journal.remove', data: { tokenId, entryId: first.id, expectedRevision: 1 } }))).toBe(false);
+    expect(applied(session.handle(GM.playerId, { kind: 'npc.journal.remove', data: { tokenId, entryId: first.id, expectedRevision: 2 } }))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcJournal).toEqual([second]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
 

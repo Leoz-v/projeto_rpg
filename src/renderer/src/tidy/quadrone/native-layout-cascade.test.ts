@@ -436,11 +436,10 @@ describe('native NPC biography', () => {
     expect(npc).toContain("journalKey + ':biography-draft'");
     expect(npc).toContain("api.adapter, 'npc'");
     expect(npc).toContain('<NpcBiography creature={creature}');
-    expect(npc).toContain('<NpcJournalEditor');
+    expect(npc).toContain('<JournalPages');
     expect(npc).toContain("unlocked={privateMode('biography')}");
-    expect(npc).toContain("unlocked={privateMode('journal')}");
     expect(biography).toContain('normalizeBiography(committed)');
-    expect(source('./components/NpcJournalEditor.tsx')).toContain('journal-entry-viewer');
+    expect(source('./tabs/SyncedJournalTab.tsx')).toContain('journal-entry-viewer');
     expect(biography).toContain('biography-editor-container collapsible-editor');
     expect(biography).toContain('flexible-editor-container singleton');
     expect(biography).toContain('Notas do bloco (compêndio)');

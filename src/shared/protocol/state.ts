@@ -1628,6 +1628,24 @@ export const BiographyEditsSchema = z.array(z.strictObject({
     CharacterBiographySchema.safeParse({ [field]: value }).success &&
     CharacterBiographySchema.safeParse({ [field]: expected }).success), 'texto excede o limite do campo');
 
+/** Diário de personagem ou NPC: privado (dono/mestre) ou compartilhado com a mesa. */
+export const MAX_JOURNAL_ENTRIES = 20;
+export const JournalDraftSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120),
+  content: z.string().max(4000),
+  visibility: z.enum(['private', 'shared']),
+});
+export type JournalDraft = z.infer<typeof JournalDraftSchema>;
+export const JournalEntrySchema = JournalDraftSchema.extend({
+  id: UuidSchema,
+  revision: z.int().positive(),
+  updatedAt: z.int().nonnegative(),
+});
+export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNAL_ENTRIES)
+  .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
+export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
+export const JournalOrderSchema = z.array(UuidSchema).max(MAX_JOURNAL_ENTRIES).refine(ids => new Set(ids).size === ids.length);
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   diceFinish: SharedDieFinishSchema.optional(),
@@ -1649,7 +1667,7 @@ export const TokenSchema = z.strictObject({
   npcDeathSaves: DeathSavesSchema.optional(),
   /** Nota privada do mestre; ausente quando não configurada. */
   npcLoyalty: NpcLoyaltySchema.optional(),
-  npcJournal: z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() }).optional(),
+  npcJournal: CharacterJournalSchema.optional(),
   /** Personagem representado pelo token, ou `null` (monstro, objeto). */
   characterId: UuidSchema.nullable(),
   /**
@@ -1734,22 +1752,6 @@ export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 
 /** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
 export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
-
-/** Diário do personagem: privado (dono/mestre) ou compartilhado com a mesa. */
-export const MAX_JOURNAL_ENTRIES = 20;
-export const JournalDraftSchema = z.strictObject({
-  title: z.string().trim().min(1).max(120),
-  content: z.string().max(4000),
-  visibility: z.enum(['private', 'shared']),
-});
-export const JournalEntrySchema = JournalDraftSchema.extend({
-  id: UuidSchema,
-  revision: z.int().positive(),
-  updatedAt: z.int().nonnegative(),
-});
-export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNAL_ENTRIES)
-  .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
-export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
 
 export const WizardPreparationIdsSchema = z.array(IdSchema).max(100).refine(ids => new Set(ids).size === ids.length, 'magia repetida');
 export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparationIdsSchema, revision: z.int().positive(), canChange: z.boolean() });

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
-import type { Intent } from '../src/shared/protocol';
+import type { Intent, IntentData } from '../src/shared/protocol';
 import { expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
@@ -319,7 +320,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
 });
 
 
-test('NPC biography and journal respect edit mode and preserve private drafts across variants and concurrent edits', async ({ table: { gm, player } }, testInfo) => {
+test('NPC biography and journal pages preserve private drafts across variants and concurrent edits', async ({ table: { gm, player } }, testInfo) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena biografia');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -348,11 +349,13 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
 
   await sheet.locator('button[data-tab="journal"]').click();
-  await journal.getByRole('textbox', { name: 'Diário do NPC' }).fill('First private note');
-  await journal.getByRole('button', { name: 'Salvar diário' }).click();
-  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toEqual({ text: 'First private note', revision: 1 });
-  await journal.getByRole('textbox', { name: 'Diário do NPC' }).fill('Local unsaved journal');
-  await journal.locator('.tab-content').evaluate(el => { el.scrollTop = 0; });
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Primeira página');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('First private note');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([{ title: 'Primeira página', content: 'First private note', revision: 1, visibility: 'private' }]);
+  await journal.getByRole('button', { name: 'Editar: Primeira página', exact: true }).click();
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Local unsaved journal');
   await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-edit.png') });
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
@@ -360,7 +363,7 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   const updated = (await stateOf(gm)).tokens[token.id];
   if (!updated?.monsterId) throw new Error('Missing saved variant');
   expect(updated.npcBiography).toEqual({ age: '42', biography: '**Secret** history' });
-  expect(updated.npcJournal).toEqual({ text: 'First private note', revision: 1 });
+  expect(updated.npcJournal).toMatchObject([{ title: 'Primeira página', content: 'First private note', revision: 1 }]);
   const block = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), updated.monsterId);
   expect(block).toMatchObject({ ok: true, value: { creature: { alignment: 'Lawful Neutral' } } });
   expect(JSON.stringify(block)).not.toContain('Secret');
@@ -374,36 +377,44 @@ test('NPC biography and journal respect edit mode and preserve private drafts ac
   await bio.getByRole('button', { name: 'Descartar rascunho' }).click();
   await sheet.getByTitle('Alternar para Modo Jogo').click();
   await sheet.locator('button[data-tab="journal"]').click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveCount(0);
-  await expect(journal.locator('[data-target="npcJournal.text"]')).toContainText('First private note');
-  await expect(journal).toContainText('rascunho privado não salvo');
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-locked.png') });
-  await journal.getByRole('button', { name: 'Editar: Diário', exact: true }).click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveValue('Local unsaved journal');
-  await journal.getByRole('textbox', { name: 'Diário do NPC' }).fill('GM private draft');
-  await sheet.getByTitle('Alternar para Modo Jogo').click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveCount(0);
-  await expect(journal.locator('[data-target="npcJournal.text"]')).toContainText('First private note');
-  await expect(journal).not.toContainText('GM private draft');
-  await expect(journal).toContainText('rascunho privado não salvo');
-  await journal.getByRole('button', { name: 'Editar: Diário', exact: true }).click();
-  await expect(journal.getByRole('textbox', { name: 'Diário do NPC' })).toHaveValue('GM private draft');
+  // Like the PC journal, this editor is independent of the statblock lock.
+  await expect(journal.getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue('Local unsaved journal');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('GM private draft');
 
   await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
   const owner = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
   await expect(owner.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await owner.locator('button[data-tab="journal"]').click();
   const ownerJournal = owner.locator('.tidy-tab[data-tab="journal"]');
-  await ownerJournal.getByRole('button', { name: 'Editar: Diário', exact: true }).click();
-  await ownerJournal.getByRole('textbox', { name: 'Diário do NPC' }).fill('Owner revision');
-  await ownerJournal.getByRole('button', { name: 'Salvar diário' }).click();
-  await expect(journal.getByRole('alert')).toContainText('O diário mudou');
-  await expect(journal.getByRole('button', { name: 'Salvar diário' })).toBeDisabled();
-  await journal.getByRole('button', { name: 'Manter rascunho sobre a versão atual' }).click();
-  await journal.getByRole('button', { name: 'Salvar diário' }).click();
-  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toEqual({ text: 'GM private draft', revision: 3 });
-  await ownerJournal.getByRole('button', { name: 'Encerrar edição privada' }).click();
-  await expect(ownerJournal.getByRole('textbox')).toHaveCount(0);
+  await ownerJournal.getByRole('button', { name: 'Editar: Primeira página', exact: true }).click();
+  await ownerJournal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Owner revision');
+  await ownerJournal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(journal.getByRole('alert')).toContainText('A anotação foi alterada');
+  await expect(journal.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  await journal.getByRole('button', { name: 'Salvar como nova anotação' }).click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Rascunho mestre');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([
+    { title: 'Rascunho mestre', content: 'GM private draft', revision: 1 },
+    { title: 'Primeira página', content: 'Owner revision', revision: 2 },
+  ]);
+  const sourceRow = journal.locator('[data-tidy-journal-id]').filter({ hasText: 'Rascunho mestre' });
+  const targetRow = journal.locator('[data-tidy-journal-id]').filter({ hasText: 'Primeira página' });
+  await sourceRow.dragTo(targetRow);
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página', 'Rascunho mestre']);
+  await journal.getByRole('button', { name: 'Rascunho mestre', exact: true }).click();
+  await journal.getByRole('button', { name: 'Mover página para cima' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Rascunho mestre', 'Primeira página']);
+  await journal.getByRole('button', { name: 'Mover página para baixo' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página', 'Rascunho mestre']);
+  const selectorBox = await journal.locator('.journal-entry-selector').boundingBox();
+  const viewerBox = await journal.locator('.journal-entry-viewer').boundingBox();
+  if (!selectorBox || !viewerBox) throw new Error('Missing journal layout');
+  expect(viewerBox.x).toBeGreaterThanOrEqual(selectorBox.x + selectorBox.width - 1);
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-pages.png') });
+  await journal.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página']);
 
   await owner.locator('button[data-tab="biography"]').click();
   const ownerBio = owner.locator('.tidy-tab[data-tab="biography"]');
@@ -456,10 +467,27 @@ test('NPC public biography is deliberate, editable, and readable without private
   expect((await stateOf(player)).tokens[token.id]?.npcBiography).toBeUndefined();
   await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
   await gm.page.screenshot({ path: testInfo.outputPath('npc-public-biography-edit.png') });
+  await sheet.locator('button[data-tab="journal"]').click();
+  const journal = sheet.locator('.tidy-tab[data-tab="journal"]');
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Privada');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Segredo do diário');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcJournal?.length).toBe(1);
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Rumor');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Vigia da praça.');
+  await journal.getByLabel('Visibilidade').selectOption('shared');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Compartilhar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([{ title: 'Rumor', content: 'Vigia da praça.', visibility: 'shared' }]);
+
   await (await openHud(player, 'Vigia público')).getByRole('button', { name: 'Ver informações', exact: true }).click();
   const limited = player.page.getByRole('dialog', { name: 'Vigia público', exact: true });
   await expect(limited).toContainText('Conhecido na cidade como vigia.');
   await expect(limited).not.toContainText('Identidade secreta');
+  await expect(limited).toContainText('Vigia da praça.');
+  await expect(limited).not.toContainText('Segredo do diário');
   await expect(limited.getByRole('button', { name: 'Editar biografia' })).toHaveCount(0);
   await player.page.screenshot({ path: testInfo.outputPath('npc-public-biography-limited.png') });
 });
@@ -663,4 +691,27 @@ test('NPC save proficiency is explicit and published totals remain authoritative
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'npc_d20_roll')).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, modifier: 5,
     parts: [{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }] });
   await player.page.screenshot({path:testInfo.outputPath('npc-save-proficiency-play.png')});
+});
+
+test('character journal pages retain their native shared editor after NPC integration', async ({ table: { gm } }) => {
+  await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Escriba' } }));
+  const character = Object.values((await stateOf(gm)).characters).find(entry => entry.name === 'Escriba');
+  if (!character) throw new Error('Missing character');
+  const fixture = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/dwarf-fighter-5.json', 'utf8')) as {
+    character: Pick<IntentData<'character.update'>, 'baseScores' | 'steps'>;
+  };
+  const result = await gm.page.evaluate(async data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.update', data }), {
+    characterId: character.id, baseScores: fixture.character.baseScores, steps: fixture.character.steps,
+  });
+  expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await gm.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Escriba', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Escriba', exact: true });
+  await sheet.locator('button[data-tab="journal"]').click();
+  const journal = sheet.locator('.tidy-tab[data-tab="journal"]');
+  await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
+  await journal.getByRole('textbox', { name: 'Título', exact: true }).fill('Registro');
+  await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('PC private note');
+  await journal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[character.id]?.journal).toMatchObject([{ title: 'Registro', content: 'PC private note', visibility: 'private' }]);
+  await expect(journal.getByRole('button', { name: 'Mover página para baixo' })).toHaveCount(0);
 });

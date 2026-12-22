@@ -138,8 +138,18 @@ export class FoundryBridgeAdapter {
     return this.dispatch({ kind: 'npc.public_biography', data: { tokenId, expected, value } });
   }
 
-  updateNpcJournal(tokenId: string, expectedRevision: number, text: string): Promise<string | null> {
-    return this.dispatch({ kind: 'token.journal', data: { tokenId, expectedRevision, text } });
+  createNpcJournalEntry(tokenId: string, entry: JournalDraft): Promise<string | null> {
+    return this.dispatch({ kind: 'npc.journal.create', data: { tokenId, entry } });
+  }
+  updateNpcJournalEntry(tokenId: string, entryId: string, expectedRevision: number, entry: JournalDraft): Promise<string | null> {
+    return this.dispatch({ kind: 'npc.journal.update', data: { tokenId, entryId, expectedRevision, entry } });
+  }
+  removeNpcJournalEntry(tokenId: string, entryId: string, expectedRevision: number): Promise<string | null> {
+    return this.dispatch({ kind: 'npc.journal.remove', data: { tokenId, entryId, expectedRevision } });
+  }
+
+  reorderNpcJournal(tokenId: string, expectedOrder: readonly string[], order: readonly string[]): Promise<string | null> {
+    return this.dispatch({ kind: 'npc.journal.reorder', data: { tokenId, expectedOrder, order } });
   }
 
   createJournalEntry(characterId: string, entry: JournalDraft): Promise<string | null> {

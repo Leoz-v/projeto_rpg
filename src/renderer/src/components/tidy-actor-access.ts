@@ -37,6 +37,6 @@ export function limitedToken(token: Token): TidyActorLimitedData {
     name: token.name,
     image: token.image === null ? null : `vtt-asset://${token.image}`,
     subtitle: 'Visualização limitada',
-    ...(token.npcPublicBiography !== undefined ? { publicBiography: token.npcPublicBiography } : {}),
+    ...(token.monsterId !== null ? { publicBiography: token.npcPublicBiography ?? '', sharedJournal: (token.npcJournal ?? []).filter(entry => entry.visibility === 'shared') } : {}),
   };
 }

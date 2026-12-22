@@ -66,7 +66,7 @@ import { ActorSidebarToggle, useActorSidebarPreference } from '../components/Act
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
 import { NpcBiography } from '../components/NpcBiography';
 import { normalizeBiography, useBiographyEditor } from '../biography';
-import { NpcJournalEditor } from '../components/NpcJournalEditor';
+import { JournalPages, legacyNpcJournalNotes } from '../tabs/SyncedJournalTab';
 import { GameIcon } from '../components/GameIcon';
 import { FieldToggle } from '../components/FieldToggle';
 import { conditionPresentation, canChangeCondition } from '../features/condition-presentation';
@@ -182,7 +182,7 @@ function NpcSheetInstance({
   const [featureEditRequest, setFeatureEditRequest] = useState<import('../components/npc-statblock-draft').NpcDraftFeatureRef>();
   const [spellEditRequest, setSpellEditRequest] = useState<NpcSpellEditRequest | null>(null);
   const [editSidebarExpanded, setEditSidebarExpanded] = useState(true);
-  const [privateEditingTab, setPrivateEditingTab] = useState<'biography' | 'journal' | null>(null);
+  const [privateEditingTab, setPrivateEditingTab] = useState<'biography' | null>(null);
   const definitionPending = useRef(false);
   const unlocked = isGm && definitionDraft !== null;
   const draft = unlocked ? definitionDraft.value : undefined;
@@ -367,12 +367,12 @@ function NpcSheetInstance({
     setEditSidebarExpanded(true);
     setPrivateEditingTab(null);
   };
-  const beginPrivateEdit = (tab: 'biography' | 'journal') => {
+  const beginPrivateEdit = (tab: 'biography') => {
     if (!privateAccess || !tabSelection.isTabActive(tab)) return;
     if (isGm && definitionEdit?.available) beginDefinitionEdit();
     else setPrivateEditingTab(tab);
   };
-  const privateMode = (tab: 'biography' | 'journal') => privateAccess && (unlocked || privateEditingTab === tab);
+  const privateMode = (tab: 'biography') => privateAccess && (unlocked || privateEditingTab === tab);
   const finishPrivateEdit = () => setPrivateEditingTab(null);
   const sidebar = useActorSidebarPreference('npc', tabSelection.selectedTabId);
   const sidebarExpanded = unlocked ? editSidebarExpanded : sidebar.expanded;
@@ -1015,10 +1015,12 @@ function NpcSheetInstance({
                 <TidyPersistentTab active={tabSelection.isTabActive('journal')} available={tabSelection.isTabAvailable('journal')}>
                   <div {...tabPanelAttributes('journal', tabSelection.isTabActive('journal'), 'tidy-tab journal')}>
                     <div className="tab-content">
-                      {tokenId && committedJournal !== undefined ? <NpcJournalEditor tokenId={tokenId} journal={committedJournal} canEdit={privateAccess}
-                        legacyKey={journalKey} storageKey={journalKey + ':draft'} save={(revision, text) => api.adapter.updateNpcJournal(tokenId, revision, text)}
-                        theme={theme} unlocked={privateMode('journal')} onUnlock={() => beginPrivateEdit('journal')}
-                        onFinish={privateEditingTab === 'journal' ? finishPrivateEdit : undefined} /> : <p className="color-text-lighter">Diário privado indisponível.</p>}
+                      {tokenId && committedJournal !== undefined ? <JournalPages entries={committedJournal} canEdit={privateAccess}
+                        unlocked={true} theme={theme} storageKey={journalKey + ':pages-draft'} loadLegacy={() => legacyNpcJournalNotes(journalKey)}
+                        createEntry={entry => api.adapter.createNpcJournalEntry(tokenId, entry)}
+                        updateEntry={(id, revision, entry) => api.adapter.updateNpcJournalEntry(tokenId, id, revision, entry)}
+                        removeEntry={(id, revision) => api.adapter.removeNpcJournalEntry(tokenId, id, revision)}
+                        reorder={(expected, order) => api.adapter.reorderNpcJournal(tokenId, expected, order)} npc /> : <p className="color-text-lighter">Diário indisponível.</p>}
                     </div>
                   </div>
                 </TidyPersistentTab>

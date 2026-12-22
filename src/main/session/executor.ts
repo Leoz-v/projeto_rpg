@@ -13,7 +13,7 @@ import { type Identity, type IntentOutcome, Rejection, SessionContext, type Sess
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateNpcPublicBiography, updateCharacter, updateItem } from './characters';
 import { mutatePin } from './pins';
-import { mutateJournal } from './journal';
+import { mutateJournal, mutateNpcJournal } from './journal';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
@@ -378,13 +378,11 @@ export class HostSession extends SessionContext {
         return updateNpcPublicBiography(this, playerId, role, intent.data);
       case 'npc.inventory':
         return mutateNpcInventory(this, playerId, role, intent.data);
-      case 'token.journal': {
-        const token = this.token(intent.data.tokenId);
-        if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
-        if (token.characterId !== null || token.monsterId === null) throw violation('Diário disponível apenas para criaturas independentes');
-        if ((token.npcJournal?.revision ?? 0) !== intent.data.expectedRevision) throw violation('Diário alterado; revise a versão atual');
-        return [{ op: 'add', path: toPointer('tokens', token.id, 'npcJournal'), value: { text: intent.data.text, revision: intent.data.expectedRevision + 1 } }];
-      }
+      case 'npc.journal.create':
+      case 'npc.journal.update':
+      case 'npc.journal.remove':
+      case 'npc.journal.reorder':
+        return mutateNpcJournal(this, playerId, role, intent);
       case 'journal.create':
       case 'journal.update':
       case 'journal.remove':

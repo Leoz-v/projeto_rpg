@@ -324,7 +324,7 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     monsterId: data.monsterId ?? null,
     image: data.image ?? linkedCharacter?.portrait ?? null,
     ownerIds,
-    ...(data.characterId === undefined && data.monsterId !== undefined ? { npcJournal: { text: '', revision: 0 }, npcBiography: {} } : {}),
+    ...(data.characterId === undefined && data.monsterId !== undefined ? { npcJournal: [], npcBiography: {} } : {}),
     characterId: data.characterId ?? null,
     hp: hpMax !== undefined ? { max: hpMax, damage: 0, temp: 0 } : null,
     conditions: NO_CONDITIONS,

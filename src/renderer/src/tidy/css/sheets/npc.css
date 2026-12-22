@@ -580,19 +580,14 @@
 
 
 .tidy5e-sheet.application.npc {
-  .npc-journal { flex: 1; min-width: 0; min-height: 0; gap: var(--t5e-size-2x); padding-block: var(--t5e-size-2x); }
-  .npc-journal > .journal-entry-viewer { padding-top: var(--t5e-size-2x); min-width: 0; }
-  .npc-journal .title i { margin-inline-end: var(--t5e-size-1x); }
-  .npc-journal .flexible-editor-container { gap: var(--t5e-size-2x); }
-  .npc-journal .flexible-editor-container label { display: flex; flex-direction: column; gap: var(--t5e-size-1x); }
-  :is(.npc-journal, .biography) .flexible-editor-container textarea {
+  .biography .flexible-editor-container textarea {
     width: 100%;
     min-inline-size: 0;
     resize: vertical;
     font-family: var(--t5e-font-family-longform);
   }
   .biography .collapsible-editor .title { text-align: start; }
-  :is(.npc-journal, .biography) .editor { overflow-wrap: anywhere; }
+  :is(.journal-pages, .biography) .editor { overflow-wrap: anywhere; }
 }
 
 

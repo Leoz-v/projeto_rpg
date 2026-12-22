@@ -62,3 +62,29 @@
     }
   }
 }
+/* The React page editor is shared by character and NPC sheets. Preserve the
+   native Quadrone side-by-side selector and reader; wrap in compact windows. */
+.tidy5e-sheet.application.actor .tidy-tab.journal .journal-pages-body {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: stretch;
+  gap: var(--t5e-size-3x);
+}
+.tidy5e-sheet.application.actor .tidy-tab.journal .journal-pages-body > .journal-entry-selector {
+  flex: 0 1 12rem;
+  min-width: 9rem;
+}
+.tidy5e-sheet.application.actor .tidy-tab.journal .journal-pages-body > .journal-entry-viewer {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.tidy5e-sheet.application.actor .tidy-tab.journal .journal-pages-body .action-buttons {
+  flex-wrap: wrap;
+}
+.tidy5e-sheet.application.actor .tidy-tab.journal .journal-pages-body .journal-reorder-buttons {
+  margin-top: var(--t5e-size-1x);
+  justify-content: flex-end;
+}
+.tidy5e-sheet.application.actor .tidy-tab.journal .journal-pages-body .journal-empty {
+  flex: 1;
+}

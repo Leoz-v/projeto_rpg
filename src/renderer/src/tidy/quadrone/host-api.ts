@@ -168,7 +168,7 @@ export interface SessionToken {
   npcDeathSaves?: DeathSaves;
   npcLoyalty?: number;
   npcPortrait?: string | null;
-  npcJournal?: { text: string; revision: number };
+  npcJournal?: readonly CharacterJournalEntry[];
   dead?: boolean;
   concentration?: { spellId: string; name: string; castingId?: string } | null;
   npcBiography?: CharacterBiography;
@@ -1146,7 +1146,10 @@ export type ProjetoRpgIntent =
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.public_biography'; data: { tokenId: string; expected: string; value: string } }
-  | { kind: 'token.journal'; data: { tokenId: string; expectedRevision: number; text: string } }
+  | { kind: 'npc.journal.create'; data: { tokenId: string; entry: JournalDraft } }
+  | { kind: 'npc.journal.update'; data: { tokenId: string; entryId: string; expectedRevision: number; entry: JournalDraft } }
+  | { kind: 'npc.journal.remove'; data: { tokenId: string; entryId: string; expectedRevision: number } }
+  | { kind: 'npc.journal.reorder'; data: { tokenId: string; expectedOrder: readonly string[]; order: readonly string[] } }
   | { kind: 'journal.create'; data: { characterId: string; entry: JournalDraft } }
   | { kind: 'journal.update'; data: { characterId: string; entryId: string; expectedRevision: number; entry: JournalDraft } }
   | { kind: 'journal.remove'; data: { characterId: string; entryId: string; expectedRevision: number } }
