@@ -1,53 +1,100 @@
+<div align="center">
+
 # VTT
 
-Mesa virtual (virtual tabletop) desktop para jogar campanhas da 5ª edição entre amigos, com as regras de 2024 do **SRD 5.2.1** (CC-BY 4.0). Sem nuvem: um jogador hospeda a mesa e os outros se conectam direto, via rede virtual (Tailscale/ZeroTier).
+### A sua mesa de RPG, mesmo com cada um na sua casa
 
-O que já funciona:
+Mapas em 2D e 3D, fichas que se calculam sozinhas e combate com as regras aplicadas para você.<br>
+Grátis, em português e com a campanha guardada no seu computador.
 
-- **Fichas sempre derivadas das escolhas:** espécie, antecedente, classes, subclasses, talentos e magias do SRD, com subida de nível, inventário com itens mágicos que funcionam ao equipar e ajustes do mestre.
-- **Mesa em rede:** o Host guarda a campanha, aplica as regras e rola todos os dados; mapa com grid, tokens criados do compêndio de monstros e chat com rolagens.
-- **Combate assistido:** iniciativa e turnos, ataques contra a CA, salvaguardas forçadas, dano com resistências, maestrias de arma, condições com duração, Salvaguardas contra a Morte e Concentração. O Host propõe e o mestre confirma ou corrige.
+<a href="https://github.com/Leoz-v/projeto_rpg/releases/latest"><img src="docs/images/baixar.svg" alt="Baixar o VTT" width="260"></a>
 
-> O roadmap original está encerrado. Seu histórico está em [`docs/roadmap.md`](docs/roadmap.md); as revisões estão em [`docs/revisao-2026-11.md`](docs/revisao-2026-11.md) e as diretrizes vigentes em [`CLAUDE.md`](CLAUDE.md).
+Windows e Linux · [Como instalar](#como-instalar) · [Como jogar com amigos](#como-jogar-com-seus-amigos)
 
-## Requisitos
+<img src="docs/images/mesa-3d.webp" alt="Combate num mapa 3D iluminado por tochas: heróis e monstros em volta de um altar, a ordem dos turnos no alto e o chat com as rolagens ao lado" width="100%">
 
-- **Node.js 22.13+.** O app roda no Node embutido no Electron (hoje o 24), e o CI testa nessa mesma versão; na sua máquina, qualquer versão a partir da 22.13 serve (o SQLite vem do Node).
-- **pnpm** (qualquer versão recente). A versão do projeto está fixada em `packageManager` no `package.json`, e o próprio pnpm passa a usá-la sozinho dentro desta pasta:
+</div>
 
-  ```bash
-  npm install -g pnpm        # ou: winget install pnpm.pnpm
-  pnpm -v                    # dentro do projeto, mostra a versão fixada
-  ```
+## O que dá para fazer
 
-  Quem já usa o Corepack não precisa mudar nada: ele também respeita o `packageManager`.
+### Explorar mapas em 2D e 3D
 
-## Primeiros passos
+Use a imagem de mapa que você já tem ou construa um cenário em 3D dentro do app. O mesmo mapa 3D também abre visto de cima. Tochas iluminam, paredes bloqueiam a visão e a névoa esconde o que o grupo ainda não descobriu.
 
-```bash
-pnpm install   # instala dependências (baixa também o binário do Electron)
-pnpm exec install-electron
-pnpm dev       # abre o app com hot reload
-```
+<img src="docs/images/mesa-2d.webp" alt="O mesmo combate visto de cima, em 2D, com os tokens sobre o grid" width="100%">
 
-## Scripts
+### Criar personagens sem fazer conta
 
-| Comando                         | O que faz |
-|---------------------------------|-----------|
-| `pnpm dev`                      | App em modo desenvolvimento |
-| `pnpm test`                     | Todos os testes (Vitest) |
-| `pnpm --filter rules-engine test` | Só os testes do motor de regras |
-| `pnpm typecheck`                | Checagem de tipos em todo o workspace |
-| `pnpm lint`                     | ESLint (inclui as fronteiras entre módulos) |
-| `pnpm build`                    | Build e instalador local (electron-builder) |
+Escolha espécie, classe, antecedente e magias. O app calcula vida, defesa, ataques e perícias, e mostra o que falta escolher ao subir de nível. Equipou um item mágico? O efeito dele já entra na ficha.
 
-## Onde está cada coisa
+<table>
+<tr>
+<td width="50%"><img src="docs/images/ficha.webp" alt="Ficha de um guerreiro de nível 5, com atributos, ataques e características"></td>
+<td width="50%"><img src="docs/images/magias.webp" alt="Aba de magias de uma maga de nível 7, com truques e magias por círculo"></td>
+</tr>
+</table>
 
-- [`CLAUDE.md`](CLAUDE.md): visão geral, princípios, arquitetura e convenções. **Leia antes de contribuir.**
-- [`docs/network-protocol.md`](docs/network-protocol.md): contrato das mensagens entre Host e clientes.
-- [`docs/effects-spec.md`](docs/effects-spec.md): catálogo de efeitos que o motor de regras entende.
-- [`docs/decisions/`](docs/decisions/): registro das decisões de arquitetura.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): como contribuir.
+### Lutar sem parar para consultar regras
+
+O app cuida da iniciativa, dos acertos, do dano, das resistências e das condições. Os dados 3D rolam na tela e o resultado aparece no chat para a mesa. **A palavra final é sempre do mestre**, que pode confirmar ou corrigir.
+
+### Mestrar com tudo à mão
+
+- **330 criaturas, 339 magias e 258 itens mágicos** prontos para usar, além das 12 classes
+- Encontros montados antes da sessão, escondidos até a hora de revelar
+- Editores para criar suas próprias criaturas, magias, itens, classes e espécies
+- Marcadores no mapa, armadilhas, viagens, saque e diário
+
+## Como instalar
+
+### Windows
+
+1. Abra a [**página de download**](https://github.com/Leoz-v/projeto_rpg/releases/latest).
+2. Em **Assets**, no fim da página, clique no arquivo que começa com **`VTT-Setup`** e termina com **`.exe`**. Os outros arquivos da lista não são para você.
+3. Abra o arquivo baixado. O Windows pode mostrar o aviso azul "O Windows protegeu o computador". Isso acontece porque o app é gratuito e não tem um certificado pago. Clique em **Mais informações** e em **Executar assim mesmo**.
+4. Siga o instalador. Pronto!
+
+### Linux
+
+1. Na [**página de download**](https://github.com/Leoz-v/projeto_rpg/releases/latest), baixe o arquivo que termina com **`.AppImage`**.
+2. Nas propriedades do arquivo, permita que ele seja executado como programa.
+3. Dê dois cliques para abrir.
+
+Depois de instalado, o app se atualiza sozinho: ele baixa a versão nova e a instala quando você o fecha. Não há versão para Mac nem para celular.
+
+## Como jogar com seus amigos
+
+Todos instalam o mesmo app. Uma pessoa é o **mestre** e abre a mesa no computador dela; as outras entram como **jogadores**.
+
+**1. Coloquem todos na mesma rede.** Quem está na mesma casa, no mesmo Wi-Fi, pode pular esta parte. À distância, usem um programa de rede virtual, como o [Tailscale](https://tailscale.com/download) ou o [ZeroTier](https://www.zerotier.com/download/). Os dois têm plano grátis e pedem uma conta. Todos instalam, e o mestre convida os amigos para a rede dele.
+
+**2. O mestre abre a mesa.** Em **Mestre**, dê um nome à campanha e clique em **Hospedar mesa**. Se o Windows perguntar sobre o firewall, permita o acesso. Em **Sessão**, copie o endereço e mande para os amigos. Com o Tailscale, é o que começa com `100.`
+
+**3. Os jogadores entram.** Em **Jogador**, colem o endereço, escrevam o nome e cliquem em **Entrar na mesa**.
+
+<img src="docs/images/entrada.webp" alt="Tela inicial do app, com as opções Mestre e Jogador e o formulário para hospedar uma mesa" width="100%">
+
+O mestre precisa deixar o app aberto durante a sessão. A campanha fica salva no computador dele.
+
+## Perguntas comuns
+
+**É grátis mesmo?** Sim. Não há assinatura, anúncio nem versão paga, e o código é aberto.
+
+**Preciso de internet?** Para jogar à distância, sim. Na mesma casa, basta a rede local.
+
+**Quantas pessoas podem jogar?** O mestre e até 8 jogadores.
+
+**Quais regras ele usa?** As regras de 2024 do SRD 5.2.1, compatíveis com a 5ª edição. O conteúdo de outros livros não vem no app, mas você pode cadastrar o seu.
+
+**Está tudo em português?** Os botões e as telas, sim. Os nomes e textos das regras, como magias e criaturas, estão em inglês, como no documento original.
+
+**Não consigo entrar na mesa.** Confira se todos estão com a mesma versão do app e com a rede virtual ligada, e se o mestre permitiu o app no firewall do Windows.
+
+**Algo deu errado. E agora?** Na tela **Sobre**, clique em **Copiar diagnóstico** e cole o texto num [relato de problema](https://github.com/Leoz-v/projeto_rpg/issues/new), contando o que aconteceu. É preciso ter uma conta no GitHub. Leia o texto antes de enviar, porque ele fica público e pode citar nomes da campanha.
+
+## Para quem programa
+
+O VTT é feito em TypeScript, com Electron, React e PixiJS. Para rodar o projeto e contribuir, veja o [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licença
 
