@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatEntry } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
-import { deriveCombatFx } from './combat-fx-events';
+import { deriveCombatFx, visibleFx } from './combat-fx-events';
 
 type Attack = Extract<ChatEntry, { kind: 'attack_roll' }>;
 type Cast = Extract<ChatEntry, { kind: 'spell_cast' }>;
@@ -81,6 +81,15 @@ describe('combat effects from live entries', () => {
     expect(derive([attack()], { tokens: { hero, orc: { ...orc, hidden: true } } })).toEqual([]);
     expect(derive([attack()], { role: 'gm', tokens: { hero, orc: { ...orc, hidden: true } } })).toHaveLength(1);
     expect(derive([{ kind: 'hidden_roll', id: 'secret', at: 1, authorId: 'gm' }])).toEqual([]);
+  });
+
+  it('follows the vision of the token the GM selected', () => {
+    const events = derive([attack()], { role: 'gm' });
+    const seenBy = (...ids: string[]) => visibleFx(events, (id) => ids.includes(id));
+    expect(seenBy('hero', 'orc')).toEqual(events);
+    expect(seenBy('orc')).toHaveLength(1);
+    expect(seenBy('orc')[0]).not.toHaveProperty('sourceTokenId');
+    expect(seenBy('hero')).toEqual([]);
   });
 
   it('does not replay history, gaps or already known entries', () => {

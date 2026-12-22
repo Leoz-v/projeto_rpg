@@ -65,7 +65,7 @@ import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
 import { CombatFx, type FxAnchor } from './combat-fx';
-import type { CombatFxEvent } from './combat-fx-events';
+import { visibleFx, type CombatFxEvent } from './combat-fx-events';
 import { preciselySeen } from './live-entries';
 import { TeleportMist } from './teleport-mist';
 import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
@@ -123,6 +123,8 @@ export interface Scene {
   /** Fontes de luz embutidas no documento 3D do mapa ativo, se houver. */
   bakedPropLights?: readonly ExtractedPropLight[];
   /** Gabaritos de área no mapa (nota 0099), já posicionados. */
+  /** The tokens that attack and spell effects may show: during a token's vision preview, only what it sees. */
+  effectTokens?: readonly Token[];
   templates?: readonly AreaShape[];
   /** As armadilhas escondidas, só na tela do mestre (nota 0128): as desarmadas em tom apagado. */
   traps?: readonly { shape: AreaShape; armed: boolean }[];
@@ -372,17 +374,18 @@ export class MapStage {
   }
   private readonly combatFx = new CombatFx();
 
-  playCombatFx(events: readonly CombatFxEvent[]): void {
-    if (!this.destroyed && !this.scene.viewer.previewTokenId) this.combatFx.play(events);
+  /** Plays what can be seen here and returns it: an unseen origin leaves only the effect on the target. */
+  playCombatFx(events: readonly CombatFxEvent[]): CombatFxEvent[] {
+    if (this.destroyed) return [];
+    const shown = visibleFx(events, (id) => this.fxAnchor(id) !== undefined);
+    this.combatFx.play(shown);
+    return shown;
   }
-  private tickCombatFx(): void {
-    if (this.scene.viewer.previewTokenId) { this.combatFx.clear(); return; }
-    this.combatFx.tick(this.scene.map?.id, (id): FxAnchor | undefined => {
-      const token = this.scene.tokens.find((t) => t.id === id);
-      if (!preciselySeen(token, this.scene.viewer.role === 'gm')) return undefined;
-      const radius = tokenSide(token.size) / 2;
-      return { x: token.position.x + radius, y: token.position.y + radius, radius };
-    });
+  private fxAnchor(id: string): FxAnchor | undefined {
+    const token = this.scene.effectTokens?.find((t) => t.id === id);
+    if (!preciselySeen(token, this.scene.viewer.role === 'gm')) return undefined;
+    const radius = tokenSide(token.size) / 2;
+    return { x: token.position.x + radius, y: token.position.y + radius, radius };
   }
   private readonly sceneLayer: Container;
   private readonly backgroundLayer: Container;
@@ -463,8 +466,8 @@ export class MapStage {
     const layers = createWorldLayers();
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
-    this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.graphics);
-    app.ticker.add(()=>{this.tickTeleportMist();this.tickCombatFx();});
+    this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.view);
+    app.ticker.add(()=>{this.tickTeleportMist();this.combatFx.tick(this.scene.map?.id, (id) => this.fxAnchor(id));});
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
     this.lightTintLayer = layers.lightTintLayer;
@@ -550,6 +553,7 @@ export class MapStage {
     this.sceneLayer.filters = [];
     this.visionFilter?.destroy();
     this.visionFilter = undefined;
+    this.combatFx.destroy();
     this.visionMaskSprite?.destroy();
     if (this.visionMaskTexture !== Texture.EMPTY) this.visionMaskTexture?.destroy(true);
     this.lightTintSprite?.destroy();

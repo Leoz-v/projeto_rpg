@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CombatFx, flightMs, shotEnd, staggerMs } from './combat-fx';
 import type { CombatFxEvent } from './combat-fx-events';
 
-const event: CombatFxEvent = { entryId: 'e', mapId: 'map', sourceTokenId: 'a', targetTokenId: 'b', style: 'bolt', color: 0xff0000, hit: true, critical: false, index: 0, count: 1 };
+const event: CombatFxEvent = { entryId: 'e', mapId: 'map', sourceTokenId: 'a', targetTokenId: 'b', style: 'bolt', color: 0xff0000, element: 'fire', hit: true, critical: false, index: 0, count: 1 };
 const anchors: Record<string, { x: number; y: number; radius: number }> = { a: { x: 50, y: 50, radius: 50 }, b: { x: 550, y: 50, radius: 50 } };
-const drawn = (fx: CombatFx) => fx.graphics.context.instructions.length > 0;
+const drawn = (fx: CombatFx) => fx.drawing;
 
 describe('combat effect playback', () => {
   it('keeps shots short and staggers many of them within the limit', () => {
@@ -32,6 +32,20 @@ describe('combat effect playback', () => {
       expect(drawn(fx), style).toBe(true);
       tick(5000);
       expect(drawn(fx), style).toBe(false);
+    }
+  });
+
+  it('draws every element, in flight and on impact', () => {
+    for (const element of ['steel', 'fire', 'frost', 'storm', 'ooze', 'holy', 'shadow', 'arcane'] as const) {
+      const fx = new CombatFx();
+      fx.play([{ ...event, element }]);
+      for (const now of [1000, 1200, 1700]) {
+        fx.tick('map', (id) => anchors[id], now);
+        expect(drawn(fx), element).toBe(true);
+      }
+      fx.tick('map', (id) => anchors[id], 5000);
+      expect(drawn(fx), element).toBe(false);
+      fx.destroy();
     }
   });
 

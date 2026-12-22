@@ -10,8 +10,8 @@ Cada tela deriva os efeitos de dois estados seguidos da própria mesa, como o te
 
 - **Estilo pelos dados:** o alcance e o tipo de dano do `attack_roll` escolhem corte, estocada, impacto, flecha ou projétil mágico. Um `spell_damage` com mais de um projétil lança um por resultado; sem projéteis, só o alvo mostra o impacto. Nenhuma magia é reconhecida por nome ou ID, então o homebrew funciona igual.
 - **Hora:** o efeito espera os dados 3D da sua entrada, junto com o texto do chat. Não espera o mestre aplicar o dano.
-- **Privacidade:** o alvo precisa ser visto com precisão. Quem não vê o atacante recebe só o efeito no alvo, sem origem. Perder um dos tokens de vista encerra o efeito na hora.
-- **Desenho:** formas do PixiJS (`canvas/combat-fx.ts`), sob a névoa e a máscara de visão, sem imagens nem sons.
+- **Privacidade:** o alvo precisa ser visto com precisão. Quem não vê o atacante recebe só o efeito no alvo, sem origem. Perder um dos tokens de vista encerra o efeito na hora. Com um token selecionado, o mapa do mestre mostra a visão dele, e os efeitos seguem essa visão; como a prévia some por um instante a cada mudança, vale a última conhecida.
+- **Desenho:** tudo por código no PixiJS, sob a névoa e a máscara de visão, sem arquivos de imagem nem sons. `canvas/combat-fx.ts` tem os golpes e o tempo de cada um; `fx-elements.ts`, a matéria de cada tipo de dano (faíscas, brasas, cristais, arcos, gotas); `fx-brush.ts`, os pincéis: texturas suaves geradas uma vez, sprites reaproveitados e luz somada ao mapa. Cada quadro depende só do tempo, sem estado de partículas.
 - **Preferência:** o botão "Efeitos no mapa", ao lado do zoom, vale para este computador e vem ligado. Com movimento reduzido no sistema, só um anel parado marca o alvo.
 
 ## Alternativas descartadas
