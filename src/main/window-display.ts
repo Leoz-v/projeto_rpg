@@ -1,20 +1,24 @@
 import { BrowserWindow } from 'electron';
-import { IpcChannel, type WindowDisplay, type WindowDisplayPatch } from '../shared/ipc';
+import { IpcChannel, type WindowDisplay, type WindowDisplayPatch, type WindowStartupMode } from '../shared/ipc';
 import type { AppDb } from './db';
 
 type DisplayWindow = Pick<BrowserWindow, 'isFullScreen' | 'setFullScreen' | 'setAutoHideMenuBar' |
   'setMenuBarVisibility' | 'isDestroyed' | 'webContents'>;
 
-/** The Electron window is authoritative for fullscreen; the database keeps only the menu preference. */
+/** The Electron window is authoritative for fullscreen; the database keeps the window preferences. */
 export class WindowDisplayController {
-  constructor(private readonly db: Pick<AppDb, 'showWindowMenuBar' | 'setWindowMenuBar'>) {}
+  constructor(private readonly db: Pick<AppDb, 'showWindowMenuBar' | 'setWindowMenuBar' | 'windowStartupMode' | 'setWindowStartupMode'>) {}
 
   get showMenuBar(): boolean {
     return this.db.showWindowMenuBar();
   }
 
+  get startupMode(): WindowStartupMode {
+    return this.db.windowStartupMode();
+  }
+
   state(win: DisplayWindow): WindowDisplay {
-    return { fullscreen: win.isFullScreen(), showMenuBar: this.showMenuBar };
+    return { fullscreen: win.isFullScreen(), showMenuBar: this.showMenuBar, startupMode: this.startupMode };
   }
 
   private applyMenu(win: DisplayWindow): void {
@@ -48,10 +52,11 @@ export class WindowDisplayController {
   }
 
   update(win: DisplayWindow, change: WindowDisplayPatch): WindowDisplay {
-    if (change.showMenuBar !== undefined) {
-      this.db.setWindowMenuBar(change.showMenuBar);
+    if (change.showMenuBar !== undefined) this.db.setWindowMenuBar(change.showMenuBar);
+    if (change.startupMode !== undefined) this.db.setWindowStartupMode(change.startupMode);
+    if (change.showMenuBar !== undefined || change.startupMode !== undefined) {
       for (const window of BrowserWindow.getAllWindows()) {
-        this.applyMenu(window);
+        if (change.showMenuBar !== undefined) this.applyMenu(window);
         this.publish(window);
       }
     }

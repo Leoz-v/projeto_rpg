@@ -81,11 +81,14 @@ function diagnosticsReport(): string {
 const offscreenWindow = !app.isPackaged && process.env['VTT_OFFSCREEN_WINDOW'] !== undefined;
 
 function createWindow(): void {
+  // Os testes de layout usam uma janela de tamanho conhecido; o app normal segue a preferência.
+  const fixedTestWindow = !app.isPackaged && process.env['VTT_E2E_WINDOWED'] !== undefined;
+  const maximized = !fixedTestWindow && windowDisplay.startupMode === 'maximized';
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     // Aparece logo, já com o fundo da tela: o aviso de abertura está no `index.html`.
-    show: !offscreenWindow,
+    show: false,
     backgroundColor: '#101217',
     title: 'VTT',
     autoHideMenuBar: !windowDisplay.showMenuBar,
@@ -97,7 +100,11 @@ function createWindow(): void {
       webSecurity: true,
       ...(offscreenWindow ? { backgroundThrottling: false } : {}),
     },
-    ...(offscreenWindow ? { x: -20_000, y: 0, focusable: false, skipTaskbar: true } : {}),
+    ...(offscreenWindow ? { x: -20_000, y: 0, focusable: false, skipTaskbar: true,
+      // A maximização nativa tira a janela de fora do monitor. Só o teste dessa
+      // preferência precisa iniciá-la assim, invisível no Windows.
+      ...(maximized && process.platform === 'win32' ? { opacity: 0 } : {}),
+    } : {}),
   });
 
   windowDisplay.attach(win);
@@ -112,7 +119,12 @@ function createWindow(): void {
     });
   });
 
-  if (offscreenWindow) win.once('ready-to-show', () => { win.showInactive(); });
+  if (maximized) win.maximize();
+  if (offscreenWindow && !maximized) win.once('ready-to-show', () => { win.showInactive(); });
+  else if (!win.isVisible()) {
+    if (offscreenWindow) win.showInactive();
+    else win.show();
+  }
 
   // Os erros não tratados chegam por `reportError`, com a pilha.
   win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) => {

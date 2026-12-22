@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { generateIdentityPrivateKey, identityPublicKey } from '../identity';
 import { z } from 'zod';
-import { type Preferences, PreferencesSchema } from '../../shared/ipc-schemas';
+import { type Preferences, PreferencesSchema, type WindowStartupMode } from '../../shared/ipc-schemas';
 import { migrate, type MigrateResult } from './migrate';
 import { type Database, openDatabase } from './sqlite';
 
@@ -101,6 +101,14 @@ export class AppDb {
 
   setWindowMenuBar(visible: boolean): void {
     this.setSetting('window_menu_bar', String(visible));
+  }
+
+  windowStartupMode(): WindowStartupMode {
+    return this.setting('window_startup_mode') === 'normal' ? 'normal' : 'maximized';
+  }
+
+  setWindowStartupMode(mode: WindowStartupMode): void {
+    this.setSetting('window_startup_mode', mode);
   }
 
   savePreferences(changes: Preferences): Preferences {

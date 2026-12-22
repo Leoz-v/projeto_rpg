@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { DEFAULT_TARGETING_SETTINGS, type TargetingSettings } from '../canvas/targeting';
 import { parseMapEffects, setMapEffects } from '../store/map-effects';
 import { AboutContent } from './About';
@@ -65,8 +65,8 @@ export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingCha
   const { clear, ...reset } = useReset(() => {
     setMapEffects(parseMapEffects(null, null));
     onTargetingChange({ ...DEFAULT_TARGETING_SETTINGS });
-    void display.change({ showMenuBar: false });
-  }, 'Restaurar as preferências locais de efeitos, som, mira e barra de menu? O modo de tela cheia atual e a campanha não serão alterados.');
+    void display.change({ showMenuBar: false, startupMode: 'maximized' });
+  }, 'Restaurar as preferências locais de efeitos, som, mira, inicialização e barra de menu? O modo de tela cheia atual e a campanha não serão alterados.');
   return <SettingsWindow title="VTT" icon="gear" navigationLabel="Configurações do VTT"
     open={open} onClose={() => { clear(); onClose(); }} sections={vttSections} icons={vttIcons} groups={vttGroups}
     section={section} onSection={setSection} scope={section === 'about' ? 'Aplicativo' : 'Só para mim'} {...reset}>
@@ -82,19 +82,41 @@ export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingCha
 
 function DisplaySettings({ display }: { display: ReturnType<typeof useWindowDisplay> }) {
   const { state, busy, error, change } = display;
-  return <div className="stack">
-    <p className="hint">Estas opções afetam apenas a janela deste computador.</p>
-    <fieldset className="vtt-settings-fields" disabled={!state || busy}>
+  const id = useId();
+  return <div className="window-settings">
+    <p className="hint">Estas opções afetam apenas este computador.</p>
+    <fieldset className="window-settings-group" disabled={!state || busy}>
       <legend>Janela</legend>
-      <label><input type="checkbox" checked={state?.fullscreen ?? false}
-        onChange={event => { void change({ fullscreen: event.currentTarget.checked }); }} /> Tela cheia (F11)</label>
-      <p className="hint">Alterne também pelo botão no cabeçalho ou pela tecla F11.</p>
+      <label className="window-setting-row window-setting-select">
+        <span className="window-setting-copy">
+          <strong>Ao abrir o aplicativo</strong>
+          <span className="hint" id={id + '-startup'}>A escolha vale para a próxima abertura do VTT.</span>
+        </span>
+        <select aria-label="Modo de inicialização" aria-describedby={id + '-startup'} value={state?.startupMode ?? 'maximized'}
+          onChange={event => { void change({ startupMode: event.currentTarget.value === 'normal' ? 'normal' : 'maximized' }); }}>
+          <option value="maximized">Maximizada (padrão)</option>
+          <option value="normal">Janela normal</option>
+        </select>
+      </label>
+      <label className="window-setting-row">
+        <span className="window-setting-copy">
+          <strong>Tela cheia <kbd>F11</kbd></strong>
+          <span className="hint" id={id + '-fullscreen'}>Altera a janela atual, sem mudar o modo de inicialização. Também pode alternar pelo cabeçalho.</span>
+        </span>
+        <input type="checkbox" aria-label="Tela cheia (F11)" aria-describedby={id + '-fullscreen'} checked={state?.fullscreen ?? false}
+          onChange={event => { void change({ fullscreen: event.currentTarget.checked }); }} />
+      </label>
     </fieldset>
-    <fieldset className="vtt-settings-fields" disabled={!state || busy}>
-      <legend>Menu do aplicativo</legend>
-      <label><input type="checkbox" checked={state?.showMenuBar ?? false}
-        onChange={event => { void change({ showMenuBar: event.currentTarget.checked }); }} /> Mostrar barra de menu</label>
-      <p className="hint">Exibe Arquivo, Editar, Exibir e Janela no modo janela. Oculta por padrão; a escolha é lembrada ao reabrir o aplicativo.</p>
+    <fieldset className="window-settings-group" disabled={!state || busy}>
+      <legend>Interface do aplicativo</legend>
+      <label className="window-setting-row">
+        <span className="window-setting-copy">
+          <strong>Mostrar barra de menu</strong>
+          <span className="hint" id={id + '-menu'}>Exibe Arquivo, Editar, Exibir e Janela fora da tela cheia. Oculta por padrão; a escolha fica salva.</span>
+        </span>
+        <input type="checkbox" aria-label="Mostrar barra de menu" aria-describedby={id + '-menu'} checked={state?.showMenuBar ?? false}
+          onChange={event => { void change({ showMenuBar: event.currentTarget.checked }); }} />
+      </label>
     </fieldset>
     {error && <p role="alert">{error}</p>}
   </div>;

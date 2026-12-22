@@ -9,7 +9,7 @@ import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, 
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
-export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
+export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch, WindowStartupMode } from './ipc-schemas';
 
 /** Tamanho máximo de um erro que a tela manda ao registro local. */
 export const MAX_ERROR_REPORT_CHARS = 4_000;

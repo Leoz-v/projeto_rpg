@@ -2,11 +2,11 @@
 
 ## Contexto
 
-A barra de menu nativa é útil principalmente no desenvolvimento e ocupa espaço durante o jogo. F11 alterna tela cheia, mas não havia um controle equivalente visível na mesa.
+A barra de menu nativa é útil principalmente no desenvolvimento e ocupa espaço durante o jogo. A janela inicial pequena desperdiçava a área útil do monitor. F11 alterna tela cheia, mas não havia um controle equivalente visível na mesa.
 
 ## Decisão
 
-Ocultar a barra de menu por padrão, com escolha local persistida em \`app.db\`. A seção Tela e janela das opções do VTT permite mostrar o menu em modo janela e alternar tela cheia. O cabeçalho também oferece um botão de tela cheia, sincronizado com F11 e os eventos nativos do Electron. Ao sair da tela cheia, a barra segue a preferência salva.
+Abrir maximizado por padrão, sem entrar em tela cheia. Permitir iniciar em janela normal e ocultar a barra de menu por padrão, com escolhas locais persistidas em \`app.db\`. A seção Tela e janela das opções do VTT permite mostrar o menu em modo janela e alternar tela cheia. O cabeçalho também oferece um botão de tela cheia, sincronizado com F11 e os eventos nativos do Electron. Ao sair da tela cheia, a barra segue a preferência salva.
 
 ## Alternativas descartadas
 
@@ -15,4 +15,4 @@ Ocultar a barra de menu por padrão, com escolha local persistida em \`app.db\`.
 
 ## Consequências
 
-O main controla a janela que fez o pedido e valida alterações via IPC. A preferência usa uma chave independente na tabela settings existente, preservando o JSON do lobby; sem migração SQL ou alteração do protocolo da mesa. Nenhum ajuste é enviado ao Host ou a outros jogadores.
+O main controla a janela que fez o pedido e valida alterações via IPC. As preferências usam chaves independentes na tabela settings existente, preservando o JSON do lobby; sem migração SQL ou alteração do protocolo da mesa. Nenhum ajuste é enviado ao Host ou a outros jogadores.

@@ -67,9 +67,13 @@ export const PreferencesSchema = z.strictObject({
 export type Preferences = z.infer<typeof PreferencesSchema>;
 
 /** A janela do próprio cliente; tela cheia é estado atual, não uma regra da mesa. */
+export const WindowStartupModeSchema = z.enum(['normal', 'maximized']);
+export type WindowStartupMode = z.infer<typeof WindowStartupModeSchema>;
+
 export const WindowDisplaySchema = z.strictObject({
   fullscreen: z.boolean(),
   showMenuBar: z.boolean(),
+  startupMode: WindowStartupModeSchema,
 });
 export type WindowDisplay = z.infer<typeof WindowDisplaySchema>;
 export const WindowDisplayPatchSchema = WindowDisplaySchema.partial();

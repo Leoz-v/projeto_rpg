@@ -110,12 +110,15 @@ describe('AppDb', () => {
     const path = join(tempDir(), 'app.db');
     const db = AppDb.open(path);
     expect(db.showWindowMenuBar()).toBe(false);
+    expect(db.windowStartupMode()).toBe('maximized');
     db.savePreferences({ displayName: 'Ana', lastPort: 47820 });
     db.setWindowMenuBar(true);
+    db.setWindowStartupMode('normal');
     db.close();
     const reopened = AppDb.open(path);
     expect(reopened.preferences()).toEqual({ displayName: 'Ana', lastPort: 47820 });
     expect(reopened.showWindowMenuBar()).toBe(true);
+    expect(reopened.windowStartupMode()).toBe('normal');
     reopened.setWindowMenuBar(false);
     expect(reopened.showWindowMenuBar()).toBe(false);
     reopened.close();

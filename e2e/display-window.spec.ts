@@ -43,7 +43,11 @@ test('native menu and fullscreen controls stay synchronized and local', async ({
   await page.getByRole('button', { name: 'VTT', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'VTT', exact: true });
   await settings.getByRole('button', { name: 'Tela e janela' }).click();
+  const startup = settings.getByRole('combobox', { name: 'Modo de inicialização' });
+  await expect(startup).toHaveValue('maximized');
+  await startup.selectOption('normal');
   const menu = settings.getByLabel('Mostrar barra de menu');
+  await page.screenshot({ path: test.info().outputPath('display-settings.png') });
   const fullscreen = settings.getByLabel('Tela cheia (F11)');
   await expect(menu).not.toBeChecked();
   await menu.check();
@@ -77,6 +81,15 @@ test('native menu and fullscreen controls stay synchronized and local', async ({
 
   // The menu preference survives app restart even outside a table.
   await gm.app.close();
-  const reopened = await open(gm.name);
+  const reopened = await open(gm.name, { nativeStartup: true });
   await expect.poll(() => nativeDisplay(reopened)).toEqual({ fullscreen: false, menu: true, autoHide: false });
+  await expect.poll(() => reopened.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMaximized())).toBe(false);
+});
+
+test('a fresh app opens maximized without entering fullscreen', async ({ open }) => {
+  const person = await open('Janela nova', { nativeStartup: true });
+  await expect.poll(() => person.app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    return win ? { maximized: win.isMaximized(), fullscreen: win.isFullScreen() } : null;
+  })).toEqual({ maximized: true, fullscreen: false });
 });
