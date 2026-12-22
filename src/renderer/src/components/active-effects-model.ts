@@ -1,3 +1,4 @@
+import { isStandaloneSpellGrant } from './character-spell-grants';
 import { adjustmentEnabled, isToggleableAdjustment } from '../../../shared/adjustment-state';
 import type { DerivedSheet } from 'rules-engine';
 import { derivedActorEffects } from './derived-actor-effects';
@@ -135,7 +136,7 @@ export function resolveActiveEffectsToken(view: TableView, selectedIds: readonly
 export function buildActiveEffects(view: TableView, token: Token): GroupedActiveEffects {
   const character = token.characterId !== null ? view.state.characters[token.characterId] : undefined;
   if (token.characterId !== null && !character) return { temporary: [], passive: [] };
-  return buildEffects(view, token, character, view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) || character?.ownerId === view.info.playerId);
+  return buildEffects(view, token, character, view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) || character?.ownerId === view.info.playerId, true);
 }
 
 /** Character records exist independently of map tokens. Only a unique active
@@ -157,7 +158,7 @@ export function isManualAdjustment(adjustment: SessionAdjustment): boolean {
   return !adjustment.spell && !adjustment.feature && !adjustment.weapon && !adjustment.until && !adjustment.oneAttack;
 }
 
-function buildEffects(view: TableView, token: Token | undefined, character: SessionCharacter | undefined, canControl: boolean): GroupedActiveEffects {
+function buildEffects(view: TableView, token: Token | undefined, character: SessionCharacter | undefined, canControl: boolean, tokenDisplay = false): GroupedActiveEffects {
   const { state, info } = view;
   const isGm = info.role === 'gm';
   const target: CreatureTarget | undefined = character ? { characterId: character.id } : token ? { tokenId: token.id } : undefined;
@@ -309,6 +310,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
   // 5. Ajustes do mestre, magias e características em personagens
   if (character) {
     for (const adj of character.adjustments) {
+      if (tokenDisplay && isStandaloneSpellGrant(adj)) continue;
       const isSpell = adj.spell !== undefined;
       const isFeature = adj.feature !== undefined;
       const isTemp = isSpell || isFeature || adj.until !== undefined || adj.oneAttack === true;

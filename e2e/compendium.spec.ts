@@ -94,5 +94,23 @@ test('GM drops an item and spell onto an open character sheet in game mode', asy
   await modal.getByRole('button', { name: 'Conceder magia' }).click();
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.adjustments.some(adjustment => adjustment.effects.some(effect => effect.type === 'grant_spell' && effect.spellId === 'fireball'))).toBe(true);
   await expect(modal).not.toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Alternar para Modo Edição', exact: true })).toBeVisible();
+  const edit = sheet.getByRole('button', { name: 'Alternar para Modo Edição', exact: true });
+  await expect(edit).toBeVisible();
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  const book = sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  const granted = book.locator('[data-item-id="fireball"]').filter({ hasText: 'Compêndio: Fireball' });
+  await expect(granted).toBeVisible();
+  await granted.getByRole('button', { name: 'Menu da magia: Fireball' }).click();
+  const menu = gm.page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Remover magia' })).toHaveCount(0);
+  await gm.page.keyboard.press('Escape');
+  await edit.click();
+  await granted.getByRole('button', { name: 'Menu da magia: Fireball' }).click();
+  await menu.getByRole('menuitem', { name: 'Remover magia' }).click();
+  await gm.page.getByRole('button', { name: 'Remover magia', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.adjustments.some(adjustment =>
+    adjustment.effects.some(effect => effect.type === 'grant_spell' && effect.spellId === 'fireball'))).toBe(false);
+  await expect(granted).toHaveCount(0);
+  // The same spell learned by the wizard through progression is untouched.
+  await expect(book.locator('[data-item-id="fireball"]')).toHaveCount(1);
 });

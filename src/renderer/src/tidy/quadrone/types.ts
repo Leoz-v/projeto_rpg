@@ -201,6 +201,8 @@ export interface TidyHostSlots {
   /** Optional authoritative compendium; only the host can grant a spell. */
   spellbookCatalog?: (props: { ctx: TidyCharacterContext; level: number; mode: 'browse' | 'grant'; onDone: () => void }) => ReactNode;
   canGrantSpell?: (ctx: TidyCharacterContext) => boolean;
+  /** Exact Host adjustment UUID for a removable, independently granted spell. */
+  removableSpellGrant?: (ctx: TidyCharacterContext, row: { id: string; sourceKey?: string; sourceLabel?: string }) => string | undefined;
   /** Optional spell selection opens the existing host casting workflow. */
   castSpellForm?: (props: { ctx: TidyCharacterContext; spellId?: string; onDone?: () => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void }) => ReactNode;
   buildPanel?: (props: { ctx: TidyCharacterContext; progressionRequest?: ProgressionRequest; onProgressionRequestHandled?: (request: ProgressionRequest) => void; panelActive?: boolean }) => ReactNode;
