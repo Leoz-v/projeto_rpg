@@ -245,7 +245,7 @@ pnpm test:e2e
 # Checagem de tipos (4 projetos em paralelo) e lint em todo o workspace
 pnpm typecheck && pnpm lint
 
-# Lint completo, sem cache (o da CI; nota 0249)
+# Lint completo, sem cache, em processos isolados (CI; notas 0249 e 0304)
 pnpm lint:full
 
 # Um arquivo de ponta a ponta, depois de `pnpm exec electron-vite build`
