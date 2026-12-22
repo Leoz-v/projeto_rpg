@@ -232,6 +232,33 @@ describe('CampaignDb', () => {
     reopened.close();
   });
 
+  it('migrates NPC portraits, retaining legacy map art and persisting explicit empty artwork', () => {
+    const path = join(tempDir(), 'npc-portrait.db');
+    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 1;
+    const legacy = openDatabase(path);
+    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
+    legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
+    legacy.prepare('INSERT INTO maps (id, name, width, height, background) VALUES (?, ?, ?, ?, ?)').run(MAP, 'Mapa', 30, 20, null);
+    const mapImage = 'a'.repeat(64);
+    const portrait = 'b'.repeat(64);
+    legacy.prepare('INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(TOKEN, MAP, 'Goblin', 0, 0, 'small', 'goblin', mapImage, '[]');
+    legacy.close();
+    const migrated = CampaignDb.open(path);
+    expect(migrated.migration).toEqual({ from: priorVersion, to: CAMPAIGN_DB_SCHEMA_VERSION, backup: path + '.bak' });
+    const loaded = migrated.load();
+    const token = loaded.tokens[TOKEN];
+    if (!token) throw new Error('Missing token');
+    expect(token.image).toBe(mapImage);
+    expect(token.npcPortrait).toBeUndefined();
+    migrated.save({ ...loaded, tokens: { ...loaded.tokens, [TOKEN]: { ...token, npcPortrait: portrait } } });
+    expect(migrated.load().tokens[TOKEN]).toMatchObject({ image: mapImage, npcPortrait: portrait });
+    migrated.save({ ...loaded, tokens: { ...loaded.tokens, [TOKEN]: { ...token, npcPortrait: null } } });
+    migrated.close();
+    const reopened = CampaignDb.open(path);
+    expect(reopened.load().tokens[TOKEN]).toMatchObject({ image: mapImage, npcPortrait: null });
+    reopened.close();
+  });
+
   it('round-trips optional preferred spell classes in character build data', () => {
     const s = state();
     const hero = s.characters[HERO];
@@ -855,9 +882,9 @@ describe('CampaignDb', () => {
     migrated.close();
   });
 
-  it('migrates the previous NPC vitals database without inventing loyalty scores', () => {
+  it('migrates the pre-loyalty NPC vitals database without inventing loyalty scores', () => {
     const path = join(tempDir(), 'npc-loyalty.db');
-    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 1;
+    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 2;
     const legacy = openDatabase(path);
     migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
     legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);

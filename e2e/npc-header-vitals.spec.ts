@@ -111,7 +111,7 @@ test('NPC rests recover the correct resources and header labels follow the share
   await gm.page.screenshot({ path: testInfo.outputPath('npc-header-swapped-rest.png') });
 });
 
-test('NPC portrait edit uses native asset import, shape and per-token ownership', async ({ table: { gm, player } }, testInfo) => {
+test('NPC portrait edit separates sheet artwork and map images with native shape controls', async ({ table: { gm, player } }, testInfo) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena');
   await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
@@ -138,11 +138,31 @@ test('NPC portrait edit uses native asset import, shape and per-token ownership'
   await expect(xp).toHaveValue('2300');
   const xpBox = await xp.boundingBox();
   expect(xpBox?.width ?? 0).toBeGreaterThan(45);
-  await sheet.getByRole('button', { name: 'Escolher retrato', exact: true }).click();
+  // Token mode explicitly edits the map image; other portrait shapes edit the sheet.
+  await sheet.getByRole('button', { name: /Formato do retrato:/ }).focus();
+  await sheet.getByRole('button', { name: 'Token', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Escolher imagem do token', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.image).not.toBeNull();
-  const sha = (await stateOf(gm)).tokens[token.id]?.image;
+  const mapSha = (await stateOf(gm)).tokens[token.id]?.image;
+  if (!mapSha) throw new Error('Missing map artwork');
+  expect((await stateOf(gm)).tokens[token.id]?.npcPortrait).toBeUndefined();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.image).toBe(mapSha);
+  const portraitPath = testInfo.outputPath('test-independent-portrait.png');
+  const portraitBytes = await gm.app.evaluate(({ nativeImage }) => nativeImage
+    .createFromBitmap(Buffer.from([0, 0, 255, 255, 100, 100, 100, 255]), { width: 2, height: 1 }).toPNG().toString('base64'));
+  writeFileSync(portraitPath, Buffer.from(portraitBytes, 'base64'));
+  await gm.app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+  }, portraitPath);
+  await sheet.getByRole('button', { name: /Formato do retrato:/ }).focus();
+  await sheet.getByRole('button', { name: 'Redondo', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Escolher retrato', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcPortrait).toBeTruthy();
+  const sha = (await stateOf(gm)).tokens[token.id]?.npcPortrait;
   if (!sha) throw new Error('Missing imported portrait');
-  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.image).toBe(sha);
+  expect(sha).not.toBe(mapSha);
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcPortrait).toBe(sha);
+  expect((await stateOf(gm)).tokens[token.id]?.image).toBe(mapSha);
   expect((await stateOf(gm)).tokens[other.id]?.image).toBe(other.image);
   const portrait = sheet.locator('.actor-image');
   const art = portrait.locator('img');
@@ -162,6 +182,7 @@ test('NPC portrait edit uses native asset import, shape and per-token ownership'
     await sheet.getByRole('button', { name, exact: true }).click();
     await expect(portrait).toHaveClass(new RegExp('\\b' + shape + '\\b'));
     await expect(art).toHaveCSS('object-fit', shape === 'full' ? 'contain' : 'cover');
+    await expect(art).toHaveAttribute('src', 'vtt-asset://' + (shape === 'token' ? mapSha : sha));
   }
   await sheet.getByTitle('Alternar para Modo Jogo').click();
   await expect(portrait).toHaveClass(/\bfull\b/);
@@ -189,7 +210,9 @@ test('NPC portrait edit uses native asset import, shape and per-token ownership'
   await sheet.getByTitle('Alternar para Modo Edição').click();
   await sheet.getByRole('button', { name: /Formato do retrato:/ }).focus();
   await sheet.getByRole('button', { name: 'Remover retrato', exact: true }).click();
-  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.image).toBeNull();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcPortrait).toBeNull();
+  expect((await stateOf(gm)).tokens[token.id]?.image).toBe(mapSha);
+  expect((await stateOf(player)).tokens[token.id]?.image).toBe(mapSha);
   await expect(portrait.locator('.portrait-placeholder')).toBeVisible();
   await expect(player.page.locator('dialog.tidy-portrait-popout')).not.toBeVisible();
   await expect(playerSheet.locator('.portrait-placeholder')).toBeVisible();

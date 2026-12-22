@@ -94,7 +94,7 @@ export interface TidyNpcSheetProps {
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
   editorPanel?: ReactNode;
   definitionEdit?: NpcDefinitionEdit;
-  portraitEdit?: { choose: () => Promise<string | null>; remove: () => Promise<string | null> };
+  portraitEdit?: { choose: (mapArtwork?: boolean) => Promise<string | null>; remove: (mapArtwork?: boolean) => Promise<string | null> };
   loadSpellCatalog?: LoadNpcSpellCatalog;
   createSpellScroll?: (entry: MonsterSpellEntry) => Promise<string | null>;
   renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
@@ -331,7 +331,11 @@ function NpcSheetInstance({
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
     normalizeBiography(undefined), privateAccess, api.adapter, 'npc');
   const resourceUses = token?.characterId === null && !!loadedBlock && (!transformed || !!resolvedBlockKey) ? token.uses : undefined;
-  const portraitSrc = token?.image ? `vtt-asset://${token.image}` : null;
+  const portraitShape = themeSettings.portraitShape ?? api.config.defaultPortraitShape;
+  const tokenPortrait = portraitShape === 'token';
+  const actorPortrait = token?.npcPortrait === undefined ? token?.image : token.npcPortrait;
+  const portraitHash = tokenPortrait ? token?.image ?? actorPortrait : actorPortrait;
+  const portraitSrc = portraitHash ? `vtt-asset://${portraitHash}` : null;
   const title = token?.name ?? creature?.name ?? 'PdM / Monstro';
 
   const sheetCtx = { sheetKind: 'npc' as const, token, block: loadedBlock, isGm };
@@ -792,10 +796,12 @@ function NpcSheetInstance({
               {/* Portrait + HP Bar */}
               <div className="actor-vitals-container">
                 <TidyActorPortrait src={portraitSrc} name={title}
-                  shape={themeSettings.portraitShape ?? api.config.defaultPortraitShape}
+                  shape={portraitShape}
                   placeholderIcon="fas fa-dragon" dead={token?.dead ?? false}
-                  onEdit={unlocked && !draftDisabled && portraitEdit ? () => runResourceAction(portraitEdit.choose) : undefined}
-                  onRemove={unlocked && !draftDisabled && portraitEdit && token?.image ? () => runResourceAction(portraitEdit.remove) : undefined}
+                  editLabel={tokenPortrait ? 'Escolher imagem do token' : undefined}
+                  removeLabel={tokenPortrait ? 'Remover imagem do token' : undefined}
+                  onEdit={unlocked && !draftDisabled && portraitEdit ? () => runResourceAction(() => portraitEdit.choose(tokenPortrait)) : undefined}
+                  onRemove={unlocked && !draftDisabled && portraitEdit && (tokenPortrait ? token?.image : actorPortrait) ? () => runResourceAction(() => portraitEdit.remove(tokenPortrait)) : undefined}
                   showDeathSaves={showDeath}
                   onShapeChange={unlocked && !draftDisabled ? setPortraitShape : undefined}>
                   {showDeath && npcDeath && tokenId && <div className="death-saves-overlay" role="group" aria-label="Salvaguardas contra a morte">

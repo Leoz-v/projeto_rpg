@@ -570,6 +570,7 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
   }
   if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
     token = { ...token };
+    delete token.npcPortrait;
     delete token.npcJournal;
     delete token.npcBiography;
     delete token.npcDeathSaves;
@@ -1244,7 +1245,7 @@ function combatQueueOps(key: (typeof COMBAT_QUEUES)[number], before: CombatQueue
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
-const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory|npcBiography|npcDeathSaves)(?:\/|$)/;
+const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcPortrait|npcJournal|npcInventory|npcBiography|npcDeathSaves)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;

@@ -191,6 +191,7 @@ export const CAMPAIGN_DB_MIGRATIONS = [
   `ALTER TABLE campaign ADD COLUMN interactive_dice_policy TEXT;`,
   `ALTER TABLE tokens ADD COLUMN npc_death_saves TEXT NOT NULL DEFAULT 'null';`,
   `ALTER TABLE tokens ADD COLUMN npc_loyalty INTEGER CHECK (npc_loyalty BETWEEN 0 AND 20);`,
+  `ALTER TABLE tokens ADD COLUMN npc_portrait TEXT;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
@@ -240,6 +241,7 @@ const TokenRow = z.object({
   dice_styles: z.string(),
   npc_death_saves: z.string(),
   npc_loyalty: z.int().nullable(),
+  npc_portrait: z.string().nullable(),
 });
 const ChatRow = z.object({ entry: z.string() });
 const CharacterRow = z.object({ id: z.string(), owner_id: z.string(), name: z.string(), build: z.string(), inventory: z.string(), adjustments: z.string(), hp: z.string(), conditions: z.string(), death_saves: z.string(), concentration: z.string(), hit_dice_spent: z.string(), spell_slots_spent: z.string(), resources_spent: z.string(), inspiration: z.string(), marks: z.string(), heroic_inspiration: z.number(), form: z.string(), portrait: z.string().nullable(), crafting: z.string(), biography: z.string(), journal: z.string(), movement_encumbrance: z.number(), wizard_preparation: z.string() });
@@ -357,7 +359,7 @@ export class CampaignDb {
     );
     const tokens = Object.fromEntries(
       this.db
-        .prepare('SELECT id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography, dice_finish, dice_styles, npc_death_saves, npc_loyalty FROM tokens')
+        .prepare('SELECT id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography, dice_finish, dice_styles, npc_death_saves, npc_loyalty, npc_portrait FROM tokens')
         .all()
         .map((row) => {
           const t = TokenRow.parse(row);
@@ -392,6 +394,7 @@ export class CampaignDb {
               dead: t.dead !== 0,
               ...(t.dice_finish === null ? {} : { diceFinish: t.dice_finish }),
               ...(t.npc_loyalty === null ? {} : { npcLoyalty: t.npc_loyalty }),
+              ...(t.npc_portrait === null ? {} : { npcPortrait: JSON.parse(t.npc_portrait) as unknown }),
               ...(t.npc_death_saves === 'null' ? {} : { npcDeathSaves: JSON.parse(t.npc_death_saves) as unknown }),
               ...(t.dice_styles === 'null' ? {} : { diceStyles: JSON.parse(t.dice_styles) as unknown }),
               ...(t.character_id === null && t.monster_id !== null ? { npcJournal: JSON.parse(t.npc_journal) as unknown, npcBiography: JSON.parse(t.npc_biography) as unknown, ...(t.npc_inventory === 'null' ? {} : { npcInventory: JSON.parse(t.npc_inventory) as unknown }) } : {}),
@@ -479,13 +482,13 @@ export class CampaignDb {
       if (!changes || changes.rows.tokens.size > 0) {
         this.removeDeleted('tokens', state.tokens, changes?.rows.tokens);
         const upsertToken = db.prepare(
-          `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography, dice_finish, dice_styles, npc_death_saves, npc_loyalty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography, dice_finish, dice_styles, npc_death_saves, npc_loyalty, npc_portrait) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (id) DO UPDATE SET map_id = excluded.map_id, name = excluded.name, x = excluded.x, y = excluded.y, size = excluded.size,
              monster_id = excluded.monster_id, image = excluded.image, owner_ids = excluded.owner_ids, character_id = excluded.character_id, hp = excluded.hp,
-             conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography, dice_finish = excluded.dice_finish, dice_styles = excluded.dice_styles, npc_death_saves = excluded.npc_death_saves, npc_loyalty = excluded.npc_loyalty`,
+             conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography, dice_finish = excluded.dice_finish, dice_styles = excluded.dice_styles, npc_death_saves = excluded.npc_death_saves, npc_loyalty = excluded.npc_loyalty, npc_portrait = excluded.npc_portrait`,
         );
         for (const [, t] of affectedRows(state.tokens, changes?.rows.tokens)) {
-          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}), t.diceFinish ?? null, JSON.stringify(t.diceStyles ?? null), JSON.stringify(t.npcDeathSaves ?? null), t.npcLoyalty ?? null);
+          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}), t.diceFinish ?? null, JSON.stringify(t.diceStyles ?? null), JSON.stringify(t.npcDeathSaves ?? null), t.npcLoyalty ?? null, t.npcPortrait === undefined ? null : JSON.stringify(t.npcPortrait));
         }
       }
 

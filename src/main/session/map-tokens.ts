@@ -161,17 +161,23 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const ops: PatchOp[] = [];
-  if (data.image !== undefined) {
+  if (data.image !== undefined || data.npcPortrait !== undefined) {
     if (role !== 'gm' || token.characterId !== null || token.monsterId === null || token.form || token.shift || token.summon) {
       throw notAllowed('Só o mestre pode editar o retrato de um NPC independente');
     }
-    if (data.expectedImage !== token.image) throw violation('O retrato mudou no Host; atualize a ficha');
-    if (data.image !== null) {
-      ctx.requireAsset(data.image);
-      const bytes = ctx.deps.readAsset?.(data.image);
-      if (!bytes || !sniffImageMime(bytes)) throw violation('Retrato inválido no Host');
+    const portrait = token.npcPortrait === undefined ? token.image : token.npcPortrait;
+    if (data.image !== undefined && data.expectedImage !== token.image) throw violation('A imagem do token mudou no Host; atualize a ficha');
+    if (data.npcPortrait !== undefined && data.expectedNpcPortrait !== portrait) throw violation('O retrato mudou no Host; atualize a ficha');
+    for (const image of [data.image, data.npcPortrait]) {
+      if (image === undefined || image === null) continue;
+      ctx.requireAsset(image);
+      const bytes = ctx.deps.readAsset?.(image);
+      if (!bytes || !sniffImageMime(bytes)) throw violation('Imagem inválida no Host');
     }
-    if (data.image !== token.image) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'image'), value: data.image });
+    if (data.image !== undefined && data.image !== token.image) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'image'), value: data.image });
+    if (data.npcPortrait !== undefined && data.npcPortrait !== token.npcPortrait) {
+      ops.push({ op: token.npcPortrait === undefined ? 'add' : 'replace', path: toPointer('tokens', token.id, 'npcPortrait'), value: data.npcPortrait });
+    }
   }
   if (data.rotation !== undefined) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'rotation'), value: data.rotation });
   const { elevation, elevationMode } = data;

@@ -167,6 +167,7 @@ export interface SessionCharacter {
 export interface SessionToken {
   npcDeathSaves?: DeathSaves;
   npcLoyalty?: number;
+  npcPortrait?: string | null;
   npcJournal?: { text: string; revision: number };
   dead?: boolean;
   concentration?: { spellId: string; name: string; castingId?: string } | null;

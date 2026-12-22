@@ -227,9 +227,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         elevationMode: z.enum(['fly', 'climb']).optional(),
         image: Sha256Schema.nullable().optional(),
         expectedImage: Sha256Schema.nullable().optional(),
+        npcPortrait: Sha256Schema.nullable().optional(),
+        expectedNpcPortrait: Sha256Schema.nullable().optional(),
       })
-      .refine((d) => d.rotation !== undefined || d.elevation !== undefined || d.image !== undefined, { message: 'nada para alterar' })
+      .refine((d) => d.rotation !== undefined || d.elevation !== undefined || d.image !== undefined || d.npcPortrait !== undefined, { message: 'nada para alterar' })
       .refine((d) => (d.image === undefined) === (d.expectedImage === undefined), { message: 'a imagem exige o retrato anterior' })
+      .refine((d) => (d.npcPortrait === undefined) === (d.expectedNpcPortrait === undefined), { message: 'o retrato exige o valor anterior' })
       .refine((d) => d.elevationMode === undefined || d.elevation !== undefined, { message: 'o modo exige elevação' }),
   }),
   z.strictObject({

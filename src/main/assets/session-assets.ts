@@ -6,7 +6,7 @@ export function sessionAssets(state: SessionState): Set<string> {
     ...Object.values(state.maps).flatMap(m => [
       m.background, m.scene3d, ...m.pins.map(p => p.content.kind === 'image' ? p.content.image : null),
     ]),
-    ...Object.values(state.tokens).map(t => t.image),
+    ...Object.values(state.tokens).flatMap(t => [t.image, t.npcPortrait]),
     ...Object.values(state.characters).map(c => c.portrait),
     ...(state.combat?.combatants ?? []).map(c => c.event?.image),
   ];

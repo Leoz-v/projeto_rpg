@@ -20,9 +20,20 @@ describe('native NPC portrait picker', () => {
     const t = setup({ ok: true, value: asset });
     expect(await t.actions.choose()).toBeNull();
     expect(t.importAsset).toHaveBeenCalledTimes(1);
-    expect(t.dispatch).toHaveBeenCalledWith({ kind: 'token.update', data: { tokenId: npc.id, expectedImage: prior, image: sha } });
+    expect(t.dispatch).toHaveBeenCalledWith({ kind: 'token.update', data: { tokenId: npc.id, expectedNpcPortrait: prior, npcPortrait: sha } });
     expect(await t.actions.remove()).toBeNull();
     expect(t.importAsset).toHaveBeenCalledTimes(1);
+    expect(t.dispatch).toHaveBeenLastCalledWith({ kind: 'token.update', data: { tokenId: npc.id, expectedNpcPortrait: prior, npcPortrait: null } });
+  });
+  it('keeps token mode separate from explicitly empty or custom sheet artwork', async () => {
+    const t = setup({ ok: true, value: asset });
+    const custom = createNpcPortraitActions({ ...npc, npcPortrait: null }, 'gm', t.importAsset, t.dispatch);
+    if (!custom) throw new Error('Missing portrait editor');
+    await custom.choose();
+    expect(t.dispatch).toHaveBeenLastCalledWith({ kind: 'token.update', data: { tokenId: npc.id, expectedNpcPortrait: null, npcPortrait: sha } });
+    await custom.choose(true);
+    expect(t.dispatch).toHaveBeenLastCalledWith({ kind: 'token.update', data: { tokenId: npc.id, expectedImage: prior, image: sha } });
+    await custom.remove(true);
     expect(t.dispatch).toHaveBeenLastCalledWith({ kind: 'token.update', data: { tokenId: npc.id, expectedImage: prior, image: null } });
   });
   it('handles cancel and non-image selection without sending an intent', async () => {

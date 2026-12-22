@@ -1638,6 +1638,8 @@ export const TokenSchema = z.strictObject({
   size: SizeSchema,
   monsterId: z.string().min(1).nullable(),
   image: Sha256Schema.nullable(),
+  /** Retrato da ficha de NPC: ausente herda a imagem do mapa; null limpa somente o retrato. */
+  npcPortrait: Sha256Schema.nullable().optional(),
   ownerIds: z.array(UuidSchema),
   npcInventory: NpcInventorySchema.optional(),
   npcBiography: CharacterBiographySchema.optional(),
