@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, useSyncExternalStore } from 'react';
+import type { NativeDicePreferences } from '../dice/native/table-preferences';
 import { DEFAULT_TARGETING_SETTINGS, type TargetingSettings } from '../canvas/targeting';
 import { parseMapEffects, setMapEffects } from '../store/map-effects';
 import { AboutContent } from './About';
@@ -50,24 +51,35 @@ export function CarouselSettingsWindow({ open, onClose }: WindowProps) {
   </SettingsWindow>;
 }
 
-const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', display: 'Tela e janela', about: 'Sobre' } as const;
-const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', display: 'window-maximize', about: 'gear' } as const;
+const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', display: 'Tela e janela', performance: 'Desempenho', about: 'Sobre' } as const;
+const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', display: 'window-maximize', performance: 'gear', about: 'gear' } as const;
 const vttGroups = [
   { name: 'Mapa', items: ['effects', 'aim', 'indicators'] },
-  { name: 'Aplicativo', items: ['display', 'about'] },
+  { name: 'Aplicativo', items: ['display', 'performance', 'about'] },
 ] as const;
 type VttSection = keyof typeof vttSections;
 
-export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingChange, display }: WindowProps & {
+export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingChange, display, dice }: WindowProps & {
   gm: boolean; targeting: TargetingSettings; onTargetingChange: (settings: TargetingSettings) => void;
   display: ReturnType<typeof useWindowDisplay>;
+  dice: NativeDicePreferences;
 }) {
   const [section, setSection] = useState<VttSection>('effects');
+  const playback = useSyncExternalStore(dice.subscribePlayback, dice.getPlayback);
+  const [performanceError, setPerformanceError] = useState(false);
+  const descriptionId = useId();
+  function changeDice(enabled: boolean) {
+    try {
+      dice.setPlayback({ ...dice.getPlayback(), enabled });
+      setPerformanceError(false);
+    } catch { setPerformanceError(true); }
+  }
   const { clear, ...reset } = useReset(() => {
     setMapEffects(parseMapEffects(null, null));
     onTargetingChange({ ...DEFAULT_TARGETING_SETTINGS });
+    changeDice(true);
     void display.change({ showMenuBar: false, startupMode: 'maximized', interfaceScale: 100, rememberPlacement: true });
-  }, 'Restaurar as preferências locais de efeitos, som, mira e janela? O modo de tela cheia atual e a campanha não serão alterados.');
+  }, 'Restaurar as preferências locais de efeitos, som, mira, janela e desempenho? O modo de tela cheia atual e a campanha não serão alterados.');
   return <SettingsWindow title="VTT" icon="gear" navigationLabel="Configurações do VTT"
     open={open} onClose={() => { clear(); onClose(); }} sections={vttSections} icons={vttIcons} groups={vttGroups}
     section={section} onSection={setSection} scope={section === 'about' ? 'Aplicativo' : 'Só para mim'} {...reset}>
@@ -77,6 +89,21 @@ export function VttSettingsWindow({ open, onClose, gm, targeting, onTargetingCha
       <TargetHudControls settings={targeting} isGm={gm} onChange={onTargetingChange} section={section} />
     </>}
     {open && section === 'display' && <DisplaySettings display={display} />}
+    {open && section === 'performance' && <div className="window-settings">
+      <p className="hint">Preferências pessoais nesta campanha.</p>
+      <fieldset className="window-settings-group">
+        <legend>Dados</legend>
+        <label className="window-setting-row">
+          <span className="window-setting-copy">
+            <strong>Exibir dados 3D na mesa</strong>
+            <span className="hint" id={descriptionId}>Desative para economizar recursos gráficos. A bandeja, animações e sons dos dados ficam desligados; os resultados aparecem imediatamente no chat. Os demais jogadores não são afetados.</span>
+          </span>
+          <input type="checkbox" aria-label="Exibir dados 3D na mesa" aria-describedby={descriptionId} checked={playback.enabled}
+            onChange={event => { changeDice(event.currentTarget.checked); }} />
+        </label>
+      </fieldset>
+      {performanceError && <p role="alert">Não foi possível salvar a preferência neste dispositivo.</p>}
+    </div>}
     {open && section === 'about' && <AboutContent />}
   </SettingsWindow>;
 }

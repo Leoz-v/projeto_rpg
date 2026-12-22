@@ -2,7 +2,7 @@ import { confirmAction } from '../store/confirm';
 import { tokenSide } from '../canvas/geometry';
 import { allowsMapShortcut } from '../canvas/map-keyboard';
 import { Icon } from './Icon';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createDiceChatReveal } from '../dice/chat-reveal';
 import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 import type { TableView } from '../../../shared/ipc';
@@ -260,6 +260,7 @@ export function TableScreen({ view }: { view: TableView }) {
   const campaignId = view.state.campaign.id;
   const dicePreferences = useMemo(() => createNativeDicePreferences(campaignId, view.info.playerId, localStorage),
     [campaignId, view.info.playerId]);
+  const dicePlayback = useSyncExternalStore(dicePreferences.subscribePlayback, dicePreferences.getPlayback);
   const activeMap = view.state.activeMapId !== null ? (view.state.maps[view.state.activeMapId] ?? null) : null;
   const activeViewerMode: MapViewerMode = activeMap
     ? (viewerByMap[activeMap.id] ?? (activeMap.scene3d !== null ? '3d' : '2d'))
@@ -437,12 +438,12 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
-      <NativeDicePlayback key={'dice-playback:' + campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} preferences={dicePreferences} />
+      {dicePlayback.enabled && <NativeDicePlayback key={'dice-playback:' + campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} preferences={dicePreferences} />}
       <IntegratedDice key={'dice-settings:' + campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId} preferences={dicePreferences}
         role={view.info.role} open={settingsWindow === 'dice'} onClose={() => { setSettingsWindow(null); }} />
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
       <VttSettingsWindow open={settingsWindow === 'vtt'} onClose={() => { setSettingsWindow(null); }}
-        gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} />
+        gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} dice={dicePreferences} />
       {view.state.combat && <CombatTracker view={view} onOpenCarouselSettings={() => { setSettingsWindow('carousel'); }} onOpen={openTokenSheet} onTarget={handleTargetToken}
         targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {
           selectSingle(id);

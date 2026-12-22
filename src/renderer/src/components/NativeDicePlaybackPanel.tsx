@@ -66,7 +66,7 @@ export function NativeDicePlaybackPanel({ preferences, library }: { preferences:
   return <section className="vtt-dice-playback" aria-label="Movimento e som">
     <label><input type="checkbox" checked={settings.enabled}
       onChange={event => { change({ enabled: event.currentTarget.checked }); }} /> Animar rolagens em 3D</label>
-    <p className="hint">Só para você nesta campanha. Com as animações desativadas ou o movimento reduzido no sistema, o resultado aparece direto no chat, sem som.</p>
+    <p className="hint">Só para você nesta campanha. Desativar também desliga a bandeja 3D; o resultado aparece direto no chat, sem som. A mesma opção fica em VTT → Desempenho. Com movimento reduzido no sistema, as rolagens também aparecem direto no chat.</p>
     <fieldset className="vtt-dice-group"><legend>Lançamento</legend>
     <div className="vtt-dice-playback-fields">
       <label>Estilo de lançamento
