@@ -1,20 +1,19 @@
-import { Graphics } from 'pixi.js';
 import type { Point } from '../../../shared/protocol';
 import type { CombatFxEvent } from './combat-fx-events';
+import { clamp01, easeOut, FxBrush, noise, swell } from './fx-brush';
+import { burst, BURST_MS, castFlare, shot } from './fx-elements';
 import { prefersReducedMistMotion } from './teleport-mist';
 
-/** Center and radius of a token, in the units of the layer that holds the graphics. */
+/** Center and radius of a token, in the units of the layer that holds the effects. */
 export interface FxAnchor extends Point { radius: number }
 
 const MAX_ACTIVE = 48;
 const STAGGER_MS = 130;
 const MAX_STAGGER_MS = 1500;
-const MELEE_MS = 420;
-const IMPACT_MS = 380;
+const SWING_MS = 420;
+/** When a swing touches the target. */
+const CONTACT_MS = 120;
 const STILL_MS = 700;
-
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 /** Longer shots take longer, within limits that never hold the table back. */
 export function flightMs(distance: number, radius: number): number {
@@ -27,6 +26,7 @@ export function staggerMs({ index, count }: Pick<CombatFxEvent, 'index' | 'count
 }
 
 const travels = (event: CombatFxEvent) => event.sourceTokenId !== undefined && ['arrow', 'bolt', 'dart'].includes(event.style);
+const swings = (event: CombatFxEvent) => event.style === 'slash' || event.style === 'pierce' || event.style === 'impact';
 
 /** Where a shot ends: on the target, or past its side when it misses. */
 export function shotEnd(from: Point, to: FxAnchor, event: Pick<CombatFxEvent, 'hit' | 'index'>): Point {
@@ -47,121 +47,180 @@ function along(from: Point, to: Point, bend: number, t: number): Point {
   return { x: u * u * from.x + 2 * u * t * cx + t * t * to.x, y: u * u * from.y + 2 * u * t * cy + t * t * to.y };
 }
 
-/** A blade trail: a crescent whose head sweeps ahead of a fading tail. */
-function crescent(g: Graphics, at: Point, radius: number, facing: number, p: number, color: number, alpha: number): void {
+const forward = (at: Point, angle: number, ahead: number, aside = 0): Point => ({
+  x: at.x + Math.cos(angle) * ahead - Math.sin(angle) * aside, y: at.y + Math.sin(angle) * ahead + Math.cos(angle) * aside,
+});
+
+/** The path of a blade: a bright edge at the head and light that thins out behind it. */
+function blade(brush: FxBrush, center: Point, radius: number, facing: number, p: number, color: number, alpha: number, way: 1 | -1): void {
   const span = 2.5;
-  const head = easeOut(clamp01(p / 0.55));
-  const tail = clamp01((p - 0.3) / 0.7);
-  if (head - tail < 0.02) return;
-  const steps = 18;
-  const outer: number[] = [];
-  const inner: number[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const angle = facing + (tail + (head - tail) * u - 0.5) * span;
-    const width = radius * 0.24 * Math.sin(Math.PI * Math.min(1, u * 0.85 + 0.08));
-    outer.push(at.x + Math.cos(angle) * radius, at.y + Math.sin(angle) * radius);
-    inner.unshift(at.x + Math.cos(angle) * (radius - width), at.y + Math.sin(angle) * (radius - width));
-  }
-  g.poly([...outer, ...inner]).fill({ color, alpha: 0.85 * alpha });
-  g.moveTo(outer[0] ?? 0, outer[1] ?? 0);
-  for (let i = 2; i < outer.length; i += 2) g.lineTo(outer[i] ?? 0, outer[i + 1] ?? 0);
-  g.stroke({ color: 0xffffff, alpha: 0.95 * alpha, width: Math.max(1.5, radius * 0.045) });
+  const head = easeOut(p / 0.5);
+  const tail = clamp01((p - 0.22) / 0.78) ** 1.4;
+  if (p <= 0 || head - tail < 0.01) return;
+  const steps = 30;
+  const arcAt = (offset: number): Point[] => Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = facing + way * (tail + (head - tail) * (i / steps) - 0.5) * span;
+    return forward(center, angle, radius + offset);
+  });
+  const fade = alpha * (1 - clamp01((p - 0.42) / 0.45));
+  // Widest near the head, pointed at both ends.
+  const body = (u: number) => Math.sin(Math.PI * u ** 1.7);
+  // A dark edge keeps the steel readable on a bright map.
+  brush.ribbon(brush.ink, arcAt(-radius * 0.045), 0x0f141b, (u) => radius * 0.29 * body(u), (u) => 0.4 * u * fade);
+  brush.ribbon(brush.shine, arcAt(-radius * 0.05), color, (u) => radius * 0.36 * body(u), (u) => 0.16 * u * fade);
+  brush.ribbon(brush.ink, arcAt(-radius * 0.05), color, (u) => radius * 0.23 * body(u), (u) => 0.75 * u ** 1.3 * fade);
+  brush.ribbon(brush.shine, arcAt(-radius * 0.015), 0xffffff, (u) => radius * 0.075 * body(u), (u) => u * fade);
+  const tip = forward(center, facing + way * (head - 0.5) * span, radius * 0.97);
+  const shine = fade * (1 - clamp01((p - 0.35) / 0.3));
+  brush.glow({ ...tip, width: radius * 0.55, color, alpha: 0.7 * shine });
+  brush.glint(tip.x, tip.y, radius * 0.75, 0xffffff, shine, facing + way * head * span);
 }
 
-function impact(g: Graphics, at: Point, radius: number, p: number, color: number, strong: boolean): void {
-  const fade = 1 - p;
-  const reach = radius * (strong ? 1.5 : 1.1) * easeOut(p);
-  g.circle(at.x, at.y, radius * (0.25 + 0.45 * easeOut(p))).fill({ color, alpha: 0.5 * fade });
-  g.circle(at.x, at.y, radius * 0.24 * fade).fill({ color: 0xffffff, alpha: 0.9 * fade });
-  g.circle(at.x, at.y, reach).stroke({ color, alpha: 0.8 * fade, width: Math.max(1.5, radius * 0.1 * fade) });
-  const rays = strong ? 12 : 8;
-  for (let i = 0; i < rays; i++) {
-    const angle = i * (Math.PI * 2 / rays) + 0.35;
-    const start = radius * (0.3 + 0.75 * easeOut(p));
-    const end = start + radius * (i % 2 ? 0.2 : 0.38) * fade;
-    g.moveTo(at.x + Math.cos(angle) * start, at.y + Math.sin(angle) * start)
-      .lineTo(at.x + Math.cos(angle) * end, at.y + Math.sin(angle) * end)
-      .stroke({ color: i % 2 ? color : 0xffffff, alpha: 0.9 * fade, width: Math.max(1.5, radius * 0.06), cap: 'round' });
-  }
-}
-
-function drawMelee(g: Graphics, event: CombatFxEvent, target: FxAnchor, angle: number, p: number): void {
+function drawSwing(brush: FxBrush, event: CombatFxEvent, target: FxAnchor, angle: number, age: number): void {
   const r = target.radius;
-  const alpha = event.hit ? 1 : 0.55;
+  const p = age / SWING_MS;
+  const alpha = event.hit ? 1 : 0.6;
+  const seed = event.index * 17 + 5;
   // A miss swings short and to the side, and never lands.
-  const off = event.hit ? 0 : r * 0.95;
-  const at = { x: target.x - Math.cos(angle) * off - Math.sin(angle) * off * 0.6, y: target.y - Math.sin(angle) * off + Math.cos(angle) * off * 0.6 };
-  const landed = clamp01((p - 0.35) / 0.65);
+  const at = event.hit ? target : forward(target, angle, -r * 0.95, r * 0.57);
+  const landed = age - CONTACT_MS;
+
   if (event.style === 'slash') {
-    const center = { x: at.x - Math.cos(angle) * r * 1.1, y: at.y - Math.sin(angle) * r * 1.1 };
-    crescent(g, center, r * 1.75, angle, p, event.color, alpha);
-    if (event.critical) crescent(g, { x: at.x + Math.cos(angle) * r * 1.1, y: at.y + Math.sin(angle) * r * 1.1 }, r * 1.75, angle + Math.PI, p, event.color, alpha);
-  } else {
-    // A thrust or a blow comes straight in from the attacker's side.
-    const reach = easeOut(clamp01(p / 0.4));
-    const fade = 1 - clamp01((p - 0.45) / 0.55);
-    const wide = event.style === 'impact';
-    const tip = r * (-1.5 + 1.75 * reach);
-    const base = tip - r * (wide ? 0.55 : 1.25);
-    const half = r * (wide ? 0.34 : 0.1);
-    const place = (forward: number, sideways: number): [number, number] => [
-      at.x + Math.cos(angle) * forward - Math.sin(angle) * sideways, at.y + Math.sin(angle) * forward + Math.cos(angle) * sideways];
-    if (fade > 0) {
-      g.poly([...place(tip, 0), ...place(tip - r * 0.3, half), ...place(base, half * 0.25), ...place(base, -half * 0.25), ...place(tip - r * 0.3, -half)])
-        .fill({ color: event.color, alpha: 0.9 * alpha * fade });
+    blade(brush, forward(at, angle, -r * 1.1), r * 1.75, angle, p, event.color, alpha, 1);
+    if (event.critical) blade(brush, forward(at, angle, -r * 1.1), r * 1.75, angle, (age - 110) / SWING_MS, event.color, alpha, -1);
+    if (event.hit) {
+      // The cut itself stays on the target a moment longer than the blade.
+      const cut = landed / 420;
+      if (cut > 0 && cut < 1) {
+        brush.streak({ ...target, width: r * 2.5 * easeOut(cut * 3), height: r * 0.5 * (1 - cut), angle: angle + Math.PI / 2 + 0.28, color: event.color, alpha: (1 - cut) ** 1.5 });
+        brush.streak({ ...target, width: r * 2 * easeOut(cut * 3), height: r * 0.2 * (1 - cut), angle: angle + Math.PI / 2 + 0.28, color: 0xffffff, alpha: 1 - cut });
+      }
+      burst(brush, target, r * 0.8, landed, { ...event, seed }, angle + 0.9);
     }
+    return;
   }
-  if (event.hit && landed > 0 && landed < 1) {
-    impact(g, target, r * (event.style === 'impact' ? 0.95 : 0.7), landed, event.color, event.critical || event.style === 'impact');
+
+  if (event.style === 'pierce') {
+    const reach = easeOut(age / 150);
+    const fade = alpha * (1 - clamp01((age - 150) / 200));
+    const tip = -r * 1.7 + r * 2.1 * reach;
+    const long = r * (0.6 + 1.5 * reach);
+    const points = Array.from({ length: 13 }, (_, i) => forward(at, angle, tip - long * (1 - i / 12)));
+    brush.ribbon(brush.shine, points, event.color, (u) => r * 0.4 * u * (1 - u * 0.6), (u) => 0.5 * u * fade);
+    brush.ribbon(brush.ink, points, event.color, (u) => r * 0.2 * Math.min(u * 1.4, (1 - u) * 6), (u) => u * fade);
+    brush.ribbon(brush.shine, points, 0xffffff, (u) => r * 0.08 * Math.min(u * 1.4, (1 - u) * 6), (u) => u * fade);
+    // Air parted by the thrust.
+    for (const side of [-1, 1]) {
+      brush.streak({ ...forward(at, angle, tip - long * 0.55, side * r * 0.3), width: long * 0.8, height: r * 0.14, angle, color: event.color, alpha: 0.55 * fade });
+    }
+    const point = forward(at, angle, tip);
+    brush.glint(point.x, point.y, r * 0.9, 0xffffff, fade * swell(age / 240, 0.5), angle);
+    if (event.hit) burst(brush, target, r * 0.8, landed, { ...event, seed }, angle);
+    return;
+  }
+
+  // A blow: weight coming down, then dust and a wave through the ground.
+  const fall = clamp01(age / CONTACT_MS) ** 2;
+  if (fall < 1) {
+    const from = forward(at, angle, -r * 1.7 * (1 - fall));
+    const trail = Array.from({ length: 11 }, (_, i) => forward(from, angle, -r * 1.5 * (1 - i / 10)));
+    brush.ribbon(brush.ink, trail, event.color, (u) => r * 0.85 * u ** 0.7, (u) => 0.5 * u * u * alpha);
+    brush.glow({ ...from, width: r * 1.7, color: event.color, alpha: 0.8 * alpha });
+    brush.glow({ ...from, width: r * 1.1, color: 0xffffff, alpha });
+    brush.streak({ ...from, width: r * 0.7, height: r * 1.9, angle, color: 0xffffff, alpha: 0.9 * alpha });
+  } else if (event.hit) {
+    const wave = landed / 460;
+    if (wave < 1) {
+      brush.ring({ ...target, width: r * 2 * (0.6 + 1.15 * easeOut(wave)), color: 0xe9dcc0, alpha: 0.4 * (1 - wave) ** 2.5 });
+      // The blow bursts outwards in uneven spikes, thicker on the far side.
+      const spikes = 11;
+      for (let i = 0; i < spikes; i++) {
+        const way = angle + ((i + 0.6 * noise(seed + i * 3)) / spikes) * Math.PI * 2;
+        const far = 0.75 + 0.35 * Math.cos(way - angle) + 0.45 * noise(seed + i * 5);
+        const inner = r * (0.25 + 0.75 * easeOut(wave * 1.3));
+        const outer = inner + r * 0.95 * far * (1 - wave) ** 1.5;
+        const half = r * 0.13 * (1 - wave);
+        const base = forward(target, way, inner);
+        const tip = forward(target, way, outer);
+        const wide = forward(target, way, inner + (outer - inner) * 0.28);
+        brush.ink.poly([base.x, base.y, wide.x - Math.sin(way) * half, wide.y + Math.cos(way) * half, tip.x, tip.y, wide.x + Math.sin(way) * half, wide.y - Math.cos(way) * half])
+          .fill({ color: i % 3 ? 0xffffff : 0xffdf9e, alpha: 0.95 * (1 - wave) });
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      const way = (i / 8) * Math.PI * 2 + noise(seed + i);
+      const dust = landed / (420 + 160 * noise(seed + i * 2));
+      brush.puff({ ...forward(target, way, r * (0.6 + 0.75 * easeOut(dust))), width: r * (0.5 + 0.6 * dust), angle: way, color: 0xc9bda8, alpha: 0.55 * swell(dust, 0.15) });
+    }
+    burst(brush, target, r * 0.95, landed, { ...event, seed }, angle);
+  } else {
+    const miss = landed / 300;
+    brush.puff({ ...forward(at, angle, r * 0.2), width: r * (0.8 + miss), angle: miss, color: 0xc9bda8, alpha: 0.4 * swell(miss, 0.2) });
   }
 }
 
-function drawShot(g: Graphics, event: CombatFxEvent, from: FxAnchor, target: FxAnchor, t: number): void {
+function drawArrow(brush: FxBrush, event: CombatFxEvent, size: number, t: number, alpha: number, place: (t: number) => Point): void {
+  const head = place(t);
+  const near = place(t + 0.02);
+  const angle = Math.atan2(near.y - head.y, near.x - head.x);
+  const at = (ahead: number, aside: number): [number, number] => {
+    const { x, y } = forward(head, angle, ahead, aside);
+    return [x, y];
+  };
+  const tail = Math.min(t, 0.3);
+  const points = Array.from({ length: 13 }, (_, i) => place(t - tail * (1 - i / 12)));
+  brush.ribbon(brush.ink, points, 0xffffff, (u) => size * 0.13 * u, (u) => 0.4 * u * u * alpha);
+  // A shadow a little below gives the arrow height over the map.
+  const drop = size * 0.22;
+  const [sx, sy] = at(-size * 0.4, 0);
+  brush.veil({ x: sx + drop * 0.5, y: sy + drop, width: size * 1.5, height: size * 0.28, angle, color: 0x000000, alpha: 0.7 * alpha });
+
+  const { ink } = brush;
+  const thin = Math.max(1.5, size * 0.055);
+  ink.moveTo(...at(-size, 0)).lineTo(...at(size * 0.08, 0)).stroke({ color: 0x2a1a0d, alpha, width: thin * 2, cap: 'round' });
+  ink.moveTo(...at(-size, 0)).lineTo(...at(size * 0.08, 0)).stroke({ color: 0xc08a4e, alpha, width: thin });
+  for (const side of [1, -1]) {
+    ink.poly([...at(-size * 0.68, 0), ...at(-size * 0.8, side * size * 0.15), ...at(-size * 1.08, side * size * 0.15), ...at(-size * 0.98, 0)])
+      .fill({ color: side > 0 ? 0xf6f1e6 : 0xd3c8b4, alpha }).stroke({ color: 0x2a1a0d, alpha: 0.7 * alpha, width: Math.max(0.75, thin * 0.35) });
+    ink.poly([...at(size * 0.42, 0), ...at(-size * 0.02, side * size * 0.13), ...at(size * 0.07, 0)]).fill({ color: side > 0 ? 0xffffff : 0x9aa7b8, alpha });
+  }
+  ink.poly([...at(size * 0.42, 0), ...at(-size * 0.02, size * 0.13), ...at(size * 0.07, 0), ...at(-size * 0.02, -size * 0.13)]).stroke({ color: 0x1c222b, alpha: 0.8 * alpha, width: Math.max(0.75, thin * 0.4) });
+  const [gx, gy] = at(size * 0.3, 0);
+  brush.glint(gx, gy, size * 0.6, 0xffffff, 0.7 * alpha * swell((t * 2.2) % 1, 0.5), angle);
+}
+
+function drawShot(brush: FxBrush, event: CombatFxEvent, from: FxAnchor, target: FxAnchor, age: number, flight: number): void {
   const end = shotEnd(from, target, event);
   const distance = Math.hypot(end.x - from.x, end.y - from.y);
   const bend = event.style === 'dart' ? (event.index % 2 ? -1 : 1) * (0.12 + 0.07 * (Math.floor(event.index / 2) % 3)) : 0;
   // Leaves the edge of the attacker, not its middle.
   const start = Math.min(0.4, (from.radius * 0.8) / Math.max(1, distance));
-  const place = (u: number) => along(from, end, bend, start + (1 - start) * clamp01(u));
-  const head = place(t);
+  const place = (t: number) => along(from, end, bend, start + (1 - start) * Math.max(0, t));
+  const t = age / flight;
   const alpha = event.hit ? 1 : 1 - clamp01((t - 0.75) / 0.25);
-  const scale = Math.min(from.radius, target.radius);
+  const size = Math.min(from.radius, target.radius);
+  const seed = event.index * 29 + 3;
   if (event.style === 'arrow') {
-    const size = scale * 1.4;
-    const near = place(t + 0.02);
-    const last = place(t - 0.02);
-    const angle = Math.atan2(near.y - last.y, near.x - last.x);
-    const at = (forward: number, sideways: number): [number, number] => [
-      head.x + Math.cos(angle) * forward - Math.sin(angle) * sideways, head.y + Math.sin(angle) * forward + Math.cos(angle) * sideways];
-    g.moveTo(...at(-size * 1.9, 0)).lineTo(...at(-size * 0.7, 0)).stroke({ color: 0xffffff, alpha: 0.3 * alpha, width: size * 0.08, cap: 'round' });
-    g.moveTo(...at(-size * 0.8, 0)).lineTo(...at(size * 0.05, 0)).stroke({ color: 0x8a5a2b, alpha, width: Math.max(2, size * 0.1), cap: 'round' });
-    g.poly([...at(size * 0.35, 0), ...at(0, size * 0.15), ...at(0, -size * 0.15)]).fill({ color: event.color, alpha });
-    for (const side of [1, -1]) {
-      g.moveTo(...at(-size * 0.6, 0)).lineTo(...at(-size * 0.85, side * size * 0.17)).stroke({ color: 0xffffff, alpha: 0.9 * alpha, width: Math.max(1.5, size * 0.06) });
-    }
-    return;
+    if (t < 1) drawArrow(brush, event, size * 1.4, t, alpha, place);
+  } else {
+    castFlare(brush, place(0), size, age, { ...event, seed });
+    shot(brush, { ...event, seed }, size, event.style === 'dart', age, flight, alpha, place);
   }
-  const orb = scale * (event.style === 'dart' ? 0.2 : 0.3);
-  const steps = 12;
-  for (let i = steps; i > 0; i--) {
-    const a = place(t - i * 0.024);
-    const b = place(t - (i - 1) * 0.024);
-    const near = 1 - (i - 1) / steps;
-    // Butt ends: rounded ones would overlap into a dotted line.
-    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: event.color, alpha: 0.65 * near * alpha, width: Math.max(1, orb * 1.8 * near) });
+  if (event.hit && t >= 1) {
+    const last = place(0.97);
+    burst(brush, target, target.radius * (event.style === 'dart' ? 0.75 : event.style === 'arrow' ? 0.8 : 1), age - flight, { ...event, seed },
+      event.style === 'arrow' ? Math.atan2(end.y - last.y, end.x - last.x) : undefined);
   }
-  g.circle(head.x, head.y, orb * 1.75).fill({ color: event.color, alpha: 0.28 * alpha });
-  g.circle(head.x, head.y, orb).fill({ color: event.color, alpha });
-  g.circle(head.x, head.y, orb * 0.55).fill({ color: 0xffffff, alpha: 0.95 * alpha });
 }
 
 /** Local attack and spell effects, drawn by code. No assets, sound, network or state. */
 export class CombatFx {
-  readonly graphics = new Graphics();
+  private readonly brush = new FxBrush();
+  readonly view = this.brush.view;
   private active: { event: CombatFxEvent; started: number | null }[] = [];
 
-  constructor() { this.graphics.eventMode = 'none'; }
+  /** Whether anything is on the map right now. */
+  get drawing(): boolean { return this.brush.drawing; }
 
   play(events: readonly CombatFxEvent[]): void {
     this.active = [...this.active, ...events.map((event) => ({ event, started: null }))].slice(-MAX_ACTIVE);
@@ -170,7 +229,8 @@ export class CombatFx {
   /** `anchor` answers only for tokens this viewer sees right now; losing one ends its effect at once. */
   tick(mapId: string | undefined, anchor: (tokenId: string) => FxAnchor | undefined, now = performance.now()): void {
     if (!this.active.length) return;
-    const g = this.graphics.clear();
+    const { brush } = this;
+    brush.begin();
     const reduced = prefersReducedMistMotion();
     this.active = this.active.filter((item) => {
       const { event } = item;
@@ -181,31 +241,31 @@ export class CombatFx {
       const age = now - item.started;
       if (age < 0) return true;
       if (reduced) {
-        g.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
-        return age < STILL_MS;
+        if (age >= STILL_MS) return false;
+        brush.ink.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
+        return true;
       }
       if (source && travels(event)) {
         const flight = flightMs(Math.hypot(target.x - source.x, target.y - source.y), target.radius);
-        if (age < flight) { drawShot(g, event, source, target, age / flight); return true; }
-        if (!event.hit || age >= flight + IMPACT_MS) return false;
-        impact(g, target, target.radius, (age - flight) / IMPACT_MS, event.color, event.critical);
+        if (age >= flight + BURST_MS) return false;
+        drawShot(brush, event, source, target, age, flight);
         return true;
       }
-      if (event.style === 'slash' || event.style === 'pierce' || event.style === 'impact') {
-        if (age >= MELEE_MS) return false;
-        const angle = source ? Math.atan2(target.y - source.y, target.x - source.x) : Math.PI / 4;
-        drawMelee(g, event, target, angle, age / MELEE_MS);
+      if (swings(event)) {
+        if (age >= CONTACT_MS + BURST_MS) return false;
+        drawSwing(brush, event, target, source ? Math.atan2(target.y - source.y, target.x - source.x) : Math.PI / 4, age);
         return true;
       }
       // The origin is unknown to this viewer, or the spell has no path.
-      if (!event.hit || age >= IMPACT_MS) return false;
-      impact(g, target, target.radius, age / IMPACT_MS, event.color, event.critical);
+      if (!event.hit || age >= BURST_MS) return false;
+      burst(brush, target, target.radius, age, { ...event, seed: event.index * 29 + 3 });
       return true;
     });
+    brush.end();
   }
 
-  clear(): void {
+  destroy(): void {
     this.active = [];
-    this.graphics.clear();
+    this.brush.destroy();
   }
 }

@@ -466,7 +466,7 @@ export class MapStage {
     const layers = createWorldLayers();
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
-    this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.graphics);
+    this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.view);
     app.ticker.add(()=>{this.tickTeleportMist();this.combatFx.tick(this.scene.map?.id, (id) => this.fxAnchor(id));});
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
@@ -553,6 +553,7 @@ export class MapStage {
     this.sceneLayer.filters = [];
     this.visionFilter?.destroy();
     this.visionFilter = undefined;
+    this.combatFx.destroy();
     this.visionMaskSprite?.destroy();
     if (this.visionMaskTexture !== Texture.EMPTY) this.visionMaskTexture?.destroy(true);
     this.lightTintSprite?.destroy();
