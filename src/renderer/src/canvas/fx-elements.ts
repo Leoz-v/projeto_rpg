@@ -51,15 +51,17 @@ export function particle(brush: FxBrush, { color, element, seed }: Blast, at: Po
       const wide = long * 0.3;
       const cos = Math.cos(turn);
       const sin = Math.sin(turn);
-      brush.ink.poly([at.x + cos * long, at.y + sin * long, at.x - sin * wide, at.y + cos * wide, at.x - cos * long * 0.7, at.y - sin * long * 0.7, at.x + sin * wide, at.y - cos * wide])
-        .fill({ color: index % 2 ? core : color, alpha: Math.min(1, alpha * 1.3) });
+      brush.patch([
+        { x: at.x + cos * long, y: at.y + sin * long }, { x: at.x - sin * wide, y: at.y + cos * wide },
+        { x: at.x - cos * long * 0.7, y: at.y - sin * long * 0.7 }, { x: at.x + sin * wide, y: at.y - cos * wide },
+      ], index % 2 ? core : color, Math.min(1, alpha * 1.3));
       brush.glow({ ...at, width: size * 1.5, color, alpha: alpha * 0.45 });
       return;
     }
     case 'ooze': {
       const r = size * 0.32 * (1 - life * 0.55);
-      brush.ink.circle(at.x, at.y, r).fill({ color, alpha: Math.min(1, alpha * 1.4) });
-      brush.ink.circle(at.x - r * 0.3, at.y - r * 0.35, r * 0.35).fill({ color: core, alpha });
+      brush.dot(at.x, at.y, r, color, Math.min(1, alpha * 1.4));
+      brush.dot(at.x - r * 0.3, at.y - r * 0.35, r * 0.35, core, alpha);
       return;
     }
     case 'shadow':

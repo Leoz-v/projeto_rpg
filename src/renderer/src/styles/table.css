@@ -519,7 +519,7 @@
   border-radius: 10px;
 }
 .map-zoom button:enabled:hover, .area-picker summary:hover { background: var(--raised); }
-.map-zoom button:last-child { margin-left: 4px; background: var(--raised); }
+.map-zoom button:last-child:not(:first-child) { margin-left: 4px; background: var(--raised); }
 @container (max-width: 560px) {
   .map .map-areas { max-width: calc(100% - 24px); bottom: 68px; }
 }

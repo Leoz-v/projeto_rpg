@@ -34,6 +34,8 @@ export interface AreaFxEvent extends FxBase {
   shape: AreaShape;
   /** `shot`: something flies to the center first. `fall`: it comes from above. */
   arrival: 'shot' | 'fall' | 'none';
+  /** Who was caught in it, among those this viewer sees. */
+  witnessIds: readonly string[];
 }
 
 /** Hit points that changed on one token. */
@@ -196,6 +198,7 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
         const thrown = template.area.shape === 'sphere' && seen(caster);
         events.push({
           entryId: entry.id, mapId, style: 'area', shape, ...look,
+          witnessIds: entry.results.map((result) => result.targetTokenId).filter(seen),
           arrival: thrown ? 'shot' : template.area.shape === 'cylinder' ? 'fall' : 'none',
           ...(thrown && caster !== undefined ? { sourceTokenId: caster } : {}),
         });

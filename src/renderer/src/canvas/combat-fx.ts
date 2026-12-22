@@ -1,12 +1,16 @@
 import { type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { AreaFxEvent, CombatFxEvent, HpFxEvent, TokenFxEvent } from './combat-fx-events';
 import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
-import { clamp01, easeOut, FxBrush, noise, swell } from './fx-brush';
+import { clamp01, easeOut, FxBrush, type FxLens, noise, swell } from './fx-brush';
 import { burst, BURST_MS, castFlare, shot } from './fx-elements';
 import { prefersReducedMistMotion } from './teleport-mist';
 
 /** Center and radius of a token, in the units of the layer that holds the effects. */
-export interface FxAnchor extends Point { radius: number }
+export interface FxAnchor extends Point {
+  radius: number;
+  /** The length of a map square there, when it is not the one of the flat map. */
+  square?: number;
+}
 
 const MAX_ACTIVE = 48;
 const STAGGER_MS = 130;
@@ -236,7 +240,7 @@ function drawWords(brush: FxBrush, target: FxAnchor, { text, color, size }: Word
   if (age < 0) return true;
   const p = age / LABEL_MS;
   // One size for every creature: a number on a dragon is not a bigger number.
-  const line = brush.lineHeight(WORLD_UNITS_PER_CELL * 0.5 * size);
+  const line = brush.lineHeight((target.square ?? WORLD_UNITS_PER_CELL) * 0.5 * size);
   const pop = reduced ? 1 : p < 0.09 ? 0.55 + 0.65 * (p / 0.09) : 1 + 0.2 * (1 - clamp01((p - 0.09) / 0.1));
   const rise = reduced ? 0.5 : easeOut(p * 1.2);
   brush.label({
@@ -272,25 +276,39 @@ function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: nu
 }
 
 /** Returns whether the area still has something to show. */
-function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean): boolean {
+function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean, lens: FxLens | undefined): boolean {
+  const onMap = (draw: () => void) => {
+    brush.lens = lens;
+    draw();
+    brush.lens = undefined;
+  };
   if (reduced) {
     if (age >= STILL_MS) return false;
-    brush.ink.poly(outline(event.shape).flatMap(({ x, y }) => [x, y])).fill({ color: event.color, alpha: 0.2 }).stroke({ color: event.color, alpha: 0.9, width: 6 });
+    onMap(() => {
+      const edge = outline(event.shape);
+      brush.patch(edge, event.color, 0.2);
+      brush.ribbon(brush.ink, edge, event.color, () => 6, () => 0.9);
+    });
     return true;
   }
   let lead = event.arrival === 'fall' ? FALL_MS : 0;
   if (source && event.shape.shape === 'circle') {
-    const to = { x: event.shape.center.x * WORLD_UNITS_PER_CELL, y: event.shape.center.y * WORLD_UNITS_PER_CELL };
+    const x = event.shape.center.x * WORLD_UNITS_PER_CELL;
+    const y = event.shape.center.y * WORLD_UNITS_PER_CELL;
+    // The shot crosses the air, not the ground: it is drawn straight on the view.
+    const to = lens ? lens(x, y, 0) : { x, y, scale: 1 };
+    if (!to) return false;
+    const square = WORLD_UNITS_PER_CELL * to.scale;
     const distance = Math.hypot(to.x - source.x, to.y - source.y);
-    const size = WORLD_UNITS_PER_CELL * 0.62;
+    const size = square * 0.62;
     const start = Math.min(0.4, (source.radius * 0.8) / Math.max(1, distance));
     const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
     const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
-    lead = flightMs(distance, WORLD_UNITS_PER_CELL / 2);
+    lead = flightMs(distance, square / 2);
     castFlare(brush, place(0), size, age, blast);
     shot(brush, blast, size, false, age, lead, 1, place);
-  } else if (age < lead) drawFall(brush, event, age);
-  drawArea(brush, event, age - lead);
+  } else if (age < lead) onMap(() => { drawFall(brush, event, age); });
+  onMap(() => { drawArea(brush, event, age - lead); });
   return age < lead + AREA_MS;
 }
 
@@ -336,12 +354,19 @@ export class CombatFx {
   /** Whether anything is on the map right now. */
   get drawing(): boolean { return this.brush.drawing; }
 
+  /** Whether a frame is needed: something plays, or its last frame must be cleared. */
+  get playing(): boolean { return this.active.length > 0; }
+
   play(events: readonly CombatFxEvent[]): void {
     this.active = [...this.active, ...events.map((event) => ({ event, started: null, slot: 0 }))].slice(-MAX_ACTIVE);
   }
 
-  /** `anchor` answers only for tokens this viewer sees right now; losing one ends its effect at once. */
-  tick(mapId: string | undefined, anchor: (tokenId: string) => FxAnchor | undefined, now = performance.now()): void {
+  /**
+   * `anchor` answers only for tokens this viewer sees right now; losing one
+   * ends its effect at once. A tilted view answers in screen units and gives
+   * the `lens` that lays areas on its ground.
+   */
+  tick(mapId: string | undefined, anchor: (tokenId: string) => FxAnchor | undefined, now = performance.now(), lens?: FxLens): void {
     if (!this.active.length) return;
     const { brush } = this;
     brush.begin();
@@ -352,7 +377,7 @@ export class CombatFx {
       if (event.style === 'area') {
         if (mapId !== event.mapId || (event.sourceTokenId !== undefined && !source)) return false;
         item.started ??= now + (reduced ? 0 : staggerMs(event));
-        return now < item.started || drawAreaEvent(brush, event, source, now - item.started, reduced);
+        return now < item.started || drawAreaEvent(brush, event, source, now - item.started, reduced, lens);
       }
       const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
       if (!target || (event.sourceTokenId !== undefined && !source)) return false;

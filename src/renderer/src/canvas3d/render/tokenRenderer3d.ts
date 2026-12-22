@@ -1,6 +1,10 @@
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import { type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
+import { CombatFx, type FxAnchor } from '../../canvas/combat-fx';
+import { type CombatFxEvent, visibleFx } from '../../canvas/combat-fx-events';
+import type { FxLens } from '../../canvas/fx-brush';
+import { preciselySeen } from '../../canvas/live-entries';
 import { TeleportMist } from '../../canvas/teleport-mist';
 import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-mist-events';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
@@ -330,6 +334,63 @@ export class TokenRenderer3d {
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
   private readonly teleportMist=new TeleportMist();
+  private readonly combatFx = new CombatFx();
+  /** Heights and sizes of the ground under an area, by quarter of a square. Sizes change with the camera. */
+  private readonly groundHeights = new Map<string, number>();
+  private readonly groundScales = new Map<string, number>();
+
+  /**
+   * Plays what can be seen here and returns it. The effects lie over the fog,
+   * so an area needs someone in sight inside it.
+   */
+  playCombatFx(events: readonly CombatFxEvent[]): CombatFxEvent[] {
+    if (this.destroyed) return [];
+    const { role, previewTokenId } = this.sceneState.viewer;
+    const everything = role === 'gm' && !previewTokenId;
+    const seen = (id: string) => this.fxAnchor(id) !== undefined;
+    const shown = visibleFx(events, seen).filter((event) => event.style !== 'area' || everything || event.witnessIds.some(seen));
+    this.combatFx.play(shown);
+    return shown;
+  }
+  /** The token on the screen: its middle, where the portrait stands. */
+  private fxAnchor(id: string): FxAnchor | undefined {
+    const token = this.sceneState.effectTokens?.find((t) => t.id === id);
+    const entry = this.entries.get(id);
+    if (!entry || !preciselySeen(token, this.sceneState.viewer.role === 'gm')) return undefined;
+    const y = entry.groundY + (this.sceneMgr.viewMode === 'top_down' ? 0.06 : entry.sideMeters * 0.55);
+    const center = this.sceneMgr.worldToCanvasPoint({ x: entry.worldX, y, z: entry.worldZ });
+    if (!center) return undefined;
+    const scale = this.pixelsPerMeter(entry.worldX, y, entry.worldZ, center);
+    return { ...center, radius: Math.max(8, (entry.sideMeters / 2) * scale), square: Math.max(20, TILE_SIZE_METERS * scale) };
+  }
+  /** Pixels per meter across the view at a point: depth is foreshortened, width is not. */
+  private pixelsPerMeter(x: number, y: number, z: number, center: Point): number {
+    const right = this.sceneMgr.worldToCanvasPoint({ x: x + 0.5, y, z });
+    const down = this.sceneMgr.worldToCanvasPoint({ x, y, z: z + 0.5 });
+    if (!right || !down) return 0;
+    const a = right.x - center.x, b = right.y - center.y, c = down.x - center.x, d = down.y - center.y;
+    // The longer axis of the ellipse a small ground circle becomes.
+    const sum = a * a + b * b + c * c + d * d;
+    return 2 * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * (a * d - b * c) ** 2))) / 2);
+  }
+  private readonly fxLens: FxLens = (x, y, rise) => {
+    const metersPerUnit = TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+    const wx = x * metersPerUnit;
+    const wz = y * metersPerUnit;
+    const key = String(Math.round(x / 25)) + ':' + String(Math.round(y / 25));
+    let ground = this.groundHeights.get(key);
+    if (ground === undefined) this.groundHeights.set(key, ground = sampleGroundSurfaceY(this.grid, wx, wz, this.groundSurface?.getWalkableSurfaces() ?? []));
+    const at = this.sceneMgr.worldToCanvasPoint({ x: wx, y: ground + 0.05 + rise * metersPerUnit, z: wz });
+    if (!at) return undefined;
+    let scale = this.groundScales.get(key);
+    if (scale === undefined) this.groundScales.set(key, scale = this.pixelsPerMeter(wx, ground + 0.05 + rise * metersPerUnit, wz, at) * metersPerUnit);
+    return scale > 0 ? { ...at, scale } : undefined;
+  };
+  private tickCombatFx(): void {
+    this.groundScales.clear();
+    if (!this.combatFx.playing) { this.groundHeights.clear(); return; }
+    this.combatFx.tick(this.sceneState.map?.id, (id) => this.fxAnchor(id), performance.now(), this.fxLens);
+  }
 
   playTeleportMist(events:readonly TeleportMistEvent[]):void{
     if(!this.destroyed&&!this.sceneState.viewer.previewTokenId)this.teleportMist.play(events);
@@ -374,6 +435,8 @@ export class TokenRenderer3d {
     this.hudContainer.eventMode = 'none';
     this.sceneMgr.hudLayer.addChild(this.hudContainer);
     this.hudContainer.addChild(this.teleportMist.graphics);
+    // Over the whole token HUD, which grows with every new token.
+    this.sceneMgr.hudLayer.addChild(this.combatFx.view, this.combatFx.labels);
     this.lightMarkers.eventMode = 'none';
     this.hudContainer.addChild(this.lightMarkers);
 
@@ -610,6 +673,7 @@ export class TokenRenderer3d {
     this.projectLightMarkers();
     if(this.teleportMist.graphics.parent===this.hudContainer&&this.hudContainer.children.at(-1)!==this.teleportMist.graphics)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
     this.tickTeleportMist();
+    this.tickCombatFx();
     const mode = this.sceneMgr.viewMode;
     if (mode !== this.lastViewMode) {
       this.lastViewMode = mode;
@@ -705,6 +769,7 @@ export class TokenRenderer3d {
     this.entries.clear();
     this.sceneMgr.worldRoot.removeChild(this.tokensRoot);
     this.tokensRoot.destroy({ children: true });
+    this.combatFx.destroy();
     this.sceneMgr.hudLayer.removeChild(this.hudContainer);
     this.hudContainer.destroy({ children: true });
     this.planeGeo.destroy(true);
