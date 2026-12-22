@@ -4,6 +4,7 @@ import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResu
 import { type AssetMime, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
+import { describeError } from '../diagnostics';
 import { CampaignDbError, CampaignNotFoundError, DatabaseTooNewError, type OpenCampaign } from '../db';
 import { ConnectError, HostClient, HostServer } from '../net';
 import { HostSession, type SessionDeps } from '../session';
@@ -142,7 +143,7 @@ export class TableController {
       const session = new HostSession(
         campaign.campaign,
         { playerId: deps.playerId, displayName: request.displayName },
-        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell },
+        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell, ...(deps.log ? { log: deps.log } : {}) },
         campaign.restored,
       );
       server = new HostServer({
@@ -150,6 +151,7 @@ export class TableController {
         identityKeys: campaign.identityKeys,
         appVersion: deps.appVersion,
         assets: deps.assets,
+        ...(deps.log ? { log: deps.log } : {}),
         port: request.port ?? DEFAULT_PORT,
         ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),
         ...(request.password !== undefined ? { password: request.password } : {}),
@@ -215,7 +217,7 @@ export class TableController {
       table.store.save(table.session.state, wasFailed ? undefined : ops);
     } catch (err: unknown) {
       table.persistence = { status: 'failed', recoveryOnly: table.stopped };
-      this.deps.log?.(`falha ao salvar a campanha: ${err instanceof Error ? err.message : String(err)}`);
+      this.deps.log?.(`falha ao salvar a campanha: ${describeError(err)}`);
       return false;
     }
     table.persistence = { status: 'saved', recoveryOnly: table.stopped };
@@ -304,6 +306,7 @@ export class TableController {
         if (table?.mode !== 'player' || table.client !== connected) return;
         table.unsubscribe();
         this.lifecycle = { phase: 'idle' };
+        deps.log?.(`conexão com o Host encerrada: ${message ?? 'sem motivo informado'}`);
         deps.emit({ kind: 'closed', message: message ?? 'A conexão com o Host caiu' });
       });
       this.lifecycle = {
@@ -316,7 +319,10 @@ export class TableController {
       stopClose?.();
       await client?.closeAndWait();
       if (opening.abort.signal.aborted) throw new TableError('A entrada na mesa foi cancelada');
-      if (err instanceof ConnectError) throw new TableError(err.message);
+      if (err instanceof ConnectError) {
+        deps.log?.(`entrada na mesa: ${err.reason}: ${describeError(err)}`);
+        throw new TableError(err.message);
+      }
       throw err;
     }
   }

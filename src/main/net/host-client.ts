@@ -69,8 +69,9 @@ export class ConnectError extends Error {
   constructor(
     readonly reason: HandshakeRejectReason | 'timeout' | 'connection_failed' | 'cancelled',
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'ConnectError';
   }
 }
@@ -194,7 +195,7 @@ export class HostClient {
       const abort = (): void => { fail(cancelled()); };
       let timer = setTimeout(() => { fail(new ConnectError('timeout', 'O Host não respondeu')); }, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
 
-      socket.on('error', () => { fail(new ConnectError('connection_failed', 'Não foi possível conectar ao Host')); });
+      socket.on('error', (cause) => { fail(new ConnectError('connection_failed', 'Não foi possível conectar ao Host', { cause })); });
       socket.on('close', (code) => { fail(new ConnectError('connection_failed', stateCloseMessage(code) ?? 'O Host encerrou a conexão')); });
       socket.once('open', () => {
         const hello: OutgoingClientMessage = {

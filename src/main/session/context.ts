@@ -37,6 +37,8 @@ export interface SessionDeps {
   item(itemId: string, state?: Pick<SessionState, 'content'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */
   spell(spellId: string, state?: Pick<SessionState, 'content'>): Spell | undefined;
+  /** Falhas inesperadas, para o registro local do Host. */
+  log?(message: string): void;
 }
 
 export type InventoryEntry = SessionCharacter['inventory']['items'][number];

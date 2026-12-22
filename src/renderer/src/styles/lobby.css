@@ -4,6 +4,13 @@
   height: 100vh;
 }
 
+.crash {
+  max-width: 34rem;
+  padding: 1.5rem;
+}
+
+.crash button { margin-right: 0.75rem; }
+
 .lobby {
   display: grid;
   grid-template-columns: 55fr minmax(460px, 45fr);

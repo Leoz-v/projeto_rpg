@@ -267,15 +267,21 @@ describe('HostSession: revisions', () => {
   });
 
   it('turns unexpected errors into internal_error without changing the state', () => {
+    const log = vi.fn<(message: string) => void>();
     const session = setup({
       newId: () => {
         throw new Error('boom');
       },
+      log,
     });
     const rev = session.rev;
     expect(rejection(session.handle(ANA.playerId, { kind: 'chat.message', data: { text: 'oi' } }))).toBe('internal_error');
     expect(session.rev).toBe(rev);
     expect(session.state.chat).toEqual([]);
+    // O registro diz a ação e o motivo, sem o conteúdo dela.
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toMatch(/^ação chat\.message: Error: boom\n\s+at /);
+    expect(log.mock.calls[0]?.[0]).not.toContain('oi\n');
   });
 });
 

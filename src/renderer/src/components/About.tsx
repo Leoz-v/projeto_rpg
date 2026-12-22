@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppInfo } from '../../../shared/ipc';
+import { CopyDiagnostics } from './CopyDiagnostics';
 import { ModalDialog, ModalTitle } from './ModalDialog';
 
 /**
@@ -58,6 +59,10 @@ function About({ onClose }: { onClose: () => void }) {
             App {info.appVersion} · protocolo {info.protocolVersion} · motor de regras {info.rulesEngineVersion}
           </p>
         )}
+
+        <h3>Algo deu errado?</h3>
+        <p>O app guarda os últimos erros só neste computador. O diagnóstico não leva senhas, chaves nem endereços de rede, mas pode citar nomes da campanha.</p>
+        <CopyDiagnostics />
 
         <h3>Licença do app</h3>
         <p>

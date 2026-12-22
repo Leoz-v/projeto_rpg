@@ -1,3 +1,4 @@
+import { describeError } from '../diagnostics';
 import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDefeat } from './combat-dock';
 import { areaRestSeconds, currentHitPoints, InvalidCampaignDice, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
@@ -228,6 +229,8 @@ export class HostSession extends SessionContext {
     } catch (err: unknown) {
       if (err instanceof InvalidCampaignDice) return { result: { status: 'rejected', code: 'rule_violation', message: err.message } };
       if (err instanceof Rejection) return { result: { status: 'rejected', code: err.code, message: err.message } };
+      // Só o tipo da ação: os dados dela são da campanha.
+      this.deps.log?.(`ação ${intent.kind}: ${describeError(err)}`);
       return { result: { status: 'rejected', code: 'internal_error', message: 'Erro interno do Host' } };
     }
   }

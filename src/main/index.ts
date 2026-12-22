@@ -3,16 +3,18 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
+import { release } from 'node:os';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
-import { type AppInfo, type Asset3dFolder, IpcChannel, type ItemEditPreview, type IpcResult, type TableEvent } from '../shared/ipc';
+import { type AppInfo, type Asset3dFolder, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
 import { ContentKindSchema, contentDefinitionProblem, DraftItemDefinitionSchema, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { captureConsole, describeError, ErrorLog } from './diagnostics';
 import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
@@ -34,6 +36,31 @@ import { npcRollPreviews } from './session/npc-rolls';
 import { StateFeed } from '../shared/table-sync';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
+
+/** Registro local de erros (nota 0272). */
+const errorLog = new ErrorLog(join(app.getPath('userData'), 'errors.log'));
+captureConsole(errorLog);
+// Só observa: o Electron continua mostrando o erro fatal como antes.
+process.on('uncaughtExceptionMonitor', (err) => { errorLog.record('fatal', describeError(err)); });
+process.on('unhandledRejection', (reason) => { console.error('[promessa rejeitada]', reason); });
+app.on('child-process-gone', (_event, details) => { errorLog.record('processo', `${details.type}: ${details.reason} (${details.exitCode})`); });
+
+function diagnosticsReport(): string {
+  const view = table?.view();
+  const gpu = app.getGPUFeatureStatus();
+  return errorLog.report({
+    App: `${app.getVersion()}${app.isPackaged ? '' : ' (desenvolvimento)'}`,
+    'Protocolo / regras': `${PROTOCOL_VERSION} / ${RULES_ENGINE_VERSION}`,
+    Sistema: `${process.platform} ${release()} ${process.arch}`,
+    'Electron / Chrome': `${process.versions.electron} / ${process.versions.chrome}`,
+    'Aceleração gráfica': `webgl ${gpu.webgl}, composição ${gpu.gpu_compositing}`,
+    'Memória do app (MB)': Math.round(app.getAppMetrics().reduce((sum, { memory }) => sum + memory.workingSetSize, 0) / 1024),
+    Mesa: view
+      ? `${view.info.mode === 'host' ? 'Host' : 'jogador'}, ${Object.keys(view.state.players).length} participantes, ${Object.keys(view.state.maps).length} mapas, ${Object.keys(view.state.tokens).length} tokens`
+      : 'fora de uma mesa',
+    'Copiado em': new Date().toISOString(),
+  });
+}
 
 /**
  * Testes de ponta a ponta: a janela abre fora do monitor e sem foco, para não
@@ -72,13 +99,20 @@ function createWindow(): void {
 
   if (offscreenWindow) win.once('ready-to-show', () => { win.showInactive(); });
 
+  // Os erros não tratados chegam por `reportError`, com a pilha.
+  win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) => {
+    if (level === 'error' && !message.startsWith('Uncaught')) errorLog.record('tela', `${message} (${sourceId}:${lineNumber})`);
+  });
+  win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => { errorLog.record('processo', `tela: ${reason} (${exitCode})`); });
+
   // Links externos abrem no navegador do sistema, nunca dentro do app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  // Só a própria tela pode ser recarregada (tela de falha, nota 0272).
   win.webContents.on('will-navigate', (event) => {
-    event.preventDefault();
+    if (event.url !== win.webContents.getURL()) event.preventDefault();
   });
 
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
@@ -280,6 +314,14 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return null;
   });
   handle(IpcChannel.getAppInfo, (): AppInfo => ({ appVersion: app.getVersion(), protocolVersion: PROTOCOL_VERSION, rulesEngineVersion: RULES_ENGINE_VERSION }));
+  handle(IpcChannel.reportError, (payload) => {
+    errorLog.record('tela', parse(z.string().max(MAX_ERROR_REPORT_CHARS), payload));
+    return null;
+  });
+  handle(IpcChannel.copyDiagnostics, async () => {
+    await clipboard.writeText(diagnosticsReport());
+    return null;
+  });
   handle(IpcChannel.getPreferences, () => appDb.preferences());
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
   handle(IpcChannel.browseCompendium, (payload) => browseCompendium(
