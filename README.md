@@ -36,7 +36,7 @@ Escolha espécie, classe, antecedente e magias. O app calcula vida, defesa, ataq
 
 ### Lutar sem parar para consultar regras
 
-O app cuida da iniciativa, dos acertos, do dano, das resistências e das condições. Os dados 3D rolam na tela e o resultado aparece no chat para a mesa. **A palavra final é sempre do mestre**, que pode confirmar ou corrigir.
+O app cuida da iniciativa, dos acertos, do dano, das resistências e das condições. Os dados 3D rolam na tela e o resultado aparece no chat para a mesa. Golpes, projéteis e magias aparecem no mapa, com som. **A palavra final é sempre do mestre**, que pode confirmar ou corrigir.
 
 ### Mestrar com tudo à mão
 
@@ -74,6 +74,8 @@ Todos instalam o mesmo app. Uma pessoa é o **mestre** e abre a mesa no computad
 
 <img src="docs/images/entrada.webp" alt="Tela inicial do app, com as opções Mestre e Jogador e o formulário para hospedar uma mesa" width="100%">
 
+Na primeira vez, um tutorial mostra onde fica cada coisa. Para revê-lo, use o botão **?** no canto superior direito.
+
 O mestre precisa deixar o app aberto durante a sessão. A campanha fica salva no computador dele.
 
 ## Perguntas comuns
@@ -82,7 +84,7 @@ O mestre precisa deixar o app aberto durante a sessão. A campanha fica salva no
 
 **Preciso de internet?** Para jogar à distância, sim. Na mesma casa, basta a rede local.
 
-**Quantas pessoas podem jogar?** O mestre e até 8 jogadores.
+**Quantas pessoas podem jogar?** O mestre e até 8 jogadores, por padrão. Ao abrir a mesa, o mestre pode aumentar esse limite para até 20.
 
 **Quais regras ele usa?** As regras de 2024 do SRD 5.2.1, compatíveis com a 5ª edição. O conteúdo de outros livros não vem no app, mas você pode cadastrar o seu.
 
