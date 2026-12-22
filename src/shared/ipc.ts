@@ -1,6 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
-import type { StudioPreview } from './compendium-studio';
+import type { StudioImportResult, StudioPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -72,6 +72,7 @@ export const IpcChannel = {
   importHomebrew: 'content:import-homebrew',
   previewStudioPackage: 'content:preview-studio-package',
   cancelStudioPreview: 'content:cancel-studio-preview',
+  importStudioPackage: 'content:import-studio-package',
   previewItemEdit: 'content:preview-item-edit',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
@@ -566,6 +567,7 @@ export interface VttApi {
   importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
   previewStudioPackage(): Promise<IpcResult<StudioPreview | null>>;
   cancelStudioPreview(): Promise<IpcResult<null>>;
+  importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;
   /** O que a mecânica nova de um item publicado muda nas cópias da mesa (nota 0248), sem alterar nada. Só o mestre. */
   previewItemEdit(request: { contentId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */

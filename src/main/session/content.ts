@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type Compendium, type Grant, type Item, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
 import {
   contentCatalogProblem, contentDefinitionProblem, MAX_CONTENT_REVISION, toPointer,
@@ -8,7 +9,7 @@ import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
 
-type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.update' | 'content.publish' | 'content.remove' | 'monster.edit_variant' }>;
+type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.remove' | 'monster.edit_variant' }>;
 
 const srdIds = new Map<ContentKind, Set<string>>();
 
@@ -198,6 +199,48 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         { op: 'replace', path: toPointer('tokens', tokenId, 'monsterId'), value: variant.id },
         { op: 'replace', path: toPointer('tokens', tokenId, 'name'), value: variant.name },
       ], [() => recordExploredOps(ctx, ctx.map(token.mapId), Object.values(ctx.current.tokens))]);
+    }
+    case 'content.import_batch': {
+      // Validação prospectiva da unidade inteira, sem publicar ou substituir.
+      const next = { ...ctx.current.content };
+      const proposed = new Map(Object.values(next).map(record => [record.kind + ':' + record.definition.id, record]));
+      const seen = new Set<string>();
+      const created: ContentRecord[] = [];
+      const batch: ContentRecord[] = [];
+      for (const payload of intent.data.entries) {
+        const key = payload.kind + ':' + payload.definition.id;
+        if (seen.has(key)) throw violation('Identificador repetido no pacote: ' + payload.definition.id);
+        seen.add(key);
+        if (inSrd(payload.kind, payload.definition.id)) throw violation('Identificador já existe no SRD');
+        const existing = proposed.get(key);
+        if (existing) {
+          // JSON elimina campos opcionais undefined nas mesmas condições da persistência.
+          if (!isDeepStrictEqual(JSON.parse(JSON.stringify(existing.definition)), JSON.parse(JSON.stringify(payload.definition)))) {
+            throw violation('Conteúdo existente diferente: ' + payload.definition.name);
+          }
+          batch.push(existing);
+          continue;
+        }
+        const record: ContentRecord = { ...payload, id: ctx.deps.newId(), status: 'draft', revision: 1 };
+        next[record.id] = record;
+        batch.push(record);
+        created.push(record);
+      }
+      const problem = contentCatalogProblem(next);
+      if (problem) throw violation(problem);
+      // As entradas da mesma unidade contam para as referências (inclusive ciclos);
+      // apenas a cópia para conferência é publicada, nunca o estado da campanha.
+      const staged = { ...next };
+      for (const record of batch) staged[record.id] = { ...record, status: 'published' };
+      const prospective = campaignCompendium(loadSrdCompendium(), staged);
+      for (const payload of batch) {
+        const referenceProblem = contentReferenceProblem(prospective, payload);
+        if (referenceProblem) throw violation(referenceProblem);
+      }
+      if (!created.length) return [];
+      return ctx.current.content
+        ? created.map(record => ({ op: 'add', path: toPointer('content', record.id), value: record }))
+        : [{ op: 'add', path: '/content', value: next }];
     }
     case 'content.create': {
       const payload = intent.data.content;

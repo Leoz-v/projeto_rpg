@@ -45,6 +45,7 @@ const api: VttApi = {
   importHomebrew: () => ipcRenderer.invoke(IpcChannel.importHomebrew),
   previewStudioPackage: () => ipcRenderer.invoke(IpcChannel.previewStudioPackage),
   cancelStudioPreview: () => ipcRenderer.invoke(IpcChannel.cancelStudioPreview),
+  importStudioPackage: id => ipcRenderer.invoke(IpcChannel.importStudioPackage, id),
   previewItemEdit: (request) => ipcRenderer.invoke(IpcChannel.previewItemEdit, request),
   searchItems: (query) => ipcRenderer.invoke(IpcChannel.searchItems, query),
   inventoryLabels: (entries) => ipcRenderer.invoke(IpcChannel.inventoryLabels, entries),

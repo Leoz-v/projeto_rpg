@@ -1,13 +1,13 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { inspectStudioPackage, StudioPackageError } from './reader';
-import type { StudioPreview } from '../../shared/compendium-studio';
+import { readStudioPackage, StudioPackageError, type StudioInspection } from './reader';
 
-export type StudioPreviewMessage = { ok: true; preview: StudioPreview } | { ok: false; message: string };
+
+export type StudioPreviewMessage = { ok: true; inspection: StudioInspection } | { ok: false; message: string };
 
 const port = parentPort;
 if (port && typeof workerData === 'string') {
-  void inspectStudioPackage(workerData).then(
-    preview => { port.postMessage({ ok: true, preview } satisfies StudioPreviewMessage); },
+  void readStudioPackage(workerData).then(
+    inspection => { port.postMessage({ ok: true, inspection } satisfies StudioPreviewMessage); },
     (error: unknown) => {
       port.postMessage({
         ok: false,

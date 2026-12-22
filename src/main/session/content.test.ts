@@ -532,3 +532,37 @@ describe('NPC sheet creature variants', () => {
     expect(records()).toHaveLength(1);
   });
 });
+describe('importação atômica de rascunhos', () => {
+  const other = { ...mountainDwarf, id: 'homebrew_other_species', name: 'Outra espécie' };
+  const entries = [{ kind: 'species', definition: mountainDwarf }, { kind: 'species', definition: other }] as const;
+  const batch = IntentSchema.parse({ kind: 'content.import_batch', data: { entries } });
+
+  it('cria duas entradas em uma revisão, não expõe rascunhos e repete sem duplicar', () => {
+    const { session, records } = table();
+    expect(reason(session.handle(ANA.playerId, batch))).toBeDefined();
+    expect(records()).toHaveLength(0);
+    const created = session.handle(GM.playerId, batch);
+    expect(applied(created)).toBe(true);
+    expect(records()).toHaveLength(2);
+    expect(records().every(record => record.status === 'draft')).toBe(true);
+    expect(session.viewFor(ANA.playerId).content).toEqual({});
+    expect(applied(session.handle(GM.playerId, batch))).toBe(true);
+    expect(records()).toHaveLength(2);
+  });
+
+  it('não cria nenhuma entrada se uma identidade conflita com edição existente', () => {
+    const { session, records } = table();
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'species', definition: { ...mountainDwarf, speed: 35 } } } });
+    expect(reason(session.handle(GM.playerId, batch))).toContain('Conteúdo existente diferente');
+    expect(records()).toHaveLength(1);
+    expect(records()[0]?.definition).toMatchObject({ speed: 35 });
+  });
+
+  it('recusa referências ausentes sem criar as outras entradas', () => {
+    const { session, records } = table();
+    const orphan = { kind: 'subclass', definition: { id: 'homebrew_orphan_batch', name: 'Órfã', classId: 'homebrew_missing_class', levels: [] } };
+    const request = IntentSchema.parse({ kind: 'content.import_batch', data: { entries: [entries[0], orphan] } });
+    expect(reason(session.handle(GM.playerId, request))).toContain('Classe inexistente');
+    expect(records()).toHaveLength(0);
+  });
+});

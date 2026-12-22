@@ -34,6 +34,7 @@ describe('prévia de pacote Compendium Studio', () => {
       { id: 'spells', schemaCompatible: 1, invalid: 0, referenceOnly: 0 },
       { id: 'journals', schemaCompatible: 0, invalid: 0, referenceOnly: 1 },
     ]);
+    expect(result.packs.map(pack => pack.referenceReady)).toEqual([1, 1, 0]);
     expect(result).not.toHaveProperty('supplements');
   });
 

@@ -47,3 +47,22 @@ alterações de produtor são opcionais.
 3. Assets verificados, navegação, referências, tabelas e modelos de atores.
 4. Interpretador declarativo de automações, com validação de capacidades e
    fallback explícito. Nunca executar simultaneamente as duas resoluções.
+
+## Importação inicial como rascunhos (nota 0290)
+
+O mapeamento usa a identidade do módulo ou ID de exportação, pack e
+documento de origem. O prefixo homebrew_cst_ seguido do hash identifica
+o conteúdo independentemente da ordem, versão e ID de cada registro no
+arquivo. Pacotes soltos podem mudar de identidade ao renomear a origem;
+isso fica explícito na prévia. O mapeamento de referências usa somente
+campos conhecidos dos schemas já validados, não substituição textual.
+Vínculos internos e IDs exatos do SRD são conferidos; referências ausentes,
+incompatíveis e suas dependências são excluídas do plano.
+
+O botão de importação cria somente as entradas prontas no limite de homebrew
+(1.000 entradas e 4 milhões de caracteres de definições). O plano permanece
+no processo main vinculado à campanha e à prévia. O Host revalida e grava
+a unidade inteira; reimportar definições idênticas não duplica nem modifica.
+Conflitos ou limites recusam toda a unidade. Ainda não publica conteúdo,
+não resolve dependências externas por nome nem instala imagens. Para ciclos
+de publicação, a ação em grupo é uma etapa posterior.

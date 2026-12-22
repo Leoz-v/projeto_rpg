@@ -9,7 +9,7 @@ import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominationSchema } from './custom-dice';
 import { InlineRollRequestSchema } from './inline-rolls';
-import { ContentPayloadSchema } from './content';
+import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
@@ -145,6 +145,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   // Catálogo de conteúdo de todos os tipos (nota 0232).
   z.strictObject({ kind: z.literal('content.create'), data: z.strictObject({ content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.import_batch'), data: z.strictObject({
+    entries: z.array(ContentPayloadSchema).min(1).max(MAX_CONTENT_ENTRIES)
+      .refine(entries => entries.reduce((sum, entry) => sum + JSON.stringify(entry.definition).length, 0) <= MAX_CONTENT_TOTAL_SIZE,
+        'Pacote acima do limite de conteúdo homebrew'),
+  }) }),
   z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('monster.edit_variant'), data: z.strictObject({

@@ -1,7 +1,8 @@
 import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { z } from 'zod';
-import { ContentKindSchema, ContentPayloadSchema } from '../../shared/protocol/content';
+import { ContentKindSchema, ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
+import { blockedStudioRecords, mapStudioRecords, studioDefinitionId, studioPackageKey, studioSrdIds, type StudioNativeRecord } from './mapping';
 import {
   isPackagePath, STUDIO_MAX_DIAGNOSTICS, STUDIO_MAX_RECORDS, StudioAssetIndexSchema, StudioAutomationSchema,
   StudioCatalogSchema, StudioDependenciesSchema, StudioManifestSchema, StudioPackRecordsSchema,
@@ -70,7 +71,8 @@ async function readBounded(path: string, limit: number): Promise<Buffer> {
 }
 
 /** Prévia sem efeitos colaterais: não grava, não baixa, não executa automações. */
-export async function inspectStudioPackage(manifestFile: string): Promise<StudioPreview> {
+export interface StudioInspection { preview: StudioPreview; entries: ContentPayload[] }
+export async function readStudioPackage(manifestFile: string): Promise<StudioInspection> {
   if (basename(manifestFile) !== 'manifest.json') reject('Escolha o manifest.json exportado pelo Compendium Studio.');
   const root = await realpath(dirname(manifestFile));
   const claimed = new Set<string>();
@@ -112,12 +114,17 @@ export async function inspectStudioPackage(manifestFile: string): Promise<Studio
       fallback: report.fallback?.length ?? 0, missingDependencies: report.missingDependencies?.length ?? 0,
       unresolvedLinks: report.unresolvedLinks?.length ?? 0, missingImages: report.images?.missing?.length ?? 0,
     },
-    warningCount: 0, warnings: [],
+    warningCount: 0, warnings: [], importable: 0, importLimitExceeded: false,
   };
   function warn(label: string, message: string): void {
     preview.warningCount++;
     if (preview.warnings.length < STUDIO_MAX_DIAGNOSTICS) preview.warnings.push({ label, message: message.slice(0, 500) });
   }
+  const sources = Object.entries(catalog).map(([exportId, entry]) => ({
+    exportId, collection: entry.collection, sourcePack: entry.sourcePack, sourceId: entry.sourceId,
+  }));
+  const namespace = studioPackageKey(manifest);
+  const native: StudioNativeRecord[] = [];
   const ids = new Map<string, string>();
   const packs = new Set<string>();
   for (const pack of manifest.packs) {
@@ -127,7 +134,7 @@ export async function inspectStudioPackage(manifestFile: string): Promise<Studio
     const supplements = await json(pack.supplement, StudioSupplementsSchema);
     if (records.length !== pack.count || report.converted[pack.id] !== pack.count ||
         Object.keys(supplements).length !== pack.count) reject('Quantidade incompatível na coleção: ' + pack.id);
-    const summary = { id: pack.id, title: pack.title, type: pack.type, total: pack.count, schemaCompatible: 0, invalid: 0, referenceOnly: 0 };
+    const summary = { id: pack.id, title: pack.title, type: pack.type, total: pack.count, schemaCompatible: 0, referenceReady: 0, unresolvedRecords: 0, invalid: 0, referenceOnly: 0 };
     const kind = ContentKindSchema.safeParse(pack.type);
     for (const record of records) {
       if (ids.has(record.id)) reject('Identificador repetido: ' + record.id);
@@ -141,10 +148,13 @@ export async function inspectStudioPackage(manifestFile: string): Promise<Studio
         summary.referenceOnly++;
         continue;
       }
-      // Somente prévia de schema. Identidade e referências definitivas são uma
-      // etapa separada; nenhum resultado convertido sai do processo main.
-      const parsed = ContentPayloadSchema.safeParse({ kind: kind.data, definition: { ...record, id: 'homebrew_cst_' + record.id } });
-      if (parsed.success) summary.schemaCompatible++;
+      // Nenhuma definição convertida sai do worker nesta prévia.
+      const source = { exportId: record.id, collection: pack.id, sourcePack: entry.sourcePack, sourceId: entry.sourceId };
+      const parsed = ContentPayloadSchema.safeParse({ kind: kind.data, definition: { ...record, id: studioDefinitionId(namespace, source) } });
+      if (parsed.success) {
+        summary.schemaCompatible++;
+        native.push({ ...source, payload: parsed.data });
+      }
       else {
         summary.invalid++;
         warn(record.name, parsed.error.issues[0]?.message ?? 'Definição incompatível com o motor de regras.');
@@ -169,5 +179,28 @@ export async function inspectStudioPackage(manifestFile: string): Promise<Studio
     const file = await packageFile(root, asset);
     if ((await lstat(file)).size > MAX_ASSET_BYTES) reject('Imagem de pacote acima do limite: ' + asset);
   }
-  return preview;
+  const mapped = mapStudioRecords(namespace, sources, native, studioSrdIds());
+  const blocked = blockedStudioRecords(mapped);
+  const packPreviews = new Map(preview.packs.map(pack => [pack.id, pack]));
+  for (const record of mapped) {
+    const summary = packPreviews.get(record.source.collection);
+    if (!summary) continue;
+    const issue = record.problems[0];
+    if (blocked.has(record.source.exportId)) {
+      summary.unresolvedRecords++;
+      warn(record.payload.definition.name, issue
+        ? 'Referência não resolvida: ' + issue.kind + '/' + issue.id + ' (' + issue.path + ')'
+        : 'Depende de outra entrada incompatível ou não resolvida.');
+    } else summary.referenceReady++;
+  }
+
+  const entries = mapped.filter(record => !blocked.has(record.source.exportId)).map(record => record.payload);
+  preview.importable = entries.length;
+  preview.importLimitExceeded = entries.length > MAX_CONTENT_ENTRIES ||
+    entries.reduce((size, entry) => size + JSON.stringify(entry.definition).length, 0) > MAX_CONTENT_TOTAL_SIZE;
+  return { preview, entries: preview.importLimitExceeded ? [] : entries };
+}
+
+export async function inspectStudioPackage(manifestFile: string): Promise<StudioPreview> {
+  return (await readStudioPackage(manifestFile)).preview;
 }

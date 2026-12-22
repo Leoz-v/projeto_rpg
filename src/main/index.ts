@@ -20,6 +20,8 @@ import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
+import type { ContentPayload } from '../shared/protocol/content';
+import type { StudioImportResult } from '../shared/compendium-studio';
 import { runStudioPreview } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
@@ -288,11 +290,14 @@ async function importHomebrew(table: TableController): Promise<HomebrewImport | 
 }
 
 let studioJob: AbortController | undefined;
+let studioPending: { id: string; campaign: string; entries: ContentPayload[] } | undefined;
 
 async function previewStudioPackage(table: TableController) {
   gmContent(table);
   if (studioJob) throw new TableError('Já existe uma prévia de pacote em andamento.');
   const campaign = table.view()?.state.campaign.id;
+  if (!campaign) throw new TableError('Mesa inexistente.');
+  studioPending = undefined;
   const job = new AbortController();
   studioJob = job;
   try {
@@ -306,9 +311,16 @@ async function previewStudioPackage(table: TableController) {
     if (job.signal.aborted || result.canceled || !file) return null;
     gmContent(table);
     if (campaign !== table.view()?.state.campaign.id) return null;
-    const preview = await runStudioPreview(studioPreviewWorkerPath, file, job.signal);
+    const inspection = await runStudioPreview(studioPreviewWorkerPath, file, job.signal);
     gmContent(table);
     if (campaign !== table.view()?.state.campaign.id) return null;
+    if (!inspection) return null;
+    const { preview, entries } = inspection;
+    if (entries.length) {
+      const id = randomUUID();
+      studioPending = { id, campaign, entries };
+      return { ...preview, importId: id };
+    }
     return preview;
   } catch (error) {
     throw new TableError(error instanceof Error ? error.message : 'Não foi possível abrir o pacote.');
@@ -317,6 +329,20 @@ async function previewStudioPackage(table: TableController) {
   }
 }
 
+async function importStudioPackage(table: TableController, id: string): Promise<StudioImportResult> {
+  const catalog = gmContent(table);
+  const pending = studioPending;
+  if (!pending || pending.id !== id || pending.campaign !== table.view()?.state.campaign.id) {
+    throw new TableError('A prévia do pacote expirou. Abra o manifesto novamente.');
+  }
+  // Planos e definições vieram do worker, e o Host valida tudo de novo.
+  const existing = new Set(Object.values(catalog).map(record => record.kind + ':' + record.definition.id));
+  const unchanged = pending.entries.filter(entry => existing.has(entry.kind + ':' + entry.definition.id)).length;
+  const result = await table.send(parse(IntentSchema, { kind: 'content.import_batch', data: { entries: pending.entries } }));
+  if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Importação não concluída.');
+  if (studioPending === pending) studioPending = undefined;
+  return { created: pending.entries.length - unchanged, unchanged };
+}
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
   handle(IpcChannel.importAsset, () => importAsset(assets, table));
   handle(IpcChannel.save3dMapAsset, (payload) => {
@@ -514,7 +540,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
   handle(IpcChannel.previewStudioPackage, () => previewStudioPackage(table));
-  handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); return null; });
+  handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
+  handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
   handle(IpcChannel.previewItemEdit, (payload): ItemEditPreview => {
     const { contentId, definition } = parse(z.strictObject({ contentId: UuidSchema, definition: z.unknown() }), payload);
     const view = table.view();

@@ -89,6 +89,8 @@ export interface StudioPackPreview {
   type: string;
   total: number;
   schemaCompatible: number;
+  referenceReady: number;
+  unresolvedRecords: number;
   invalid: number;
   referenceOnly: number;
 }
@@ -103,7 +105,12 @@ export interface StudioPreview {
   assets: number;
   dependencies: number;
   automation: number;
+  importable: number;
+  importLimitExceeded: boolean;
+  importId?: string;
   report: { skipped: number; review: number; fallback: number; missingDependencies: number; unresolvedLinks: number; missingImages: number };
   warningCount: number;
   warnings: { label: string; message: string }[];
 }
+
+export interface StudioImportResult { created: number; unchanged: number }

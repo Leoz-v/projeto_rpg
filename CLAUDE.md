@@ -216,7 +216,7 @@ Posições de tokens e medições usam unidades lógicas do grid (`1 célula = 5
 
 ## Importação de compêndios
 
-- A prévia de pacotes do Compendium Studio lê o manifesto v2 em worker do main, sem instalar conteúdo nem executar programas. Veja [contrato de importação](docs/compendium-studio.md) e nota 0289.
+- A prévia de pacotes do Compendium Studio lê o manifesto v2 em worker do main, sem executar programas. A importação de pequenos pacotes cria rascunhos atomicamente pelo Host, com identidade e referências mapeadas e sem publicação automática. Veja [contrato de importação](docs/compendium-studio.md) e notas 0289–0290.
 
 ## Histórico do projeto
 

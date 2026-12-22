@@ -3,7 +3,7 @@ import type { VttApi } from '../src/shared/ipc';
 import { expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
-test('GM previews a Compendium Studio package without importing or exposing it', async ({ table: { gm, player } }) => {
+test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
   const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
   await gm.app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
@@ -20,6 +20,31 @@ test('GM previews a Compendium Studio package without importing or exposing it',
   await expect(preview.getByText('Journals (1)')).toBeVisible();
   expect(Object.values((await stateOf(gm)).content ?? {})).toEqual([]);
   expect(Object.values((await stateOf(player)).content ?? {})).toEqual([]);
+  await preview.getByRole('button', { name: 'Importar 2 como rascunhos' }).click();
+  await expect(studio.getByRole('status')).toContainText('2 rascunhos criados');
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {}).map(record => record.status)).toEqual(['draft', 'draft']);
+  expect(Object.values((await stateOf(player)).content ?? {})).toEqual([]);
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await preview.getByRole('button', { name: 'Importar 2 como rascunhos' }).click();
+  await expect(studio.getByRole('status')).toContainText('0 rascunhos criados · 2 entradas idênticas preservadas.');
+  const drafts = Object.values((await stateOf(gm)).content ?? {});
+  expect(drafts).toHaveLength(2);
+  for (const draft of drafts) {
+    const published = await gm.page.evaluate(async data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+      kind: 'content.publish', data,
+    }), { id: draft.id, expectedRevision: draft.revision });
+    expect(published).toMatchObject({ ok: true, value: { status: 'applied' } });
+  }
+  await expect.poll(async () => Object.values((await stateOf(player)).content ?? {}).map(record => record.status)).toEqual(['published', 'published']);
+  for (const draft of drafts) {
+    const result = await player.page.evaluate(async request => {
+      const api = (window as unknown as { vtt: VttApi }).vtt;
+      return request.kind === 'item' ? api.searchItems(request.name) : api.spellCatalog(0);
+    }, { kind: draft.kind, name: draft.definition.name });
+    expect(result).toMatchObject({ ok: true, value: expect.arrayContaining([
+      expect.objectContaining({ id: draft.definition.id, name: draft.definition.name }),
+    ]) });
+  }
   await openTool(player, 'Compêndio');
   await expect(player.page.getByRole('region', { name: 'Compendium Studio', exact: true })).toHaveCount(0);
   expect(await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.previewStudioPackage())).toMatchObject({ ok: false });
