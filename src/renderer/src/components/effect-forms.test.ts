@@ -23,6 +23,7 @@ describe('effect forms', () => {
     expect(describeEffect({ type: 'flat_bonus', target: 'ac', value: 2 })).toBe('+2 em CA');
     expect(describeEffect({ type: 'disadvantage', target: 'save.wis' })).toBe('Desvantagem em Salvaguarda de Sabedoria');
     expect(describeEffect({ type: 'resistance', damageType: 'necrotic' })).toBe('Resistência a Necrótico');
+    expect(describeEffect({ type: 'grant_spell', spellId: 'homebrew_test', ability: 'dex', uses: 'at_will' })).toBe('Magia concedida — Destreza · À vontade');
     expect(describeEffect({ type: 'crit_range', min: 19 })).toBe('Crit range: {"type":"crit_range","min":19}');
   });
 });

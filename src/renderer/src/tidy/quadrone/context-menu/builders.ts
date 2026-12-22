@@ -37,6 +37,7 @@ export function buildItemContextMenu(params: {
   onRestoreUse?: (() => void) | undefined;
   onChooseSection?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
+  deleteLabel?: string;
 }): ContextMenuItem[] {
   const items: ContextMenuItem[] = [];
   if (params.onInspect) items.push({id:'inspect',label:'Ver detalhes',icon:'fas fa-eye fa-fw',group:'common',onSelect:params.onInspect});
@@ -64,7 +65,7 @@ export function buildItemContextMenu(params: {
   if (params.canEdit && params.onChooseSection) items.push({id:'section',label:'Escolher seção…',icon:'fas fa-layer-group',group:'customize',onSelect:params.onChooseSection});
   if (params.onTogglePin) items.push({id:'pin',label:params.isPinned?'Desafixar da ficha':'Fixar na ficha',icon:params.isPinned?'fa-regular fa-thumbtack':'fa-solid fa-thumbtack',group:'customize',onSelect:params.onTogglePin});
   if (params.onToggleAggregatePin) items.push({id:'aggregate-pin',label:(params.aggregatePinned?'Desafixar de ':'Fixar em ')+(params.aggregatePinLabel??'Estatísticas'),icon:params.aggregatePinned?'fa-regular fa-thumbtack':'fa-solid fa-thumbtack',group:'customize',onSelect:params.onToggleAggregatePin});
-  if (params.canEdit && params.onDelete) items.push({id:'delete',label:'Remover',icon:'fas fa-trash fa-fw',group:'be-careful',danger:true,onSelect:params.onDelete});
+  if (params.canEdit && params.onDelete) items.push({id:'delete',label:params.deleteLabel ?? 'Remover',icon:'fas fa-trash fa-fw',group:'be-careful',danger:true,onSelect:params.onDelete});
   return items;
 }
 

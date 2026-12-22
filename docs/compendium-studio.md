@@ -114,6 +114,15 @@ Tabelas sem reposição, fórmulas dinâmicas, mídias especiais de diário e
 a reconstrução completa de escolhas de personagem são pendências
 (nota 0297).
 
+## Magias concedidas a personagens
+
+Arrastar uma magia do compêndio para uma ficha ou adicioná-la pelo grimório
+registra uma concessão declarativa do mestre. Concessões independentes de
+magia não aparecem como estados de combate. No modo de edição, o mestre
+pode remover a concessão pelo menu da própria linha do grimório; magias
+aprendidas por classe, talento ou item continuam vinculadas à sua origem.
+Ajustes com efeitos adicionais continuam editáveis na aba Efeitos.
+
 ## Pacotes ativos na campanha (nota 0295)
 
 O mestre pode ativar a revisão instalada. O worker gera fragmentos de
