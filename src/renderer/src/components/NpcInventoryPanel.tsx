@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 're
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
 import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
+import { useTargetChoice } from './marked-targets';
 import { ContainerInspector } from './ContainerInspector';
 import { actorThemeParent, containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';
 import { ActorTransferPanel } from './ActorTransferPanel';
@@ -139,7 +140,7 @@ function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, sav
   const spellId = fixedSpell ?? pickedSpell;
   const [castCost, setCastCost] = useState('');
   const selectedSpell = capability?.casting?.spells.find(s => s.spellId === spellId);
-  const [targetId, setTargetId] = useState('');
+  const [targetId, setTargetId] = useTargetChoice(targets.map(target => target.id));
   const [twoHanded, setTwoHanded] = useState(false);
   const [rollMode, setRollMode] = useState('normal');
   const [attackMode, setAttackMode] = useState<'melee' | 'ranged'>('melee');

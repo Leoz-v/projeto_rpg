@@ -6,6 +6,7 @@ import type { MonsterAction, MonsterBlockView, MonsterSummary } from '../../../s
 import type { ChatEntry, CreatureForm, CreatureTarget, SessionCharacter, SessionState, Token } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { ChatViewer } from './Chat';
+import { useTargetChoice } from './marked-targets';
 import { crLabel, DAMAGE_LABEL, signed } from './sheet-labels';
 
 /**
@@ -89,7 +90,6 @@ export function FormControl({ character, sheet, state }: { character: SessionCha
 /** Os ataques do bloco da forma, pelo token do personagem no mapa. */
 function FormAttacks({ character, monsterId, state, onError }: { character: SessionCharacter; monsterId: string; state: SessionState; onError: (error: string | null) => void }) {
   const [actions, setActions] = useState<MonsterAction[]>([]);
-  const [targetId, setTargetId] = useState('');
   useEffect(() => {
     let current = true;
     void window.vtt.monsterActions(monsterId).then((r) => {
@@ -101,9 +101,10 @@ function FormAttacks({ character, monsterId, state, onError }: { character: Sess
   }, [monsterId]);
   const own = Object.values(state.tokens).find((t) => t.characterId === character.id && t.mapId === state.activeMapId);
   const attacks = actions.filter((a): a is Extract<MonsterAction, { kind: 'attack' }> => a.kind === 'attack');
-  if (!own || attacks.length === 0) return null;
-  const targets = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.id !== own.id);
+  const targets = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.id !== own?.id);
+  const [targetId, setTargetId] = useTargetChoice(targets.map((t) => t.id));
   const target = targets.find((t) => t.id === targetId) ?? targets[0];
+  if (!own || attacks.length === 0) return null;
   return (
     <div className="row">
       <select aria-label="Alvo do ataque da forma" value={target?.id ?? ''} onChange={(e) => { setTargetId(e.target.value); }}>
@@ -258,10 +259,11 @@ export function CastShape({ entry, state, viewer }: { entry: Extract<ChatEntry, 
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<MonsterSummary[]>([]);
   const [keepItems, setKeepItems] = useState(false);
-  const [targetId, setTargetId] = useState('');
   const [willing, setWilling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { shape } = entry;
+  const targets = shape?.target === 'self' ? [] : Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && !t.dead);
+  const [targetId, setTargetId] = useTargetChoice(targets.map((t) => t.id));
   useEffect(() => {
     if (!shape || query.trim().length < 2) return;
     let current = true;
@@ -281,7 +283,6 @@ export function CastShape({ entry, state, viewer }: { entry: Extract<ChatEntry, 
   if (!controls) return null;
   if (entry.concentration && holder.concentration?.spellId !== shape.spellId) return null;
   const self = shape.target === 'self';
-  const targets = self ? [] : Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && !t.dead);
   const target = targets.find((t) => t.id === targetId) ?? targets[0];
   const fromEntry = (f: CreatureForm | null): boolean => f !== null && 'entryId' in f.source && f.source.entryId === entry.id;
   const shifted = [...Object.values(state.characters).filter((c) => fromEntry(c.form)), ...Object.values(state.tokens).filter((t) => t.characterId === null && fromEntry(t.form))].map((c) => `${c.name} (${c.form?.name ?? ''})`);

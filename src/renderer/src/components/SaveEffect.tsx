@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ABILITIES, type Ability, CONDITIONS, type Condition, DAMAGE_TYPES, type DamageType } from 'rules-engine/schemas';
 import type { Intent } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { useTargetSelection } from './marked-targets';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 
 /**
@@ -57,8 +58,7 @@ export function SaveEffectForm({ targets, defaultDc, title = 'Efeito com salvagu
   const [onSuccess, setOnSuccess] = useState<'half' | 'none'>('half');
   const [condition, setCondition] = useState<Condition | ''>('');
   const [spell, setSpell] = useState(true);
-  // TODO(targeting): inicializar `selected` com os tokens mirados no mapa (`state.targets[playerId]`, nota 0122).
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useTargetSelection(targets.map((t) => t.id));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

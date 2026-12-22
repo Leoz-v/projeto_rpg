@@ -1,4 +1,5 @@
 import { RollOutcome } from './RollOutcome';
+import { useTargetChoice } from './marked-targets';
 import { type ReactNode, useState } from 'react';
 import type { PendingSave, ChatEntry, Role, SessionState, SheetRollTarget } from '../../../shared/protocol';
 import { tokenConditions } from '../canvas/conditions';
@@ -179,7 +180,11 @@ export interface MasteryView {
 
 /** Botão da ação de seguimento da maestria (Cleave pede o segundo alvo). */
 function MasteryActions({ entry, view }: { entry: AttackEntry; view: MasteryView }) {
-  const [targetId, setTargetId] = useState('');
+  const attacker = entry.weapon?.characterId;
+  // Outra criatura no mapa do alvo, que não é o alvo nem o próprio atacante.
+  const mapId = view.tokens[entry.targetTokenId]?.mapId ?? view.activeMapId;
+  const options = Object.values(view.tokens).filter((t) => t.mapId === mapId && t.id !== entry.targetTokenId && (attacker === undefined || t.characterId !== attacker));
+  const [targetId, setTargetId] = useTargetChoice(options.map((t) => t.id));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const action = entry.mastery?.action;
@@ -194,10 +199,6 @@ function MasteryActions({ entry, view }: { entry: AttackEntry; view: MasteryView
     });
   };
   if (action === 'cleave') {
-    const attacker = entry.weapon?.characterId;
-    // Outra criatura no mapa do alvo, que não é o alvo nem o próprio atacante.
-    const mapId = view.tokens[entry.targetTokenId]?.mapId ?? view.activeMapId;
-    const options = Object.values(view.tokens).filter((t) => t.mapId === mapId && t.id !== entry.targetTokenId && (attacker === undefined || t.characterId !== attacker));
     return (
       <div className="proposal">
         <select aria-label="Segundo alvo do Cleave" value={targetId} onChange={(e) => { setTargetId(e.target.value); }}>

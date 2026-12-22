@@ -5,6 +5,7 @@ import { availableSpellSlots } from 'rules-engine/spell-slots';
 import { startAreaPlacement } from '../store/area-placement';
 import type { ChatEntry, IntentData, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { useFollowedChoice, useMarkedTargets, useTargetSelection } from './marked-targets';
 import { FormControl } from './Forms';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 
@@ -140,10 +141,18 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const inspires = use.parts.some((p) => p.kind === 'inspire');
   const others = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId !== character.id && (!inspires || t.characterId !== null));
   const weapons = sheet.attacks.filter((a) => a.kind === 'melee');
-  const [target, setTarget] = useState(inspires ? (others[0]?.id ?? '') : SELF);
+  const split = use.parts.find((p) => p.kind === 'split_heal');
+  const chosenHeal = use.parts.some((p) => p.kind === 'heal' && p.chosen);
+  // A cura dividida pode incluir quem usa ("which can include you").
+  const candidates = split || chosenHeal ? [...Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === character.id), ...others] : others;
+  // O alvo marcado no mapa (nota 0310) só entra sozinho no que age nos outros: uma cura não vai para o inimigo marcado.
+  const aimed = inspires || use.parts.some((p) => p.kind === 'save');
+  const marked = useMarkedTargets(others.map((t) => t.id));
+  const [choice, setTarget] = useFollowedChoice<string>(aimed ? marked : []);
+  const target = choice ?? (aimed ? marked[0] : undefined) ?? (inspires ? (others[0]?.id ?? '') : SELF);
   // Vários alvos (Breath Weapon, Turn Undead; nota 0082): marcados na lista, até o limite.
   const many = use.targets === 'many';
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useTargetSelection(candidates.map((t) => t.id), use.maxTargets);
   const damageChoices = use.parts.flatMap((p) => (p.kind === 'save' && Array.isArray(p.damage?.type) ? p.damage.type : []));
   const [damageType, setDamageType] = useState<DamageType | ''>(damageChoices[0] ?? '');
   const [amount, setAmount] = useState('0');
@@ -172,15 +181,11 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const recoverLevels = Object.entries(recovering).flatMap(([level, count]) => Array.from({ length: count }, () => Number(level)));
   const recoverTotal = recoverLevels.reduce((sum, l) => sum + l, 0);
   // Cura dividida (Preserve Life; nota 0112): quanto cada alvo marcado recebe.
-  const split = use.parts.find((p) => p.kind === 'split_heal');
   const splitTotal = split?.kind === 'split_heal' ? split.total : 0;
   const [shares, setShares] = useState<Record<string, number>>({});
   const shareSum = picked.reduce((sum, id) => sum + (shares[id] ?? 0), 0);
   // Land's Aid (nota 0114): a cura vai numa criatura escolhida à parte.
-  const chosenHeal = use.parts.some((p) => p.kind === 'heal' && p.chosen);
   const [healed, setHealed] = useState('');
-  // A cura dividida pode incluir quem usa ("which can include you").
-  const candidates = split || chosenHeal ? [...Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === character.id), ...others] : others;
   return (
     <form
       className="item-use stack"
