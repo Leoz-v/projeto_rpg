@@ -29,6 +29,6 @@ export function useCombatFx(view: TableView, enabled: boolean, play: (events: re
 }
 
 /** Leaves on the map element what it has played, for the end-to-end tests. */
-export function recordFx(node: HTMLElement | null, shown: readonly CombatFxEvent[] | undefined): void {
+export function recordFx(node: HTMLElement | null, shown: readonly { style: string }[] | undefined): void {
   if (node && shown?.length) node.dataset['combatFx'] = [node.dataset['combatFx'], ...shown.map((event) => event.style)].filter(Boolean).join(' ').slice(-200);
 }

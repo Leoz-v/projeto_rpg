@@ -67,7 +67,8 @@ import { VisionLightingFilter } from './vision-filter';
 import { CombatFx, type FxAnchor } from './combat-fx';
 import { visibleFx, type CombatFxEvent } from './combat-fx-events';
 import { preciselySeen } from './live-entries';
-import { TeleportMist } from './teleport-mist';
+import { fxAudio } from './fx-sound';
+import { prefersReducedMistMotion, TeleportMist } from './teleport-mist';
 import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
 import { TextureCache } from './texture-cache';
 
@@ -362,17 +363,21 @@ export class MapStage {
   private readonly world: Container;
   private readonly teleportMist=new TeleportMist();
 
-  playTeleportMist(events:readonly TeleportMistEvent[]):void{
-    if(!this.destroyed&&!this.scene.viewer.previewTokenId)this.teleportMist.play(events);
+  playTeleportMist(events:readonly TeleportMistEvent[]):TeleportMistEvent[]{
+    if(this.destroyed)return [];
+    // During a vision preview, only what the chosen token sees.
+    const shown=events.filter(event=>this.scene.effectTokens?.some(token=>token.id===event.tokenId));
+    this.teleportMist.play(shown);
+    if(shown.length&&!prefersReducedMistMotion())fxAudio.play({moment:'teleport',element:'arcane'});
+    return shown;
   }
   private tickTeleportMist():void{
-    if(this.scene.viewer.previewTokenId){this.teleportMist.clear();return;}
     this.teleportMist.tick(event=>[event.from,event.to].map(t=>{
       const side=tokenSide(t.size);
       return {x:t.position.x+side/2,y:t.position.y+side/2,radius:side*0.55};
-    }),event=>mistStillVisible(event,this.scene.map?.id,this.scene.tokens,this.scene.viewer.role==='gm'));
+    }),event=>mistStillVisible(event,this.scene.map?.id,this.scene.effectTokens??[],this.scene.viewer.role==='gm'));
   }
-  private readonly combatFx = new CombatFx();
+  private readonly combatFx = new CombatFx((cue) => { fxAudio.play(cue); });
 
   /** Plays what can be seen here and returns it: an unseen origin leaves only the effect on the target. */
   playCombatFx(events: readonly CombatFxEvent[]): CombatFxEvent[] {

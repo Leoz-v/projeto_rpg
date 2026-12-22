@@ -3,6 +3,7 @@ import type { AreaFxEvent, CombatFxEvent, HpFxEvent, TokenFxEvent } from './comb
 import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
 import { clamp01, easeOut, FxBrush, type FxLens, noise, swell } from './fx-brush';
 import { burst, BURST_MS, castFlare, shot } from './fx-elements';
+import type { FxCue } from './fx-sound';
 import { prefersReducedMistMotion } from './teleport-mist';
 
 /** Center and radius of a token, in the units of the layer that holds the effects. */
@@ -275,21 +276,21 @@ function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: nu
   return true;
 }
 
-/** Returns whether the area still has something to show. */
-function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean, lens: FxLens | undefined): boolean {
+/** Draws the area. `lead` is how long something flies or falls before it breaks out. */
+function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean, lens: FxLens | undefined): { alive: boolean; lead: number } {
   const onMap = (draw: () => void) => {
     brush.lens = lens;
     draw();
     brush.lens = undefined;
   };
   if (reduced) {
-    if (age >= STILL_MS) return false;
+    if (age >= STILL_MS) return { alive: false, lead: 0 };
     onMap(() => {
       const edge = outline(event.shape);
       brush.patch(edge, event.color, 0.2);
       brush.ribbon(brush.ink, edge, event.color, () => 6, () => 0.9);
     });
-    return true;
+    return { alive: true, lead: 0 };
   }
   let lead = event.arrival === 'fall' ? FALL_MS : 0;
   if (source && event.shape.shape === 'circle') {
@@ -297,7 +298,7 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
     const y = event.shape.center.y * WORLD_UNITS_PER_CELL;
     // The shot crosses the air, not the ground: it is drawn straight on the view.
     const to = lens ? lens(x, y, 0) : { x, y, scale: 1 };
-    if (!to) return false;
+    if (!to) return { alive: false, lead: 0 };
     const square = WORLD_UNITS_PER_CELL * to.scale;
     const distance = Math.hypot(to.x - source.x, to.y - source.y);
     const size = square * 0.62;
@@ -309,7 +310,7 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
     shot(brush, blast, size, false, age, lead, 1, place);
   } else if (age < lead) onMap(() => { drawFall(brush, event, age); });
   onMap(() => { drawArea(brush, event, age - lead); });
-  return age < lead + AREA_MS;
+  return { alive: age < lead + AREA_MS, lead };
 }
 
 /** When the attack reaches its target, or passes it. */
@@ -319,7 +320,7 @@ function contactMs(event: TokenFxEvent, source: FxAnchor | undefined, target: Fx
 }
 
 function drawStill(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, age: number): boolean {
-  if (age >= STILL_MS) return false;
+  if (event.style === 'words' || age >= STILL_MS) return false;
   brush.ink.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
   return true;
 }
@@ -343,13 +344,22 @@ function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undef
   return true;
 }
 
-/** Local attack and spell effects, drawn by code. No assets, sound, network or state. */
+/** The weapon behind an effect, for its sound; none when it is magic. */
+function weaponOf({ style, element }: TokenFxEvent): FxCue['weapon'] {
+  if (style === 'arrow') return 'arrow';
+  if (element !== 'steel') return undefined;
+  return style === 'slash' ? 'blade' : style === 'pierce' ? 'point' : style === 'impact' ? 'club' : undefined;
+}
+
+/** Local attack and spell effects, drawn and voiced by code. No assets, network or state. */
 export class CombatFx {
   private readonly brush = new FxBrush();
   readonly view = this.brush.view;
   /** Goes above the fog: a token this viewer sees keeps its number readable. */
   readonly labels = this.brush.labels;
-  private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number }[] = [];
+  private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number; cues?: number }[] = [];
+
+  constructor(private readonly sound: (cue: FxCue) => void = () => {}) {}
 
   /** Whether anything is on the map right now. */
   get drawing(): boolean { return this.brush.drawing; }
@@ -377,7 +387,13 @@ export class CombatFx {
       if (event.style === 'area') {
         if (mapId !== event.mapId || (event.sourceTokenId !== undefined && !source)) return false;
         item.started ??= now + (reduced ? 0 : staggerMs(event));
-        return now < item.started || drawAreaEvent(brush, event, source, now - item.started, reduced, lens);
+        if (now < item.started) return true;
+        const { alive, lead } = drawAreaEvent(brush, event, source, now - item.started, reduced, lens);
+        if (!reduced) {
+          if (lead > 0) this.cue(item, 1, { moment: 'launch', element: event.element });
+          if (now - item.started >= lead) this.cue(item, 2, { moment: 'area', element: event.element });
+        }
+        return alive;
       }
       const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
       if (!target || (event.sourceTokenId !== undefined && !source)) return false;
@@ -385,13 +401,31 @@ export class CombatFx {
       const age = now - item.started;
       if (age < 0) return true;
       if (event.style === 'hp') {
-        const lit = !reduced && drawHpLight(brush, event, target, age);
+        // The blow already made its sound when it landed.
+        if (!reduced && !event.plain && event.change !== 'damage') this.cue(item, 1, { moment: event.change === 'healing' ? 'heal' : 'shield', element: event.element });
+        const lit = !reduced && !event.plain && drawHpLight(brush, event, target, age);
         return this.write(item, target, wordingOf(event), age, reduced) || lit;
       }
+      if (!reduced && event.style !== 'words') this.voice(item, event, source !== undefined, age, contactMs(event, source, target));
       const drawn = reduced ? drawStill(brush, event, target, age) : drawToken(brush, event, source, target, age);
       return this.write(item, target, verdictOf(event), reduced ? age : age - contactMs(event, source, target), reduced) || drawn;
     });
     brush.end();
+  }
+
+  /** Each moment of an effect sounds once. */
+  private cue(item: { cues?: number }, moment: 1 | 2, cue: FxCue): void {
+    if (((item.cues ?? 0) & moment) !== 0) return;
+    item.cues = (item.cues ?? 0) | moment;
+    this.sound(cue);
+  }
+
+  private voice(item: { cues?: number }, event: TokenFxEvent, sourced: boolean, age: number, contact: number): void {
+    const weapon = weaponOf(event);
+    const base = { element: event.element, ...(weapon ? { weapon } : {}) };
+    if (swings(event)) this.cue(item, 1, { moment: 'swing', ...base });
+    else if (sourced && travels(event)) this.cue(item, 1, { moment: 'launch', ...base });
+    if (event.hit && age >= contact) this.cue(item, 2, { moment: 'hit', ...base, ...(event.critical ? { strong: true } : {}) });
   }
 
   /** Words over a token. Those already there push the new ones up. */

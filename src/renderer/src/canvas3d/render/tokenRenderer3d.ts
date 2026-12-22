@@ -5,7 +5,8 @@ import { CombatFx, type FxAnchor } from '../../canvas/combat-fx';
 import { type CombatFxEvent, visibleFx } from '../../canvas/combat-fx-events';
 import type { FxLens } from '../../canvas/fx-brush';
 import { preciselySeen } from '../../canvas/live-entries';
-import { TeleportMist } from '../../canvas/teleport-mist';
+import { fxAudio } from '../../canvas/fx-sound';
+import { prefersReducedMistMotion, TeleportMist } from '../../canvas/teleport-mist';
 import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-mist-events';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
 import type { MapHudEvents } from '../../canvas/map-hud';
@@ -334,7 +335,7 @@ export class TokenRenderer3d {
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
   private readonly teleportMist=new TeleportMist();
-  private readonly combatFx = new CombatFx();
+  private readonly combatFx = new CombatFx((cue) => { fxAudio.play(cue); });
   /** Heights and sizes of the ground under an area, by quarter of a square. Sizes change with the camera. */
   private readonly groundHeights = new Map<string, number>();
   private readonly groundScales = new Map<string, number>();
@@ -392,11 +393,15 @@ export class TokenRenderer3d {
     this.combatFx.tick(this.sceneState.map?.id, (id) => this.fxAnchor(id), performance.now(), this.fxLens);
   }
 
-  playTeleportMist(events:readonly TeleportMistEvent[]):void{
-    if(!this.destroyed&&!this.sceneState.viewer.previewTokenId)this.teleportMist.play(events);
+  playTeleportMist(events:readonly TeleportMistEvent[]):TeleportMistEvent[]{
+    if(this.destroyed)return [];
+    // During a vision preview, only what the chosen token sees.
+    const shown=events.filter(event=>this.sceneState.effectTokens?.some(token=>token.id===event.tokenId));
+    this.teleportMist.play(shown);
+    if(shown.length&&!prefersReducedMistMotion())fxAudio.play({moment:'teleport',element:'arcane'});
+    return shown;
   }
   private tickTeleportMist():void{
-    if(this.sceneState.viewer.previewTokenId){this.teleportMist.clear();return;}
     this.teleportMist.tick(event=>[event.from,event.to].map(t=>{
       const fp=tokenTo3dFootprint(t,this.grid,this.groundSurface);
       const y=fp.groundY+fp.sideMeters*0.4;
@@ -408,7 +413,7 @@ export class TokenRenderer3d {
       ];
       const radius=Math.max(12,Math.min(220,Math.max(0,...edges.map(edge=>edge?Math.hypot(edge.x-center.x,edge.y-center.y):0))));
       return {...center,radius};
-    }),event=>mistStillVisible(event,this.sceneState.map?.id,this.sceneState.tokens,this.sceneState.viewer.role==='gm'));
+    }),event=>mistStillVisible(event,this.sceneState.map?.id,this.sceneState.effectTokens??[],this.sceneState.viewer.role==='gm'));
   }
   private teleportPicker: ((destination: Point | null) => void) | undefined;
 

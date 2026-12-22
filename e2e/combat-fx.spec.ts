@@ -64,16 +64,27 @@ test('attacks and missiles play on the map after the dice, for those who see the
   await expect.poll(() => played(gm), { timeout: 30_000 }).toEqual(['arrow', 'dart', 'dart', 'dart', 'slash']);
   expect(await played(player)).toEqual(['arrow', 'dart', 'dart', 'dart']);
 
-  const toggle = player.page.getByRole('button', { name: 'Efeitos no mapa', exact: true });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const setEffects = async (label: string) => {
+    await player.page.getByRole('button', { name: 'Efeitos no mapa', exact: true }).click();
+    await player.page.getByLabel('Ataques e magias').selectOption({ label });
+    await player.page.keyboard.press('Escape');
+    await expect(player.page.getByLabel('Ataques e magias')).toHaveCount(0);
+  };
+  await setEffects('Desligados');
   const before = (await stateOf(player)).chat.length;
   await strike('scimitar');
   await expect.poll(async () => (await stateOf(player)).chat.length).toBeGreaterThan(before);
-  await toggle.click();
+  await setEffects('Animações e números');
   await strike('shortbow');
   // Turning it back on does not replay what was missed.
   await expect.poll(() => played(player)).toEqual(['arrow', 'dart', 'dart', 'dart', 'arrow']);
+
+  // Numbers only: the applied damage still shows, the blows do not.
+  await setEffects('Só números e avisos');
+  const [proposalId] = Object.keys((await stateOf(gm)).proposals);
+  if (!proposalId) throw new Error('Missing proposal');
+  await send(gm, { kind: 'damage.apply', data: { proposalId } });
+  await expect.poll(async () => (await played(player)).at(-1)).toBe('hp');
 });
 
 test('the GM sees the effects with a token selected, when the map shows what that token sees', async ({ hostedTable: { gm } }) => {
@@ -82,10 +93,36 @@ test('the GM sees the effects with a token selected, when the map shows what tha
   const attacker = await addToken(gm, 'Goblin', 500, 300);
   const target = await addToken(gm, 'Alvo', 600, 300, { monsterId: 'commoner', hpMax: 500 });
   await canvas(gm).click();
+  // Counts the sounds that reach the real Web Audio API.
+  await gm.page.evaluate(() => {
+    let voices = 0;
+    Object.assign(window, { fxVoices: () => voices });
+    window.AudioContext = class extends AudioContext {
+      override createBufferSource() {
+        const source = super.createBufferSource();
+        const start = source.start.bind(source);
+        source.start = (...args) => {
+          // The dice use other sample rates.
+          if (source.buffer?.sampleRate === 24_000 && source.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.1)) voices++;
+          start(...args);
+        };
+        return source;
+      }
+    };
+  });
   for (let i = 1; i <= 2; i++) {
     await send(gm, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
     await expect.poll(() => played(gm), { timeout: 15_000 }).toEqual(Array<string>(i).fill('slash'));
   }
+  expect(await gm.page.evaluate(() => (window as unknown as { fxVoices: () => number }).fxVoices())).toBeGreaterThanOrEqual(2);
+
+  // The teleport mist follows the same vision.
+  const wizard = await addWizard(gm);
+  await send(gm, { kind: 'spell.cast', data: { characterId: wizard, spellId: 'misty_step', using: { slot: { level: 2 } } } });
+  const cast = (await stateOf(gm)).chat.findLast((entry) => entry.kind === 'spell_cast')?.id ?? '';
+  const caster = Object.values((await stateOf(gm)).tokens).find((token) => token.name === 'Elora')?.id ?? '';
+  await send(gm, { kind: 'spell.effect', data: { entryId: cast, part: 0, targetTokenIds: [caster], destination: { x: 300, y: 100 } } });
+  await expect.poll(async () => (await played(gm)).at(-1)).toBe('teleport');
 });
 
 test('a placed Fireball breaks out on its template for everyone', async ({ table: { gm, player } }) => {
