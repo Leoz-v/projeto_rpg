@@ -1,8 +1,8 @@
-# 0290 — Importação de rascunhos de pacote
+# 0292 — Importação de rascunhos de pacote
 
 ## Contexto
 
-A prévia da nota 0289 identifica os registros compatíveis, mas o pacote
+A prévia da nota 0291 identifica os registros compatíveis, mas o pacote
 precisa de IDs próprios e resolução de referências antes de criar conteúdo.
 
 ## Decisão
@@ -17,7 +17,7 @@ ainda dependem do ID de exportação. Não há inferência por nome.
 
 O worker devolve somente conteúdo válido para um plano temporário no main,
 com os limites existentes de homebrew. O mestre confirma a criação de
-rascunhos pelo Intent content.import_batch (protocolo 260). O Host revalida
+rascunhos pelo Intent content.import_batch (protocolo 261). O Host revalida
 o catálogo prospectivo em uma transação, permitindo ciclos internos para
 a conferência, preserva definições idênticas e rejeita substituições ou
 conflitos. Nenhum rascunho é publicado, nem enviado aos jogadores.

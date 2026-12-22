@@ -48,3 +48,10 @@ cannon-es
 The native dice physics engine uses cannon-es (https://github.com/pmndrs/cannon-es),
 version 0.20.0, copyright (c) 2015 cannon.js Authors, MIT License.
 The full license is shipped under licenses/cannon-es/LICENSE.
+
+Map effect sounds
+-----------------
+The recordings in src/renderer/public/fx-audio/ were released under Creative
+Commons Zero (CC0 1.0) by rubberduck, bart, artisticdude, StarNinjas, Vehicle
+(Jan Schupke) and JaggedStone on OpenGameArt, and by BigSoundBank. Each file and
+its source are listed in src/renderer/public/fx-audio/LICENSE.txt.

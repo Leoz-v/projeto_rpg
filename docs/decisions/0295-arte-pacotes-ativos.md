@@ -1,4 +1,4 @@
-# 0293 - Arte dos pacotes ativos
+# 0295 - Arte dos pacotes ativos
 
 ## Contexto
 
@@ -7,7 +7,7 @@ precisam levar a mesma apresentação às fichas, ao compêndio e ao mapa.
 
 ## Decisão
 
-Os fragmentos de regras da nota 0292 passam a aceitar um mapa opcional de
+Os fragmentos de regras da nota 0294 passam a aceitar um mapa opcional de
 arte por identidade de definição. São incluídos somente hashes de imagens
 já verificadas e armazenadas; suplementos, caminhos locais e URLs de origem
 não são transmitidos. O cliente valida que cada entrada de arte pertence
@@ -25,7 +25,7 @@ posteriores de retrato não são sobrescritas.
 
 Uma revisão ativa pode receber novos fragmentos com arte, desde que a
 identidade e todas as regras permaneçam iguais. Não é uma atualização de
-versão nem uma edição de conteúdo. O protocolo passa a 263.
+versão nem uma edição de conteúdo. O protocolo passa a 264.
 
 ## Consequências
 

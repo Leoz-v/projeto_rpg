@@ -1,4 +1,4 @@
-# 0294 - Materialização das referências do Compendium Studio
+# 0296 - Materialização das referências do Compendium Studio
 
 ## Contexto
 
@@ -29,7 +29,7 @@ intent limitado, somente para o mestre:
   para atributos-base, recursos gastos, permissões, itens sem vínculo nem
   escolhas de progressão que o motor não consiga reconstruir.
 
-O protocolo passa a 264; a biblioteca local ganha índice de pastas
+O protocolo passa a 265; a biblioteca local ganha índice de pastas
 (migração 3). Não é necessário ativar a revisão de regras para utilizar
 uma referência instalada, e nenhuma referência inteira é publicada.
 

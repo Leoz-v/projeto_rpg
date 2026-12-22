@@ -1,4 +1,4 @@
-# 0295 - Importação segura de SVG em pacotes
+# 0297 - Importação segura de SVG em pacotes
 
 ## Contexto
 
@@ -20,7 +20,7 @@ biblioteca mantém a associação com o caminho indexado original.
 Instalar novamente uma revisão não altera regras ou metadados da origem:
 somente atualiza a associação de assets verificados, sem rebaixar uma
 imagem já suportada. O mestre pode atualizar arte da revisão ativa
-pela operação da nota 0293. Assim os pacotes existentes não precisam
+pela operação da nota 0295. Assim os pacotes existentes não precisam
 ser removidos, recriados ou reexportados.
 
 ## Alternativas descartadas

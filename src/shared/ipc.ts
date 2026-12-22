@@ -54,6 +54,8 @@ export const IpcChannel = {
   restoreRecovery: 'campaigns:restore-recovery',
   getTable: 'table:get',
   importAsset: 'assets:import',
+  importSound: 'assets:import-sound',
+  effectTargets: 'compendium:effect-targets',
   save3dMapAsset: 'assets:save-3d-map',
   list3dAssetFolders: 'assets3d:list-folders',
   add3dAssetFolder: 'assets3d:add-folder',
@@ -332,6 +334,9 @@ export type MonsterAction =
     };
 
 /** Um asset importado ou salvo: use `vtt-asset://<sha256>` para exibir/carregar e o `sha256` nos `Intent`. */
+export interface ImportedSound { sha256: string; name: string }
+export interface EffectTargets { spells: { id: string; name: string }[]; weapons: { id: string; name: string }[] }
+
 export interface ImportedAsset {
   sha256: string;
   mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/json';
@@ -593,6 +598,10 @@ export interface VttApi {
   previewItemEdit(request: { contentId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
+  /** Escolhe e guarda um áudio para os efeitos (nota 0290); `name` vem do arquivo. `null` se o usuário cancelou. Só o mestre. */
+  importSound(): Promise<IpcResult<ImportedSound | null>>;
+  /** As magias e armas da campanha que podem ter um efeito próprio. */
+  effectTargets(): Promise<IpcResult<EffectTargets>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */
   save3dMapAsset(json: string): Promise<IpcResult<ImportedAsset>>;
   /** Lista as pastas locais de modelos 3D adicionadas pelo usuário. */

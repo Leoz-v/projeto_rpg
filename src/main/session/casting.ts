@@ -1,3 +1,4 @@
+import { mapEffectFor } from './map-effects';
 import { classSourceForCast, spellClassOptions } from '../../shared/spell-class-sources';
 import { initialSpellPartIndices } from 'rules-engine/spells';
 import {
@@ -230,6 +231,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
               parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
               ...(spell.area ? { area: spell.area } : {}),
               ...(spell.animation ? { animation: spell.animation } : {}),
+              ...mapEffectFor(ctx, 'spell', spell.id),
             },
           }
         : {}),
@@ -625,6 +627,7 @@ function monsterCast(
               parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
               ...(spell.area ? { area: spell.area } : {}),
               ...(spell.animation ? { animation: spell.animation } : {}),
+              ...mapEffectFor(ctx, 'spell', spell.id),
             },
           }
         : {}),

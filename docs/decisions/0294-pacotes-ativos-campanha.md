@@ -1,4 +1,4 @@
-# 0292 — Pacotes ativos de regras da campanha
+# 0294 — Pacotes ativos de regras da campanha
 
 ## Contexto
 
@@ -32,7 +32,7 @@ se houver combate/ações pendentes. O arquivo instalado não é excluído.
 ## Consequências
 
 As regras ativas já aparecem no compêndio, criação de personagem e consultas
-do motor sem consumir o limite homebrew. O protocolo passa a 262, e o
+do motor sem consumir o limite homebrew. O protocolo passa a 263, e o
 banco de campanha ganha uma migração para os descritores. O backup de
 recuperação reconhece os hashes necessários; reabrir em outra instalação
 exige o cache de assets correspondente. Troca atômica de versão, cópia

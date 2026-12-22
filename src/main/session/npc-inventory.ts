@@ -153,7 +153,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       notes.push('Arma arremessada: fora do inventário; recuperação pelo mestre');
       costs.push(patch(inventory));
     }
-    return makeAttack(ctx, playerId, role, { attacker: { tokenId: token.id, actionId: attack.id }, targetTokenId: target.id, visibility: action.visibility, ...(action.advantage !== undefined ? { advantage: action.advantage } : {}), ...(action.disadvantage !== undefined ? { disadvantage: action.disadvantage } : {}) }, undefined, undefined, undefined, { action: attack, disadvantages, costs, notes });
+    return makeAttack(ctx, playerId, role, { attacker: { tokenId: token.id, actionId: attack.id }, targetTokenId: target.id, visibility: action.visibility, ...(action.advantage !== undefined ? { advantage: action.advantage } : {}), ...(action.disadvantage !== undefined ? { disadvantage: action.disadvantage } : {}) }, undefined, undefined, undefined, { action: attack, disadvantages, costs, notes, weaponIds: [entry.itemId, entry.baseItemId] });
   }
   if (action.kind === 'use.heal') {
     if (token.dead || !token.hp || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');

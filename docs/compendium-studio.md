@@ -48,7 +48,7 @@ alterações de produtor são opcionais.
 4. Interpretador declarativo de automações, com validação de capacidades e
    fallback explícito. Nunca executar simultaneamente as duas resoluções.
 
-## Importação inicial como rascunhos (nota 0290)
+## Importação inicial como rascunhos (nota 0292)
 
 O mapeamento usa a identidade do módulo ou ID de exportação, pack e
 documento de origem. O prefixo homebrew_cst_ seguido do hash identifica
@@ -67,7 +67,7 @@ Conflitos ou limites recusam toda a unidade. Ainda não publica conteúdo,
 não resolve dependências externas por nome nem instala imagens. Para ciclos
 de publicação, a ação em grupo é uma etapa posterior.
 
-## Biblioteca instalada e publicação em grupo (nota 0291)
+## Biblioteca instalada e publicação em grupo (nota 0293)
 
 A biblioteca local usa SQLite separado do catálogo da campanha. Revisões
 são imutáveis e identificadas pela impressão digital dos JSONs validados e
@@ -92,7 +92,7 @@ por consultas/transferências autorizadas; revisão de conteúdo editado;
 arte nas fichas, normalização/decodificação de formatos e integração do
 backup de campanhas; automação declarativa.
 
-## Pacotes ativos na campanha (nota 0292)
+## Pacotes ativos na campanha (nota 0294)
 
 O mestre pode ativar a revisão instalada. O worker gera fragmentos de
 regras nativas (até 512 KB por JSON), armazenados por SHA-256. A campanha

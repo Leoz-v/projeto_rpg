@@ -1,3 +1,4 @@
+import { mapEffectFor } from './map-effects';
 import { recordedDiceTerms } from './damage-playback';
 import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
@@ -133,6 +134,7 @@ export function itemSpellEntry(
             parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
               ...(spell.area ? { area: spell.area } : {}),
               ...(spell.animation ? { animation: spell.animation } : {}),
+              ...mapEffectFor(ctx, 'spell', spell.id),
           },
         }
       : {}),

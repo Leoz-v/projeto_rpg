@@ -20,6 +20,7 @@ import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
 import { mutateVehicle } from './vehicles';
 import { mutateFaction } from './factions';
+import { mutateMapEffects } from './map-effects';
 import { mutateEncounter } from './encounters';
 import { mutateBastion } from './bastions';
 import { mutateItemDefinition } from './item-definitions';
@@ -131,6 +132,7 @@ export class HostSession extends SessionContext {
       bastionCatalog: restored?.bastionCatalog ?? {},
       // Sempre presente: os patches do catálogo vão direto a /content/<id> (nota 0232).
       content: restored?.content ?? {},
+      ...(restored?.mapEffects === undefined ? {} : { mapEffects: restored.mapEffects }),
       ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
@@ -597,6 +599,13 @@ export class HostSession extends SessionContext {
         if (revision !== intent.data.expectedRevision) throw violation('Preferências alteradas em outro dispositivo');
         return [{ op: 'add', path: '/sheetPreferences', value: { ...current, [playerId]: { revision: revision + 1, settings: intent.data.settings } } }];
       }
+      case 'map_effect.create':
+      case 'map_effect.update':
+      case 'map_effect.remove':
+      case 'map_effect.use':
+      case 'effect_sound.add':
+      case 'effect_sound.remove':
+        return mutateMapEffects(this, role, intent);
       case 'faction.create':
       case 'faction.update':
       case 'faction.remove':

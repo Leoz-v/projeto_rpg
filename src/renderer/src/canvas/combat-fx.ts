@@ -206,7 +206,7 @@ function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: F
   const place = (t: number) => along(from, end, bend, start + (1 - start) * Math.max(0, t));
   const t = age / flight;
   const alpha = event.hit ? 1 : 1 - clamp01((t - 0.75) / 0.25);
-  const size = Math.min(from.radius, target.radius);
+  const size = Math.min(from.radius, target.radius) * (event.design?.size ?? 1);
   const seed = event.index * 29 + 3;
   if (event.style === 'arrow') {
     if (t < 1) drawArrow(brush, event, size * 1.4, t, alpha, place);
@@ -301,7 +301,7 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
     if (!to) return { alive: false, lead: 0 };
     const square = WORLD_UNITS_PER_CELL * to.scale;
     const distance = Math.hypot(to.x - source.x, to.y - source.y);
-    const size = square * 0.62;
+    const size = square * 0.62 * (event.design?.size ?? 1);
     const start = Math.min(0.4, (source.radius * 0.8) / Math.max(1, distance));
     const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
     const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
@@ -326,9 +326,10 @@ function drawStill(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, age: n
 }
 
 /** Returns whether the effect still has something to show. */
-function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, target: FxAnchor, age: number): boolean {
+function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, anchor: FxAnchor, age: number): boolean {
+  const target = event.design ? { ...anchor, radius: anchor.radius * event.design.size } : anchor;
   if (source && travels(event)) {
-    const flight = contactMs(event, source, target);
+    const flight = contactMs(event, source, anchor);
     if (age >= flight + BURST_MS) return false;
     drawShot(brush, event, source, target, age, flight);
     return true;
@@ -353,7 +354,16 @@ function weaponOf({ style, element }: TokenFxEvent): FxCue['weapon'] {
 
 /** What an effect sounds like: as it leaves or swings, and as it lands. */
 export function cuesOf(event: CombatFxEvent): { leave?: FxCue; land?: FxCue } {
-  const { element } = event;
+  const { element, design } = event;
+  if (design && event.style !== 'hp' && event.style !== 'words') {
+    const { leave, land } = design.sounds;
+    const area = event.style === 'area';
+    const departs = area ? event.arrival !== 'none' : swings(event) || travels(event);
+    return {
+      ...(leave && departs ? { leave: { moment: !area && swings(event) ? 'swing' : 'launch', element, sound: leave, ...(area ? { strong: true } : {}) } } : {}),
+      ...(land && (area || event.hit) ? { land: { moment: area ? 'area' : 'hit', element, sound: land, ...(!area && event.critical ? { strong: true } : {}) } } : {}),
+    };
+  }
   if (event.style === 'area') return { ...(event.arrival === 'none' ? {} : { leave: { moment: 'launch', element, strong: true } }), land: { moment: 'area', element } };
   if (event.style === 'hp') return event.plain || event.change === 'damage' ? {} : { land: { moment: event.change === 'healing' ? 'heal' : 'shield', element } };
   if (event.style === 'words') return {};
@@ -365,6 +375,16 @@ export function cuesOf(event: CombatFxEvent): { leave?: FxCue; land?: FxCue } {
   };
 }
 
+/** How long an effect lasts from start to finish, without the words over the token. */
+export function lengthMs(event: TokenFxEvent | AreaFxEvent, source: FxAnchor, target: FxAnchor): number {
+  const pace = event.design?.speed ?? 1;
+  if (event.style !== 'area') return staggerMs(event) + (contactMs(event, source, target) + BURST_MS) / pace;
+  const { shape, arrival } = event;
+  const lead = arrival === 'fall' ? FALL_MS : arrival === 'shot' && shape.shape === 'circle'
+    ? flightMs(Math.hypot(shape.center.x * WORLD_UNITS_PER_CELL - source.x, shape.center.y * WORLD_UNITS_PER_CELL - source.y), WORLD_UNITS_PER_CELL / 2) : 0;
+  return (lead + AREA_MS) / pace;
+}
+
 /** Local attack and spell effects, drawn and voiced by code. No assets, network or state. */
 export class CombatFx {
   private readonly brush = new FxBrush();
@@ -373,7 +393,7 @@ export class CombatFx {
   readonly labels = this.brush.labels;
   private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number; cues?: number }[] = [];
 
-  constructor(private readonly sound: (cue: FxCue) => void = () => {}) {}
+  constructor(private readonly sound: (cue: FxCue) => void = () => {}, private readonly still: () => boolean = prefersReducedMistMotion) {}
 
   /** Whether anything is on the map right now. */
   get drawing(): boolean { return this.brush.drawing; }
@@ -394,22 +414,24 @@ export class CombatFx {
     if (!this.active.length) return;
     const { brush } = this;
     brush.begin();
-    const reduced = prefersReducedMistMotion();
+    const reduced = this.still();
     this.active = this.active.filter((item) => {
       const { event } = item;
+      const pace = event.design?.speed ?? 1;
+      brush.brightness = event.design?.glow ?? 1;
       const source = event.sourceTokenId === undefined ? undefined : anchor(event.sourceTokenId);
       if (event.style === 'area') {
         if (mapId !== event.mapId || (event.sourceTokenId !== undefined && !source)) return false;
         item.started ??= now + (reduced ? 0 : staggerMs(event));
         if (now < item.started) return true;
-        const { alive, lead } = drawAreaEvent(brush, event, source, now - item.started, reduced, lens);
-        if (!reduced) this.voice(item, now - item.started, lead);
+        const { alive, lead } = drawAreaEvent(brush, event, source, (now - item.started) * pace, reduced, lens);
+        if (!reduced) this.voice(item, (now - item.started) * pace, lead);
         return alive;
       }
       const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
       if (!target || (event.sourceTokenId !== undefined && !source)) return false;
       item.started ??= now + (reduced ? 0 : staggerMs(event));
-      const age = now - item.started;
+      const age = (now - item.started) * pace;
       if (age < 0) return true;
       if (event.style === 'hp') {
         // The blow already made its sound when it landed.
@@ -444,6 +466,13 @@ export class CombatFx {
       item.written = 1;
     }
     return drawWords(this.brush, target, wording, age, item.slot, reduced);
+  }
+
+  /** Forgets everything, so another scene can start from nothing. */
+  clear(): void {
+    this.active = [];
+    this.brush.begin();
+    this.brush.end();
   }
 
   destroy(): void {
