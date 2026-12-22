@@ -27,6 +27,8 @@ O cabeçalho reúne as ferramentas de cada papel. O jogador vê Fichas, Compênd
 - Nas abas de atributos e de seleção do grid, use ← e → para explorar as opções e Enter ou Espaço para confirmar a troca. Assim, mover o foco preserva o rascunho. Na lista de tamanhos recomendados, ↑ e ↓ atualizam a prévia.
 - Nos diálogos modais, Tab e Shift+Tab circulam pelos controles. Esc fecha o diálogo e o foco volta ao controle que o abriu, se ele continuar disponível.
 
+Para uma espera, use `LoadingNotice`: diga o que está acontecendo e, se for um arquivo que vem do Host, passe `asset` para mostrar a porcentagem. Não bloqueie a mesa durante a espera. Se ela puder falhar, ofereça "Tentar de novo"; se puder demorar sem saída, "Cancelar" ([decisão 0271](../docs/decisions/0271-avisos-de-carregamento.md)).
+
 Para pedir uma confirmação, use `confirmAction` ou `confirmThen` (`store/confirm.ts`), nunca `window.confirm`. O título faz a pergunta e nomeia o alvo, o detalhe diz as consequências, e o botão leva o nome da ação. Marque com `danger` o que apaga ou encerra algo ([decisão 0270](../docs/decisions/0270-confirmacoes-do-app.md)).
 
 No renderer, use `ModalDialog` com `ModalTitle` para diálogos bloqueantes e `ModeTabs` para modos que exigem confirmação. Esses componentes compartilham o comportamento do React Aria. O CSS da mesa define a aparência e os componentes de cada tela mantêm os dados dos formulários.

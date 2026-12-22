@@ -1,3 +1,4 @@
+import { LoadingNotice } from './LoadingNotice';
 import { WORLD_UNITS_PER_CELL, type Point } from '../../../shared/protocol';
 import { spaceSquares } from 'rules-engine/space';
 import { ScenePins } from './ScenePins';
@@ -172,6 +173,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const viewerRef = useRef<ActiveViewer | null>(null);
   const [viewer, setViewer] = useState<ActiveViewer | null>(null);
   const [loading, setLoading] = useState(true);
+  const [stage, setStage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [landingPreview,setLandingPreview]=useState<LandingPreview|undefined>();
   const [teleportPending,setTeleportPending]=useState(false);
   const pendingTeleport=useRef<ReturnType<typeof getAreaPlacement>>(null);
@@ -204,6 +208,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     let active: ActiveViewer | null = null;
 
     setLoading(true);
+    setStage(null);
+    setFailed(false);
     setError(null);
     setCamMode(draftOnly?'top_down':'perspective');
 
@@ -235,6 +241,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           bgImage = await load2dBackgroundImage(bgHash);
         } catch (err: unknown) {
           if (!isCancelled()) {
+            setFailed(true);
             setError(err instanceof Error ? err.message : 'Não foi possível carregar a imagem do mapa 2D');
           }
         }
@@ -424,6 +431,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       const raw: unknown = await response.json();
       const doc = parseMapDocument(raw, mapName);
       if (isCancelled()) return;
+      setStage('montando o terreno');
 
       const surfaceGrid = gridFromMapDocument(doc);
       const interiorGrid = interiorGridFromMapDocument(doc);
@@ -661,6 +669,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         viewCenter: () => cameraTargetToWorld2d(scene.orbit.target.x, scene.orbit.target.z),
       });
 
+      setStage('colocando os objetos');
       await assets.loadCatalog();
       if (isCancelled()) return;
       if (doc.props.length > 0) {
@@ -694,6 +703,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     void mount.catch((err: unknown) => {
       if (isCancelled()) return;
       setLoading(false);
+      setFailed(true);
       setError(err instanceof Error ? err.message : 'Não foi possível abrir o mapa 3D');
     });
 
@@ -705,7 +715,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       latest.current.onStage(null);
       active?.destroy();
     };
-  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents,draftOnly]);
+  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents,draftOnly,attempt]);
 
   const { state, info } = view;
   const globalPlacement=useAreaPlacement();
@@ -988,10 +998,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         bakedPropLights={bakedPropLights} targetedIds={targetedIds} onToggleTarget={onToggleTarget}
         onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}
       <ActiveEffectsHud view={view} selectedIds={selectedIds} />
-      {loading && <p className="map-empty hint">Carregando mapa 3D…</p>}
+      {loading && <LoadingNotice className="map-loading" label={stage ? `Carregando mapa 3D… (${stage})` : 'Carregando mapa 3D…'} asset={stage ? null : sceneHash ?? bgHash} />}
       {error && (
         <p className="map-error error" role="alert">
           {error}
+          {failed && <button type="button" className="secondary" onClick={() => { setAttempt(n => n + 1); }}>Tentar de novo</button>}
         </p>
       )}
     </section>

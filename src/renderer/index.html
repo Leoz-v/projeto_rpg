@@ -7,9 +7,14 @@
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vtt-asset: vtt-3d:; connect-src 'self' data: blob: vtt-asset: vtt-3d:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>VTT</title>
+    <!-- Antes do CSS e do código da tela: o fundo de `tokens.css` e o aviso de abertura. -->
+    <style>
+      html { background: #101217; color: #f5f0e6; font-family: system-ui, sans-serif; }
+      .startup { display: grid; place-items: center; height: 100vh; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main class="startup" aria-busy="true" role="status">Abrindo…</main></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

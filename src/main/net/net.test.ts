@@ -59,7 +59,7 @@ async function host(options: Partial<HostServerOptions> = {}): Promise<{ server:
   return { server, session, url: `ws://127.0.0.1:${port}` };
 }
 
-async function join(url: string, displayName: string, extra: { playerId?: string; password?: string; protocolVersion?: number; identityPrivateKey?: string } = {}): Promise<HostClient> {
+async function join(url: string, displayName: string, extra: { playerId?: string; password?: string; protocolVersion?: number; identityPrivateKey?: string; onAccepted?: () => void; onAssetProgress?: (sha256: string, received: number, total: number) => void } = {}): Promise<HostClient> {
   const client = await HostClient.connect({ url, playerId: extra.playerId ?? randomUUID(), displayName, appVersion: '0.1.0', identityPrivateKey: generateIdentityPrivateKey(), ...extra });
   clients.push(client);
   return client;
@@ -636,7 +636,8 @@ describe('chat window (note 0047)', () => {
       } });
       session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mapa', width: 10, height: 10, background: pngSha } });
       session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cena', width: 10, height: 10, scene3d: jsonSha } });
-      const ana = await join(url, 'Ana');
+      const progress: [string, number, number][] = [];
+      const ana = await join(url, 'Ana', { onAssetProgress: (...step) => { progress.push(step); } });
       const bia = await join(url, 'Bia');
       const download = ana.requestAsset(pngSha);
       await started;
@@ -648,6 +649,7 @@ describe('chat window (note 0047)', () => {
       release();
       await expect(download).resolves.toEqual({ bytes: png, mime: 'image/png' });
       await expect(second).resolves.toEqual({ bytes: json, mime: 'application/json' });
+      expect(progress.filter(([sha]) => sha === pngSha)).toEqual([[pngSha, 1, 3], [pngSha, 2, 3], [pngSha, 3, 3]]);
       expect(syncRead).not.toHaveBeenCalled();
     } finally {
       release();

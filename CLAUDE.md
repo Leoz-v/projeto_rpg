@@ -96,6 +96,8 @@ A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por 
 
 As confirmações usam `confirmAction` ou `confirmThen` (`store/confirm.ts`), com o visual do app, nunca `window.confirm` ([decisão 0270](docs/decisions/0270-confirmacoes-do-app.md)).
 
+As esperas usam `LoadingNotice`, que surge depois de 0,3 s sem bloquear a mesa e mostra a porcentagem dos arquivos vindos do Host (`store/loading.ts`). Entrar numa mesa pode ser cancelado ([decisão 0271](docs/decisions/0271-avisos-de-carregamento.md)).
+
 Em Cenas da campanha, o mestre pode pré-visualizar e transferir o grupo para uma cena 2D fora de combate (nota 0257).
 
 Em Encontros, o mestre pode instanciar os tokens ocultos e revelar o grupo pelo encontro salvo (nota 0253).
