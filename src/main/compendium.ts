@@ -1,9 +1,10 @@
-import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
 import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
 import { homebrewRestoration, type Token } from '../shared/protocol';
-import { tokenBlock, tokenCombatDefenses } from './session/token-block';
+import { tokenBlock, tokenCombatDefenses, tokenNpcMovementSpeeds } from './session/token-block';
+import { resolveNpcVisionProfile } from './session/vision';
 
 /**
  * Consultas ao compêndio para a tela. O compêndio fica no processo main (o
@@ -178,7 +179,7 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
     { sense: 'tremorsense', feet: vision.tremorsenseFeet },
     { sense: 'truesight', feet: vision.truesightFeet },
   ].filter(entry => entry.feet > 0);
-  return { creature, spells: spellList, skillEntries, defenses: { ...defensePresentation(base.defenses), reminders: base.reminders, senseEntries }, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
+  return { creature, proficiencyBonus: monsterProficiencyBonus(creature.cr), spells: spellList, skillEntries, defenses: { ...defensePresentation(base.defenses), reminders: base.reminders, senseEntries }, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
 }
 
 /** Ações de ataque e de salvaguarda de um monstro (as de texto e Spellcasting ficam no bloco, para o mestre). */
@@ -232,6 +233,20 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   const conditions = withoutRevealed(effectiveConditions(token.conditions.active.map(c => c.condition)), token.spellEffects.flatMap(a => a.effects));
   const result = tokenCombatDefenses(creature, token, conditions, id => compendium.items.find(item => item.id === id));
   const { defenses } = result;
+  const speedTotals = tokenNpcMovementSpeeds(creature, token, conditions, token.conditions.exhaustion);
+  const speed: Creature['speed'] = { ...creature.speed, walk: speedTotals.walk };
+  for (const mode of ['fly', 'climb', 'swim', 'burrow'] as const) {
+    if (creature.speed[mode] !== undefined || speedTotals[mode] > 0) speed[mode] = speedTotals[mode];
+  }
+  const vision = resolveNpcVisionProfile(creature, token);
+  const senseEntries = [
+    { sense: 'normal', feet: vision.blinded ? 0 : vision.normalRangeFeet ?? 0 },
+    { sense: 'darkvision', feet: vision.darkvisionFeet },
+    { sense: 'magical_darkness', feet: vision.magicalDarknessVisionFeet },
+    { sense: 'blindsight', feet: vision.blindsightFeet },
+    { sense: 'tremorsense', feet: vision.tremorsenseFeet },
+    { sense: 'truesight', feet: vision.truesightFeet },
+  ].filter(entry => entry.feet > 0);
   // Do not present a fallback catalog block as a known active form.
   const shape = token.form ? resolveCreature(compendium.creatures, compendium.spells, token.form.monsterId) : undefined;
   const variantBase = token.form ? (token.form.swap ? shape : undefined)
@@ -250,7 +265,7 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   };
   return {
     ...(resolved ? { resolved } : {}),
-    baseAc: creature.ac, ac: result.ac,
+    baseAc: creature.ac, ac: result.ac, acBreakdown: result.acBreakdown, speed, senseEntries,
     armorCastBlocked: result.armorCastBlocked,
     ...defensePresentation(defenses),
     reminders: result.reminders,

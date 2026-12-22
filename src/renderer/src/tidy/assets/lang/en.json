@@ -696,6 +696,7 @@
       "PortraitShape": {
         "option": {
           "round": "Round",
+          "full": "Full",
           "square": "Square",
           "token": "Token",
           "transparent": "Transparent"

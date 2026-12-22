@@ -1,6 +1,7 @@
-import { availableMonsterUses, type Creature, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterSpells, monsterUsesAtTurnStart, pendingRecharges, RECHARGE_DIE, withMonsterUse } from 'rules-engine';
+import { availableMonsterUses, currentHitPoints, exhaustionAfterLongRest, lockedExhaustion, MIN_HP_TO_REST, monsterUsesAfterRest, type Creature, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterSpells, monsterUsesAtTurnStart, pendingRecharges, RECHARGE_DIE, withMonsterUse } from 'rules-engine';
 import { type IntentData, NO_MONSTER_USES, type PatchOp, type Role, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
+import { healingBlocked } from './monster-damage';
 
 /** Usos limitados e recarga dos monstros (nota 0064). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -56,11 +57,27 @@ export function changeMonsterUse(ctx: SessionContext, playerId: string, role: Ro
   return [setSpent(token, withMonsterUse(token.uses.spent, feature.id, -1))];
 }
 
-/** O monstro descansou: todos os usos voltam. */
+/** Explicit rests apply to the individual NPC; legacy calls only reset the usage record. */
 export function restMonster(ctx: SessionContext, data: IntentData<'monster.rest'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
-  creatureOfToken(ctx, token);
-  return [setSpent(token, { ...NO_MONSTER_USES.spent })];
+  const creature = creatureOfToken(ctx, token);
+  if (data.kind === undefined) return [setSpent(token, { ...NO_MONSTER_USES.spent })];
+  const kind = data.kind === 'refresh' ? 'long' : data.kind;
+  if (ctx.current.combat) throw violation('Não dá para descansar durante o combate');
+  if (token.summon !== null || token.form || token.shift || !token.hp) throw violation('Descanso indisponível para este token');
+  if (token.dead || currentHitPoints(token.hp.max, token.hp) < MIN_HP_TO_REST) throw violation('O monstro precisa de pelo menos 1 PV para descansar');
+  const ops: PatchOp[] = [setSpent(token, monsterUsesAfterRest(featuresOf(ctx, creature), token.uses.spent, kind))];
+  if (kind === 'long') {
+    const damage = healingBlocked(ctx, token) === undefined ? 0 : token.hp.damage;
+    if (damage !== token.hp.damage || token.hp.temp !== 0) {
+      ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, damage, temp: 0 } });
+    }
+    const exhaustion = exhaustionAfterLongRest(token.conditions.exhaustion, lockedExhaustion(token.conditions.exhaustionFrom));
+    if (exhaustion !== token.conditions.exhaustion) {
+      ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'conditions', 'exhaustion'), value: exhaustion });
+    }
+  }
+  return ops;
 }
 
 /** No covil, alguns limites são maiores. */

@@ -93,6 +93,8 @@ export {
 export {
   attackedByEffects,
   creatureAc,
+  creatureAcDetails,
+  type CreatureAcContribution,
   creatureAttacksAgainst,
   creatureReminders,
   creatureRollEffects,
@@ -119,7 +121,7 @@ export {
   zeroHpSaveOf,
 } from './monster-reactions';
 export { type TargetDamage, targetDamage } from './target-damage';
-export { availableMonsterUses, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterUsesAtTurnStart, monsterSpellUseId, monsterUseMax, type MonsterUseLimit, pendingRecharges, RECHARGE_DIE, withMonsterUse } from './monster-uses';
+export { availableMonsterUses, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterUsesAtTurnStart, monsterUsesAfterRest, monsterSpellUseId, monsterUseMax, type MonsterUseLimit, pendingRecharges, RECHARGE_DIE, withMonsterUse } from './monster-uses';
 export { multiattackFits, type MultiattackSlot, multiattackSlots } from './multiattack';
 export { type MonsterSpell, monsterSpells, spellcastingOf } from './monster-spells';
 export { checkActionCasts, COUNTERSPELL, COUNTERSPELL_ID, counterable, counterRefundsSlot, spellReflected, spellReflectionOf, type SpellReflectionTrait } from './counterspell';

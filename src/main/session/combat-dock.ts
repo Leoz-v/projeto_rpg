@@ -54,6 +54,7 @@ export function addEvent(ctx: SessionContext, data: IntentData<'combat.add_event
 function npcDefeated(state: SessionState, id: string) {
   const token = state.tokens[id];
   if (!token || token.characterId || token.ownerIds.length) return undefined;
+  if (token.npcDeathSaves) return token.dead;
   return token.dead || (!!token.hp && currentHitPoints(token.hp.max, token.hp) <= 0);
 }
 

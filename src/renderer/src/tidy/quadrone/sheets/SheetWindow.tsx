@@ -34,6 +34,7 @@ export interface SheetWindowProps {
   onToggleUnlocked?: () => void;
   editInSidebar?: boolean;
   editInTitle?: boolean;
+  compactActorHeader?: boolean;
   headerControls?: readonly ProjetoRpgHeaderControl[];
   extensionApi?: ProjetoRpgTidyApi;
   controlContext?: unknown;
@@ -65,6 +66,7 @@ export function SheetWindow({
   onToggleUnlocked,
   editInSidebar = false,
   editInTitle = false,
+  compactActorHeader = false,
   headerControls = [],
   extensionApi,
   controlContext,
@@ -84,7 +86,7 @@ export function SheetWindow({
 
   const modeLabel = unlocked ? 'Alternar para Modo Jogo' : 'Alternar para Modo Edição';
   const modeToggle = canEdit && onToggleUnlocked && (
-    <button type="button" className={`header-control${unlocked ? ' active' : ''}${editInSidebar ? ' item-reference-lock' : ''}`}
+    <button type="button" className={`header-control${unlocked ? ' active' : ''}${editInSidebar ? ' item-reference-lock' : ''}${compactActorHeader ? ' npc-mode-toggle' : ''}`}
       title={modeLabel} aria-label={editInSidebar || editInTitle ? modeLabel : undefined} aria-pressed={unlocked} onClick={onToggleUnlocked}>
       <i className={`fas fa-${unlocked ? 'lock-open' : 'lock'}`} aria-hidden="true" />
       {!editInSidebar && !editInTitle && <span>{unlocked ? 'Edição' : 'Jogo'}</span>}
@@ -113,6 +115,8 @@ export function SheetWindow({
                 <i className={`${iconClass} color-text-gold`} aria-hidden="true" />
                 <span className="header-item-type-label truncate" title={subtitle}>{subtitle}</span>
               </div>
+            ) : compactActorHeader ? (
+              <>{modeToggle}{!floating && <span className="font-default-small color-text-lighter">{title}</span>}</>
             ) : (
               <>
                 <i className={`${iconClass} color-text-gold`} />

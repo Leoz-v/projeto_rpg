@@ -81,16 +81,29 @@ const sourced = (list: readonly NamedEffects[]): Sourced[] =>
   list.flatMap(({ name, effects }) => effects.filter(supported).map((effect) => ({ effect, source: { kind: 'rule', id: 'spell_effect', name } })));
 
 /** CA do bloco com os bônus e, por fim, o mínimo (Barkskin). */
-export function creatureAc(base: number, list: readonly NamedEffects[]): number {
-  let ac = base;
-  let minimum = 0;
-  for (const { effect } of sourced(list)) {
-    if (effect.type === 'flat_bonus' && effect.target === 'ac' && typeof effect.value === 'number') ac += effect.value;
-    else if (effect.type === 'minimum_ac') minimum = Math.max(minimum, effect.value);
+export interface CreatureAcContribution { label: string; value: number; kind: 'base' | 'bonus' | 'minimum' }
+
+/** The same arithmetic drives both combat CA and its visible attributions. */
+export function creatureAcDetails(base: readonly CreatureAcContribution[], list: readonly NamedEffects[]): { ac: number; breakdown: CreatureAcContribution[] } {
+  const breakdown = [...base];
+  let ac = base.reduce((sum, entry) => sum + entry.value, 0);
+  let floor: { label: string; value: number } = { label: 'CA mínima', value: 0 };
+  for (const { effect, source } of sourced(list)) {
+    if (effect.type === 'flat_bonus' && effect.target === 'ac' && typeof effect.value === 'number') {
+      ac += effect.value;
+      breakdown.push({ label: source.name, value: effect.value, kind: 'bonus' });
+    } else if (effect.type === 'minimum_ac' && effect.value > floor.value) floor = { label: source.name, value: effect.value };
   }
-  return Math.max(ac, minimum);
+  if (ac < floor.value) {
+    breakdown.push({ label: `${floor.label} (mínimo ${floor.value})`, value: floor.value - ac, kind: 'minimum' });
+    ac = floor.value;
+  }
+  return { ac, breakdown };
 }
 
+export function creatureAc(base: number, list: readonly NamedEffects[]): number {
+  return creatureAcDetails([{ label: 'CA do bloco', value: base, kind: 'base' }], list).ac;
+}
 /** Resistências, vulnerabilidades e imunidades dos efeitos, somadas às do bloco. */
 export function withEffectDefenses(defenses: Defenses, list: readonly NamedEffects[]): Defenses {
   const out: Defenses = {
@@ -130,7 +143,7 @@ function rollTargets(roll: ConditionRoll): string[] {
     case 'attack':
       return ['d20_test', 'attack.all', ...(roll.attackKind === 'spell' ? [] : ['attack.weapon']), ...(roll.attackKind ? [`attack.${roll.attackKind}`] : [])];
     case 'save':
-      return ['d20_test', 'save.all', ...(roll.ability ? [`save.${roll.ability}`] : [])];
+      return ['d20_test', 'save.all', ...(roll.deathSave ? ['death_save'] : []), ...(roll.ability ? [`save.${roll.ability}`] : [])];
     case 'initiative':
       // Iniciativa é um teste de Destreza.
       return ['d20_test', 'check.all', 'check.dex', 'initiative'];

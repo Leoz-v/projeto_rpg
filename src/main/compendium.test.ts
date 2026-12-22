@@ -133,6 +133,26 @@ it('derives effective NPC defenses without mutating the published statblock', ()
   const effective = npcDefenseView(compendium, token);
   expect(effective).toMatchObject({ baseAc: original, ac: (original ?? 0) + 1 });
   expect(effective?.reminders).toContain('Acessório defensivo adicional: Ring of Protection');
+  expect(effective?.acBreakdown).toEqual([
+    { label: 'CA do bloco', value: original, kind: 'base' },
+    { label: 'Ring of Protection', value: 1, kind: 'bonus' },
+  ]);
+  const adjusted: Token = { ...token, conditions: { active: [], exhaustion: 1 }, spellEffects: [{ id: '00000000-0000-4000-8000-000000000003', name: 'Spell', effects: [{ type: 'minimum_ac', value: 20 }, { type: 'grant_speed', speed: 'fly', value: 60 }, { type: 'flat_bonus', target: 'speed.walk', value: 10 }] }] };
+  const changed = npcDefenseView(compendium, adjusted);
+  expect(changed?.ac).toBe(20);
+  expect(changed?.acBreakdown?.at(-1)).toEqual({ label: 'Spell (mínimo 20)', value: 20 - ((original ?? 0) + 1), kind: 'minimum' });
+  expect(changed?.acBreakdown?.reduce((sum, entry) => sum + entry.value, 0)).toBe(changed?.ac);
+  expect(changed?.speed).toMatchObject({ walk: 35, fly: 55 });
+  const withSpecialSpeeds = { ...compendium, creatures: compendium.creatures.map(creature => creature.id === 'goblin_warrior' ? { ...creature, speed: { ...creature.speed, swim: 20, burrow: 15 } } : creature) };
+  expect(npcDefenseView(withSpecialSpeeds, adjusted)?.speed).toMatchObject({ walk: 35, fly: 55, swim: 15, burrow: 10 });
+  const grappled = npcDefenseView(withSpecialSpeeds, { ...adjusted, conditions: { ...adjusted.conditions, active: [{ condition: 'grappled' }] } });
+  expect(grappled?.speed).toMatchObject({ walk: 0, swim: 0, burrow: 0 });
+  expect(changed?.senseEntries).toContainEqual({ sense: 'darkvision', feet: 60 });
+  const blinded = npcDefenseView(compendium, { ...adjusted, conditions: { ...adjusted.conditions, active: [{ condition: 'blinded' }] } });
+  expect(blinded?.senseEntries).not.toContainEqual({ sense: 'darkvision', feet: 60 });
+  const dead = npcDefenseView(compendium, { ...adjusted, dead: true });
+  expect(dead?.speed?.walk).toBe(0);
+  expect(dead?.senseEntries).toEqual([]);
   expect(effective?.resolved?.key).toBe(npcBlockKey(token));
   expect(effective?.resolved?.block.creature.id).toBe('goblin_warrior');
   const shape = monsterBlock(compendium, 'wolf')?.creature;

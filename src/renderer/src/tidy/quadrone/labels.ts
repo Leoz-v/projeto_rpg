@@ -174,6 +174,8 @@ export function conditionLabel(condition: string): string {
 }
 
 export function senseLabel(sense: string): string {
+  if (sense === 'normal') return 'Visão normal';
+  if (sense === 'magical_darkness') return 'Visão em Escuridão Mágica';
   return (SENSE_LABEL as Record<string, string>)[sense] ?? humanizeId(sense);
 }
 

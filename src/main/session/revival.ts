@@ -56,7 +56,12 @@ export function applyRevive(
       if (!target.hp) throw violation(`${target.name} não tem PV definidos: o mestre aplica`);
       const problem = reviveProblem(part.mode, { currentHp: currentHitPoints(target.hp.max, target.hp), dead: target.dead });
       if (problem !== undefined) throw violation(`${target.name} ${problem}`);
-      if (part.mode === 'stabilize') throw violation(`${target.name}: um monstro com 0 PV está morto`);
+      if (part.mode === 'stabilize') {
+        if (!target.npcDeathSaves) throw violation('O monstro com 0 PV está morto');
+        ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'npcDeathSaves'), value: stabilized(target.npcDeathSaves) });
+        results.push({ targetTokenId: target.id, targetName: target.name, notes: ['Estável'] });
+        continue;
+      }
       const hp = revivedHp(part.hp ?? 1, target.hp.max);
       ops.push(
         { op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { max: target.hp.max, damage: target.hp.max - hp, temp: 0 } },

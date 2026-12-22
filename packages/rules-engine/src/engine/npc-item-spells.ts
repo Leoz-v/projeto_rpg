@@ -3,6 +3,7 @@ import type { Item, MagicItem } from '../schemas/item';
 import type { InventoryEntry } from '../schemas/inventory';
 import { type ItemCaster, itemMagicProblems, itemSpellCosts, itemSpellLevel } from './item-charges';
 import { spellcastingOf } from './monster-spells';
+import { monsterProficiencyBonus } from './math';
 
 type CastingItem = MagicItem & { casting: NonNullable<MagicItem['casting']> };
 
@@ -20,7 +21,7 @@ export function npcItemCastingProblems(item: CastingItem, entry: InventoryEntry,
 }
 
 export function npcItemCaster(creature: Creature, item: CastingItem): ItemCaster {
-  const proficiency = 2 + Math.floor((Math.max(1, creature.cr) - 1) / 4);
+  const proficiency = monsterProficiencyBonus(creature.cr);
   const own: ItemCaster = spellcastingOf(creature) ?? { ability: 'int', modifier: 0, saveDc: 8 + proficiency, attackBonus: proficiency };
   return { ...own, saveDc: item.casting.saveDc ?? own.saveDc, attackBonus: item.casting.attackBonus ?? own.attackBonus };
 }

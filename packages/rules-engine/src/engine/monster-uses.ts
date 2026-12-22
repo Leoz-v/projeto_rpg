@@ -30,6 +30,16 @@ export function monsterUsesAtTurnStart(features: readonly LimitedFeature[], spen
   return Object.fromEntries(Object.entries(spent).filter(([id]) => !back.has(id)));
 }
 
+/** Recharge X-Y returns on either rest; daily and long-rest limits only on a long rest. */
+export function monsterUsesAfterRest(features: readonly LimitedFeature[], spent: Readonly<Record<string, number>>, kind: 'short' | 'long'): Record<string, number> {
+  const recovered = new Set(features.flatMap(({ id, limit }) => {
+    if (!limit) return [];
+    if ('recharge' in limit || ['turn', 'round', 'short_rest'].includes(limit.per) || (kind === 'long' && ['day', 'long_rest'].includes(limit.per))) return [id];
+    return [];
+  }));
+  return Object.fromEntries(Object.entries(spent).filter(([id]) => !recovered.has(id)));
+}
+
 export const RECHARGE_DIE = 6;
 
 /** Máximo de usos: 1 na recarga; por dia, o publicado (no covil, o do covil). */

@@ -641,6 +641,7 @@
             "PortraitShape": {
                 "option": {
                     "round": "Redondo",
+                    "full": "Completo",
                     "square": "Quadrado",
                     "token": "Token",
                     "transparent": "Transparente"

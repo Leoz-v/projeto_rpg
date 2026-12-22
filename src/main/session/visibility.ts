@@ -563,10 +563,16 @@ function redactCombat(
 }
 
 function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionResult): Token {
+  // Nem o dono do PdM pode consultar a lealdade: é uma nota do mestre.
+  if (viewer.role !== 'gm' && token.npcLoyalty !== undefined) {
+    token = { ...token };
+    delete token.npcLoyalty;
+  }
   if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
     token = { ...token };
     delete token.npcJournal;
     delete token.npcBiography;
+    delete token.npcDeathSaves;
     delete token.npcInventory;
   }
   if (viewer.role !== 'gm' && detection && detection.level === DETECTION_LEVELS.IMPRECISE) {
@@ -1238,7 +1244,7 @@ function combatQueueOps(key: (typeof COMBAT_QUEUES)[number], before: CombatQueue
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
-const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory|npcBiography)(?:\/|$)/;
+const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory|npcBiography|npcDeathSaves)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
@@ -1311,6 +1317,8 @@ export function opsFor(
     return getDetAfter(id).level === DETECTION_LEVELS.PRECISE;
   };
 
+  const replacesTokens = projectedOps.some(op => op.path === '/tokens' && op.op !== 'remove');
+  let projectedTokenCollection = false;
   const projectedJournals = new Set<string>();
   const filtered = projectedOps.flatMap((op): PatchOp[] => {
     if (op.path === '/rollRequest' || op.path.startsWith('/rollRequest/')) {
@@ -1416,6 +1424,16 @@ export function opsFor(
       return map ? [{ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: visibleLights(map, state, viewer, isPreciseForLights) }] : [];
     }
 
+    // Uma substituição inteira usa o estado final já projetado. Não duplique
+    // patches de membros ou transições depois de entregar a coleção.
+    if (replacesTokens && (op.path === '/tokens' || op.path.startsWith('/tokens/'))) {
+      if (op.path !== '/tokens' || projectedTokenCollection) return [];
+      projectedTokenCollection = true;
+      return [{ op: 'replace', path: '/tokens', value: Object.fromEntries(Object.entries(state.tokens).flatMap(([id, token]) =>
+        isVisible(id) ? [[id, redactToken(token, viewer, getDetAfter(id))]] : [])) }];
+    }
+    // O valor da lealdade não acompanha patches parciais nem para o dono.
+    if (/^\/tokens\/[^/]+\/npcLoyalty(?:\/|$)/.test(op.path)) return [];
     const tokenAny = TOKEN_ANY_PATH.exec(op.path);
     if (tokenAny?.[1] !== undefined) {
       const tokenId = tokenAny[1];
@@ -1499,6 +1517,7 @@ export function opsFor(
     if ((before.level === DETECTION_LEVELS.PRECISE) !== (after.level === DETECTION_LEVELS.PRECISE)
       || Boolean(oldToken?.ownerIds.includes(viewer.playerId)) !== Boolean(newToken?.ownerIds.includes(viewer.playerId))
       || oldToken?.characterId !== newToken?.characterId) chatVisibilityChanged = true;
+    if (replacesTokens) continue;
     if (!before.visible && after.visible) {
       const token = state.tokens[id];
       if (token) filtered.push({ op: 'add', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });

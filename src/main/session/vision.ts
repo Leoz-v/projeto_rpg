@@ -76,6 +76,34 @@ function creatureHasPoisonousAttack(creature: ReturnType<SessionDeps['creature']
   return false;
 }
 
+/** Vision for an already resolved NPC, shared by Host visibility and sheet vitals. */
+export function resolveNpcVisionProfile(creature: NonNullable<ReturnType<SessionDeps['creature']>>, token: Pick<Token, 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
+  readonly visionMode?: Token['visionMode']; readonly visionStatuses?: Token['visionStatuses']; readonly spellEffects?: Token['spellEffects'];
+}): VisionProfile {
+  const tokenConditions = outlined(token.conditions.active.map(c => c.condition), token.spellEffects ?? []);
+  const manualStatuses = collectManualTokenStatuses({ dead: token.dead, elevation: token.elevation, visionStatuses: token.visionStatuses ?? [] });
+  const preferredVisionMode = token.visionMode ?? null;
+  const raw = creatureVisionProfile(creature, tokenConditions);
+  const base =
+    token.visionFeet !== null && !raw.blinded ? { ...raw, normalRangeFeet: token.visionFeet } : raw;
+  const actorExtras: ActorVisionDerivationInput = {
+    kind: 'npc',
+    passivePerception: creature.passivePerception,
+    features: creature.traits.map((t) => ({ name: t.name, description: t.description })),
+    activeEffects: (token.spellEffects ?? []).map((a) => ({ name: a.name })),
+    hasActiveSpellEffect: (token.spellEffects ?? []).some((a) => a.spell !== undefined),
+    hasPoisonousAttack: creatureHasPoisonousAttack(creature),
+    speaksLanguageOrTelepathy: typeof creature.languages === 'string' && creature.languages.trim().length > 0 && creature.languages.trim() !== '—',
+  };
+  return enrichVisionProfile({
+    base,
+    activeConditions: tokenConditions,
+    manualStatuses,
+    preferredVisionMode,
+    actorExtras,
+  });
+}
+
 export function resolveTokenVisionProfile(
   state: Pick<SessionState, 'characters' | 'content'>,
   token: Pick<Token, 'characterId' | 'monsterId' | 'form' | 'shift' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
@@ -138,25 +166,7 @@ export function resolveTokenVisionProfile(
   if (token.monsterId !== null) {
     const creature = tokenBlock((id) => deps.creature(id, state), token);
     if (creature) {
-      const raw = creatureVisionProfile(creature, tokenConditions);
-      const base =
-        token.visionFeet !== null && !raw.blinded ? { ...raw, normalRangeFeet: token.visionFeet } : raw;
-      const actorExtras: ActorVisionDerivationInput = {
-        kind: 'npc',
-        passivePerception: creature.passivePerception,
-        features: creature.traits.map((t) => ({ name: t.name, description: t.description })),
-        activeEffects: (token.spellEffects ?? []).map((a) => ({ name: a.name })),
-        hasActiveSpellEffect: (token.spellEffects ?? []).some((a) => a.spell !== undefined),
-        hasPoisonousAttack: creatureHasPoisonousAttack(creature),
-        speaksLanguageOrTelepathy: typeof creature.languages === 'string' && creature.languages.trim().length > 0 && creature.languages.trim() !== '—',
-      };
-      return enrichVisionProfile({
-        base,
-        activeConditions: tokenConditions,
-        manualStatuses,
-        preferredVisionMode,
-        actorExtras,
-      });
+      return resolveNpcVisionProfile(creature, token);
     }
   }
 

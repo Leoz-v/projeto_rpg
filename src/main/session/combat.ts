@@ -16,6 +16,7 @@ import { monsterTraitRoll } from './monster-traits';
 import { rechargeMonster } from './monsters';
 import { cancelRest } from './rest';
 import { changeCharacterHp, rollDeathSave } from './vitality';
+import { independentNpc, rollNpcDeath } from './npc-death';
 
 /** Combate, iniciativa, turnos, lembretes de turno e fim das durações (notas 0039, 0042 e 0043). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -346,9 +347,11 @@ export function turnStart(ctx: SessionContext, playerId: string, state: SessionS
   const dying = character !== undefined && sheet !== undefined && isDying(currentHitPoints(sheet.hpMax.total, character.hp), character.deathSaves);
   // Aura of Life (nota 0139): quem começa o turno com 0 PV na aura recupera 1 PV antes da salvaguarda, e não a rola.
   const auraOfLife = sheet?.triggers.some((t) => t.kind === 'heal' && t.atZero === true) === true;
-  const save = dying && !auraOfLife ? rollDeathSave(ctx, playerId, state, character.id) : [];
+  const npcDying = token && independentNpc(token) && token.hp && token.npcDeathSaves && !token.dead && isDying(currentHitPoints(token.hp.max, token.hp), token.npcDeathSaves);
+  const save = dying && !auraOfLife ? rollDeathSave(ctx, playerId, state, character.id) : npcDying ? rollNpcDeath(ctx, playerId, token) : [];
   // Recargas do monstro (nota 0064).
-  const recharge = rechargeMonster(ctx, playerId, state, tokenId);
+  const afterSave = save.length > 0 ? applyPatch(state, save) : state;
+  const recharge = rechargeMonster(ctx, playerId, afterSave, tokenId);
   // Os usos que voltam no início do turno (Peerless Aim; nota 0105).
   const refill = character && sheet ? resourcesAtTurnStart(sheet.resources, character.resourcesSpent) : undefined;
   const refilled: PatchOp[] =
@@ -356,7 +359,7 @@ export function turnStart(ctx: SessionContext, playerId: string, state: SessionS
       ? [{ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: refill }]
       : [];
   // As auras dos monstros em quem começa o turno nelas (Fear Aura, Stench; nota 0100).
-  return [...save, ...refilled, ...recharge, ...triggers(ctx, playerId, save.length > 0 ? applyPatch(state, save) : state, 'turn_start', tokenId), ...auraSaves(ctx, playerId, state, tokenId), ...characterAuraDamage(ctx, playerId, state, tokenId)];
+  return [...save, ...refilled, ...recharge, ...triggers(ctx, playerId, afterSave, 'turn_start', tokenId), ...auraSaves(ctx, playerId, state, tokenId), ...characterAuraDamage(ctx, playerId, state, tokenId)];
 }
 
 /**

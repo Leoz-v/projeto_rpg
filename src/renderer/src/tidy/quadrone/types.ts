@@ -30,7 +30,7 @@ export type TidyBuiltInTabId =
 export type TidyTabId = TidyBuiltInTabId | (string & {});
 export type TidySidebarTabId = 'skills' | 'traits' | 'skills-and-traits' | 'favorites';
 export type TidyTheme = 'theme-dark' | 'theme-light';
-export type PortraitShape = 'round' | 'square' | 'transparent' | 'token';
+export type PortraitShape = 'round' | 'square' | 'transparent' | 'full' | 'token';
 
 export type SheetDetail =
   | { title: string; stat: Stat; signedTotal: boolean }

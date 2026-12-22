@@ -1,7 +1,7 @@
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, NpcLoyaltySchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_PARTY_TRANSFER_TOKENS, MAX_ROUTE_WAYPOINTS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, LightTintPercentSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
@@ -225,8 +225,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         rotation: TokenRotationSchema.optional(),
         elevation: TokenElevationSchema.optional(),
         elevationMode: z.enum(['fly', 'climb']).optional(),
+        image: Sha256Schema.nullable().optional(),
+        expectedImage: Sha256Schema.nullable().optional(),
       })
-      .refine((d) => d.rotation !== undefined || d.elevation !== undefined, { message: 'nada para alterar' })
+      .refine((d) => d.rotation !== undefined || d.elevation !== undefined || d.image !== undefined, { message: 'nada para alterar' })
+      .refine((d) => (d.image === undefined) === (d.expectedImage === undefined), { message: 'a imagem exige o retrato anterior' })
       .refine((d) => d.elevationMode === undefined || d.elevation !== undefined, { message: 'o modo exige elevação' }),
   }),
   z.strictObject({
@@ -458,7 +461,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('monster.cast'),
     data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional(), extraSpellIds: z.array(IdSchema).min(1).max(2).optional(), effects: CastEffectsSchema.optional() }),
   }),
-  z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('monster.hp_reset'), data: z.strictObject({
+    tokenId: UuidSchema, monsterId: IdSchema, mode: z.enum(['roll', 'average']),
+    expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS) }),
+  }) }),
+  z.strictObject({ kind: z.literal('monster.death_saves'), data: z.strictObject({ tokenId: UuidSchema, enabled: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('monster.loyalty'), data: z.strictObject({ tokenId: UuidSchema, value: NpcLoyaltySchema.nullable(), expected: NpcLoyaltySchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('monster.death_roll'), data: z.strictObject({ tokenId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('monster.death_set'), data: z.strictObject({ tokenId: UuidSchema, successes: z.int().min(0).max(3), failures: z.int().min(0).max(3) }) }),
+  z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema, kind: z.enum(['short', 'long', 'refresh']).optional() }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('adjustment.set_enabled'), data: z.strictObject({
@@ -729,7 +740,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('hit_dice.spend'), data: HitDieSpendSchema }),
   z.strictObject({ kind: z.literal('concentration.set'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema }) }),
-  z.strictObject({ kind: z.literal('monster.concentration_check'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional(), dc: z.int().min(10).max(30) }) }),
+  z.strictObject({ kind: z.literal('monster.concentration_check'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional(), dc: z.int().min(10).max(30), mode: z.enum(['normal', 'advantage', 'disadvantage']).optional() }) }),
   z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema.optional(), castingId: UuidSchema.optional() }).refine(d => d.castingId === undefined || d.spellId !== undefined, { message: 'castingId requires spellId' })]) }),
   z.strictObject({ kind: z.literal('death.set'), data: z.strictObject({ characterId: UuidSchema, deathSaves: DeathSavesSchema }) }),
   z.strictObject({ kind: z.literal('combat.prepare'), data: CombatJoinSchema }),

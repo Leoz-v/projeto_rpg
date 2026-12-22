@@ -35,7 +35,7 @@ export function validateThemeSettings(value: unknown): Partial<ThemeSettings> {
     if (typeof value[key] === 'boolean') result[key] = value[key];
   }
   const shape = value.portraitShape;
-  if (shape === 'round' || shape === 'transparent' || shape === 'square' || shape === 'token') {
+  if (shape === 'round' || shape === 'transparent' || shape === 'square' || shape === 'full' || shape === 'token') {
     result.portraitShape = shape;
   }
   if (isThemeRecord(value.rarityColors)) result.rarityColors = colorMap(value.rarityColors);

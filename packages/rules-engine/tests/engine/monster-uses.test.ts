@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableMonsterUses, monsterUsesAtTurnStart, monsterUseMax, pendingRecharges, withMonsterUse } from '../../src/engine/monster-uses';
+import { availableMonsterUses, monsterUsesAtTurnStart, monsterUsesAfterRest, monsterUseMax, pendingRecharges, withMonsterUse } from '../../src/engine/monster-uses';
 
 const daily = { id: 'legendary_resistance', name: 'Legendary Resistance', limit: { per: 'day', count: 3, lairCount: 4 } };
 const breath = { id: 'fire_breath', name: 'Fire Breath', limit: { recharge: 5 } };
@@ -22,6 +22,20 @@ describe('monster limited uses', () => {
   it('legendary actions and once-per-turn actions come back at the start of the turn, nothing else', () => {
     const features = [daily, breath, { id: 'legendary_actions', name: 'L', limit: { per: 'round', count: 3 } }, { id: 'banish', name: 'Banish', limit: { per: 'turn', count: 1 } }];
     expect(monsterUsesAtTurnStart(features, { legendary_resistance: 2, fire_breath: 1, legendary_actions: 3, banish: 1 })).toEqual({ legendary_resistance: 2, fire_breath: 1 });
+  });
+
+  it('recovers only the declared limits after a short or long rest', () => {
+    const features = [
+      daily, breath,
+      { id: 'short', name: 'Short', limit: { per: 'short_rest', count: 1 } },
+      { id: 'long', name: 'Long', limit: { per: 'long_rest', count: 1 } },
+      { id: 'round', name: 'Round', limit: { per: 'round', count: 2 } },
+      { id: 'turn', name: 'Turn', limit: { per: 'turn', count: 1 } },
+    ];
+    const spent = { legendary_resistance: 2, fire_breath: 1, short: 1, long: 1, round: 2, turn: 1, other_form: 1 };
+    expect(monsterUsesAfterRest(features, spent, 'short')).toEqual({ legendary_resistance: 2, long: 1, other_form: 1 });
+    expect(monsterUsesAfterRest(features, spent, 'long')).toEqual({ other_form: 1 });
+    expect(spent.fire_breath).toBe(1);
   });
 
   it('keeps only what is spent in the record', () => {

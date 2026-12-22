@@ -4,6 +4,8 @@ import { ActorTraitListEntry, ActorTraitPills, type TraitPill } from './ActorTra
 
 export interface NpcEffectiveDefenses extends NpcDefenseTraits {
   armorCastBlocked?: boolean;
+  acBreakdown?: { label: string; value: number; kind: 'base' | 'bonus' | 'minimum' }[];
+  speed?: CreatureData['speed'];
   baseAc: number;
   ac: number;
   resistances: readonly string[];
@@ -64,16 +66,17 @@ export function NpcTraits({ creature, base, effective, status }: {
   status?: 'loading' | 'unavailable';
 }) {
   const defenses = effective ?? base;
-  const senses: TraitPill[] = base?.senseEntries !== undefined
-    ? base.senseEntries.map(entry => ({ label: senseLabel(entry.sense), value: entry.feet, units: 'ft', title: 'Sentido do bloco' }))
-    : pills(base?.senses);
+  const senseSource = effective?.senseEntries !== undefined ? effective : base;
+  const senses: TraitPill[] = senseSource?.senseEntries !== undefined
+    ? senseSource.senseEntries.map(entry => ({ label: senseLabel(entry.sense), value: entry.feet, units: 'ft', title: effective?.senseEntries !== undefined ? 'Sentido efetivo' : 'Sentido do bloco' }))
+    : pills(senseSource?.senses);
   const languages = pills(creature.languages ? [creature.languages] : []);
   if (creature.telepathy !== undefined) languages.push({ label: 'Telepatia', value: creature.telepathy, units: 'ft' });
   const common = { configButtonLocation: 'label' as const };
   return <div className="list traits">
-    <ActorTraitListEntry {...common} label="Deslocamentos do bloco" icon="fa-solid fa-rabbit-running" traitClass="traits-speeds"
-      pillClass="trait-speed" entries={npcMovementPills(creature.speed)} />
-    <ActorTraitListEntry {...common} label="Sentidos do bloco" icon="fa-solid fa-eye" traitClass="traits-senses"
+    <ActorTraitListEntry {...common} label={effective?.speed ? "Deslocamentos efetivos" : "Deslocamentos do bloco"} icon="fa-solid fa-rabbit-running" traitClass="traits-speeds"
+      pillClass="trait-speed" entries={npcMovementPills(effective?.speed ?? creature.speed)} />
+    <ActorTraitListEntry {...common} label={effective?.senseEntries !== undefined ? "Sentidos efetivos" : "Sentidos do bloco"} icon="fa-solid fa-eye" traitClass="traits-senses"
       pillClass="trait-sense" entries={senses} />
     <ActorTraitListEntry {...common} label="Tamanho" icon="fa-solid fa-ruler-combined" traitClass="traits-size"
       entries={pills(creature.size.map(sizeLabel))} />

@@ -12,3 +12,20 @@ export function parseNpcHpAmount(raw: string, kind: 'max' | 'temp'): number | nu
   const amount = Number(text);
   return Number.isSafeInteger(amount) && amount >= (kind === 'max' ? 1 : 0) && amount <= 100_000 ? amount : null;
 }
+
+/** The shared HP editor resolves the latest value on submission. Temporary PV
+ * support signed deltas; Max remains the absolute token maximum, not tempmax. */
+export function npcHpChange(field: 'value' | 'max' | 'temp', current: number, raw: string): { kind: 'damage' | 'healing' | 'temp' | 'max'; amount: number } | null {
+  const text = raw.trim();
+  if (field === 'max') {
+    const amount = parseNpcHpAmount(text, 'max');
+    return amount === null ? null : { kind: 'max', amount };
+  }
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const parsed = Number(text);
+  if (!Number.isSafeInteger(parsed)) return null;
+  const signed = /^[+-]/.test(text);
+  const value = field === 'value' ? signed ? parsed : parsed - current : signed ? Math.max(0, current + parsed) : parsed;
+  if (!Number.isSafeInteger(value) || Math.abs(value) > 100_000) return null;
+  return field === 'temp' ? { kind: 'temp', amount: value } : { kind: value < 0 ? 'damage' : 'healing', amount: Math.abs(value) };
+}

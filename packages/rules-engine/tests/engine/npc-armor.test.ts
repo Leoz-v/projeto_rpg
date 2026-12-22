@@ -15,6 +15,9 @@ describe('NPC armor replacement', () => {
     expect(ac(entry('leather_armor')).ac).toBe(15);
     expect(ac(entry('half_plate_armor'), entry('shield')).ac).toBe(19);
     expect(ac(entry('plate_armor'), entry('shield')).ac).toBe(20);
+    const medium = ac(entry('half_plate_armor'), entry('shield'));
+    expect(medium.breakdown.map(part => [part.kind, part.value])).toEqual([['base', 15], ['bonus', 2], ['bonus', 2]]);
+    expect(medium.breakdown.reduce((total, part) => total + part.value, 0)).toBe(medium.ac);
     expect(ac(entry('chain_shirt'), null, { ...creature, abilities: { ...creature.abilities, dex: 8 } }).ac).toBe(12);
     expect(ac(entry('plate_armor')).reminders.join(' ')).toContain('Força insuficiente');
   });

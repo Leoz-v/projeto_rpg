@@ -8,6 +8,7 @@ const shapeOptions: Record<PortraitShape, { label: string; icon: string }> = {
   round: { label: 'Redondo', icon: 'fa-circle-user' },
   transparent: { label: 'Transparente', icon: 'fa-user' },
   square: { label: 'Quadrado', icon: 'fa-square-user' },
+  full: { label: 'Completo', icon: 'fa-image-portrait' },
   token: { label: 'Token', icon: 'fa-circle' },
 };
 
@@ -116,7 +117,7 @@ export function TidyActorPortrait({
       {children}
 
       {onShapeChange && (
-        <div className="portrait-shape-config">
+        <div className={onRemove && src ? "portrait-shape-config has-removal" : "portrait-shape-config"}>
           <TooltipButton type="button" className="button button-borderless button-icon-only button-config"
             title={`Formato do retrato: ${shapeOptions[shape].label}`}
             aria-label={`Formato do retrato: ${shapeOptions[shape].label}`}>

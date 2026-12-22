@@ -1,5 +1,5 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { TidyCharacterContext } from '../types';
 import { decideHpDraft, type HpField } from '../features/hp-draft';
 
@@ -16,7 +16,13 @@ type HitPointsContext = Pick<TidyCharacterContext, 'hp' | 'canEdit' | 'isGm' | '
   actions: Pick<TidyCharacterContext['actions'], typeof FIELD_ACTIONS[HpField]>;
 };
 
-export function CharacterHitPoints({ ctx }: { ctx: HitPointsContext }) {
+interface MaximumControl {
+  /** NPCs have an instance maximum; PCs adjust their derived maximum. */
+  hint: string;
+  renderAfterRow: (control: ReactNode) => ReactNode;
+}
+
+export function CharacterHitPoints({ ctx, maximumControl }: { ctx: HitPointsContext; maximumControl?: MaximumControl }) {
   const { hp, actions, canEdit, isGm, unlocked, setErrorBanner } = ctx;
   const [edit, setEdit] = useState<HpEdit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -27,7 +33,9 @@ export function CharacterHitPoints({ ctx }: { ctx: HitPointsContext }) {
   const tempButton = useRef<HTMLButtonElement>(null);
   const maxButton = useRef<HTMLButtonElement>(null);
   const restoreTo = useRef<HpField | null>(null);
-  const openedField = canEdit && (edit?.field !== 'max' || (isGm && unlocked)) ? edit?.field : undefined;
+  const maxAllowed = canEdit && (maximumControl !== undefined || (isGm && unlocked));
+  const openedField = canEdit && (edit?.field !== 'max' || maxAllowed) ? edit?.field : undefined;
+  const hintFor = (field: HpField) => field === 'max' ? maximumControl?.hint ?? FIELD_HINTS.max : FIELD_HINTS[field];
 
   const replaceEdit = (next: HpEdit | null) => {
     editRef.current = next;
@@ -49,7 +57,7 @@ export function CharacterHitPoints({ ctx }: { ctx: HitPointsContext }) {
   }, [openedField]);
 
   const open = (field: HpField) => {
-    if (!canEdit || pending.current || (field === 'max' && !(isGm && unlocked))) return;
+    if (!canEdit || pending.current || (field === 'max' && !maxAllowed)) return;
     const opened = hp[field];
     replaceEdit({ field, opened, value: String(opened) });
   };
@@ -59,7 +67,7 @@ export function CharacterHitPoints({ ctx }: { ctx: HitPointsContext }) {
   };
   const commit = async (restoreFocus: boolean) => {
     const draft = editRef.current;
-    if (!draft || pending.current || !canEdit || (draft.field === 'max' && !(isGm && unlocked))) return;
+    if (!draft || pending.current || !canEdit || (draft.field === 'max' && !maxAllowed)) return;
     const decision = decideHpDraft(draft.field, draft.opened, hp[draft.field], draft.value);
     if (decision === 'conflict') {
       setErrorBanner(`${FIELD_LABELS[draft.field]} mudaram durante a edição. Abra o campo novamente para usar o valor atualizado.`);
@@ -101,34 +109,36 @@ export function CharacterHitPoints({ ctx }: { ctx: HitPointsContext }) {
     className={field === 'value' ? 'hp-input' : 'hp-temp-input'}
     aria-label={field === 'value' ? 'Alterar pontos de vida (aceita +N, -N ou valor)' : FIELD_LABELS[field]}
     inputMode={field === 'max' ? 'numeric' : undefined}
-    title={FIELD_HINTS[field]} readOnly={saving} value={edit?.value ?? ''} onKeyDown={keyDown}
+    title={hintFor(field)} readOnly={saving} value={edit?.value ?? ''} onKeyDown={keyDown}
     onChange={event => { if (editRef.current && !pending.current) replaceEdit({ ...editRef.current, value: event.target.value }); }}
     onBlur={field === 'value' ? () => { if (editRef.current?.field === 'value') void commit(false); } : undefined} />;
 
-  return <div className="hp-row flexrow aux-config tidy-hp-row">
+  const maxControl = maxAllowed && <TooltipButton ref={maxButton} type="button" disabled={saving}
+    className={maximumControl ? 'button button-borderless npc-hp-max-button' : 'button button-borderless button-icon-only button-config aux-config-target editMode'}
+    aria-label={maximumControl ? 'Alterar PV máximos' : 'Configurar pontos de vida'} title={maximumControl?.hint ?? 'Ajustar PV máximos'} onClick={() => open('max')}>
+    {maximumControl ? 'Max' : <i className="fas fa-cog" aria-hidden="true" />}
+  </TooltipButton>;
+
+  return <><div className="hp-row flexrow aux-config tidy-hp-row">
     <div className={`meter progress hit-points${hp.pct === 0 ? ' empty' : ''}`}
       style={{ '--bar-percentage': `${hp.pct}%` } as CSSProperties}>
       {openedField === 'value' ? input('value') : <TooltipButton ref={valueButton} type="button" className="label pointer"
         disabled={!canEdit || saving} title={FIELD_HINTS.value} aria-label={`PV atuais: ${hp.value} de ${hp.max}`}
-        onClick={() => open('value')} onContextMenu={event => { if (canEdit) { event.preventDefault(); open(isGm && unlocked ? 'max' : 'temp'); } }}>
+        onClick={() => open('value')} onContextMenu={event => { if (canEdit) { event.preventDefault(); open(!maximumControl && isGm && unlocked ? 'max' : 'temp'); } }}>
         <span className="value">{hp.value}</span><span className="separator">/</span><span className="max">{hp.max}</span>
       </TooltipButton>}
     </div>
     {hp.temp > 0 ? <TooltipButton ref={tempButton} type="button" className="temp-hp label pointer" title={FIELD_HINTS.temp}
       aria-label={`PV temporários: ${hp.temp}`} disabled={!canEdit || saving}
-      onClick={() => open('temp')} onContextMenu={event => { if (canEdit && isGm && unlocked) { event.preventDefault(); open('max'); } }}>
+      onClick={() => open('temp')} onContextMenu={event => { if (!maximumControl && canEdit && isGm && unlocked) { event.preventDefault(); open('max'); } }}>
       <span className="modifier font-label-large color-text-lighter">+</span>
       <span className="value font-data-large color-text-default">{hp.temp}</span>
     </TooltipButton> : canEdit && <TooltipButton ref={tempButton} type="button" className="button button-borderless button-icon-only temp-hp"
       aria-label="PV temporários" title="Definir PV temporários" disabled={saving}
-      onClick={() => open('temp')} onContextMenu={event => { if (isGm && unlocked) { event.preventDefault(); open('max'); } }}>
+      onClick={() => open('temp')} onContextMenu={event => { if (!maximumControl && isGm && unlocked) { event.preventDefault(); open('max'); } }}>
       <i className="fas fa-hand-holding-heart" aria-hidden="true" />
     </TooltipButton>}
-    {unlocked && canEdit && isGm && <TooltipButton ref={maxButton} type="button" disabled={saving}
-      className="button button-borderless button-icon-only button-config aux-config-target editMode"
-      aria-label="Configurar pontos de vida" title="Ajustar PV máximos" onClick={() => open('max')}>
-      <i className="fas fa-cog" aria-hidden="true" />
-    </TooltipButton>}
+    {!maximumControl && maxControl}
     {(openedField === 'max' || openedField === 'temp') && <div className="hp-overlay-bar flexrow" role="group"
       aria-label={FIELD_LABELS[openedField]} aria-busy={saving}>
       <span className="font-label-medium color-text-gold">{openedField === 'max' ? 'Máx.' : 'Temp.'}</span>
@@ -142,5 +152,5 @@ export function CharacterHitPoints({ ctx }: { ctx: HitPointsContext }) {
         <i className="fas fa-times" aria-hidden="true" />
       </TooltipButton>
     </div>}
-  </div>;
+  </div>{maximumControl?.renderAfterRow(maxControl)}</>;
 }

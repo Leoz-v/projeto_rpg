@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { SessionStateSchema } from '../../shared/protocol';
+import { IntentSchema, SessionStateSchema } from '../../shared/protocol';
 import { HostSession, type IntentOutcome } from './executor';
 
 /** Usos limitados e recarga dos monstros (nota 0064). */
@@ -73,6 +73,53 @@ describe('HostSession: monster limited uses (note 0064)', () => {
     expect(rejection(t.use(GM.playerId, 'rend', 'spend'))).toBe('rule_violation');
     t.session.handle(GM.playerId, { kind: 'monster.rest', data: { tokenId: t.dragon } });
     expect(t.session.state.tokens[t.dragon]?.uses).toEqual({ spent: {}, lair: true });
+  });
+
+  it.each(['long', 'refresh'] as const)('recovers the NPC only, with explicit short and %s rests', (kind) => {
+    const t = table([1]);
+    const state = () => t.session.state.tokens[t.dragon];
+    const rest = (value?: 'short' | 'long' | 'refresh', who = GM.playerId) => {
+      const intent = IntentSchema.parse({ kind: 'monster.rest', data: { tokenId: t.dragon, ...(value ? { kind: value } : {}) } });
+      return t.session.handle(who, intent);
+    };
+    expect(applied(t.use(GM.playerId, 'fire_breath', 'spend'))).toBe(true);
+    expect(applied(t.use(GM.playerId, 'legendary_resistance', 'spend'))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.dragon }, change: { kind: 'damage', amount: 40 } } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.dragon }, change: { kind: 'temp', amount: 7 } } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId: t.dragon }, level: 2 } }))).toBe(true);
+    const other = t.session.state.tokens[t.goblin];
+    const max = state()?.hp?.max;
+    expect(rejection(rest('short', ANA.playerId))).toBe('not_allowed');
+    expect(applied(rest('short'))).toBe(true);
+    expect(state()?.uses.spent).toEqual({ legendary_resistance: 1 });
+    expect(state()?.hp).toMatchObject({ max, damage: 40, temp: 7 });
+    expect(state()?.conditions.exhaustion).toBe(2);
+    expect(applied(rest())).toBe(true);
+    expect(state()?.uses.spent).toEqual({});
+    expect(state()?.hp).toMatchObject({ max, damage: 40, temp: 7 });
+    expect(state()?.conditions.exhaustion).toBe(2);
+    expect(applied(t.use(GM.playerId, 'legendary_resistance', 'spend'))).toBe(true);
+    expect(applied(rest(kind))).toBe(true);
+    expect(state()?.uses.spent).toEqual({});
+    expect(state()?.hp).toEqual({ max, damage: 0, temp: 0 });
+    expect(state()?.conditions.exhaustion).toBe(1);
+    expect(t.session.state.tokens[t.goblin]).toEqual(other);
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+
+  it('rejects an explicit NPC rest in combat, at zero HP, or with invalid kind', () => {
+    const t = table([1]);
+    const request = (kind: 'short' | 'long' | 'refresh') => t.session.handle(GM.playerId, IntentSchema.parse({ kind: 'monster.rest', data: { tokenId: t.dragon, kind } }));
+    expect(IntentSchema.safeParse({ kind: 'monster.rest', data: { tokenId: t.dragon, kind: 'weekly' } }).success).toBe(false);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.dragon, t.goblin] } }))).toBe(true);
+    expect(rejection(request('short'))).toBe('rule_violation');
+    expect(rejection(request('long'))).toBe('rule_violation');
+    expect(rejection(request('refresh'))).toBe('rule_violation');
+    const dead = table([1]);
+    expect(applied(dead.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: dead.dragon }, change: { kind: 'damage', amount: 999 } } }))).toBe(true);
+    const before = dead.session.state.tokens[dead.dragon];
+    expect(rejection(dead.session.handle(GM.playerId, { kind: 'monster.rest', data: { tokenId: dead.dragon, kind: 'refresh' } }))).toBe('rule_violation');
+    expect(dead.session.state.tokens[dead.dragon]).toEqual(before);
   });
 
   it('only the GM and the token owners change the uses; players do not see them', () => {
@@ -328,6 +375,53 @@ describe('HostSession: monster spells (note 0067)', () => {
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
 
+  it.each(['long', 'refresh'] as const)('recovers the NPC only, with explicit short and %s rests', (kind) => {
+    const t = table([1]);
+    const state = () => t.session.state.tokens[t.dragon];
+    const rest = (value?: 'short' | 'long' | 'refresh', who = GM.playerId) => {
+      const intent = IntentSchema.parse({ kind: 'monster.rest', data: { tokenId: t.dragon, ...(value ? { kind: value } : {}) } });
+      return t.session.handle(who, intent);
+    };
+    expect(applied(t.use(GM.playerId, 'fire_breath', 'spend'))).toBe(true);
+    expect(applied(t.use(GM.playerId, 'legendary_resistance', 'spend'))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.dragon }, change: { kind: 'damage', amount: 40 } } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: t.dragon }, change: { kind: 'temp', amount: 7 } } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId: t.dragon }, level: 2 } }))).toBe(true);
+    const other = t.session.state.tokens[t.goblin];
+    const max = state()?.hp?.max;
+    expect(rejection(rest('short', ANA.playerId))).toBe('not_allowed');
+    expect(applied(rest('short'))).toBe(true);
+    expect(state()?.uses.spent).toEqual({ legendary_resistance: 1 });
+    expect(state()?.hp).toMatchObject({ max, damage: 40, temp: 7 });
+    expect(state()?.conditions.exhaustion).toBe(2);
+    expect(applied(rest())).toBe(true);
+    expect(state()?.uses.spent).toEqual({});
+    expect(state()?.hp).toMatchObject({ max, damage: 40, temp: 7 });
+    expect(state()?.conditions.exhaustion).toBe(2);
+    expect(applied(t.use(GM.playerId, 'legendary_resistance', 'spend'))).toBe(true);
+    expect(applied(rest(kind))).toBe(true);
+    expect(state()?.uses.spent).toEqual({});
+    expect(state()?.hp).toEqual({ max, damage: 0, temp: 0 });
+    expect(state()?.conditions.exhaustion).toBe(1);
+    expect(t.session.state.tokens[t.goblin]).toEqual(other);
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+
+  it('rejects an explicit NPC rest in combat, at zero HP, or with invalid kind', () => {
+    const t = table([1]);
+    const request = (kind: 'short' | 'long' | 'refresh') => t.session.handle(GM.playerId, IntentSchema.parse({ kind: 'monster.rest', data: { tokenId: t.dragon, kind } }));
+    expect(IntentSchema.safeParse({ kind: 'monster.rest', data: { tokenId: t.dragon, kind: 'weekly' } }).success).toBe(false);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.dragon, t.goblin] } }))).toBe(true);
+    expect(rejection(request('short'))).toBe('rule_violation');
+    expect(rejection(request('long'))).toBe('rule_violation');
+    expect(rejection(request('refresh'))).toBe('rule_violation');
+    const dead = table([1]);
+    expect(applied(dead.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: dead.dragon }, change: { kind: 'damage', amount: 999 } } }))).toBe(true);
+    const before = dead.session.state.tokens[dead.dragon];
+    expect(rejection(dead.session.handle(GM.playerId, { kind: 'monster.rest', data: { tokenId: dead.dragon, kind: 'refresh' } }))).toBe('rule_violation');
+    expect(dead.session.state.tokens[dead.dragon]).toEqual(before);
+  });
+
   it('only the GM and the token owners cast and use it', () => {
     const t = setupCaster('mage', [3]);
     expect(rejection(t.cast('fireball', ANA.playerId))).toBe('not_allowed');
@@ -411,6 +505,35 @@ describe('HostSession: monster concentration (note 0068)', () => {
     expect(t.token()?.concentration).toBeNull();
     expect(t.goblinConditions()).toEqual([]);
     expect(rejection(t.session.handle(GM.playerId, check))).toBe('rule_violation');
+  });
+
+  it.each([
+    ['normal', 20, 1, true],
+    ['advantage', 20, 2, true],
+    ['disadvantage', 1, 2, false],
+  ] as const)('applies the declared %s mode to manual concentration checks', (mode, natural, diceCount, success) => {
+    const t = concentrating([20, 1]);
+    const current = t.token()?.concentration;
+    if (!current?.castingId) throw new Error('Expected active casting');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'monster.concentration_check', data: {
+      tokenId: t.mage, spellId: current.spellId, castingId: current.castingId, dc: 10, mode,
+    } }))).toBe(true);
+    const result = t.session.state.chat.findLast(e => e.kind === 'concentration_save');
+    expect(result).toMatchObject({ mode, natural, success });
+    expect(result?.dice).toHaveLength(diceCount);
+    expect(t.token()?.concentration !== null).toBe(success);
+  });
+
+  it('keeps the contextual save modifier when declaring advantage', () => {
+    const t = concentrating([20, 20]);
+    const current = t.token()?.concentration;
+    if (!current?.castingId) throw new Error('Expected active casting');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId: t.mage }, level: 2 } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'monster.concentration_check', data: {
+      tokenId: t.mage, spellId: current.spellId, castingId: current.castingId, dc: 10, mode: 'advantage',
+    } }))).toBe(true);
+    const result = t.session.state.chat.findLast(e => e.kind === 'concentration_save');
+    expect(result).toMatchObject({ mode: 'advantage', natural: 20, modifier: -4, total: 16, success: true });
   });
 
   it('damage forces a Constitution save: kept on a success, ended on a failure', () => {

@@ -31,7 +31,8 @@ describe('Quadrone actions, features and NPC parity', () => {
   it('uses NPC challenge rating and responsive badge selectors', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     expect(npc).toContain('level-container challenge-rating');
-    expect(npc).toContain('useCharacterAbilityLayout(headerRef, ABILITIES.length, creature !== null)');
+    expect(npc).toContain('useCharacterAbilityLayout(headerRef, ABILITIES.length + (loyalty !== undefined ? 1 : 0), creature !== null)');
+    expect(npc).toContain('loyalty !== undefined && <NpcLoyaltyBadge');
     expect(npc).toContain('<NpcSkillsCard block={loadedBlock}');
     expect(source('./components/NpcSkillsCard.tsx')).toContain('className="skill-list unlist use-ability-list"');
   });

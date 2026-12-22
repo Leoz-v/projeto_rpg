@@ -1,6 +1,8 @@
+import type { DeclaredRollMode } from '../host-api';
 import { Fragment, useState, useRef, useEffect, type ReactNode, type MouseEvent, type RefObject } from 'react';
 import { SPELL_COLUMNS, SpellCellValue, schoolIcon } from '../tabs/SpellbookTab';
 import { InlineSpellCasting } from './InlineSpellCasting';
+import { NpcConcentrationCheckDialog } from './NpcConcentrationCheckDialog';
 import { RowActionsColumn } from './RowActionsColumn';
 import { getRowActionWidthRems } from '../features/row-actions';
 import { SpellbookFilters } from './SpellbookFilters';
@@ -72,7 +74,7 @@ interface ResourceProps {
   endConcentration?: () => void;
   concentrationModifier?: number;
   inspectConcentration?: () => void;
-  checkConcentration?: (dc: number) => Promise<string | null>;
+  checkConcentration?: (dc: number, mode: DeclaredRollMode) => Promise<string | null>;
   renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
 }
 const GROUPS = [
@@ -438,9 +440,6 @@ function NpcSpellcastingFooter({ spells, resources, onBrowse, theme }: { spells:
   const profiles = npcSpellcastingProfiles(spells);
   const [compact, setCompact] = useState(true);
   const [checking, setChecking] = useState(false);
-  const [dc, setDc] = useState(10);
-  const [checkError, setCheckError] = useState<string>();
-  const checkingRef = useRef(false);
   const active = useTabPanelActive();
   const concentrationKey = resources.concentration ? JSON.stringify([resources.concentration.spellId, resources.concentration.castingId]) : undefined;
   useEffect(() => { setChecking(false); }, [active, concentrationKey]);
@@ -464,25 +463,14 @@ function NpcSpellcastingFooter({ spells, resources, onBrowse, theme }: { spells:
       <i className="fa-solid fa-head-side-brain color-text-gold" aria-hidden="true" />
       <span className="font-label-medium">Concentração: {resources.concentration.name}</span>
       {resources.checkConcentration && <TooltipButton type="button" className="button button-secondary button-icon-only"
-        disabled={resources.pending || !!resources.castBlocked} aria-label="Teste de concentração" title="Teste de concentração" onClick={() => { setDc(10); setCheckError(undefined); setChecking(true); }}><i className="fas fa-dice-d20" aria-hidden="true" /></TooltipButton>}
+        disabled={resources.pending} aria-label="Teste de concentração" title="Teste de concentração" onClick={() => setChecking(true)}><i className="fas fa-dice-d20" aria-hidden="true" /></TooltipButton>}
       {resources.inspectConcentration && <TooltipButton type="button" className="button button-borderless" aria-label="Ver conta da concentração" title="Ver conta da concentração" onClick={resources.inspectConcentration}>{resources.concentrationModifier === undefined ? '?' : signed(resources.concentrationModifier)}</TooltipButton>}
       {resources.endConcentration && <TooltipButton type="button" className="button button-secondary button-icon-only" disabled={resources.pending}
         aria-label="Encerrar concentração" title="Encerrar concentração" onClick={resources.endConcentration}><i className="fa-solid fa-times" aria-hidden="true" /></TooltipButton>}
     </div>}
-    {active && checking && resources.concentration && resources.checkConcentration && <InlineSpellCasting spellName="Teste de concentração" theme={theme} onClose={() => setChecking(false)}>
-      {({ onCancel, onDone, onPendingChange }) => <div className="stack">
-        <p>{resources.concentration?.name} · Salvaguarda de Constituição {resources.concentrationModifier === undefined ? '' : signed(resources.concentrationModifier)}</p>
-        <label>CD<input type="number" min={10} max={30} value={dc} onChange={event => setDc(event.target.valueAsNumber)} /></label>
-        {checkError && <p role="alert">{checkError}</p>}
-        <div className="flexrow"><button type="button" className="button button-secondary" disabled={resources.pending} onClick={onCancel}>Cancelar</button>
-          <button type="button" className="button button-primary" disabled={resources.pending || !Number.isInteger(dc) || dc < 10 || dc > 30 || !!resources.castBlocked}
-            onClick={() => {
-              if (checkingRef.current || !resources.checkConcentration) return;
-              checkingRef.current = true; onPendingChange(true);
-              void resources.checkConcentration(dc).then(error => { if (error) setCheckError(error); else onDone(); }, (cause: unknown) => setCheckError(String(cause))).finally(() => { checkingRef.current = false; onPendingChange(false); });
-            }}>Rolar salvaguarda</button></div>
-      </div>}
-    </InlineSpellCasting>}
+    {active && checking && resources.concentration && resources.checkConcentration && <NpcConcentrationCheckDialog
+      name={resources.concentration.name} modifier={resources.concentrationModifier} theme={theme}
+      onCheck={resources.checkConcentration} onClose={() => setChecking(false)} />}
   </div>;
 }
 /** NpcStatblockTab.svelte + StatblockTables.svelte. Catalog rows are not

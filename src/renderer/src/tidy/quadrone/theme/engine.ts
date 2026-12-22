@@ -84,7 +84,7 @@ export class TidyThemeEngine {
   }
 
   static getActorPortraitShapes(): readonly PortraitShape[] {
-    return ['round', 'transparent', 'square', 'token'];
+    return ['round', 'transparent', 'square', 'full', 'token'];
   }
 
   ensureInitialized(): void {

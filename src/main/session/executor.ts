@@ -60,6 +60,9 @@ import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
 import { readScroll } from './scrolls';
+import { resetNpcHitPoints } from './npc-health';
+import { configureNpcDeath, manualNpcDeath, reconcileNpcDeath, setNpcDeath } from './npc-death';
+import { setNpcLoyalty } from './npc-loyalty';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
 import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight, updateMapPropLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
@@ -253,7 +256,14 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this), () => syncDefeat(this, before), () => automateCombat(this, this.gm.playerId), () => endedAreaLifetimes(this)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => reconcileNpcDeath(this, this.gm.playerId, before), () => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this), () => syncDefeat(this, before), () => {
+      const automated = automateCombat(this, this.gm.playerId);
+      // O início automático pode rolar a salvaguarda de um PdM antes de
+      // publicar a fila. Reavalie a derrota apenas se essa rolagem mudou o estado.
+      return automated.some(op => op.path.endsWith('/npcDeathSaves'))
+        ? this.inSequence(automated, [() => reconcileNpcDeath(this, this.gm.playerId, before), () => syncDefeat(this, before), () => automateCombat(this, this.gm.playerId)])
+        : automated;
+    }, () => reconcileNpcDeath(this, this.gm.playerId, before), () => endedAreaLifetimes(this)]), before.tokens);
     // A mira precisa continuar válida depois de todas as consequências da intenção.
     const committed = applyPatch(before, ops);
     const targetOps = invalidTargetOps(committed, this.vision);
@@ -435,6 +445,19 @@ export class HostSession extends SessionContext {
         return resolveInspirationSave(this, playerId, role, intent.data);
       case 'monster.cast':
         return castMonsterSpell(this, playerId, role, intent.data);
+      case 'monster.hp_reset':
+        return resetNpcHitPoints(this, playerId, role, intent.data);
+      case 'monster.death_saves':
+        this.requireGm(role);
+        return configureNpcDeath(this, intent.data);
+      case 'monster.loyalty':
+        this.requireGm(role);
+        return setNpcLoyalty(this, intent.data);
+      case 'monster.death_roll':
+        return manualNpcDeath(this, playerId, role, intent.data);
+      case 'monster.death_set':
+        this.requireGm(role);
+        return setNpcDeath(this, playerId, intent.data);
       case 'monster.rest':
         this.requireGm(role);
         return restMonster(this, intent.data);
@@ -606,7 +629,7 @@ export class HostSession extends SessionContext {
         if (token.concentration?.spellId !== intent.data.spellId || token.concentration.castingId !== intent.data.castingId) throw violation('A concentração mudou');
         if (Object.values(this.current.pendingSaves).some(save => save.targetTokenId === token.id && save.concentration === intent.data.spellId)) throw violation('Resolva a salvaguarda pendente');
         if (token.dead || (token.hp && token.hp.damage >= token.hp.max) || this.conditionsOf(token).conditions.has('incapacitated')) throw violation('Concentração indisponível');
-        return rollTokenConcentration(this, playerId, token, intent.data.dc);
+        return rollTokenConcentration(this, playerId, token, intent.data.dc, intent.data.mode);
       }
       case 'concentration.end': {
         if ('tokenId' in intent.data) {

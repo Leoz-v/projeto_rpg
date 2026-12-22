@@ -165,6 +165,8 @@ export interface SessionCharacter {
 }
 
 export interface SessionToken {
+  npcDeathSaves?: DeathSaves;
+  npcLoyalty?: number;
   npcJournal?: { text: string; revision: number };
   dead?: boolean;
   concentration?: { spellId: string; name: string; castingId?: string } | null;
@@ -180,6 +182,7 @@ export interface SessionToken {
   hp?: ({ max: number; temp: number } & ({ damage: number; current?: number } | { current: number; damage?: number })) | null;
   conditions?: ConditionState;
   uses?: { spent: Readonly<Record<string, number>>; lair: boolean };
+  summon?: object | null;
   /** Changed forms can have different resource maxima from the catalog block. */
   form?: object | null;
   shift?: object | null;
@@ -582,6 +585,7 @@ export interface NpcSkillEntry {
 
 export interface MonsterBlockView {
   creature: CreatureData;
+  proficiencyBonus?: number;
   skillEntries?: readonly NpcSkillEntry[];
   spells: readonly MonsterSpellEntry[];
   defenses?: NpcDefenseTraits;
@@ -1133,7 +1137,7 @@ export interface ImportedAsset {
 }
 
 export type ProjetoRpgIntent =
-  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' }>
+  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' | 'monster.hp_reset' | 'monster.rest' | 'monster.death_saves' | 'monster.death_roll' | 'monster.death_set' | 'monster.loyalty' }>
   | { kind: 'character.update'; data: { characterId: string; name?: string; portrait?: string | null; baseScores?: { method: 'manual' | 'point_buy'; scores: Record<Ability, number> } } }
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }

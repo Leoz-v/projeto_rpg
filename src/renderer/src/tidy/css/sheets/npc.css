@@ -1,6 +1,171 @@
 .tidy5e-sheet:where(.application.npc) {
   --t5e-background-image: url('../../assets/images/banner-npc.jpg');
 
+  .sheet-header {
+    .abilities-container:not(.abilities-size-compact) .abilities-container-inner {
+      max-width: 37.5rem;
+      justify-content: space-between;
+    }
+
+    .abilities-container.with-loyalty:not(.abilities-size-compact) .abilities-container-inner {
+      max-width: 42rem;
+    }
+
+    .abilities-container:not(.abilities-size-compact) .ability {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 4.5rem;
+    }
+
+    .actor-subtitle > .npc-header-speed {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
+    &:has(.abilities-size-compact) .actor-details-name-row {
+      flex-wrap: wrap;
+      row-gap: .25rem;
+    }
+
+    &:has(.abilities-size-compact) .actor-details-name-row .actor-name {
+      flex: 1 0 100%;
+    }
+
+    &:has(.abilities-size-compact) .sheet-header-actions {
+      margin-inline: 0;
+      gap: var(--t5e-size-1x);
+    }
+
+    .actor-details-subtitle-row {
+      flex-wrap: wrap;
+      gap: var(--t5e-size-1x);
+    }
+
+    .actor-subtitle {
+      flex-wrap: wrap;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .npc-header-sense, .npc-header-xp, .npc-header-concentration, .proficiency-bonus {
+      white-space: nowrap;
+    }
+
+    .npc-header-concentration {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--t5e-size-halfx);
+    }
+
+    .actor-subtitle .npc-header-xp:has(input) {
+      height: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--t5e-size-halfx);
+    }
+
+    .npc-header-xp .npc-edit-number {
+      width: 4rem;
+    }
+
+    .npc-header-ac .npc-edit-number {
+      width: 2rem;
+      text-align: center;
+    }
+
+    .actor-vitals-container .npc-header-ac {
+      /* The original NPC shield overlaps the portrait and lower vitals. */
+      max-height: none;
+      pointer-events: auto;
+    }
+
+    .npc-vitals .hp-row {
+      min-width: 0;
+    }
+
+    .npc-vitals .hp-row .hit-points {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .npc-vitals .hp-row .temp-hp {
+      flex: 0 0 auto;
+    }
+
+    .npc-vitals .npc-header-vitals-row {
+      padding-inline-start: .875rem;
+      gap: 0;
+    }
+
+    .npc-header-vitals-row > button, .npc-header-vitals-row > .exhaustion, .npc-header-vitals-row > .death-saves {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .npc-header-vitals-row > .death-saves {
+      position: relative;
+    }
+
+    .npc-death-config {
+      position: absolute;
+      inset-block-start: calc(100% + .25rem);
+      inset-inline-start: 0;
+      z-index: 5;
+      width: max-content;
+      display: flex;
+      align-items: center;
+      gap: .375rem;
+      padding: .375rem;
+      background: var(--t5e-component-card-dark-darker);
+      color: var(--t5e-color-text-default);
+      border: 1px solid var(--t5e-color-gold);
+      border-radius: .25rem;
+    }
+
+    .npc-death-config label {
+      display: flex;
+      align-items: center;
+      gap: .25rem;
+      white-space: nowrap;
+    }
+
+    .actor-vitals-container .death-saves-overlay .death-tray-reset {
+      inset-block: .375rem auto;
+    }
+
+    .npc-header-vitals-row .button-icon-only {
+      width: auto;
+      min-width: 0;
+      padding-inline: var(--t5e-size-halfx);
+    }
+
+    .npc-vitals .npc-header-exhaustion-select {
+      position: absolute;
+      z-index: 2;
+      inset-inline-start: 0;
+      width: max-content;
+      padding-inline-start: 1rem;
+      gap: 0;
+    }
+
+    .npc-header-exhaustion-select .button {
+      flex: 0 0 1.25rem;
+      width: 1.25rem;
+      min-width: 1.25rem;
+    }
+
+    button.npc-header-ac {
+      background-color: transparent;
+      border: none;
+      border-radius: 0;
+    }
+
+    button.npc-header-ac:focus-visible {
+      outline: 2px solid var(--t5e-color-gold);
+      outline-offset: 2px;
+    }
+  }
+
   .actor-context-row {
     margin-block-start: var(--t5e-size-2x);
   }
@@ -94,7 +259,7 @@
     padding-block-start: 0.25rem;
 
     &:hover,
-    &:focus,
+    &:focus-within,
     &:active {
       .loyalty-modifier-container {
         opacity: 1;
@@ -104,6 +269,7 @@
     .bonus-container {
       background-image: var(--t5e-loyalty-image);
       position: relative;
+      justify-content: center;
     }
 
     .bonus {
@@ -120,6 +286,12 @@
       flex-direction: row;
       opacity: 0;
       position: absolute;
+      gap: .125rem;
+
+      .button {
+        --t5e-button-width: 1.25rem;
+        --t5e-button-height: 1.25rem;
+      }
 
       i {
         font-size: var(--font-size-14);
@@ -127,7 +299,30 @@
     }
   }
 
+  .abilities-container.abilities-size-compact .loyalty-container .bonus-container {
+    background: none;
+    min-height: 3rem;
+  }
+
+  .abilities-container.abilities-size-compact .loyalty-modifier-container {
+    position: static;
+    opacity: 1;
+  }
+
   .sidebar {
+    .npc-loyalty-tracker .npc-loyalty-input {
+      width: 2.5rem;
+      min-width: 0;
+      text-align: center;
+      appearance: textfield;
+    }
+
+    .npc-loyalty-input::-webkit-inner-spin-button,
+    .npc-loyalty-input::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
     .trait-hit-dice {
       .hit-dice-container {
         padding-inline-end: 0.5rem;
@@ -197,13 +392,75 @@
     min-width: 3.5rem;
     text-align: center;
   }
-  .npc-edit-ability {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: .15rem;
+  .npc-edit-ability .npc-hex-input,
+  .npc-edit-initiative .npc-hex-input,
+  .npc-header-ac .npc-hex-input {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--t5e-color-text-default);
+    padding: 0;
+    width: 100%;
+    max-width: 2.5rem;
     min-width: 0;
+    font: inherit;
+    text-align: center;
+    box-shadow: none;
+    appearance: textfield;
+    height: 1.5rem;
   }
+
+  .npc-hex-input::-webkit-inner-spin-button,
+  .npc-hex-input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
+  .npc-hex-input::placeholder {
+    color: var(--t5e-color-text-default);
+    opacity: 1;
+  }
+
+  .npc-header-ac .npc-hex-input {
+    font: var(--t5e-font-data-xlarge);
+    height: 1.875rem;
+    width: 2.25rem;
+  }
+
+  .npc-edit-initiative .ability-label-container .npc-hex-input {
+    max-width: 1.875rem;
+  }
+
+  .npc-edit-ability .ability-score .npc-hex-input {
+    font: var(--t5e-font-title-small);
+    max-width: 1.75rem;
+    width: 1.75rem;
+  }
+
+  .npc-edit-ability .ability-label-container .npc-hex-input,
+  .npc-edit-initiative .npc-hex-input {
+    font: var(--t5e-font-data-xlarge);
+  }
+
+  .npc-edit-ability .npc-edit-save {
+    gap: .125rem;
+  }
+
+  .npc-edit-ability .npc-edit-save .npc-hex-input {
+    font: var(--t5e-font-data-medium);
+    max-width: 1.875rem;
+  }
+
+  .npc-edit-ability .npc-hex-input:hover,
+  .npc-edit-ability .npc-hex-input:focus,
+  .npc-edit-initiative .npc-hex-input:hover,
+  .npc-edit-initiative .npc-hex-input:focus,
+  .npc-header-ac .npc-hex-input:hover,
+  .npc-header-ac .npc-hex-input:focus {
+    border-color: var(--t5e-color-gold);
+    background: var(--t5e-component-field-background);
+    outline: none;
+  }
+
   .npc-edit-number {
     width: 100%;
     min-width: 0;
@@ -214,6 +471,25 @@
     max-width: 3.1rem;
     padding-inline: 0;
     appearance: textfield;
+  }
+  .sheet-header .npc-header-xp:has(input) {
+    flex: 0 0 auto;
+  }
+
+  .sheet-header .npc-header-xp .npc-edit-number {
+    width: 4rem;
+    flex: 0 0 4rem;
+    min-width: 4rem;
+    padding-inline: var(--t5e-size-halfx);
+    text-align: center;
+    appearance: textfield;
+  }
+
+  .sheet-header .npc-header-ac .npc-edit-number {
+    width: 2.25rem;
+    max-width: 2.25rem;
+    min-width: 0;
+    text-align: center;
   }
   .npc-definition-fields {
     gap: .5rem;

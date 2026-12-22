@@ -273,7 +273,9 @@ describe('native NPC trait hierarchy', () => {
     const positions = order.map(entry => traits.indexOf(entry));
     expect(positions.every((position, i) => position >= 0 && (i === 0 || position > positions[i - 1]!))).toBe(true);
     expect(traits).toContain('const defenses = effective ?? base');
-    expect(traits).toContain('base?.senseEntries');
+    expect(traits).toContain('const senseSource = effective?.senseEntries !== undefined ? effective : base');
+    expect(traits).toContain('senseSource.senseEntries.map');
+    expect(traits).toContain('npcMovementPills(effective?.speed ?? creature.speed)');
     expect(traits).toContain('if (value === undefined) return []');
     expect(traits).toContain('if (creature.telepathy !== undefined)');
     expect(traits).not.toContain('data-action="showConfiguration"');

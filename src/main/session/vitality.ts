@@ -10,6 +10,7 @@ import { zeroHpWait } from './zero-hp';
 import { zeroHpWard } from './protector';
 import { deathWard } from './revival';
 import { deathBurst } from './monster-auras';
+import { npcDeathDamage } from './npc-death';
 import { curseBlocksHealing } from './afflictions';
 
 /** Pontos de vida, Salvaguardas contra a Morte (nota 0044) e Concentração (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -36,17 +37,20 @@ export function changeHp(ctx: SessionContext, playerId: string, role: Role, data
     if (change.amount < 1) throw violation('PV máximos precisam ser pelo menos 1');
     const state = clampHitPoints(change.amount, token.hp ?? { damage: 0, temp: 0 });
     const ops: PatchOp[] = [{ op: 'replace', path, value: { max: change.amount, ...state } }];
-    if (currentHitPoints(change.amount, state) === 0 && !token.dead) {
+    if (currentHitPoints(change.amount, state) === 0 && !token.dead && !token.npcDeathSaves) {
       ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
     }
     return ops;
   }
   if (token.hp === null) throw violation(token.characterId ? 'Mude os PV no personagem' : 'Este token não tem PV (defina os PV máximos)');
+  if (token.npcDeathSaves && token.dead && change.kind === 'healing') throw violation('O mestre precisa reviver o PdM antes de curar');
   const result = applyHitPointChange(token.hp.max, token.hp, { kind: change.kind, amount: change.amount });
   const hp = { max: token.hp.max, ...result.state };
   const current = currentHitPoints(token.hp.max, result.state);
   const ops: PatchOp[] = [{ op: 'replace', path, value: hp }];
-  if (current === 0 && !token.dead) {
+  if (token.npcDeathSaves) {
+    if (change.kind === 'damage') ops.push(...npcDeathDamage(ctx, playerId, token, result, false));
+  } else if (current === 0 && !token.dead) {
     ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
     // As explosões ao morrer (Death Burst; nota 0101).
     if (token.characterId === null) ops.push(...deathBurst(ctx, playerId, token));

@@ -470,6 +470,21 @@
   font-size: 3.5rem;
 }
 
+/* Unmasked portraits should not acquire a rectangular frame just because
+ * no artwork has been selected. Keep the fallback inside the gold ring. */
+.tidy5e-sheet.application.quadrone .actor-image:is(.transparent, .full) .portrait-placeholder {
+  background: radial-gradient(circle closest-side, rgba(159, 146, 117, 0.28), transparent 95%);
+}
+.tidy5e-sheet.application.quadrone .actor-image.token .portrait-placeholder {
+  background: transparent;
+  filter: var(--t5e-filter-drop-shadow-token);
+}
+.tidy5e-sheet.application.quadrone .actor-image:is(.dead, .death-saves-open):is(.transparent, .full) .portrait-placeholder,
+.tidy5e-sheet.application.quadrone .actor-image.dead.token .portrait-placeholder {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
 /* Foundry normally supplies video media sizing and ImagePopout. Use the same
  * upstream portrait dimensions for video and a constrained native dialog for
  * artwork; neither changes the original image/shape CSS. */
@@ -483,6 +498,11 @@
   inline-size: 100%;
   block-size: auto;
   aspect-ratio: 1;
+}
+
+.tidy5e-sheet.application.quadrone .actor-vitals-container .actor-image.full video {
+  object-fit: contain;
+  object-position: center;
 }
 
 .tidy5e-sheet.application.quadrone .actor-image.dead.transparent video,
@@ -731,24 +751,24 @@
   width: 100%;
 }
 
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay {
   pointer-events: none;
 }
 
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay:focus-within .death-save-roll-button {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay:focus-within .death-save-roll-button {
   opacity: 1;
   animation: none;
 }
 
 /* Foundry supplies Font Awesome Pro weights; in Free, show checked state
  * through the upstream colored badge, not unavailable thin/solid variants. */
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay :is(.successes, .failures) button:disabled {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay :is(.successes, .failures) button:disabled {
   opacity: 1;
   --t5e-button-size: 1.5rem;
   --t5e-button-radius: 100%;
 }
 
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay :is(.successes, .failures) button:not(.checked):disabled {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay :is(.successes, .failures) button:not(.checked):disabled {
   background: var(--t5e-component-card-dark-darker);
   border: var(--t5e-size-halfx) solid var(--t5e-color-gold);
 }
@@ -1534,18 +1554,18 @@
 
 /* Quadrone positions these controls on the same edge because it only shows
  * one of them at a time. Keep both in flow when the GM has edit mode open. */
-.tidy5e-sheet.application.quadrone.character .actor-vitals .tidy-hp-row > .button.button-icon-only:is(.temp-hp, .button-config) {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals .tidy-hp-row > .button.button-icon-only:is(.temp-hp, .button-config) {
   position: static;
   flex: 0 0 auto;
 }
-.tidy5e-sheet.application.quadrone.character .actor-vitals .tidy-hp-row :is(.hit-points .label, .temp-hp.label):focus-visible {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals .tidy-hp-row :is(.hit-points .label, .temp-hp.label):focus-visible {
   outline: 1px solid var(--t5e-color-gold);
   outline-offset: -2px;
 }
 
 /* projeto_rpg also uses .death-saves for its bordered Actions panel.
  * Isolate the small native header segment without changing that Host panel. */
-.tidy5e-sheet.application.quadrone.character .actor-vitals-row > .death-saves {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals-row > .death-saves {
   flex: 0 0 auto;
   border: 0;
   border-radius: 0;
@@ -1555,14 +1575,14 @@
 
 /* Opening the portrait tray is a local view action, not the Foundry edit
  * configuration cog. Keep the skull visible and give it a keyboard outline. */
-.tidy5e-sheet.application.quadrone.character .actor-vitals-row .button-death-saves[aria-expanded="true"]:not(.dead) {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals-row .button-death-saves[aria-expanded="true"]:not(.dead) {
   background-color: var(--t5e-component-field-background-active);
 }
-.tidy5e-sheet.application.quadrone.character .actor-vitals-row .button-death-saves:focus-visible {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals-row .button-death-saves:focus-visible {
   outline: 1px solid var(--t5e-color-gold);
   outline-offset: -2px;
 }
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay .death-tray-status {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay .death-tray-status {
   position: absolute;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
@@ -1572,7 +1592,7 @@
   background: var(--t5e-component-card-dark-darker);
   white-space: nowrap;
 }
-.tidy5e-sheet.application.quadrone.character .death-saves-overlay .death-tray-reset {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .death-saves-overlay .death-tray-reset {
   position: absolute;
   inset: auto auto .25rem 50%;
   transform: translateX(-50%);
@@ -2022,4 +2042,31 @@
 .spell-casting-dialog .spell-cast-footer.button-bar {
   padding: var(--t5e-size-3x) 0 0;
   border-block-start: 1px solid var(--t5e-table-row-divider);
+}
+
+/* NPC uses the same compact lock as the native PC sheet, without duplicating
+ * the floating window's title or the challenge-rating badge. */
+.tidy5e-sheet.application.quadrone.npc > .window-header .header-control.npc-mode-toggle {
+  min-width: 2rem;
+  height: 1.125rem;
+  padding: 0 var(--t5e-size-1x);
+  border: 0;
+  border-radius: 1rem;
+  background: var(--t5e-theme-color-default);
+  color: var(--t5e-theme-color-foreground);
+}
+.tidy5e-sheet.application.quadrone.npc > .window-header .header-control.npc-mode-toggle.active {
+  background: var(--t5e-component-field-background-active);
+}
+
+.tidy5e-sheet.application.quadrone.npc .npc-header-vitals-row > .death-saves {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tidy5e-sheet.application.quadrone.npc .actor-vitals-container .death-saves-overlay .death-tray-reset {
+  inset-block: .375rem auto;
 }
