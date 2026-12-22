@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { isPackagePath, StudioManifestSchema, StudioPackRecordsSchema } from '../../shared/compendium-studio';
+import { isPackagePath, STUDIO_COLLECTIONS, StudioManifestSchema, StudioPackRecordsSchema } from '../../shared/compendium-studio';
 import { inspectStudioPackage, readStudioPackage } from './reader';
 import { StudioLibrary } from '../db/studio-library';
 import { prepareStudioRevision } from './prepare';
@@ -12,10 +12,10 @@ import { studioDefinitionId } from './mapping';
 
 const fixture = fileURLToPath(new URL('./fixtures/v2/', import.meta.url));
 const temporary: string[] = [];
-async function copyFixture(): Promise<string> {
+async function copyFixture(source = fixture): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'studio-preview-'));
   temporary.push(root);
-  await cp(fixture, root, { recursive: true });
+  await cp(source, root, { recursive: true });
   return root;
 }
 async function mutate<T>(root: string, path: string, schema: z.ZodType<T>, change: (value: T) => void): Promise<void> {
@@ -29,6 +29,45 @@ afterEach(async () => {
 });
 
 describe('prévia de pacote Compendium Studio', () => {
+  const contract = fileURLToPath(new URL('./fixtures/v2-contract/', import.meta.url));
+  it('confere as 14 coleções geradas pelo Studio, vínculos, arte e automação inerte', async () => {
+    const { preview, library, entries } = await readStudioPackage(join(contract, 'manifest.json'));
+    expect(preview.packs.map(pack => pack.id).sort()).toEqual(Object.keys(STUDIO_COLLECTIONS).sort());
+    expect(preview).toMatchObject({ records: 14, assets: 2, automation: 1, dependencies: 1, importable: 8 });
+    expect(library.namespace).toBe('module:prism');
+    const classId = entries.find(entry => entry.kind === 'class')?.definition.id;
+    expect(classId).toMatch(/^homebrew_cst_/);
+    expect(entries.find(entry => entry.kind === 'subclass')?.definition.classId).toBe(classId);
+    const spell = entries.find(entry => entry.kind === 'spell');
+    expect(spell?.definition.classes).toEqual([classId]);
+    expect(spell?.definition).not.toHaveProperty('automation');
+    expect(library.records.find(record => record.collection === 'creatures')?.metadata)
+      .toMatchObject({ tokenVariants: [expect.any(String), expect.any(String)] });
+  });
+
+  it('aceita origem solta, relatório pós-validação e coleção vazia', async () => {
+    const path = fileURLToPath(new URL('./fixtures/v2-loose/manifest.json', import.meta.url));
+    const { library, preview } = await readStudioPackage(path);
+    expect(library.namespace).toBe('loose:prism_tools');
+    expect(preview.packs.find(pack => pack.id === 'spells')?.total).toBe(0);
+    expect(preview.importable).toBe(1);
+  });
+
+  it('recusa revisão de schema desconhecida antes de abrir arquivos da coleção', async () => {
+    const root = await copyFixture(contract);
+    const file = join(root, 'manifest.json');
+    await writeFile(file, (await readFile(file, 'utf8')).replace('projeto-rpg/schemas@', 'future@'));
+    await rm(join(root, 'catalog.json'));
+    await expect(readStudioPackage(file)).rejects.toThrow('Contrato de pacote incompatível');
+  });
+
+  it.each(['packs/equipment.json', 'supplements/equipment.json', 'catalog.json'])('detecta alteração válida em %s', async path => {
+    const root = await copyFixture(contract);
+    const file = join(root, path);
+    await writeFile(file, (await readFile(file, 'utf8')).replace('Copper Lens', 'Glass Lens'));
+    await expect(readStudioPackage(join(root, 'manifest.json'))).rejects.toThrow('SHA-256');
+  });
+
   it('lê uma exportação v2 real com item, magia e diário', async () => {
     const result = await inspectStudioPackage(join(fixture, 'manifest.json'));
     expect(result).toMatchObject({ id: 'fixture', records: 3, assets: 0, automation: 0, warningCount: 0 });

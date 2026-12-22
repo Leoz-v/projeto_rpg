@@ -1,0 +1,62 @@
+{
+  "converted": {
+    "equipment": 1,
+    "spells": 0
+  },
+  "skipped": [],
+  "review": [],
+  "fallback": [],
+  "obsoleteIndexLinks": [],
+  "effectOrigins": [],
+  "idCollisions": [],
+  "dependencyIssues": [],
+  "notes": [
+    "Rules entries are schema-validated. Spells and creature actions include reference text.",
+    "The catalog maps stable IDs to artwork, folder membership and links. Supplement files preserve embedded records, formulas, advancements and effects for each entry.",
+    "Foundry activities, scripts, choices and conditional effects can require manual implementation in a rules engine.",
+    "Standalone 5etools entries are normalized intermediate documents, not actual Foundry exports. Original entities are retained in flags and supplements; inspect review entries."
+  ],
+  "missingDependencies": [],
+  "dependencies": 0,
+  "images": {
+    "files": 0,
+    "sources": 0,
+    "missing": [],
+    "substitutions": [],
+    "wildcardIssues": [],
+    "physicalSources": 0
+  },
+  "externalLinks": [],
+  "spellArtwork": {
+    "coverage": {},
+    "counts": {
+      "illustration": 0,
+      "spell_icon": 0,
+      "generic_icon": 0,
+      "source_image": 0,
+      "missing": 0
+    }
+  },
+  "spellAutomation": {
+    "path": "spell-automation.json",
+    "version": 1,
+    "count": 0,
+    "coverage": {}
+  },
+  "unresolvedLinks": [],
+  "integrity": {
+    "version": 1,
+    "valid": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "counts": {
+      "packs": 2,
+      "records": 1,
+      "assets": 0,
+      "dependencies": 0,
+      "automation": 0
+    },
+    "errors": [],
+    "warnings": []
+  }
+}

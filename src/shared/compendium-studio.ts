@@ -1,12 +1,12 @@
 import { z } from 'zod';
+import { STUDIO_FORMAT_VERSION, STUDIO_RULESET, StudioContractHeaderSchema, StudioContractSchema } from './studio-contract';
 import { StudioReferenceTargetSchema } from './protocol/studio-references';
 import { Sha256Schema, UuidSchema } from './protocol/common';
 import { ContentKindSchema } from './protocol/content';
 import { MAX_STUDIO_DEPENDENCIES, type StudioDependencyLock } from './protocol/studio-packages';
 
 /** Contrato v2 do Compendium Studio. Não é um arquivo de homebrew. */
-export const STUDIO_FORMAT_VERSION = 2;
-export const STUDIO_RULESET = 'dnd5e-2024';
+export { STUDIO_FORMAT_VERSION, STUDIO_RULESET };
 export const STUDIO_MAX_RECORDS = 50_000;
 export const STUDIO_MAX_DIAGNOSTICS = 100;
 
@@ -45,7 +45,7 @@ export const STUDIO_COLLECTIONS = {
 const PackSchema = z.object({
   id: z.enum(Object.keys(STUDIO_COLLECTIONS) as [keyof typeof STUDIO_COLLECTIONS, ...(keyof typeof STUDIO_COLLECTIONS)[]]),
   title: Label, type: z.string(), format: z.enum(['rules-engine', 'reference']),
-  count: z.int().positive().max(STUDIO_MAX_RECORDS), path: PackagePath, supplement: PackagePath,
+  count: z.int().nonnegative().max(STUDIO_MAX_RECORDS), path: PackagePath, supplement: PackagePath,
 }).refine(pack => {
   const [type, format] = STUDIO_COLLECTIONS[pack.id];
   return type === pack.type && format === pack.format;
@@ -61,10 +61,14 @@ export const StudioManifestSchema = z.object({
   id: Id, title: Label, version: Label, ruleset: z.literal(STUDIO_RULESET),
   source: SourceId.optional(),
   producer: z.object({ version: Label, rulesSchema: Label.optional() }).optional(),
+  contract: StudioContractSchema.optional(),
+  contentDigest: Sha256Schema.optional(),
   catalog: PackagePath, assets: PackagePath, dependencies: PackagePath, report: PackagePath,
   packs: z.array(PackSchema).min(1).max(Object.keys(STUDIO_COLLECTIONS).length),
   externalReferences: z.array(StudioExternalReferenceSchema).max(MAX_STUDIO_DEPENDENCIES).optional(),
-});
+}).refine(manifest => (manifest.contract === undefined && manifest.contentDigest === undefined) ||
+  StudioContractHeaderSchema.safeParse(manifest).success,
+{ path: ['contract'], message: 'Contrato incompleto ou origem divergente' });
 
 export const StudioCatalogSchema = z.record(Id, z.object({
   name: Label, collection: Id, sourcePack: SourceId, sourceId: SourceId,

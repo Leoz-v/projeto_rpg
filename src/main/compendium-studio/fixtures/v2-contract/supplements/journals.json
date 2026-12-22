@@ -1,0 +1,28 @@
+{
+  "prism_f2bd89f9290c060346ba": {
+    "_id": "log",
+    "name": "Signal Log",
+    "pages": [
+      {
+        "_id": "index",
+        "name": "Path",
+        "type": "spells",
+        "system": {
+          "type": "class",
+          "identifier": "wayfinder",
+          "spells": [
+            "Compendium.prism.records.Item.step"
+          ]
+        }
+      },
+      {
+        "_id": "page",
+        "name": "First watch",
+        "type": "text",
+        "text": {
+          "content": "@UUID[Compendium.prism.records.Item.lens] @UUID[Compendium.dnd5e.tools.Item.mirror]"
+        }
+      }
+    ]
+  }
+}

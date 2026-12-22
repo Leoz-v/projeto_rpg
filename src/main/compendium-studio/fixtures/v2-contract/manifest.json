@@ -1,0 +1,150 @@
+{
+  "formatVersion": 2,
+  "id": "prism",
+  "title": "Signal Tower",
+  "version": "1.1",
+  "ruleset": "dnd5e-2024",
+  "source": "prism",
+  "catalog": "catalog.json",
+  "assets": "assets/index.json",
+  "contract": {
+    "version": 1,
+    "namespace": "module:prism",
+    "targetSchema": "projeto-rpg/schemas@f1d177e062030fc60a72dbf3d5c3271e6cfb858d"
+  },
+  "producer": {
+    "version": "2.0.0",
+    "rulesSchema": "sha256:6567ee208a617b106a5fe12c77fc7345499b20e85b1da57ae71d0ced0f8079ce"
+  },
+  "report": "conversion-report.json",
+  "dependencies": "dependencies.json",
+  "packs": [
+    {
+      "id": "classes",
+      "title": "Classes",
+      "type": "class",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/classes.json",
+      "supplement": "supplements/classes.json"
+    },
+    {
+      "id": "subclasses",
+      "title": "Subclasses",
+      "type": "subclass",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/subclasses.json",
+      "supplement": "supplements/subclasses.json"
+    },
+    {
+      "id": "backgrounds",
+      "title": "Backgrounds",
+      "type": "background",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/backgrounds.json",
+      "supplement": "supplements/backgrounds.json"
+    },
+    {
+      "id": "species",
+      "title": "Species",
+      "type": "species",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/species.json",
+      "supplement": "supplements/species.json"
+    },
+    {
+      "id": "feats",
+      "title": "Feats",
+      "type": "feat",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/feats.json",
+      "supplement": "supplements/feats.json"
+    },
+    {
+      "id": "features",
+      "title": "Features",
+      "type": "feature",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/features.json",
+      "supplement": "supplements/features.json"
+    },
+    {
+      "id": "spells",
+      "title": "Spells",
+      "type": "spell",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/spells.json",
+      "supplement": "supplements/spells.json"
+    },
+    {
+      "id": "equipment",
+      "title": "Equipment",
+      "type": "item",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/equipment.json",
+      "supplement": "supplements/equipment.json"
+    },
+    {
+      "id": "creatures",
+      "title": "Creatures",
+      "type": "creature",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/creatures.json",
+      "supplement": "supplements/creatures.json"
+    },
+    {
+      "id": "journals",
+      "title": "Journals",
+      "type": "journal",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/journals.json",
+      "supplement": "supplements/journals.json"
+    },
+    {
+      "id": "tables",
+      "title": "Tables",
+      "type": "rollTable",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/tables.json",
+      "supplement": "supplements/tables.json"
+    },
+    {
+      "id": "actors",
+      "title": "Actors",
+      "type": "actorTemplate",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/actors.json",
+      "supplement": "supplements/actors.json"
+    },
+    {
+      "id": "folders",
+      "title": "Folders",
+      "type": "folder",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/folders.json",
+      "supplement": "supplements/folders.json"
+    },
+    {
+      "id": "references",
+      "title": "References",
+      "type": "reference",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/references.json",
+      "supplement": "supplements/references.json"
+    }
+  ],
+  "contentDigest": "1f259a522dd01dfa6e0921242c08569e40e6f91fdcbeadbdcc52cba804ab8ba8"
+}

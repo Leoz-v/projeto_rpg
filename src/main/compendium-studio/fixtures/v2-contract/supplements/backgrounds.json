@@ -1,0 +1,21 @@
+{
+  "prism_3eea2a309c0f050c0d41": {
+    "_id": "past",
+    "name": "Surveyor",
+    "type": "background",
+    "system": {
+      "advancement": [
+        {
+          "type": "AbilityScoreImprovement",
+          "configuration": {
+            "locked": [
+              "str",
+              "con",
+              "cha"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

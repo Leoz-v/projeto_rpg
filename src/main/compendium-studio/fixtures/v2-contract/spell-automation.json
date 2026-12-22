@@ -1,0 +1,45 @@
+{
+  "format": "compendium-studio/spell-automation",
+  "version": 1,
+  "spells": {
+    "prism_edbd9f2f41882b52c7a6": {
+      "version": 1,
+      "spellId": "prism_edbd9f2f41882b52c7a6",
+      "source": {
+        "name": "Prism Step",
+        "edition": "HB"
+      },
+      "baseLevel": 2,
+      "compatibility": "replace_resolution",
+      "generation": {
+        "kind": "content_pattern",
+        "pattern": "visible_self_teleport"
+      },
+      "cost": {
+        "bonusAction": 1,
+        "spellResource": "normal_cast"
+      },
+      "trigger": {
+        "event": "spell_cast",
+        "actor": "caster"
+      },
+      "capabilities": [
+        "teleport"
+      ],
+      "bindings": {},
+      "steps": [
+        {
+          "op": "teleport",
+          "target": "caster",
+          "destination": {
+            "choose": 1,
+            "withinFeet": 17,
+            "relativeTo": "caster",
+            "requiresSight": true,
+            "unoccupied": true
+          }
+        }
+      ]
+    }
+  }
+}

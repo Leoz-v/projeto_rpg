@@ -1,0 +1,30 @@
+[
+  {
+    "id": "prism_edbd9f2f41882b52c7a6",
+    "name": "Prism Step",
+    "level": 2,
+    "school": "conjuration",
+    "castingTime": "1 bonus action",
+    "range": "Self",
+    "components": {
+      "verbal": true,
+      "somatic": false
+    },
+    "duration": "Instantaneous",
+    "concentration": false,
+    "ritual": false,
+    "classes": [
+      "prism_df31d4ac238474d0c942"
+    ],
+    "description": "You teleport yourself up to 17 feet to an unoccupied space that you can see.",
+    "resolution": [
+      {
+        "kind": "teleport",
+        "subject": "self",
+        "distanceFeet": 17,
+        "requiresSight": true,
+        "requiresUnoccupiedSpace": true
+      }
+    ]
+  }
+]

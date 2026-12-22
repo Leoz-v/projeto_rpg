@@ -1,0 +1,8 @@
+{
+  "art/token1.png": "assets/93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff.png",
+  "art/token2.png": "assets/b4f1acdfd6aa2a1a71c2ef3ee0959754bc7f145cfa2a56fe8bcff61d2ab5879b.png",
+  "art/token*.png": [
+    "assets/93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff.png",
+    "assets/b4f1acdfd6aa2a1a71c2ef3ee0959754bc7f145cfa2a56fe8bcff61d2ab5879b.png"
+  ]
+}

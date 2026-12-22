@@ -1,0 +1,28 @@
+[
+  {
+    "id": "prism_e2526675a69fc868a8b3",
+    "name": "Flashes",
+    "formula": "1d2",
+    "replacement": true,
+    "results": [
+      {
+        "id": "one",
+        "range": [
+          1,
+          1
+        ],
+        "weight": 1,
+        "text": "Blue"
+      },
+      {
+        "id": "two",
+        "range": [
+          2,
+          2
+        ],
+        "weight": 1,
+        "text": "Red"
+      }
+    ]
+  }
+]

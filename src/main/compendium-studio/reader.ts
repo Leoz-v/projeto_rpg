@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { STUDIO_TARGET_SCHEMA, studioContentDigest, studioFileDigest } from '../../shared/studio-contract';
 import { isSafeSvg } from '../assets/svg';
 import { AssetStore, sha256Hex, sniffImageMime } from '../assets/store';
 import { lstat, open, realpath } from 'node:fs/promises';
@@ -83,6 +84,9 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
   const claimed = new Set<string>();
   let bytes = 0;
   const fingerprint = createHash('sha256');
+  const digestFiles = new Map<string, string>();
+  const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+  let header: Record<string, unknown> | undefined;
   async function json<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const key = path.toLowerCase();
     if (claimed.has(key)) reject('Arquivo de pacote repetido: ' + path);
@@ -95,7 +99,14 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
     catch { return reject('JSON de pacote inválido: ' + path); }
     checkDepth(source);
     const parsed = schema.safeParse(source);
-    if (!parsed.success) reject('Estrutura de pacote inválida: ' + path + ' (' + (parsed.error.issues[0]?.path.join('.') ?? '') + ')');
+    if (!parsed.success) {
+      if (parsed.error.issues.some(issue => issue.path[0] === 'contract')) {
+        reject('Contrato de pacote incompatível ou incompleto. Use a versão 1 com o esquema ' + STUDIO_TARGET_SCHEMA + '.');
+      }
+      reject('Estrutura de pacote inválida: ' + path + ' (' + (parsed.error.issues[0]?.path.join('.') ?? '') + ')');
+    }
+    if (path === 'manifest.json') header = source as Record<string, unknown>;
+    else if (header?.contract) digestFiles.set(path, studioFileDigest(source, path === header.report, hash));
     return parsed.data;
   }
   const manifest = await json('manifest.json', StudioManifestSchema);
@@ -178,6 +189,9 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
     preview.packs.push(summary);
   }
   if (Object.keys(report.converted).some(id => !packs.has(id))) reject('Relatório contém coleção inexistente.');
+  if (manifest.contract && (!header || studioContentDigest(header, digestFiles, hash) !== manifest.contentDigest)) {
+    reject('O conteúdo do pacote não confere com o resumo SHA-256 do manifesto.');
+  }
   for (const [id, entry] of Object.entries(catalog)) {
     if (!ids.has(id)) reject('Entrada de catálogo sem registro: ' + id);
     for (const target of Object.values(entry.links)) if (!ids.has(target)) reject('Vínculo interno sem destino: ' + id);

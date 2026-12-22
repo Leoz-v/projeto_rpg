@@ -1,0 +1,12 @@
+{
+  "prism_271ef16835b627f53c1a": {
+    "_id": "light",
+    "name": "Light Reader",
+    "type": "feat",
+    "system": {
+      "description": {
+        "value": "Spot distant signals."
+      }
+    }
+  }
+}

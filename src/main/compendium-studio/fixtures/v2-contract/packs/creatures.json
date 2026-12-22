@@ -1,0 +1,39 @@
+[
+  {
+    "id": "prism_c2d12f772e1f5b109cc8",
+    "name": "Prism Finch",
+    "size": [
+      "small"
+    ],
+    "type": "beast",
+    "tags": [],
+    "ac": 12,
+    "initiative": 0,
+    "hp": {
+      "average": 4,
+      "formula": "1d8"
+    },
+    "speed": {
+      "walk": 10,
+      "hover": false
+    },
+    "abilities": {
+      "str": 10,
+      "dex": 10,
+      "con": 10,
+      "int": 10,
+      "wis": 10,
+      "cha": 10
+    },
+    "saves": {},
+    "skills": {},
+    "passivePerception": 10,
+    "gear": [],
+    "cr": 1,
+    "xp": 200,
+    "effects": [],
+    "notes": [],
+    "traits": [],
+    "actions": []
+  }
+]

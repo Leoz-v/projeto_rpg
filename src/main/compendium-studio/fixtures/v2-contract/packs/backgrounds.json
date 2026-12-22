@@ -1,0 +1,12 @@
+[
+  {
+    "id": "prism_3eea2a309c0f050c0d41",
+    "name": "Surveyor",
+    "abilityOptions": [
+      "dex",
+      "int",
+      "wis"
+    ],
+    "levels": []
+  }
+]

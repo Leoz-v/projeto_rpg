@@ -1,0 +1,10 @@
+{
+  "prism_66dd7d121a4b3d3e2657": {
+    "_id": "branch",
+    "name": "Beacon Keeper",
+    "type": "subclass",
+    "system": {
+      "classIdentifier": "wayfinder"
+    }
+  }
+}

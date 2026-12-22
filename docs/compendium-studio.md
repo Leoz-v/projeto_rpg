@@ -28,6 +28,31 @@ hash no nome. O relatório de conversão indica registros de referência,
 problemas e programas de automação opcionais.
 Consulte `src/shared/compendium-studio.ts` para o schema exato.
 
+### Extensão de contrato v1
+
+O exportador atualizado usa `src/shared/studio-contract.ts` no bundle do
+conversor. A extensão declara `contract.version`, `contract.targetSchema`,
+`contract.namespace` e `contentDigest`. O alvo identifica a árvore Git de
+`packages/rules-engine/src/schemas`. O leitor recusa uma revisão desconhecida
+antes de ler as coleções. Pacotes v2 sem a extensão continuam sujeitos à
+validação de cada definição. Uma coleção vazia tem contagem zero, array
+vazio, suplemento vazio e zero no relatório.
+
+O resumo SHA-256 cobre o manifesto sem `contentDigest` e os pares de caminho
+e SHA-256 dos JSONs referenciados, ordenados por caminho. Usa `JSON.stringify`
+em UTF-8 após a leitura, mantendo a ordem das propriedades. Exclui apenas
+`integrity` na raiz do relatório, acrescentado após a validação. O índice
+contém os hashes das imagens, cujos bytes são verificados ao instalar.
+O resumo detecta divergências sem comprovar autoria. A revisão instalada
+continua usando a impressão digital local, que inclui o mapeamento nativo.
+
+As fixtures `v2-contract` e `v2-loose` em `src/main/compendium-studio/fixtures`
+cobrem as 14 coleções e uma origem solta com coleção vazia. Para reproduzir,
+instale as dependências do VTT pelo lockfile e execute no Compendium Studio
+`node scripts/build-converter.cjs <pasta-do-vtt> --check` e
+`node scripts/contract-fixture.cjs <pasta-do-vtt> --check`. A geração usa
+documentos sintéticos e dois PNGs da fixture anterior, sem Foundry.
+
 ## Prévia
 
 - Entradas lidas em worker com timeout de 120 s e cancelamento. O IPC
@@ -72,8 +97,10 @@ Pendências:
 O mapeamento usa a identidade do módulo ou ID de exportação, pack e
 documento de origem. O prefixo homebrew_cst_ seguido do hash identifica
 o conteúdo independentemente da ordem, versão e ID de cada registro no
-arquivo. Pacotes soltos podem mudar de identidade ao renomear a origem;
-isso fica explícito na prévia. O mapeamento de referências usa somente
+arquivo. Um arquivo solto pode ter o identificador estável em
+`livro.json.studio-id`, ou `.studio-id` dentro de uma pasta de entrada.
+Sem esse arquivo, renomear a origem pode mudar a identidade. Para manter
+uma origem anterior, use o ID original do manifesto. O mapeamento de referências usa somente
 campos conhecidos dos schemas já validados, não substituição textual.
 Vínculos internos e IDs exatos do SRD são conferidos; referências ausentes,
 incompatíveis e suas dependências são excluídas do plano.

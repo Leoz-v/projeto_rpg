@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { studioNamespace } from '../../shared/studio-contract';
 import { loadSrdCompendium } from 'rules-engine';
 import { COMPENDIUM_LIST } from '../campaign-compendium';
 import { CONTENT_KINDS, ContentKindSchema, ContentPayloadSchema, type ContentKind, type ContentPayload } from '../../shared/protocol/content';
@@ -25,8 +26,7 @@ export interface StudioMappedRecord {
 
 /** Identidade de origem, não nome, versão ou ID de exportação (que pode mudar). */
 export function studioPackageKey(manifest: Pick<StudioManifest, 'source' | 'id'>): string {
-  // Exportações soltas ainda não fornecem uma identidade independente do nome.
-  return manifest.source ? 'module:' + manifest.source : 'loose:' + manifest.id;
+  return studioNamespace(manifest.id, manifest.source);
 }
 export function studioDefinitionId(namespace: string, source: Pick<StudioSourceEntry, 'sourcePack' | 'sourceId'>): string {
   return 'homebrew_cst_' + createHash('sha256').update(JSON.stringify([namespace, source.sourcePack, source.sourceId])).digest('hex');

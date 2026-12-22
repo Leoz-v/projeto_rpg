@@ -1,0 +1,25 @@
+{
+  "prism_7fc716b11ae606f7e2de": {
+    "_id": "folk",
+    "name": "Glassfolk",
+    "type": "species",
+    "system": {
+      "type": {
+        "value": "humanoid"
+      },
+      "movement": {
+        "walk": 30
+      },
+      "advancement": [
+        {
+          "type": "Size",
+          "configuration": {
+            "sizes": [
+              "med"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

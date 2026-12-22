@@ -1,0 +1,110 @@
+{
+  "prism_df31d4ac238474d0c942": {
+    "name": "Wayfinder",
+    "collection": "classes",
+    "sourcePack": "records",
+    "sourceId": "path",
+    "links": {}
+  },
+  "prism_66dd7d121a4b3d3e2657": {
+    "name": "Beacon Keeper",
+    "collection": "subclasses",
+    "sourcePack": "records",
+    "sourceId": "branch",
+    "links": {}
+  },
+  "prism_3eea2a309c0f050c0d41": {
+    "name": "Surveyor",
+    "collection": "backgrounds",
+    "sourcePack": "records",
+    "sourceId": "past",
+    "links": {}
+  },
+  "prism_7fc716b11ae606f7e2de": {
+    "name": "Glassfolk",
+    "collection": "species",
+    "sourcePack": "records",
+    "sourceId": "folk",
+    "links": {}
+  },
+  "prism_46eaa6ff92c535514b9e": {
+    "name": "Lens Cutter",
+    "collection": "feats",
+    "sourcePack": "records",
+    "sourceId": "craft",
+    "links": {}
+  },
+  "prism_271ef16835b627f53c1a": {
+    "name": "Light Reader",
+    "collection": "features",
+    "sourcePack": "records",
+    "sourceId": "light",
+    "links": {}
+  },
+  "prism_edbd9f2f41882b52c7a6": {
+    "name": "Prism Step",
+    "collection": "spells",
+    "sourcePack": "records",
+    "sourceId": "step",
+    "links": {}
+  },
+  "prism_a11679c9e89c0050802c": {
+    "name": "Copper Lens",
+    "collection": "equipment",
+    "sourcePack": "records",
+    "sourceId": "lens",
+    "folder": "prism_923d81f1495ebb0c6ea9",
+    "image": "assets/93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff.png",
+    "links": {}
+  },
+  "prism_c2d12f772e1f5b109cc8": {
+    "name": "Prism Finch",
+    "collection": "creatures",
+    "sourcePack": "records",
+    "sourceId": "bird",
+    "token": "assets/93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff.png",
+    "tokenVariants": [
+      "assets/93d9b1f4be959acb69b34864d7b0ce526f6707a97c93f718f2b8f21f0aa869ff.png",
+      "assets/b4f1acdfd6aa2a1a71c2ef3ee0959754bc7f145cfa2a56fe8bcff61d2ab5879b.png"
+    ],
+    "links": {}
+  },
+  "prism_f2bd89f9290c060346ba": {
+    "name": "Signal Log",
+    "collection": "journals",
+    "sourcePack": "records",
+    "sourceId": "log",
+    "links": {
+      "Compendium.prism.records.Item.step": "prism_edbd9f2f41882b52c7a6",
+      "Compendium.prism.records.Item.lens": "prism_a11679c9e89c0050802c"
+    }
+  },
+  "prism_e2526675a69fc868a8b3": {
+    "name": "Flashes",
+    "collection": "tables",
+    "sourcePack": "records",
+    "sourceId": "roll",
+    "links": {}
+  },
+  "prism_1e5a8dbb5b13b98d0659": {
+    "name": "Lightkeeper",
+    "collection": "actors",
+    "sourcePack": "records",
+    "sourceId": "watch",
+    "links": {}
+  },
+  "prism_923d81f1495ebb0c6ea9": {
+    "name": "Lenses",
+    "collection": "folders",
+    "sourcePack": "records",
+    "sourceId": "box",
+    "links": {}
+  },
+  "prism_bbfa96f9320364abf2bf": {
+    "name": "Observatory",
+    "collection": "references",
+    "sourcePack": "records",
+    "sourceId": "map",
+    "links": {}
+  }
+}

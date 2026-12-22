@@ -1,0 +1,14 @@
+[
+  {
+    "id": "prism_df31d4ac238474d0c942",
+    "name": "Wayfinder",
+    "hitDie": 8,
+    "primaryAbilities": [
+      "wis"
+    ],
+    "primaryAbilityMode": "all",
+    "startingGrants": [],
+    "multiclassGrants": [],
+    "levels": []
+  }
+]

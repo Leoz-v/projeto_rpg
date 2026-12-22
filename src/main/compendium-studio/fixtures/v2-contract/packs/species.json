@@ -1,0 +1,12 @@
+[
+  {
+    "id": "prism_7fc716b11ae606f7e2de",
+    "name": "Glassfolk",
+    "creatureType": "humanoid",
+    "sizes": [
+      "medium"
+    ],
+    "speed": 30,
+    "levels": []
+  }
+]

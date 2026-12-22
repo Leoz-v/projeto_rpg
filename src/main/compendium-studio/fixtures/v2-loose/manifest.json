@@ -1,0 +1,41 @@
+{
+  "formatVersion": 2,
+  "id": "prism_tools",
+  "title": "loose",
+  "version": "1.0.0",
+  "ruleset": "dnd5e-2024",
+  "catalog": "catalog.json",
+  "assets": "assets/index.json",
+  "contract": {
+    "version": 1,
+    "namespace": "loose:prism_tools",
+    "targetSchema": "projeto-rpg/schemas@f1d177e062030fc60a72dbf3d5c3271e6cfb858d"
+  },
+  "producer": {
+    "version": "2.0.0",
+    "rulesSchema": "sha256:6567ee208a617b106a5fe12c77fc7345499b20e85b1da57ae71d0ced0f8079ce"
+  },
+  "report": "conversion-report.json",
+  "dependencies": "dependencies.json",
+  "packs": [
+    {
+      "id": "equipment",
+      "title": "Equipment",
+      "type": "item",
+      "count": 1,
+      "format": "rules-engine",
+      "path": "packs/equipment.json",
+      "supplement": "supplements/equipment.json"
+    },
+    {
+      "id": "spells",
+      "title": "Spells",
+      "type": "spell",
+      "format": "rules-engine",
+      "count": 0,
+      "path": "packs/spells.json",
+      "supplement": "supplements/spells.json"
+    }
+  ],
+  "contentDigest": "f36c8d3ce057902a6c5f716c4c7aa32f1f489af8131cf68a78ea79d42a55fcf8"
+}
