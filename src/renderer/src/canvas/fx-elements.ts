@@ -1,9 +1,10 @@
+import type { EffectMatter, MapEffect } from '../../../shared/map-effect';
 import type { Point } from '../../../shared/protocol';
 import type { TokenFxEvent } from './combat-fx-events';
 import { clamp01, easeOut, type FxBrush, noise, swell } from './fx-brush';
 
 /** What the effect is made of. It changes the particles, never the timing. */
-export type FxElement = 'steel' | 'fire' | 'frost' | 'storm' | 'sonic' | 'ooze' | 'holy' | 'shadow' | 'arcane';
+export type FxElement = EffectMatter;
 
 /** How long an impact takes to fade. */
 export const BURST_MS = 620;
@@ -15,6 +16,7 @@ interface Matter {
   spark: number;
   smoke?: number;
 }
+/** Exported for the studio, which starts from these. */
 export const MATTER: Record<FxElement, Matter> = {
   steel: { core: 0xffffff, spark: 0xffd08a, smoke: 0xb9ad9a },
   fire: { core: 0xfff0b8, spark: 0xffb347, smoke: 0x2b2320 },
@@ -27,11 +29,22 @@ export const MATTER: Record<FxElement, Matter> = {
   arcane: { core: 0xffffff, spark: 0xe0d0ff },
 };
 
-type Blast = Pick<TokenFxEvent, 'color' | 'element' | 'critical'> & { seed: number };
+type Blast = Pick<TokenFxEvent, 'color' | 'element' | 'critical' | 'design'> & { seed: number };
+
+/** What the effect is made of: the element's own, unless a design says otherwise. */
+export function matterOf({ element, design }: { element: FxElement; design?: MapEffect }): Matter & Pick<MapEffect, 'particles' | 'trail' | 'weight'> & { haze: number } {
+  if (!design) return { ...MATTER[element], particles: 1, trail: 1, weight: 1, haze: 1 };
+  const { core, spark, smoke } = design.colors;
+  return { core: hex(core), spark: hex(spark), ...(smoke === null ? {} : { smoke: hex(smoke) }), particles: design.particles, trail: design.trail, weight: design.weight, haze: design.smoke };
+}
+export const hex = (color: string): number => Number.parseInt(color.slice(1), 16);
+/** How far the weight of an impact carries: even at zero something arrives. */
+export const reachOf = (weight: number): number => 0.5 + 0.5 * weight;
 
 /** One particle, by element. `life` runs from 0 to 1; `angle` is where it is heading. */
-export function particle(brush: FxBrush, { color, element, seed }: Blast, at: Point, angle: number, size: number, life: number, index: number): void {
-  const { core, spark } = MATTER[element];
+export function particle(brush: FxBrush, blast: Blast, at: Point, angle: number, size: number, life: number, index: number): void {
+  const { color, element, seed } = blast;
+  const { core, spark, smoke, haze } = matterOf(blast);
   const alpha = swell(life, 0.08);
   if (alpha <= 0) return;
   switch (element) {
@@ -65,7 +78,7 @@ export function particle(brush: FxBrush, { color, element, seed }: Blast, at: Po
       return;
     }
     case 'shadow':
-      brush.puff({ ...at, width: size * 2.6 * (0.6 + life), angle: angle + life * 2, color: MATTER.shadow.smoke ?? color, alpha: alpha * 0.8 });
+      brush.puff({ ...at, width: size * 2.6 * (0.6 + life), angle: angle + life * 2, color: smoke ?? color, alpha: alpha * 0.8 * haze });
       brush.glow({ ...at, width: size * 1.1, color: spark, alpha: alpha * 0.6 });
       return;
     case 'storm':
@@ -102,8 +115,8 @@ export function burst(brush: FxBrush, at: Point, r: number, age: number, blast: 
   const p = age / BURST_MS;
   if (p < 0 || p >= 1) return;
   const { element, color, seed } = blast;
-  const { core, smoke } = MATTER[element];
-  const power = blast.critical ? 1.3 : 1;
+  const { core, smoke, particles, weight, haze } = matterOf(blast);
+  const power = (blast.critical ? 1.3 : 1) * reachOf(weight);
   const out = easeOut(p);
 
   if (smoke !== undefined) {
@@ -114,7 +127,7 @@ export function burst(brush: FxBrush, at: Point, r: number, age: number, blast: 
       brush.puff({
         x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach,
         width: r * (0.8 + 0.9 * out) * power, angle: angle + p, color: smoke,
-        alpha: swell(p, 0.25) * (element === 'steel' ? 0.4 : element === 'frost' ? 0.45 : 0.75),
+        alpha: haze * swell(p, 0.25) * (element === 'steel' ? 0.4 : element === 'frost' ? 0.45 : 0.75),
       });
     }
   }
@@ -129,7 +142,7 @@ export function burst(brush: FxBrush, at: Point, r: number, age: number, blast: 
     brush.ring({ ...at, width: r * 2 * (0.55 + 0.95 * out) * power, color, alpha: 0.75 * (1 - p) ** 1.8 });
   }
 
-  const count = Math.round((element === 'shadow' ? 9 : element === 'steel' ? 13 : 16) * power);
+  const count = Math.round((element === 'shadow' ? 9 : element === 'steel' ? 13 : 16) * power * particles);
   for (let i = 0; i < count; i++) {
     const a = noise(seed + i * 3.1);
     const b = noise(seed + i * 5.7 + 2);
@@ -167,14 +180,14 @@ export function shot(
   brush: FxBrush, blast: Blast, size: number, slim: boolean, age: number, flight: number, alpha: number, place: (t: number) => Point,
 ): void {
   const { element, color, seed } = blast;
-  const { core, smoke } = MATTER[element];
+  const { core, smoke, particles, trail, haze } = matterOf(blast);
   const orb = size * (slim ? 0.21 : 0.31);
   const flying = age < flight;
 
   // Shed matter: each piece stays where it was dropped, drifts and fades.
   const life = 340;
-  const every = slim ? 26 : 20;
-  for (let i = Math.max(1, Math.ceil((age - life) / every)); i * every < Math.min(age, flight); i++) {
+  const every = (slim ? 26 : 20) / Math.max(0.001, particles);
+  for (let i = Math.max(1, Math.ceil((age - life) / every)); particles > 0 && i * every < Math.min(age, flight); i++) {
     const born = i * every;
     const t = (age - born) / life;
     const at = place(born / flight);
@@ -183,7 +196,7 @@ export function shot(
     const side = (noise(seed + i * 4.4) - 0.5) * 2;
     const drift = orb * side * (0.5 + 2.2 * t);
     const spot = { x: at.x - Math.sin(heading) * drift, y: at.y + Math.cos(heading) * drift - (element === 'fire' ? orb * t : 0) };
-    if (smoke !== undefined && i % 2) brush.puff({ ...spot, width: orb * (2 + 3 * t), angle: i, color: smoke, alpha: swell(t, 0.3) * 0.5 * alpha });
+    if (smoke !== undefined && i % 2) brush.puff({ ...spot, width: orb * (2 + 3 * t), angle: i, color: smoke, alpha: swell(t, 0.3) * 0.5 * alpha * haze });
     if (!slim || i % 2) particle(brush, blast, spot, heading + side * 0.6, orb * (0.75 + 0.5 * noise(seed + i)), t, i);
   }
   if (!flying) return;
@@ -193,7 +206,7 @@ export function shot(
   const ahead = place(t + 0.02);
   const heading = Math.atan2(ahead.y - head.y, ahead.x - head.x);
   // The tail grows out of the caster and never reaches behind it.
-  const tail = Math.min(t, slim ? 0.34 : 0.26);
+  const tail = Math.min(t, (slim ? 0.34 : 0.26) * trail);
   const points: Point[] = [];
   for (let i = 0; i <= 18; i++) points.push(place(t - tail * (1 - i / 18)));
   brush.ribbon(brush.ink, points, color, (u) => orb * 1.9 * u, (u) => 0.4 * u * u * alpha);
@@ -230,10 +243,11 @@ export function shot(
 }
 
 /** The spark of magic at the caster's hand as a shot leaves. */
-export function castFlare(brush: FxBrush, at: Point, r: number, age: number, { color, element }: Blast): void {
+export function castFlare(brush: FxBrush, at: Point, r: number, age: number, blast: Blast): void {
+  const { color } = blast;
   const p = age / 260;
   if (p >= 1) return;
   brush.glow({ ...at, width: r * (1.6 + p), color, alpha: 0.8 * (1 - p) ** 2 });
   brush.ring({ ...at, width: r * (0.5 + 1.1 * easeOut(p)), color, alpha: 0.6 * (1 - p) ** 2 });
-  brush.glow({ ...at, width: r * 0.8, color: MATTER[element].core, alpha: (1 - p) ** 3 });
+  brush.glow({ ...at, width: r * 0.8, color: matterOf(blast).core, alpha: (1 - p) ** 3 });
 }

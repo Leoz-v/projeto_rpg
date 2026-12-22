@@ -1,3 +1,4 @@
+import type { EffectSound } from '../../../shared/map-effect';
 import { bundledBytes } from '../dice/native/media';
 import { noise } from './fx-brush';
 import type { FxElement } from './fx-elements';
@@ -15,9 +16,12 @@ export interface FxCue {
   /** The weapon behind a blow or a shot, when it is not magic. */
   weapon?: 'blade' | 'point' | 'club' | 'arrow';
   strong?: boolean;
+  /** Chosen in a design: another source, and how it is played. */
+  sound?: EffectSound;
 }
 
-export const cueKey = ({ moment, element, weapon, strong }: FxCue): string => [moment, element, weapon ?? '', strong ? 'strong' : ''].join(':');
+export const cueKey = ({ moment, element, weapon, strong, sound }: FxCue): string =>
+  [moment, element, weapon ?? '', strong ? 'strong' : '', ...(sound ? [JSON.stringify(sound)] : [])].join(':');
 
 interface Layer {
   /** Seconds. The sound falls to silence at the end of `length`. */
@@ -395,11 +399,11 @@ export class FxAudio {
   }
 
   /** Lays the parts of a recording over `output`. Returns the one that ends last, or nothing if a file is missing. */
-  private layer(context: AudioContext, { level, parts }: Recording, take: number, output: GainNode): AudioBufferSourceNode | undefined {
+  private layer(context: AudioContext, { level, parts }: Recording, take: number, output: GainNode, pitch: number): AudioBufferSourceNode | undefined {
     const ready = parts.map((part) => ({ part, source: this.sourceOf(context, part.clip, take) }));
     if (ready.some(({ source }) => !source)) return undefined;
     const now = context.currentTime;
-    const turn = 0.96 + 0.08 * Math.random();
+    const turn = pitch * (0.96 + 0.08 * Math.random());
     let last: { voice: AudioBufferSourceNode; end: number } | undefined;
     for (const { part, source } of ready) {
       if (!source) continue;
@@ -410,7 +414,8 @@ export class FxAudio {
       voice.buffer = source.buffer;
       voice.playbackRate.value = rate;
       const gain = context.createGain();
-      const loud = part.gain * source.scale * level;
+      // A synthesized sound alone keeps the level it was drawn with.
+      const loud = part.gain * (level === undefined && 'moment' in Object(part.clip) ? 1 : source.scale * (level ?? 1));
       gain.gain.setValueAtTime(loud, start);
       gain.gain.setValueAtTime(loud, start + Math.max(0, length - (part.fade ?? 0.08)));
       gain.gain.linearRampToValueAtTime(0, start + length);
@@ -464,13 +469,22 @@ export class FxAudio {
       const take = this.nextTake(cue);
       this.turn.set(key, (this.turn.get(key) ?? 0) + 1);
       const gain = context.createGain();
-      gain.gain.value = 0.55 * (this.volume / 100);
+      const { sound } = cue;
+      gain.gain.value = 0.55 * (this.volume / 100) * (sound?.volume ?? 1);
       const send = context.createGain();
-      send.gain.value = ROOM[cue.moment];
-      gain.connect(this.dry);
-      gain.connect(send).connect(this.room);
+      send.gain.value = ROOM[cue.moment] * (sound?.echo ?? 1);
+      let output: AudioNode = gain;
+      if (sound && sound.bass !== 1) {
+        const shelf = context.createBiquadFilter();
+        shelf.type = 'lowshelf';
+        shelf.frequency.value = 190;
+        shelf.gain.value = (sound.bass - 1) * 12;
+        output = gain.connect(shelf);
+      }
+      output.connect(this.dry);
+      output.connect(send).connect(this.room);
       const recording = recordingOf(cue);
-      let voice = recording && this.layer(context, recording, take, gain);
+      let voice = recording && this.layer(context, recording, take, gain, sound?.pitch ?? 1);
       if (!voice) {
         voice = context.createBufferSource();
         voice.buffer = this.take(context, cue, take);

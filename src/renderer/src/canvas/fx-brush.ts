@@ -85,6 +85,8 @@ export class FxBrush {
   private written = 0;
   /** Set while drawing something that lies on a tilted map. */
   lens: FxLens | undefined;
+  /** How bright the light of the current effect is. */
+  brightness = 1;
   /** Extra height that only a tilted view can show. */
   altitude = 0;
   private readonly layers: Record<Layer, Container> = { haze: new Container(), light: new Container() };
@@ -123,7 +125,8 @@ export class FxBrush {
   }
 
   private stamp(layer: Layer, shape: Shape, mark: Mark): void {
-    const { color, alpha, rise = 0 } = mark;
+    const { color, rise = 0 } = mark;
+    const alpha = layer === 'light' ? mark.alpha * this.brightness : mark.alpha;
     let { x, y, width, height = mark.width, angle = 0 } = mark;
     if (alpha <= 0.004 || width <= 0 || height <= 0) return;
     if (this.lens) {
@@ -238,7 +241,7 @@ export class FxBrush {
     for (let i = 0; i < last; i++) {
       const a = sides[i];
       const b = sides[i + 1];
-      const opacity = alpha((i + 0.5) / last);
+      const opacity = Math.min(1, alpha((i + 0.5) / last) * (target === this.shine ? this.brightness : 1));
       if (a && b && opacity > 0.004) target.poly([a[0], a[1], b[0], b[1], b[2], b[3], a[2], a[3]]).fill({ color, alpha: opacity });
     }
   }

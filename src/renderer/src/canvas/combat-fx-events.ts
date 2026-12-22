@@ -1,5 +1,6 @@
 import { type AreaTemplate as AreaShape, placeArea } from 'rules-engine/areas';
 import type { DamageType, SpellAnimation } from 'rules-engine/schemas';
+import type { MapEffect } from '../../../shared/map-effect';
 import { type AreaTemplate, type ChatEntry, type SessionState, type Token, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { FxElement } from './fx-elements';
 import { liveEntries, preciselySeen, type EffectToken, type LiveSnapshot } from './live-entries';
@@ -15,6 +16,8 @@ interface FxBase {
   sourceTokenId?: string;
   color: number;
   element: FxElement;
+  /** Its own look and sound (note 0289), instead of the element's. */
+  design?: MapEffect;
   /** Position among the effects of the same moment, to stagger them. */
   index: number;
   count: number;
@@ -58,7 +61,7 @@ const ARCANE: Look = { color: 0xb9a5ff, element: 'arcane' };
 const WOUND: Look = { color: 0xff7d6e, element: 'steel' };
 const HEALED: Look = { color: 0x74e8a0, element: 'holy' };
 const SHIELDED: Look = { color: 0x7fc0ff, element: 'arcane' };
-const LOOKS: Record<DamageType, Look> = {
+export const LOOKS: Record<DamageType, Look> = {
   slashing: STEEL, piercing: STEEL, bludgeoning: STEEL,
   acid: { color: 0xa6e22e, element: 'ooze' }, cold: { color: 0x8fdcff, element: 'frost' }, fire: { color: 0xff7a1f, element: 'fire' },
   force: { color: 0xb48cff, element: 'arcane' }, lightning: { color: 0x7db4ff, element: 'storm' }, necrotic: { color: 0x8d5bb8, element: 'shadow' },
@@ -66,8 +69,9 @@ const LOOKS: Record<DamageType, Look> = {
   thunder: { color: 0x9fb4d9, element: 'sonic' },
 };
 /** The movement chosen for a spell (note 0278), in the terms of the drawing. */
-const MOTIONS: Record<NonNullable<SpellAnimation['motion']>, CombatFxStyle> = {
+export const MOTIONS: Record<NonNullable<SpellAnimation['motion']> | MapEffect['motion'], CombatFxStyle> = {
   projectile: 'bolt', missiles: 'dart', arrow_shot: 'arrow', blade: 'slash', impact_only: 'burst', no_animation: 'words',
+  thrust: 'pierce', blow: 'impact',
 };
 const FLIES: ReadonlySet<CombatFxStyle | undefined> = new Set<CombatFxStyle>(['bolt', 'dart', 'arrow']);
 
