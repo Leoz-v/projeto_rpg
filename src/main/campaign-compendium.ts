@@ -8,23 +8,13 @@ export const COMPENDIUM_LIST = {
 } as const satisfies Record<ContentKind, keyof Compendium>;
 
 const cache = new WeakMap<Compendium, WeakMap<ContentCatalog, Compendium>>();
+const packageCache = new WeakMap<Compendium, WeakMap<readonly ContentPayload[], Compendium>>();
 
-/**
- * O SRD com o conteúdo publicado da campanha (notas 0188 e 0232). O SRD nunca
- * é alterado; um catálogo novo invalida os índices pelo objeto, sem
- * compartilhar conteúdo entre campanhas. Rascunhos nunca entram.
- */
-export function campaignCompendium(base: Compendium, catalog: ContentCatalog | undefined): Compendium {
-  if (!catalog) return base;
-  const published = Object.values(catalog).filter(record => record.status === 'published');
-  if (published.length === 0) return base;
-  let catalogs = cache.get(base);
-  if (!catalogs) { catalogs = new WeakMap(); cache.set(base, catalogs); }
-  const known = catalogs.get(catalog);
-  if (known) return known;
+function append(base: Compendium, payloads: readonly ContentPayload[]): Compendium {
+  if (!payloads.length) return base;
   const result: Compendium = { ...base };
   const lists: Partial<Record<(typeof COMPENDIUM_LIST)[ContentKind], { list: { id: string }[]; ids: Set<string> }>> = {};
-  for (const record of published) {
+  for (const record of payloads) {
     const key = COMPENDIUM_LIST[record.kind];
     let target = lists[key];
     if (!target) {
@@ -32,14 +22,36 @@ export function campaignCompendium(base: Compendium, catalog: ContentCatalog | u
       target = { list, ids: new Set(list.map(entry => entry.id)) };
       lists[key] = target;
     }
-    // O Host recusa identificadores repetidos; aqui o SRD vence por segurança.
     if (target.ids.has(record.definition.id)) continue;
     target.ids.add(record.definition.id);
     target.list.push(record.definition);
   }
   for (const [key, target] of Object.entries(lists)) Object.assign(result, { [key]: target.list });
-  catalogs.set(catalog, result);
   return result;
+}
+
+/** SRD precede homebrew publicado, que precede a versão imutável do pacote.
+ * Assim uma edição existente da campanha nunca é sobrescrita ao habilitar a origem. */
+export function campaignCompendium(base: Compendium, catalog: ContentCatalog | undefined, packages: readonly ContentPayload[] = []): Compendium {
+  let campaign = base;
+  if (catalog) {
+    let catalogs = cache.get(base);
+    if (!catalogs) { catalogs = new WeakMap(); cache.set(base, catalogs); }
+    const known = catalogs.get(catalog);
+    if (known) campaign = known;
+    else {
+      campaign = append(base, Object.values(catalog).filter(record => record.status === 'published'));
+      catalogs.set(catalog, campaign);
+    }
+  }
+  if (!packages.length) return campaign;
+  let revisions = packageCache.get(campaign);
+  if (!revisions) { revisions = new WeakMap(); packageCache.set(campaign, revisions); }
+  const known = revisions.get(packages);
+  if (known) return known;
+  const combined = append(campaign, packages);
+  revisions.set(packages, combined);
+  return combined;
 }
 
 /** As entradas de um tipo, para começar um homebrew a partir delas (nota 0234). */

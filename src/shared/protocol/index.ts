@@ -14,3 +14,5 @@ export * from '../lighting';
 export * from '../lighting-vision';
 export * from './item-definitions';
 export * from './content';
+
+export * from './studio-packages';

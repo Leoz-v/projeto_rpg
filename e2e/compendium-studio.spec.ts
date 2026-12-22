@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { VttApi } from '../src/shared/ipc';
-import { confirm, expect, openTool, test } from './support/app';
+import { confirm, expect, joinTable, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
 test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
@@ -76,4 +76,35 @@ test('GM installs an indexed library, reads journal and copies selected entries'
   await batch.getByRole('button', { name: 'Publicar selecionados (2)' }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => Object.values((await stateOf(player)).content ?? {}).map(entry => entry.status)).toEqual(['published', 'published']);
+});
+
+test('active package rules synchronize to connected and newly joined players without drafts', async ({ table: { gm, player, port }, open }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  expect(Object.values((await stateOf(player)).content ?? {})).toHaveLength(0);
+  const gear = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  expect(gear).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample gear' })]) });
+  const third = await open('Bruno');
+  await joinTable(third, port);
+  const spells = await third.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(0));
+  expect(spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell' })]) });
+  await library.getByRole('button', { name: 'Desativar fixture' }).click();
+  await confirm(gm, 'Desativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages ?? []).toEqual([]);
+  await expect.poll(async () => (await stateOf(third)).compendiumPackages ?? []).toEqual([]);
+  const absent = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  expect(absent).toMatchObject({ ok: true, value: [] });
 });

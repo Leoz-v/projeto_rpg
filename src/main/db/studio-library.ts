@@ -155,6 +155,14 @@ export class StudioLibrary {
     return result;
   }
 
+  *readyPayloads(revision: string): Generator<ContentPayload> {
+    const rows = this.db.prepare("SELECT payload FROM studio_records WHERE revision=? AND status='ready' ORDER BY id").iterate(revision);
+    for (const row of rows) {
+      const payload = z.object({ payload: z.string() }).parse(row).payload;
+      yield ContentPayloadSchema.parse(JSON.parse(payload));
+    }
+  }
+
   /** Busca fechamento transitivo dos vínculos sem carregar a biblioteca inteira. */
   resolveSelection(selection: StudioLibrarySelection): ContentPayload[] {
     const read = this.db.prepare('SELECT status,payload,dependencies FROM studio_records WHERE revision=? AND id=?');

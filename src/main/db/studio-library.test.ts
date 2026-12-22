@@ -33,7 +33,7 @@ describe('biblioteca instalada de compêndios', () => {
   it('indexa mais de mil registros e copia apenas o fechamento de dependências selecionado', async () => {
     const { library: pkg } = await readStudioPackage(manifest);
     const sample = pkg.records.find(record => record.payload?.kind === 'item');
-    if (!sample?.payload) throw new Error('missing gear');
+    if (sample?.payload?.kind !== 'item') throw new Error('missing gear');
     const payload = sample.payload;
     const records = Array.from({ length: 1105 }, (_, index) => ({
       ...sample, id: 'entry_' + String(index), sourceId: 'source_' + String(index),

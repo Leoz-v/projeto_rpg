@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import type { ActiveStudioPackage } from '../../shared/protocol/studio-packages';
 import type { StudioInstalledPackage } from '../../shared/compendium-studio';
 import type { StudioPreviewInspection } from './reader';
 import type { StudioWorkerMessage, StudioWorkerRequest } from './preview-worker';
@@ -17,7 +18,7 @@ function runStudioJob(path: string, request: StudioWorkerRequest, signal: AbortS
       if (result instanceof Error) reject(result); else resolve(result);
     };
     const cancel = (): void => { finish(null); };
-    const timer = setTimeout(() => { finish(new Error('Tempo limite da operação com o pacote excedido.')); }, request.kind === 'install' ? 300_000 : 120_000);
+    const timer = setTimeout(() => { finish(new Error('Tempo limite da operação com o pacote excedido.')); }, request.kind === 'preview' ? 120_000 : 300_000);
     signal.addEventListener('abort', cancel, { once: true });
     worker.once('message', (message: StudioWorkerMessage) => {
       finish(message.kind === 'error' ? new Error(message.message) : message);
@@ -38,5 +39,12 @@ export async function runStudioInstall(path: string, manifest: string, revision:
   const result = await runStudioJob(path, { kind: 'install', manifest, revision, database, assetDirectory }, signal);
   if (!result) return null;
   if (result.kind !== 'installed') throw new Error('Resposta inesperada da instalação.');
+  return result.result;
+}
+
+export async function runStudioPrepare(path: string, revision: string, database: string, assetDirectory: string, signal: AbortSignal): Promise<ActiveStudioPackage | null> {
+  const result = await runStudioJob(path, { kind: 'prepare', revision, database, assetDirectory }, signal);
+  if (!result) return null;
+  if (result.kind !== 'prepared') throw new Error('Resposta inesperada da preparação.');
   return result.result;
 }

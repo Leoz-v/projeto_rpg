@@ -1,7 +1,7 @@
 import { type Compendium, DAMAGE_NAME } from 'rules-engine';
 import type { Item } from 'rules-engine/schemas';
 import { COMPENDIUM_PAGE_SIZE, type CompendiumEntry, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../shared/compendium-browser';
-import type { ContentCatalog } from '../shared/protocol';
+import type { ContentCatalog, ContentPayload } from '../shared/protocol';
 import { campaignCompendium } from './campaign-compendium';
 
 const coins = { cp: 'PC', sp: 'PP', ep: 'PE', gp: 'PO', pp: 'PL' } as const;
@@ -73,13 +73,13 @@ const srdIndex = new WeakMap<Compendium, IndexedEntry[]>();
 const campaignIndex = new WeakMap<Compendium, IndexedEntry[]>();
 
 /** Apenas conteúdo publicado entra no índice da campanha. Rascunhos nunca chegam a esta consulta. */
-export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery): CompendiumPage {
+export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery, packages: readonly ContentPayload[] = []): CompendiumPage {
   let official = srdIndex.get(srd);
   if (!official) {
     official = presentLists(srd, 'srd', new Map(srd.classes.map(entry => [entry.id, entry.name]))).map(index);
     srdIndex.set(srd, official);
   }
-  const campaign = campaignCompendium(srd, catalog);
+  const campaign = campaignCompendium(srd, catalog, packages);
   let custom = campaignIndex.get(campaign);
   if (!custom) {
     // O compêndio da campanha acrescenta o conteúdo publicado depois das entradas do SRD.

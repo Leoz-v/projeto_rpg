@@ -1,3 +1,4 @@
+import { ActiveStudioPackagesSchema } from './studio-packages';
 import { SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
@@ -2255,6 +2256,7 @@ export const SessionStateSchema = z.strictObject({
   pendingTrayRolls: z.array(PendingTrayRollSchema).max(MAX_PENDING_TRAY_ROLLS).optional(),
   diceRollEffects: DiceRollEffectsSchema.optional(),
   content: ContentCatalogSchema.optional(),
+  compendiumPackages: ActiveStudioPackagesSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),

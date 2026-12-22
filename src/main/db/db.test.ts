@@ -232,9 +232,25 @@ describe('CampaignDb', () => {
     reopened.close();
   });
 
+  it('persists and removes active package descriptors incrementally', () => {
+    const path = join(tempDir(), 'studio-active.db');
+    const initial = state();
+    const db = CampaignDb.create(path, initial.campaign, 0);
+    db.save(initial);
+    const packages = [{ revision: 'a'.repeat(64), namespace: 'fixture:module', title: 'Fixture', version: '1', records: 1, bytes: 200, shards: ['b'.repeat(64)] }];
+    db.save({ ...initial, compendiumPackages: packages }, [{ op: 'add', path: '/compendiumPackages', value: packages }]);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    expect(reopened.load().compendiumPackages).toEqual(packages);
+    const loaded = reopened.load();
+    reopened.save({ ...loaded, compendiumPackages: [] }, [{ op: 'add', path: '/compendiumPackages', value: [] }]);
+    expect(reopened.load().compendiumPackages ?? []).toEqual([]);
+    reopened.close();
+  });
+
   it('converts a legacy NPC journal into a private page without losing content', () => {
     const path = join(tempDir(), 'npc-old-journal.db');
-    const former = CAMPAIGN_DB_SCHEMA_VERSION - 2;
+    const former = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('UPDATE tokens SET npc_journal = CASE'));
     const old = openDatabase(path);
     migrate(old, CAMPAIGN_DB_MIGRATIONS.slice(0, former));
     old.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
@@ -255,7 +271,7 @@ describe('CampaignDb', () => {
 
   it('migrates NPC portraits, retaining legacy map art and persisting explicit empty artwork', () => {
     const path = join(tempDir(), 'npc-portrait.db');
-    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 4;
+    const priorVersion = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('ADD COLUMN npc_portrait'));
     const legacy = openDatabase(path);
     migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
     legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
@@ -906,7 +922,7 @@ describe('CampaignDb', () => {
 
   it('migrates the pre-loyalty NPC vitals database without inventing loyalty scores', () => {
     const path = join(tempDir(), 'npc-loyalty.db');
-    const priorVersion = CAMPAIGN_DB_SCHEMA_VERSION - 5;
+    const priorVersion = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('ADD COLUMN npc_loyalty'));
     const legacy = openDatabase(path);
     migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
     legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);

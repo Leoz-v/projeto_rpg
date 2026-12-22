@@ -74,6 +74,7 @@ export const IpcChannel = {
   cancelStudioPreview: 'content:cancel-studio-preview',
   importStudioPackage: 'content:import-studio-package',
   installStudioPackage: 'content:install-studio-package',
+  enableStudioPackage: 'content:enable-studio-package',
   listStudioPackages: 'content:list-studio-packages',
   browseStudioPackage: 'content:browse-studio-package',
   detailStudioEntry: 'content:detail-studio-entry',
@@ -574,6 +575,7 @@ export interface VttApi {
   cancelStudioPreview(): Promise<IpcResult<null>>;
   importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;
   installStudioPackage(id: string): Promise<IpcResult<StudioInstalledPackage | null>>;
+  enableStudioPackage(revision: string): Promise<IpcResult<null>>;
   listStudioPackages(): Promise<IpcResult<StudioInstalledPackage[]>>;
   browseStudioPackage(query: StudioLibraryQuery): Promise<IpcResult<StudioLibraryPage>>;
   detailStudioEntry(query: StudioLibraryDetailQuery): Promise<IpcResult<StudioLibraryDetail>>;

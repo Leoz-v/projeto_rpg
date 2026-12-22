@@ -130,6 +130,7 @@ export class HostSession extends SessionContext {
       bastionCatalog: restored?.bastionCatalog ?? {},
       // Sempre presente: os patches do catálogo vão direto a /content/<id> (nota 0232).
       content: restored?.content ?? {},
+      ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
       encounters: restored?.encounters ?? {},
@@ -547,6 +548,8 @@ export class HostSession extends SessionContext {
         return mutateItemDefinition(this, role, intent);
       case 'monster.edit_variant':
       case 'content.create':
+      case 'content.enable_package':
+      case 'content.disable_package':
       case 'content.import_batch':
       case 'content.update':
       case 'content.publish':

@@ -4,15 +4,15 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
-  ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
-  type SessionCharacter, SessionStateSchema,
+  ContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
+  type SessionCharacter, type SessionState, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
 import { presentMonsterBlock } from '../compendium';
 import { contentReferenceProblem } from './content';
-import { HostSession, type IntentOutcome } from './executor';
+import { HostSession, type IntentOutcome, type SessionDeps } from './executor';
 
 /** Catálogo de conteúdo de todos os tipos (nota 0232). */
 
@@ -23,7 +23,7 @@ const ANA = { playerId: randomUUID(), displayName: 'Ana' };
 const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const reason = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.message : undefined);
 
-function table() {
+function table(overrides: Partial<SessionDeps> = {}) {
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: () => 1 },
     now: () => 1763769600000,
@@ -37,6 +37,7 @@ function table() {
     creature: (id, state) => campaignCompendium(compendium, state?.content).creatures.find((c) => c.id === id),
     item: (id, state) => campaignCompendium(compendium, state?.content).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
+    ...overrides,
   });
   session.connect(ANA);
   const records = () => Object.values(session.state.content ?? {});
@@ -588,5 +589,41 @@ describe('publicação atômica de dependências cíclicas', () => {
     expect(reason(session.handle(ANA.playerId, { kind: 'content.publish_batch', data: { entries: drafts } }))).toBeDefined();
     expect(applied(session.handle(GM.playerId, { kind: 'content.publish_batch', data: { entries: drafts } }))).toBe(true);
     expect(publishedContent(session.viewFor(ANA.playerId).content)).toHaveLength(2);
+  });
+});
+
+describe('pacotes de campanha ativos', () => {
+  it('ativa sem homebrew, rejeita jogadores e impede desativar uma regra usada por rascunho', () => {
+    const revision = 'a'.repeat(64);
+    const pkg = { revision, namespace: 'fixture:module', title: 'Fixture', version: '1', records: 1, bytes: 200, shards: ['b'.repeat(64)] };
+    const spell = ContentPayloadSchema.parse({ kind: 'spell', definition: {
+      id: 'homebrew_cst_fixture_spell', name: 'Fixture spell', level: 0, school: 'evocation',
+      castingTime: '1 action', range: 'Self', components: { verbal: true, somatic: false },
+      duration: 'Instantaneous', concentration: false, ritual: false, classes: [], description: 'Test', resolution: [],
+    } });
+    const entries = (state: Pick<SessionState, 'compendiumPackages'>) => state.compendiumPackages?.some(entry => entry.revision === revision) ? [spell] : [];
+    const { session, records } = table({
+      packageEntries: entries,
+      compendium: state => campaignCompendium(compendium, state.content, entries(state)),
+    });
+    const enable: Intent = { kind: 'content.enable_package', data: { package: pkg } };
+    expect(reason(session.handle(ANA.playerId, enable))).toBeDefined();
+    expect(applied(session.handle(GM.playerId, enable))).toBe(true);
+    expect(records()).toHaveLength(0);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([pkg]);
+    expect(reason(session.handle(GM.playerId, enable))).toBeDefined();
+    const payload = ContentPayloadSchema.parse({ kind: 'feat', definition: {
+      id: 'homebrew_fixture_grant', name: 'Fixture grant', category: 'origin', grants: [
+        { kind: 'effect', effect: { type: 'grant_spell', spellId: spell.definition.id, ability: 'wis', uses: 'at_will' } },
+      ],
+    } });
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: payload } }))).toBe(true);
+    const disable: Intent = { kind: 'content.disable_package', data: { revision } };
+    expect(reason(session.handle(GM.playerId, disable))).toContain('em uso');
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    session.handle(GM.playerId, { kind: 'content.remove', data: { id: draft.id, expectedRevision: draft.revision } });
+    expect(applied(session.handle(GM.playerId, disable))).toBe(true);
+    expect(session.viewFor(ANA.playerId).compendiumPackages).toEqual([]);
   });
 });

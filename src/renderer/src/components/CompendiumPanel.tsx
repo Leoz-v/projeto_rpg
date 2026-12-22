@@ -30,9 +30,9 @@ const PACKS = {
   origins: { title: 'Origens', description: 'Espécies e antecedentes.', icon: 'users' },
   progression: { title: 'Classes e talentos', description: 'Progressão de personagem.', icon: 'address-book' },
   hazards: { title: 'Perigos e aflições', description: 'Armadilhas, maldições e contágios.', icon: 'compass' },
-  'published-items': { title: 'Itens publicados', description: 'Homebrew da campanha.', icon: 'feather-pointed' },
-  'campaign-spells': { title: 'Magias publicadas', description: 'Homebrew da campanha.', icon: 'hat-wizard' },
-  'campaign-bestiary': { title: 'Criaturas publicadas', description: 'Homebrew da campanha.', icon: 'chess-pawn' },
+  'published-items': { title: 'Itens publicados', description: 'Conteúdo publicado e pacotes ativos.', icon: 'feather-pointed' },
+  'campaign-spells': { title: 'Magias publicadas', description: 'Conteúdo publicado e pacotes ativos.', icon: 'hat-wizard' },
+  'campaign-bestiary': { title: 'Criaturas publicadas', description: 'Conteúdo publicado e pacotes ativos.', icon: 'chess-pawn' },
   'campaign-origins': { title: 'Origens publicadas', description: 'Espécies e antecedentes da campanha.', icon: 'users' },
   'campaign-progression': { title: 'Classes e talentos publicados', description: 'Progressão homebrew da campanha.', icon: 'address-book' },
   'campaign-hazards': { title: 'Perigos publicados', description: 'Armadilhas, maldições e contágios da campanha.', icon: 'compass' },
@@ -197,7 +197,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
   const [section, setSection] = useState<'library' | 'homebrew'>('library');
   const gm = view.info.role === 'gm';
   const showLibrary = !gm || section === 'library';
-  const revision = publishedContent(view.state.content).map(entry => `${entry.id}:${entry.revision}`).sort().join(',');
+  const revision = publishedContent(view.state.content).map(entry => `${entry.id}:${entry.revision}`).sort().join(',') + ':' + (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(',');
   return <div className="compendium-panel stack">
     {gm && <div className="compendium-switch row" role="group" aria-label="Seções do compêndio">
       <button type="button" className="secondary" aria-pressed={showLibrary} onClick={() => { setSection('library'); }}>

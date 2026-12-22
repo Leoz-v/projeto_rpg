@@ -21,9 +21,11 @@ import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dCont
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
 import type { ContentPayload } from '../shared/protocol/content';
-import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, type StudioImportResult } from '../shared/compendium-studio';
+import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioRevisionSchema, type StudioImportResult } from '../shared/compendium-studio';
 import { StudioLibrary } from './db/studio-library';
-import { runStudioInstall, runStudioPreview } from './compendium-studio/preview-runner';
+import { StudioPackageResolver } from './compendium-studio/resolver';
+import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
+import { runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
@@ -152,18 +154,16 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
-const getCompendium = (state: Pick<SessionState, 'content'> | undefined = table?.view()?.state): Compendium =>
-  campaignCompendium(compendium ??= loadSrdCompendium(), state?.content);
-let monsterIds: Set<string> | undefined;
+const studioResolver = new StudioPackageResolver();
+const getCompendium = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined = table?.view()?.state): Compendium =>
+  campaignCompendium(compendium ??= loadSrdCompendium(), state?.content, studioResolver.entries(state));
+
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
-const creatureOf = (id: string, state?: Pick<SessionState, 'content'>) => {
+const creatureOf = (id: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>) => {
   const { creatures, spells } = getCompendium(state);
   return resolveCreature(creatures, spells, id);
 };
-const monsterExists = (id: string): boolean => {
-  monsterIds ??= new Set(getCompendium().creatures.map((c) => c.id));
-  return monsterIds.has(id) || creatureOf(id) !== undefined;
-};
+const monsterExists = (id: string, state?: Pick<SessionState, 'content' | 'compendiumPackages'>): boolean => creatureOf(id, state) !== undefined;
 
 const feed = new StateFeed();
 const emit = (event: TableEvent): void => {
@@ -367,6 +367,28 @@ async function installStudioPackage(table: TableController, id: string) {
   } finally { studioJob = undefined; }
 }
 
+async function enableStudioPackage(table: TableController, assets: AssetStore, revision: string): Promise<null> {
+  gmContent(table);
+  const campaign = table.view()?.state.campaign.id;
+  if (!campaign || studioJob) throw new TableError('Aguarde a operação com pacote em andamento.');
+  const job = new AbortController();
+  studioJob = job;
+  try {
+    const pkg = await runStudioPrepare(studioWorkerPath(), revision, studioDatabasePath(), join(app.getPath('userData'), 'assets'), job.signal);
+    gmContent(table);
+    const state = table.view()?.state;
+    if (!pkg || !state || state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
+    const checked = ActiveStudioPackagesSchema.safeParse([...(state.compendiumPackages ?? []), pkg]);
+    if (!checked.success) throw new TableError('Origem já ativa ou biblioteca acima dos limites.');
+    await studioResolver.prepare({ compendiumPackages: checked.data }, hash => Promise.resolve(assets.read(hash)?.bytes));
+    gmContent(table);
+    if (table.view()?.state.campaign.id !== campaign) throw new TableError('A mesa mudou durante a preparação do pacote.');
+    const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg } }));
+    if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Ativação não concluída.');
+    return null;
+  } catch (error) { throw new TableError(error instanceof Error ? error.message : 'Não foi possível habilitar o pacote.'); }
+  finally { studioJob = undefined; }
+}
 async function importStudioEntries(table: TableController, entries: ContentPayload[]): Promise<StudioImportResult> {
   const catalog = gmContent(table);
   // Planos e definições vieram do worker, e o Host valida tudo de novo.
@@ -416,7 +438,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.getPreferences, () => appDb.preferences());
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
   handle(IpcChannel.browseCompendium, (payload) => browseCompendium(
-    compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload),
+    compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload), studioResolver.entries(table.view()?.state),
   ));
   handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
   const requireLobby = () => {
@@ -558,10 +580,10 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
   handle(IpcChannel.spellCatalog, (payload) => spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)));
   // Só o SRD: o conteúdo da campanha já está no estado da mesa (nota 0234).
-  handle(IpcChannel.contentTemplates, (payload) => contentTemplates(compendium ??= loadSrdCompendium(), parse(ContentKindSchema, payload)));
+  handle(IpcChannel.contentTemplates, (payload) => contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)));
   handle(IpcChannel.contentTemplate, (payload) => {
     const { kind, id } = parse(z.strictObject({ kind: ContentKindSchema, id: z.string().max(100) }), payload);
-    return contentTemplate(compendium ??= loadSrdCompendium(), kind, id);
+    return contentTemplate(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), kind, id);
   });
   handle(IpcChannel.previewMonsterBlock, (payload) => {
     // A definição em edição: inválida ou grande demais vira `null`, como um bloco que não existe.
@@ -576,6 +598,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
   handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
   handle(IpcChannel.installStudioPackage, payload => installStudioPackage(table, parse(UuidSchema, payload)));
+  handle(IpcChannel.enableStudioPackage, payload => enableStudioPackage(table, assets, parse(StudioRevisionSchema, payload)));
   handle(IpcChannel.listStudioPackages, () => { gmContent(table); return withStudioLibrary(library => library.list()); });
   handle(IpcChannel.browseStudioPackage, payload => {
     gmContent(table);
@@ -601,7 +624,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const item = DraftItemDefinitionSchema.safeParse(definition);
     if (!item.success) return { owners: [], problem: item.error.issues[0]?.message ?? 'Definição inválida' };
     if (item.data.id !== record.definition.id) return { owners: [], problem: 'Identificador e tipo do conteúdo são imutáveis' };
-    const impact = publishedItemImpact(view.state, record.definition, { ...record, definition: item.data });
+    const impact = publishedItemImpact(view.state, record.definition, { ...record, definition: item.data }, getCompendium);
     return { owners: impact.owners, problem: impact.problem };
   });
   handle(IpcChannel.monsterBlock, (payload) => {
@@ -761,9 +784,14 @@ void app.whenReady().then(() => {
     campaigns: library,
     rng: cryptoRng,
     monsterExists,
+    compendium: getCompendium,
+    packageEntries: state => studioResolver.entries(state),
+    packageRulesReady: state => studioResolver.ready(state),
+    retainPackageRules: state => { studioResolver.retain(state); },
+    preparePackageRules: (state, read) => studioResolver.prepare(state, read),
     pruneSteps: (steps, state) => pruneSelections(steps, getCompendium(state)),
     characterSheet: (character, state, requestedToolCheck) => characterSheet(character, getCompendium(state), requestedToolCheck).sheet ?? undefined,
-    monsterHpMax: (id) => creatureOf(id)?.hp.average,
+    monsterHpMax: (id, state) => creatureOf(id, state)?.hp.average,
     creature: creatureOf,
     item: (id, state) => getCompendium(state).items.find((i) => i.id === id),
     spell: (id, state) => getCompendium(state).spells.find((s) => s.id === id),

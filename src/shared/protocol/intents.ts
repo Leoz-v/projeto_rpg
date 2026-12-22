@@ -1,3 +1,4 @@
+import { ActiveStudioPackageSchema } from './studio-packages';
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
@@ -145,6 +146,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   // Catálogo de conteúdo de todos os tipos (nota 0232).
   z.strictObject({ kind: z.literal('content.create'), data: z.strictObject({ content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.enable_package'), data: z.strictObject({ package: ActiveStudioPackageSchema }) }),
+  z.strictObject({ kind: z.literal('content.disable_package'), data: z.strictObject({ revision: Sha256Schema }) }),
   z.strictObject({ kind: z.literal('content.import_batch'), data: z.strictObject({
     entries: z.array(ContentPayloadSchema).min(1).max(MAX_CONTENT_ENTRIES)
       .refine(entries => entries.reduce((sum, entry) => sum + JSON.stringify(entry.definition).length, 0) <= MAX_CONTENT_TOTAL_SIZE,

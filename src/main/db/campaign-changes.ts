@@ -1,6 +1,7 @@
 import { parsePointer, type PatchOp, type SessionState } from '../../shared/protocol';
 
 export const campaignColumns = {
+  compendiumPackages: ['compendium_packages_json', (state: SessionState) => JSON.stringify(state.compendiumPackages ?? [])],
   diceRollEffects: ['dice_roll_effects_json', (state: SessionState) => JSON.stringify(state.diceRollEffects ?? null)],
   pendingTrayRolls: ['pending_tray_rolls_json', (state: SessionState) => JSON.stringify(state.pendingTrayRolls ?? null)],
   interactiveDicePolicy: ['interactive_dice_policy', (state: SessionState) => state.interactiveDicePolicy ?? null],

@@ -91,3 +91,21 @@ Pendentes: vincular revisões instaladas à campanha e disponibilizar regras
 por consultas/transferências autorizadas; revisão de conteúdo editado;
 arte nas fichas, normalização/decodificação de formatos e integração do
 backup de campanhas; automação declarativa.
+
+## Pacotes ativos na campanha (nota 0292)
+
+O mestre pode ativar a revisão instalada. O worker gera fragmentos de
+regras nativas (até 512 KB por JSON), armazenados por SHA-256. A campanha
+persiste apenas os descritores, não os livros. Clientes usam a transferência
+de assets autorizada da mesa e validam hash, envelope, índice, contagem e
+tamanho antes de apresentar o estado que depende dessas regras. O cache
+do motor usa a mesma composição para regras do Host e consultas locais.
+SRD e edições publicadas da campanha conservam prioridade. Rascunhos
+continuam privados. Suplementos e automações não são transmitidos.
+
+A desativação conserva o pacote instalado; bloqueia a remoção enquanto
+uma definição removida estiver em uso no estado atual ou houver combate
+ou ações de ataque/salvaguarda pendentes. A campanha aberta em outra
+instalação precisa dos fragmentos de assets, assim como os mapas existentes.
+A troca de revisão com migração de referências e o backup portátil de
+pacotes ainda não estão implementados.

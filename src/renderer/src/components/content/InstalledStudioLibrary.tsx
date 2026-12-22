@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import type { StudioInstalledPackage, StudioLibraryPage, StudioLibraryDetail } from '../../../../shared/compendium-studio';
 import { STUDIO_LIBRARY_PAGE_SIZE } from '../../../../shared/compendium-studio';
 import { SidebarSection } from '../SidebarSection';
+import type { ActiveStudioPackage } from '../../../../shared/protocol/studio-packages';
+import { confirmAction } from '../../store/confirm';
 
 const STATUS: Record<string, string> = { ready: 'Compatível', reference: 'Referência', blocked: 'Vínculos pendentes', invalid: 'Incompatível' };
 
-export function InstalledStudioLibrary({ refresh }: { refresh: number }) {
+export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: number; activePackages: ActiveStudioPackage[] }) {
   const [packages, setPackages] = useState<StudioInstalledPackage[]>([]);
   const [revision, setRevision] = useState('');
   const [collection, setCollection] = useState('');
@@ -20,6 +22,7 @@ export function InstalledStudioLibrary({ refresh }: { refresh: number }) {
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState('');
   const active = packages.find(pkg => pkg.revision === revision);
+  const currentlyEnabled = active && activePackages.some(pkg => pkg.namespace === active.namespace);
 
   useEffect(() => {
     let live = true;
@@ -67,6 +70,30 @@ export function InstalledStudioLibrary({ refresh }: { refresh: number }) {
       return next;
     });
   }
+  async function activate() {
+    if (!active || busy || currentlyEnabled) return;
+    setBusy(true); setError(''); setOutcome('');
+    try {
+      if (!await confirmAction({ title: 'Ativar pacote nesta campanha?', detail: 'Todas as regras nativas compatíveis dessa revisão ficarão disponíveis aos jogadores sem criar rascunhos.', action: 'Ativar' })) return;
+      const response = await window.vtt.enableStudioPackage(active.revision);
+      if (!response.ok) setError(response.error.message);
+      else setOutcome('Pacote ativado nesta campanha.');
+    } catch { setError('Não foi possível ativar o pacote.'); }
+    finally { setBusy(false); }
+  }
+  async function deactivate(pkg: ActiveStudioPackage) {
+    if (busy) return;
+    setBusy(true); setError(''); setOutcome('');
+    try {
+      if (!await confirmAction({ title: 'Desativar pacote?', detail: 'A operação será recusada se alguma entrada ainda estiver em uso. A revisão instalada permanece na biblioteca.', action: 'Desativar' })) return;
+      const response = await window.vtt.sendIntent({ kind: 'content.disable_package', data: { revision: pkg.revision } });
+      if (!response.ok) setError(response.error.message);
+      else if (response.value.status === 'rejected') setError(response.value.message);
+      else if (response.value.status === 'applied') setOutcome('Pacote desativado.');
+      else setError('Desativação não concluída.');
+    } catch { setError('Não foi possível desativar o pacote.'); }
+    finally { setBusy(false); }
+  }
   async function importSelection() {
     if (!revision || !selected.size || busy) return;
     setBusy(true); setError(''); setOutcome('');
@@ -82,7 +109,14 @@ export function InstalledStudioLibrary({ refresh }: { refresh: number }) {
 
   return <SidebarSection id="studio-installed-library" title="Biblioteca de pacotes instalados" className="panel content-kind">
     <div className="stack">
-      <p className="hint">A biblioteca local não ocupa espaço no catálogo da campanha. Selecione entradas para copiar como rascunhos, incluindo as dependências internas.</p>
+      <p className="hint">Ative as regras do pacote ou copie seleções como rascunhos. A biblioteca não ocupa espaço no catálogo homebrew da campanha.</p>
+      {activePackages.length > 0 && <div className="stack">
+        <strong>Pacotes ativos na campanha</strong>
+        <ul className="content-transfer-list content-transfer-rows">{activePackages.map(pkg => <li className="stack content-transfer-row" key={pkg.revision}>
+          <span>{pkg.title} · {pkg.version} · {pkg.records} regras</span>
+          <button type="button" className="secondary small" disabled={busy} onClick={() => { void deactivate(pkg); }}>Desativar {pkg.title}</button>
+        </li>)}</ul>
+      </div>}
       {packages.length === 0 && <p className="hint">Nenhum pacote instalado. Abra um manifesto do Compendium Studio e instale a revisão.</p>}
       {active && <>
         <label className="stack">Pacote e revisão
@@ -91,6 +125,9 @@ export function InstalledStudioLibrary({ refresh }: { refresh: number }) {
           </select>
         </label>
         <p className="hint">{active.records} entradas · {active.ready} compatíveis · {active.installedAssets} imagens · {active.unsupportedAssets} formatos não suportados</p>
+        <button type="button" disabled={busy || Boolean(currentlyEnabled) || active.ready === 0} onClick={() => { void activate(); }}>
+          {currentlyEnabled ? 'Origem já ativa' : 'Ativar pacote na campanha'}
+        </button>
         <form className="stack" onSubmit={event => { event.preventDefault(); if (query !== input.trim() || page !== 0) { setQuery(input.trim()); setPage(0); setResult(null); } }}>
           <label className="stack">Pesquisar no pacote
             <input value={input} maxLength={120} onChange={event => { setInput(event.target.value); }} />

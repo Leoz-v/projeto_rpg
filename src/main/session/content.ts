@@ -1,3 +1,4 @@
+import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-packages';
 import { isDeepStrictEqual } from 'node:util';
 import { type Compendium, type Grant, type Item, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
 import {
@@ -9,7 +10,7 @@ import { type SessionContext, violation } from './context';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
 
-type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
+type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
 
 const srdIds = new Map<ContentKind, Set<string>>();
 
@@ -138,7 +139,7 @@ function grantReferenceProblem(compendium: Compendium, grants: readonly Grant[],
 
 /** O compêndio da campanha, com o SRD e o que já foi publicado. */
 export function sessionCompendium(ctx: SessionContext): Compendium {
-  return campaignCompendium(loadSrdCompendium(), ctx.current.content);
+  return ctx.deps.compendium?.(ctx.current) ?? campaignCompendium(loadSrdCompendium(), ctx.current.content);
 }
 
 /** Grava uma entrada: confere os limites do catálogo inteiro e cria o catálogo quando falta. */
@@ -163,8 +164,9 @@ export function expectedContent(ctx: SessionContext, id: string, expectedRevisio
 }
 
 /** O efeito na mesa de trocar a definição publicada de um item pela de `record` (nota 0248). */
-export function publishedItemImpact(state: SessionState, before: Item, record: Extract<ContentRecord, { kind: 'item' }>): ItemEditImpact {
-  const compendium = campaignCompendium(loadSrdCompendium(), { ...state.content, [record.id]: record });
+export function publishedItemImpact(state: SessionState, before: Item, record: Extract<ContentRecord, { kind: 'item' }>, resolve?: (state: SessionState) => Compendium): ItemEditImpact {
+  const next = { ...state, content: { ...state.content, [record.id]: record } };
+  const compendium = resolve?.(next) ?? campaignCompendium(loadSrdCompendium(), next.content);
   return itemEditImpact(state, compendium, before, record.definition);
 }
 
@@ -200,6 +202,69 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         { op: 'replace', path: toPointer('tokens', tokenId, 'name'), value: variant.name },
       ], [() => recordExploredOps(ctx, ctx.map(token.mapId), Object.values(ctx.current.tokens))]);
     }
+    case 'content.enable_package': {
+      const pkg = intent.data.package;
+      const existing = ctx.current.compendiumPackages ?? [];
+      if (existing.some(old => old.namespace === pkg.namespace)) {
+        throw violation('Já existe uma revisão ativa dessa origem.');
+      }
+      const checked = ActiveStudioPackagesSchema.safeParse([...existing, pkg]);
+      if (!checked.success || !ctx.deps.compendium || !ctx.deps.packageEntries) throw violation('Pacote acima dos limites ou biblioteca indisponível.');
+      const state = { ...ctx.current, compendiumPackages: checked.data };
+      let prospective: Compendium;
+      let entries: readonly ContentPayload[];
+      try {
+        entries = ctx.deps.packageEntries(state);
+        prospective = ctx.deps.compendium(state);
+      } catch { throw violation('Os fragmentos do pacote ainda não estão disponíveis.'); }
+      const seen = new Set<string>();
+      const overrides = new Set(Object.values(ctx.current.content ?? {}).filter(record => record.status === 'published')
+        .map(record => record.kind + ':' + record.definition.id));
+      for (const entry of entries) {
+        const key = entry.kind + ':' + entry.definition.id;
+        if (seen.has(key) || inSrd(entry.kind, entry.definition.id)) throw violation('Identificador de pacote repetido: ' + entry.definition.id);
+        seen.add(key);
+        if (overrides.has(key)) continue;
+        const issue = contentReferenceProblem(prospective, entry);
+        if (issue) throw violation(issue);
+      }
+      return [{ op: 'add', path: '/compendiumPackages', value: checked.data }];
+    }
+    case 'content.disable_package': {
+      const existing = ctx.current.compendiumPackages ?? [];
+      const next = existing.filter(pkg => pkg.revision !== intent.data.revision);
+      if (next.length === existing.length || !ctx.deps.packageEntries || !ctx.deps.compendium) throw violation('Pacote ativo inexistente.');
+      if (ctx.current.combat !== null || Object.keys(ctx.current.pendingAttacks).length || Object.keys(ctx.current.pendingSaves).length) {
+        throw violation('Encerre o combate e as ações pendentes antes de desativar um pacote.');
+      }
+      const state = { ...ctx.current, compendiumPackages: next };
+      const prospective = ctx.deps.compendium(state);
+      const retained = new Map<ContentKind, Set<string>>();
+      const removed = new Set<string>();
+      for (const entry of ctx.deps.packageEntries(ctx.current)) {
+        let ids = retained.get(entry.kind);
+        if (!ids) { ids = new Set(prospective[COMPENDIUM_LIST[entry.kind]].map(record => record.id)); retained.set(entry.kind, ids); }
+        if (!ids.has(entry.definition.id)) removed.add(entry.definition.id);
+      }
+      // Sem exclusão de conteúdo: conservador, protege todas as referências
+      // no estado vivo e nos rascunhos, sem confundir histórico de chat com uso ativo.
+      const stack = Object.entries(ctx.current).filter(([key]) => key !== 'compendiumPackages' && key !== 'chat').map(([, value]): unknown => value);
+      while (stack.length) {
+        const value = stack.pop();
+        if (typeof value === 'string' && removed.has(value)) throw violation('Uma entrada do pacote ainda está em uso: ' + value);
+        if (value !== null && typeof value === 'object') {
+          for (const [key, child] of Object.entries(value)) {
+            if (removed.has(key)) throw violation('Uma entrada do pacote ainda está em uso: ' + key);
+            stack.push(child);
+          }
+        }
+      }
+      for (const entry of ctx.deps.packageEntries(state)) {
+        const issue = contentReferenceProblem(prospective, entry);
+        if (issue) throw violation(issue);
+      }
+      return [{ op: 'add', path: '/compendiumPackages', value: next }];
+    }
     case 'content.import_batch': {
       // Validação prospectiva da unidade inteira, sem publicar ou substituir.
       const next = { ...ctx.current.content };
@@ -232,7 +297,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       // apenas a cópia para conferência é publicada, nunca o estado da campanha.
       const staged = { ...next };
       for (const record of batch) staged[record.id] = { ...record, status: 'published' };
-      const prospective = campaignCompendium(loadSrdCompendium(), staged);
+      const prospective = ctx.deps.compendium?.({ ...ctx.current, content: staged }) ?? campaignCompendium(loadSrdCompendium(), staged);
       for (const payload of batch) {
         const referenceProblem = contentReferenceProblem(prospective, payload);
         if (referenceProblem) throw violation(referenceProblem);
@@ -260,7 +325,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       if (problem) throw violation(problem);
       if (current.kind !== 'item' || payload.kind !== 'item') return writeContent(ctx, record);
       // As cópias do item na mesa se ajustam à mecânica nova (nota 0248).
-      const impact = publishedItemImpact(ctx.current, current.definition, { ...record, kind: 'item', definition: payload.definition });
+      const impact = publishedItemImpact(ctx.current, current.definition, { ...record, kind: 'item', definition: payload.definition }, ctx.deps.compendium);
       if (impact.problem) throw violation(impact.problem);
       return [...writeContent(ctx, record), ...impact.ops];
     }
@@ -279,7 +344,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         staged[entry.id] = published;
         records.push(published);
       }
-      const prospective = campaignCompendium(loadSrdCompendium(), staged);
+      const prospective = ctx.deps.compendium?.({ ...ctx.current, content: staged }) ?? campaignCompendium(loadSrdCompendium(), staged);
       for (const record of records) {
         const problem = contentReferenceProblem(prospective, record);
         if (problem) throw violation(problem);
