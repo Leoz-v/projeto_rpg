@@ -1,4 +1,4 @@
-import { expect, openTool, test } from './support/app';
+import { expect, hostCampaign, openTool, test } from './support/app';
 import type { VttApi } from '../src/shared/ipc';
 
 test('native renderer shows a labeled local dice preview without creating a Host roll', async ({ hostedTable: { gm } }, info) => {
@@ -39,4 +39,55 @@ test('native renderer shows a labeled local dice preview without creating a Host
     return result.value.state.chat.length;
   });
   expect(count).toBe(0);
+});
+
+
+test('dice tray and preview initialize 3D textures on a reused WebGL context', async ({ open }) => {
+  const gm = await open('Mestre');
+  await gm.page.evaluate(() => {
+    const canvases = new WeakMap<WebGL2RenderingContext, 'tray' | 'preview'>();
+    const uploads = { tray: 0, preview: 0, invalid: 0 };
+    Object.assign(window, { diceUploadProbe: () => uploads });
+    const getContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value as
+      ((this: HTMLCanvasElement, id: string, options?: WebGLContextAttributes) => RenderingContext | null) | undefined;
+    const upload = Object.getOwnPropertyDescriptor(WebGL2RenderingContext.prototype, 'texImage3D')?.value as
+      WebGL2RenderingContext['texImage3D'] | undefined;
+    if (!getContext || !upload) throw new Error('WebGL methods unavailable');
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
+      value: function (this: HTMLCanvasElement, id: string, options?: WebGLContextAttributes) {
+        const context = getContext.call(this, id, options);
+        const kind = this.matches('[data-testid="native-dice-preview"]') ? 'preview'
+          : this.closest('[data-testid="dice-3d-stage"]') ? 'tray' : undefined;
+        if (context instanceof WebGL2RenderingContext && kind && !canvases.has(context)) {
+          canvases.set(context, kind);
+          // Emulate flags left on the same canvas by its previous renderer.
+          context.pixelStorei(context.UNPACK_FLIP_Y_WEBGL, true);
+          context.pixelStorei(context.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        return context;
+      },
+    });
+    Object.defineProperty(WebGL2RenderingContext.prototype, 'texImage3D', { configurable: true, writable: true,
+      value: function (this: WebGL2RenderingContext, ...args: unknown[]) {
+        const kind = canvases.get(this);
+        if (kind) {
+          uploads[kind]++;
+          if (this.getParameter(this.UNPACK_FLIP_Y_WEBGL) === true ||
+              this.getParameter(this.UNPACK_PREMULTIPLY_ALPHA_WEBGL) === true) uploads.invalid++;
+        }
+        Reflect.apply(upload, this, args);
+      },
+    });
+  });
+  await hostCampaign(gm, 'Texturas 3D');
+  await expect(gm.page.getByTestId('dice-3d-stage')).toHaveAttribute('data-ready', 'true');
+  await openTool(gm, 'Opções');
+  await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  await expect(gm.page.getByTestId('native-dice-preview')).toHaveAttribute('data-ready', 'true');
+  const probe = await gm.page.evaluate(() => (window as unknown as {
+    diceUploadProbe: () => { tray: number; preview: number; invalid: number }
+  }).diceUploadProbe());
+  expect(probe.tray).toBeGreaterThan(0);
+  expect(probe.preview).toBeGreaterThan(0);
+  expect(probe.invalid).toBe(0);
 });
