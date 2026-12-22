@@ -37,4 +37,4 @@ JaggedStone, "Magic Spell SFX", https://opengameart.org/content/magic-spell-sfx
 BigSoundBank, https://bigsoundbank.com
   ice-crush-1.ogg (Cracking ice #1, 2205), ice-crush-2.ogg (Cracking ice #2, 2206),
   ice-crush-3.ogg (Cracking ice #3, 2207), thunder-1.ogg (Thunder #2, 3113),
-  thunder-2.ogg (Thunder #3, 3114), thunder-3.ogg (Thunder #4, 3115)
+  thunder-2.ogg (Thunder #3, 3114)

@@ -32,9 +32,7 @@ const RECORDINGS: Readonly<Record<string, Recording>> = {
     body(0.55), { clip: 'ice-crush-1.ogg', gain: 1, pan: -0.4 }, { clip: 'ice-crush-2.ogg', gain: 0.9, at: 0.1, rate: 0.8, pan: 0.4 },
     { clip: 'ice-crush-3.ogg', gain: 0.7, at: 0.35, rate: 0.7 }, { clip: 'spray-long.wav', gain: 0.25, at: 0.1, fade: 0.8 },
   ] },
-  'launch:storm': { level: 0.91, parts: [
-    { clip: 'thunder-3.ogg', gain: 1, rate: 1.7, cut: 0.5, fade: 0.32 }, { clip: 'crack.ogg', gain: 0.55, rate: 0.85 }, { clip: { moment: 'launch', element: 'storm' }, gain: 0.3 },
-  ] },
+  'launch:storm': { level: 1.9, parts: [{ clip: 'thunder-2.ogg', gain: 1, rate: 1.9, cut: 0.45, fade: 0.3 }, { clip: 'bang-1.ogg', gain: 0.5, rate: 1.3 }] },
   'hit:storm': { level: 1.23, parts: [
     { clip: 'thunder-1.ogg', gain: 1, rate: 1.3, cut: 1.3, fade: 0.8 }, { clip: 'bang-1.ogg', gain: 0.8 }, { clip: 'crack.ogg', gain: 0.4, at: 0.05, pan: 0.4 }, { clip: { moment: 'hit', element: 'storm' }, gain: 0.25 },
   ] },
