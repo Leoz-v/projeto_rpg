@@ -467,6 +467,7 @@ export class MapStage {
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
     this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.view);
+    this.world.addChild(this.combatFx.labels);
     app.ticker.add(()=>{this.tickTeleportMist();this.combatFx.tick(this.scene.map?.id, (id) => this.fxAnchor(id));});
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;

@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { Point } from '../../../shared/protocol';
 
 export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
@@ -57,6 +57,10 @@ interface Mark {
   alpha: number;
 }
 
+const LETTER_PX = 48;
+/** Letters never get smaller than this on the screen, however far the map is. */
+const MIN_SCREEN_PX = 20;
+
 /**
  * The canvas of the map effects, redrawn on every frame from nothing but time.
  * `haze` and `ink` cover the map (smoke, blades, arrows); `light` and `shine`
@@ -66,6 +70,9 @@ export class FxBrush {
   readonly view = new Container();
   readonly ink = new Graphics();
   readonly shine = new Graphics();
+  /** Words and numbers, apart from the rest: they belong above fog and dim light. */
+  readonly labels = new Container();
+  private written = 0;
   private readonly layers: Record<Layer, Container> = { haze: new Container(), light: new Container() };
   private readonly used: Record<Layer, number> = { haze: 0, light: 0 };
   private readonly textures = new Map<Shape, Texture>();
@@ -73,6 +80,8 @@ export class FxBrush {
   constructor() {
     this.view.eventMode = 'none';
     this.view.interactiveChildren = false;
+    this.labels.eventMode = 'none';
+    this.labels.interactiveChildren = false;
     this.shine.blendMode = 'add';
     this.view.addChild(this.layers.haze, this.ink, this.layers.light, this.shine);
   }
@@ -80,10 +89,11 @@ export class FxBrush {
   begin(): void {
     this.ink.clear();
     this.shine.clear();
-    this.used.haze = this.used.light = 0;
+    this.used.haze = this.used.light = this.written = 0;
   }
 
   end(): void {
+    for (const child of this.labels.children.slice(this.written)) child.visible = false;
     for (const layer of ['haze', 'light'] as const) {
       const { children } = this.layers[layer];
       for (let i = this.used[layer]; i < children.length; i++) {
@@ -95,7 +105,7 @@ export class FxBrush {
 
   /** Whether the last frame left anything on the map. */
   get drawing(): boolean {
-    return this.used.haze + this.used.light + this.ink.context.instructions.length + this.shine.context.instructions.length > 0;
+    return this.written + this.used.haze + this.used.light + this.ink.context.instructions.length + this.shine.context.instructions.length > 0;
   }
 
   private stamp(layer: Layer, shape: Shape, { x, y, width, height = width, angle = 0, color, alpha }: Mark): void {
@@ -126,6 +136,32 @@ export class FxBrush {
   /** Color that still reads on a bright map, where added light disappears. */
   veil(mark: Mark): void { this.stamp('haze', 'glow', mark); }
   puff(mark: Mark): void { this.stamp('haze', 'puff', mark); }
+
+  /** The height a line of `size` really takes, after the minimum for a distant map. */
+  lineHeight(size: number): number {
+    const zoom = Math.abs(this.labels.worldTransform.a) || 1;
+    return Math.max(size, MIN_SCREEN_PX / zoom);
+  }
+
+  label({ x, y, text, size, color, alpha }: { x: number; y: number; text: string; size: number; color: number; alpha: number }): void {
+    if (alpha <= 0.004 || size <= 0) return;
+    let label = this.labels.children[this.written++] as Text | undefined;
+    if (!label) {
+      label = new Text({
+        text,
+        style: { fontFamily: 'Girassol, Georgia, serif', fontWeight: '700', fontSize: LETTER_PX, fill: 0xffffff, stroke: { color: 0x12141a, width: 9, join: 'round' } },
+        resolution: 2,
+      });
+      label.anchor.set(0.5);
+      this.labels.addChild(label);
+    }
+    if (label.text !== text) label.text = text;
+    label.visible = true;
+    label.position.set(x, y);
+    label.scale.set(size / LETTER_PX);
+    label.tint = color;
+    label.alpha = Math.min(1, alpha);
+  }
 
   /** A four-pointed glint. */
   glint(x: number, y: number, size: number, color: number, alpha: number, angle = 0): void {
@@ -166,6 +202,7 @@ export class FxBrush {
 
   destroy(): void {
     this.view.destroy({ children: true });
+    this.labels.destroy({ children: true });
     for (const texture of this.textures.values()) if (texture !== Texture.WHITE) texture.destroy(true);
     this.textures.clear();
   }

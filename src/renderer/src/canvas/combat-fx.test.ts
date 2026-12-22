@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CombatFx, flightMs, shotEnd, staggerMs } from './combat-fx';
-import type { AreaFxEvent, TokenFxEvent } from './combat-fx-events';
+import { Text } from 'pixi.js';
+import { CombatFx, flightMs, shotEnd, staggerMs, verdictOf, wordingOf } from './combat-fx';
+import type { AreaFxEvent, HpFxEvent, TokenFxEvent } from './combat-fx-events';
 import { AREA_MS, fillingOf, outline } from './fx-area';
 
 const event: TokenFxEvent = { entryId: 'e', mapId: 'map', sourceTokenId: 'a', targetTokenId: 'b', style: 'bolt', color: 0xff0000, element: 'fire', hit: true, critical: false, index: 0, count: 1 };
@@ -104,5 +105,46 @@ describe('area playback', () => {
     expect(drawn(fx)).toBe(true);
     fx.tick('other', (id) => anchors[id], 1010 + AREA_MS);
     expect(drawn(fx)).toBe(false);
+  });
+});
+
+describe('words over the token', () => {
+  const hp: HpFxEvent = { entryId: 'e', mapId: 'map', style: 'hp', targetTokenId: 'b', change: 'damage', amount: 12, color: 0xff0000, element: 'steel', index: 0, count: 1 };
+  const words = (fx: CombatFx) => fx.labels.children.filter((child): child is Text => child instanceof Text && child.visible);
+
+  it('names misses, criticals and hit points', () => {
+    expect(verdictOf({ ...event, hit: false })?.text).toBe('Errou');
+    expect(verdictOf({ ...event, critical: true })?.text).toBe('Crítico!');
+    expect(verdictOf(event)).toBeUndefined();
+    expect(wordingOf(hp)?.text).toBe('\u221212');
+    expect(wordingOf({ ...hp, amount: 0 })?.text).toBe('Sem dano');
+    expect(wordingOf({ ...hp, change: 'healing', amount: 8 })?.text).toBe('+8');
+    expect(wordingOf({ ...hp, change: 'temporary', amount: 5 })?.text).toBe('+5 temp.');
+    const unseen: HpFxEvent = { ...hp, change: 'healing' };
+    delete unseen.amount;
+    expect(wordingOf(unseen)).toBeUndefined();
+  });
+
+  it('waits for the shot to arrive before saying it missed', () => {
+    const fx = new CombatFx();
+    fx.play([{ ...event, hit: false }]);
+    const tick = (now: number) => { fx.tick('map', (id) => anchors[id], now); };
+    tick(1000);
+    tick(1000 + flightMs(500, 50) - 20);
+    expect(words(fx)).toHaveLength(0);
+    tick(1000 + flightMs(500, 50) + 60);
+    expect(words(fx).map((label) => label.text)).toEqual(['Errou']);
+    tick(4000);
+    expect(drawn(fx)).toBe(false);
+  });
+
+  it('stacks numbers on the same token without covering any', () => {
+    const fx = new CombatFx();
+    fx.play([0, 1, 2].map((index) => ({ ...hp, amount: index + 1, index, count: 3 })));
+    for (let now = 1000; now <= 1500; now += 20) fx.tick('map', (id) => anchors[id], now);
+    const heights = words(fx).map((label) => label.y);
+    expect(heights).toHaveLength(3);
+    expect((heights[0] ?? 0) - (heights[1] ?? 0)).toBeGreaterThan(30);
+    expect((heights[1] ?? 0) - (heights[2] ?? 0)).toBeGreaterThan(30);
   });
 });

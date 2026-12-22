@@ -36,11 +36,24 @@ export interface AreaFxEvent extends FxBase {
   arrival: 'shot' | 'fall' | 'none';
 }
 
-export type CombatFxEvent = TokenFxEvent | AreaFxEvent;
+/** Hit points that changed on one token. */
+export interface HpFxEvent extends FxBase {
+  style: 'hp';
+  targetTokenId: string;
+  change: 'damage' | 'healing' | 'temporary';
+  /** Absent when this viewer does not see the hit points: only the light shows. */
+  amount?: number;
+}
+
+export type CombatFxEvent = TokenFxEvent | AreaFxEvent | HpFxEvent;
 
 type Look = Pick<CombatFxEvent, 'color' | 'element'>;
 const STEEL: Look = { color: 0xe8edf5, element: 'steel' };
 const ARCANE: Look = { color: 0xb9a5ff, element: 'arcane' };
+/** Damage of an unknown or physical kind, when it is a number. */
+const WOUND: Look = { color: 0xff7d6e, element: 'steel' };
+const HEALED: Look = { color: 0x74e8a0, element: 'holy' };
+const SHIELDED: Look = { color: 0x7fc0ff, element: 'arcane' };
 const LOOKS: Record<DamageType, Look> = {
   slashing: STEEL, piercing: STEEL, bludgeoning: STEEL,
   acid: { color: 0xa6e22e, element: 'ooze' }, cold: { color: 0x8fdcff, element: 'frost' }, fire: { color: 0xff7a1f, element: 'fire' },
@@ -77,9 +90,10 @@ function attackStyle(entry: Attack, type: DamageType | undefined): CombatFxStyle
   return type === 'bludgeoning' ? 'impact' : 'slash';
 }
 
-type Seen = EffectToken & Pick<Token, 'characterId' | 'position' | 'size'>;
+type Seen = EffectToken & Pick<Token, 'characterId' | 'position' | 'size' | 'hp'>;
 type Templates = SessionState['templates'];
-type FxSnapshot<T extends Seen> = LiveSnapshot<T> & { state: { templates: Templates } };
+type Characters = Readonly<Record<string, Pick<SessionState['characters'][string], 'hp'>>>;
+type FxSnapshot<T extends Seen> = LiveSnapshot<T> & { state: { templates: Templates; characters: Characters } };
 
 /**
  * The template an effect was resolved with. The Host names the spell part on
@@ -92,6 +106,16 @@ function templateOf(entry: ChatEntry & { spellOf?: SpellOf | undefined }, mapId:
   if (own) return own;
   const settled = here.filter((t) => t.source && !('entryId' in t.source) && !after[t.id]);
   return settled.length === 1 ? settled[0] : undefined;
+}
+
+/** The type that did most of the damage behind an entry, when this viewer received it. */
+function woundOf(chat: readonly ChatEntry[], entryId: string | undefined, targetTokenId: string): Look {
+  const source = entryId === undefined ? undefined : chat.find((entry) => entry.id === entryId);
+  const groups = source?.kind === 'attack_roll' || source?.kind === 'save_roll' ? source.damage?.groups
+    : source?.kind === 'spell_damage' ? source.results.find((result) => result.targetTokenId === targetTokenId)?.groups
+      : source?.kind === 'trait_damage' ? [source.group] : undefined;
+  const main = groups?.reduce((most, group) => (group.total > most.total ? group : most));
+  return main && !PHYSICAL.has(main.type) ? LOOKS[main.type] : WOUND;
 }
 
 /** The area as the map draws it, or nothing when this viewer cannot place it. */
@@ -122,15 +146,24 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
     const own = cast.characterId === undefined ? [] : Object.values(state.tokens).filter((t) => t.characterId === cast.characterId && t.mapId === mapId);
     return own.length === 1 ? own[0]?.id : undefined;
   };
-  const events: (Omit<TokenFxEvent, 'index' | 'count'> | Omit<AreaFxEvent, 'index' | 'count'>)[] = [];
+  const events: (Omit<TokenFxEvent, 'index' | 'count'> | Omit<AreaFxEvent, 'index' | 'count'> | Omit<HpFxEvent, 'index' | 'count'>)[] = [];
   const add = (sourceTokenId: string | undefined, event: Omit<TokenFxEvent, 'index' | 'count' | 'mapId' | 'sourceTokenId'>) => {
     if (!seen(event.targetTokenId)) return;
     const source = sourceTokenId !== undefined && sourceTokenId !== event.targetTokenId && seen(sourceTokenId) ? { sourceTokenId } : {};
     events.push({ ...event, ...source, mapId });
   };
 
-  for (const entry of liveEntries(before, after)) {
-    if (entry.kind === 'attack_roll') {
+  const fresh = liveEntries(before, after);
+  const told = new Set<string>();
+  const tell = (event: Omit<HpFxEvent, 'index' | 'count' | 'mapId' | 'style'>) => {
+    if (!seen(event.targetTokenId)) return;
+    told.add(event.targetTokenId);
+    events.push({ ...event, style: 'hp', mapId });
+  };
+  for (const entry of fresh) {
+    if (entry.kind === 'damage_applied') {
+      tell({ entryId: entry.id, targetTokenId: entry.targetTokenId, change: 'damage', amount: entry.amount, ...woundOf(state.chat, entry.revealWith, entry.targetTokenId) });
+    } else if (entry.kind === 'attack_roll') {
       const part = spellPart(state.chat, entry.spellOf)?.part;
       const declared = part?.kind === 'attack' ? part.damage[0]?.type : undefined;
       // A miss records no damage; the spell still says its type.
@@ -172,6 +205,26 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
         if (result.success && entry.onSuccess === 'none') continue;
         add(undefined, { entryId: entry.id, targetTokenId: result.targetTokenId, style: 'burst', ...look, hit: true, critical: false });
       }
+    }
+  }
+
+  // What was really recovered comes from the hit points, not from the roll: it
+  // stops at the maximum, can be shared out, or can be blocked by a curse.
+  const first = fresh[0];
+  if (first) {
+    const hpOf = (from: FxSnapshot<T>['state'], token: T | undefined) =>
+      token && (token.characterId !== null ? from.characters[token.characterId]?.hp : token.hp);
+    for (const [id, token] of Object.entries(state.tokens)) {
+      const was = hpOf(before.state, before.state.tokens[id]);
+      const now = hpOf(state, token);
+      if (!was || !now || told.has(id)) continue;
+      if (now.damage < was.damage) tell({ entryId: first.id, targetTokenId: id, change: 'healing', amount: was.damage - now.damage, ...HEALED });
+      else if (now.temp > was.temp) tell({ entryId: first.id, targetTokenId: id, change: 'temporary', amount: now.temp - was.temp, ...SHIELDED });
+    }
+    for (const entry of fresh) {
+      if (entry.kind !== 'spell_applied' || !entry.healing) continue;
+      const change = entry.healing.temporary ? { change: 'temporary' as const, ...SHIELDED } : { change: 'healing' as const, ...HEALED };
+      for (const { targetTokenId } of entry.results) if (!told.has(targetTokenId)) tell({ entryId: entry.id, targetTokenId, ...change });
     }
   }
   return events.map((event, index) => ({ ...event, index, count: events.length }));
