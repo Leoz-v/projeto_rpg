@@ -195,7 +195,8 @@ describe('native character trait entries', () => {
     expect(row).toContain("configButtonLocation === 'label'");
     expect(row).toContain("configButtonLocation === 'end'");
     expect(row).toContain('const custom = !!onConfigure && !!ctx?.canEdit && ctx.unlocked');
-    expect(row).toContain('if (!entries.length && !target && !custom) return null');
+    expect(row).toContain('if (!entries.length && !target && !custom && !draftConfiguration) return null');
+    expect(row).toContain('disabled={draftConfiguration.disabled}');
     expect(row).toContain('(target || custom) && visible');
     expect(row).toContain('if (!ctx?.canEdit || !ctx.unlocked || !visible) return');
     expect(row).toContain('data-tooltip-direction="UP"');

@@ -1,7 +1,9 @@
 import { ConditionSchema, CreatureSchema, type Creature } from 'rules-engine/schemas';
 import { effectiveConditions } from 'rules-engine/conditions';
 import { confirmAction, confirmThen } from '../../../store/confirm';
-import { NpcAbilityEdit, NpcDefinitionSidebar, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
+import { NpcAbilityEdit, NpcNumber, type NpcDefinitionEdit } from '../components/NpcDefinitionFields';
+import { NpcDefinitionSidebar } from '../components/NpcDefinitionSidebar';
+import { npcDraftEffectPills } from '../components/npc-trait-draft';
 import { createPortal } from 'react-dom';
 import { useItemTableControls } from '../components/TidyItemTable';
 import { NpcSpellReferenceWindow } from '../components/NpcSpellReferenceWindow';
@@ -496,9 +498,12 @@ function NpcSheetInstance({
     } : undefined,
   };
 
-  const headerSpeed = effectiveDefenses?.speed ?? creature?.speed;
+  const headerSpeed = draft?.speed ?? effectiveDefenses?.speed ?? creature?.speed;
   const speedParts = headerSpeed ? npcMovementPills(headerSpeed).filter(speed => speed.value !== undefined) : [];
-  const headerSenses = effectiveDefenses?.senseEntries ?? loadedBlock?.defenses?.senseEntries;
+  const headerSenses = draft ? npcDraftEffectPills(draft, 'senses') :
+    (effectiveDefenses?.senseEntries ?? loadedBlock?.defenses?.senseEntries ?? []).map(sense => ({
+      label: senseLabel(sense.sense), value: sense.feet, units: 'ft', sign: undefined, title: undefined,
+    }));
   return (
     <>
     <SheetWindow
@@ -628,14 +633,14 @@ function NpcSheetInstance({
                       <div className="actor-subtitle flexrow">
                         {speedParts.map((speed, index) => <Fragment key={speed.key ?? speed.label}>
                           {index > 0 && <div className="divider-dot" />}
-                          <span className="npc-header-speed" title={effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>
+                          <span className="npc-header-speed" title={draft ? "Deslocamento declarado do rascunho" : effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>
                             <span className="color-text-gold font-label-medium">{speed.label}</span>{' '}<span className="font-data-medium color-text-default">{speed.value}</span>{' '}<span className="font-label-medium color-text-lighter">{speed.units}</span>
                           </span>
                         </Fragment>)}
-                        {headerSenses?.map(sense => <Fragment key={sense.sense}>
+                        {headerSenses.map((sense, index) => <Fragment key={sense.label + ':' + index}>
                           <div className="divider-dot" />
-                          <span className="npc-header-sense" title={effectiveDefenses?.senseEntries ? "Sentido efetivo do token" : "Sentido do bloco"}>
-                            <span className="color-text-gold font-label-medium">{senseLabel(sense.sense)} </span><span className="font-data-medium color-text-default">{sense.feet}</span> <span className="font-label-medium color-text-lighter">ft</span>
+                          <span className="npc-header-sense" title={draft ? sense.title ?? "Sentido declarado do rascunho" : effectiveDefenses?.senseEntries ? "Sentido efetivo do token" : "Sentido do bloco"}>
+                            <span className="color-text-gold font-label-medium">{sense.label} </span><span className="font-data-medium color-text-default">{sense.sign}{sense.value}</span> <span className="font-label-medium color-text-lighter">{sense.units}</span>
                           </span>
                         </Fragment>)}
                         <div className="divider-dot" />
@@ -844,7 +849,7 @@ function NpcSheetInstance({
               {/* NPC Sidebar: Skills, Defenses, Languages */}
               <div className={`sidebar flexcol${sidebarExpanded ? ' expanded' : ''}`} inert={!sidebarExpanded} data-tidy-sheet-part="sidebar-container">
                 <div className="sidebar-tab-contents flexcol">
-                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} /> : <><NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />
+                  {draft ? <NpcDefinitionSidebar draft={draft} change={changeDefinition} visible={sidebarExpanded} disabled={definitionBusy || draftStale || !definitionEdit?.available} /> : <><NpcTraits creature={creature} base={loadedBlock?.defenses} effective={effectiveDefenses} status={effectiveDefensesStatus} />
                   {loadedBlock && <NpcSkillsCard block={loadedBlock} sheetId={sheetId} theme={theme}
                     canRoll={canRoll} onRoll={(key, bonus) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], bonus)}
                     previews={previews} onInspect={key => setDetailTarget({ kind: 'skill', skill: key })}

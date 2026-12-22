@@ -11,8 +11,8 @@ import type { TidyTheme } from '../../tidy/quadrone/types';
 import { withReferences } from './references';
 
 const GROUPS = [
-  { label: 'Dados do bloco', fields: ['hp', 'swarmOf', 'tags', 'lairXp', 'legendaryActionUses'] },
-  { label: 'Sentidos e defesas', fields: ['effects', 'notes'] },
+  { label: 'Dados do bloco', fields: ['hp', 'lairXp', 'legendaryActionUses'] },
+  { label: 'Efeitos e notas avançados', fields: ['effects', 'notes'] },
   { label: 'Equipamento do bloco', fields: ['gear'] },
 ] as const;
 

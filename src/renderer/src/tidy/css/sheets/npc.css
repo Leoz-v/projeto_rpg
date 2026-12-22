@@ -491,10 +491,6 @@
     min-width: 0;
     text-align: center;
   }
-  .npc-definition-fields {
-    gap: .5rem;
-    width: 100%;
-  }
   .npc-edit-fields {
     display: grid;
     gap: .3rem;
@@ -512,6 +508,24 @@
     width: 100%;
   }
   .npc-edit-fields input[type="checkbox"] { width: auto; justify-self: end; }
+  .npc-trait-config {
+    inline-size: min(30rem, 90vw);
+    max-block-size: 85vh;
+    overflow: auto;
+    padding: var(--t5e-size-4x);
+  }
+  .npc-trait-config-fields {
+    border: none;
+    padding: 0;
+    min-inline-size: 0;
+    margin: 0 0 var(--t5e-size-3x);
+    gap: var(--t5e-size-2x);
+  }
+  .npc-draft-effect-editor { gap: var(--t5e-size-2x); }
+  .npc-draft-effect { padding: var(--t5e-size-2x); gap: var(--t5e-size-1x); }
+  .npc-draft-effect > label { display: flex; gap: var(--t5e-size-2x); align-items: center; }
+  .npc-draft-effect > label input, .npc-draft-effect > label select { flex: 1; min-inline-size: 0; }
+  .npc-trait-config .npc-edit-fields p, .npc-trait-config .npc-edit-fields small { grid-column: 1 / -1; }
   .npc-advanced-fields { padding: .5rem; min-width: 0; border: 0; margin: 0; }
   .npc-statblock-edit .tidy-table-actions > .button {
     --t5e-button-size: 1.5rem;

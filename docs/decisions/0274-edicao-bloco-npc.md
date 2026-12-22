@@ -16,3 +16,5 @@ Alterar o bloco original em todos os tokens ou acrescentar ajustes arbitrários 
 ## Refinamento do modo de edição
 
 A aba Estatísticas mantém as tabelas de traços e ações da Quadrone ao desbloquear a ficha. O mestre pesquisa, filtra, adiciona, edita, duplica e remove linhas no rascunho; o formulário declarativo validado é aberto apenas para a linha escolhida. Os identificadores das linhas existentes são imutáveis e cópias recebem novos identificadores. As configurações avançadas do bloco continuam acessíveis. Nenhuma operação da tabela de edição gasta recursos ou publica alterações antes de Salvar variante. A conjuração genérica é editada no grimório dedicado, sem duplicar rotas de magia.
+
+A barra lateral mantém os indicadores de traços da Quadrone com configurações contextuais. Deslocamentos, tamanho, tipo, idiomas e efeitos declarados do bloco são editados em diálogos do rascunho; as fontes de traços preservam atribuição, predicados e observações. Efeitos condicionais complexos continuam no editor avançado. Não se calculam defesas efetivas no cliente nem se altera a ocupação do token ao mudar o tamanho de referência.

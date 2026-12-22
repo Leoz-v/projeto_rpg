@@ -74,7 +74,7 @@ export function NpcTraits({ creature, base, effective, status }: {
   if (creature.telepathy !== undefined) languages.push({ label: 'Telepatia', value: creature.telepathy, units: 'ft' });
   const common = { configButtonLocation: 'label' as const };
   return <div className="list traits">
-    <ActorTraitListEntry {...common} label={effective?.speed ? "Deslocamentos efetivos" : "Deslocamentos do bloco"} icon="fa-solid fa-rabbit-running" traitClass="traits-speeds"
+    <ActorTraitListEntry {...common} label={effective?.speed ? "Deslocamentos efetivos" : "Deslocamentos do bloco"} icon="fa-solid fa-person-running" traitClass="traits-speeds"
       pillClass="trait-speed" entries={npcMovementPills(effective?.speed ?? creature.speed)} />
     <ActorTraitListEntry {...common} label={effective?.senseEntries !== undefined ? "Sentidos efetivos" : "Sentidos do bloco"} icon="fa-solid fa-eye" traitClass="traits-senses"
       pillClass="trait-sense" entries={senses} />

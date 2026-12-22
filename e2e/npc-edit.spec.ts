@@ -23,8 +23,11 @@ test('NPC edit mode saves a Host variant without modifying the original creature
   await sheet.getByRole('textbox', { name: 'Nome da criatura' }).fill('Chefe do posto');
   await sheet.getByRole('spinbutton', { name: 'Classe de Armadura do bloco' }).fill('19');
   await sheet.getByRole('spinbutton', { name: 'Sabedoria', exact: true }).fill('18');
-  await expect(sheet.getByRole('spinbutton', { name: 'Caminhada', exact: true })).toBeVisible();
-  await sheet.getByRole('spinbutton', { name: 'Caminhada', exact: true }).fill('35');
+  await sheet.getByRole('button', { name: 'Configurar Deslocamentos do bloco', exact: true }).click();
+  const movement = gm.page.getByRole('dialog', { name: 'Configurar Deslocamentos do bloco' });
+  await movement.getByRole('spinbutton', { name: 'Caminhada', exact: true }).fill('35');
+  await movement.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(sheet.locator('.npc-header-speed').first()).toContainText('35');
   await expect(sheet.getByRole('button', { name: 'Salvar variante', exact: true })).toBeEnabled();
   await gm.page.screenshot({ path: testInfo.outputPath('npc-edit-mode.png') });
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
@@ -114,4 +117,58 @@ test('NPC statblock edit retains native rows and edits only the local variant dr
   expect(block).toMatchObject({ ok: true, value: { creature: { traits: expect.arrayContaining([expect.objectContaining({ name: 'Vigia atento' })]), actions: expect.arrayContaining([expect.objectContaining({ id: 'scimitar', name: 'Lâmina do chefe' })]) } } });
   expect(original).toMatchObject({ ok: true, value: { creature: { actions: expect.arrayContaining([expect.objectContaining({ id: 'scimitar', name: 'Scimitar' })]) } } });
   expect(changed.hp).toEqual(token.hp);
+});
+
+
+test('NPC sidebar keeps native trait rows and edits declared senses and defenses in context', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena Traços');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Goblin');
+  if (!token) throw new Error('Missing NPC');
+  await expect.poll(() => tokenOf(player, 'Goblin')).toBeDefined();
+  await (await openHud(gm, 'Goblin')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Goblin', exact: true });
+  await expect(sheet.getByRole('button', { name: 'Configurar Resistências', exact: true })).toHaveCount(0);
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  const sidebar = sheet.locator('.npc-draft-traits');
+  await expect(sidebar.getByRole('button', { name: 'Configurar Resistências', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Configurar Sentidos do bloco', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('spinbutton', { name: 'Caminhada', exact: true })).toHaveCount(0);
+  await expect.poll(() => sheet.locator('.sidebar.expanded').evaluate(element =>
+    element.getBoundingClientRect().left >= (element.closest('.tidy5e-sheet')?.getBoundingClientRect().left ?? 0) - 1)).toBe(true);
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-contextual-sidebar.png') });
+  await sidebar.getByRole('button', { name: 'Configurar Sentidos do bloco', exact: true }).click();
+  const senses = gm.page.getByRole('dialog', { name: 'Configurar Sentidos do bloco' });
+  await senses.getByRole('spinbutton', { name: 'Alcance do sentido 1' }).fill('90');
+  await senses.getByRole('button', { name: 'Concluir' }).click();
+  await expect(sidebar.locator('.traits-senses')).toContainText('90');
+  await expect(sheet.locator('.npc-header-sense')).toContainText('90');
+  await sidebar.getByRole('button', { name: 'Configurar Resistências', exact: true }).click();
+  const resistance = gm.page.getByRole('dialog', { name: 'Configurar Resistências' });
+  await resistance.getByRole('button', { name: 'Adicionar resistência' }).click();
+  await resistance.getByRole('combobox', { name: 'Tipo de dano 1' }).selectOption('cold');
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-contextual-resistance.png') });
+  await resistance.getByRole('button', { name: 'Concluir' }).click();
+  await expect(sidebar.locator('.traits-resistances')).toContainText('Frio');
+  await sidebar.getByRole('button', { name: 'Configurar Idiomas', exact: true }).click();
+  const language = gm.page.getByRole('dialog', { name: 'Configurar Idiomas' });
+  await language.getByRole('textbox', { name: 'Idiomas', exact: true }).fill('Common, Dwarvish');
+  await language.getByRole('button', { name: 'Concluir' }).click();
+  await expect(sidebar.locator('.traits-languages')).toContainText('Dwarvish');
+  expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
+  expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
+  await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
+  const changed = (await stateOf(gm)).tokens[token.id];
+  if (!changed?.monsterId) throw new Error('Missing saved variant');
+  const variant = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), changed.monsterId);
+  const original = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.monsterBlock(id), token.monsterId ?? '');
+  expect(variant).toMatchObject({ ok: true, value: { creature: { languages: 'Common, Dwarvish', effects: expect.arrayContaining([
+    expect.objectContaining({ type: 'grant_sense', range: 90 }), expect.objectContaining({ type: 'resistance', damageType: 'cold' }),
+  ]) } } });
+  expect(original).toMatchObject({ ok: true, value: { creature: { effects: expect.arrayContaining([expect.objectContaining({ type: 'grant_sense', range: 60 })]) } } });
+  expect(changed.hp).toEqual(token.hp);
+  await expect(sheet.getByRole('button', { name: 'Configurar Resistências', exact: true })).toHaveCount(0);
 });
