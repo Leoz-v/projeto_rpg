@@ -25,3 +25,7 @@ Com o bloco desbloqueado, o mestre pode trocar ou remover a imagem do token, com
 ## PdMs importantes
 
 O mestre ativa salvaguardas contra a morte por instância, fora de combate e com PV positivos. PdMs comuns continuam morrendo a 0 PV. O Host reutiliza as regras de morte do motor, rola no início do turno ou manualmente fora de combate, sincroniza a condição Inconsciente e permite o ajuste de contagem pelo mestre. O estado é privado como os PV e persistido em nova coluna da tabela de tokens. Não se altera o catálogo nem se acrescenta uma dependência do Foundry. Blocos com transformação declarativa própria a 0 PV preservam essa regra em vez de ativar salvaguardas.
+
+## Acabamento visual
+
+A ficha de PdM reaproveita o editor de PV do personagem (proteção contra alterações concorrentes, deltas e foco), preservando o máximo absoluto do token. A barra usa o ícone de PV temporários, rolagem/média no mesmo botão e a bandeja de morte alternável. Os atributos mantêm os hexágonos em edição e o subtítulo segue a ordem de Quadrone. Lealdade e ajuste temporário do máximo de PV não são simulados com dados existentes.

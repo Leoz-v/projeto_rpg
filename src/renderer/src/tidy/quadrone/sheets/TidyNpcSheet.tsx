@@ -10,13 +10,15 @@ import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcS
 import type { LoadNpcSpellCatalog } from '../components/NpcSpellCatalog';
 import { spellChatMessage } from '../spellbook';
 import { npcGearRows, type NpcGearSort } from './npc-gear';
-import { Fragment, type CSSProperties, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
-import { NpcTraits, npcCreatureTypeLabel, type NpcEffectiveDefenses } from '../components/NpcTraits';
+import { NpcTraits, npcCreatureTypeLabel, npcMovementPills, type NpcEffectiveDefenses } from '../components/NpcTraits';
 import { SecondaryAbilityScore } from '../components/SecondaryAbilityScore';
 import { useCharacterAbilityLayout } from '../components/character-ability-layout';
 import { TidyActorPortrait } from '../components/TidyActorPortrait';
-import { resolveNpcHitPoints, parseNpcHpAmount } from './npc-hit-points';
+import { resolveNpcHitPoints, npcHpChange } from './npc-hit-points';
+import { CharacterHitPoints } from '../components/CharacterHitPoints';
+import { deathSaveTrayState, deathTrayPreference, type DeathTrayPreference } from '../features/death-saves';
 import { scopedStorageKey, type PersistenceScope } from '../persistence-scope';
 import { TidySettingsScope, useTidySettingsStore, useTidySetting } from '../settings/store';
 import { buildSkillRollContextMenu } from '../context-menu/builders';
@@ -210,8 +212,9 @@ function NpcSheetInstance({
   const [gearSearch, setGearSearch] = useState('');
   const [gearSort, setGearSort] = useState<NpcGearSort>('name');
   const headerRef = useRef<HTMLElement>(null);
-  const [hpInput, setHpInput] = useState<string | null>(null);
-  const [hpEdit, setHpEdit] = useState<{ kind: 'max' | 'temp'; text: string } | null>(null);
+  const [deathTray, setDeathTray] = useState<DeathTrayPreference | null>(null);
+  const [deathConfigOpen, setDeathConfigOpen] = useState(false);
+  useEffect(() => { setDeathConfigOpen(false); }, [unlocked]);
   const [exhaustionOpen, setExhaustionOpen] = useState(false);
   const exhaustionTrigger = useRef<HTMLButtonElement>(null);
   const exhaustionSelected = useRef<HTMLButtonElement>(null);
@@ -291,8 +294,17 @@ function NpcSheetInstance({
   const canEditHp = canEdit && token?.hp != null;
   const npcDeath = token?.npcDeathSaves;
   const canConfigureDeath = isGm && canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift && !token.dead && hpCurrent > 0 && !inCombat;
-  const showDeath = !!npcDeath && (hpCurrent === 0 || npcDeath.dead) && !unlocked;
-  const canResetHp = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift && !unlocked;
+  const automaticDeath = !!npcDeath && (hpCurrent === 0 || npcDeath.dead);
+  const currentDeathTray = deathTrayPreference(deathTray, sheetId, automaticDeath);
+  if (currentDeathTray !== deathTray) setDeathTray(currentDeathTray);
+  const showDeath = !!npcDeath && currentDeathTray.visible && !unlocked;
+  const deathStatus = npcDeath ? deathSaveTrayState({ value: hpCurrent, max: hpMax }, npcDeath, tokenInCombat, canEdit) : undefined;
+  const canAdjustDeath = isGm && canEditHp && hpCurrent === 0 && !!npcDeath && !npcDeath.dead;
+  const resetDeath = () => {
+    if (canAdjustDeath && tokenId) runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, successes: 0, failures: 0 } }));
+  };
+  const resetHpAvailable = canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift;
+  const canResetHp = resetHpAvailable && !unlocked && !(npcDeath?.dead);
   const committedBiography = canEdit && token?.characterId === null && token.monsterId !== null ? npcBiography ?? token.npcBiography : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
     normalizeBiography(undefined), canEdit, api.adapter, 'npc');
@@ -376,41 +388,24 @@ function NpcSheetInstance({
     runResourceAction(() => api.adapter.monsterSetLair(tokenId, inside));
   };
 
-  const commitHp = (): void => {
-    const raw = hpInput?.trim() ?? '';
-    setHpInput(null);
-    if (!canEditHp || !tokenId || raw === '') return;
-    const parsed = /^[+-]?\d+$/.test(raw) ? Number(raw) : NaN;
-    const delta = /^[+-]/.test(raw) ? parsed : parsed - hpCurrent;
-    if (!Number.isSafeInteger(parsed) || !Number.isSafeInteger(delta)) {
-      setErrorBanner('Informe um número inteiro válido de pontos de vida.');
-      return;
+  const applyNpcHp = async (field: 'value' | 'max' | 'temp', raw: string): Promise<string | null> => {
+    if (!canEditHp || !tokenId || resourcePending.current) { const error = 'Ação indisponível.'; setErrorBanner(error); return error; }
+    const current = field === 'value' ? hpCurrent : field === 'max' ? hpMax : hpTemp;
+    const change = npcHpChange(field, current, raw);
+    if (!change) {
+      const error = 'Informe um número inteiro válido de pontos de vida.';
+      setErrorBanner(error);
+      return error;
     }
-    if (delta === 0) return;
-    runAction(
-      api.adapter.changeTokenHitPoints(
-        tokenId,
-        delta < 0 ? 'damage' : 'healing',
-        Math.abs(delta),
-      ),
-    );
-  };
-
-  const editTokenHp = (kind: 'max' | 'temp'): void => {
-    if (!canEditHp) return;
-    setHpEdit({ kind, text: String(kind === 'max' ? hpMax : hpTemp) });
-  };
-
-  const commitTokenHp = (): void => {
-    if (!canEditHp || !tokenId || !hpEdit) return;
-    const amount = parseNpcHpAmount(hpEdit.text, hpEdit.kind);
-    if (amount === null) {
-      setErrorBanner('Informe um número inteiro válido de pontos de vida.');
-      return;
-    }
-    setHpEdit(null);
-    if (amount !== (hpEdit.kind === 'max' ? hpMax : hpTemp)) {
-      runAction(api.adapter.changeTokenHitPoints(tokenId, hpEdit.kind, amount));
+    resourcePending.current = true;
+    setResourceBusy(true);
+    try {
+      const error = await api.adapter.changeTokenHitPoints(tokenId, change.kind, change.amount);
+      setErrorBanner(error);
+      return error;
+    } finally {
+      resourcePending.current = false;
+      setResourceBusy(false);
     }
   };
 
@@ -494,15 +489,8 @@ function NpcSheetInstance({
     } : undefined,
   };
 
-  const speedParts: string[] = [];
   const headerSpeed = effectiveDefenses?.speed ?? creature?.speed;
-  if (headerSpeed) {
-    speedParts.push('Caminhada ' + headerSpeed.walk + ' ft');
-    if (headerSpeed.fly !== undefined) speedParts.push(`Voo ${headerSpeed.fly} ft${headerSpeed.hover ? ' (pairar)' : ''}`);
-    if (headerSpeed.swim !== undefined) speedParts.push(`Natação ${headerSpeed.swim} ft`);
-    if (headerSpeed.climb !== undefined) speedParts.push(`Escalada ${headerSpeed.climb} ft`);
-    if (headerSpeed.burrow !== undefined) speedParts.push(`Escavação ${headerSpeed.burrow} ft`);
-  }
+  const speedParts = headerSpeed ? npcMovementPills(headerSpeed).filter(speed => speed.value !== undefined) : [];
   const headerSenses = effectiveDefenses?.senseEntries ?? loadedBlock?.defenses?.senseEntries;
   return (
     <>
@@ -512,8 +500,7 @@ function NpcSheetInstance({
       sheetId={sheetId}
       floating={floating}
       title={title}
-      subtitle={creature ? `ND ${formatCr(creature.cr)} · ${creature.xp} XP` : undefined}
-      iconClass="fas fa-skull"
+      compactActorHeader
       theme={theme}
       editInTitle
       canEdit={isGm && (definitionEdit?.available === true || unlocked)}
@@ -579,7 +566,7 @@ function NpcSheetInstance({
                 <div className="actor-context-row flexrow">
                   <div className="flexcol flex1">
                     <div className="actor-details-name-row">
-                      <h1 className="actor-name flex1">
+                      <h1 className="actor-name flex1" title={draft?.name ?? title}>
                         {draft ? <input className="npc-edit-name" aria-label="Nome da criatura" maxLength={100} value={draft.name}
                           onChange={event => changeDefinition({ ...draft, name: event.target.value })} /> : <span>{title}</span>}
                       </h1>
@@ -632,28 +619,31 @@ function NpcSheetInstance({
 
                     <div className="actor-details-subtitle-row">
                       <div className="actor-subtitle flexrow">
-                        <span className="font-label-medium color-text-gold">
-                          {creature.size.map(sizeLabel).join(' / ')} · {npcCreatureTypeLabel(creature)}
-                        </span>
-                        {formLabel && <><div className="divider-dot" /><span className="font-label-medium color-text-lighter">Forma: {formLabel}</span></>}
-                        {creature.alignment && (
-                          <>
-                            <div className="divider-dot" />
-                            <span className="font-label-medium color-text-lighter">{creature.alignment}</span>
-                          </>
-                        )}
-                        <div className="divider-dot" />
-                        <span className="font-default-medium color-text-default" title={effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>{speedParts.join(', ')}</span>
-                        <div className="divider-dot" />
-                        <span className="font-label-medium color-text-lighter">
-                          Perc. Passiva {creature.passivePerception}
-                        </span>
+                        {speedParts.map((speed, index) => <Fragment key={speed.key ?? speed.label}>
+                          {index > 0 && <div className="divider-dot" />}
+                          <span className="npc-header-speed" title={effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>
+                            <span className="color-text-gold font-label-medium">{speed.label}</span>{' '}<span className="font-data-medium color-text-default">{speed.value}</span>{' '}<span className="font-label-medium color-text-lighter">{speed.units}</span>
+                          </span>
+                        </Fragment>)}
                         {headerSenses?.map(sense => <Fragment key={sense.sense}>
                           <div className="divider-dot" />
                           <span className="npc-header-sense" title={effectiveDefenses?.senseEntries ? "Sentido efetivo do token" : "Sentido do bloco"}>
                             <span className="color-text-gold font-label-medium">{senseLabel(sense.sense)} </span><span className="font-data-medium color-text-default">{sense.feet}</span> <span className="font-label-medium color-text-lighter">ft</span>
                           </span>
                         </Fragment>)}
+                        <div className="divider-dot" />
+                        <span className="font-label-medium color-text-gold">
+                          {(draft ?? creature).size.map(sizeLabel).join(' / ')} · {npcCreatureTypeLabel(draft ?? creature)}
+                        </span>
+                        {formLabel && <><div className="divider-dot" /><span className="font-label-medium color-text-lighter">Forma: {formLabel}</span></>}
+                        {(draft ?? creature).alignment && (
+                          <>
+                            <div className="divider-dot" />
+                            <span className="font-label-medium color-text-lighter">{(draft ?? creature).alignment}</span>
+                          </>
+                        )}
+                        <div className="divider-dot" />
+                        <span className="font-label-medium color-text-lighter">Perc. Passiva {(draft ?? creature).passivePerception}</span>
                         <div className="divider-dot" />
                         <span className="npc-header-xp font-label-medium" title={uses.lair && creature.lairXp ? 'XP no covil' : 'XP do bloco'}><span className="color-text-gold">XP </span>
                           {draft ? <NpcNumber label="XP do bloco" value={draft.xp} min={0} onChange={value => changeDefinition({ ...draft, xp: value ?? -1 })} /> : <span className="color-text-default">{(uses.lair ? creature.lairXp ?? creature.xp : creature.xp).toLocaleString('pt-BR')}</span>}
@@ -669,7 +659,7 @@ function NpcSheetInstance({
                           }}
                           onContextMenu={token?.concentration && resources.inspectConcentration ? event => { event.preventDefault(); resources.inspectConcentration?.(); }
                             : rollMenu({ kind: 'save', ability: 'con' }, 'Concentração', creature.saves?.con ?? abilityMod(creature.abilities.con))}>
-                          {token?.concentration && <i className="active-concentration-icon fas fa-arrow-rotate-left color-text-gold-emphasis" aria-hidden="true" />}
+                          {token?.concentration && <i className="active-concentration-icon fas fa-arrow-rotate-left fa-spin fa-spin-reverse color-text-gold-emphasis" aria-hidden="true" />}
                           <span className="font-label-medium color-text-gold">{token?.concentration ? 'Concentrando' : 'Concentração'}</span>{' '}
                           <span className="font-data-medium">{(resources.concentrationModifier ?? creature.saves?.con ?? abilityMod(creature.abilities.con)) >= 0 ? '+' : ''}{resources.concentrationModifier ?? creature.saves?.con ?? abilityMod(creature.abilities.con)}</span>
                         </button>
@@ -695,9 +685,9 @@ function NpcSheetInstance({
                 <div className={`abilities-container${abilityLayout ? ` ${abilityLayout}` : ''}`}>
                   <div className="abilities-container-inner">
                     <div className="ability initiative flexcol">
-                      {draft ? <div className="npc-edit-ability"><span className="ability-abbr color-text-gold">INI</span>
-                        <NpcNumber label="Iniciativa do bloco" value={draft.initiative} onChange={value => changeDefinition({ ...draft, initiative: value ?? 0 })} />
-                      </div> :
+                      {draft ? <div className="initiative-score-container npc-edit-initiative"><div className="ability-roll-button"><span className="ability-abbr color-text-gold">INI</span>
+                        <span className="ability-label-container"><span className="modifier color-text-lightest">{draft.initiative >= 0 ? '+' : ''}</span><NpcNumber label="Iniciativa do bloco" className="npc-hex-input" value={draft.initiative} onChange={value => changeDefinition({ ...draft, initiative: value ?? 0 })} /></span>
+                      </div></div> :
                       <div className={`initiative-score-container${Math.abs(initiativeDisplay ?? creature.initiative) >= 10 ? ' double-digit' : ''}`}>
                         <button
                           type="button"
@@ -719,11 +709,11 @@ function NpcSheetInstance({
                           </span>
                         </button>
                       </div>}
-                      {!draft && <div className="ability-labels flexcol"><span className="label font-label-medium color-text-gold">{swapAbilityScoreAndBonus ? "Mod." : "Valor"}</span><span className="divider" /><span className="label font-label-medium color-text-gold">Salv.</span></div>}
+                      <div className="ability-labels flexcol"><span className="label font-label-medium color-text-gold">{swapAbilityScoreAndBonus ? "Mod." : "Valor"}</span><span className="divider" /><span className="label font-label-medium color-text-gold">Salv.</span></div>
                     </div>
 
                     {ABILITIES.map(ab => {
-                      if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} />;
+                      if (draft) return <NpcAbilityEdit key={ab} draft={draft} ability={ab} change={changeDefinition} swap={swapAbilityScoreAndBonus} />;
                       const score = creature.abilities[ab];
                       const mod = abilityMod(score);
                       const saveBonus = creature.saves?.[ab] ?? mod;
@@ -753,73 +743,28 @@ function NpcSheetInstance({
                   {showDeath && npcDeath && tokenId && <div className="death-saves-overlay" role="group" aria-label="Salvaguardas contra a morte">
                     <div className="failures flexcol">
                       {[0, 1, 2].map(i => <TooltipButton key={i} type="button" aria-label="Falha na salvaguarda contra a morte" aria-pressed={npcDeath.failures > i}
-                        className={'button button-borderless button-icon-only' + (npcDeath.failures > i ? ' checked' : '')} disabled={!isGm || npcDeath.dead || resourceBusy}
+                        className={'button button-borderless button-icon-only' + (npcDeath.failures > i ? ' checked' : '')} disabled={!canAdjustDeath || resourceBusy}
                         onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, successes: npcDeath.successes, failures: npcDeath.failures > i ? Math.max(0, npcDeath.failures - 1) : Math.min(3, npcDeath.failures + 1) } }))}><i className="fas fa-skull" /></TooltipButton>)}
                     </div>
-                    {canEdit && !npcDeath.dead && !npcDeath.stable && !tokenInCombat ? <TooltipButton type="button" className="death-save-roll-button button button-borderless button-icon-only" aria-label="Rolar salvaguarda contra a morte" disabled={resourceBusy}
+                    {deathStatus?.canRoll ? <TooltipButton type="button" className="death-save-roll-button button button-borderless button-icon-only" aria-label="Rolar salvaguarda contra a morte" disabled={resourceBusy}
                       onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_roll', data: { tokenId } }))}><i className="fas fa-dice-d20" /></TooltipButton> :
-                      <span className="death-tray-status font-label-medium">{npcDeath.dead ? 'Morto' : npcDeath.stable ? 'Estável' : tokenInCombat ? 'Automática' : 'Morrendo'}</span>}
+                      <span className="death-tray-status font-label-medium">{deathStatus?.label}</span>}
                     <div className="successes flexcol">
                       {[0, 1, 2].map(i => <TooltipButton key={i} type="button" aria-label="Sucesso na salvaguarda contra a morte" aria-pressed={npcDeath.successes > i}
-                        className={'button button-borderless button-icon-only' + (npcDeath.successes > i ? ' checked' : '')} disabled={!isGm || npcDeath.dead || resourceBusy}
+                        className={'button button-borderless button-icon-only' + (npcDeath.successes > i ? ' checked' : '')} disabled={!canAdjustDeath || resourceBusy}
                         onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, failures: npcDeath.failures, successes: npcDeath.successes > i ? Math.max(0, npcDeath.successes - 1) : Math.min(3, npcDeath.successes + 1) } }))}><i className="fas fa-heart" /></TooltipButton>)}
                     </div>
-                    {isGm && !npcDeath.dead && (npcDeath.stable || npcDeath.successes > 0 || npcDeath.failures > 0) && <TooltipButton type="button" className="button button-borderless button-icon-only death-tray-reset" disabled={resourceBusy}
-                      aria-label="Zerar contagem de salvaguardas contra a morte" onClick={() => runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_set', data: { tokenId, failures: 0, successes: 0 } }))}><i className="fas fa-rotate-left" /></TooltipButton>}
+                    {canAdjustDeath && (npcDeath.stable || npcDeath.successes > 0 || npcDeath.failures > 0) && <TooltipButton type="button" className="button button-borderless button-icon-only death-tray-reset" disabled={resourceBusy}
+                      aria-label="Zerar contagem de salvaguardas contra a morte" onClick={resetDeath}><i className="fas fa-rotate-left" /></TooltipButton>}
                   </div>}
                 </TidyActorPortrait>
 
                 <div className="actor-vitals npc-vitals theme-dark">
-                  {unlocked && canConfigureDeath && tokenId && <label className="font-label-medium" title="Aplica salvaguardas contra a morte somente a este token; não muda o bloco.">
-                    <input type="checkbox" checked={!!npcDeath} disabled={resourceBusy} onChange={e => { const enabled = e.target.checked; runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_saves', data: { tokenId, enabled } })); }} /> PdM importante
-                  </label>}
-                  <div className="hp-row flexrow">
-                    <div
-                      className={`meter progress hit-points${hpPct === 0 ? ' empty' : ''}`}
-                      style={{ '--bar-percentage': `${hpPct}%` } as CSSProperties}
-                    >
-                      {hpInput === null ? (
-                        <button
-                          type="button"
-                          className="label pointer"
-                          disabled={!canEditHp}
-                          title={`PV (${creature.hp.formula})${canEditHp ? ' — clique para alterar (-N, +N ou valor)' : ''}`}
-                          onClick={() => {
-                            setHpInput(String(hpCurrent));
-                          }}
-                        >
-                          <div className="value">{hpCurrent}</div>
-                          <div className="separator">/</div>
-                          <div className="max">{hpMax}</div>
-                        </button>
-                      ) : (
-                        <input
-                          type="text"
-                          className="hp-input"
-                          autoFocus
-                          value={hpInput}
-                          onChange={(e) => {
-                            setHpInput(e.target.value);
-                          }}
-                          onBlur={commitHp}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitHp();
-                            else if (e.key === 'Escape') { e.preventDefault(); setHpInput(null); }
-                          }}
-                        />
-                      )}
-                    </div>
-                    {canEditHp ? (
-                      <>
-                        <button type="button" className="button button-small button-secondary temp-hp" title="Alterar PV temporários deste token" aria-label="Alterar PV temporários" onClick={() => { editTokenHp('temp'); }}>
-                          Temp {hpTemp}
-                        </button>
-                      </>
-                    ) : hpTemp > 0 ? (
-                      <span className="temp-hp font-data-medium color-text-gold">+{hpTemp}</span>
-                    ) : null}
-                  </div>
-                  {(canEdit || conditions.exhaustion > 0) && <div className="actor-vitals-row npc-header-vitals-row">
+                  <CharacterHitPoints ctx={{ hp: { value: hpCurrent, max: hpMax, temp: hpTemp, pct: hpPct }, canEdit: canEditHp, isGm, unlocked, setErrorBanner,
+                    actions: {
+                      applyHpValue: raw => applyNpcHp('value', raw), applyTempHp: raw => applyNpcHp('temp', raw), applyMaxHp: raw => applyNpcHp('max', raw),
+                    } }} maximumControl={{ hint: 'Alterar PV máximos deste token (valor absoluto)', renderAfterRow: maxControl =>
+                  (canEdit || conditions.exhaustion > 0) && <div className="actor-vitals-row npc-header-vitals-row">
                     {exhaustionOpen && canEdit && !unlocked && api.config.showExhaustionBar ? <div className="exhaustion-bar npc-header-exhaustion-select flexrow" role="group" aria-label="Definir nível de exaustão"
                       onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeExhaustion(); } }}>
                       {Array.from({ length: MAX_EXHAUSTION_LEVEL + 1 }, (_, level) => <TooltipButton
@@ -837,40 +782,33 @@ function NpcSheetInstance({
                         <button ref={exhaustionTrigger} type="button" className="button button-borderless button-icon-only" aria-expanded={exhaustionOpen} title={'Exaustão: nível ' + conditions.exhaustion} aria-label={'Exaustão: nível ' + conditions.exhaustion}
                           disabled={!canEdit || unlocked || resourceBusy} onClick={() => setExhaustionOpen(true)}><i className="fas fa-heart-pulse" aria-hidden="true" /><span className="value">{conditions.exhaustion}</span></button>
                       </div>}
-                      {canEditHp && <button type="button" className="button button-borderless npc-hp-max-button" title="Alterar PV máximos deste token" aria-label="Alterar PV máximos" onClick={() => editTokenHp('max')}>Max</button>}
-                      {canResetHp && <>
-                        <button type="button" className="roll-hp button button-borderless button-icon-only" title={'Rolar PV (' + creature.hp.formula + ') · clique direito: média'} aria-label="Rolar PV máximos" disabled={resourceBusy}
-                          onClick={() => resetHp('roll')} onContextMenu={event => { event.preventDefault(); resetHp('average'); }}><i className="fas fa-dice" aria-hidden="true" /></button>
-                        <button type="button" className="roll-hp button button-borderless button-icon-only" title={'Aplicar média de PV: ' + creature.hp.average} aria-label="Aplicar média de PV" disabled={resourceBusy}
-                          onClick={() => resetHp('average')}><i className="fas fa-calculator" aria-hidden="true" /></button>
-                      </>}
+                      {maxControl}
+                      {resetHpAvailable && <TooltipButton type="button" className="roll-hp button button-borderless button-icon-only"
+                        title={'Rolar PV (' + creature.hp.formula + ') / clique direito: média'} aria-label="Rolar PV máximos" disabled={!canResetHp || resourceBusy}
+                        onClick={() => resetHp('roll')} onContextMenu={event => { event.preventDefault(); resetHp('average'); }}
+                        onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); resetHp('average'); } }}><i className="fas fa-dice" aria-hidden="true" /></TooltipButton>}
+                      {canEdit && api.config.showDeathSavesToggle && <div className={'death-saves aux-config' + (deathStatus?.dying ? ' dying' : '')}>
+                        {unlocked ? <TooltipButton type="button" className="button button-borderless button-icon-only button-config"
+                          title="Configurar salvaguardas contra a morte" aria-label="Configurar salvaguardas contra a morte"
+                          disabled={!canConfigureDeath || resourceBusy} aria-expanded={deathConfigOpen} onClick={() => setDeathConfigOpen(value => !value)}>
+                          <i className="fas fa-cog" aria-hidden="true" />
+                        </TooltipButton> : <TooltipButton type="button" className={'button button-borderless button-icon-only button-death-saves' + (npcDeath?.dead ? ' dead' : '')}
+                          title={npcDeath ? showDeath ? 'Ocultar salvaguardas contra a morte' : 'Mostrar salvaguardas contra a morte' : 'Ative PdM importante no modo edição'}
+                          aria-label={showDeath ? 'Ocultar salvaguardas contra a morte' : 'Mostrar salvaguardas contra a morte'}
+                          disabled={!npcDeath} aria-expanded={showDeath} onClick={() => setDeathTray({ actorId: sheetId, automatic: automaticDeath, visible: !showDeath })}
+                          onContextMenu={event => { event.preventDefault(); resetDeath(); }}><i className="fas fa-skull" aria-hidden="true" /></TooltipButton>}
+                        {unlocked && deathConfigOpen && canConfigureDeath && tokenId && <div className="npc-death-config" role="group" aria-label="Configuração de salvaguardas contra a morte">
+                          <label><input type="checkbox" checked={!!npcDeath} disabled={resourceBusy} onChange={event => { const enabled = event.target.checked; runResourceAction(() => api.adapter.dispatch({ kind: 'monster.death_saves', data: { tokenId, enabled } })); }} /> PdM importante</label>
+                          <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Fechar configuração de salvaguardas" onClick={() => setDeathConfigOpen(false)}><i className="fas fa-times" aria-hidden="true" /></TooltipButton>
+                        </div>}
+                      </div>}
                     </>}
-                  </div>}
-                  {canEditHp && hpEdit && (
-                    <div className="hp-overlay-bar flexrow">
-                      <label>
-                        {hpEdit.kind === 'max' ? 'PV máximos' : 'PV temporários'}
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          autoFocus
-                          className="hp-temp-input"
-                          value={hpEdit.text}
-                          onChange={(e) => { setHpEdit({ ...hpEdit, text: e.target.value }); }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') { e.preventDefault(); commitTokenHp(); }
-                            else if (e.key === 'Escape') { e.preventDefault(); setHpEdit(null); }
-                          }}
-                        />
-                      </label>
-                      <button type="button" className="button button-small" onClick={commitTokenHp}>Aplicar</button>
-                      <button type="button" className="button button-small" onClick={() => { setHpEdit(null); }}>Cancelar</button>
-                    </div>
-                  )}
+                  </div>
+                  }} />
                 </div>
                 {draft ? <div className="shield aux-config npc-header-ac">
                   <span className="ac-label font-label-medium color-text-gold">CA</span>
-                  <NpcNumber label="Classe de Armadura do bloco" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} />
+                  <NpcNumber label="Classe de Armadura do bloco" className="npc-hex-input" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} />
                 </div> : <TooltipButton type="button" className="unbutton shield aux-config npc-header-ac" aria-haspopup="dialog"
                   aria-label={'Classe de Armadura: ' + String(armorClass)} title="Classe de Armadura - clique para ver a conta" onClick={() => setShowArmorDetails(true)}>
                   <span className="ac-label font-label-medium color-text-gold">CA</span>

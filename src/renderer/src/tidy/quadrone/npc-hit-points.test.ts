@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FoundryBridgeAdapter } from './FoundryBridgeAdapter';
-import { parseNpcHpAmount, resolveNpcHitPoints } from './sheets/npc-hit-points';
+import { npcHpChange, parseNpcHpAmount, resolveNpcHitPoints } from './sheets/npc-hit-points';
 import type { ProjetoRpgHostBridge } from './host-api';
 
 describe('NPC HP contract', () => {
@@ -42,5 +42,18 @@ describe('NPC HP contract', () => {
     expect(sendIntent).toHaveBeenLastCalledWith({
       kind: 'adjustment.add', data: { characterId: 'pc', name: 'Ajuste de PV máximos (Tidy)', effects: [{ type: 'flat_bonus', target: 'hp_max', value: -5 }] },
     });
+  });
+});
+
+describe('NPC shared HP editor', () => {
+  it('maintains signed damage/healing and absolute token maximum semantics', () => {
+    expect(npcHpChange('value', 10, '-3')).toEqual({ kind: 'damage', amount: 3 });
+    expect(npcHpChange('value', 10, '5')).toEqual({ kind: 'damage', amount: 5 });
+    expect(npcHpChange('value', 10, '+3')).toEqual({ kind: 'healing', amount: 3 });
+    expect(npcHpChange('temp', 8, '-9')).toEqual({ kind: 'temp', amount: 0 });
+    expect(npcHpChange('temp', 8, '+4')).toEqual({ kind: 'temp', amount: 12 });
+    expect(npcHpChange('max', 10, '20')).toEqual({ kind: 'max', amount: 20 });
+    expect(npcHpChange('max', 10, '+5')).toBeNull();
+    expect(npcHpChange('value', 10, 'nan')).toBeNull();
   });
 });

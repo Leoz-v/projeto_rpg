@@ -1534,18 +1534,18 @@
 
 /* Quadrone positions these controls on the same edge because it only shows
  * one of them at a time. Keep both in flow when the GM has edit mode open. */
-.tidy5e-sheet.application.quadrone.character .actor-vitals .tidy-hp-row > .button.button-icon-only:is(.temp-hp, .button-config) {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals .tidy-hp-row > .button.button-icon-only:is(.temp-hp, .button-config) {
   position: static;
   flex: 0 0 auto;
 }
-.tidy5e-sheet.application.quadrone.character .actor-vitals .tidy-hp-row :is(.hit-points .label, .temp-hp.label):focus-visible {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals .tidy-hp-row :is(.hit-points .label, .temp-hp.label):focus-visible {
   outline: 1px solid var(--t5e-color-gold);
   outline-offset: -2px;
 }
 
 /* projeto_rpg also uses .death-saves for its bordered Actions panel.
  * Isolate the small native header segment without changing that Host panel. */
-.tidy5e-sheet.application.quadrone.character .actor-vitals-row > .death-saves {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals-row > .death-saves {
   flex: 0 0 auto;
   border: 0;
   border-radius: 0;
@@ -1555,10 +1555,10 @@
 
 /* Opening the portrait tray is a local view action, not the Foundry edit
  * configuration cog. Keep the skull visible and give it a keyboard outline. */
-.tidy5e-sheet.application.quadrone.character .actor-vitals-row .button-death-saves[aria-expanded="true"]:not(.dead) {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals-row .button-death-saves[aria-expanded="true"]:not(.dead) {
   background-color: var(--t5e-component-field-background-active);
 }
-.tidy5e-sheet.application.quadrone.character .actor-vitals-row .button-death-saves:focus-visible {
+.tidy5e-sheet.application.quadrone:is(.character, .npc) .actor-vitals-row .button-death-saves:focus-visible {
   outline: 1px solid var(--t5e-color-gold);
   outline-offset: -2px;
 }
@@ -2022,4 +2022,31 @@
 .spell-casting-dialog .spell-cast-footer.button-bar {
   padding: var(--t5e-size-3x) 0 0;
   border-block-start: 1px solid var(--t5e-table-row-divider);
+}
+
+/* NPC uses the same compact lock as the native PC sheet, without duplicating
+ * the floating window's title or the challenge-rating badge. */
+.tidy5e-sheet.application.quadrone.npc > .window-header .header-control.npc-mode-toggle {
+  min-width: 2rem;
+  height: 1.125rem;
+  padding: 0 var(--t5e-size-1x);
+  border: 0;
+  border-radius: 1rem;
+  background: var(--t5e-theme-color-default);
+  color: var(--t5e-theme-color-foreground);
+}
+.tidy5e-sheet.application.quadrone.npc > .window-header .header-control.npc-mode-toggle.active {
+  background: var(--t5e-component-field-background-active);
+}
+
+.tidy5e-sheet.application.quadrone.npc .npc-header-vitals-row > .death-saves {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tidy5e-sheet.application.quadrone.npc .actor-vitals-container .death-saves-overlay .death-tray-reset {
+  inset-block: .375rem auto;
 }
