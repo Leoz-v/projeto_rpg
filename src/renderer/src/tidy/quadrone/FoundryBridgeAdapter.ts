@@ -416,7 +416,7 @@ export class FoundryBridgeAdapter {
     });
   }
 
-  monsterRest(tokenId: string, kind: 'short' | 'long'): Promise<string | null> {
+  monsterRest(tokenId: string, kind: 'short' | 'long' | 'refresh'): Promise<string | null> {
     return this.dispatch({
       kind: 'monster.rest',
       data: { tokenId, kind },

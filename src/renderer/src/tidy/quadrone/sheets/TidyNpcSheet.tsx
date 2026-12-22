@@ -27,6 +27,8 @@ import { NpcStatblockContents, NpcSpellbookContents, type NpcCombatActions, type
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
 import { NpcConcentrationCheckDialog } from '../components/NpcConcentrationCheckDialog';
+import { NpcArmorClassDetails } from '../components/NpcArmorClassDetails';
+import { TooltipButton } from '../tooltips/TooltipButton';
 import type {
   MonsterBlockView,
   MonsterSpellEntry,
@@ -47,8 +49,8 @@ import {
   sizeLabel,
   senseLabel,
 } from '../labels';
-import { useTidyTheme } from '../theme/engine';
-import type { TidyTheme } from '../types';
+import { tidyThemeEngine, useTidyTheme } from '../theme/engine';
+import type { PortraitShape, TidyTheme } from '../types';
 import { SheetWindow } from './SheetWindow';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { TidyTabs } from '../components/TidyTabs';
@@ -83,6 +85,7 @@ export interface TidyNpcSheetProps {
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
   editorPanel?: ReactNode;
   definitionEdit?: NpcDefinitionEdit;
+  portraitEdit?: { choose: () => Promise<string | null>; remove: () => Promise<string | null> };
   loadSpellCatalog?: LoadNpcSpellCatalog;
   createSpellScroll?: (entry: MonsterSpellEntry) => Promise<string | null>;
   renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
@@ -143,6 +146,7 @@ function NpcSheetInstance({
   actorEffectsPanel,
   editorPanel,
   definitionEdit,
+  portraitEdit,
   loadSpellCatalog,
   createSpellScroll,
   renderSpellTargets,
@@ -205,6 +209,12 @@ function NpcSheetInstance({
   const [hpInput, setHpInput] = useState<string | null>(null);
   const [hpEdit, setHpEdit] = useState<{ kind: 'max' | 'temp'; text: string } | null>(null);
   const [exhaustionOpen, setExhaustionOpen] = useState(false);
+  const exhaustionTrigger = useRef<HTMLButtonElement>(null);
+  const exhaustionSelected = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (exhaustionOpen) exhaustionSelected.current?.focus(); }, [exhaustionOpen]);
+  const closeExhaustion = () => { setExhaustionOpen(false); requestAnimationFrame(() => exhaustionTrigger.current?.focus()); };
+  const [showArmorDetails, setShowArmorDetails] = useState(false);
+  const [swapAbilityScoreAndBonus] = useTidySetting('swapAbilityScoreAndBonus');
   const [headerCheckKey, setHeaderCheckKey] = useState<string | null>(null);
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
@@ -216,6 +226,12 @@ function NpcSheetInstance({
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
   const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
+  const setPortraitShape = (shape: PortraitShape) => {
+    if (!unlocked || !scope) return;
+    tidyThemeEngine.saveSheetThemeSettings({ id: sheetId, documentName: 'Actor', type: 'npc', scope }, {
+      ...tidyThemeEngine.getRawSheetThemeSettings(sheetId, scope), portraitShape: shape,
+    });
+  };
   const journalKey = scope
     ? scopedStorageKey('vtt:tidy5e:npc-journal', scope, sheetId)
     : `vtt:tidy5e:npc-journal:${sheetId}`;
@@ -413,10 +429,10 @@ function NpcSheetInstance({
     castBlocked, concentration: canEdit ? token?.concentration : undefined,
     concentrationModifier: previewFor({ kind: 'save', ability: 'con' })?.modifier,
     inspectConcentration: contextualRoll && previewFor({ kind: 'save', ability: 'con' }) ? () => setDetailTarget({ kind: 'save', ability: 'con' }) : undefined,
-    checkConcentration: canEdit && tokenId && token?.concentration && !unlocked && !concentrationBlocked ? (dc: number) => runSpellResource(() => {
+    checkConcentration: canEdit && tokenId && token?.concentration && !unlocked && !concentrationBlocked ? (dc: number, mode: DeclaredRollMode) => runSpellResource(() => {
       const current = token.concentration;
       if (!current) return Promise.resolve('Concentração indisponível.');
-      return api.adapter.dispatch({ kind: 'monster.concentration_check', data: { tokenId, spellId: current.spellId, ...(current.castingId ? { castingId: current.castingId } : {}), dc } });
+      return api.adapter.dispatch({ kind: 'monster.concentration_check', data: { tokenId, spellId: current.spellId, ...(current.castingId ? { castingId: current.castingId } : {}), dc, mode } });
     }, true) : undefined,
     endConcentration: canEdit && tokenId && token?.concentration && !unlocked ? () => {
       const current = token.concentration;
@@ -472,14 +488,15 @@ function NpcSheetInstance({
   };
 
   const speedParts: string[] = [];
-  if (creature) {
-    speedParts.push(`${creature.speed.walk} ft`);
-    if (creature.speed.fly) speedParts.push(`Voo ${creature.speed.fly} ft${creature.speed.hover ? ' (pairar)' : ''}`);
-    if (creature.speed.swim) speedParts.push(`Natação ${creature.speed.swim} ft`);
-    if (creature.speed.climb) speedParts.push(`Escalada ${creature.speed.climb} ft`);
-    if (creature.speed.burrow) speedParts.push(`Escavação ${creature.speed.burrow} ft`);
+  const headerSpeed = effectiveDefenses?.speed ?? creature?.speed;
+  if (headerSpeed) {
+    speedParts.push('Caminhada ' + headerSpeed.walk + ' ft');
+    if (headerSpeed.fly !== undefined) speedParts.push(`Voo ${headerSpeed.fly} ft${headerSpeed.hover ? ' (pairar)' : ''}`);
+    if (headerSpeed.swim !== undefined) speedParts.push(`Natação ${headerSpeed.swim} ft`);
+    if (headerSpeed.climb !== undefined) speedParts.push(`Escalada ${headerSpeed.climb} ft`);
+    if (headerSpeed.burrow !== undefined) speedParts.push(`Escavação ${headerSpeed.burrow} ft`);
   }
-
+  const headerSenses = effectiveDefenses?.senseEntries ?? loadedBlock?.defenses?.senseEntries;
   return (
     <>
     <SheetWindow
@@ -572,6 +589,12 @@ function NpcSheetInstance({
                           >
                             <i className="fas fa-dungeon" /> Covil
                           </button>
+                          <TooltipButton type="button" className="button button-icon-only button-gold"
+                            title="Atualizar NPC (recuperação longa)" aria-label="Atualizar NPC" disabled={resourceBusy}
+                            onClick={() => runResourceAction(async () => {
+                              const accepted = await confirmAction({ title: 'Atualizar este NPC?', detail: 'Aplica a recuperação longa aos recursos e PV deste token.', action: 'Atualizar' });
+                              return accepted ? api.adapter.monsterRest(tokenId, 'refresh') : null;
+                            })}><i className="fas fa-arrows-rotate" aria-hidden="true" /></TooltipButton>
                           <button
                             type="button"
                             className="button button-icon-only button-gold"
@@ -613,14 +636,14 @@ function NpcSheetInstance({
                           </>
                         )}
                         <div className="divider-dot" />
-                        <span className="font-default-medium color-text-default">{speedParts.join(', ')}</span>
+                        <span className="font-default-medium color-text-default" title={effectiveDefenses?.speed ? "Deslocamento efetivo do token" : "Deslocamento do bloco"}>{speedParts.join(', ')}</span>
                         <div className="divider-dot" />
                         <span className="font-label-medium color-text-lighter">
                           Perc. Passiva {creature.passivePerception}
                         </span>
-                        {loadedBlock?.defenses?.senseEntries?.map(sense => <Fragment key={sense.sense}>
+                        {headerSenses?.map(sense => <Fragment key={sense.sense}>
                           <div className="divider-dot" />
-                          <span className="npc-header-sense">
+                          <span className="npc-header-sense" title={effectiveDefenses?.senseEntries ? "Sentido efetivo do token" : "Sentido do bloco"}>
                             <span className="color-text-gold font-label-medium">{senseLabel(sense.sense)} </span><span className="font-data-medium color-text-default">{sense.feet}</span> <span className="font-label-medium color-text-lighter">ft</span>
                           </span>
                         </Fragment>)}
@@ -689,7 +712,7 @@ function NpcSheetInstance({
                           </span>
                         </button>
                       </div>}
-                      {!draft && <div className="ability-labels flexcol"><span className="label font-label-medium color-text-gold">Valor</span><span className="divider" /><span className="label font-label-medium color-text-gold">Salv.</span></div>}
+                      {!draft && <div className="ability-labels flexcol"><span className="label font-label-medium color-text-gold">{swapAbilityScoreAndBonus ? "Mod." : "Valor"}</span><span className="divider" /><span className="label font-label-medium color-text-gold">Salv.</span></div>}
                     </div>
 
                     {ABILITIES.map(ab => {
@@ -715,7 +738,10 @@ function NpcSheetInstance({
               <div className="actor-vitals-container">
                 <TidyActorPortrait src={portraitSrc} name={title}
                   shape={themeSettings.portraitShape ?? api.config.defaultPortraitShape}
-                  placeholderIcon="fas fa-dragon" dead={token?.dead ?? false} />
+                  placeholderIcon="fas fa-dragon" dead={token?.dead ?? false}
+                  onEdit={unlocked && portraitEdit ? () => runResourceAction(portraitEdit.choose) : undefined}
+                  onRemove={unlocked && portraitEdit && token?.image ? () => runResourceAction(portraitEdit.remove) : undefined}
+                  onShapeChange={unlocked ? setPortraitShape : undefined} />
 
                 <div className="actor-vitals npc-vitals theme-dark">
                   <div className="hp-row flexrow">
@@ -765,20 +791,21 @@ function NpcSheetInstance({
                     ) : null}
                   </div>
                   {(canEdit || conditions.exhaustion > 0) && <div className="actor-vitals-row npc-header-vitals-row">
-                    {exhaustionOpen && canEdit && !unlocked && api.config.showExhaustionBar ? <div className="npc-header-exhaustion-select flexrow">
-                      <label className="font-label-medium">Exaustão <select aria-label="Definir nível de exaustão" value={conditions.exhaustion} disabled={resourceBusy}
-                        onChange={event => {
-                          const level = Number(event.target.value);
-                          if (!tokenId || !Number.isInteger(level) || level < 0 || level > MAX_EXHAUSTION_LEVEL) return;
-                          if (!canChangeCondition(exhaustionState, { canEdit, isGm }, level > conditions.exhaustion ? 'add' : 'remove')) return;
-                          setExhaustionOpen(false); runResourceAction(() => api.adapter.setTokenExhaustion(tokenId, level));
-                        }}>
-                        {Array.from({ length: MAX_EXHAUSTION_LEVEL + 1 }, (_, level) => <option key={level} value={level} disabled={level > conditions.exhaustion && !canChangeCondition(exhaustionState, { canEdit, isGm }, 'add')}>{level}</option>)}
-                      </select></label>
-                      <button type="button" className="button button-borderless button-icon-only" aria-label="Fechar exaustão" onClick={() => setExhaustionOpen(false)}><i className="fas fa-times" aria-hidden="true" /></button>
+                    {exhaustionOpen && canEdit && !unlocked && api.config.showExhaustionBar ? <div className="exhaustion-bar npc-header-exhaustion-select flexrow" role="group" aria-label="Definir nível de exaustão"
+                      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeExhaustion(); } }}>
+                      {Array.from({ length: MAX_EXHAUSTION_LEVEL + 1 }, (_, level) => <TooltipButton
+                        key={level} type="button" aria-label={'Exaustão nível ' + level} aria-pressed={level === conditions.exhaustion}
+                        title={'Exaustão nível ' + level} className={'button button-borderless button-icon-only button-config' + (level === conditions.exhaustion ? ' active' : '')}
+                        ref={level === conditions.exhaustion ? exhaustionSelected : undefined}
+                        disabled={resourceBusy || (level > conditions.exhaustion && !canChangeCondition(exhaustionState, { canEdit, isGm }, 'add'))}
+                        onClick={() => {
+                          if (!tokenId || !canChangeCondition(exhaustionState, { canEdit, isGm }, level > conditions.exhaustion ? 'add' : 'remove')) return;
+                          closeExhaustion(); if (level !== conditions.exhaustion) runResourceAction(() => api.adapter.setTokenExhaustion(tokenId, level));
+                        }}>{level}</TooltipButton>)}
+                      <TooltipButton type="button" className="button button-borderless button-icon-only button-config" aria-label="Fechar exaustão" onClick={closeExhaustion}><i className="fas fa-times" aria-hidden="true" /></TooltipButton>
                     </div> : <>
                       {api.config.showExhaustionBar && <div className={'exhaustion' + (conditions.exhaustion > 0 ? ' exhausted' : '')}>
-                        <button type="button" className="button button-borderless button-icon-only" title={'Exaustão: nível ' + conditions.exhaustion} aria-label={'Exaustão: nível ' + conditions.exhaustion}
+                        <button ref={exhaustionTrigger} type="button" className="button button-borderless button-icon-only" aria-expanded={exhaustionOpen} title={'Exaustão: nível ' + conditions.exhaustion} aria-label={'Exaustão: nível ' + conditions.exhaustion}
                           disabled={!canEdit || unlocked || resourceBusy} onClick={() => setExhaustionOpen(true)}><i className="fas fa-heart-pulse" aria-hidden="true" /><span className="value">{conditions.exhaustion}</span></button>
                       </div>}
                       {canEditHp && <button type="button" className="button button-borderless npc-hp-max-button" title="Alterar PV máximos deste token" aria-label="Alterar PV máximos" onClick={() => editTokenHp('max')}>Max</button>}
@@ -812,12 +839,17 @@ function NpcSheetInstance({
                     </div>
                   )}
                 </div>
-                <div className="shield aux-config npc-header-ac" title={effectiveDefenses && !draft ? 'CA efetiva: ' + effectiveDefenses.ac + ' · CA do bloco: ' + effectiveDefenses.baseAc : 'Classe de Armadura do bloco'}>
+                {draft ? <div className="shield aux-config npc-header-ac">
                   <span className="ac-label font-label-medium color-text-gold">CA</span>
-                  {draft ? <NpcNumber label="Classe de Armadura do bloco" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} /> : <span className="ac-value color-text-default">{armorClass}</span>}
-                </div>
+                  <NpcNumber label="Classe de Armadura do bloco" value={draft.ac} min={0} onChange={value => changeDefinition({ ...draft, ac: value ?? -1 })} />
+                </div> : <TooltipButton type="button" className="unbutton shield aux-config npc-header-ac" aria-haspopup="dialog"
+                  aria-label={'Classe de Armadura: ' + String(armorClass)} title="Classe de Armadura - clique para ver a conta" onClick={() => setShowArmorDetails(true)}>
+                  <span className="ac-label font-label-medium color-text-gold">CA</span>
+                  <span className="ac-value color-text-default">{armorClass}</span>
+                </TooltipButton>}
               </div>
             </div>
+            {showArmorDetails && !unlocked && <NpcArmorClassDetails base={creature.ac} effective={effectiveDefenses} onClose={() => setShowArmorDetails(false)} />}
             {headerCheckKey !== null && headerCheckKey === concentrationKey && token?.concentration && resources.checkConcentration && <NpcConcentrationCheckDialog
               name={token.concentration.name} modifier={resources.concentrationModifier} theme={theme}
               onCheck={resources.checkConcentration} onClose={() => setHeaderCheckKey(null)} />}

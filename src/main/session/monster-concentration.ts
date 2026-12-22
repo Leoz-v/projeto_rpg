@@ -1,6 +1,6 @@
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { concentrationDc, d20StepNotes, effectiveConditions, rollD20 } from 'rules-engine';
-import { type ChatEntry, type ConditionState, type PatchOp, type Token, toPointer } from '../../shared/protocol';
+import { type ChatEntry, type ConditionState, type PatchOp, type Token, type IntentData, toPointer } from '../../shared/protocol';
 import { saveOf } from './attacks';
 import { type SessionContext, violation } from './context';
 import { addPendingSave } from './legendary';
@@ -55,9 +55,9 @@ export function tokenDamaged(ctx: SessionContext, playerId: string, token: Token
 }
 
 /** Salvaguarda manual com a mesma resolução do dano automático. */
-export function rollTokenConcentration(ctx: SessionContext, playerId: string, token: Token, dc: number): PatchOp[] {
+export function rollTokenConcentration(ctx: SessionContext, playerId: string, token: Token, dc: number, mode: IntentData<'monster.concentration_check'>['mode'] = 'normal'): PatchOp[] {
   if (!token.concentration || !ctx.creatureOf(token)) throw violation('Concentração indisponível');
-  const save = saveOf(ctx, token, 'con', undefined);
+  const save = saveOf(ctx, token, 'con', undefined, { advantage: mode === 'advantage', disadvantage: mode === 'disadvantage' });
   const result = rollD20({ ...save.input, dc }, ctx.deps.rng);
   const success = result.success === true;
   const base = ctx.entryBase(playerId);

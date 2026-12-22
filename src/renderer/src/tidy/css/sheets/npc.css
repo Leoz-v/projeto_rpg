@@ -75,23 +75,30 @@
       padding-inline: var(--t5e-size-halfx);
     }
 
-    .npc-header-exhaustion-select {
-      width: 100%;
-      align-items: center;
-      justify-content: center;
-      gap: var(--t5e-size-halfx);
+    .npc-vitals .npc-header-exhaustion-select {
+      position: absolute;
+      z-index: 2;
+      inset-inline-start: 0;
+      width: max-content;
+      padding-inline-start: 1rem;
+      gap: 0;
     }
 
-    .npc-header-exhaustion-select label {
-      display: flex;
-      align-items: center;
-      gap: var(--t5e-size-halfx);
-      white-space: nowrap;
+    .npc-header-exhaustion-select .button {
+      flex: 0 0 1.25rem;
+      width: 1.25rem;
+      min-width: 1.25rem;
     }
 
-    .npc-header-exhaustion-select select {
-      width: 2.125rem;
-      min-width: 0;
+    button.npc-header-ac {
+      background-color: transparent;
+      border: none;
+      border-radius: 0;
+    }
+
+    button.npc-header-ac:focus-visible {
+      outline: 2px solid var(--t5e-color-gold);
+      outline-offset: 2px;
     }
   }
 
@@ -308,6 +315,25 @@
     max-width: 3.1rem;
     padding-inline: 0;
     appearance: textfield;
+  }
+  .sheet-header .npc-header-xp:has(input) {
+    flex: 0 0 auto;
+  }
+
+  .sheet-header .npc-header-xp .npc-edit-number {
+    width: 4rem;
+    flex: 0 0 4rem;
+    min-width: 4rem;
+    padding-inline: var(--t5e-size-halfx);
+    text-align: center;
+    appearance: textfield;
+  }
+
+  .sheet-header .npc-header-ac .npc-edit-number {
+    width: 2.25rem;
+    max-width: 2.25rem;
+    min-width: 0;
+    text-align: center;
   }
   .npc-definition-fields {
     gap: .5rem;

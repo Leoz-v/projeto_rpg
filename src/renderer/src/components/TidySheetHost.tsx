@@ -53,6 +53,7 @@ import { MonsterActionControls } from './MonsterActions';
 import { MultiattackForm, multiattackRows } from './Multiattack';
 import { FormControl, TokenForm, TokenShiftControls, tokenShiftOptions, useTokenShiftBlock } from './Forms';
 import { useNpcDefenseView } from './use-npc-defense-view';
+import { createNpcPortraitActions } from './npc-portrait';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
 // o estado pendente e consultamos o papel atual da mesa, não o da última ficha aberta.
@@ -433,6 +434,7 @@ export function TidyNpcSheetHost({
   const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
   const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null, view.state);
   const isGm = view.info.role === 'gm';
+  const portraitEdit = createNpcPortraitActions(token, view.info.role, () => window.vtt.importAsset(), sendIntent);
   const formEnabled = control && token.characterId === null && token.monsterId !== null;
   const shiftBlock = useTokenShiftBlock(token, formEnabled);
   const { found, swaps } = tokenShiftOptions(token, shiftBlock, isGm);
@@ -493,6 +495,7 @@ export function TidyNpcSheetHost({
         blockStatus: defenses.effectiveDefensesStatus }}
       {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       definitionEdit={definitionEdit}
+      portraitEdit={portraitEdit}
       loadSpellCatalog={loadNpcSpellCatalog}
       renderSpellTargets={combatEnabled ? request => <NpcSpellTargetOptions tokenId={token.id} {...request} /> : undefined}
       createSpellScroll={control && token.characterId === null && token.monsterId !== null && !token.summon && !token.form && !token.shift ? entry => {

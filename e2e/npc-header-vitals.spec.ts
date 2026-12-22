@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { Intent } from '../src/shared/protocol';
 import type { VttApi } from '../src/shared/ipc';
 import { expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
@@ -14,6 +17,10 @@ test('NPC header has portrait AC, initiative first, proficiency, XP and synchron
   const sheet = gm.page.getByRole('dialog', { name: 'Mago', exact: true });
   const header = sheet.locator('.sheet-header');
   await expect(header.locator('.actor-vitals-container .shield')).toContainText('CA');
+  await header.getByRole('button', { name: /^Classe de Armadura:/ }).click();
+  const armor = gm.page.getByRole('dialog', { name: 'Classe de Armadura', exact: true });
+  await expect(armor).toContainText('CA efetiva');
+  await armor.getByRole('button', { name: 'Fechar' }).click();
   await expect(header.locator('.abilities-container-inner > .ability').first()).toHaveClass(/initiative/);
   await expect(header.locator('.proficiency-bonus')).toContainText('3');
   await expect(header.locator('.npc-header-xp')).toContainText('XP');
@@ -21,9 +28,10 @@ test('NPC header has portrait AC, initiative first, proficiency, XP and synchron
   await expect(header.getByRole('button', { name: 'Exaustão: nível 0' })).toBeVisible();
   await gm.page.screenshot({ path: testInfo.outputPath('npc-header-vitals.png') });
   await header.getByRole('button', { name: 'Exaustão: nível 0' }).click();
-  await header.getByRole('combobox', { name: 'Definir nível de exaustão' }).selectOption('2');
+  await header.getByRole('button', { name: 'Exaustão nível 2', exact: true }).click();
   await expect(header.getByRole('button', { name: 'Exaustão: nível 2' })).toBeVisible();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.conditions.exhaustion).toBe(2);
+  await expect(header.locator('[title="Deslocamento efetivo do token"]')).toContainText('20 ft');
   await header.getByRole('button', { name: 'Rolar PV máximos' }).click();
   await gm.page.getByRole('button', { name: 'Rolar', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(e => e.kind === 'roll' && e.label?.startsWith('PV máximos:'))?.kind).toBe('roll');
@@ -38,8 +46,9 @@ test('NPC header has portrait AC, initiative first, proficiency, XP and synchron
   expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
   await header.getByRole('button', { name: 'Teste de concentração no cabeçalho' }).click();
   const dialog = gm.page.getByRole('dialog', { name: 'Teste de concentração' });
+  await dialog.getByRole('combobox', { name: 'Modo de rolagem' }).selectOption('advantage');
   await dialog.getByRole('button', { name: 'Rolar salvaguarda' }).click();
-  await expect.poll(async () => (await stateOf(gm)).chat.findLast(e => e.kind === 'concentration_save')?.kind).toBe('concentration_save');
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(e => e.kind === 'concentration_save')).toMatchObject({ kind: 'concentration_save', mode: 'advantage' });
 });
 
 test('NPC header displays published sensory ranges and keeps the ability row within the sheet', async ({ hostedTable: { gm } }, testInfo) => {
@@ -61,4 +70,88 @@ test('NPC header displays published sensory ranges and keeps the ability row wit
   expect(geometry.shieldLeft).toBeLessThan(geometry.portraitRight);
   expect(geometry.shieldRight).toBeGreaterThan(geometry.portraitLeft);
   await gm.page.screenshot({ path: testInfo.outputPath('npc-header-senses.png') });
+});
+
+test('NPC rests recover the correct resources and header labels follow the shared preference', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena');
+  await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Mago');
+  if (!token?.hp) throw new Error('Missing NPC');
+  const state = await stateOf(gm);
+  const gmId = Object.entries(state.players).find(([, entry]) => entry.role === 'gm')?.[0];
+  if (!gmId) throw new Error('Missing GM');
+  await gm.page.evaluate(({ campaignId, playerId }) => {
+    localStorage.setItem('tidy5e:projeto-rpg:settings:v1:v2:' + JSON.stringify([campaignId, playerId]), JSON.stringify({ swapAbilityScoreAndBonus: true }));
+  }, { campaignId: state.campaign.id, playerId: gmId });
+  const send = async (intent: Intent) => {
+    const result = await gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
+    expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  };
+  await send({ kind: 'monster.cast', data: { tokenId: token.id, spellId: 'fireball' } });
+  await send({ kind: 'hp.change', data: { target: { tokenId: token.id }, change: { kind: 'damage', amount: 5 } } });
+  await send({ kind: 'hp.change', data: { target: { tokenId: token.id }, change: { kind: 'temp', amount: 3 } } });
+  await (await openHud(gm, 'Mago')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Mago', exact: true });
+  const header = sheet.locator('.sheet-header');
+  await expect(header.locator('.ability-score-container.modifier-swapped')).toHaveCount(6);
+  await expect(header.locator('.initiative .ability-labels')).toContainText('Mod.');
+  await header.getByRole('button', { name: 'Descanso curto', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Descanso curto', exact: true })).toBeEnabled();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  expect((await stateOf(gm)).tokens[token.id]?.uses.spent['spell_fireball']).toBe(1);
+  expect((await stateOf(gm)).tokens[token.id]?.hp).toMatchObject({ damage: 5, temp: 3 });
+  await header.getByRole('button', { name: 'Descanso longo', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.uses.spent['spell_fireball']).toBeUndefined();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.hp).toMatchObject({ damage: 0, temp: 0 });
+  await send({ kind: 'monster.cast', data: { tokenId: token.id, spellId: 'fireball' } });
+  await header.getByRole('button', { name: 'Atualizar NPC', exact: true }).click();
+  await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Atualizar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.uses.spent['spell_fireball']).toBeUndefined();
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-header-swapped-rest.png') });
+});
+
+test('NPC portrait edit uses native asset import, shape and per-token ownership', async ({ table: { gm, player } }, testInfo) => {
+  await gm.page.setViewportSize({ width: 1500, height: 1000 });
+  await createMap(gm, 'Arena');
+  await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
+  await placeMonster(gm, 'Mage', { name: 'Outro' });
+  const token = await tokenOf(gm, 'Mago');
+  const other = await tokenOf(gm, 'Outro');
+  if (!token || !other) throw new Error('Missing NPCs');
+  const moved = await gm.page.evaluate(tokenId => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'token.move', data: { tokenId, to: { x: 100, y: 100 } },
+  }), other.id);
+  expect(moved).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const path = testInfo.outputPath('test-portrait.png');
+  mkdirSync(dirname(path), { recursive: true });
+  const png = await gm.app.evaluate(({ nativeImage }) => nativeImage
+    .createFromBitmap(Buffer.from([255, 0, 0, 255, 120, 120, 120, 255]), { width: 2, height: 1 }).toPNG().toString('base64'));
+  writeFileSync(path, Buffer.from(png, 'base64'));
+  await gm.app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+  }, path);
+  await (await openHud(gm, 'Mago')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Mago', exact: true });
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  const xp = sheet.getByRole('spinbutton', { name: 'XP do bloco' });
+  await expect(xp).toHaveValue('2300');
+  const xpBox = await xp.boundingBox();
+  expect(xpBox?.width ?? 0).toBeGreaterThan(45);
+  await sheet.getByRole('button', { name: 'Escolher retrato', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.image).not.toBeNull();
+  const sha = (await stateOf(gm)).tokens[token.id]?.image;
+  if (!sha) throw new Error('Missing imported portrait');
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.image).toBe(sha);
+  expect((await stateOf(gm)).tokens[other.id]?.image).toBe(other.image);
+  const portrait = sheet.locator('.actor-image');
+  await expect(portrait.locator('img')).toHaveAttribute('src', 'vtt-asset://' + sha);
+  await sheet.getByRole('button', { name: /Formato do retrato:/ }).focus();
+  await sheet.getByRole('button', { name: 'Quadrado', exact: true }).click();
+  await expect(portrait).toHaveClass(/\bsquare\b/);
+  await sheet.getByRole('button', { name: /Formato do retrato:/ }).focus();
+  await sheet.getByRole('button', { name: 'Remover retrato', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.image).toBeNull();
+  await expect(portrait.locator('.portrait-placeholder')).toBeVisible();
+  await gm.page.screenshot({ path: testInfo.outputPath('npc-portrait-editor.png') });
 });

@@ -20,6 +20,7 @@ import {
   WORLD_UNITS_PER_CELL,
 } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
+import { sniffImageMime } from '../assets/store';
 import { rollChatDice } from './custom-dice';
 import { recordExploredOps } from './fog';
 import { targetVisibilityFor } from './visibility';
@@ -160,6 +161,18 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const ops: PatchOp[] = [];
+  if (data.image !== undefined) {
+    if (role !== 'gm' || token.characterId !== null || token.monsterId === null || token.form || token.shift || token.summon) {
+      throw notAllowed('Só o mestre pode editar o retrato de um NPC independente');
+    }
+    if (data.expectedImage !== token.image) throw violation('O retrato mudou no Host; atualize a ficha');
+    if (data.image !== null) {
+      ctx.requireAsset(data.image);
+      const bytes = ctx.deps.readAsset?.(data.image);
+      if (!bytes || !sniffImageMime(bytes)) throw violation('Retrato inválido no Host');
+    }
+    if (data.image !== token.image) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'image'), value: data.image });
+  }
   if (data.rotation !== undefined) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'rotation'), value: data.rotation });
   const { elevation, elevationMode } = data;
   if (elevation === undefined || elevation === token.elevation) return ops;

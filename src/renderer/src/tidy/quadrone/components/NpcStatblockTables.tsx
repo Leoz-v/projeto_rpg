@@ -1,3 +1,4 @@
+import type { DeclaredRollMode } from '../host-api';
 import { Fragment, useState, useRef, useEffect, type ReactNode, type MouseEvent, type RefObject } from 'react';
 import { SPELL_COLUMNS, SpellCellValue, schoolIcon } from '../tabs/SpellbookTab';
 import { InlineSpellCasting } from './InlineSpellCasting';
@@ -73,7 +74,7 @@ interface ResourceProps {
   endConcentration?: () => void;
   concentrationModifier?: number;
   inspectConcentration?: () => void;
-  checkConcentration?: (dc: number) => Promise<string | null>;
+  checkConcentration?: (dc: number, mode: DeclaredRollMode) => Promise<string | null>;
   renderSpellTargets?: (request: NpcSpellTargetRequest) => ReactNode;
 }
 const GROUPS = [

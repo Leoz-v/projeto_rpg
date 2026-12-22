@@ -225,8 +225,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         rotation: TokenRotationSchema.optional(),
         elevation: TokenElevationSchema.optional(),
         elevationMode: z.enum(['fly', 'climb']).optional(),
+        image: Sha256Schema.nullable().optional(),
+        expectedImage: Sha256Schema.nullable().optional(),
       })
-      .refine((d) => d.rotation !== undefined || d.elevation !== undefined, { message: 'nada para alterar' })
+      .refine((d) => d.rotation !== undefined || d.elevation !== undefined || d.image !== undefined, { message: 'nada para alterar' })
+      .refine((d) => (d.image === undefined) === (d.expectedImage === undefined), { message: 'a imagem exige o retrato anterior' })
       .refine((d) => d.elevationMode === undefined || d.elevation !== undefined, { message: 'o modo exige elevação' }),
   }),
   z.strictObject({
@@ -462,7 +465,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     tokenId: UuidSchema, monsterId: IdSchema, mode: z.enum(['roll', 'average']),
     expectedHp: z.strictObject({ max: z.int().min(1).max(MAX_HIT_POINTS), damage: z.int().min(0).max(MAX_HIT_POINTS), temp: z.int().min(0).max(MAX_HIT_POINTS) }),
   }) }),
-  z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema, kind: z.enum(['short', 'long', 'refresh']).optional() }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('adjustment.set_enabled'), data: z.strictObject({
@@ -733,7 +736,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('hit_dice.spend'), data: HitDieSpendSchema }),
   z.strictObject({ kind: z.literal('concentration.set'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema }) }),
-  z.strictObject({ kind: z.literal('monster.concentration_check'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional(), dc: z.int().min(10).max(30) }) }),
+  z.strictObject({ kind: z.literal('monster.concentration_check'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional(), dc: z.int().min(10).max(30), mode: z.enum(['normal', 'advantage', 'disadvantage']).optional() }) }),
   z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema.optional(), castingId: UuidSchema.optional() }).refine(d => d.castingId === undefined || d.spellId !== undefined, { message: 'castingId requires spellId' })]) }),
   z.strictObject({ kind: z.literal('death.set'), data: z.strictObject({ characterId: UuidSchema, deathSaves: DeathSavesSchema }) }),
   z.strictObject({ kind: z.literal('combat.prepare'), data: CombatJoinSchema }),

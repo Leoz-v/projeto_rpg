@@ -1,6 +1,7 @@
-import { climbingDistance, creatureMovementSpeeds, spaceSquares, SPEED_ZERO_CONDITIONS } from 'rules-engine';
+import { climbingDistance, spaceSquares, SPEED_ZERO_CONDITIONS } from 'rules-engine';
 import { type GameMap, type IntentData, type Point, pointToSegmentDistance, type Token, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
+import { tokenNpcMovementSpeeds } from './token-block';
 
 type ElevationMode = NonNullable<IntentData<'token.update'>['elevationMode']>;
 
@@ -16,7 +17,7 @@ function movementSpeeds(ctx: SessionContext, token: Token): { walk: number; fly:
     return { walk: sheet?.speed.walk.total ?? 0, fly: sheet?.speed.fly.total ?? 0, climb: sheet?.speed.climb.total ?? 0 };
   }
 
-  return creatureMovementSpeeds(ctx.blockOf(token)?.speed, token.spellEffects.flatMap((source) => source.effects), exhaustion);
+  return tokenNpcMovementSpeeds(ctx.blockOf(token), token, conditions, exhaustion);
 }
 
 /** Usa só uma parede física de altura conhecida. Distância medida da borda

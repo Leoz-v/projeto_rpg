@@ -13,3 +13,11 @@ O intent `monster.hp_reset` (protocolo 250) permite ao dono ou mestre rolar a f�
 ## Consequências
 
 A interface não calcula proficiência nem rola PV no cliente; as duas operações usam dados validados. A média usa o valor publicado, sem inventar fórmula. O Host registra os dados reais da rolagem de PV em uma entrada privada, sem revelar o nome ou os PV a outros jogadores. Não há migração de banco. Descansos e ajustes manuais de PV continuam disponíveis.
+
+## Revisão de paridade
+
+A CA efetiva tem atribuição calculada pelo Host, que também fornece os deslocamentos e sentidos atuais; a referência de compêndio mantém os valores publicados. O cabeçalho respeita a preferência visual de inversão dos atributos. Exaustão usa a barra segmentada do personagem, com validação de permissões. A salvaguarda manual de concentração permite modo declarado sem substituir os efeitos de regra ou a resolução automática por dano.
+
+Os descansos de NPC enviam o tipo aceito pelo Host. O curto recupera usos conforme o período; o longo e a atualização restauram os recursos, PV e exaustão conforme a regra aplicável, sem reviver. Mantém-se a chamada antiga que só recupera usos. Não há Dados de Vida armazenados para NPCs independentes.
+
+Com o bloco desbloqueado, o mestre pode trocar ou remover a imagem do token, com comparação da imagem anterior e validação do asset. A imagem é do token e é aplicada imediatamente, separada do rascunho da variante; o formato do retrato é uma preferência pessoal. O fluxo de personagem continua distinto. Não se criam salvaguardas contra a morte ou lealdade fictícias para NPCs comuns: isso exige estado e regras próprios.

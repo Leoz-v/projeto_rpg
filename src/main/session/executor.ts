@@ -609,7 +609,7 @@ export class HostSession extends SessionContext {
         if (token.concentration?.spellId !== intent.data.spellId || token.concentration.castingId !== intent.data.castingId) throw violation('A concentração mudou');
         if (Object.values(this.current.pendingSaves).some(save => save.targetTokenId === token.id && save.concentration === intent.data.spellId)) throw violation('Resolva a salvaguarda pendente');
         if (token.dead || (token.hp && token.hp.damage >= token.hp.max) || this.conditionsOf(token).conditions.has('incapacitated')) throw violation('Concentração indisponível');
-        return rollTokenConcentration(this, playerId, token, intent.data.dc);
+        return rollTokenConcentration(this, playerId, token, intent.data.dc, intent.data.mode);
       }
       case 'concentration.end': {
         if ('tokenId' in intent.data) {

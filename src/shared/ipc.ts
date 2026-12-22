@@ -214,6 +214,9 @@ export interface NpcDefenseView {
   resolved?: NpcResolvedBlock;
   baseAc: number;
   ac: number;
+  acBreakdown?: { label: string; value: number; kind: 'base' | 'bonus' | 'minimum' }[];
+  speed?: Creature['speed'];
+  senseEntries?: { sense: string; feet: number }[];
   resistances: string[];
   vulnerabilities: string[];
   immunities: string[];

@@ -5,7 +5,7 @@ import type { Inventory, InventoryEntry } from '../schemas/inventory';
 import type { Effect } from '../schemas/effect';
 import { abilityModifier } from './math';
 import { fitsBase } from './items';
-import type { NamedEffects } from './creature-effects';
+import type { CreatureAcContribution, NamedEffects } from './creature-effects';
 
 export interface NpcArmorLoadout {
   armorId: string | null;
@@ -77,7 +77,7 @@ export function npcArmorActive(entry: InventoryEntry, definition: NpcArmorDefini
 }
 
 /** A escolha explícita substitui toda a CA do bloco, inclusive escudo antigo. */
-export function npcArmorDefense(creature: Creature, inventory: Inventory, loadout: NpcArmorLoadout, lookup: (id: string) => Item | undefined): { ac: number; effects: NamedEffects[]; reminders: string[]; untrained: boolean; walkPenalty: number } {
+export function npcArmorDefense(creature: Creature, inventory: Inventory, loadout: NpcArmorLoadout, lookup: (id: string) => Item | undefined): { ac: number; breakdown: CreatureAcContribution[]; effects: NamedEffects[]; reminders: string[]; untrained: boolean; walkPenalty: number } {
   const get = (id: string | null, shield: boolean) => {
     const entry = inventory.items.find(e => e.instanceId === id);
     const item = entry ? lookup(entry.itemId) : undefined;
@@ -90,7 +90,11 @@ export function npcArmorDefense(creature: Creature, inventory: Inventory, loadou
   const untrained = armor !== undefined && loadout.armorTrained === false;
   const walkPenalty = armor?.strength !== undefined && creature.abilities.str < armor.strength ? 10 : 0;
   const dex = abilityModifier(creature.abilities.dex);
-  const ac = (armor ? armor.base + (armor.dexterity ? Math.min(dex, armor.dexCap ?? dex) : 0) + armor.bonus : 10 + dex) + (shield?.bonus ?? 0);
+  const breakdown: CreatureAcContribution[] = [{ label: armor?.name ?? 'Sem armadura', value: armor?.base ?? 10, kind: 'base' }];
+  if (!armor || armor.dexterity) breakdown.push({ label: 'Destreza', value: armor ? Math.min(dex, armor.dexCap ?? dex) : dex, kind: 'bonus' });
+  if (armor && armor.bonus !== 0) breakdown.push({ label: armor.name + ' (bônus)', value: armor.bonus, kind: 'bonus' });
+  if (shield) breakdown.push({ label: shield.name, value: shield.bonus, kind: 'bonus' });
+  const ac = breakdown.reduce((sum, entry) => sum + entry.value, 0);
   const active = [armor, shield].filter((d): d is NpcArmorDefinition => d !== undefined);
   const reminders = ['CA do bloco substituída: ' + (armor?.name ?? 'Sem armadura (10 + DES)') + (shield ? ' + ' + shield.name : '')];
   if (walkPenalty) reminders.push(`Força insuficiente: deslocamento de caminhada ${Math.max(0, creature.speed.walk - walkPenalty)} ft (base ${creature.speed.walk} ft; apenas penalidade de armadura).`);
@@ -98,5 +102,5 @@ export function npcArmorDefense(creature: Creature, inventory: Inventory, loadou
   if (untrained) reminders.push('Armadura sem treinamento: Desvantagem em testes d20 de FOR/DES; conjuração proibida (mestre para ações do bloco).');
   if (armor?.stealth) reminders.push(armor.name + ': Desvantagem em Furtividade (mestre).');
   reminders.push('Mãos livres, deslocamento efetivamente gasto e demais propriedades: mestre.');
-  return { ac, effects: active.filter(d => d.effects.length).map(d => ({ name: d.name, effects: d.effects })), reminders, untrained, walkPenalty };
+  return { ac, breakdown, effects: active.filter(d => d.effects.length).map(d => ({ name: d.name, effects: d.effects })), reminders, untrained, walkPenalty };
 }

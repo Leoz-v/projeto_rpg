@@ -1,4 +1,4 @@
-import { npcInventoryPassiveEffects, npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item, type NamedEffects } from 'rules-engine';
+import { npcInventoryPassiveEffects, npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAcDetails, creatureMovementSpeeds, SPEED_ZERO_CONDITIONS, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item, type NamedEffects } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import type { Token } from '../../shared/protocol';
 
@@ -41,10 +41,12 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
     ? npcInventoryPassiveEffects(token.npcInventory.inventory, token.npcInventory.passiveItemIds ?? [], item) : [];
   const effects = [...token.spellEffects, ...accessories, ...passive, ...(replacement?.effects ?? [])];
   const saveEffects = tokenEquipmentRollEffects(creature, token, item, 'save').filter(source => source.effects.some(effect => effect.type === 'flat_bonus'));
+  const acDetails = creatureAcDetails(replacement?.breakdown ?? [{ label: 'CA do bloco', value: creature.ac, kind: 'base' }], effects);
   return {
     creature,
     armorCastBlocked: replacement?.untrained ?? false,
-    ac: creatureAc(replacement?.ac ?? creature.ac, effects),
+    ac: acDetails.ac,
+    acBreakdown: acDetails.breakdown,
     defenses: withEffectDefenses(conditionDefenses(conditions, defenses), effects),
     reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name), ...saveEffects.map(source => 'Bônus de salvaguarda adicional: ' + source.name), ...passive.map(source => 'Efeito passivo adicional: ' + source.name)],
   };
@@ -64,4 +66,10 @@ export function tokenEquipmentRollEffects(creature: Creature | undefined, token:
     if (roll === 'weapon') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'attack.all' }] });
   }
   return result;
+}
+
+/** NPC movement in both Host elevation rules and visible sheet projection. */
+export function tokenNpcMovementSpeeds(creature: Creature | undefined, token: Token, conditions: ReadonlySet<Condition>, exhaustion: number) {
+  if (token.dead || SPEED_ZERO_CONDITIONS.some(condition => conditions.has(condition))) return { walk: 0, fly: 0, climb: 0, swim: 0, burrow: 0 };
+  return creatureMovementSpeeds(creature?.speed, token.spellEffects.flatMap(source => source.effects), exhaustion);
 }
