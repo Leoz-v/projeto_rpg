@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 
 /** What the attack and spell effects show and how loud they are, only on this computer. */
 export function MapEffectsMenu() {
-  const { mode, volume } = useMapEffects();
+  const { mode } = useMapEffects();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -32,24 +32,32 @@ export function MapEffectsMenu() {
         <Icon name="sparkles" />
       </button>
       {open && <div id={panel} role="group" aria-label="Opções dos efeitos" className="map-effects-panel">
-        <label>Ataques e magias
-          <select value={mode} onChange={(event) => { setMapEffects({ mode: event.target.value as MapEffectsMode }); }}>
-            <option value="full">Animações e números</option>
-            <option value="numbers">Só números e avisos</option>
-            <option value="off">Desligados</option>
-          </select>
-        </label>
-        <label>Volume dos efeitos
-          <span className="row">
-            <input type="range" min={0} max={100} step={5} value={volume} disabled={mode !== 'full'}
-              aria-valuetext={volume ? `${volume}%` : 'Sem som'} onChange={(event) => { setMapEffects({ volume: event.target.valueAsNumber }); }} />
-            <output>{volume ? `${volume}%` : 'Sem som'}</output>
-          </span>
-        </label>
-        <button type="button" className="secondary small" disabled={mode !== 'full' || volume === 0}
-          onClick={() => { fxAudio.play({ moment: 'hit', element: 'fire' }); }}>Testar som</button>
-        <p className="hint">Só para você, neste computador.</p>
+        <MapEffectsControls />
       </div>}
     </div>
   );
+}
+
+/** The same local controls are available without a map in the app options. */
+export function MapEffectsControls() {
+  const { mode, volume } = useMapEffects();
+  return <div className="map-effects-controls">
+    <label>Ataques e magias
+      <select value={mode} onChange={(event) => { setMapEffects({ mode: event.target.value as MapEffectsMode }); }}>
+        <option value="full">Animações e números</option>
+        <option value="numbers">Só números e avisos</option>
+        <option value="off">Desligados</option>
+      </select>
+    </label>
+    <label>Volume dos efeitos
+      <span className="row">
+        <input type="range" min={0} max={100} step={5} value={volume} disabled={mode !== 'full'}
+          aria-valuetext={volume ? `${volume}%` : 'Sem som'} onChange={(event) => { setMapEffects({ volume: event.target.valueAsNumber }); }} />
+        <output>{volume ? `${volume}%` : 'Sem som'}</output>
+      </span>
+    </label>
+    <button type="button" className="secondary small" disabled={mode !== 'full' || volume === 0}
+      onClick={() => { fxAudio.play({ moment: 'hit', element: 'fire' }); }}>Testar som</button>
+    <p className="hint">Só para você, neste computador.</p>
+  </div>;
 }

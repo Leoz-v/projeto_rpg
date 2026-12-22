@@ -38,12 +38,6 @@ export function AboutButton({ className = 'link' }: { className?: string }) {
 }
 
 function About({ onClose }: { onClose: () => void }) {
-  const [info, setInfo] = useState<AppInfo | null>(null);
-  useEffect(() => {
-    void window.vtt.getAppInfo().then((result) => {
-      if (result.ok) setInfo(result.value);
-    });
-  }, []);
   return (
     <ModalDialog className="about-dialog" onClose={onClose}>
       <header className="modal-header">
@@ -52,6 +46,19 @@ function About({ onClose }: { onClose: () => void }) {
           Fechar
         </button>
       </header>
+      <AboutContent />
+    </ModalDialog>
+  );
+}
+
+export function AboutContent() {
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  useEffect(() => {
+    void window.vtt.getAppInfo().then((result) => {
+      if (result.ok) setInfo(result.value);
+    });
+  }, []);
+  return (
       <div className="about-body">
         <p>Mesa virtual desktop para campanhas compatíveis com a 5ª edição, baseada no System Reference Document 5.2.1.</p>
         {info && (
@@ -84,6 +91,5 @@ function About({ onClose }: { onClose: () => void }) {
           .
         </p>
       </div>
-    </ModalDialog>
   );
 }

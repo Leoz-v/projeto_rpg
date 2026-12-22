@@ -146,8 +146,8 @@ function InitiativeInput({ tokenId, value, name }: { tokenId: string; value: num
 const noInitiativeMask = () => null;
 const noInitiativeSubscription = () => () => {};
 
-export function CombatTracker(props: DockProps) {
-  const { view } = props;
+export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () => void }) {
+  const { view, onOpenCarouselSettings } = props;
   const diceReveal = useContext(DiceChatRevealContext);
   const initiativeMask = useSyncExternalStore(diceReveal?.subscribe ?? noInitiativeSubscription, diceReveal?.initiativeSnapshot ?? noInitiativeMask);
   const { state, info } = view;
@@ -331,10 +331,14 @@ export function CombatTracker(props: DockProps) {
       <div className="dock-tools">
         {gm && command('globe', 'Adicionar evento', () => { manage('[name="event"]'); })}
         {gm && command('ban', 'Finalizar encontro', end)}
-        <button type="button" id={panelId + '-trigger'} ref={setTrigger}
-          popoverTarget={panelId} aria-label={gm ? 'Gerenciar combate' : 'Aparência do carrossel'} title={gm ? 'Gerenciar combate' : 'Aparência do carrossel'}>
-          <i className="fa-solid fa-gear" />
-        </button>
+        {!gm && onOpenCarouselSettings
+          ? <button type="button" aria-label="Aparência do carrossel" title="Aparência do carrossel" aria-haspopup="dialog" onClick={onOpenCarouselSettings}>
+            <i className="fa-solid fa-gear" />
+          </button>
+          : <button type="button" id={panelId + '-trigger'} ref={setTrigger}
+            popoverTarget={panelId} aria-label={gm ? 'Gerenciar combate' : 'Aparência do carrossel'} title={gm ? 'Gerenciar combate' : 'Aparência do carrossel'}>
+            <i className="fa-solid fa-gear" />
+          </button>}
         {gm && combat.preparing && command('play', 'Começar rodada', () => { send({ kind: 'combat.begin', data: {} }); })}
         {gm && !combat.preparing && command('chevron-right', 'Próximo turno', () => { send({ kind: 'combat.next', data: {} }); })}
         {gm && !combat.preparing && !prefs.compact && command('angles-right', 'Próxima rodada', () => {
@@ -378,6 +382,10 @@ export function CombatTracker(props: DockProps) {
           <EventForm key={state.campaign.id} campaign={state.campaign.id} send={send} busy={busy} />
           <CombatSettings combat={combat} send={send} busy={busy} />
         </>}
+        {onOpenCarouselSettings && <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => {
+          document.getElementById(panelId)?.hidePopover();
+          onOpenCarouselSettings();
+        }}>Configurações do carrossel</button>}
         <DockPreferences {...preferences} />
         {gm && <button type="button" className="secondary danger" disabled={busy} onClick={end}>Encerrar combate</button>}
         {error && <p role="alert">{error}</p>}

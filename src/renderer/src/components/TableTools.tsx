@@ -9,12 +9,13 @@ const tools = {
   encounters: ['Encontros', 'shield-halved'],
   journey: ['Jornada', 'compass'],
   catalog: ['Compêndio', 'book-open'],
+  options: ['Opções', 'gear'],
   session: ['Sessão', 'users'],
 } as const;
 
 export type TableTool = keyof typeof tools;
-const gmTools: TableTool[] = ['sheets', 'maps', 'tokens', 'encounters', 'journey', 'catalog', 'session'];
-const playerTools: TableTool[] = ['sheets', 'catalog', 'session'];
+const gmTools: TableTool[] = ['sheets', 'maps', 'tokens', 'encounters', 'journey', 'catalog', 'options', 'session'];
+const playerTools: TableTool[] = ['sheets', 'catalog', 'options', 'session'];
 
 interface ToolProps {
   tool: TableTool | null;

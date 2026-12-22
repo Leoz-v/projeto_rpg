@@ -9,10 +9,11 @@ import type { PipPosition, ReleaseBehavior, ReticleStyle, TargetingMode, Targeti
 
 interface Props {
   settings: TargetingSettings;
-  targetCount: number;
+  targetCount?: number;
+  section?: 'aim' | 'indicators';
   isGm: boolean;
   onChange: (next: TargetingSettings) => void;
-  onClearTargets: () => void;
+  onClearTargets?: () => void;
 }
 
 const MODES: readonly { id: TargetingMode; label: string; title: string }[] = [
@@ -49,7 +50,7 @@ const PIP_POSITIONS: readonly { id: PipPosition; label: string }[] = [
   { id: 'centerbottom', label: 'Base centro' },
 ];
 
-export function TargetHudControls({ settings, targetCount, isGm, onChange, onClearTargets }: Props) {
+export function TargetHudControls({ settings, targetCount, isGm, onChange, onClearTargets, section }: Props) {
   const update = (patch: Partial<TargetingSettings>): void => {
     onChange({ ...settings, ...patch });
   };
@@ -67,8 +68,9 @@ export function TargetHudControls({ settings, targetCount, isGm, onChange, onCle
   };
 
   return (
-    <div className="fog-popover" role="group" aria-label="Controles de mira de tokens">
-      <p className="ruler-hint">Fora de combate, use Ctrl ou ⌘ + clique em um ponto livre e visível para sinalizá-lo ao grupo.</p>
+    <div className={section ? "fog-popover settings-targeting" : "fog-popover"} role="group" aria-label="Controles de mira de tokens">
+      {onClearTargets && <p className="ruler-hint">Fora de combate, use Ctrl ou ⌘ + clique em um ponto livre e visível para sinalizá-lo ao grupo.</p>}
+      {section !== 'indicators' && <>
       <div className="fog-popover-row">
         <span className="ruler-hint">Modo</span>
         <div className="map3d-hud-group" role="group" aria-label="Modo de mira">
@@ -87,14 +89,14 @@ export function TargetHudControls({ settings, targetCount, isGm, onChange, onCle
             </button>
           ))}
         </div>
-        <button
+        {onClearTargets && <button
           type="button"
-          disabled={targetCount === 0}
+          disabled={!targetCount}
           title="Limpar todos os alvos marcados (Alt+C)"
           onClick={onClearTargets}
         >
           Limpar alvos ({targetCount})
-        </button>
+        </button>}
       </div>
 
       <div className="fog-popover-row">
@@ -216,6 +218,8 @@ export function TargetHudControls({ settings, targetCount, isGm, onChange, onCle
         </div>
       )}
 
+      </>}
+      {section !== 'aim' && <>
       <div className="fog-popover-row">
         <span className="ruler-hint">Indicadores</span>
         <button
@@ -356,6 +360,7 @@ export function TargetHudControls({ settings, targetCount, isGm, onChange, onCle
           </label>
         </div>
       )}
+      </>}
     </div>
   );
 }
