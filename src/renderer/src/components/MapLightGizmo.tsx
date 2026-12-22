@@ -4,6 +4,8 @@ import { WORLD_UNITS_PER_CELL, ZERO_LIGHT_OFFSET, type GameMap, type LightOffset
 import type { LightAxis, LightGizmoAnchor } from '../canvas/map-hud';
 import type { LightHudTarget } from './lighting-hud-helpers';
 import { sendIntent } from '../store/table';
+import type { LightTranslationGizmo } from '../canvas3d/render/lightTranslationGizmo';
+import { projectTranslationGizmo } from '../canvas3d/render/lightTranslationProjection';
 
 const handles = [
   { axis: 'x', sign: 1, label: 'X positivo' }, { axis: 'x', sign: -1, label: 'X negativo' },
@@ -32,6 +34,7 @@ interface Props {
   bakedPropLights: readonly ExtractedPropLight[];
   tokens: Readonly<Record<string, Token>>;
   onError: (error: string | null) => void;
+  nativeGizmo?: LightTranslationGizmo;
 }
 interface Drag {
   id: number;
@@ -44,9 +47,10 @@ interface Drag {
   delta: number;
 }
 
-export function MapLightGizmo({ selection, map, bakedPropLights, tokens, onError }: Props) {
+export function MapLightGizmo({ selection, map, bakedPropLights, tokens, onError, nativeGizmo }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const hovered = useRef<LightAxis | null>(null);
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const { target, anchor } = selection;
@@ -64,7 +68,32 @@ export function MapLightGizmo({ selection, map, bakedPropLights, tokens, onError
     const tick = () => {
       const element = root.current;
       const point = anchor();
-      if (element) {
+      if (element && nativeGizmo) {
+        const projection = point?.world ? projectTranslationGizmo(point.world, drag.current ?? undefined) : null;
+        element.style.visibility = projection ? 'visible' : 'hidden';
+        if (!projection) nativeGizmo.hide();
+        else {
+          element.style.left = String(projection.origin.x) + 'px';
+          element.style.top = String(projection.origin.y) + 'px';
+          const visible = new Set<LightAxis>();
+          for (const handle of handles) {
+            if (handle.sign < 0) continue;
+            const button = element.querySelector<HTMLButtonElement>('[data-light-axis="' + handle.axis + ':1"]');
+            if (!button) continue;
+            const tip = projection.tips[handle.axis];
+            button.hidden = !tip;
+            if (!tip) continue;
+            visible.add(handle.axis);
+            const length = Math.hypot(tip.x, tip.y);
+            const start = Math.min(14, length / 3);
+            button.style.left = String(tip.x * (length + start) / (2 * length)) + 'px';
+            button.style.top = String(tip.y * (length + start) / (2 * length)) + 'px';
+            button.style.width = String(length - start + 6) + 'px';
+            button.style.setProperty('--axis-rotation', String(Math.atan2(tip.y, tip.x)) + 'rad');
+          }
+          nativeGizmo.set(projection.center, projection.scale, visible, drag.current?.axis ?? null, hovered.current);
+        }
+      } else if (element) {
         element.style.visibility = point ? 'visible' : 'hidden';
         if (point) {
           const current = drag.current;
@@ -88,8 +117,8 @@ export function MapLightGizmo({ selection, map, bakedPropLights, tokens, onError
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); drag.current = null; };
-  }, [anchor]);
+    return () => { cancelAnimationFrame(frame); drag.current = null; hovered.current = null; nativeGizmo?.hide(); };
+  }, [anchor, nativeGizmo]);
 
   if (!base || target.mapId !== map.id || (!light && !prop)) return null;
 
@@ -112,18 +141,22 @@ export function MapLightGizmo({ selection, map, bakedPropLights, tokens, onError
     current.delta = adjustLightOffset(base, current.offset, current.axis, pixels / current.vector.length, map)[current.axis] - current.offset[current.axis];
   };
 
-  return <div className="map-light-gizmo" role="group" aria-label="Ajustar centro da luz" ref={root}
+  return <div className={nativeGizmo ? "map-light-gizmo native-3d" : "map-light-gizmo"} role="group" aria-label="Ajustar centro da luz" ref={root}
     onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}>
-    {handles.map(handle => <button type="button" key={handle.label} data-light-axis={handle.axis + ':' + String(handle.sign)}
-      aria-label={handle.label} title={handle.label + ' — clique ou arraste'} className={'light-gizmo-axis axis-' + handle.axis} disabled={busy}
+    {handles.filter(handle => !nativeGizmo || handle.sign > 0).map(handle => <button type="button" key={handle.label} data-light-axis={handle.axis + ':' + String(handle.sign)}
+      aria-label={nativeGizmo && handle.axis === 'y' ? 'Z positivo' : handle.label} title={(nativeGizmo && handle.axis === 'y' ? 'Z positivo' : nativeGizmo && handle.axis === 'elevationFeet' ? 'Y (altura)' : handle.label) + ' — clique ou arraste'} className={'light-gizmo-axis axis-' + handle.axis} disabled={busy}
+      onPointerEnter={() => { hovered.current = handle.axis; }}
+      onPointerLeave={() => { hovered.current = null; }}
+      onFocus={() => { hovered.current = handle.axis; }}
+      onBlur={() => { hovered.current = null; }}
       onPointerDown={event => {
         if (event.button !== 0 || pending.current) return;
         event.stopPropagation();
         const vector = anchor()?.axes[handle.axis];
-        if (!vector) return;
+        if (!vector || (nativeGizmo && Math.hypot(vector.x, vector.y) < 0.001)) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: handle.axis, sign: handle.sign,
-          vector: direction(handle.axis, vector), offset, delta: 0 };
+          vector: nativeGizmo ? { x: vector.x / Math.hypot(vector.x, vector.y), y: vector.y / Math.hypot(vector.x, vector.y), length: Math.hypot(vector.x, vector.y) } : direction(handle.axis, vector), offset, delta: 0 };
       }}
       onPointerMove={move}
       onPointerUp={event => {

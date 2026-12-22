@@ -625,7 +625,7 @@ export class TokenRenderer3d {
         const p = this.sceneMgr.view.worldToScreen(point);
         return p ? { x: p.x - center.x, y: p.y - center.y } : { x: 0, y: 0 };
       };
-      return { x: center.x, y: center.y, axes: {
+      return { x: center.x, y: center.y, world: { center: { x, y, z }, project: point => this.sceneMgr.view.worldToScreen(point) ?? null }, axes: {
         x: project({ x: x + TILE_SIZE_METERS, y, z }),
         y: project({ x, y, z: z + TILE_SIZE_METERS }),
         elevationFeet: project({ x, y: y + METERS_PER_FOOT, z }),

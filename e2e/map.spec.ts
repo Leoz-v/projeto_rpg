@@ -475,11 +475,23 @@ test('GM hides light markers and nudges the emitter independently in 2D and 3D',
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
   await canvas(gm).click();
+  await expect(gizmo).toHaveClass(/native-3d/);
   const up = gizmo.getByRole('button', { name: 'Elevar luz' });
+  await expect(up).toBeHidden();
+  await gm.page.getByRole('button', { name: 'Perspectiva', exact: true }).click();
   await expect(up).toBeVisible();
   await up.click();
   await expect.poll(async () => (await current())?.offset?.elevationFeet).toBe(0.25);
+  const vertical = await up.boundingBox();
+  if (!vertical) throw new Error('Missing native elevation handle');
+  await gm.page.mouse.move(vertical.x + vertical.width / 2, vertical.y + vertical.height / 2);
+  await gm.page.mouse.down();
+  await gm.page.mouse.move(vertical.x + vertical.width / 2, vertical.y + vertical.height / 2 + 12, { steps: 4 });
+  await gm.page.mouse.up();
+  await expect.poll(async () => (await current())?.offset?.elevationFeet).toBeLessThan(0.25);
   expect((await current())?.attach).toEqual({ kind: 'point', x: 5.5, y: 3.5 });
+  await toggle.click();
+  await expect(gizmo).toHaveCount(0);
 });
 
 test('the GM controls a map light from its right-click HUD', async ({ table: { gm, player } }) => {

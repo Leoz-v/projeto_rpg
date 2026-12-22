@@ -886,3 +886,14 @@
 .map-light-gizmo .axis-x { color: #fb7185; }
 .map-light-gizmo .axis-y { color: #86efac; }
 .map-light-gizmo .axis-elevationFeet { color: #93c5fd; }
+
+/* The 3D renderer draws the arrows; these projected hit areas do not paint UI. */
+.map-light-gizmo.native-3d .light-gizmo-axis {
+  transform: translate(-50%, -50%) rotate(var(--axis-rotation, 0rad));
+  height: 17px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.map-light-gizmo.native-3d .light-gizmo-axis span { visibility: hidden; }

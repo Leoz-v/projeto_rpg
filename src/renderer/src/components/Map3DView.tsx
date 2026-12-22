@@ -39,6 +39,7 @@ import { LiquidRenderer } from '../canvas3d/render/liquidRenderer';
 import { compute2dMapPlaneMetrics, createFlat2dGridOverlay } from '../canvas3d/render/mapConversion';
 import { RulerTool3d } from '../canvas3d/render/rulerTool3d';
 import { type CameraViewMode, SceneManager } from '../canvas3d/render/sceneManager';
+import { LightTranslationGizmo } from '../canvas3d/render/lightTranslationGizmo';
 import { TerrainRenderer } from '../canvas3d/render/terrainRenderer';
 import { cameraTargetToWorld2d } from '../canvas3d/render/tokenGeometry3d';
 import { TokenRenderer3d } from '../canvas3d/render/tokenRenderer3d';
@@ -119,6 +120,7 @@ interface Props {
 
 interface ActiveViewer {
   scene: SceneManager;
+  lightGizmo: LightTranslationGizmo;
   setGridVisible: (visible: boolean) => void;
   tokens3d: TokenRenderer3d;
   ruler3d: RulerTool3d | null;
@@ -369,8 +371,10 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       const worldW = mapWidth * TILE_SIZE_METERS;
       const worldL = mapHeight * TILE_SIZE_METERS;
 
+      const lightGizmo = new LightTranslationGizmo(scene.overlayRoot);
       active = {
         scene,
+        lightGizmo,
         setGridVisible: (visible) => {
           gridOverlay.mesh.visible = visible;
         },
@@ -409,6 +413,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         length: mapHeight,
         destroy: () => {
           fog3d.destroy();
+          lightGizmo.destroy();
           tokens3d.destroy();
           lighting.destroy();
           gridOverlay.geometry.destroy(true);
@@ -644,8 +649,10 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         fog3d.syncPropVisibility();
       };
 
+      const lightGizmo = new LightTranslationGizmo(scene.overlayRoot);
       active = {
         scene,
+        lightGizmo,
         setGridVisible: (visible) => {
           surfaceRenderer.setGridVisible(visible);
           interiorRenderer.setGridVisible(visible);
@@ -660,6 +667,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         destroy: () => {
           fog3d.destroy();
           ruler3d.destroy();
+          lightGizmo.destroy();
           tokens3d.destroy();
           lighting.destroy();
           liquids.destroy();
@@ -1013,9 +1021,9 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
           )}
         </div>
       )}
-      {isGm && showGmLightIcons && previewId === null && !picking && !placing && !lightPlacement.pending && fogTool === 'none' && selectedLight && <MapLightGizmo
+      {isGm && showGmLightIcons && previewId === null && !picking && !placing && !lightPlacement.pending && fogTool === 'none' && viewer && selectedLight && <MapLightGizmo
         key={selectedLight.target.kind + selectedLight.target.id} selection={selectedLight} map={map} bakedPropLights={bakedPropLights}
-        tokens={state.tokens} onError={setError} />}
+        tokens={state.tokens} onError={setError} nativeGizmo={viewer.lightGizmo} />}
       {hud && <MapHud hud={hud} map={map} view={view} maxima={maxima} visionProfiles={visionProfiles}
         bakedPropLights={bakedPropLights} targetedIds={targetedIds} onToggleTarget={onToggleTarget}
         onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}

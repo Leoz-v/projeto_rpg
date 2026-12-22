@@ -20,6 +20,7 @@ import { getTileShape } from '../terrain/tileSurface';
 import { shapeContainsOverlayPoint } from '../tools/shapeFitter';
 import { worldlabTerrainBit, worldlabTerrainEmissiveBit } from './terrainShader';
 import { getGizmoRingBasis, type RotationAxis } from './propTransform';
+import { GIZMO_AXES, createGizmoMaterial } from './transformGizmoStyle';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 
 export type TerrainShadingMode = 'worldlab_flat' | 'rs2_gouraud' | 'pbr_shadows';
@@ -114,14 +115,7 @@ export class TerrainRenderer {
       vertexColors: true,
     });
 
-    this.gizmoLineMaterial = new FlatMaterial({
-      baseColor: 0xffffff,
-      vertexColors: true,
-      alphaMode: 'blend',
-      alpha: 0.96,
-    });
-    this.gizmoLineMaterial.state.depthTest = false;
-    this.gizmoLineMaterial.state.depthMask = false;
+    this.gizmoLineMaterial = createGizmoMaterial(true);
 
     const totalChunks = grid.chunksX * grid.chunksZ;
     this.chunkMeshes = new Array<Mesh3D | null>(totalChunks).fill(null);
@@ -875,13 +869,7 @@ export class TerrainRenderer {
       colors.push(r, g, b, a, r, g, b, a);
     };
 
-    const axisSpecs: readonly { axis: RotationAxis; color: readonly [number, number, number] }[] = [
-      { axis: 'x', color: [0.96, 0.28, 0.28] },
-      { axis: 'y', color: [0.26, 0.92, 0.44] },
-      { axis: 'z', color: [0.30, 0.62, 1.0] },
-    ];
-
-    for (const spec of axisSpecs) {
+    for (const spec of GIZMO_AXES) {
       const basis = getGizmoRingBasis(spec.axis, gizmo.rotationXDegrees, gizmo.rotationDegrees);
       const isActive = gizmo.activeAxis === spec.axis;
       const isHovered = gizmo.hoveredAxis === spec.axis;
