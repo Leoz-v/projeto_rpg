@@ -4,7 +4,7 @@ import { FEET_PER_SQUARE, spaceSquares } from 'rules-engine/space';
 import { type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { AreaFxEvent } from './combat-fx-events';
 import { clamp01, easeOut, type FxBrush, noise, swell } from './fx-brush';
-import { arc, MATTER, particle } from './fx-elements';
+import { arc, matterOf, particle } from './fx-elements';
 
 /** How long an area takes to break out and fade. */
 export const AREA_MS = 1050;
@@ -153,33 +153,34 @@ export function outline(shape: AreaShape, grown = 1): Point[] {
 }
 
 /** What each damage type leaves over the ground, piece by piece. */
-function matter(brush: FxBrush, { color, element }: AreaFxEvent, at: Point, size: number, angle: number, life: number, index: number): void {
-  const { core, spark, smoke } = MATTER[element];
+function matter(brush: FxBrush, event: AreaFxEvent, at: Point, size: number, angle: number, life: number, index: number): void {
+  const { color, element } = event;
+  const { core, spark, smoke, haze } = matterOf(event);
   const alpha = swell(life, 0.14);
   if (alpha <= 0) return;
   const turn = index * 1.7;
   switch (element) {
     case 'fire': {
       const heat = 1 - life;
-      brush.puff({ ...at, width: size * (1.9 + 1.3 * life), angle: turn + life, color: smoke ?? color, alpha: swell(life, 0.6) });
+      brush.puff({ ...at, width: size * (1.9 + 1.3 * life), angle: turn + life, color: smoke ?? color, alpha: haze * swell(life, 0.6) });
       brush.puff({ ...at, width: size * (1.9 + 0.9 * life), angle: turn - life, color: life < 0.3 ? spark : index % 3 ? color : 0xd8400f, alpha: 1.3 * alpha * heat });
       brush.glow({ ...at, width: size * 2, color: index % 3 ? color : 0xff4a12, alpha: 0.4 * alpha * heat ** 1.5 });
       brush.glow({ ...at, rise: size * 0.3 * life, width: size * 1.1 * heat, color: core, alpha: 0.6 * alpha * heat ** 4 });
       return;
     }
     case 'frost':
-      brush.puff({ ...at, width: size * (1.7 + 1.1 * life), angle: turn + life * 0.4, color: smoke ?? color, alpha: 0.6 * alpha });
+      brush.puff({ ...at, width: size * (1.7 + 1.1 * life), angle: turn + life * 0.4, color: smoke ?? color, alpha: 0.6 * alpha * haze });
       brush.glow({ ...at, width: size * 1.7, color, alpha: 0.3 * alpha });
       return;
     case 'ooze':
     case 'shadow':
-      brush.puff({ ...at, width: size * (1.8 + 1.1 * life), angle: turn + life * (element === 'shadow' ? 2.4 : 0.8), color: smoke ?? color, alpha: 0.8 * alpha });
+      brush.puff({ ...at, width: size * (1.8 + 1.1 * life), angle: turn + life * (element === 'shadow' ? 2.4 : 0.8), color: smoke ?? color, alpha: 0.8 * alpha * haze });
       brush.puff({ ...at, width: size * (1.3 + life), angle: -turn - life, color, alpha: 0.65 * alpha });
       brush.glow({ ...at, width: size * 1.4, color, alpha: 0.25 * alpha });
       return;
     case 'steel':
     case 'sonic':
-      brush.puff({ ...at, width: size * (1.5 + 1.3 * life), angle: turn + life * 0.6, color: smoke ?? color, alpha: (element === 'steel' ? 0.75 : 0.4) * alpha });
+      brush.puff({ ...at, width: size * (1.5 + 1.3 * life), angle: turn + life * 0.6, color: smoke ?? color, alpha: (element === 'steel' ? 0.75 : 0.4) * alpha * haze });
       return;
     case 'holy':
       // Shafts of light standing over the ground.
@@ -199,7 +200,7 @@ function matter(brush: FxBrush, { color, element }: AreaFxEvent, at: Point, size
 /** Light running down the whole line, the way a bolt or a sunbeam does. */
 function beam(brush: FxBrush, event: AreaFxEvent, from: Point, to: Point, width: number, age: number, seed: number): void {
   const { color, element } = event;
-  const { core } = MATTER[element];
+  const { core } = matterOf(event);
   const length = easeOut(age / 150);
   const tip = { x: from.x + (to.x - from.x) * length, y: from.y + (to.y - from.y) * length };
   const fade = 1 - clamp01((age - 260) / 420);
@@ -232,7 +233,8 @@ function beam(brush: FxBrush, event: AreaFxEvent, from: Point, to: Point, width:
 /** An area breaking out: a flash, a front that stops exactly at its edge, and matter that fills it and fades. */
 export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void {
   const { shape, color, element } = event;
-  const { core, spark } = MATTER[element];
+  const { core, spark, particles, weight } = matterOf(event);
+  const scale = event.design?.size ?? 1;
   const p = age / AREA_MS;
   if (p < 0 || p >= 1) return;
   const { spots, size, center, reach } = fillingOf(shape);
@@ -251,13 +253,16 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
     const at = { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u };
     // On a tilted map the matter has body: it billows up from the ground.
     brush.altitude = size * (0.2 + 0.75 * noise(seed + i * 11) * (0.35 + life));
-    matter(brush, event, at, size * (0.8 + 0.4 * noise(seed + i * 2)), angle, life, i);
+    matter(brush, event, at, size * scale * (0.8 + 0.4 * noise(seed + i * 2)), angle, life, i);
   }
 
   brush.altitude = 0;
 
   // Loose sparks ride ahead of the matter and settle inside the edge.
-  for (const [i, { from, to, angle, delay }] of spots.entries()) {
+  for (let i = 0; i < Math.round(spots.length * particles); i++) {
+    const spot = spots[i % spots.length];
+    if (!spot) break;
+    const { from, to, angle, delay } = spot;
     const life = (age - delay * 0.6) / (420 + 380 * noise(seed + i * 4));
     if (life <= 0 || life >= 1 || element === 'shadow') continue;
     const u = easeOut(life * 1.4) * (0.75 + 0.25 * noise(seed + i * 6));
@@ -266,7 +271,7 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
     brush.altitude = size * 0.5 * u;
     // From above, embers drift up the screen.
     if (element === 'fire' && !brush.lens) at.y -= size * 0.5 * life * life;
-    particle(brush, { color, element, critical: false, seed }, at, angle, WORLD_UNITS_PER_CELL * (0.12 + 0.16 * noise(seed + i * 5)), life, i);
+    particle(brush, { ...event, critical: false, seed }, at, angle, scale * WORLD_UNITS_PER_CELL * (0.12 + 0.16 * noise(seed + i * 5)), life, i);
   }
 
   brush.altitude = 0;
@@ -284,7 +289,7 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
   }
 
   // The front. Thunder sends three, one behind the other.
-  const width = Math.min(WORLD_UNITS_PER_CELL * 0.5, reach * 0.16);
+  const width = Math.min(WORLD_UNITS_PER_CELL * 0.5, reach * 0.16) * weight;
   for (let i = 0; i < (element === 'sonic' ? 3 : 1); i++) {
     const wave = age - i * 130;
     if (wave <= 0 || shape.shape === 'line') continue;
@@ -301,8 +306,8 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
   if (shape.shape !== 'line') {
     const flash = (1 - clamp01(age / 330)) ** 2;
     const wide = shape.shape === 'cone' ? Math.min(reach, WORLD_UNITS_PER_CELL * 2) : reach * 2.3;
-    brush.glow({ ...center, width: wide * (0.6 + 0.4 * grown), color, alpha: 0.9 * flash });
-    brush.glow({ ...center, width: wide * 0.6, color: element === 'shadow' ? spark : core, alpha: flash });
+    brush.glow({ ...center, width: wide * (0.6 + 0.4 * grown), color, alpha: 0.9 * flash * weight });
+    brush.glow({ ...center, width: wide * 0.6, color: element === 'shadow' ? spark : core, alpha: flash * weight });
   }
 }
 
@@ -310,7 +315,7 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
 export function drawFall(brush: FxBrush, event: AreaFxEvent, age: number): void {
   const p = clamp01(age / FALL_MS);
   const { center, reach } = fillingOf(event.shape);
-  const { core } = MATTER[event.element];
+  const { core } = matterOf(event);
   const closing = reach * (1 - 0.8 * easeOut(p));
   const ring = Array.from({ length: 49 }, (_, i) => ({ x: center.x + Math.cos((i / 48) * TAU) * closing, y: center.y + Math.sin((i / 48) * TAU) * closing }));
   brush.softBand(ring, event.color, reach * 0.2, 1.3 * p);

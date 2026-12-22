@@ -1,3 +1,4 @@
+import { EFFECT_MATTERS } from '../../../shared/map-effect';
 import type { FxCue } from './fx-sound';
 
 /**
@@ -19,7 +20,11 @@ export interface Take {
   high?: number;
   pan?: number;
 }
-export interface Recording { level: number; parts: readonly Take[] }
+export interface Recording {
+  /** Absent for a synthesized sound alone, which is already leveled. */
+  level?: number;
+  parts: readonly Take[];
+}
 
 /** The low body under a blast. */
 const body = (gain: number): Take => ({ clip: { moment: 'area', element: 'steel' }, gain, low: 420 });
@@ -66,12 +71,34 @@ const RECORDINGS: Readonly<Record<string, Recording>> = {
 };
 
 /** The recorded version of a cue, if there is one. A critical hit and what flies to an area get an extra layer. */
-export function recordingOf({ moment, element, weapon, strong }: FxCue): Recording | undefined {
-  const found = RECORDINGS[moment === 'heal' || moment === 'teleport' ? moment : `${moment}:${weapon ?? element}`];
+export function recordingOf({ moment, element, weapon, strong, sound }: FxCue): Recording | undefined {
+  const found = sound ? soundSource(sound.source) : RECORDINGS[moment === 'heal' || moment === 'teleport' ? moment : `${moment}:${weapon ?? element}`];
   // Plain steel has no weapon to sound like.
   if (!found || !strong) return found;
   return { ...found, parts: [...found.parts, { clip: { moment: moment === 'hit' ? 'crush' : 'approach', element }, gain: 0.8 }] };
 }
+
+const WEAPONS = ['blade', 'point', 'club', 'arrow'] as const;
+
+/** The names of the finished sounds a design can use, grouped by moment. */
+export const mixNames = (moment: 'swing' | 'launch' | 'hit' | 'area'): string[] => [
+  ...(moment === 'area' ? [] : WEAPONS.map((weapon) => `${moment}:${weapon}`)), ...(moment === 'swing' ? [] : EFFECT_MATTERS.map((matter) => `${moment}:${matter}`)),
+];
+
+/** The sound behind the `source` of a design, or nothing if this version of the app does not have it. */
+export function soundSource(source: string): Recording | undefined {
+  const [kind, moment = '', matter = ''] = source.split(':');
+  if (kind === 'file') return RECORDED_FILES.includes(moment) ? { level: 0.7, parts: [{ clip: moment, gain: 1 }] } : undefined;
+  const found = RECORDINGS[matter ? `${moment}:${matter}` : moment];
+  if (found) return found;
+  const cue = SYNTHESIZED.find((each) => `${each.moment}:${each.weapon ?? each.element}` === `${moment}:${matter}`);
+  return cue && { parts: [{ clip: cue, gain: 1 }] };
+}
+/** The finished sounds that have no recording. */
+const SYNTHESIZED: readonly FxCue[] = [
+  ...(['launch', 'hit', 'area'] as const).flatMap((moment) => EFFECT_MATTERS.map((element): FxCue => ({ moment, element }))),
+  ...(['swing', 'launch', 'hit'] as const).flatMap((moment) => WEAPONS.map((weapon): FxCue => ({ moment, element: 'steel', weapon }))),
+];
 
 /** Every file the recordings use. */
 export const RECORDED_FILES: readonly string[] = [...new Set(Object.values(RECORDINGS).flatMap(({ parts }) => parts.flatMap(({ clip }) => (typeof clip === 'string' ? [clip] : []))))];
