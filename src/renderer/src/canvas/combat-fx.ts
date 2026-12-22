@@ -1,5 +1,6 @@
-import type { Point } from '../../../shared/protocol';
-import type { CombatFxEvent } from './combat-fx-events';
+import { type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
+import type { AreaFxEvent, CombatFxEvent, TokenFxEvent } from './combat-fx-events';
+import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
 import { clamp01, easeOut, FxBrush, noise, swell } from './fx-brush';
 import { burst, BURST_MS, castFlare, shot } from './fx-elements';
 import { prefersReducedMistMotion } from './teleport-mist';
@@ -25,11 +26,11 @@ export function staggerMs({ index, count }: Pick<CombatFxEvent, 'index' | 'count
   return index * Math.min(STAGGER_MS, MAX_STAGGER_MS / Math.max(1, count));
 }
 
-const travels = (event: CombatFxEvent) => event.sourceTokenId !== undefined && ['arrow', 'bolt', 'dart'].includes(event.style);
-const swings = (event: CombatFxEvent) => event.style === 'slash' || event.style === 'pierce' || event.style === 'impact';
+const travels = (event: TokenFxEvent) => event.sourceTokenId !== undefined && ['arrow', 'bolt', 'dart'].includes(event.style);
+const swings = (event: TokenFxEvent) => event.style === 'slash' || event.style === 'pierce' || event.style === 'impact';
 
 /** Where a shot ends: on the target, or past its side when it misses. */
-export function shotEnd(from: Point, to: FxAnchor, event: Pick<CombatFxEvent, 'hit' | 'index'>): Point {
+export function shotEnd(from: Point, to: FxAnchor, event: Pick<TokenFxEvent, 'hit' | 'index'>): Point {
   if (event.hit) return { x: to.x, y: to.y };
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const side = event.index % 2 ? -1 : 1;
@@ -76,7 +77,7 @@ function blade(brush: FxBrush, center: Point, radius: number, facing: number, p:
   brush.glint(tip.x, tip.y, radius * 0.75, 0xffffff, shine, facing + way * head * span);
 }
 
-function drawSwing(brush: FxBrush, event: CombatFxEvent, target: FxAnchor, angle: number, age: number): void {
+function drawSwing(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, angle: number, age: number): void {
   const r = target.radius;
   const p = age / SWING_MS;
   const alpha = event.hit ? 1 : 0.6;
@@ -159,7 +160,7 @@ function drawSwing(brush: FxBrush, event: CombatFxEvent, target: FxAnchor, angle
   }
 }
 
-function drawArrow(brush: FxBrush, event: CombatFxEvent, size: number, t: number, alpha: number, place: (t: number) => Point): void {
+function drawArrow(brush: FxBrush, event: TokenFxEvent, size: number, t: number, alpha: number, place: (t: number) => Point): void {
   const head = place(t);
   const near = place(t + 0.02);
   const angle = Math.atan2(near.y - head.y, near.x - head.x);
@@ -189,7 +190,7 @@ function drawArrow(brush: FxBrush, event: CombatFxEvent, size: number, t: number
   brush.glint(gx, gy, size * 0.6, 0xffffff, 0.7 * alpha * swell((t * 2.2) % 1, 0.5), angle);
 }
 
-function drawShot(brush: FxBrush, event: CombatFxEvent, from: FxAnchor, target: FxAnchor, age: number, flight: number): void {
+function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: FxAnchor, age: number, flight: number): void {
   const end = shotEnd(from, target, event);
   const distance = Math.hypot(end.x - from.x, end.y - from.y);
   const bend = event.style === 'dart' ? (event.index % 2 ? -1 : 1) * (0.12 + 0.07 * (Math.floor(event.index / 2) % 3)) : 0;
@@ -213,6 +214,29 @@ function drawShot(brush: FxBrush, event: CombatFxEvent, from: FxAnchor, target: 
   }
 }
 
+/** Returns whether the area still has something to show. */
+function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean): boolean {
+  if (reduced) {
+    if (age >= STILL_MS) return false;
+    brush.ink.poly(outline(event.shape).flatMap(({ x, y }) => [x, y])).fill({ color: event.color, alpha: 0.2 }).stroke({ color: event.color, alpha: 0.9, width: 6 });
+    return true;
+  }
+  let lead = event.arrival === 'fall' ? FALL_MS : 0;
+  if (source && event.shape.shape === 'circle') {
+    const to = { x: event.shape.center.x * WORLD_UNITS_PER_CELL, y: event.shape.center.y * WORLD_UNITS_PER_CELL };
+    const distance = Math.hypot(to.x - source.x, to.y - source.y);
+    const size = WORLD_UNITS_PER_CELL * 0.62;
+    const start = Math.min(0.4, (source.radius * 0.8) / Math.max(1, distance));
+    const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
+    const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
+    lead = flightMs(distance, WORLD_UNITS_PER_CELL / 2);
+    castFlare(brush, place(0), size, age, blast);
+    shot(brush, blast, size, false, age, lead, 1, place);
+  } else if (age < lead) drawFall(brush, event, age);
+  drawArea(brush, event, age - lead);
+  return age < lead + AREA_MS;
+}
+
 /** Local attack and spell effects, drawn by code. No assets, sound, network or state. */
 export class CombatFx {
   private readonly brush = new FxBrush();
@@ -234,8 +258,13 @@ export class CombatFx {
     const reduced = prefersReducedMistMotion();
     this.active = this.active.filter((item) => {
       const { event } = item;
-      const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
       const source = event.sourceTokenId === undefined ? undefined : anchor(event.sourceTokenId);
+      if (event.style === 'area') {
+        if (mapId !== event.mapId || (event.sourceTokenId !== undefined && !source)) return false;
+        item.started ??= now + (reduced ? 0 : staggerMs(event));
+        return now < item.started || drawAreaEvent(brush, event, source, now - item.started, reduced);
+      }
+      const target = mapId === event.mapId ? anchor(event.targetTokenId) : undefined;
       if (!target || (event.sourceTokenId !== undefined && !source)) return false;
       item.started ??= now + (reduced ? 0 : staggerMs(event));
       const age = now - item.started;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatEntry } from '../../../shared/protocol';
+import type { AreaTemplate, ChatEntry } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
 import { deriveCombatFx, visibleFx } from './combat-fx-events';
 
 type Attack = Extract<ChatEntry, { kind: 'attack_roll' }>;
 type Cast = Extract<ChatEntry, { kind: 'spell_cast' }>;
+type Save = Extract<ChatEntry, { kind: 'save_roll' }>;
 type SpellDamage = Extract<ChatEntry, { kind: 'spell_damage' }>;
 
 const hero = makeToken({ id: 'hero', mapId: 'map', characterId: 'char' });
@@ -27,13 +28,16 @@ const spellDamage = (targets: string[]): SpellDamage => ({
   results: targets.map((targetTokenId) => ({ targetTokenId, targetName: targetTokenId, groups: [group('force')], total: 4, defenses: [] })),
 });
 
-function derive(fresh: ChatEntry[], options: { role?: 'gm' | 'player'; past?: ChatEntry[]; tokens?: Record<string, typeof hero>; rev?: number } = {}) {
+const byId = (list: AreaTemplate[] = []): Record<string, AreaTemplate> => Object.fromEntries(list.map((t) => [t.id, t]));
+
+function derive(fresh: ChatEntry[], options: { role?: 'gm' | 'player'; past?: ChatEntry[]; tokens?: Record<string, typeof hero>; rev?: number; templates?: AreaTemplate[]; left?: AreaTemplate[] } = {}) {
   const past = options.past ?? [];
   const before = {
     rev: 4, chatFrom: 0, info: { role: options.role ?? 'player' as const, playerId: 'p' },
-    state: { campaign: { id: 'c', name: 'C' }, activeMapId: 'map', tokens: options.tokens ?? { hero, orc, wolf }, chat: past },
+    state: { campaign: { id: 'c', name: 'C' }, activeMapId: 'map', tokens: options.tokens ?? { hero, orc, wolf }, chat: past,
+      templates: byId(options.templates) },
   };
-  return deriveCombatFx(before, { ...before, rev: options.rev ?? 5, state: { ...before.state, chat: [...past, ...fresh] } });
+  return deriveCombatFx(before, { ...before, rev: options.rev ?? 5, state: { ...before.state, templates: byId(options.left), chat: [...past, ...fresh] } });
 }
 
 describe('combat effects from live entries', () => {
@@ -57,7 +61,7 @@ describe('combat effects from live entries', () => {
   it('sends one dart per projectile, from the caster to each chosen target', () => {
     const past = [cast({ kind: 'damage', count: 3, damage: [{ dice: '1d4+1', type: 'force' }] })];
     const events = derive([spellDamage(['orc', 'orc', 'wolf'])], { past });
-    expect(events.map((e) => [e.style, e.sourceTokenId, e.targetTokenId, e.index, e.count])).toEqual([
+    expect(events.map((e) => [e.style, e.sourceTokenId, 'targetTokenId' in e && e.targetTokenId, e.index, e.count])).toEqual([
       ['dart', 'hero', 'orc', 0, 3], ['dart', 'hero', 'orc', 1, 3], ['dart', 'hero', 'wolf', 2, 3],
     ]);
   });
@@ -95,5 +99,58 @@ describe('combat effects from live entries', () => {
   it('does not replay history, gaps or already known entries', () => {
     expect(derive([], { past: [attack()] })).toEqual([]);
     expect(derive([attack()], { rev: 6 })).toEqual([]);
+  });
+});
+
+describe('area effects', () => {
+  const casts = [cast({ kind: 'save', ability: 'dex', onSuccess: 'half', damage: [{ dice: '8d6', type: 'fire' }] })];
+  const template = (overrides: Partial<AreaTemplate> = {}): AreaTemplate => ({
+    id: 'template', mapId: 'map', authorId: 'p', label: 'Any', area: { shape: 'sphere', radius: 20 }, at: { x: 6, y: 1 }, fromTokenId: 'hero',
+    source: { entryId: 'cast', part: 0 }, targets: ['orc', 'wolf'], lasting: false, ...overrides,
+  });
+  const save = (overrides: Partial<Save> = {}): Save => ({
+    kind: 'save_roll', id: 'save', at: 3, authorId: 'p', actorName: 'Hero', label: 'Any', ability: 'dex', dc: 15, onSuccess: 'half', visibility: 'public',
+    damage: { groups: [group('fire')], total: 28 }, conditions: [], spellOf: { entryId: 'cast', part: 0 },
+    results: ['orc', 'wolf'].map((targetTokenId, i) => ({ targetTokenId, targetName: targetTokenId, success: i === 1 })), ...overrides,
+  } as Save);
+
+  it('throws a sphere from the caster to the center of its template, once for all targets', () => {
+    expect(derive([save()], { past: casts, templates: [template()] })).toMatchObject([{
+      style: 'area', element: 'fire', arrival: 'shot', sourceTokenId: 'hero', shape: { shape: 'circle', center: { x: 6, y: 1 }, radius: 20 },
+    }]);
+  });
+
+  it('follows the shape: cones leave the caster and cylinders fall', () => {
+    const one = (area: AreaTemplate['area']) => derive([save()], { past: casts, templates: [template({ area })] })[0];
+    expect(one({ shape: 'cone', length: 15 })).toMatchObject({ arrival: 'none', shape: { shape: 'cone', length: 15 } });
+    expect(one({ shape: 'cylinder', radius: 10, height: 40 })).toMatchObject({ arrival: 'fall', shape: { shape: 'circle', radius: 10 } });
+  });
+
+  it('shows only the explosion to who does not see the caster, and no shape that would point back', () => {
+    const tokens = { orc, wolf };
+    const ball = derive([save({ actorName: 'Desconhecido' })], { past: casts, tokens, templates: [template()] });
+    expect(ball).toMatchObject([{ style: 'area', arrival: 'none' }]);
+    expect(ball[0]).not.toHaveProperty('sourceTokenId');
+    expect(derive([save()], { past: casts, tokens, templates: [template({ area: { shape: 'cone', length: 15 } })] }).map((e) => e.style)).toEqual(['burst', 'burst']);
+  });
+
+  it('marks each target when no area was placed, except who avoided it all', () => {
+    expect(derive([save()], { past: casts }).map((e) => e.style)).toEqual(['burst', 'burst']);
+    expect(derive([save({ onSuccess: 'none' })], { past: casts })).toMatchObject([{ style: 'burst', targetTokenId: 'orc' }]);
+  });
+
+  it('breaks out once when the area stays, then touches only who saves in it', () => {
+    const lasting = template({ lasting: true });
+    expect(derive([save()], { past: casts, templates: [lasting], left: [lasting] }).map((e) => e.style)).toEqual(['area']);
+    expect(derive([save({ id: 'later' })], { past: [...casts, save()], templates: [lasting], left: [lasting] }).map((e) => e.style)).toEqual(['burst', 'burst']);
+  });
+
+  it('finds the area of a monster action by the template that left with it', () => {
+    const breath = template({ source: { tokenId: 'hero', actionId: 'fire_breath' }, area: { shape: 'cone', length: 30 } });
+    const entry = save();
+    delete entry.spellOf;
+    expect(derive([entry], { templates: [breath] })).toMatchObject([{ style: 'area', shape: { shape: 'cone' } }]);
+    // Still on the map: it belongs to something else.
+    expect(derive([entry], { templates: [breath], left: [breath] }).map((e) => e.style)).toEqual(['burst', 'burst']);
   });
 });

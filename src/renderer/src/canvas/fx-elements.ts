@@ -1,9 +1,9 @@
 import type { Point } from '../../../shared/protocol';
-import type { CombatFxEvent } from './combat-fx-events';
+import type { TokenFxEvent } from './combat-fx-events';
 import { clamp01, easeOut, type FxBrush, noise, swell } from './fx-brush';
 
 /** What the effect is made of. It changes the particles, never the timing. */
-export type FxElement = 'steel' | 'fire' | 'frost' | 'storm' | 'ooze' | 'holy' | 'shadow' | 'arcane';
+export type FxElement = 'steel' | 'fire' | 'frost' | 'storm' | 'sonic' | 'ooze' | 'holy' | 'shadow' | 'arcane';
 
 /** How long an impact takes to fade. */
 export const BURST_MS = 620;
@@ -15,21 +15,22 @@ interface Matter {
   spark: number;
   smoke?: number;
 }
-const MATTER: Record<FxElement, Matter> = {
+export const MATTER: Record<FxElement, Matter> = {
   steel: { core: 0xffffff, spark: 0xffd08a, smoke: 0xb9ad9a },
   fire: { core: 0xfff0b8, spark: 0xffb347, smoke: 0x2b2320 },
   frost: { core: 0xf4fdff, spark: 0xd6f4ff, smoke: 0xcdeeff },
   storm: { core: 0xffffff, spark: 0xcfe0ff },
+  sonic: { core: 0xffffff, spark: 0xdde6f5, smoke: 0xaeb9cc },
   ooze: { core: 0xf2ffc4, spark: 0xc9f26a, smoke: 0x4d6b2a },
   holy: { core: 0xffffff, spark: 0xfff2b8 },
   shadow: { core: 0xb878f0, spark: 0xa468dc, smoke: 0x1d1028 },
   arcane: { core: 0xffffff, spark: 0xe0d0ff },
 };
 
-type Blast = Pick<CombatFxEvent, 'color' | 'element' | 'critical'> & { seed: number };
+type Blast = Pick<TokenFxEvent, 'color' | 'element' | 'critical'> & { seed: number };
 
 /** One particle, by element. `life` runs from 0 to 1; `angle` is where it is heading. */
-function particle(brush: FxBrush, { color, element, seed }: Blast, at: Point, angle: number, size: number, life: number, index: number): void {
+export function particle(brush: FxBrush, { color, element, seed }: Blast, at: Point, angle: number, size: number, life: number, index: number): void {
   const { core, spark } = MATTER[element];
   const alpha = swell(life, 0.08);
   if (alpha <= 0) return;
@@ -66,6 +67,7 @@ function particle(brush: FxBrush, { color, element, seed }: Blast, at: Point, an
       brush.glow({ ...at, width: size * 1.1, color: spark, alpha: alpha * 0.6 });
       return;
     case 'storm':
+    case 'sonic':
       brush.streak({ ...at, width: size * 2, height: size * 0.6, angle, color: spark, alpha });
       return;
     case 'holy':
@@ -74,8 +76,8 @@ function particle(brush: FxBrush, { color, element, seed }: Blast, at: Point, an
   }
 }
 
-/** A jagged discharge between two points. It changes shape a few times, always fading, and never blinks. */
-function arc(brush: FxBrush, from: Point, to: Point, color: number, alpha: number, width: number, seed: number): void {
+/** A jagged discharge between two points, thinning out unless `even`. It changes shape a few times, always fading, and never blinks. */
+export function arc(brush: FxBrush, from: Point, to: Point, color: number, alpha: number, width: number, seed: number, even = false): void {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const nx = -(to.y - from.y) / (length || 1);
   const ny = (to.x - from.x) / (length || 1);
@@ -86,8 +88,8 @@ function arc(brush: FxBrush, from: Point, to: Point, color: number, alpha: numbe
     const off = i === 0 || i === steps ? 0 : (noise(seed + i * 7.3) - 0.5) * length * 0.3;
     points.push({ x: from.x + (to.x - from.x) * u + nx * off, y: from.y + (to.y - from.y) * u + ny * off });
   }
-  brush.ribbon(brush.shine, points, color, (u) => width * 2.6 * (1 - u * 0.7), () => alpha * 0.4);
-  brush.ribbon(brush.shine, points, 0xffffff, (u) => width * (1 - u * 0.7), () => alpha);
+  brush.ribbon(brush.shine, points, color, (u) => width * 2.6 * (even ? 1 : 1 - u * 0.7), () => alpha * 0.4);
+  brush.ribbon(brush.shine, points, 0xffffff, (u) => width * (even ? 1 : 1 - u * 0.7), () => alpha);
 }
 
 /**
