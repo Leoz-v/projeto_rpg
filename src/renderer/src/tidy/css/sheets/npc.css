@@ -596,3 +596,21 @@
   .npc-draft-effects .npc-edit-empty { margin: 0; padding: .35rem .65rem; }
   .npc-effect-editor { min-width: 0; padding: .35rem; }
 }
+
+.tidy5e-sheet.application.npc {
+  .inventory > .tidy-shared-action-bar {
+    flex-wrap: wrap;
+    search { flex: 1 1 10rem; min-inline-size: min(10rem, 100%); }
+  }
+  .npc-inventory-drop-root {
+    padding: .35rem .5rem;
+    border: 1px dashed var(--t5e-component-card-default);
+    font-size: var(--t5e-font-size-small);
+    color: var(--t5e-color-text-lighter);
+  }
+  .npc-stored-item[draggable='true'] { cursor: grab; }
+  .npc-inventory-drop-root.drag-over, .npc-inventory-drag-over {
+    outline: 2px solid var(--t5e-color-gold, #b8a269);
+    outline-offset: -2px;
+  }
+}

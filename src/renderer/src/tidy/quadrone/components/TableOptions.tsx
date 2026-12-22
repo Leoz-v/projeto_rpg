@@ -13,7 +13,7 @@ const ACTION_OPTIONS: Record<TableDomain, LayoutEntry[]> = {
   container: [],
 };
 const TAB_DOMAINS: Record<string, TableDomain[]> = {
-  actions:['attack','inventory','spell','feature'], inventory:['inventory','container'], 'group-inventory':['container'], features:['feature'], spellbook:['spell'], 'npc-spellbook':['spell'], statblock:['feature','spell'],
+  actions:['attack','inventory','spell','feature'], inventory:['inventory','container'], 'npc-inventory':['inventory'], 'group-inventory':['container'], features:['feature'], spellbook:['spell'], 'npc-spellbook':['spell'], statblock:['feature','spell'],
 };
 /** Native SortableListbox hierarchy, with keyboard/button and drag reordering.
  * Visibility is a local presentation preference, never document permissions. */
@@ -27,8 +27,8 @@ function SortableList({ entries, value, onChange, visibility }: { entries: reado
  * The latter are local adapters to the upstream column and row action runtimes. */
 export function TableOptions({ tab, sections, layout, onSave, onClose }: {tab:string; sections:readonly LayoutEntry[]; layout:TableLayout; onSave:(value:TableLayout)=>void; onClose:()=>void}) {
   const [draft,setDraft] = useState(layout);
-  const columnOptions = (domain: TableDomain) => (tab === 'npc-spellbook' || tab === 'statblock') && domain === 'spell' ? [{key:'uses',label:'Usos'}, ...COLUMN_OPTIONS.spell] : tab === 'group-inventory' && domain === 'container' ? [...COLUMN_OPTIONS.container, {key:'uses',label:'Usos'}, {key:'time',label:'Tempo'}, {key:'price',label:'Preço'}, {key:'capacityTracker',label:'Capacidade'}, {key:'capacityBar',label:'Barra de capacidade'}] : tab === 'statblock' && domain === 'feature' ? COLUMN_OPTIONS.feature.filter(row => ['roll', 'uses', 'damage', 'range', 'activation', 'recovery'].includes(row.key)) : COLUMN_OPTIONS[domain];
-  const actionOptions = (domain: TableDomain) => (tab === 'npc-spellbook' || tab === 'statblock') && domain === 'spell'
+  const columnOptions = (domain: TableDomain) => tab === 'npc-inventory' && domain === 'inventory' ? [{key:'quantity',label:'Quantidade'}, {key:'uses',label:'Usos'}, {key:'contents',label:'Itens'}] : (tab === 'npc-spellbook' || tab === 'statblock') && domain === 'spell' ? [{key:'uses',label:'Usos'}, ...COLUMN_OPTIONS.spell] : tab === 'group-inventory' && domain === 'container' ? [...COLUMN_OPTIONS.container, {key:'uses',label:'Usos'}, {key:'time',label:'Tempo'}, {key:'price',label:'Preço'}, {key:'capacityTracker',label:'Capacidade'}, {key:'capacityBar',label:'Barra de capacidade'}] : tab === 'statblock' && domain === 'feature' ? COLUMN_OPTIONS.feature.filter(row => ['roll', 'uses', 'damage', 'range', 'activation', 'recovery'].includes(row.key)) : COLUMN_OPTIONS[domain];
+  const actionOptions = (domain: TableDomain) => tab === 'npc-inventory' && domain === 'inventory' ? ['section', 'favorite', 'pin', 'inspect', 'equip', 'attune', 'remove', 'menu'].map(key => ({key, label: key === 'pin' ? 'Fixar' : key === 'menu' ? 'Menu do item' : ACTION_LABELS[key] ?? key})) : (tab === 'npc-spellbook' || tab === 'statblock') && domain === 'spell'
     ? ['section', 'favorite', 'pin', 'menu'].map(key => ({ key, label: key === 'pin' ? 'Fixar' : ACTION_LABELS[key] ?? key }))
     : tab === 'statblock' && domain === 'feature'
       ? ['section', 'favorite', 'pin', 'inspect', 'use', 'spend', 'restore', 'menu'].map(key => ({ key, label: ({ pin: 'Fixar', spend: 'Registrar gasto', restore: 'Recuperar uso', menu: 'Menu da característica' } as Record<string, string>)[key] ?? ACTION_LABELS[key] ?? key }))

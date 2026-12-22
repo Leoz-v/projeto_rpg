@@ -8,7 +8,7 @@ import { NpcDefinitionSidebar } from '../components/NpcDefinitionSidebar';
 import { npcDraftEffectPills } from '../components/npc-trait-draft';
 import { createPortal } from 'react-dom';
 import { ItemsActionBar, useItemTableControls } from '../components/TidyItemTable';
-import { NPC_GEAR_SECTION, NPC_CONTAINER_SECTION, NPC_INVENTORY_GROUPS, npcInventorySectionKey, NpcGearTable, type NpcInventoryPanelOptions } from '../components/NpcGearTable';
+import { NPC_GEAR_SECTION, NpcGearTable, type NpcInventoryPanelOptions } from '../components/NpcGearTable';
 import { NpcSpellReferenceWindow } from '../components/NpcSpellReferenceWindow';
 import { npcSpellReference } from '../components/npc-spell-presentation';
 import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcSpellbookEditor';
@@ -256,7 +256,7 @@ function NpcSheetInstance({
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
   const statblockControls = useItemTableControls(sheetId, 'statblock', 'npc');
   const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
-  const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', false);
+  const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', !!inventoryPanel);
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
   const setPortraitShape = (shape: PortraitShape) => {
     if (!unlocked || draftDisabled || !scope || !currentDraft()) return;
@@ -922,16 +922,15 @@ function NpcSheetInstance({
 
                 <TidyPersistentTab active={tabSelection.isTabActive('inventory')} available={tabSelection.isTabAvailable('inventory')}>
                   <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab inventory')}>
-                    <ItemsActionBar controls={inventoryControls} placeholder="Buscar equipamento."
-                      sectionKeys={[...(inventoryPanel ? [...NPC_INVENTORY_GROUPS.map(([kind]) => npcInventorySectionKey(kind)), NPC_CONTAINER_SECTION] : []), NPC_GEAR_SECTION]} />
-                    <div className="tab-content">
-                      {(() => {
-                        const reference = <NpcGearTable gear={draft?.gear ?? creature.gear ?? []} controls={inventoryControls} theme={theme} instanceInventory={!!inventoryPanel}
-                          draft={draft && definitionEdit ? { value: draft, change: changeDefinition, disabled: draftDisabled,
-                            renderEditor: index => definitionEdit.renderGear(draft, index, changeDefinition, draftDisabled) } : undefined} />;
-                        return inventoryPanel ? inventoryPanel({ controls: inventoryControls, unlocked, draftDisabled, theme, reference }) : reference;
-                      })()}
-                    </div>
+                    {(() => {
+                      const reference = <NpcGearTable gear={draft?.gear ?? creature.gear ?? []} controls={inventoryControls} theme={theme} instanceInventory={!!inventoryPanel}
+                        draft={draft && definitionEdit ? { value: draft, change: changeDefinition, disabled: draftDisabled,
+                          renderEditor: index => definitionEdit.renderGear(draft, index, changeDefinition, draftDisabled) } : undefined} />;
+                      return inventoryPanel ? inventoryPanel({ controls: inventoryControls, unlocked, draftDisabled, theme, reference }) : <>
+                        <ItemsActionBar controls={inventoryControls} placeholder="Buscar equipamento." sectionKeys={[NPC_GEAR_SECTION]} />
+                        <div className="tab-content">{reference}</div>
+                      </>;
+                    })()}
                   </div>
                 </TidyPersistentTab>
 
