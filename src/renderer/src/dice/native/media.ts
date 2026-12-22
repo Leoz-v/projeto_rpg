@@ -59,14 +59,16 @@ export function mediaUrl(path: string): string {
   return new URL('./dice-assets/' + path, document.baseURI).href;
 }
 
+export const mediaBytes = (path: string): Promise<ArrayBuffer> => bundledBytes(mediaUrl(path));
+
 /** XHR supports the packaged Electron file: page as well as the Vite server. */
-export function mediaBytes(path: string): Promise<ArrayBuffer> {
+export function bundledBytes(url: string): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open('GET', mediaUrl(path));
+    request.open('GET', url);
     request.responseType = 'arraybuffer';
     request.timeout = 8000;
-    const fail = () => { reject(new Error('Unavailable dice asset: ' + path)); };
+    const fail = () => { reject(new Error('Unavailable asset: ' + url)); };
     request.onerror = request.ontimeout = request.onabort = fail;
     request.onload = () => {
       if ((request.status === 0 || request.status === 200) && request.response instanceof ArrayBuffer && request.response.byteLength) {

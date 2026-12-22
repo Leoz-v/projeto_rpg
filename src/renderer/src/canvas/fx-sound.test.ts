@@ -7,6 +7,7 @@ const CUES: FxCue[] = [
   ...ELEMENTS.flatMap((element) => (['swing', 'launch', 'hit', 'area'] as const).map((moment): FxCue => ({ moment, element }))),
   ...ELEMENTS.map((element): FxCue => ({ moment: 'hit', element, strong: true })),
   { moment: 'heal', element: 'holy' }, { moment: 'shield', element: 'arcane' }, { moment: 'teleport', element: 'arcane' },
+  { moment: 'crush', element: 'steel' }, { moment: 'approach', element: 'fire' },
 ];
 const RATE = 8000;
 

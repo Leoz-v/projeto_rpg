@@ -11,6 +11,7 @@ export function useCombatFx(view: TableView, enabled: boolean, sound: boolean, p
   const reveal = useContext(DiceChatRevealContext);
   const cursor = useRef(combatFxSequence());
   const waiting = useRef<CombatFxEvent[]>([]);
+  useEffect(() => { if (enabled && sound) fxAudio.load(); }, [enabled, sound]);
   useEffect(() => {
     const fresh = readLiveCombatFx(cursor.current);
     cursor.current = combatFxSequence();

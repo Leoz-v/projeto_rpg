@@ -1,0 +1,40 @@
+Recorded sounds of the map effects
+==================================
+
+Every file here was released by its author under Creative Commons Zero (CC0 1.0),
+https://creativecommons.org/publicdomain/zero/1.0/
+Credit is not required. The sources are listed to thank the authors and so that
+anyone can check them. Licenses were read on each page on 2026-12-22.
+
+Changes: files were renamed. The .wav files were also mixed to mono, trimmed,
+leveled and converted to 24 or 32 kHz, 16 bits.
+
+rubberduck, "80 CC0 RPG SFX", https://opengameart.org/content/80-cc0-rpg-sfx
+  gem.ogg (item_gem_04), flame-1.ogg (spell_fire_01), flame-2.ogg (spell_fire_03),
+  flame-3.ogg (spell_fire_07)
+rubberduck, "100 CC0 SFX", https://opengameart.org/content/100-cc0-sfx
+  slam-1.ogg (slam_02), slam-2.ogg (slam_03), thud.ogg (hit_03), clank.ogg (metal_10)
+rubberduck, "100 CC0 SFX #2", https://opengameart.org/content/100-cc0-sfx-2
+  cold-air.ogg (sfx100v2_air_02)
+rubberduck, "25 CC0 bang / firework SFX", https://opengameart.org/content/25-cc0-bang-firework-sfx
+  crack.ogg (shot_02), bang-1.ogg (bang_05), bang-2.ogg (bang_07), bang-3.ogg (bang_08),
+  bang-4.ogg (bang_10), cannon-1.ogg (cannon_02), cannon-2.ogg (cannon_04)
+rubberduck, "40 CC0 water / splash / slime SFX", https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+  splash-1.ogg (splash_03), splash-2.ogg (splash_04), slime-1.ogg (slime_08),
+  slime-2.ogg (slime_09), bubbles.ogg (loop_bubbles_1)
+bart, "Ice spells", https://opengameart.org/content/ice-spells
+  cold-snap.wav (coldsnap)
+artisticdude, "RPG Sound Pack", https://opengameart.org/content/rpg-sound-pack
+  magic-snap.wav (magic1), chainmail.wav (chainmail1), shade-1.wav (shade14),
+  shade-2.wav (shade5), shade-3.wav (shade8), shade-4.wav (shade9), shade-5.wav (shade12)
+StarNinjas, "20 Sword Sound Effects (Attacks and Clashes)", https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  sword-swing.ogg (sword.3)
+Vehicle (Jan Schupke), "Fantasy Sound Effects (Tinysized SFX)", https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
+  sword-clash.wav (sword-clash-03), feathers.wav (arrow-feathers-01),
+  spray-short.wav (compressed-air-spray-01), spray-long.wav (compressed-air-spray-02)
+JaggedStone, "Magic Spell SFX", https://opengameart.org/content/magic-spell-sfx
+  charm-1.ogg (magical_5), charm-2.ogg (magical_2)
+BigSoundBank, https://bigsoundbank.com
+  ice-crush-1.ogg (Cracking ice #1, 2205), ice-crush-2.ogg (Cracking ice #2, 2206),
+  ice-crush-3.ogg (Cracking ice #3, 2207), thunder-1.ogg (Thunder #2, 3113),
+  thunder-2.ogg (Thunder #3, 3114)
