@@ -12,7 +12,7 @@ O intent `monster.hp_reset` (protocolo 250) permite ao dono ou mestre rolar a f�
 
 ## Consequências
 
-A interface não calcula proficiência nem rola PV no cliente; as duas operações usam dados validados. A média usa o valor publicado, sem inventar fórmula. O Host registra os dados reais da rolagem de PV em uma entrada privada, sem revelar o nome ou os PV a outros jogadores. Não há migração de banco. Descansos e ajustes manuais de PV continuam disponíveis.
+A interface não calcula proficiência nem rola PV no cliente; as duas operações usam dados validados. A média usa o valor publicado, sem inventar fórmula. O Host registra os dados reais da rolagem de PV em uma entrada privada, sem revelar o nome ou os PV a outros jogadores. O ajuste de PV não exige migração. As opções de PdM importante abaixo acrescentam duas migrações ao fim da lista, sem valores padrão para tokens antigos. Descansos e ajustes manuais de PV continuam disponíveis.
 
 ## Revisão de paridade
 

@@ -34,6 +34,7 @@ export function makeToken(overrides: Partial<Token> = {}): Token {
     mounted: null,
     underwater: false,
     resized: null,
+    // npcDeathSaves e npcLoyalty são opcionais: só PdMs importantes os recebem nos overrides.
     ...overrides,
   };
 }
