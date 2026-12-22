@@ -8,7 +8,7 @@ As 85 confirmações da tela usavam `window.confirm`, e a restauração de campa
 
 - `store/confirm.ts` recebe o pedido (`confirmAction` espera a resposta; `confirmThen` executa a ação se a pessoa aceitar), e `ConfirmDialog` desenha a pergunta.
 - O botão que confirma leva o nome da ação. Quando ela apaga ou encerra algo, o botão é vermelho e o foco começa em "Cancelar". Esc cancela, e o foco volta a quem abriu a pergunta.
-- `ConfirmDialog` usa um `<dialog>` modal do navegador, e não o `ModalDialog`: outros painéis já usam `<dialog>`, que fica acima de qualquer camada comum.
+- `ConfirmDialog` usa um `<dialog>` modal do navegador, e não o `ModalDialog`: outros painéis já usam `<dialog>`, que fica acima de qualquer camada comum. Ele só existe enquanto há uma pergunta, fora do `#root`, para não atrapalhar o bloqueio da página pelo React Aria.
 - A restauração de campanha tem duas etapas: `openRecovery` lê e confere o arquivo; `restoreRecovery` cria a cópia depois da resposta. O estado fica no processo main.
 - Um teste impede a volta de `window.confirm`, `alert` e `prompt` na tela, inclusive em `tidy/`, que o lint não lê.
 
