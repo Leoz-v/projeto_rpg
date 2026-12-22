@@ -240,6 +240,16 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     ],
   },
   {
+    id: 'options',
+    title: 'Opções',
+    summary: 'Dados 3D, temas da ficha e preferências',
+    icon: 'gear',
+    places: TABLE,
+    steps: [
+      { title: 'Deixe do seu jeito', text: 'Aqui você muda a aparência dos dados 3D, os temas da ficha, o carrossel de combate e as preferências do VTT.', target: '.app-options', needs: { tool: 'options' } },
+    ],
+  },
+  {
     id: 'gm-session',
     title: 'Convidar jogadores',
     summary: 'O endereço da mesa e quem está conectado',
