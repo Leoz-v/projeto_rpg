@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent, IntentData } from '../src/shared/protocol';
-import { expect, type Person, test } from './support/app';
+import { confirm, expect, type Person, test } from './support/app';
 import { stateOf } from './support/map';
 
 async function send(person: Person, intent: Intent): Promise<void> {
@@ -93,12 +93,8 @@ test('an owner cancels a Bastion order from the group sheet without resolving it
   await gmSheet.getByRole('tab', { name: 'Bastião', exact: true }).click();
   await gmSheet.getByRole('button', { name: 'Preparar próximo turno' }).click();
   await gmSheet.getByLabel('Oficina — Fabricar').fill('As ferramentas foram preparadas.');
-  // A caixa nativa do Electron não abre no ambiente sem desktop. Só aceite a
-  // confirmação específica deste fluxo; toda a operação usa o Host real.
-  await gm.page.evaluate(() => {
-    window.confirm = (message) => message === 'Resolver ordens e avançar sete dias?';
-  });
   await gmSheet.getByRole('button', { name: 'Resolver turno', exact: true }).click();
+  await confirm(gm, 'Resolver turno', 'Resolver ordens e avançar sete dias?');
   await expect.poll(readBastion).toMatchObject({ revision: 6, turn: 1, days: 7,
     facilities: [{ name: 'Oficina', order: null }],
     history: [{ results: [{ facilityName: 'Oficina', order: 'Craft', outcome: 'As ferramentas foram preparadas.' }] }] });

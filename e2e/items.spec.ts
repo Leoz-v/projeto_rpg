@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { type Intent, itemDrafts, publishedItems, type SessionState, WORLD_UNITS_PER_CELL } from '../src/shared/protocol';
-import { chat, expect, joinTable, openTool, type Person, test } from './support/app';
+import { chat, confirm, expect, joinTable, openTool, type Person, test } from './support/app';
 import { createMap, placeMonster, stateOf } from './support/map';
 
 const itemDrafts0 = (state: SessionState) => Object.values(itemDrafts(state))[0];
@@ -172,8 +172,8 @@ test('native scroll activity consumes its instance without spending a spell slot
   const activities = await openItemActivities(player, inventory, 'Spell Scroll (Level 3): Fireball', 'Spell Scroll (Level 3)');
   const row = activities.locator('[data-activity-id="scroll"]');
   await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
-  // The shared app fixture accepts native confirmation dialogs.
   await row.locator('[data-tidy-sheet-part="activity-use"]').getByRole('button', { name: 'Ler pergaminho', exact: true }).click();
+  await confirm(player, 'Ler pergaminho');
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(entry => entry.instanceId === instance)).toBe(false);
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'spell_cast')).toMatchObject({ spellId: 'fireball', using: { item: 'Spell Scroll' } });
   expect((await stateOf(gm)).characters[id]?.spellSlotsSpent).toEqual(slotsBefore);
@@ -499,6 +499,7 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await expect(edited.getByRole('button', { name: 'Salvar definição' })).toHaveCount(0);
   await edited.getByRole('button', { name: 'Fechar ficha' }).click();
   await catalog.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedItem0(await stateOf(player))?.definition.name).toBe('Corda revisada');
   await expect(library.getByText('Corda revisada', { exact: true })).toBeVisible();
   await library.getByRole('button', { name: 'Pacotes', exact: true }).click();
@@ -523,6 +524,7 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   const updated = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda final'));
   expect(updated).toMatchObject({ ok: true, value: [{ name: 'Corda final' }] });
   await catalog.getByRole('button', { name: 'Copiar para rascunho' }).click();
+  await confirm(gm, 'Copiar');
   await expect.poll(async () => itemDrafts0(await stateOf(gm))).toMatchObject({ revision: 1, definition: { name: 'Corda final' } });
   expect(itemDrafts0(await stateOf(player))).toBeUndefined();
 });

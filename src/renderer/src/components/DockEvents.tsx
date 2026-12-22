@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useState } from 'react';
 import { MIN_INITIATIVE, MAX_INITIATIVE, type Combat, type Combatant, type Intent, type IntentData } from '../../../shared/protocol';
 
@@ -95,8 +96,10 @@ export function CombatSettings({ combat, busy, send }: Actions & { combat: Comba
     <summary>Regras e automação</summary>
     {(Object.keys(settings) as (keyof typeof settings)[]).map(key => <label key={key}>{settings[key]}
       <input type="checkbox" disabled={busy} checked={!!combat.options?.[key]} onChange={e => {
-        if (key === 'autoEnd' && e.target.checked && !window.confirm('Encerrar o combate automaticamente quando todos os NPCs sem dono forem derrotados?')) return;
-        send({ kind: 'combat.options', data: { [key]: e.target.checked } });
+        const checked = e.target.checked;
+        const save = () => { send({ kind: 'combat.options', data: { [key]: checked } }); };
+        if (key === 'autoEnd' && checked) confirmThen({ title: 'Encerrar o combate automaticamente?', detail: 'Ele termina quando todos os NPCs sem dono forem derrotados.', action: 'Ativar' }, save);
+        else save();
       }} /></label>)}
   </details>;
 }

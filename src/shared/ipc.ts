@@ -44,6 +44,7 @@ export const IpcChannel = {
   leaveTable: 'table:leave',
   retryPersistence: 'table:retry-persistence',
   exportRecovery: 'table:export-recovery',
+  openRecovery: 'campaigns:open-recovery',
   restoreRecovery: 'campaigns:restore-recovery',
   getTable: 'table:get',
   importAsset: 'assets:import',
@@ -444,6 +445,13 @@ export interface Asset3dFolder {
   exists: boolean;
 }
 
+/** Um arquivo de recuperação aberto, à espera da confirmação. */
+export interface RecoveryPreview {
+  id: string;
+  campaignName: string;
+  details: string;
+}
+
 /** API exposta pelo preload em `window.vtt`. */
 export interface VttApi {
   getAppInfo(): Promise<IpcResult<AppInfo>>;
@@ -460,7 +468,10 @@ export interface VttApi {
   leaveTable(): Promise<IpcResult<null>>;
   retryPersistence(): Promise<IpcResult<null>>;
   exportRecovery(): Promise<IpcResult<boolean>>;
-  restoreRecovery(): Promise<IpcResult<string | null>>;
+  /** Escolhe e confere um arquivo de recuperação, sem gravar nada. `null` se a pessoa desistir. */
+  openRecovery(): Promise<IpcResult<RecoveryPreview | null>>;
+  /** Cria a cópia do último arquivo aberto e devolve o id da campanha nova. */
+  restoreRecovery(id: string): Promise<IpcResult<string>>;
   /** A mesa atual, ou `null` (ex.: depois de recarregar a janela). */
   getTable(): Promise<IpcResult<SyncedTableView | null>>;
   sendIntent(intent: Intent): Promise<IpcResult<IntentResultPayload>>;

@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import { ABILITIES, type Effect, SENSES, SKILLS } from 'rules-engine/schemas';
 import { MAX_ADJUSTMENT_EFFECTS, type SessionAdjustment, type SessionCharacter } from '../../../shared/protocol';
@@ -283,8 +284,9 @@ export function Adjustments({ character, isGm, canEdit = false, creationOnly = f
                 type="button"
                 className="link danger"
                 onClick={() => {
-                  if (!window.confirm(a.spell || a.feature ? `Encerrar o efeito "${a.name}"?` : `Remover o ajuste "${a.name}"?`)) return;
-                  void sendIntent({ kind: 'adjustment.remove', data: { characterId: character.id, adjustmentId: a.id } }).then(setError);
+                  const effect = a.spell || a.feature;
+                  confirmThen({ title: effect ? `Encerrar o efeito "${a.name}"?` : `Remover o ajuste "${a.name}"?`, action: effect ? 'Encerrar' : 'Remover', danger: true },
+                    () => void sendIntent({ kind: 'adjustment.remove', data: { characterId: character.id, adjustmentId: a.id } }).then(setError));
                 }}
               >
                 remover

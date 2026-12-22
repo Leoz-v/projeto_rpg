@@ -1,3 +1,4 @@
+import { confirmAction } from '../store/confirm';
 import { PendingTrayRollEntry } from './PendingTrayRollEntry';
 import { sendIntent } from '../store/table';
 import { Icon } from './Icon';
@@ -443,7 +444,7 @@ export function Chat(props: ChatProps) {
   const { state, viewer } = props;
   const [error, setError] = useState<string | null>(null);
   const clear = async () => {
-    if (!window.confirm('Apagar todas as mensagens e rolagens da campanha para todos? As ações dessas rolagens ficarão indisponíveis. Isso não pode ser desfeito.')) return;
+    if (!(await confirmAction({ title: 'Apagar todas as mensagens e rolagens da campanha para todos?', detail: 'As ações dessas rolagens ficarão indisponíveis. Isso não pode ser desfeito.', action: 'Apagar tudo', danger: true }))) return;
     setError(await sendIntent({ kind: 'chat.clear', data: {} }));
   };
 

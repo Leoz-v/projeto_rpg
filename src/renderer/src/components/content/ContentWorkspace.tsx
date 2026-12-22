@@ -1,3 +1,4 @@
+import { confirmAction, confirmThen } from '../../store/confirm';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MonsterBlockView, TableView } from '../../../../shared/ipc';
@@ -189,11 +190,11 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
       const list = owners.length > 0
         ? `\n\nCópias que mudam:\n${owners.map(o => `• ${o.owner}: ${o.changes.length > 0 ? o.changes.join('; ') : 'ajustadas'}`).join('\n')}`
         : '\n\nNenhuma cópia na mesa precisa de ajuste.';
-      if (!window.confirm(`Salvar a mudança no item publicado? Todos na mesa recebem a versão nova, e as fichas são recalculadas.${list}`)) return;
+      if (!(await confirmAction({ title: 'Salvar a mudança no item publicado?', detail: `Todos na mesa recebem a versão nova, e as fichas são recalculadas.${list}`, action: 'Salvar' }))) return;
     } else if (published) {
       const names = affectedCharacters(view.state, record.definition.id);
       const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
-      if (!window.confirm(`Salvar a mudança no conteúdo publicado? Todos na mesa recebem a versão nova.${who}`)) return;
+      if (!(await confirmAction({ title: 'Salvar a mudança no conteúdo publicado?', detail: `Todos na mesa recebem a versão nova.${who}`, action: 'Salvar' }))) return;
     }
     void run({ kind: 'content.update', data: { id: record.id, expectedRevision: edit?.base ?? record.revision, content: result.payload } }, () => { setEdit(null); });
   }
@@ -205,9 +206,9 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
       <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
       {!published && <button type="button" className="secondary" disabled={busy || dirty || !result.ok}
         title={dirty ? 'Salve antes de publicar' : undefined}
-        onClick={() => { if (window.confirm('Publicar? A entrada entra no compêndio da campanha e fica visível para os jogadores.')) void run({ kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } }); }}>Publicar</button>}
+        onClick={() => { confirmThen({ title: 'Publicar esta entrada?', detail: 'Ela entra no compêndio da campanha e fica visível para os jogadores.', action: 'Publicar' }, () => void run({ kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } })); }}>Publicar</button>}
       {!published && <button type="button" className="secondary danger" disabled={busy}
-        onClick={() => { if (window.confirm('Excluir este rascunho?')) void run({ kind: 'content.remove', data: { id: record.id, expectedRevision: record.revision } }, onClose); }}>Excluir</button>}
+        onClick={() => { confirmThen({ title: 'Excluir este rascunho?', action: 'Excluir', danger: true }, () => void run({ kind: 'content.remove', data: { id: record.id, expectedRevision: record.revision } }, onClose)); }}>Excluir</button>}
     </div>
     {conflict && <p role="alert" className="error">A entrada mudou no Host. Descarte as alterações para editar a versão atual.</p>}
     {error && <p role="alert" className="error">{error}</p>}
@@ -221,7 +222,10 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
     <SchemaField node={form} root={root} value={draft} onChange={change} path={[]} label={editor.label} issues={issues} idPrefix={idPrefix} />
   </section>;
 
-  const close = () => { if (!dirty || window.confirm('Descartar as alterações não salvas?')) onClose(); };
+  const close = () => {
+    if (dirty) confirmThen({ title: 'Descartar as alterações não salvas?', action: 'Descartar', danger: true }, onClose);
+    else onClose();
+  };
   if (!editor.project) return <CreaturePreviewSheet definition={result.ok ? result.payload.definition : undefined} panel={panel} isGm onClose={close} />;
   return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel} onClose={close} />;
 }

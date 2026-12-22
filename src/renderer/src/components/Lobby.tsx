@@ -1,3 +1,4 @@
+import { confirmAction } from '../store/confirm';
 import { PlayerKeyApproval, PlayerKeyDetails } from './PlayerKeyRecovery';
 import { Icon } from './Icon';
 import { type SyntheticEvent, useEffect, useState } from 'react';
@@ -27,12 +28,15 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCa
     setBusy(true);
     onError(null);
     try {
-      const result = await window.vtt.restoreRecovery();
+      const file = await window.vtt.openRecovery();
+      if (!file.ok) { onError(file.error.message); return; }
+      if (!file.value) return;
+      const { id, campaignName: name, details } = file.value;
+      if (!(await confirmAction({ title: `Restaurar uma cópia de ${name}?`, detail: details, action: 'Criar cópia' }))) return;
+      const result = await window.vtt.restoreRecovery(id);
       if (!result.ok) { onError(result.error.message); return; }
-      if (result.value) {
-        setSelected(result.value);
-        onCampaignsChanged();
-      }
+      setSelected(result.value);
+      onCampaignsChanged();
     } finally { setBusy(false); }
   }
 
@@ -47,7 +51,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCa
   const remove = async (): Promise<void> => {
     const target = campaigns.find((c) => c.id === selected);
     if (!target) return;
-    if (!window.confirm(`Excluir a campanha "${target.name}"?\n\nO arquivo vai para a Lixeira do sistema; dá para recuperá-lo de lá.`)) return;
+    if (!(await confirmAction({ title: `Excluir a campanha "${target.name}"?`, detail: 'O arquivo vai para a Lixeira do sistema; dá para recuperá-lo de lá.', action: 'Excluir campanha', danger: true }))) return;
     setBusy(true);
     onError(null);
     const result = await window.vtt.deleteCampaign(target.id);

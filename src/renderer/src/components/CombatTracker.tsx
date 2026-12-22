@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { CombatSettings, EventForm, EventPortrait } from './DockEvents';
 import { Icon } from './Icon';
 import { useAnchoredPopover } from './useAnchoredPopover';
@@ -260,7 +261,7 @@ export function CombatTracker(props: DockProps) {
     ...(prefs.background ? { '--portrait-bg': 'url(vtt-asset://' + prefs.background + ')' } : {}) } as CSSProperties;
   const command = (icon: string, title: string, action: () => void) =>
     <button type="button" title={title} aria-label={title} disabled={busy} onClick={action}><i className={'fa-solid fa-' + icon} /></button>;
-  const end = () => { if (window.confirm('Encerrar o combate?')) send({ kind: 'combat.end', data: {} }); };
+  const end = () => { confirmThen({ title: 'Encerrar o combate?', action: 'Encerrar combate', danger: true }, () => { send({ kind: 'combat.end', data: {} }); }); };
   const manage = (selector: string) => {
     const button = document.getElementById(panelId + '-trigger') as HTMLButtonElement | null;
     if (!button) return;
@@ -294,7 +295,7 @@ export function CombatTracker(props: DockProps) {
         {command('users', 'Rolar todas as iniciativas', () => { send({ kind: 'combat.reroll', data: { scope: 'all' } }); })}
         {command('users-gear', 'Rolar iniciativas de NPCs', () => { send({ kind: 'combat.reroll', data: { scope: 'npc' } }); })}
         {!prefs.compact && command('rotate-left', 'Zerar iniciativas', () => {
-          if (window.confirm('Zerar todas as iniciativas?')) send({ kind: 'combat.reroll', data: { scope: 'reset' } });
+          confirmThen({ title: 'Zerar todas as iniciativas?', action: 'Zerar', danger: true }, () => { send({ kind: 'combat.reroll', data: { scope: 'reset' } }); });
         })}
         {!combat.preparing && command('chevron-left', 'Turno anterior', () => { send({ kind: 'combat.previous', data: {} }); })}
         {!combat.preparing && !prefs.compact && command('angles-left', 'Rodada anterior', () => { send({ kind: 'combat.round', data: { direction: -1 } }); })}
@@ -337,7 +338,7 @@ export function CombatTracker(props: DockProps) {
         {gm && combat.preparing && command('play', 'Começar rodada', () => { send({ kind: 'combat.begin', data: {} }); })}
         {gm && !combat.preparing && command('chevron-right', 'Próximo turno', () => { send({ kind: 'combat.next', data: {} }); })}
         {gm && !combat.preparing && !prefs.compact && command('angles-right', 'Próxima rodada', () => {
-          if (window.confirm('Processar os turnos restantes e iniciar a próxima rodada?')) send({ kind: 'combat.round', data: { direction: 1 } });
+          confirmThen({ title: 'Iniciar a próxima rodada?', detail: 'Os turnos restantes desta rodada serão processados.', action: 'Próxima rodada' }, () => { send({ kind: 'combat.round', data: { direction: 1 } }); });
         })}
       </div>
       <div className="dock-notices">

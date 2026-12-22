@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { chat, expect, lobbyForm, openTool, test } from './support/app';
+import { chat, confirm, expect, lobbyForm, openTool, test } from './support/app';
 import { canvas, createMap, openHud, placeMonster, tokenOf } from './support/map';
 
 async function expectAnchored(trigger: Locator, side: 'above' | 'below') {
@@ -155,6 +155,7 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await options.click();
   await expectAnchored(options, 'below');
   await gm.page.getByRole('button', { name: 'Encerrar combate' }).click();
+  await confirm(gm, 'Encerrar combate');
   await expect(player.page.getByRole('region', { name: 'Combate', exact: true })).toHaveCount(0);
 });
 

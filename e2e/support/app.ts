@@ -68,18 +68,12 @@ async function launch(name: string, profile: string): Promise<Person> {
   // O Linux da CI não tem o sandbox SUID do Chromium nem GPU.
   const ci = process.platform === 'linux' && process.env['CI'] !== undefined ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
   const app = await electron.launch({ args: [ROOT, `--user-data-dir=${profile}`, ...background, ...ci], cwd: ROOT, env });
-  if (offscreen) {
-    // O Electron desenha o `confirm` da tela com esta função, no meio do monitor. Quem responde é o `page.on('dialog')`.
-    await app.evaluate(({ dialog }) => { dialog.showMessageBox = () => new Promise(() => undefined); });
-  }
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  // Confirmações nativas (encerrar a mesa, remover): o teste aceita.
-  page.on('dialog', (dialog) => void dialog.accept());
   return { name, app, page, errors };
 }
 
@@ -168,6 +162,14 @@ export async function joinTable(player: Person, port: number): Promise<void> {
 export async function openTool(person: Person, name: string): Promise<void> {
   const tool = person.page.getByRole('navigation', { name: 'Ferramentas da mesa' }).getByRole('button', { name, exact: true });
   if (await tool.getAttribute('aria-pressed') !== 'true') await tool.click();
+}
+
+/** Responde à confirmação do app (nota 0270) pelo botão com o nome da ação. */
+export async function confirm(person: Person, action: string, question?: string | RegExp): Promise<void> {
+  const box = person.page.getByRole('alertdialog');
+  if (question !== undefined) await expect(box).toContainText(question);
+  await box.getByRole('button', { name: action, exact: true }).click();
+  await expect(box).toBeHidden();
 }
 
 export const chat = (person: Person): Locator => person.page.getByRole('region', { name: 'Chat e rolagens' });

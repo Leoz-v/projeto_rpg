@@ -1,6 +1,6 @@
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { chat, expect, say, test } from './support/app';
+import { chat, confirm, expect, say, test } from './support/app';
 import { createMap, placeMonster, tokenOf } from './support/map';
 
 test('shared rules, player signatures and formatted messages survive the trip to the other client', async ({ table: { gm, player } }) => {
@@ -118,6 +118,7 @@ test('older pages preserve the reading position and only the GM can clear the sh
   await log.evaluate((el) => { el.scrollTop = 0; });
   await expect(log.getByText(/^Turno 0\./)).toBeInViewport();
   await chat(gm).getByRole('button', { name: 'Limpar histórico' }).click();
+  await confirm(gm, 'Apagar tudo');
   for (const person of [gm, player]) await expect(chat(person).getByText('Início da conversa')).toBeVisible();
   await say(player, 'Nova sessão');
   await expect(log.locator('.entry')).toHaveCount(1);

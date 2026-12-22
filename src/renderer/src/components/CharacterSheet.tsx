@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { DerivedSheet, Stat } from 'rules-engine';
 import { currentHitPoints } from 'rules-engine/hit-points';
@@ -567,6 +568,7 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
   const load = useSheet(characterId, JSON.stringify(record ?? null));
   const [detail, setDetail] = useState<Detail | null>(null);
   const [editingScores, setEditingScores] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const rolls = useRoller(characterId);
   const roller = canEdit ? rolls.roller : undefined;
@@ -580,10 +582,8 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
   const owner = view.state.players[record.ownerId]?.displayName ?? 'Desconhecido';
 
   const remove = (): void => {
-    if (!window.confirm(`Excluir ${record.name}? Isso não pode ser desfeito.`)) return;
-    void sendIntent({ kind: 'character.remove', data: { characterId } }).then((refused) => {
-      if (refused) window.alert(refused);
-    });
+    confirmThen({ title: `Excluir ${record.name}?`, detail: 'Isso não pode ser desfeito.', action: 'Excluir', danger: true },
+      () => void sendIntent({ kind: 'character.remove', data: { characterId } }).then(setRemoveError));
   };
 
   const showEditor = canEdit && (record.baseScores === null || editingScores);
@@ -626,6 +626,7 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
           </button>
         </div>
       </header>
+      {removeError && <p role="alert" className="error">{removeError}</p>}
       <div className="sheet-body">
         <div className="sheet-main">
           {showEditor && (

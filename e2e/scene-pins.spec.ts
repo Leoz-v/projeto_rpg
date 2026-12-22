@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { expect, freePort, joinTable, lobbyForm, type Person, test } from './support/app';
+import { confirm, expect, freePort, joinTable, lobbyForm, type Person, test } from './support/app';
 import { canvas, createMap, stateOf } from './support/map';
 
 const dialog = (person: Person) => person.page.getByRole('dialog', { name: 'Marcador da cena' });
@@ -67,4 +67,15 @@ test('a GM saves private scene pins, reopens the campaign and reveals each separ
   await marker(late, 2).click();
   await expect.poll(() => dialog(late).getByRole('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(2);
   await expect(dialog(late).getByRole('button')).toHaveCount(1);
+  // A confirmação fica acima do `<dialog>` do marcador, e Esc fecha só a pergunta.
+  await marker(back, 2).click();
+  await dialog(back).getByRole('button', { name: 'Remover' }).click();
+  await expect(back.page.getByRole('alertdialog')).toBeVisible();
+  await back.page.screenshot({ path: test.info().outputPath('confirm.png') });
+  await back.page.keyboard.press('Escape');
+  await expect(back.page.getByRole('alertdialog')).toBeHidden();
+  await expect(dialog(back)).toBeVisible();
+  await dialog(back).getByRole('button', { name: 'Remover' }).click();
+  await confirm(back, 'Remover');
+  await expect(marker(late, 2)).toHaveCount(0);
 });

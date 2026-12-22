@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TidyVehicleSheet, type TidyVehicleSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
@@ -117,7 +118,7 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
       </fieldset>
       <div className="row"><button type="submit" disabled={busy || conflict || !draft.name.trim()}>Salvar veículo</button><button type="button" onClick={reset}>Descartar alterações</button>
         <button type="button" disabled={busy || vehicle.occupants.length > 0 || vehicle.hiredCrew > 0 || vehicle.cargo.items.length > 0 || Object.values(vehicle.cargo.currency).some((n) => n > 0) || view.state.travel?.vehicleId === vehicle.id}
-          onClick={() => { if (window.confirm('Excluir veículo vazio?')) void run({ kind: 'vehicle.remove', data: base }); }}>Excluir</button></div>
+          onClick={() => { confirmThen({ title: 'Excluir veículo vazio?', action: 'Excluir', danger: true }, () => void run({ kind: 'vehicle.remove', data: base })); }}>Excluir</button></div>
     </form>
   </div>;
 }

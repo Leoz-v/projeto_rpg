@@ -1,3 +1,4 @@
+import { confirmAction, confirmThen } from '../../../store/confirm';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
@@ -101,7 +102,7 @@ function GroupSheetInstance({
 
   const triggerPartyRest = async (kind: 'short' | 'long'): Promise<void> => {
     if (!isGm || characterIds.length === 0 || restDisabled || restLock.current) return;
-    if (!window.confirm(kind === 'short' ? 'Iniciar descanso curto do grupo?' : 'Iniciar descanso longo do grupo?')) return;
+    if (!(await confirmAction({ title: kind === 'short' ? 'Iniciar descanso curto do grupo?' : 'Iniciar descanso longo do grupo?', action: 'Iniciar descanso' }))) return;
     restLock.current = true;
     setRestPending(true);
     setErrorBanner(null);
@@ -291,7 +292,7 @@ function GroupMemberTables({ members, theme, isGm, onOpenMember, onRemoveMember,
               const menu = buildGroupMemberContextMenu({
                 canEdit: isGm && m.canObserve !== false,
                 onOpenSheet: onOpenMember && m.canObserve!==false ? () => {current()?.onOpenMember?.(m.id);} : undefined,
-                onRemoveMember: onRemoveMember ? () => {if(!current()?.isGm||m.canObserve===false||!window.confirm(`Remover ${m.name} do grupo?`))return;const now=current();if(now?.isGm)now.onRemoveMember?.(m.id);} : undefined,
+                onRemoveMember: onRemoveMember ? async () => {if(!current()?.isGm||m.canObserve===false||!(await confirmAction({ title: `Remover ${m.name} do grupo?`, action: 'Remover', danger: true })))return;const now=current();if(now?.isGm)now.onRemoveMember?.(m.id);} : undefined,
               });
               const invoke=(event:Parameters<typeof openMenu>[0])=>{if(current()&&menu.length)openMenu(event,menu,theme);};
               const actionKeys = groupMemberActionKeys(m, actionOptions);
@@ -320,7 +321,7 @@ function GroupMemberTables({ members, theme, isGm, onOpenMember, onRemoveMember,
               {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={actionStyle}>
                 <RowActionsColumn keys={actionKeys} renderers={{
                   remove: () => <button type="button" className="button button-borderless button-icon-only" title="Remover do grupo"
-                    aria-label={`Remover ${m.name} do grupo`} onClick={() => { if (window.confirm(`Remover ${m.name} do grupo?`)) onRemoveMember?.(m.id); }}>
+                    aria-label={`Remover ${m.name} do grupo`} onClick={() => { confirmThen({ title: `Remover ${m.name} do grupo?`, action: 'Remover', danger: true }, () => onRemoveMember?.(m.id)); }}>
                     <i className="fa-solid fa-trash fa-fw" aria-hidden="true" />
                   </button>,
                   menu: () => <TidyMenuButton className="button button-borderless button-icon-only"

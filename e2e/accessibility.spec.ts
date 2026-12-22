@@ -177,3 +177,26 @@ test('table toolbar and grid controls support keyboard selection without closing
   await expect(edit).toBeFocused();
   await expect(maps).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('confirmations open inside the app, start on the safe button and return focus', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  const leave = page.getByRole('button', { name: 'Encerrar mesa', exact: true });
+  const question = page.getByRole('alertdialog', { name: 'Encerrar a mesa para todos os jogadores?' });
+  const cancel = question.getByRole('button', { name: 'Cancelar' });
+  await leave.press('Enter');
+  await expect(cancel).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath('confirm.png') });
+  await page.keyboard.press('Tab');
+  await expect(question.getByRole('button', { name: 'Encerrar mesa' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(leave).toBeFocused();
+  await leave.press('Enter');
+  await cancel.press('Enter');
+  await expect(question).toBeHidden();
+  await expect(leave).toBeVisible();
+  await leave.click();
+  await question.getByRole('button', { name: 'Encerrar mesa' }).click();
+  await expect(page.getByRole('heading', { name: 'Hospedar mesa' })).toBeVisible();
+  await expect(question).toBeHidden();
+});

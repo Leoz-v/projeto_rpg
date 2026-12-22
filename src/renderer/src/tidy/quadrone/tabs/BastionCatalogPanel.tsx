@@ -1,3 +1,4 @@
+import { confirmThen } from '../../../store/confirm';
 import { useState } from 'react';
 import { BASTION_ORDERS, type BastionOrder, type BastionRecord, type BastionReward, type BastionTemplate, type BastionTemplateDetails, type ProjetoRpgIntent } from '../host-api';
 
@@ -50,12 +51,12 @@ export function BastionCatalogPanel({ catalog, bastion, busy, combat, level, run
     {selected && <p>{selected.kind === 'special' ? 'Especial' : 'Básica'} · {selected.days} dia(s) · {selected.hirelings} ajudante(s) · {selected.order ?? 'Sem ordem'} · {describeReward(selected.reward)} · Custo por ordem: {selected.orderCostGp} PO</p>}
     <div className="flexrow">
       <button type="button" disabled={busy || combat || !canAcquire || draft !== null} onClick={() => {
-        if (selected && canAcquire && window.confirm(`Adquirir ${selected.name} por ${selected.costGp} PO?`)) void run({ kind: 'bastion.build.template', data: { bastionId: bastion.id, expectedRevision: bastion.revision, templateId: selected.id, templateRevision: selected.revision } });
+        if (selected && canAcquire) confirmThen({ title: `Adquirir ${selected.name} por ${selected.costGp} PO?`, action: 'Adquirir' }, () => void run({ kind: 'bastion.build.template', data: { bastionId: bastion.id, expectedRevision: bastion.revision, templateId: selected.id, templateRevision: selected.revision } }));
       }}>Adquirir instalação</button>
       <button type="button" disabled={busy || draft !== null || entries.length >= 40} onClick={() => start()}>Novo modelo</button>
       <button type="button" disabled={busy || !selected || draft !== null} onClick={() => { if (selected) start(selected); }}>Editar modelo</button>
       <button type="button" disabled={busy || !selected || draft !== null} onClick={() => {
-        if (selected && window.confirm('Remover modelo do catálogo? Instalações já adquiridas mantêm suas regras.')) void run({ kind: 'bastion.template.remove', data: { templateId: selected.id, expectedRevision: selected.revision } }).then((ok) => { if (ok) setSelectedId(''); });
+        if (selected) confirmThen({ title: 'Remover modelo do catálogo?', detail: 'Instalações já adquiridas mantêm suas regras.', action: 'Remover', danger: true }, () => void run({ kind: 'bastion.template.remove', data: { templateId: selected.id, expectedRevision: selected.revision } }).then((ok) => { if (ok) setSelectedId(''); }));
       }}>Remover modelo</button>
     </div>
     {draft && <form className="flexcol" style={{ gap: '0.4rem' }} onSubmit={(e) => {

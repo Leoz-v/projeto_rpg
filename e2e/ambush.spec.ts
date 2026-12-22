@@ -1,5 +1,5 @@
 import type { VttApi } from '../src/shared/ipc';
-import { chat, expect, openTool, test } from './support/app';
+import { chat, confirm, expect, openTool, test } from './support/app';
 import { createMap, stateOf } from './support/map';
 
 test('the GM can stage a hidden encounter and reveal the whole roster to a 3D player', async ({ table: { gm, player } }) => {
@@ -33,6 +33,7 @@ test('the GM can stage a hidden encounter and reveal the whole roster to a 3D pl
   expect((await stateOf(player)).tokens).toEqual({});
   await saved.selectOption({ label: 'Patrulha — Normal' });
   await page.getByRole('button', { name: 'Revelar tokens ocultos (2)' }).click();
+  await confirm(gm, 'Revelar');
   await expect.poll(async () => Object.keys((await stateOf(player)).tokens)).toHaveLength(2);
   expect((await stateOf(player)).combat).toBeNull();
 });

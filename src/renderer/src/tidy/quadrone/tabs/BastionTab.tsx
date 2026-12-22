@@ -1,3 +1,4 @@
+import { confirmThen } from '../../../store/confirm';
 import { useTabPanelAttributes } from '../components/TidyPersistentTab';
 import { useRef, useState } from 'react';
 import { BASTION_ORDERS, type BastionFacilityDetails, type BastionFacilityRecord, type BastionOrder, type BastionRecord, type ProjetoRpgIntent } from '../host-api';
@@ -50,7 +51,7 @@ function FacilityRow({ bastion, facility, gm, canOrder, busy, run }: { bastion: 
     {gm && <div className="flexrow">
       <button type="button" disabled={busy || draft !== null} onClick={() => setDraft({ revision: bastion.revision, details: fieldsOf(facility) })}>Editar pessoal e notas</button>
       <button type="button" disabled={busy || facility.order !== null || draft !== null} onClick={() => {
-        if (window.confirm('Remover a instalação sem reembolso?')) void run({ kind: 'bastion.facility.remove', data: { ...baseOf(bastion), facilityId: facility.id } });
+        confirmThen({ title: 'Remover a instalação sem reembolso?', action: 'Remover', danger: true }, () => void run({ kind: 'bastion.facility.remove', data: { ...baseOf(bastion), facilityId: facility.id } }));
       }}>Remover</button>
     </div>}
     {gm && draft && <form onSubmit={(e) => {
@@ -94,7 +95,7 @@ function BastionManagement({ bastion, ctx, busy, run }: { bastion: BastionRecord
           <label>Descrição<textarea maxLength={4000} rows={4} value={draft.description} onChange={(e) => setDetails({ ...draft, description: e.target.value })} /></label>
         </fieldset>
         <div className="flexrow"><button type="submit" disabled={busy || conflict || details === null || !draft.name.trim()}>Salvar</button><button type="button" disabled={busy || details === null} onClick={() => setDetails(null)}>Descartar</button>
-        <button type="button" disabled={busy || bastion.facilities.length > 0 || details !== null} onClick={() => { if (window.confirm('Excluir o bastião e seu histórico?')) void run({ kind: 'bastion.remove', data: baseOf(bastion) }); }}>Excluir bastião</button></div>
+        <button type="button" disabled={busy || bastion.facilities.length > 0 || details !== null} onClick={() => { confirmThen({ title: 'Excluir o bastião e seu histórico?', action: 'Excluir', danger: true }, () => void run({ kind: 'bastion.remove', data: baseOf(bastion) })); }}>Excluir bastião</button></div>
       </form>
     </details>
     {ctx.view.state.bastionCatalog !== undefined && <BastionCatalogPanel catalog={ctx.view.state.bastionCatalog} bastion={bastion} busy={busy} combat={combat} level={ctx.sheet.level} run={run} />}
@@ -103,8 +104,8 @@ function BastionManagement({ bastion, ctx, busy, run }: { bastion: BastionRecord
       <form className="flexcol" onSubmit={(e) => {
         e.preventDefault();
         if (!canBuild || busy || combat || bastion.facilities.length >= 24) return;
-        if (!window.confirm(`Cadastrar instalação por ${cost} PO e ${days} dia(s)?`)) return;
-        void run({ kind: 'bastion.build', data: { ...baseOf(bastion), ...build, costGp: cost, days } }).then((ok) => { if (ok) { setBuild(fresh()); setCost(0); setDays(0); } });
+        confirmThen({ title: `Cadastrar instalação por ${cost} PO e ${days} dia(s)?`, action: 'Cadastrar' },
+          () => void run({ kind: 'bastion.build', data: { ...baseOf(bastion), ...build, costGp: cost, days } }).then((ok) => { if (ok) { setBuild(fresh()); setCost(0); setDays(0); } }));
       }}>
         <fieldset disabled={busy || combat || bastion.facilities.length >= 24}>
           <div className="flexrow"><label>Custo (PO)<input type="number" min={0} max={1000000} step={1} value={cost} onChange={(e) => setCost(Number(e.target.value))} /></label>
@@ -122,8 +123,8 @@ function BastionManagement({ bastion, ctx, busy, run }: { bastion: BastionRecord
         if (turnConflict || busy || combat) return;
         const results = manualOrders.map((f) => ({ facilityId: f.id, outcome: turn.results[f.id]?.trim() ?? '' }));
         if (results.some((result) => !result.outcome)) return;
-        if (!window.confirm('Resolver ordens e avançar sete dias?')) return;
-        void run({ kind: 'bastion.turn', data: { bastionId: bastion.id, expectedRevision: turn.revision, notes: turn.notes, results } }).then((ok) => { if (ok) setTurn(null); });
+        confirmThen({ title: 'Resolver ordens e avançar sete dias?', action: 'Resolver turno' },
+          () => void run({ kind: 'bastion.turn', data: { bastionId: bastion.id, expectedRevision: turn.revision, notes: turn.notes, results } }).then((ok) => { if (ok) setTurn(null); }));
       }}>
         {turnConflict && <p role="alert">Bastião alterado durante a preparação. Cancele e revise as ordens.</p>}
         <fieldset disabled={busy || combat || turnConflict}>

@@ -1,3 +1,4 @@
+import { confirmAction } from '../store/confirm';
 import { tokenSide } from '../canvas/geometry';
 import { allowsMapShortcut } from '../canvas/map-keyboard';
 import { Icon } from './Icon';
@@ -268,7 +269,7 @@ export function TableScreen({ view }: { view: TableView }) {
   );
 
   const leave = async (): Promise<void> => {
-    if (isHost && !window.confirm('Encerrar a mesa para todos os jogadores?')) return;
+    if (isHost && !(await confirmAction({ title: 'Encerrar a mesa para todos os jogadores?', action: 'Encerrar mesa', danger: true }))) return;
     setLeaving(true);
     setPersistenceMessage(null);
     try {

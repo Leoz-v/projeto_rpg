@@ -1,3 +1,4 @@
+import { confirmAction, confirmThen } from '../../../../store/confirm';
 import { ActivityFormField, ActivitySplitGroup } from './ActivityFormField';
 import type { TidyAdvancementConfiguration as Config, TidyAdvancementSpellConfiguration as Spell } from '../../host-api';
 import { ABILITIES, DIE_STEPS } from './activity-roll-configuration';
@@ -60,7 +61,7 @@ function SpellFields({value,change}:{value:Spell|undefined;change:(s:Spell|undef
       </> : <button type="button" className="button button-borderless" onClick={()=>change({...value,uses:{max:'1',per:'lr'}})}>Adicionar usos</button>}
       <p className="hint">O limite e a recuperação são declarações; o Host controla o consumo efetivo.</p>
     </fieldset>
-    <button type="button" className="button button-borderless" onClick={()=>{if(window.confirm('Remover a configuração de magia concedida?'))change(undefined)}}>Remover configuração de magia</button>
+    <button type="button" className="button button-borderless" onClick={()=>{confirmThen({ title: 'Remover a configuração de magia concedida?', action: 'Remover', danger: true },()=>change(undefined))}}>Remover configuração de magia</button>
   </fieldset>;
 }
 export function AdvancementConfigurationFields({type,value,onChange}:{type:string;value:Config|undefined;onChange:(c:Config|undefined)=>void}) {
@@ -149,7 +150,7 @@ export function AdvancementConfigurationFields({type,value,onChange}:{type:strin
     </fieldset>}
     {v.kind==='ScaleValue'&&<>
       <Field label="Identificador da escala" value={v.identifier} change={identifier=>onChange({...v,identifier})}/>
-      <Select label="Tipo da escala" value={v.valueType} options={SCALE_TYPES} required change={id=>{if(!Object.hasOwn(SCALE_TYPES,id)||id===v.valueType)return;if(v.scale.length&&!window.confirm('Alterar o tipo limpa os valores da escala. Continuar?'))return;const next={...v,valueType:id as typeof v.valueType,scale:[]};if(id==='distance')next.units='ft';else delete next.units;onChange(next)}}/>
+      <Select label="Tipo da escala" value={v.valueType} options={SCALE_TYPES} required change={async id=>{if(!Object.hasOwn(SCALE_TYPES,id)||id===v.valueType)return;if(v.scale.length&&!(await confirmAction({ title: 'Alterar o tipo da escala?', detail: 'Os valores já preenchidos serão limpos.', action: 'Alterar tipo', danger: true })))return;const next={...v,valueType:id as typeof v.valueType,scale:[]};if(id==='distance')next.units='ft';else delete next.units;onChange(next)}}/>
       {v.valueType==='distance'&&<Select label="Unidades" value={v.units} options={DISTANCE_UNITS} required change={units=>onChange({...v,units})}/>}
       <fieldset>
         <legend><div className="legend-with-button"><span>Valores por nível</span>
@@ -198,6 +199,6 @@ export function AdvancementConfigurationFields({type,value,onChange}:{type:strin
         </fieldset>)}
       </fieldset>
     </>}
-    <button type="button" className="button button-borderless" onClick={()=>{if(window.confirm('Limpar a configuração declarada desta progressão?'))onChange(undefined)}}>Limpar configuração declarada</button>
+    <button type="button" className="button button-borderless" onClick={()=>{confirmThen({ title: 'Limpar a configuração declarada desta progressão?', action: 'Limpar', danger: true },()=>onChange(undefined))}}>Limpar configuração declarada</button>
   </fieldset>;
 }

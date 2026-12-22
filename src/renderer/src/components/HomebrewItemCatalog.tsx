@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from '../tidy';
@@ -164,10 +165,10 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
           <div className="row">
             <button type="button" disabled={blocked} onClick={() => { setEditPublished(false); setSelectedId(entry.id); }}>Editar ficha</button>
             <button type="button" disabled={blocked || !valid || atPublishLimit} onClick={() => {
-              if (window.confirm('Publicar esta revisão? O item entra no compêndio da campanha e fica visível para os jogadores.')) void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } });
+              confirmThen({ title: 'Publicar esta revisão?', detail: 'O item entra no compêndio da campanha e fica visível para os jogadores.', action: 'Publicar' }, () => void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } }));
             }}>Publicar</button>
             <button type="button" className="danger" disabled={blocked} onClick={() => {
-              if (window.confirm('Excluir este rascunho?')) void run({ kind: 'item_definition.remove', data: { draftId: entry.id, expectedRevision: entry.revision } });
+              confirmThen({ title: 'Excluir este rascunho?', action: 'Excluir', danger: true }, () => void run({ kind: 'item_definition.remove', data: { draftId: entry.id, expectedRevision: entry.revision } }));
             }}>Excluir</button>
           </div>
         </div>;
@@ -179,7 +180,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
         <button type="button" disabled={blocked} onClick={() => { setEditPublished(true); setSelectedId(entry.id); }}>Revisar texto</button>
         <button type="button" disabled={blocked} aria-label={`Editar regras: ${entry.definition.name}`} onClick={() => { setRulesId(entry.id); }}>Editar regras</button>
         <button type="button" disabled={blocked || atDraftLimit} onClick={() => {
-          if (window.confirm('Criar cópia privada com novo identificador? O item original e seu inventário permanecem intactos.')) void run({ kind: 'item_definition.fork', data: { publishedId: entry.id, expectedRevision: entry.revision } });
+          confirmThen({ title: 'Copiar para um rascunho?', detail: 'A cópia é privada e ganha novo identificador. O item original e as cópias nos inventários não mudam.', action: 'Copiar' }, () => void run({ kind: 'item_definition.fork', data: { publishedId: entry.id, expectedRevision: entry.revision } }));
         }}>Copiar para rascunho</button>
       </div>)}
     </SidebarSection>

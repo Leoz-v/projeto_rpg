@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
@@ -419,8 +420,10 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
   const classInfo = options.classes.find((c) => c.id === firstClass?.classId);
 
   /** Trocar a fonte apaga as escolhas feitas dentro dela: confirma antes. */
-  const confirmLoss = (selections: readonly Selection[] | undefined): boolean =>
-    !selections || selections.length === 0 || window.confirm('As escolhas feitas dentro desta opção serão perdidas. Continuar?');
+  const replacing = (selections: readonly Selection[] | undefined, run: () => void): void => {
+    if (!selections || selections.length === 0) run();
+    else confirmThen({ title: 'Trocar esta opção?', detail: 'As escolhas feitas dentro da atual serão perdidas.', action: 'Trocar', danger: true }, run);
+  };
 
   return (
     <div className="origin">
@@ -430,9 +433,8 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
           value={species?.speciesId ?? ''}
           disabled={busy}
           onChange={(e) => {
-            if (!confirmLoss(species?.selections)) return;
             const next = options.species.find((s) => s.id === e.target.value);
-            if (next) apply(setSpecies(record.steps, next.id, next.sizes.length === 1 ? undefined : next.sizes[0]));
+            if (next) replacing(species?.selections, () => { apply(setSpecies(record.steps, next.id, next.sizes.length === 1 ? undefined : next.sizes[0])); });
           }}
         >
           <option value="" disabled>
@@ -472,14 +474,13 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
           value={background?.backgroundId ?? ''}
           disabled={busy}
           onChange={(e) => {
-            if (!confirmLoss(background?.selections)) return;
             if (e.target.value === CUSTOM_BACKGROUND_ID) {
               const first: CustomBackground = { name: 'Antecedente próprio', abilityOptions: ['str', 'dex', 'con'], featId: options.originFeats[0]?.id ?? '', skills: ['athletics', 'perception'], toolId: options.tools[0]?.id ?? '' };
               apply(setBackground(record.steps, CUSTOM_BACKGROUND_ID, { str: 1, dex: 1, con: 1 }, first));
               return;
             }
             const next = options.backgrounds.find((b) => b.id === e.target.value);
-            if (next) apply(setBackground(record.steps, next.id, { [next.abilityOptions[0]]: 1, [next.abilityOptions[1]]: 1, [next.abilityOptions[2]]: 1 }));
+            if (next) replacing(background?.selections, () => { apply(setBackground(record.steps, next.id, { [next.abilityOptions[0]]: 1, [next.abilityOptions[1]]: 1, [next.abilityOptions[2]]: 1 })); });
           }}
         >
           <option value="" disabled>
@@ -527,8 +528,8 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
           value={firstClass?.classId ?? ''}
           disabled={busy || classLevels.length > 1}
           onChange={(e) => {
-            if (!confirmLoss(firstClass?.selections)) return;
-            apply(setFirstClass(record.steps, e.target.value));
+            const next = e.target.value;
+            replacing(firstClass?.selections, () => { apply(setFirstClass(record.steps, next)); });
           }}
         >
           <option value="" disabled>
@@ -597,7 +598,7 @@ function LevelUp({ record, sheet, options, apply, busy }: { record: SessionChara
             className="link danger"
             disabled={busy}
             onClick={() => {
-              if (window.confirm(`Desfazer o nível ${sheet.level}? As escolhas feitas nele serão perdidas.`)) apply(removeLastLevel(record.steps));
+              confirmThen({ title: `Desfazer o nível ${sheet.level}?`, detail: 'As escolhas feitas nele serão perdidas.', action: 'Desfazer nível', danger: true }, () => { apply(removeLastLevel(record.steps)); });
             }}
           >
             desfazer nível {sheet.level}
@@ -672,8 +673,9 @@ function MadeChoices({ record, names, apply, busy, spellIds, confirmUndo = false
               className="link danger"
               disabled={busy}
               onClick={() => {
-                if (confirmUndo && !window.confirm('Desfazer esta escolha? Escolhas dependentes podem precisar ser refeitas.')) return;
-                apply(removeSelection(record.steps, stepIndex, index));
+                const undo = () => { apply(removeSelection(record.steps, stepIndex, index)); };
+                if (confirmUndo) confirmThen({ title: 'Desfazer esta escolha?', detail: 'Escolhas dependentes podem precisar ser refeitas.', action: 'Desfazer', danger: true }, undo);
+                else undo();
               }}
             >
               desfazer
@@ -734,18 +736,22 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
     {source.kind === 'class' && levelDelta !== -1 && <button type="button" disabled={busy || !eligible}
       title={!sheet.complete ? 'Resolva as pendências antes de subir.' : option?.problems.join(' ') || undefined}
       onClick={() => {
-        if (!eligible || busy || !window.confirm(`Subir o nível de ${source.name}?`)) return;
-        apply(addClassLevel(record.steps, source.id));
-        onLevelRequestDone();
+        if (!eligible || busy) return;
+        confirmThen({ title: `Subir o nível de ${source.name}?`, action: 'Subir de nível' }, () => {
+          apply(addClassLevel(record.steps, source.id));
+          onLevelRequestDone();
+        });
       }}>
       {levelDelta === 1 ? 'Confirmar: ' : ''}Subir para o nível {source.level + 1} desta classe
     </button>}
     {source.kind === 'class' && levelDelta !== 1 && (canUndo || levelDelta === -1) && <button type="button" className="link danger"
       disabled={busy || !canUndo} title={canUndo ? undefined : 'Somente o último nível do personagem pode ser desfeito.'}
       onClick={() => {
-        if (!canUndo || busy || !window.confirm(`Desfazer o nível ${sheet.level} de ${source.name}? As escolhas feitas nele serão perdidas.`)) return;
-        apply(removeLastLevel(record.steps));
-        onLevelRequestDone();
+        if (!canUndo || busy) return;
+        confirmThen({ title: `Desfazer o nível ${sheet.level} de ${source.name}?`, detail: 'As escolhas feitas nele serão perdidas.', action: 'Desfazer nível', danger: true }, () => {
+          apply(removeLastLevel(record.steps));
+          onLevelRequestDone();
+        });
       }}>
       {levelDelta === -1 ? 'Confirmar: ' : ''}{source.level === 1 ? 'Remover o último nível desta classe' : `Desfazer nível ${source.level} desta classe`}
     </button>}
@@ -756,7 +762,8 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
       {recorded && <div className="row">
         <span>Escolha registrada: {recorded.selection.picks.map(id => labelOf(id, view.names)).join(', ')}</span>
         <button type="button" className="link danger" disabled={busy} onClick={() => {
-          if (!busy && window.confirm('Desfazer esta escolha? Escolhas dependentes podem ser removidas pelo Host.')) apply(removeSelection(record.steps, recorded.stepIndex, recorded.index));
+          confirmThen({ title: 'Desfazer esta escolha?', detail: 'Escolhas dependentes podem ser removidas pelo Host.', action: 'Desfazer', danger: true },
+            () => { apply(removeSelection(record.steps, recorded.stepIndex, recorded.index)); });
         }}>Desfazer escolha</button>
       </div>}
     </section>)}

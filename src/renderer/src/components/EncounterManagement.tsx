@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import type { ItemSummary, MonsterSummary, TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, EncounterBlueprintSchema, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
@@ -133,12 +134,12 @@ function RosterEditor({ selected, tokens, combat, action }: { selected: SavedEnc
     </fieldset>
     <div className="row"><button type="submit" disabled={busy || conflict || !stored || !!missing.length || !draft.name.trim()}>Salvar encontro</button><button type="button" disabled={busy || !stored} onClick={() => { setStored(null); }}>Descartar</button>
       {hiddenCount > 0 && <button type="button" disabled={busy || !!stored || !!missing.length} onClick={() => {
-        if (window.confirm('Revelar todos os tokens ocultos deste encontro conforme a visão de cada jogador?')) {
+        confirmThen({ title: 'Revelar todos os tokens ocultos deste encontro?', detail: 'Cada jogador passa a ver os que a visão dele alcança.', action: 'Revelar' }, () => {
           void run({ kind: 'encounter.reveal', data: base(selected) });
-        }
+        });
       }}>Revelar tokens ocultos ({hiddenCount})</button>}
-      <button type="button" disabled={busy || combat || !!stored || !!missing.length || !tokens.some((t) => !t.dead && selected.tokenIds.includes(t.id))} onClick={() => { if (window.confirm('Rolar iniciativa dos tokens vivos do encontro salvo?')) void run({ kind: 'encounter.start', data: base(selected) }); }}>Iniciar encontro salvo</button>
-      <button type="button" disabled={busy || !!stored || selected.inventory.items.length > 0 || Object.values(selected.inventory.currency).some((n) => n > 0)} onClick={() => { if (window.confirm('Excluir encontro vazio?')) void run({ kind: 'encounter.remove', data: base(selected) }); }}>Excluir</button></div>
+      <button type="button" disabled={busy || combat || !!stored || !!missing.length || !tokens.some((t) => !t.dead && selected.tokenIds.includes(t.id))} onClick={() => { confirmThen({ title: 'Iniciar o encontro salvo?', detail: 'O Host rola a iniciativa dos tokens vivos.', action: 'Rolar iniciativa' }, () => void run({ kind: 'encounter.start', data: base(selected) })); }}>Iniciar encontro salvo</button>
+      <button type="button" disabled={busy || !!stored || selected.inventory.items.length > 0 || Object.values(selected.inventory.currency).some((n) => n > 0)} onClick={() => { confirmThen({ title: 'Excluir encontro vazio?', action: 'Excluir', danger: true }, () => void run({ kind: 'encounter.remove', data: base(selected) })); }}>Excluir</button></div>
   </form>;
 }
 
@@ -182,7 +183,7 @@ export function EncounterLoot({ encounter, view, action }: { encounter: SavedEnc
     <h3>Administrar saque (mestre)</h3>
     {error && <p role="alert" className="error">{error}</p>}
     <p className="hint">O estoque não é carga de um personagem. O mestre cadastra e distribui o saque; não há geração automática.</p>
-    <ul>{encounter.inventory.items.map((i) => <li key={i.instanceId}>{label(i)} × {i.quantity} <button type="button" disabled={busy} onClick={() => { if (window.confirm('Remover esta entrada de saque?')) void run({ kind: 'encounter.loot.remove', data: { ...base(encounter), instanceId: i.instanceId } }); }}>Remover</button></li>)}</ul>
+    <ul>{encounter.inventory.items.map((i) => <li key={i.instanceId}>{label(i)} × {i.quantity} <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Remover esta entrada de saque?', action: 'Remover', danger: true }, () => void run({ kind: 'encounter.loot.remove', data: { ...base(encounter), instanceId: i.instanceId } })); }}>Remover</button></li>)}</ul>
     <form className="stack" onSubmit={(e) => {
       e.preventDefault(); if (!selectedItem || busy || !number(quantity, 1, MAX_ITEM_QUANTITY)) return;
       void run({ kind: 'encounter.loot.add', data: { ...base(encounter), itemId: selectedItem.id, quantity: Number(quantity), ...(variantId ? { variantId } : {}), ...(baseId ? { baseItemId: baseId } : {}), ...(spellId ? { spellId } : {}) } }).then((ok) => { if (ok) { selectItem(null); setQuery(''); } });

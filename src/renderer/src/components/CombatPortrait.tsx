@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { createPortal } from 'react-dom';
 import { splitTokenName } from '../canvas/token-names';
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
@@ -114,7 +115,7 @@ export function CombatPortrait({ view, token, entry, initiativePending, prefs, m
           onContextMenu={e => {
             e.stopPropagation();
             e.preventDefault();
-            if (action && !action.requiresUnlocked && window.confirm(action.confirm ?? action.label + ' — ' + effect.name + '?')) send(action.intent);
+            if (action && !action.requiresUnlocked) confirmThen({ title: action.confirm ?? action.label + ' — ' + effect.name + '?', action: action.label }, () => { send(action.intent); });
           }}>
           <EffectRing effect={effect} round={state.combat?.round ?? 1} />
         </button>;

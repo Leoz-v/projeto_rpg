@@ -1,3 +1,4 @@
+import { confirmThen } from '../../../store/confirm';
 import { ItemReferenceDescription } from '../components/ItemReferenceDescription';
 import { useConfiguredTabs } from '../settings/sheet-configuration';
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
@@ -112,8 +113,8 @@ function AuthoritativeItemSheet({ definitionCommit, ...props }: TidyItemSheetPro
   }
   const close = () => {
     if (pending.current) return;
-    if ((status === 'dirty' || status === 'conflict') && !window.confirm('Descartar alterações não salvas da definição?')) return;
-    props.onClose();
+    if (status === 'dirty' || status === 'conflict') confirmThen({ title: 'Descartar alterações não salvas da definição?', action: 'Descartar', danger: true }, props.onClose);
+    else props.onClose();
   };
   return <ItemSheetInstance {...props} item={item} canEdit={props.canEdit && !blocked} onChange={change} onClose={close}
     definitionStatusPanel={props.canEdit && status !== 'clean' ? <div className="inline-content-view flexcol" aria-label="Alterações da definição">

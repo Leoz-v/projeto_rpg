@@ -209,7 +209,7 @@ it('presents effect status restrictions and opaque filter feedback without execu
   expect(editor).toContain('!validEffectIds(values)');
   expect(editor).toContain('!validEffectFilter(value)');
   expect(editor).toContain('aria-invalid={invalid}');
-  expect(editor).toContain('removesFields && !window.confirm');
+  expect(editor).toContain('removesFields && !(await confirmAction(');
   expect(editor).toContain('<FilterField label="Condições (objeto JSON)"');
 });
 

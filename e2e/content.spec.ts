@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { VttApi } from '../src/shared/ipc';
 import { publishedContent } from '../src/shared/protocol';
-import { expect, openTool, test } from './support/app';
+import { confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
 /** Ferramenta de criação (notas 0231 e 0234): uma espécie copiada do SRD, editada, publicada e usada pelo jogador. */
@@ -31,6 +31,7 @@ test('GM creates a species from the SRD, edits it in the generated form and publ
   expect(publishedContent((await stateOf(player)).content)).toEqual([]);
 
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Anão da montanha']);
   await sheet.getByRole('button', { name: 'Fechar ficha' }).click();
 
@@ -62,6 +63,7 @@ test('GM copies an SRD background, changes an ability option and the player can 
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { abilityOptions: ['int', 'wis', 'dex'] } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Escriba']);
 
   const options = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
@@ -93,6 +95,7 @@ test('GM copies an SRD class, edits the hit die and prepared spells and the play
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { hitDie: 8, spellcasting: { preparedSpells: [5, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25] } } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Arcanista']);
 
   const options = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
@@ -108,6 +111,7 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await classes.getByRole('button', { name: 'Editar: Guerreiro' }).click();
   const classSheet = gm.page.getByRole('dialog', { name: 'Guerreiro', exact: true });
   await classSheet.getByRole('region', { name: 'Editar classe' }).getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Guerreiro']);
   await classSheet.getByRole('button', { name: 'Fechar ficha' }).click();
 
@@ -126,6 +130,7 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   const warriorId = (await records()).find(r => r.kind === 'class')?.definition.id;
   await expect.poll(async () => (await records()).find(r => r.kind === 'subclass')).toMatchObject({ revision: 2, definition: { classId: warriorId } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
 });
 
@@ -148,6 +153,7 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { classes: ['cleric', 'wizard'] } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
 });
 
@@ -167,6 +173,7 @@ test('GM copies an SRD creature, sees the stat block preview and publishes it (n
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { ac: 18 } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Goblin chefe']);
 
   // O jogador encontra a criatura no compêndio da campanha.
@@ -194,6 +201,7 @@ test('GM copies an SRD trap, edits its trigger and the trap panel lists it once 
   };
   expect(await traps()).not.toContain('Fosso de lanças');
   await editor.getByRole('button', { name: 'Publicar' }).click();
+  await confirm(gm, 'Publicar');
   await expect.poll(traps).toContain('Fosso de lanças');
 });
 
@@ -278,11 +286,9 @@ test('GM edits the rules of a published item and the player copy adjusts (note 0
   await editor.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
 
   // Antes de salvar, o mestre vê o que muda em cada cópia.
-  let message = '';
-  gm.page.once('dialog', dialog => { message = dialog.message(); });
   await editor.getByRole('button', { name: 'Salvar' }).click();
+  await confirm(gm, 'Salvar', 'Thorin: a sintonização foi desfeita');
   await expect.poll(async () => (await copy())?.attuned).toBe(false);
-  expect(message).toContain('Thorin: a sintonização foi desfeita');
   expect(await copy()).toMatchObject({ instanceId, equipped: true });
   expect(publishedContent((await stateOf(player)).content)).toMatchObject([{ revision: 2, definition: { activation: 'equipped' } }]);
 });

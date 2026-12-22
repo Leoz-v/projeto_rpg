@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
 import { TidyFactionSheet, type TidyFactionSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
@@ -126,7 +127,7 @@ function FactionEditor({ faction, view, action }: PanelProps) {
       <button type="submit" disabled={busy || conflict || !valid || stored === null}>Salvar facção</button>
       <button type="button" disabled={busy || stored === null} onClick={() => { setStored(null); }}>Descartar rascunho</button>
       <button type="button" disabled={busy || stored !== null} onClick={() => {
-        if (window.confirm('Excluir a facção e suas relações? Os personagens serão preservados.')) void run({ kind: 'faction.remove', data: { factionId: faction.id, expectedRevision: faction.revision } });
+        confirmThen({ title: 'Excluir a facção e suas relações?', detail: 'Os personagens serão preservados.', action: 'Excluir', danger: true }, () => void run({ kind: 'faction.remove', data: { factionId: faction.id, expectedRevision: faction.revision } }));
       }}>Excluir facção</button>
     </div>
   </form>;

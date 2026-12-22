@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../store/confirm';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { useTabPanelAttributes, useTabPanelActive } from '../components/TidyPersistentTab';
 import { applyCustomSections, appendGlobalSections } from '../features/custom-item-sections';
@@ -122,9 +123,9 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
   const dragPayload = (line:InventoryLine, current:TidyCharacterContext) => rootInventoryDrag(current.character.id,line,current.sheet.inventory,{
     editable:current.canEdit && current.unlocked,inCombat:current.view.state.combat!==null,transformed:!!current.character.form,hasManager:current.slots.inventoryContainers!==undefined,pactInstanceId:current.sheet.pactWeapon?.instanceId,
   });
-  const remove = (line: InventoryLine) => {
+  const remove = async (line: InventoryLine) => {
     const before = currentLine(line);
-    if(!before?.canEdit || !before.unlocked || !window.confirm('Remover '+line.name+'?'))return;
+    if(!before?.canEdit || !before.unlocked || !(await confirmAction({ title: 'Remover '+line.name+'?', action: 'Remover', danger: true })))return;
     const now=currentLine(line);
     if(now?.canEdit && now.unlocked)void now.actions.removeItem(line.instanceId);
   };

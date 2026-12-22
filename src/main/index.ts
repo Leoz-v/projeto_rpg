@@ -1,4 +1,5 @@
 /// <reference types="electron-vite/node" />
+import { randomUUID } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
@@ -287,7 +288,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   ));
   handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
   const requireLobby = () => {
-    if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de recuperar um vínculo.');
+    if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de usar a recuperação.');
   };
   handle(IpcChannel.recoveryIdentity, () => {
     requireLobby();
@@ -355,10 +356,10 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     table.retryPersistence();
     return null;
   });
-  handle(IpcChannel.restoreRecovery, async () => {
-    const requireLobby = () => {
-      if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de restaurar uma cópia.');
-    };
+  // O arquivo já conferido, à espera da resposta na tela: só o último aberto vale.
+  let recovery: { id: string; state: SessionState } | null = null;
+  handle(IpcChannel.openRecovery, async () => {
+    recovery = null;
     requireLobby();
     const result = await dialog.showOpenDialog({
       title: 'Restaurar campanha de um arquivo de recuperação',
@@ -370,18 +371,27 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       const info = await stat(path);
       if (!info.isFile() || info.size > 128 * 1024 * 1024) throw new TableError('Selecione um arquivo de recuperação de até 128 MB.');
       const { state, exportedAt } = readRecovery(await readFile(path, 'utf8'));
-      requireLobby();
-      const answer = await dialog.showMessageBox({
-        type: 'question', buttons: ['Cancelar', 'Criar cópia'], defaultId: 0, cancelId: 0,
-        message: 'Restaurar uma cópia de ' + state.campaign.name + '?',
-        detail: new Date(exportedAt).toLocaleString('pt-BR') + '\n' + recoveryDetails(state, hash => assets.has(hash)),
-      });
-      if (answer.response !== 1) return null;
-      requireLobby();
-      return library.restoreCopy(state);
+      recovery = { id: randomUUID(), state };
+      return {
+        id: recovery.id, campaignName: state.campaign.name,
+        details: new Date(exportedAt).toLocaleString('pt-BR') + '\n' + recoveryDetails(state, hash => assets.has(hash)),
+      };
     } catch (error) {
       if (error instanceof TableError) throw error;
-      throw new TableError('Não foi possível ler ou gravar a cópia. Verifique o arquivo e o espaço disponível.');
+      throw new TableError('Não foi possível ler a cópia. Verifique o arquivo.');
+    }
+  });
+  handle(IpcChannel.restoreRecovery, (payload) => {
+    const id = parse(UuidSchema, payload);
+    const opened = recovery;
+    if (opened?.id !== id) throw new TableError('Abra o arquivo de recuperação de novo.');
+    recovery = null;
+    requireLobby();
+    try {
+      return library.restoreCopy(opened.state);
+    } catch (error) {
+      if (error instanceof TableError) throw error;
+      throw new TableError('Não foi possível gravar a cópia. Verifique o espaço disponível.');
     }
   });
   handle(IpcChannel.exportRecovery, async () => {

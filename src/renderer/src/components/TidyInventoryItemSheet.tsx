@@ -1,3 +1,4 @@
+import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
@@ -56,7 +57,7 @@ function ItemInstanceControls({ character, line, sheet, state, onClose }: { char
       {(line.charges || line.spells) && <ItemChargesControl character={character} line={line} charges={line.charges} />}
       {line.use && <button type="button" onClick={() => { setUsing((v) => !v); }}>Usar item</button>}
       {using && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => { setUsing(false); }} />}
-      <button type="button" className="danger" onClick={() => { if (window.confirm(`Remover ${line.name} do inventário?`)) void run({ kind: 'inventory.remove', data: base }, onClose); }}>Remover instância</button>
+      <button type="button" className="danger" onClick={() => { confirmThen({ title: `Remover ${line.name} do inventário?`, action: 'Remover', danger: true }, () => void run({ kind: 'inventory.remove', data: base }, onClose)); }}>Remover instância</button>
     </fieldset>
   </section>;
 }
@@ -90,7 +91,7 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
       mapId={state.activeMapId} onDone={() => { setOpen(false); }} />}
   </div>;
   if (action.kind === 'scroll') return <div className="stack">
-    <button type="button" className="button button-small" disabled={busy || (line.scroll?.problem !== undefined && !ctx.isGm)} onClick={() => { if (window.confirm('Ler este pergaminho?')) void read(); }}>Ler pergaminho</button>
+    <button type="button" className="button button-small" disabled={busy || (line.scroll?.problem !== undefined && !ctx.isGm)} onClick={() => { confirmThen({ title: 'Ler este pergaminho?', action: 'Ler pergaminho' }, () => void read()); }}>Ler pergaminho</button>
     {error && <p role="alert" className="error">{error}</p>}
   </div>;
   const current = ctx.sheet.attacks.find(entry => entry.instanceId === line.instanceId);
