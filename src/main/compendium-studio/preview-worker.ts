@@ -6,7 +6,7 @@ import { readStudioPackage, resolveStudioManifest, installStudioAssets, StudioPa
 import { StudioLibrary } from '../db/studio-library';
 import { prepareStudioRevision } from './prepare';
 import type { ActiveStudioPackage } from '../../shared/protocol/studio-packages';
-import type { StudioInstalledPackage } from '../../shared/compendium-studio';
+import type { StudioInstalledPackage, StudioReview } from '../../shared/compendium-studio';
 
 export type BackupRequest =
   | { kind: 'write-backup'; path: string; assetDirectory: string; snapshot: string }
@@ -14,8 +14,8 @@ export type BackupRequest =
 
 export type StudioWorkerRequest =
   | BackupRequest
-  | { kind: 'preview'; manifest: string }
-  | { kind: 'install'; manifest: string; revision: string; database: string; assetDirectory: string }
+  | { kind: 'preview'; manifest: string; database: string; links: StudioReview['links'] }
+  | { kind: 'install'; manifest: string; revision: string; database: string; assetDirectory: string; links: StudioReview['links'] }
   | { kind: 'prepare'; revision: string; database: string; assetDirectory: string };
 export type StudioWorkerMessage =
   | { kind: 'backup-written' }
@@ -36,10 +36,16 @@ async function execute(request: StudioWorkerRequest): Promise<StudioWorkerMessag
   }
   if (request.kind === 'prepare') return { kind: 'prepared', result: prepareStudioRevision(request.database, request.revision, request.assetDirectory) };
   const manifest = await resolveStudioManifest(request.manifest);
-  const inspection = await readStudioPackage(manifest);
+  const providers = request.links.length ? StudioLibrary.open(request.database) : undefined;
+  const reviewed = (() => {
+    try { return providers?.resolveProviders(request.links); }
+    catch { throw new StudioPackageError('Confira o tipo, a entrada e a revisão do pacote provedor.'); }
+    finally { providers?.close(); }
+  })();
+  const inspection = await readStudioPackage(manifest, reviewed);
   if (request.kind === 'preview') {
-    const { preview, entries, revision } = inspection;
-    return { kind: 'preview', inspection: { preview, entries, revision } };
+    const { preview, entries, revision, sourceDigest } = inspection;
+    return { kind: 'preview', inspection: { preview, entries, revision, sourceDigest } };
   }
   if (request.revision !== inspection.revision) throw new StudioPackageError('O pacote mudou desde a prévia. Abra o manifesto novamente.');
   const assets = await installStudioAssets(manifest, inspection.library.assetPaths, request.assetDirectory);

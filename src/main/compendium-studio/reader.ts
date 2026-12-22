@@ -11,8 +11,9 @@ import { blockedStudioRecords, mapStudioRecords, studioDefinitionId, studioPacka
 import {
   isPackagePath, STUDIO_MAX_DIAGNOSTICS, STUDIO_MAX_RECORDS, StudioAssetIndexSchema, StudioAutomationSchema,
   StudioCatalogSchema, StudioDependenciesSchema, StudioManifestSchema, StudioPackRecordsSchema,
-  StudioReportSchema, StudioSupplementsSchema, type StudioPreview,
+  StudioReportSchema, StudioSupplementsSchema, StudioExternalReferenceSchema, type StudioPreview, type StudioExternalReference, type StudioMissingReference,
 } from '../../shared/compendium-studio';
+import { MAX_STUDIO_DEPENDENCIES } from '../../shared/protocol/studio-packages';
 
 const MAX_JSON_BYTES = 16_000_000;
 const MAX_PACKAGE_JSON_BYTES = 64_000_000;
@@ -97,9 +98,9 @@ async function readBounded(path: string, limit: number): Promise<Buffer> {
 }
 
 /** Prévia sem efeitos colaterais: não grava, não baixa, não executa automações. */
-export interface StudioPreviewInspection { preview: StudioPreview; entries: ContentPayload[]; revision: string }
+export interface StudioPreviewInspection { preview: StudioPreview; entries: ContentPayload[]; revision: string; sourceDigest: string }
 export interface StudioInspection extends StudioPreviewInspection { library: StudioLibraryPackage }
-export async function readStudioPackage(manifestFile: string): Promise<StudioInspection> {
+export async function readStudioPackage(manifestFile: string, reviewed: readonly StudioExternalReference[] = []): Promise<StudioInspection> {
   if (basename(manifestFile) !== 'manifest.json') reject('Escolha o manifest.json exportado pelo Compendium Studio.');
   const root = await realpath(dirname(manifestFile));
   const claimed = new Set<string>();
@@ -229,7 +230,42 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
     const file = await packageFile(root, asset);
     if ((await lstat(file)).size > MAX_ASSET_BYTES) reject('Imagem de pacote acima do limite: ' + asset);
   }
-  const mapped = mapStudioRecords(namespace, sources, native, studioSrdIds(), manifest.externalReferences);
+  const sourceDigest = fingerprint.copy().digest('hex');
+  const declared = manifest.externalReferences ?? [];
+  const known = studioSrdIds();
+  let mapped = mapStudioRecords(namespace, sources, native, known, declared);
+  const missing = new Map<string, StudioMissingReference>();
+  const ambiguous = new Set<string>();
+  for (const record of mapped) {
+    for (const { id, kind, reason, path } of record.problems) {
+      if (reason !== 'missing') continue;
+      const previous = missing.get(id);
+      if (previous && previous.kind !== kind) ambiguous.add(id);
+      if (previous || missing.size >= STUDIO_MAX_DIAGNOSTICS || [...known.values()].some(ids => ids.has(id)) ||
+          !StudioExternalReferenceSchema.shape.alias.safeParse(id).success) continue;
+      missing.set(id, { alias: id, kind, label: record.payload.definition.name, path });
+    }
+  }
+  for (const id of ambiguous) missing.delete(id);
+  const limit = Math.min(missing.size, MAX_STUDIO_DEPENDENCIES - declared.length);
+  if (limit) preview.review = { namespace, missing: [...missing.values()], limit };
+  if (reviewed.length) {
+    if (reviewed.length > limit) reject('Limite de vínculos externos excedido.');
+    const providers = new Map(declared.map(link => [link.namespace, link.revision]));
+    const aliases = new Set<string>();
+    const sorted = [...reviewed].sort((a, b) => a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0);
+    for (const link of sorted) {
+      if (missing.get(link.alias)?.kind !== link.kind || aliases.has(link.alias) || link.namespace === namespace) {
+        reject('Vínculo inválido para esta prévia.');
+      }
+      const previous = providers.get(link.namespace);
+      if (previous && previous !== link.revision) reject('Escolha uma única revisão de cada pacote provedor.');
+      aliases.add(link.alias);
+      providers.set(link.namespace, link.revision);
+    }
+    mapped = mapStudioRecords(namespace, sources, native, known, [...declared, ...sorted]);
+    fingerprint.update(JSON.stringify(sorted));
+  }
   const blocked = blockedStudioRecords(mapped);
   // Rascunhos não carregam travas de pacote. Não ofereça importar uma
   // entrada externa ou outra que dependa dela pela cadeia interna.
@@ -281,7 +317,7 @@ export async function readStudioPackage(manifestFile: string): Promise<StudioIns
   const records = [...libraryRecords.values()];
   for (const row of records.slice().sort((a, b) => a.id.localeCompare(b.id))) fingerprint.update(JSON.stringify(row));
   const revision = fingerprint.digest('hex');
-  return { preview, entries: preview.importLimitExceeded ? [] : entries, revision,
+  return { preview, entries: preview.importLimitExceeded ? [] : entries, revision, sourceDigest,
     library: { revision, namespace, preview, records, assetPaths: [...assets], ...(locks.size ? { externalDependencies: [...locks.values()] } : {}) } };
 }
 

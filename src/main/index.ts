@@ -23,7 +23,7 @@ import { MAX_SOUND_BYTES } from '../shared/map-effect';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
 import type { ContentPayload } from '../shared/protocol/content';
-import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioActivationSchema, type StudioImportResult, type StudioActivation, type StudioRevisionPreview } from '../shared/compendium-studio';
+import { StudioReviewSchema, type StudioReview, StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioActivationSchema, type StudioImportResult, type StudioActivation, type StudioRevisionPreview } from '../shared/compendium-studio';
 import { StudioLibrary } from './db/studio-library';
 import { StudioPackageResolver } from './compendium-studio/resolver';
 import { studioRevisionMigration, studioRevisionSummary } from './compendium-studio/revision-change';
@@ -335,7 +335,8 @@ async function importHomebrew(table: TableController): Promise<HomebrewImport | 
 }
 
 let studioJob: AbortController | undefined;
-let studioPending: { id: string; campaign: string; manifest: string; revision: string; entries: ContentPayload[] } | undefined;
+let studioPending: { id: string; campaign: string; manifest: string; revision: string; entries: ContentPayload[];
+  sourceDigest: string; links: StudioReview['links'] } | undefined;
 function studioDatabasePath(): string { return join(app.getPath('userData'), 'studio-compendium.db'); }
 function studioWorkerPath(): string {
   return app.isPackaged ? studioPreviewWorkerPath.replace(/app\.asar([/\\])/, 'app.asar.unpacked$1') : studioPreviewWorkerPath;
@@ -347,34 +348,42 @@ function withStudioLibrary<T>(run: (library: StudioLibrary) => T): T {
   finally { library.close(); }
 }
 
-async function previewStudioPackage(table: TableController, directory: boolean) {
+async function pickStudioPackage(directory: boolean) {
+  const win = BrowserWindow.getFocusedWindow();
+  const options: Electron.OpenDialogOptions = directory ? {
+    title: 'Abrir pasta da exportação do Compendium Studio', properties: ['openDirectory'],
+  } : {
+    title: 'Abrir pacote do Compendium Studio', properties: ['openFile'],
+    filters: [{ name: 'Manifesto (JSON)', extensions: ['json'] }],
+  };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? undefined : result.filePaths[0];
+}
+
+async function previewStudioPackage(table: TableController, mode?: 'directory' | StudioReview) {
   gmContent(table);
   if (studioJob) throw new TableError('Já existe uma prévia de pacote em andamento.');
   const campaign = table.view()?.state.campaign.id;
   if (!campaign) throw new TableError('Mesa inexistente.');
-  studioPending = undefined;
+  const review = typeof mode === 'object' ? mode : undefined;
+  const pending = review ? currentStudioPending(table, review.previewId) : undefined;
+  if (!pending) studioPending = undefined;
   const job = new AbortController();
   studioJob = job;
   try {
-    const win = BrowserWindow.getFocusedWindow();
-    const options: Electron.OpenDialogOptions = directory ? {
-      title: 'Abrir pasta da exportação do Compendium Studio', properties: ['openDirectory'],
-    } : {
-      title: 'Abrir pacote do Compendium Studio', properties: ['openFile'],
-      filters: [{ name: 'Manifesto (JSON)', extensions: ['json'] }],
-    };
-    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-    const file = result.filePaths[0];
-    if (job.signal.aborted || result.canceled || !file) return null;
+    const file = pending?.manifest ?? await pickStudioPackage(mode === 'directory');
+    if (job.signal.aborted || !file) return null;
     gmContent(table);
     if (campaign !== table.view()?.state.campaign.id) return null;
-    const inspection = await runStudioPreview(studioWorkerPath(), file, job.signal);
+    const links = review?.links ?? [];
+    const inspection = await runStudioPreview(studioWorkerPath(), file, studioDatabasePath(), links, job.signal);
     gmContent(table);
     if (campaign !== table.view()?.state.campaign.id) return null;
-    if (!inspection) return null;
-    const { preview, entries, revision } = inspection;
+    if (!inspection || pending !== studioPending) return null;
+    const { preview, entries, revision, sourceDigest } = inspection;
+    if (pending && pending.sourceDigest !== sourceDigest) throw new TableError('O pacote mudou. Abra o manifesto novamente.');
     const id = randomUUID();
-    studioPending = { id, campaign, manifest: file, revision, entries };
+    studioPending = { id, campaign, manifest: file, revision, entries, links, sourceDigest };
     return { ...preview, installId: id, ...(entries.length ? { importId: id } : {}) };
   } catch (error) {
     throw new TableError(error instanceof Error ? error.message : 'Não foi possível abrir o pacote.');
@@ -393,6 +402,7 @@ function currentStudioPending(table: TableController, id: string) {
 }
 
 async function importStudioPackage(table: TableController, id: string): Promise<StudioImportResult> {
+  if (studioJob) throw new TableError('Aguarde a operação com pacote em andamento.');
   const pending = currentStudioPending(table, id);
   const result = await importStudioEntries(table, pending.entries);
   if (studioPending === pending) studioPending = undefined;
@@ -407,7 +417,7 @@ async function installStudioPackage(table: TableController, id: string) {
   try {
     // Inicialização do esquema antes de abrir o worker de escrita.
     withStudioLibrary(() => undefined);
-    return await runStudioInstall(studioWorkerPath(), pending.manifest, pending.revision, studioDatabasePath(), join(app.getPath('userData'), 'assets'), job.signal);
+    return await runStudioInstall(studioWorkerPath(), pending.manifest, pending.revision, studioDatabasePath(), join(app.getPath('userData'), 'assets'), pending.links, job.signal);
   } catch (error) {
     throw new TableError(error instanceof Error ? error.message : 'Não foi possível instalar o pacote.');
   } finally { studioJob = undefined; }
@@ -703,7 +713,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
   handle(IpcChannel.previewStudioPackage, payload =>
-    previewStudioPackage(table, parse(z.literal('directory').optional(), payload) === 'directory'));
+    previewStudioPackage(table, parse(z.union([z.literal('directory'), StudioReviewSchema]).optional(), payload)));
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
   handle(IpcChannel.importStudioPackage, payload => importStudioPackage(table, parse(UuidSchema, payload)));
   handle(IpcChannel.installStudioPackage, payload => installStudioPackage(table, parse(UuidSchema, payload)));

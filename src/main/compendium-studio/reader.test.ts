@@ -165,6 +165,43 @@ describe('prévia de pacote Compendium Studio', () => {
     expect(undeclared.library.records.find(row => row.collection === 'spells')?.status).toBe('blocked');
   });
 
+  it('vincula só referências ausentes a entradas instaladas do tipo correto e fixa a revisão', async () => {
+    const root = await copyFixture();
+    const file = join(root, 'manifest.json');
+    const alias = 'missing_class';
+    await mutate(root, 'packs/spells.json', StudioPackRecordsSchema, records => {
+      if (records[0]) records[0].classes = [alias];
+    });
+    const before = await readStudioPackage(file);
+    expect(before.preview.review?.missing).toEqual([{ alias, kind: 'class', path: '/classes/0', label: 'Sample spell' }]);
+    const provider = await readStudioPackage(join(contract, 'manifest.json'));
+    const library = StudioLibrary.open(':memory:');
+    try {
+      const { revision } = library.install(provider.library, 1);
+      const entry = library.browse({ revision, query: 'Wayfinder', collection: 'classes', page: 0 }).entries[0];
+      if (!entry) throw new Error('Missing class');
+      const selection = { alias, kind: 'class' as const, revision, id: entry.id };
+      expect(() => library.resolveProviders([{ ...selection, kind: 'item' }])).toThrow('incompatível');
+      expect(() => library.resolveProviders([{ ...selection, revision: 'a'.repeat(64) }])).toThrow('indisponível');
+      const [link] = library.resolveProviders([selection]);
+      if (!link) throw new Error('Missing link');
+      const after = await readStudioPackage(file, [link]);
+      expect(after.sourceDigest).toBe(before.sourceDigest);
+      expect(after.revision).not.toBe(before.revision);
+      expect(after.entries.map(entry => entry.kind)).toEqual(['item']);
+      expect(after.library.records.find(record => record.collection === 'spells')).toMatchObject({
+        status: 'ready', requiresExternalPackage: true,
+        payload: { definition: { classes: [studioDefinitionId(link.namespace, link)] } },
+      });
+      expect(library.install(after.library, 2).externalDependencies).toMatchObject([{ revision, kind: 'class' }]);
+      expect((await readStudioPackage(file, [{ ...link, revision: 'b'.repeat(64) }])).revision).not.toBe(after.revision);
+      expect((await readStudioPackage(file, [])).revision).toBe(before.revision);
+      await expect(readStudioPackage(file, [{ ...link, alias: 'wizard' }])).rejects.toThrow('inválido');
+      await expect(readStudioPackage(file, [{ ...link, kind: 'item' }])).rejects.toThrow('inválido');
+      await expect(readStudioPackage(file, [{ ...link, namespace: before.library.namespace }])).rejects.toThrow('inválido');
+    } finally { library.close(); }
+  });
+
   it('aceita metadados opcionais do novo produtor', async () => {
     const root = await copyFixture();
     await mutate(root, 'manifest.json', StudioManifestSchema, manifest => {
