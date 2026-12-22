@@ -21,7 +21,7 @@ import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dCont
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
 import type { ContentPayload } from '../shared/protocol/content';
-import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioRevisionSchema, type StudioImportResult } from '../shared/compendium-studio';
+import { StudioLibraryQuerySchema, StudioLibrarySelectionSchema, StudioLibraryDetailQuerySchema, StudioReferenceRequestSchema, StudioRevisionSchema, type StudioImportResult } from '../shared/compendium-studio';
 import { StudioLibrary } from './db/studio-library';
 import { StudioPackageResolver } from './compendium-studio/resolver';
 import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
@@ -621,6 +621,16 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     gmContent(table);
     const query = parse(StudioLibraryDetailQuerySchema, payload);
     return withStudioLibrary(library => library.detail(query));
+  });
+  handle(IpcChannel.applyStudioReference, async payload => {
+    gmContent(table);
+    const request = parse(StudioReferenceRequestSchema, payload);
+    try {
+      const data = withStudioLibrary(library => library.prepareReference(request));
+      const result = await table.send(parse(IntentSchema, {kind:'studio.reference',data}));
+      if(result.status!=='applied') throw new TableError(result.status==='rejected'?result.message:'Operação não concluída.');
+      return null;
+    } catch(error) { throw new TableError(error instanceof Error?error.message:'Referência incompatível.'); }
   });
   handle(IpcChannel.importStudioSelection, payload => {
     gmContent(table);

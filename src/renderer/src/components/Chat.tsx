@@ -117,7 +117,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
             <code>{entry.formula}</code>
             {entry.visibility === 'gm' && <span className="tag">secreta</span>}
           </p>
-          <RollResult formula={entry.formula} rolls={entry.rolls} total={entry.total} />
+          <RollResult formula={entry.formula} rolls={entry.rolls} total={entry.total} />{entry.tableResult && <p className="table-roll-result">{entry.tableResult}</p>}
         </li>
       );
     case 'tray_throw': return null;

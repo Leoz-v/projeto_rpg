@@ -1,0 +1,12 @@
+{
+  "fixture_table": {
+    "_id": "test_table",
+    "name": "Sample table",
+    "results": []
+  },
+  "fixture_unique_table": {
+    "_id": "test_unique_table",
+    "name": "Unique table",
+    "results": []
+  }
+}

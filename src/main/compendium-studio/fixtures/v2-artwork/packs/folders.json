@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fixture_folder",
+    "name": "Sample folder"
+  },
+  {
+    "id": "fixture_child",
+    "name": "Nested folder",
+    "parent": "fixture_folder"
+  }
+]

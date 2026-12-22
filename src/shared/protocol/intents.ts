@@ -2,6 +2,7 @@ import { ActiveStudioPackageSchema } from './studio-packages';
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
+import { StudioReferenceIntentDataSchema } from './studio-references';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, NpcLoyaltySchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_PARTY_TRANSFER_TOKENS, MAX_ROUTE_WAYPOINTS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
@@ -164,6 +165,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }) }),
   z.strictObject({ kind: z.literal('content.remove'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
+  z.strictObject({ kind: z.literal('studio.reference'), data: StudioReferenceIntentDataSchema }),
   z.strictObject({ kind: z.literal('chat.clear'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
   z.strictObject({ kind: z.literal('dice.actor_style'), data: z.strictObject({

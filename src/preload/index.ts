@@ -51,6 +51,7 @@ const api: VttApi = {
   listStudioPackages: () => ipcRenderer.invoke(IpcChannel.listStudioPackages),
   browseStudioPackage: query => ipcRenderer.invoke(IpcChannel.browseStudioPackage, query),
   detailStudioEntry: query => ipcRenderer.invoke(IpcChannel.detailStudioEntry, query),
+  applyStudioReference: request => ipcRenderer.invoke(IpcChannel.applyStudioReference, request),
   importStudioSelection: selection => ipcRenderer.invoke(IpcChannel.importStudioSelection, selection),
   previewItemEdit: (request) => ipcRenderer.invoke(IpcChannel.previewItemEdit, request),
   searchItems: (query) => ipcRenderer.invoke(IpcChannel.searchItems, query),

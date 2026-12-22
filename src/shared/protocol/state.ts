@@ -382,6 +382,7 @@ const ChatFreeRollSchema = z.strictObject({
     sharedGroup: SharedDiceGroupPlaybackSchema.optional(),
     rolls: z.array(ChatFreeRollDieSchema),
     total: z.int(),
+    tableResult: z.string().min(1).max(2000).optional(),
     trayPresented: z.literal(true).optional(),
     revealWith: UuidSchema.optional(),
 });

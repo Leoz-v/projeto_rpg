@@ -50,7 +50,13 @@ it('reconstrói arte verificada, pesos de variantes e rejeita arte sem regra', a
     const assets = join(dir, 'assets');
     const images = await installStudioAssets(manifest, pkg.assetPaths, assets);
     const library = StudioLibrary.open(database);
-    try { library.install(pkg, 1, images); } finally { library.close(); }
+    try {
+      library.install(pkg, 1, images);
+      const folder=library.browse({revision:pkg.revision,folder:'fixture_child',query:'',page:0});
+      expect(folder.entries.map(entry=>entry.name)).toEqual(['Sample table']);
+      expect(folder.folderTrail?.map(entry=>entry.name)).toEqual(['Sample folder','Nested folder']);
+      expect(library.detail({revision:pkg.revision,id:'fixture_unique_table'}).nativeAction?.kind).toBe('unsupported');
+    } finally { library.close(); }
     const descriptor = prepareStudioRevision(database, pkg.revision, assets);
     expect(descriptor.records).toBe(3);
     const store = new AssetStore(assets);

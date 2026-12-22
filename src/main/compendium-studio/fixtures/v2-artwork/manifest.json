@@ -44,6 +44,33 @@
       "format": "rules-engine",
       "path": "packs/creatures.json",
       "supplement": "supplements/creatures.json"
+    },
+    {
+      "id": "tables",
+      "type": "rollTable",
+      "title": "Tables",
+      "count": 2,
+      "format": "reference",
+      "path": "packs/tables.json",
+      "supplement": "supplements/tables.json"
+    },
+    {
+      "id": "actors",
+      "type": "actorTemplate",
+      "title": "Actors",
+      "count": 1,
+      "format": "reference",
+      "path": "packs/actors.json",
+      "supplement": "supplements/actors.json"
+    },
+    {
+      "id": "folders",
+      "title": "Folders",
+      "type": "folder",
+      "count": 2,
+      "format": "reference",
+      "path": "packs/folders.json",
+      "supplement": "supplements/folders.json"
     }
   ]
 }

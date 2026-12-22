@@ -1,3 +1,6 @@
+import { journalDrafts, referenceTable, actorNotes } from '../compendium-studio/references';
+import type { StudioReferenceIntentData } from '../../shared/protocol/studio-references';
+import type { StudioReferenceRequest, StudioReferenceCapability } from '../../shared/compendium-studio';
 import type { StudioArtwork } from '../../shared/protocol/studio-packages';
 import { z } from 'zod';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
@@ -15,6 +18,7 @@ const MIGRATIONS = [
   'ALTER TABLE studio_packages ADD COLUMN installed_assets INTEGER NOT NULL DEFAULT 0;' +
   'ALTER TABLE studio_packages ADD COLUMN unsupported_assets INTEGER NOT NULL DEFAULT 0;' +
   'CREATE TABLE studio_assets (revision TEXT NOT NULL REFERENCES studio_packages(revision) ON DELETE CASCADE, path TEXT NOT NULL, status TEXT NOT NULL, sha256 TEXT, PRIMARY KEY(revision,path)) STRICT;',
+  "CREATE INDEX studio_folder ON studio_records(revision, json_extract(metadata, '$.folder'), normalized_name, id);",
 ] as const;
 export const STUDIO_DB_SCHEMA_VERSION = MIGRATIONS.length;
 const PackageRow = z.object({
@@ -88,8 +92,10 @@ export class StudioLibrary {
   browse(query: StudioLibraryQuery): StudioLibraryPage {
     const key = searchKey(query.query);
     const params = [query.revision, key];
-    const filter = 'revision = ? AND instr(normalized_name, ?) > 0' + (query.collection ? ' AND collection = ?' : '');
+    const filter = 'revision = ? AND instr(normalized_name, ?) > 0' + (query.collection ? ' AND collection = ?' : '') +
+      (query.folder ? " AND json_extract(metadata, '$.folder') = ?" : '');
     if (query.collection) params.push(query.collection);
+    if (query.folder) params.push(query.folder);
     const total = z.object({ total: z.number() }).parse(this.db.prepare('SELECT count(*) AS total FROM studio_records WHERE ' + filter).get(...params)).total;
     const page = Math.min(query.page, Math.max(0, Math.ceil(total / STUDIO_LIBRARY_PAGE_SIZE) - 1));
     const entries = this.db.prepare('SELECT id,name,collection,source_pack,status,dependency_count FROM studio_records WHERE ' + filter +
@@ -98,15 +104,34 @@ export class StudioLibrary {
         const row = RecordRow.parse(raw);
         return { id: row.id, name: row.name, collection: row.collection, sourcePack: row.source_pack, status: row.status, dependencyCount: row.dependency_count };
       });
-    return { total, page, entries };
+    const folderTrail = query.folder ? this.folderTrail(query.revision, query.folder) : undefined;
+    return { total, page, entries, ...(folderTrail ? {folderTrail} : {}) };
   }
 
 
+  private folderTrail(revision:string,id:string):{id:string;name:string}[] {
+    const read=this.db.prepare("SELECT name, json_extract(metadata,'$.folder') AS parent FROM studio_records WHERE revision=? AND id=? AND collection='folders'");
+    const trail:{id:string;name:string}[]=[];
+    const visited=new Set<string>();
+    let current:string|undefined=id;
+    while(current && !visited.has(current) && trail.length<32) {
+      visited.add(current);
+      const row=z.object({name:z.string(),parent:z.string().nullable()}).safeParse(read.get(revision,current));
+      if(!row.success) {
+        if(!trail.length) throw new Error('Pasta não encontrada na revisão.');
+        break;
+      }
+      trail.unshift({id:current,name:row.data.name});
+      current=row.data.parent??undefined;
+    }
+    return trail;
+  }
+
   detail(query: StudioLibraryDetailQuery): StudioLibraryDetail {
-    const raw = this.db.prepare('SELECT id,name,source_id,source_pack,metadata,reference,payload,automation FROM studio_records WHERE revision=? AND id=?')
+    const raw = this.db.prepare('SELECT id,name,collection,source_id,source_pack,metadata,reference,payload,automation FROM studio_records WHERE revision=? AND id=?')
       .get(query.revision, query.id);
     const row = z.object({
-      id: z.string(), name: z.string(), source_id: z.string(), source_pack: z.string(), metadata: z.string(),
+      id: z.string(), name: z.string(), collection: z.string(), source_id: z.string(), source_pack: z.string(), metadata: z.string(),
       reference: z.string().nullable(), payload: z.string().nullable(), automation: z.string().nullable(),
     }).parse(raw);
     const metadata = z.object({ folder: z.string().optional(), image: z.string().optional(), token: z.string().optional(), tokenVariants: z.array(z.string()).optional(), links: z.record(z.string(), z.string()) }).parse(JSON.parse(row.metadata));
@@ -153,7 +178,48 @@ export class StudioLibrary {
     const token = hash(metadata.token) ?? metadata.tokenVariants?.map(hash).find(value => value !== undefined);
     if (artwork) result.artwork = artwork;
     if (token) result.token = token;
+    if (['journals','tables','actors'].includes(row.collection)) {
+      result.nativeAction = this.referenceCapability(query, row.collection, row.name, row.reference);
+    }
     return result;
+  }
+
+  private linkName(revision:string,id:string):string|undefined {
+    const found=z.object({name:z.string()}).safeParse(this.db.prepare('SELECT name FROM studio_records WHERE revision=? AND id=?').get(revision,id));
+    return found.success?found.data.name:undefined;
+  }
+
+  private referenceCapability(query:StudioLibraryDetailQuery,collection:string,name:string,raw:string|null):StudioReferenceCapability {
+    try {
+      const record=z.record(z.string(),z.unknown()).parse(JSON.parse(raw??'null'));
+      if(collection==='journals') return {kind:'journal',pages:journalDrafts(record,name,id=>this.linkName(query.revision,id)).length};
+      if(collection==='tables') {
+        const table=referenceTable(record,name,id=>this.linkName(query.revision,id));
+        return {kind:'table',formula:table.formula,rows:table.rows.length};
+      }
+      actorNotes(record,name);
+      return {kind:'actor'};
+    } catch(error) {
+      return {kind:'unsupported',reason:error instanceof Error?error.message.slice(0,300):'Referência incompatível.'};
+    }
+  }
+
+  prepareReference(request:StudioReferenceRequest):StudioReferenceIntentData {
+    const raw=this.db.prepare('SELECT collection,name,reference FROM studio_records WHERE revision=? AND id=?').get(request.revision,request.id);
+    const row=z.object({collection:z.string(),name:z.string(),reference:z.string()}).parse(raw);
+    const record=z.record(z.string(),z.unknown()).parse(JSON.parse(row.reference));
+    const action=request.action;
+    if(action.kind==='journal' && row.collection==='journals') {
+      return {action:'journal',target:action.target,entries:journalDrafts(record,row.name,id=>this.linkName(request.revision,id)).map(entry=>({...entry,visibility:action.visibility}))};
+    }
+    if(action.kind==='table' && row.collection==='tables') {
+      return {action:'table',table:referenceTable(record,row.name,id=>this.linkName(request.revision,id)),visibility:action.visibility};
+    }
+    if(action.kind==='actor' && row.collection==='actors') {
+      const portrait=this.detail(request).artwork;
+      return {action:'actor',name:row.name.slice(0,100),notes:actorNotes(record,row.name),...(portrait?{portrait}:{}),...(action.ownerId?{ownerId:action.ownerId}:{})};
+    }
+    throw new Error('A operação não corresponde à coleção de origem.');
   }
 
   *readyEntriesWithArtwork(revision: string): Generator<{ payload: ContentPayload; artwork?: StudioArtwork }> {

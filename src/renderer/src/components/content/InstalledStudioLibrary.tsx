@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import type { TableView } from '../../../../shared/ipc';
+import { StudioReferenceActions } from './StudioReferenceActions';
 import type { StudioInstalledPackage, StudioLibraryPage, StudioLibraryDetail } from '../../../../shared/compendium-studio';
 import { STUDIO_LIBRARY_PAGE_SIZE } from '../../../../shared/compendium-studio';
 import { SidebarSection } from '../SidebarSection';
@@ -7,10 +9,11 @@ import { confirmAction } from '../../store/confirm';
 
 const STATUS: Record<string, string> = { ready: 'Compatível', reference: 'Referência', blocked: 'Vínculos pendentes', invalid: 'Incompatível' };
 
-export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: number; activePackages: ActiveStudioPackage[] }) {
+export function InstalledStudioLibrary({ refresh, activePackages, view }: { refresh: number; activePackages: ActiveStudioPackage[]; view: TableView }) {
   const [packages, setPackages] = useState<StudioInstalledPackage[]>([]);
   const [revision, setRevision] = useState('');
   const [collection, setCollection] = useState('');
+  const [folder,setFolder] = useState('');
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -39,13 +42,13 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
   useEffect(() => {
     if (!revision) return;
     let live = true;
-    void window.vtt.browseStudioPackage({ revision, query, page, ...(collection ? { collection } : {}) }).then(response => {
+    void window.vtt.browseStudioPackage({ revision, query, page, ...(collection ? { collection } : {}), ...(folder ? {folder} : {}) }).then(response => {
       if (!live) return;
       if (response.ok) setResult(response.value);
       else setError(response.error.message);
     }).catch(() => { if (live) setError('Não foi possível pesquisar o pacote.'); });
     return () => { live = false; };
-  }, [revision, query, page, collection]);
+  }, [revision, query, page, collection, folder]);
   useEffect(() => {
     if (!revision || !detailId) return;
     let live = true;
@@ -62,7 +65,10 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
   }
   function changePackage(value: string) {
     setDetailId(''); setDetail(null);
-    setRevision(value); setCollection(''); setQuery(''); setInput(''); setPage(0); setSelected(new Map()); setResult(null); setOutcome(''); setError('');
+    setRevision(value); setFolder(''); setCollection(''); setQuery(''); setInput(''); setPage(0); setSelected(new Map()); setResult(null); setOutcome(''); setError('');
+  }
+  function openFolder(id:string) {
+    setFolder(id);setPage(0);setCollection('');setQuery('');setInput('');setResult(null);setDetailId('');setDetail(null);
   }
   function toggle(id: string, name: string) {
     setSelected(previous => {
@@ -142,6 +148,10 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
           </label>
           <button type="submit" className="secondary small">Pesquisar</button>
         </form>
+        {folder && <nav aria-label="Pasta do pacote" className="row">
+          <button type="button" className="secondary small" onClick={()=>{openFolder('');}}>Todas as pastas</button>
+          {result?.folderTrail?.map(part=><button type="button" className="secondary small" key={part.id} disabled={part.id===folder} onClick={()=>{openFolder(part.id);}}>{part.name}</button>)}
+        </nav>}
         {result && <>
           <p role="status" className="hint">{result.total} resultados</p>
           <ul className="content-transfer-list content-transfer-rows">
@@ -150,6 +160,7 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
                 <input type="checkbox" disabled={entry.status !== 'ready' || busy} checked={selected.has(entry.id)} onChange={() => { toggle(entry.id, entry.name); }} />
                 <span>{entry.name}</span>
               </label>
+              {entry.collection==='folders' && <button type="button" className="secondary small" onClick={()=>{openFolder(entry.id);}}>Abrir pasta {entry.name}</button>}
               <button type="button" className="secondary small" onClick={() => { openDetail(entry.id); }}>Ver {entry.name}</button>
               <span className="hint">{entry.collection} · {STATUS[entry.status]}{entry.dependencyCount > 0 ? ' · ' + String(entry.dependencyCount) + ' vínculos' : ''}</span>
             </li>)}
@@ -168,6 +179,7 @@ export function InstalledStudioLibrary({ refresh, activePackages }: { refresh: n
           {detail.token && detail.token !== detail.artwork && <img src={'vtt-asset://' + detail.token} alt="Token de origem" draggable={false} style={{ maxWidth: 100, maxHeight: 100, objectFit: 'contain' }} />}
           {detail.hasAutomation && <p className="hint">Programa de automação preservado, não executado.</p>}
           {detail.sections.map((section, index) => <div key={index} className="stack"><strong>{section.title}</strong><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{section.text}</p></div>)}
+          <StudioReferenceActions key={revision+":"+detail.id} detail={detail} revision={revision} view={view} />
           {detail.links.map(link => <button key={link.id} type="button" className="secondary small" onClick={() => { openDetail(link.id); }}>{link.name}</button>)}
         </section>}
 

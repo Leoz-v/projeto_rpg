@@ -1,6 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
-import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery } from './compendium-studio';
+import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -78,6 +78,7 @@ export const IpcChannel = {
   listStudioPackages: 'content:list-studio-packages',
   browseStudioPackage: 'content:browse-studio-package',
   detailStudioEntry: 'content:detail-studio-entry',
+  applyStudioReference: 'content:apply-studio-reference',
   importStudioSelection: 'content:import-studio-selection',
   previewItemEdit: 'content:preview-item-edit',
   inventoryLabels: 'compendium:inventory-labels',
@@ -586,6 +587,7 @@ export interface VttApi {
   listStudioPackages(): Promise<IpcResult<StudioInstalledPackage[]>>;
   browseStudioPackage(query: StudioLibraryQuery): Promise<IpcResult<StudioLibraryPage>>;
   detailStudioEntry(query: StudioLibraryDetailQuery): Promise<IpcResult<StudioLibraryDetail>>;
+  applyStudioReference(request: StudioReferenceRequest): Promise<IpcResult<null>>;
   importStudioSelection(selection: StudioLibrarySelection): Promise<IpcResult<StudioImportResult>>;
   /** O que a mecânica nova de um item publicado muda nas cópias da mesa (nota 0248), sem alterar nada. Só o mestre. */
   previewItemEdit(request: { contentId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;

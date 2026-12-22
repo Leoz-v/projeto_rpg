@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { StudioReferenceTargetSchema } from './protocol/studio-references';
+import { UuidSchema } from './protocol/common';
 
 /** Contrato v2 do Compendium Studio. Não é um arquivo de homebrew. */
 export const STUDIO_FORMAT_VERSION = 2;
@@ -123,6 +125,7 @@ export const StudioLibraryQuerySchema = z.strictObject({
   revision: StudioRevisionSchema,
   query: z.string().max(120),
   collection: z.string().max(50).optional(),
+  folder: Id.optional(),
   page: z.int().min(0).max(2000),
 });
 export type StudioLibraryQuery = z.infer<typeof StudioLibraryQuerySchema>;
@@ -156,6 +159,7 @@ export interface StudioLibraryEntry {
 }
 export interface StudioLibraryPage {
   entries: StudioLibraryEntry[];
+  folderTrail?: {id:string;name:string}[];
   total: number;
   page: number;
 }
@@ -169,8 +173,23 @@ export interface StudioLibraryDetail {
   sourcePack: string;
   folder?: string;
   hasAutomation: boolean;
+  nativeAction?: StudioReferenceCapability;
   artwork?: string;
   token?: string;
   sections: { title: string; text: string }[];
   links: { id: string; name: string }[];
 }
+
+export const StudioReferenceRequestSchema = StudioLibraryDetailQuerySchema.extend({
+  action: z.discriminatedUnion('kind', [
+    z.strictObject({kind:z.literal('journal'),target:StudioReferenceTargetSchema,visibility:z.enum(['private','shared'])}),
+    z.strictObject({kind:z.literal('table'),visibility:z.enum(['public','gm'])}),
+    z.strictObject({kind:z.literal('actor'),ownerId:UuidSchema.optional()}),
+  ]),
+});
+export type StudioReferenceRequest = z.infer<typeof StudioReferenceRequestSchema>;
+export type StudioReferenceCapability =
+  | {kind:'journal'; pages:number}
+  | {kind:'table'; formula:string; rows:number}
+  | {kind:'actor'}
+  | {kind:'unsupported'; reason:string};

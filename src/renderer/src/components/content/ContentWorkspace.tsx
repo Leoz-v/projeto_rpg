@@ -65,7 +65,7 @@ export function ContentWorkspace({ view }: { view: TableView }) {
   return <>
     <HomebrewTransfer view={view} />
     <StudioPackagePreview key={view.state.campaign.id} onInstalled={() => { setStudioRefresh(value => value + 1); }} />
-    <InstalledStudioLibrary key={view.state.campaign.id} refresh={studioRefresh} activePackages={view.state.compendiumPackages ?? []} />
+    <InstalledStudioLibrary view={view} key={view.state.campaign.id} refresh={studioRefresh} activePackages={view.state.compendiumPackages ?? []} />
     <BatchContentPublish key={view.state.campaign.id} records={records} />
     {CONTENT_EDITORS.map(entry => <KindSection key={entry.kind} editor={entry} records={records.filter(r => r.kind === entry.kind)} onOpen={setOpenId} />)}
     {open && editor && createPortal(

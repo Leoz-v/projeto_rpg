@@ -1,0 +1,36 @@
+[
+  {
+    "id": "fixture_table",
+    "name": "Sample table",
+    "formula": "1d6",
+    "replacement": true,
+    "results": [
+      {
+        "id": "a",
+        "range": [
+          1,
+          6
+        ],
+        "weight": 1,
+        "text": "A secret reward."
+      }
+    ]
+  },
+  {
+    "id": "fixture_unique_table",
+    "name": "Unique table",
+    "formula": "1d6",
+    "replacement": false,
+    "results": [
+      {
+        "id": "a",
+        "range": [
+          1,
+          6
+        ],
+        "weight": 1,
+        "text": "Unique reward."
+      }
+    ]
+  }
+]

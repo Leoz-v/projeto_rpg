@@ -3,7 +3,10 @@
     "equipment": 1,
     "spells": 1,
     "journals": 1,
-    "creatures": 1
+    "creatures": 1,
+    "tables": 2,
+    "actors": 1,
+    "folders": 2
   },
   "skipped": [],
   "review": [],
@@ -48,8 +51,8 @@
     "errorCount": 0,
     "warningCount": 0,
     "counts": {
-      "packs": 4,
-      "records": 4,
+      "packs": 7,
+      "records": 9,
       "assets": 3,
       "dependencies": 0,
       "automation": 0
