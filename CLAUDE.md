@@ -226,6 +226,8 @@ A seleção de pasta do Studio procura apenas o manifesto na raiz escolhida ou e
 
 A cópia `.vttbackup` em Sessão inclui o estado da campanha e os fragmentos e a arte das revisões ativas. O worker confere os vínculos e hashes antes de restaurar uma campanha independente, sem instalar a biblioteca de origem (nota 0305). O JSON de emergência continua disponível separadamente.
 
+A remoção local verifica a mesa em memória, as campanhas indexadas e as travas dos demais pacotes. Preserve o cache compartilhado de assets (nota 0315).
+
 A extensão v1 do manifesto v2 compartilha a revisão dos schemas, a identidade de origem e o cálculo do resumo de conteúdo com o exportador. Versões incompatíveis são recusadas na prévia. Pacotes anteriores sem extensão continuam aceitos (nota 0306).
 
 ## Histórico do projeto

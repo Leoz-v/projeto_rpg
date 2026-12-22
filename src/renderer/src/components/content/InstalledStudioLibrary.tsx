@@ -121,6 +121,25 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
     } catch { setError('Não foi possível desativar o pacote.'); }
     finally { setBusy(false); }
   }
+  async function removeRevision() {
+    if (busy || !active) return;
+    setBusy(true); setError(''); setOutcome('');
+    try {
+      if (!await confirmAction({
+        title: 'Remover revisão da biblioteca?',
+        detail: active.title + ' · ' + active.version + ' (' + active.revision.slice(0, 12) +
+          '). Para consultar as entradas novamente, reinstale o pacote. As imagens em cache e os rascunhos serão preservados.',
+        action: 'Remover revisão',
+      })) return;
+      const response = await window.vtt.removeStudioRevision(active.revision);
+      if (!response.ok) { setError(response.error.message); return; }
+      setPackages(response.value);
+      changePackage(response.value[0]?.revision ?? '');
+      setOutcome('Revisão removida da biblioteca local.');
+    } catch { setError('Não foi possível remover a revisão.'); }
+    finally { setBusy(false); }
+  }
+
   async function importSelection() {
     if (!revision || !selected.size || busy) return;
     setBusy(true); setError(''); setOutcome('');
@@ -159,6 +178,10 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
             void navigator.clipboard.writeText(active.revision).then(() => { setOutcome('Identidade da revisão copiada.'); })
               .catch(() => { setError('Não foi possível copiar a identidade.'); });
           }}>Copiar revisão</button>
+          {refreshArtwork ? <p className="hint">Desative esta revisão antes de removê-la.</p> :
+            <button type="button" className="secondary small" disabled={busy} onClick={() => { void removeRevision(); }}>
+              Remover revisão da biblioteca…
+            </button>}
         </details>
         <p className="hint">{active.records} entradas · {active.ready} compatíveis · {active.installedAssets} imagens · {active.unsupportedAssets} formatos não suportados</p>
         {active.externalDependencies?.length ? <details>

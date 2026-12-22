@@ -82,6 +82,7 @@ export const IpcChannel = {
   enableStudioPackage: 'content:enable-studio-package',
   previewStudioRevision: 'content:preview-studio-revision',
   listStudioPackages: 'content:list-studio-packages',
+  removeStudioRevision: 'content:remove-studio-revision',
   browseStudioPackage: 'content:browse-studio-package',
   detailStudioEntry: 'content:detail-studio-entry',
   applyStudioReference: 'content:apply-studio-reference',
@@ -598,6 +599,7 @@ export interface VttApi {
   enableStudioPackage(request: StudioActivation): Promise<IpcResult<StudioRevisionPreview>>;
   previewStudioRevision(request: StudioActivation): Promise<IpcResult<StudioRevisionPreview>>;
   listStudioPackages(): Promise<IpcResult<StudioInstalledPackage[]>>;
+  removeStudioRevision(revision: string): Promise<IpcResult<StudioInstalledPackage[]>>;
   browseStudioPackage(query: StudioLibraryQuery): Promise<IpcResult<StudioLibraryPage>>;
   detailStudioEntry(query: StudioLibraryDetailQuery): Promise<IpcResult<StudioLibraryDetail>>;
   applyStudioReference(request: StudioReferenceRequest): Promise<IpcResult<null>>;

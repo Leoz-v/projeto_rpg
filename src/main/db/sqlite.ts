@@ -8,6 +8,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 export type Database = DatabaseSync;
 
+export function openReadOnlyDatabase(path: string): Database {
+  return new DatabaseSync(path, { readOnly: true });
+}
+
 /** Abre (ou cria) o banco com os PRAGMAs do CLAUDE.md. `:memory:` nos testes. */
 export function openDatabase(path: string): Database {
   const db = new DatabaseSync(path);

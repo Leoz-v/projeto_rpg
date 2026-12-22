@@ -8,6 +8,7 @@ import { STUDIO_LIBRARY_PAGE_SIZE, StudioLibraryStatusSchema, type StudioInstall
 import type { StudioLibraryPackage, StudioLibraryAsset } from '../compendium-studio/library-data';
 import { openDatabase, transaction, type Database } from './sqlite';
 import { migrate } from './migrate';
+import type { CampaignLibrary } from './library';
 
 const MIGRATIONS = [
   'CREATE TABLE studio_packages (revision TEXT PRIMARY KEY, namespace TEXT NOT NULL, title TEXT NOT NULL, version TEXT NOT NULL, source TEXT, records INTEGER NOT NULL, ready INTEGER NOT NULL, installed_at INTEGER NOT NULL, collections TEXT NOT NULL) STRICT;' +
@@ -62,6 +63,21 @@ export class StudioLibrary {
   list(): StudioInstalledPackage[] {
     return this.db.prepare('SELECT * FROM studio_packages ORDER BY title, installed_at DESC, revision').all()
       .map(row => packageSummary(PackageRow.parse(row)));
+  }
+
+  removeRevision(revision: string, campaigns: Pick<CampaignLibrary, 'assertStudioRevisionUnused'>): StudioInstalledPackage[] {
+    return transaction(this.db, () => {
+      const installed = this.list();
+      if (!installed.some(pkg => pkg.revision === revision)) throw new Error('Revisão não instalada.');
+      const dependent = installed.find(pkg => pkg.externalDependencies?.some(lock => lock.revision === revision));
+      if (dependent) {
+        throw new Error('A revisão é necessária para ' + dependent.title + ' (' + dependent.revision.slice(0, 12) + '). Remova a dependente primeiro.');
+      }
+      campaigns.assertStudioRevisionUnused(revision);
+      // A cascata apaga registros e índices locais. O AssetStore também atende outras revisões e campanhas.
+      this.db.prepare('DELETE FROM studio_packages WHERE revision=?').run(revision);
+      return installed.filter(pkg => pkg.revision !== revision);
+    });
   }
 
   install(pkg: StudioLibraryPackage, now: number, assets: readonly StudioLibraryAsset[] = []): StudioInstalledPackage {
