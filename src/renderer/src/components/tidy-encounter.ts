@@ -1,6 +1,10 @@
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
-import type { TidyEncounterMember, TidyEncounterSheetData } from '../tidy';
+import type { TidyEncounterMember, TidyEncounterSheetData, TidyGroupMember, TidyGroupTrait } from '../tidy';
 import { currentHitPoints } from 'rules-engine/hit-points';
+import type { EncounterBlueprint } from '../../../shared/protocol';
+import { SIZE_LABEL } from './sheet-labels';
+import { npcCreatureTypeLabel, npcMovementPills } from '../tidy/quadrone/components/NpcTraits';
+import { senseLabel } from '../tidy/quadrone/labels';
 
 export type EncounterMember = TidyEncounterMember & { crKnown: boolean; xpKnown: boolean; current: boolean };
 export type EncounterData = Omit<TidyEncounterSheetData, 'members'> & {
@@ -8,6 +12,50 @@ export type EncounterData = Omit<TidyEncounterSheetData, 'members'> & {
   round?: number;
   supportsTreasure: false;
 };
+
+function blockStatistics(id: string, name: string, image: string | null, block: MonsterBlockView): TidyGroupMember {
+  const creature = block.creature;
+  const trait = (label: string): TidyGroupTrait => ({ key: label, label });
+  const speeds = npcMovementPills(creature.speed).map(pill => ({ key: pill.key ?? pill.label, label: pill.label, ...(typeof pill.value === 'number' ? { value: pill.value } : {}), ...(pill.units ? { units: pill.units } : {}) }));
+  const defenses = block.defenses;
+  const senses = (defenses?.senseEntries ?? []).map(entry => ({ key: entry.sense, label: senseLabel(entry.sense), value: entry.feet, units: 'ft' }));
+  const specials = [
+    ...(defenses?.resistances ?? []).map(label => 'Resistência: ' + label),
+    ...(defenses?.immunities ?? []).map(label => 'Imunidade: ' + label),
+    ...(defenses?.vulnerabilities ?? []).map(label => 'Vulnerabilidade: ' + label),
+    ...(defenses?.conditionImmunities ?? []).map(label => 'Imunidade a condição: ' + label),
+    ...creature.notes,
+  ].map(trait);
+  return {
+    id, name, image, actorType: 'npc', contributesStatistics: true, hp: { value: creature.hp.average, max: creature.hp.average },
+    passivePerception: creature.passivePerception,
+    skills: Object.fromEntries((block.skillEntries ?? []).map(entry => [entry.key, {
+      ability: entry.ability, total: entry.bonus, ...(entry.passive !== undefined ? { passive: entry.passive } : {}),
+      ...(entry.proficiency === undefined ? {} : { proficient: entry.proficiency > 0 }),
+    }])),
+    traits: {
+      languages: creature.languages ? [trait(creature.languages)] : [],
+      speeds, senses, specials,
+    },
+  };
+}
+
+export function plannedEncounterMembers(variant: EncounterBlueprint['variants'][number], blocks: ReadonlyMap<string, MonsterBlockView>): EncounterMember[] {
+  return variant.enemies.map((row, index) => {
+    const block = blocks.get(row.monsterId), creature = block?.creature;
+    const id = 'planned:' + variant.name + ':' + String(index);
+    const name = creature?.name ?? row.monsterId;
+    const image = block?.artwork ? 'vtt-asset://' + block.artwork : null;
+    return {
+      id, name, image, planned: true, quantity: row.positions.length, minQuantity: row.min,
+      cr: creature?.cr ?? 0, xp: creature?.xp ?? 0, crKnown: !!creature, xpKnown: !!creature, current: false,
+      ...(creature ? { subtitle: creature.size.map(size => SIZE_LABEL[size]).join(' / ') + ' · ' + npcCreatureTypeLabel(creature),
+        creatureType: npcCreatureTypeLabel({ ...creature, tags: [] }), ac: creature.ac,
+        hp: { value: creature.hp.average, max: creature.hp.average } } : {}),
+      ...(block ? { statistics: blockStatistics(id, name, image, block) } : {}),
+    };
+  });
+}
 
 /** Antes do combate, os tokens do mapa; durante, a ordem autoritativa de turnos. */
 export function encounterTokenIds(view: TableView, mapId: string): string[] {
@@ -24,17 +72,22 @@ export function buildEncounterData(view: TableView, mapId: string,
   const combat = state.combat;
   const initiative = new Map(combat?.combatants.map((entry) => [entry.tokenId, entry.initiative]));
   const currentId = combat?.preparing || combat?.hiddenTurn ? undefined : combat?.combatants[combat.turn]?.tokenId;
-  const members = (combat || !roster ? encounterTokenIds(view, mapId) : roster.filter((id) => state.tokens[id]?.mapId === mapId)).flatMap((id): EncounterMember[] => {
+  const members = (!roster ? encounterTokenIds(view, mapId) : roster.filter((id) => state.tokens[id]?.mapId === mapId)).flatMap((id): EncounterMember[] => {
     const token = state.tokens[id];
     if (!token) return [];
     const character = token.characterId === null ? undefined : state.characters[token.characterId];
     const monsterId = token.form?.monsterId ?? token.monsterId;
-    const block = monsterId === null ? undefined : blocks.get(monsterId)?.creature;
+    const resolved = monsterId === null ? undefined : blocks.get(monsterId);
+    const block = resolved?.creature;
     const hpMax = character && Object.hasOwn(maxima, character.id) ? maxima[character.id] : token.hp?.max;
     const hpState = character ? character.hp : token.hp;
     const earnsXp = !character && token.monsterId !== null && token.summon === null;
+    const hash = character ? character.portrait ?? token.image : token.npcPortrait === undefined ? token.image ?? resolved?.artwork : token.npcPortrait;
+    const image = hash ? 'vtt-asset://' + hash : null;
     return [{
-      id: token.id, tokenId: token.id, name: token.name, quantity: 1,
+      id: token.id, tokenId: token.id, name: token.name, image, quantity: 1,
+      ...(block && !character ? { subtitle: SIZE_LABEL[token.size] + ' · ' + npcCreatureTypeLabel(block), creatureType: npcCreatureTypeLabel({ ...block, tags: [] }) } : { subtitle: character ? 'Personagem' : SIZE_LABEL[token.size] }),
+      ...(resolved && !character ? { statistics: blockStatistics(token.id, token.name, image, resolved) } : {}),
       cr: block?.cr ?? 0, crKnown: block !== undefined && !character,
       xp: earnsXp ? block?.xp ?? 0 : 0, xpKnown: !earnsXp || block !== undefined,
       initiative: initiative.get(id) ?? null, current: id === currentId,

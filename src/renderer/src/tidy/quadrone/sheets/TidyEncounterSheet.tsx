@@ -9,6 +9,7 @@ import { useTidyTheme } from '../theme/engine';
 import type { TidyTheme } from '../types';
 import { SheetWindow } from './SheetWindow';
 import { SecondaryActorPortrait } from './SecondaryActorPortrait';
+import { GroupStatisticsSidebar } from './GroupStatisticsSidebar';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { TidyTabs } from '../components/TidyTabs';
 import { useActorTabs } from '../components/useActorTabs';
@@ -19,6 +20,11 @@ export interface TidyEncounterSheetProps {
   encounter: TidyEncounterSheetData;
   isGm?: boolean;
   onStartCombat?: () => void;
+  onPlaceMembers?: () => void;
+  unlocked?: boolean;
+  onToggleUnlocked?: () => void;
+  sidebarPanel?: ReactNode;
+  navigationPanel?: ReactNode;
   /** Host-authoritative combat controls, including selection and surprise. */
   combatPanel?: ReactNode;
   /** Host-owned saved encounter editor and treasure controls. */
@@ -52,7 +58,7 @@ export function TidyEncounterSheet(props: TidyEncounterSheetProps) {
 function EncounterSheetInstance({
   encounter,
   isGm = false,
-  onStartCombat,
+  onStartCombat, onPlaceMembers, unlocked = false, onToggleUnlocked, sidebarPanel, navigationPanel,
   combatPanel,
   managementPanel,
   lootPanel,
@@ -64,6 +70,7 @@ function EncounterSheetInstance({
   api = tidy5eProjetoRpgApi,
 }: TidyEncounterSheetProps) {
   useTidyExtensions(api);
+  const [emphasized, setEmphasized] = useState<string | undefined>();
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
   const { openMenu } = useTidyContextMenu();
   const [menusEnabled]=useTidySetting('useContextMenu');
@@ -82,8 +89,15 @@ function EncounterSheetInstance({
 
   const totalCreatures = encounter.members.reduce((sum, m) => sum + m.quantity, 0);
   const totalXp = encounter.members.reduce((sum, m) => sum + (m.xpKnown === false ? 0 : m.xp * m.quantity), 0);
-  const xpLabel = `${totalXp.toLocaleString('pt-BR')}${encounter.members.some((m) => m.xpKnown === false) ? '+' : ''} XP`;
-  const turnOrder = encounter.round !== undefined ? encounter.members : [...encounter.members].sort((a, b) => (b.initiative ?? -99) - (a.initiative ?? -99));
+  const minimumCreatures = encounter.members.reduce((sum, m) => sum + (m.minQuantity ?? m.quantity), 0);
+  const countLabel = minimumCreatures === totalCreatures ? String(totalCreatures) : minimumCreatures + '–' + totalCreatures;
+  const types = new Map<string, number>();
+  for (const member of encounter.members) if (member.creatureType) types.set(member.creatureType, (types.get(member.creatureType) ?? 0) + member.quantity);
+  const statistics = encounter.members.flatMap(member => member.statistics ? [member.statistics] : []);
+  const minimumXp = encounter.members.reduce((sum, m) => sum + (m.xpKnown === false ? 0 : m.xp * (m.minQuantity ?? m.quantity)), 0);
+  const xpLabel = `${minimumXp !== totalXp ? minimumXp.toLocaleString("pt-BR")+"–" : ""}${totalXp.toLocaleString('pt-BR')}${encounter.members.some((m) => m.xpKnown === false) ? '+' : ''} XP`;
+  const combatMembers = encounter.combatMembers ?? encounter.members;
+  const turnOrder = encounter.round !== undefined ? combatMembers : [...combatMembers].sort((a, b) => (b.initiative ?? -99) - (a.initiative ?? -99));
 
   const sheetCtx = { sheetKind: 'encounter' as const, encounter, isGm };
   const headerControls = api
@@ -93,7 +107,7 @@ function EncounterSheetInstance({
     .getRegisteredEncounterTabs()
     .filter((t) => extensionEnabled(t.id, t.enabled, sheetCtx));
   const tabSelection = useActorTabs([
-    { id: 'members', title: `Criaturas (${totalCreatures})`, iconClass: 'fas fa-skull' },
+    { id: 'members', title: `Criaturas (${countLabel})`, iconClass: 'fas fa-skull' },
     { id: 'combat', title: 'Combate', iconClass: 'fas fa-dice-d20' },
     { id: 'inventory', title: 'Tesouro', iconClass: 'fas fa-coins', available: encounter.supportsTreasure !== false },
     { id: 'description', title: 'Descrição', iconClass: 'fas fa-book-open' },
@@ -103,7 +117,8 @@ function EncounterSheetInstance({
     <SheetWindow
       extensionApi={api}
       floating={floating}
-      sheetClass="actor encounter"
+      sheetClass={"actor encounter " + (unlocked ? "sheet-mode-edit" : "sheet-mode-play")}
+      compactActorHeader editInTitle canEdit={isGm && !!onToggleUnlocked} unlocked={unlocked} {...(onToggleUnlocked ? { onToggleUnlocked } : {})}
       sheetId={encounter.id}
       title={encounter.name}
       subtitle={`${totalCreatures} criatura${totalCreatures === 1 ? '' : 's'} · ${xpLabel}`}
@@ -123,21 +138,20 @@ function EncounterSheetInstance({
               <h1 className="actor-name flex1">
                 <span>{encounter.name}</span>
               </h1>
-              {isGm && onStartCombat && !encounter.inCombat && !combatPanel && (
-                <button
-                  type="button"
-                  className="button button-primary button-small"
-                  onClick={onStartCombat}
-                >
-                  <i className="fas fa-dice-d20" /> {encounter.inCombat ? 'Em Combate' : 'Iniciar Combate'}
-                </button>
-              )}
             </div>
             <div className="actor-subtitle flexrow" style={{ gap: '0.5rem' }}>
               <span className="font-label-medium color-text-lighter">
-                {totalCreatures} criaturas · {xpLabel}{encounter.round !== undefined && ` · Rodada ${encounter.round}`}
+                {countLabel} criaturas · {xpLabel}{encounter.round !== undefined && ` · Rodada ${encounter.round}`}
               </span>
+              {encounter.planned && <span className="pill">Modelo · máximo na composição</span>}
+              {[...types].map(([type,count])=><span key={type} className="font-label-medium color-text-gold">{type} <b>{count}</b></span>)}
+              {encounter.wealth !== undefined && <span className="font-label-medium color-text-gold"><i className="fas fa-coins" /> {encounter.wealth.toLocaleString('pt-BR')} PO</span>}
             </div>
+            {isGm && <div className="sheet-header-actions flexrow encounter-header-actions">
+              {onPlaceMembers && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</button>}
+              {onStartCombat && !encounter.inCombat && <button type="button" className="button button-gold" onClick={onStartCombat}><i className="fas fa-dice-d20" /> Iniciar encontro</button>}
+              {encounter.supportsTreasure !== false && <button type="button" className="button button-gold" onClick={() => tabSelection.selectTab('inventory')}><i className="fas fa-trophy" /> Distribuir saque</button>}
+            </div>}
           </div>
           {encounter.difficulty && (
             <div className="difficulty-block theme-dark"><span className="label difficulty font-label-medium color-text-default">{encounter.difficulty}</span></div>
@@ -160,9 +174,13 @@ function EncounterSheetInstance({
           <div className={tabSelection.contentsClass} style={tabSelection.contentsStyle}>
             <TidyPersistentTab active={tabSelection.isTabActive('members')} available={tabSelection.isTabAvailable('members')}>
               <div {...tabPanelAttributes('members', tabSelection.isTabActive('members'), 'tidy-tab members')}>
-                <div className="tab-content">
-                  {isGm && managementPanel != null && <div className="tidy5e-embedded-panel">{managementPanel}</div>}
-                  <section className="tidy-table">
+                <GroupStatisticsSidebar encounter members={statistics} emphasizedId={emphasized} theme={theme}
+                  before={<div className="encounter-sidebar-controls">{sidebarPanel}</div>} />
+                <div className="tab-right-column"><div className="tab-content">
+                  {navigationPanel && <div className="encounter-navigation-panel">{navigationPanel}</div>}
+                  {encounter.budget && <EncounterBudgetBar budget={encounter.budget} difficulty={encounter.difficulty ?? ""} />}
+                  {isGm && managementPanel != null && <div className="encounter-edit-content" hidden={!unlocked}>{managementPanel}</div>}
+                  {(!unlocked || !encounter.planned) && <section className="tidy-table encounter-member-table">
                     <header className="tidy-table-header-row theme-dark">
                       <div className="tidy-table-header-cell header-label-cell primary">
                         <h3>Criaturas</h3>
@@ -191,12 +209,14 @@ function EncounterSheetInstance({
                             key={m.id}
                             className="tidy-table-row secondary-member-row"
                             data-member-id={m.id} data-context-menu="encounter-member" tabIndex={menusEnabled?0:undefined}
-                            onContextMenu={event=>memberMenu(m,event)} onKeyDown={event=>rowMenuKeyboard(event,anchor=>memberMenu(m,anchor))}
+                            onMouseEnter={() => setEmphasized(m.id)} onMouseLeave={() => setEmphasized(undefined)}
+                            onFocus={() => setEmphasized(m.id)} onBlur={() => setEmphasized(undefined)}
+                            onContextMenu={event=>{if(!m.planned)memberMenu(m,event);}} onKeyDown={event=>{if(!m.planned)rowMenuKeyboard(event,anchor=>memberMenu(m,anchor));}}
                           >
                             <div className="tidy-table-cell primary item-label secondary-member-name-cell">
                               <SecondaryActorPortrait image={m.image} name={m.name} icon="fas fa-user" />
                               <div className="item-name flexcol flex1">
-                              {onOpenMember ? (
+                              {onOpenMember && !m.planned ? (
                                 <button
                                   type="button"
                                   className="unbutton cell-name font-label-medium color-text-default"
@@ -209,10 +229,11 @@ function EncounterSheetInstance({
                               ) : (
                                 <span className="cell-name font-label-medium color-text-default">{m.name}</span>
                               )}
+                              {m.subtitle && <span className="cell-context color-text-gold font-label-medium">{m.subtitle}</span>}
                               </div>
                             </div>
                             <span className="tidy-table-cell secondary-quantity-column font-data-medium" data-tidy-column-key="quantity">
-                              ×{m.quantity}
+                              ×{m.minQuantity !== undefined && m.minQuantity !== m.quantity ? m.minQuantity + "–" : ""}{m.quantity}
                             </span>
                             <span className="tidy-table-cell encounter-cr-column font-data-medium color-text-gold" data-tidy-column-key="cr">
                               {m.crKnown === false ? '—' : formatCr(m.cr)}
@@ -227,8 +248,8 @@ function EncounterSheetInstance({
                         ))
                       )}
                     </div>
-                  </section>
-                </div>
+                  </section>}
+                </div></div>
               </div>
             </TidyPersistentTab>
 
@@ -343,4 +364,18 @@ function EncounterSheetInstance({
       </div>
     </SheetWindow>
   );
+}
+
+function EncounterBudgetBar({ budget, difficulty }: { budget: NonNullable<TidyEncounterSheetData['budget']>; difficulty?: string }) {
+  const maximum = Math.max(1,budget.high,budget.xp);
+  const pct = (value: number) => (100 * value / maximum).toFixed(2) + '%';
+  const number = (value: number) => value.toLocaleString('pt-BR');
+  return <section className="encounter-budget-row" aria-label="Orçamento de XP">
+    <div className="flexrow"><strong>{difficulty || 'Dificuldade não determinada'}</strong><span>{budget.minimumXp !== budget.xp ? number(budget.minimumXp)+'–' : ''}{number(budget.xp)} XP{!budget.complete ? ' (dados incompletos)' : ''}</span></div>
+    {budget.high > 0 && <div className="encounter-budget-track" role="meter" aria-label="XP do encontro" aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={budget.xp}>
+      <div className="encounter-budget-fill" style={{width:pct(budget.xp)}} data-difficulty={difficulty || ''} />
+      {[budget.low,budget.moderate,budget.high].map((value,i) => <span key={i} className="encounter-budget-marker" style={{left:pct(value)}} title={number(value)+' XP'} />)}
+    </div>}
+    <small>Baixa {number(budget.low)} · Moderada {number(budget.moderate)} · Alta {number(budget.high)}</small>
+  </section>;
 }

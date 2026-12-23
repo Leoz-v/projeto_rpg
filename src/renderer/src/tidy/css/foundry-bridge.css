@@ -2070,3 +2070,36 @@
 .tidy5e-sheet.application.quadrone.npc .actor-vitals-container .death-saves-overlay .death-tray-reset {
   inset-block: .375rem auto;
 }
+
+/* Encounter actors use the same sibling-column model as group sheets. The
+ * React bridge defaults generic retained tabs/cells to a vertical flow. */
+.tidy5e-sheet.application.quadrone.actor.encounter .tidy-tab.members:not([hidden]) {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .tidy-tab.members > .sidebar {
+  min-height: 0;
+  overflow-y: auto;
+  align-self: stretch;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .tidy-tab.members > .tab-right-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .secondary-member-name-cell {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .secondary-member-name-cell .secondary-actor-image {
+  width: 3.2rem;
+  height: 3.2rem;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-vitals-container { order: 0; }
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-details-container { order: 1; }
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .difficulty-block { order: 2; }

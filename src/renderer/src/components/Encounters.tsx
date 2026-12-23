@@ -20,17 +20,17 @@ export function useParty(state: SessionState) {
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [left, setLeft] = useState<string[]>([]);
   const characters = Object.values(state.characters);
-  const characterIds = characters.map((c) => c.id).join(',');
+  const characterIds = JSON.stringify(characters.map(c => [c.id, c.baseScores, c.steps]));
   // O nível de cada personagem vem da ficha calculada (IPC).
   useEffect(() => {
     let alive = true;
-    void Promise.all(characters.map((c) => window.vtt.characterSheet(c.id).then((r) => [c.id, r.ok ? (r.value.sheet?.level ?? 0) : 0] as const))).then((pairs) => {
+    void Promise.all(characters.map((c) => window.vtt.characterSheet(c.id).then((r) => [c.id, r.ok ? (r.value.sheet?.level ?? 0) : 0] as const, () => [c.id, 0] as const))).then((pairs) => {
       if (alive) setLevels(Object.fromEntries(pairs));
     });
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recalcula só quando a lista de personagens muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recalcula quando escolhas ou lista de personagens mudam
   }, [characterIds]);
   const party = characters.filter((c) => !left.includes(c.id) && (levels[c.id] ?? 0) > 0).map((c) => levels[c.id] ?? 0);
   return { characters, levels, left, setLeft, party };

@@ -1,9 +1,10 @@
 import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
-import type { ItemSummary, MonsterSummary, TableView } from '../../../shared/ipc';
-import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, EncounterBlueprintSchema, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
+import type { ItemSummary, TableView } from '../../../shared/ipc';
+import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
 import { COINS, splitEncounterCoins } from '../../../shared/encounter-coins';
+import { EncounterBlueprintEditor } from './EncounterBlueprintEditor';
 
 type Coin = typeof COINS[number];
 type Run = (intent: Intent) => Promise<boolean>;
@@ -29,24 +30,33 @@ export function useEncounterAction() {
 type Action = ReturnType<typeof useEncounterAction>;
 const details = (e: SavedEncounter) => ({ name: e.name, description: e.description, mapId: e.mapId, tokenIds: e.tokenIds, revision: e.revision });
 
-export function EncounterManagement({ view, mapId, selected, select, action }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; select: (id: string) => void; action: Action }) {
+export function EncounterManagement({ view, mapId, selected, select, action, unlocked = false, onEdit, placementOpen, setPlacementOpen }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; select: (id: string) => void; action: Action; unlocked?: boolean; onEdit?: () => void; placementOpen: boolean; setPlacementOpen: (open: boolean) => void }) {
   const { busy, error, run } = action;
   const saved = Object.values(view.state.encounters ?? {}).filter((e) => e.mapId === mapId);
-  const tokens = Object.values(view.state.tokens).filter((t) => t.mapId === mapId);
+  const hiddenCount = selected ? selected.tokenIds.filter(id => view.state.tokens[id]?.hidden).length : 0;
   const [newName, setNewName] = useState('');
-  return <section className="stack">
-    <h3>Encontros salvos (mestre)</h3>
+  return <section className="encounter-navigation stack" aria-label="Encontros salvos (mestre)">
     {error && <p role="alert" className="error">{error}</p>}
-    <label>Encontro<select disabled={busy} value={selected?.id ?? ''} onChange={(e) => { select(e.target.value); }}><option value="">Resumo ao vivo do mapa</option>{saved.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+    <div className="encounter-selector-row"><label>Encontro<select disabled={busy} value={selected?.id ?? ''} onChange={(e) => { select(e.target.value); }}><option value="">Resumo ao vivo do mapa</option>{saved.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
     <form className="row" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) void run({ kind: 'encounter.create', data: { name: newName.trim(), description: '', mapId, tokenIds: [] } }).then((ok) => { if (ok) setNewName(''); }); }}>
       <label>Novo encontro<input value={newName} maxLength={100} required onChange={(e) => { setNewName(e.target.value); }} /></label>
       <button type="submit" disabled={busy || !newName.trim() || Object.keys(view.state.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS}>Criar</button>
-    </form>
-    <BlueprintPanel view={view} mapId={mapId} selected={selected} action={action} />
-    {selected && <RosterEditor key={selected.id} selected={selected} tokens={tokens} combat={view.state.combat !== null} action={action} />}
+    </form></div>
+    <BlueprintPanel open={placementOpen} onOpen={setPlacementOpen} view={view} mapId={mapId} selected={selected} action={action} />
+    {selected && !unlocked && <button type="button" className="button button-small" onClick={onEdit}>Editar composição</button>}
+    {selected && !unlocked && hiddenCount > 0 && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Revelar todos os tokens ocultos deste encontro?', detail: 'Cada jogador passa a ver os que a visão dele alcança.', action: 'Revelar' }, () => { void run({ kind: 'encounter.reveal', data: base(selected) }); }); }}>Revelar tokens ocultos ({hiddenCount})</button>}
   </section>;
 }
-function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; action: Action }) {
+export function EncounterEditPanel({ view, selected, action, onDirty }: { view: TableView; selected: SavedEncounter; action: Action; onDirty: (dirty: boolean) => void }) {
+  const [modelDirty,setModelDirty] = useState(false);
+  const [rosterDirty,setRosterDirty] = useState(false);
+  useEffect(() => { onDirty(modelDirty || rosterDirty); }, [modelDirty,rosterDirty,onDirty]);
+  const tokens = Object.values(view.state.tokens).filter(t => t.mapId === selected.mapId);
+  return <div className="stack"><EncounterBlueprintEditor key={selected.id} selected={selected} action={action} onDirty={setModelDirty} />
+    <details><summary>Dados do encontro e tokens já colocados</summary><RosterEditor key={selected.id} selected={selected} tokens={tokens} combat={view.state.combat !== null} action={action} onDirty={setRosterDirty} /></details>
+  </div>;
+}
+function BlueprintPanel({ view, mapId, selected, action, open, onOpen }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; action: Action; open: boolean; onOpen: (open: boolean) => void }) {
   const { run, busy } = action;
   const [hidden, setHidden] = useState(false);
   const [sourceId, setSource] = useState('');
@@ -54,14 +64,13 @@ function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; ma
   const [x, setX] = useState('0');
   const [y, setY] = useState('0');
   const templates = Object.values(view.state.encounters ?? {}).filter(e => e.blueprint);
-  const source = templates.find(e => e.id === sourceId);
+  const source = templates.find(e => e.id === sourceId) ?? (selected?.blueprint ? selected : undefined);
   const variants = source?.blueprint?.variants ?? [];
   const chosen = variants.find(v => v.name === variant) ?? variants[0];
-  return <details className="stack">
+  return <details className="stack" open={open} onToggle={e => { onOpen(e.currentTarget.open); }}>
     <summary>Modelos reutilizáveis de encontro</summary>
     <p className="hint">Crie um encontro salvo, selecione-o e configure seu modelo. Instanciar cria outro encontro com novos tokens e saque próprio; não inicia combate.</p>
-    {selected && <BlueprintEditor key={selected.id + ':' + String(selected.revision)} selected={selected} action={action} />}
-    <label>Modelo<select value={sourceId} disabled={busy} onChange={e => { setSource(e.target.value); setVariant(''); }}><option value="">Selecionar…</option>{templates.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+    <label>Modelo<select value={source?.id ?? ""} disabled={busy} onChange={e => { setSource(e.target.value); setVariant(''); }}><option value="">Selecionar…</option>{templates.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
     {source && chosen && <>
       <label>Dificuldade / variante<select value={chosen.name} onChange={e => { setVariant(e.target.value); }}>{variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>
       <label className="check"><input type="checkbox" checked={hidden} disabled={busy} onChange={e => { setHidden(e.target.checked); }} /> Criar tokens ocultos para os jogadores</label>
@@ -74,47 +83,10 @@ function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; ma
   </details>;
 }
 
-function BlueprintEditor({ selected, action }: { selected: SavedEncounter; action: Action }) {
-  const [raw, setRaw] = useState(() => JSON.stringify(selected.blueprint ?? { variants: [{ name: 'Normal', enemies: [], loot: [] }] }, null, 2));
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<MonsterSummary[]>([]);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (query.trim().length < 2) return;
-    let alive = true;
-    void window.vtt.searchMonsters(query).then(r => { if (alive) setFound(r.ok ? r.value : []); }, () => { if (alive) setFound([]); });
-    return () => { alive = false; };
-  }, [query]);
-  const addMonster = (monster: MonsterSummary) => {
-    try {
-      const draft = JSON.parse(raw) as EncounterBlueprint;
-      const first = draft.variants[0];
-      if (!first) throw new Error('Crie uma variante primeiro.');
-      const x = Math.max(-400, ...first.enemies.flatMap(row => row.positions.map(p => p.x))) + 400;
-      first.enemies.push({ monsterId: monster.id, min: 1, positions: [{ x, y: 0 }], equipment: [] });
-      setRaw(JSON.stringify(draft, null, 2)); setError('');
-    } catch { setError('Revise o JSON do modelo.'); }
-  };
-  return <div className="stack">
-    <label>Buscar criatura para a primeira variante<input type="search" value={query} onChange={e => { setQuery(e.target.value); setFound([]); }} /></label>
-    {query.trim().length >= 2 && found.slice(0, 8).map(m => <button type="button" key={m.id} disabled={action.busy} onClick={() => { addMonster(m); }}>+ {m.name} ({m.id})</button>)}
-    <p className="hint">Cada variante tem enemies e loot. Em enemies, min é a quantidade mínima e positions contém uma posição por criatura possível (100 unidades = 1 célula). Equipment aceita itemId, quantity e equipped opcional. Loot aceita itemId, quantity e chance (0–100%). Itens podem incluir baseItemId, variantId e spellId.</p>
-    <label>Configuração do modelo (JSON)<textarea rows={14} value={raw} disabled={action.busy} onChange={e => { setRaw(e.target.value); }} /></label>
-    {error && <p role="alert">{error}</p>}
-    <button type="button" disabled={action.busy} onClick={() => {
-      try {
-        const parsed = EncounterBlueprintSchema.safeParse(JSON.parse(raw));
-        if (!parsed.success) { setError(parsed.error.issues.map(i => i.path.join('.') + ': ' + i.message).join('; ')); return; }
-        setError('');
-        void action.run({ kind: 'encounter.blueprint.save', data: { ...base(selected), blueprint: parsed.data } });
-      } catch { setError('JSON inválido.'); }
-    }}>Salvar modelo</button>
-  </div>;
-}
-
-function RosterEditor({ selected, tokens, combat, action }: { selected: SavedEncounter; tokens: TableView['state']['tokens'][string][]; combat: boolean; action: Action }) {
+function RosterEditor({ selected, tokens, combat, action, onDirty }: { selected: SavedEncounter; tokens: TableView['state']['tokens'][string][]; combat: boolean; action: Action; onDirty?: (dirty: boolean) => void }) {
   const { busy, run } = action;
   const [stored, setStored] = useState<ReturnType<typeof details> | null>(null);
+  useEffect(() => { onDirty?.(stored !== null); }, [stored,onDirty]);
   const draft = stored ?? details(selected);
   const conflict = draft.revision !== selected.revision;
   const hiddenCount = tokens.filter(t => t.hidden && selected.tokenIds.includes(t.id)).length;

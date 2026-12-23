@@ -980,6 +980,11 @@ export interface TidyEncounterMember {
   name: string;
   image?: string | null;
   quantity: number;
+  minQuantity?: number;
+  subtitle?: string;
+  creatureType?: string;
+  planned?: boolean;
+  statistics?: TidyGroupMember;
   cr: number;
   xp: number;
   /** False when host metadata is unavailable or the field is not applicable. */
@@ -999,6 +1004,10 @@ export interface TidyEncounterSheetData {
   description?: string;
   difficulty?: string;
   members: readonly TidyEncounterMember[];
+  combatMembers?: readonly TidyEncounterMember[];
+  planned?: boolean;
+  wealth?: number;
+  budget?: { low: number; moderate: number; high: number; xp: number; minimumXp: number; complete: boolean };
   inventory: readonly TidyContainerItem[];
   currency: Currency;
   inCombat?: boolean;

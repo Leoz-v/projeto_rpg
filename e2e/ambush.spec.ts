@@ -11,13 +11,16 @@ test('the GM can stage a hidden encounter and reveal the whole roster to a 3D pl
   await page.getByRole('button', { name: 'Criar', exact: true }).click();
   const saved = page.getByRole('combobox', { name: 'Encontro', exact: true });
   await saved.selectOption({ label: 'Patrulha' });
-  await page.getByText('Modelos reutilizáveis de encontro', { exact: true }).click();
-  await page.getByLabel('Configuração do modelo (JSON)').fill(JSON.stringify({
-    variants: [{ name: 'Normal', loot: [], enemies: [{
-      monsterId: 'goblin_warrior', min: 2, equipment: [], positions: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
-    }] }],
-  }));
+  await page.getByRole('button', { name: 'Editar composição', exact: true }).click();
+  await page.getByLabel('Buscar criatura no compêndio').fill('Goblin Warrior');
+  await page.getByRole('button', { name: /Goblin Warrior · ND/ }).click();
+  await page.getByLabel('Quantidade máxima de Goblin Warrior').fill('2');
+  await page.getByText('Posições (2)', { exact: true }).click();
+  await page.getByLabel('Goblin Warrior 2 posição X').fill('1');
   await page.getByRole('button', { name: 'Salvar modelo' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).encounters ?? {})[0]?.blueprint?.variants[0]?.enemies[0]?.positions).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+  await page.getByRole('button', { name: 'Alternar para Modo Jogo' }).click();
+  await page.getByRole('button', { name: 'Colocar membros' }).click();
   await page.getByRole('combobox', { name: 'Modelo', exact: true }).selectOption({ label: 'Patrulha' });
   await page.getByLabel('Criar tokens ocultos para os jogadores').check();
   await page.getByRole('button', { name: 'Instanciar no mapa' }).click();

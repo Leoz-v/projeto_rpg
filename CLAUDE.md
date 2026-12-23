@@ -97,6 +97,8 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Interface da mesa
 
+- **Ficha de encontro (Quadrone):** classe de dificuldade e orçamento do grupo de referência, estatísticas publicadas e editor visual da composição/variantes/posições no modo edição. O Host continua responsável pela colocação, sorteio e saque; o resumo de tokens existentes não muda identidades nem recursos ([nota 0329](docs/decisions/0329-ficha-encontro-composicao.md)).
+
 A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por papel e atividade independente. O React mantém os rascunhos e o perfil local guarda a largura dos painéis ([decisão 0216](docs/decisions/0216-interface-da-mesa.md)). A ordem dos turnos ocupa uma faixa sob o mapa, independente do chat ([decisão 0217](docs/decisions/0217-combate-independente-do-chat.md)). No chat, o React formata o texto compartilhado e distingue os autores e os resultados resolvidos pelo Host ([decisão 0218](docs/decisions/0218-apresentacao-do-chat.md)). Consulte o [guia de navegação e estilos](design/DESIGN.md).
 
 As confirmações usam `confirmAction` ou `confirmThen` (`store/confirm.ts`), com o visual do app, nunca `window.confirm` ([decisão 0270](docs/decisions/0270-confirmacoes-do-app.md)).

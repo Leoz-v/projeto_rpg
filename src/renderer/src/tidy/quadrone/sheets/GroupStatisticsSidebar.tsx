@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { eligibleGroupRollMembers, type GroupRollTarget } from './group-rolls';
 import type { TidyGroupMember } from '../host-api';
 import type { TidyTheme } from '../types';
@@ -26,11 +26,13 @@ function completeness(known: number, total: number) {
 }
 
 /** GroupAbilities.svelte and GroupSkills.svelte at f4e01c7. No simulated rolls. */
-export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll }: {
+export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll, encounter = false, before }: {
   members: readonly TidyGroupMember[];
   emphasizedId?: string;
   theme: TidyTheme;
   onRoll?: (target: GroupRollTarget) => void;
+  encounter?: boolean;
+  before?: ReactNode;
 }) {
   const [abilityView, setAbilityView] = useState<'abilities' | 'saves'>('abilities');
   const [expanded, setExpanded] = useState(false);
@@ -39,7 +41,8 @@ export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll }:
   const specific = emphasized !== undefined;
   const traitEmphasis = members.some(m => m.id === emphasizedId && m.canObserve !== false) ? emphasizedId : undefined;
   const saves = abilityView === 'saves';
-  return <aside className="sidebar expanded" aria-label="Estatísticas do grupo">
+  return <aside className="sidebar expanded" aria-label={encounter ? "Estatísticas do encontro" : "Estatísticas do grupo"}>
+    {before}
     <div className="list traits">
       <GroupTraitSections members={members} emphasizedId={traitEmphasis} theme={theme} kinds={['languages', 'speeds', 'senses']} />
     <div className="skills card">
@@ -47,13 +50,13 @@ export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll }:
         <button type="button" className="button button-borderless skill-expand-button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
           <i className="fa-solid fa-briefcase" aria-hidden="true" />
           <h3 className="font-label-medium">Perícias <i className={`fa-solid fa-angle-right${expanded ? ' expanded' : ''}`} aria-hidden="true" /></h3>
-          <Legend kind="skill" labels={specific ? ['Mod.', 'Pass.'] : ['Maior', 'Menor']} />
+          <Legend kind="skill" labels={specific ? ['Mod.', 'Pass.'] : encounter ? ['Maior', 'Pass.'] : ['Maior', 'Menor']} />
         </button>
       </div>
       <ul className="skill-list unlist use-ability-list" data-tidy-sheet-part="skills-list">
         {skillOrder.map(key => {
           const entries = visible.map(member => ({ id: member.id, name: member.name, image: member.image, ...groupSkillValue(member, key) }));
-          if (!groupSkillVisible(entries, expanded)) return null;
+          if (!groupSkillVisible(entries, expanded) && !(encounter && ['perception','insight','investigation'].includes(key) && entries.some(entry => entry.passive !== undefined))) return null;
           const individual = emphasized && groupSkillValue(emphasized, key);
           const range = groupExtremes(entries.map(entry => entry.total));
           const ability = specific ? individual?.ability : entries.find(entry => entry.ability !== undefined)?.ability;
@@ -66,12 +69,12 @@ export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll }:
               {canRoll ? <button type="button" className="button button-borderless use-ability-roll-button skill" data-tidy-sheet-part="skill-roller" onClick={() => onRoll?.(target)}>{SKILL_LABEL[key]}</button> : <span tabIndex={0} className="button button-borderless use-ability-roll-button skill" title={completeness(range.known, range.total)}>{SKILL_LABEL[key]}</span>}
             </TidyTooltip>
             <Measure kind="skill" modifier value={specific ? individual?.total : range.high} />
-            <Measure kind="skill" modifier={!specific} value={specific ? individual?.passive : range.low} />
+            <Measure kind="skill" modifier={!specific && !encounter} value={specific ? individual?.passive : encounter ? groupExtremes(entries.map(entry => entry.passive)).high : range.low} />
           </li>;
         })}
       </ul>
     </div>
-    <div className="abilities card">
+    {!encounter && <div className="abilities card">
       <div className="use-ability-header ability-view-header flexrow">
         <i className={`fa-solid color-icon-button ${saves ? 'fa-shield-heart' : 'fa-dice-d20'}`} aria-hidden="true" />
         <h3 className="font-label-medium ability-view-tabs">
@@ -97,8 +100,8 @@ export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll }:
           </li>;
         })}
       </ul>
-    </div>
-      <GroupTraitSections members={members} emphasizedId={traitEmphasis} theme={theme} kinds={['specials', 'tools', 'masteries']} />
+    </div>}
+      <GroupTraitSections members={members} emphasizedId={traitEmphasis} theme={theme} kinds={encounter ? ['specials'] : ['specials', 'tools', 'masteries']} />
     </div>
   </aside>;
 }
