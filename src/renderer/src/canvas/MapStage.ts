@@ -40,7 +40,7 @@ import {
 import { type Camera, fitMap, placeToken, screenToWorld, stepRotation, toggleSelection, tokenSide, worldToScreen, zoomAt } from './geometry';
 import { type Health, healthColor } from './health';
 import { composeSmooth2dVisionAndLight, LIGHT_TINT_LAYER_ALPHA, type VisionMaskBuffer } from './lighting-2d';
-import { backgroundWorldSize } from './map-grid';
+import { backgroundWorldRect, backgroundWorldSize } from './map-grid';
 import {
   DEFAULT_RULER_OPTIONS,
   formatRulerLabel,
@@ -174,6 +174,8 @@ export interface MapStageEvents extends MapHudEvents {
   onWallAdd?: (mapId: string, wall: NewWallSegment) => void;
   onWallRemove?: (mapId: string, wallIds: string[]) => void;
   onWallHeight?: (mapId: string, wallId: string) => void;
+  onWallConvert?: (mapId: string, wallId: string) => void;
+  onWallFlip?: (mapId: string, wallId: string) => void;
 }
 
 const COLORS = {
@@ -615,7 +617,9 @@ export class MapStage {
     this.refreshTeleportSight();
     const map = scene.map;
     const renderedKey = scene.renderedBackground?.key ?? '';
-    const mapKey = map ? `${map.id}:${map.width}x${map.height}:${map.background ?? ''}:${map.cellPx ?? ''}:${renderedKey}` : '';
+    const mapKey = map
+      ? `${map.id}:${map.width}x${map.height}:${map.background ?? ''}:${map.cellPx ?? ''}:${map.gridOffsetX ?? 0},${map.gridOffsetY ?? 0}:${renderedKey}`
+      : '';
     if (mapKey !== this.shownMapKey) {
       const changedMap = map?.id !== this.shownMapKey.split(':')[0];
       this.shownMapKey = mapKey;
@@ -1006,15 +1010,30 @@ export class MapStage {
     if (map.background) {
       const sha = map.background;
       const cellPx = map.cellPx;
+      const offsetX = map.gridOffsetX ?? 0;
+      const offsetY = map.gridOffsetY ?? 0;
       void this.texture(sha).then((texture) => {
         // O mapa pode ter mudado enquanto a imagem carregava.
-        if (this.destroyed || this.scene.map?.id !== map.id || this.scene.map.background !== sha || this.scene.map.cellPx !== cellPx) return;
+        if (
+          this.destroyed ||
+          this.scene.map?.id !== map.id ||
+          this.scene.map.background !== sha ||
+          this.scene.map.cellPx !== cellPx ||
+          (this.scene.map.gridOffsetX ?? 0) !== offsetX ||
+          (this.scene.map.gridOffsetY ?? 0) !== offsetY
+        ) return;
         this.events.onBackground?.(texture ? 'ready' : 'failed');
         if (!texture) return;
-        const size = backgroundWorldSize(map, { width: texture.width, height: texture.height });
+        const rect = backgroundWorldRect(map, { width: texture.width, height: texture.height });
         const sprite = new Sprite(texture);
-        sprite.width = size.width;
-        sprite.height = size.height;
+        sprite.position.set(rect.x, rect.y);
+        sprite.width = rect.width;
+        sprite.height = rect.height;
+        if (rect.x < 0 || rect.y < 0 || rect.x + rect.width > width || rect.y + rect.height > height) {
+          const clip = new Graphics().rect(0, 0, width, height).fill(0xffffff);
+          this.backgroundLayer.addChild(clip);
+          sprite.mask = clip;
+        }
         this.backgroundLayer.addChild(sprite);
       });
     }
@@ -1592,11 +1611,13 @@ export class MapStage {
       const world = screenToWorld(this.camera, e.global);
       const cellX = world.x / WORLD_UNITS_PER_CELL;
       const cellY = world.y / WORLD_UNITS_PER_CELL;
-      if (wallTool === 'erase' || wallTool === 'height') {
+      if (wallTool === 'erase' || wallTool === 'height' || wallTool === 'convert' || wallTool === 'flip') {
         let bestId: string | null = null;
         let bestDist = 0.4;
         for (const w of map.walls) {
-          if (w.layer !== 'surface' || (wallTool === 'height' && w.kind !== 'wall' && w.kind !== 'terrain_wall')) continue;
+          if (w.layer !== 'surface') continue;
+          if (wallTool === 'height' && w.kind !== 'wall' && w.kind !== 'terrain_wall') continue;
+          if (wallTool === 'flip' && w.kind !== 'one_way') continue;
           const d = pointToSegmentDistance({ x: cellX, y: cellY }, w);
           if (d <= bestDist) {
             bestDist = d;
@@ -1605,6 +1626,8 @@ export class MapStage {
         }
         if (bestId !== null) {
           if (wallTool === 'height') this.events.onWallHeight?.(map.id, bestId);
+          else if (wallTool === 'convert') this.events.onWallConvert?.(map.id, bestId);
+          else if (wallTool === 'flip') this.events.onWallFlip?.(map.id, bestId);
           else this.events.onWallRemove?.(map.id, [bestId]);
         }
         return;

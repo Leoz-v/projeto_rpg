@@ -15,6 +15,8 @@ export type WallTool =
   | 'one_way'
   | 'door'
   | 'secret_door'
+  | 'convert'
+  | 'flip'
   | 'erase'
   | 'height';
 

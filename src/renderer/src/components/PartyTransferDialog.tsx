@@ -3,7 +3,7 @@ import { spaceSquares } from 'rules-engine/space';
 import { type GameMap, MAX_PARTY_TRANSFER_TOKENS, type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { TableView } from '../../../shared/ipc';
 import { isPartyTransferToken, planPartyArrival } from '../../../shared/party-transfer';
-import { backgroundWorldSize } from '../canvas/map-grid';
+import { backgroundWorldRect } from '../canvas/map-grid';
 import { sendIntent } from '../store/table';
 import './party-transfer.css';
 
@@ -52,7 +52,7 @@ export function PartyTransferDialog({ view, sourceId, map, close }: {
   const blocked = view.state.combat !== null || view.state.activeMapId !== sourceId || map.scene3d !== null;
   const width = map.width * CELL;
   const height = map.height * CELL;
-  const background = image && image.hash === map.background ? backgroundWorldSize(map, image) : null;
+  const background = image && image.hash === map.background ? backgroundWorldRect(map, image) : null;
 
   function pick(event: MouseEvent<SVGSVGElement>) {
     if (busy) return;
@@ -126,7 +126,7 @@ export function PartyTransferDialog({ view, sourceId, map, close }: {
           <defs><pattern id={grid} width={CELL} height={CELL} patternUnits="userSpaceOnUse">
             <path d={`M ${CELL} 0 H 0 V ${CELL}`} fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" />
           </pattern></defs>
-          {background && map.background && <image href={`vtt-asset://${map.background}`} width={background.width}
+          {background && map.background && <image href={`vtt-asset://${map.background}`} x={background.x} y={background.y} width={background.width}
             height={background.height} preserveAspectRatio="none" />}
           <rect width={width} height={height} fill={`url(#${grid})`} className="party-transfer-grid" />
           {map.walls.map(w => <line key={w.id} x1={w.x1 * CELL} y1={w.y1 * CELL} x2={w.x2 * CELL} y2={w.y2 * CELL}

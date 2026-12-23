@@ -15,6 +15,7 @@ import { FlatMaterial, Mesh3D, PointLight, SphereGeometry, SpotLight } from '@pi
 import { DEFAULT_LIGHT_TINT_PERCENT, MAX_LIGHT_TINT_PERCENT, standaloneLightId, type MapLayer, type MapPropLightSettings, type PropLightOverrides, type ResolvedLightSource } from '../../../../shared/protocol';
 import type { SerializedPointLight } from '../map/mapDocument';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
+import type { Ray3 } from '../terrain/raycast';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { PlacedAsset, WorldLabAssetEntry } from './assetManager';
 import { stablePhase } from './objectAnimator';
@@ -213,6 +214,39 @@ export function hexStringToNumber(hex: string, fallback = 0xffffff): number {
   const clean = hex.trim().replace(/^#/, '');
   if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallback;
   return parseInt(clean, 16);
+}
+
+/**
+ * Intersects a 3D ray with a sphere centered at `(centerX, centerY, centerZ)` of radius `radius`.
+ * Returns the nearest non-negative distance along the normalized ray direction, or `null` on miss.
+ */
+export function intersectRaySphere(
+  ray: Ray3,
+  centerX: number,
+  centerY: number,
+  centerZ: number,
+  radius: number,
+): number | null {
+  const dirLen = Math.hypot(ray.dirX, ray.dirY, ray.dirZ);
+  if (dirLen < 1e-8 || radius <= 0) return null;
+  const dx = ray.dirX / dirLen;
+  const dy = ray.dirY / dirLen;
+  const dz = ray.dirZ / dirLen;
+
+  const ocX = ray.originX - centerX;
+  const ocY = ray.originY - centerY;
+  const ocZ = ray.originZ - centerZ;
+
+  const b = ocX * dx + ocY * dy + ocZ * dz;
+  const c = ocX * ocX + ocY * ocY + ocZ * ocZ - radius * radius;
+  const disc = b * b - c;
+  if (disc < 0) return null;
+
+  const sqrtDisc = Math.sqrt(disc);
+  const t0 = -b - sqrtDisc;
+  if (t0 >= 0) return t0;
+  const t1 = -b + sqrtDisc;
+  return t1 >= 0 ? t1 : null;
 }
 
 /** Classifies whether a placed WorldLab/local asset emits dynamic light. */
@@ -553,6 +587,35 @@ export class LightingManager {
       const d = Math.hypot(l.tileX - tileX, l.tileZ - tileZ);
       if (d <= bestDist) {
         bestDist = d;
+        best = l;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * 3D raycast picking against each custom light's elevated gizmo sphere at `elevationFeet`,
+   * allowing accurate selection of high lights even at oblique camera angles or against the sky.
+   */
+  pickCustomLightByRay(
+    ray: Ray3,
+    grid: TerrainGrid,
+    layer: MapLayer,
+    layerOffsetY = 0,
+    pickRadiusMeters = 0.55,
+  ): CustomPointLight | null {
+    let best: CustomPointLight | null = null;
+    let bestT = Infinity;
+    for (const l of this.customLights) {
+      if (l.layer !== layer) continue;
+      const groundY = grid.sampleHeightAtTileCoord(l.tileX, l.tileZ) * METERS_PER_HEIGHT_UNIT + layerOffsetY;
+      const wx = l.tileX * TILE_SIZE_METERS;
+      const wz = l.tileZ * TILE_SIZE_METERS;
+      const wy = groundY + l.elevationFeet * METERS_PER_FOOT;
+      const radius = Math.max(pickRadiusMeters, l.id === this.selectedCustomLightId ? 0.6 : pickRadiusMeters);
+      const t = intersectRaySphere(ray, wx, wy, wz, radius);
+      if (t !== null && t < bestT) {
+        bestT = t;
         best = l;
       }
     }

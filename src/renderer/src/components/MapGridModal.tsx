@@ -1,5 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ListBox, ListBoxItem, Toolbar } from 'react-aria-components';
+import { MAX_CELL_PX } from '../../../shared/protocol';
 import { ModeTabs } from './ModeTabs';
 import { type Camera, screenToWorld } from '../canvas/geometry';
 import { cellPxBounds, clampCellPx, gridDimensionsForImage, recommendedCellSizes } from '../canvas/map-grid';
@@ -7,14 +8,25 @@ import { ModalDialog, ModalTitle } from './ModalDialog';
 
 /**
  * Modal de calibração do grid em pixels sobre a imagem escolhida: preview com
- * zoom e arrasto em tempo real, alternando entre divisores exatos recomendados
- * e seleção livre por pixel.
+ * zoom, arrasto e ajuste fino de deslocamento X/Y em tempo real, alternando entre
+ * divisores exatos recomendados e seleção livre por pixel.
  */
+
+export interface MapGridCalibration {
+  cellPx: number;
+  gridOffsetX: number;
+  gridOffsetY: number;
+}
 
 export interface MapGridModalProps {
   image: HTMLImageElement;
   initialCellPx: number;
-  onApply: (cellPx: number) => void;
+  initialOffsetX?: number;
+  initialOffsetY?: number;
+  subtitle?: string;
+  error?: string | null;
+  onReplaceImage?: () => void;
+  onApply: (calibration: MapGridCalibration) => void;
   onCancel: () => void;
 }
 
@@ -34,6 +46,14 @@ const TONE_STYLES: Record<GridTone, { label: string; stroke: string }> = {
 
 const clampZoom = (zoom: number): number => Math.min(PREVIEW_MAX_ZOOM, Math.max(PREVIEW_MIN_ZOOM, zoom));
 
+function clampOffsetPx(value: number, imageSpan: number): number {
+  const rounded = Math.round(value);
+  if (!Number.isFinite(rounded)) return 0;
+  const min = -Math.min(MAX_CELL_PX, Math.max(1, imageSpan - 1));
+  const max = MAX_CELL_PX;
+  return Math.min(max, Math.max(min, rounded));
+}
+
 function fitImageCamera(contentW: number, contentH: number, viewW: number, viewH: number): Camera {
   const usableW = Math.max(1, viewW - FIT_MARGIN * 2);
   const usableH = Math.max(1, viewH - FIT_MARGIN * 2);
@@ -47,7 +67,17 @@ function zoomPreviewAt(camera: Camera, point: { x: number; y: number }, factor: 
   return { zoom, x: point.x - anchor.x * zoom, y: point.y - anchor.y * zoom };
 }
 
-export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGridModalProps) {
+export function MapGridModal({
+  image,
+  initialCellPx,
+  initialOffsetX = 0,
+  initialOffsetY = 0,
+  subtitle,
+  error,
+  onReplaceImage,
+  onApply,
+  onCancel,
+}: MapGridModalProps) {
   const imageSize = useMemo(() => ({ width: image.naturalWidth, height: image.naturalHeight }), [image]);
   const bounds = useMemo(() => cellPxBounds(imageSize), [imageSize]);
   const recommended = useMemo(() => recommendedCellSizes(imageSize), [imageSize]);
@@ -55,22 +85,33 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
   const initialClamped = clampCellPx(initialCellPx, bounds);
   const [cellPx, setCellPx] = useState(initialClamped);
   const [inputText, setInputText] = useState(String(initialClamped));
+  const [offsetX, setOffsetX] = useState(() => clampOffsetPx(initialOffsetX, imageSize.width));
+  const [offsetY, setOffsetY] = useState(() => clampOffsetPx(initialOffsetY, imageSize.height));
+  const [offsetXText, setOffsetXText] = useState(() => String(clampOffsetPx(initialOffsetX, imageSize.width)));
+  const [offsetYText, setOffsetYText] = useState(() => String(clampOffsetPx(initialOffsetY, imageSize.height)));
   const [mode, setMode] = useState<GridMode>(() =>
     recommended.some((item) => item.cellPx === initialClamped) ? 'recommended' : 'free',
   );
   const [tone, setTone] = useState<GridTone>('light');
   const [zoomPercent, setZoomPercent] = useState(100);
 
-  const dims = useMemo(() => gridDimensionsForImage(imageSize, cellPx), [imageSize, cellPx]);
+  const dims = useMemo(
+    () => gridDimensionsForImage(imageSize, cellPx, { x: offsetX, y: offsetY }),
+    [imageSize, cellPx, offsetX, offsetY],
+  );
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
   const fittedRef = useRef(false);
-  const panRef = useRef<{ pointerId: number; fromX: number; fromY: number; camera: Camera } | null>(null);
-  const renderParamsRef = useRef({ image, imageSize, cellPx, dims, tone });
+  const dragRef = useRef<
+    | { kind: 'pan'; pointerId: number; fromX: number; fromY: number; camera: Camera }
+    | { kind: 'offset'; pointerId: number; fromX: number; fromY: number; startOffsetX: number; startOffsetY: number; zoom: number }
+    | null
+  >(null);
+  const renderParamsRef = useRef({ image, imageSize, cellPx, offsetX, offsetY, dims, tone });
   useLayoutEffect(() => {
-    renderParamsRef.current = { image, imageSize, cellPx, dims, tone };
+    renderParamsRef.current = { image, imageSize, cellPx, offsetX, offsetY, dims, tone };
   });
 
   const draw = useCallback(() => {
@@ -92,7 +133,15 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const { image: img, imageSize: imgSize, cellPx: px, dims: gridDims, tone: gridTone } = renderParamsRef.current;
+    const {
+      image: img,
+      imageSize: imgSize,
+      cellPx: px,
+      offsetX: ox,
+      offsetY: oy,
+      dims: gridDims,
+      tone: gridTone,
+    } = renderParamsRef.current;
     const mapPxW = gridDims.width * px;
     const mapPxH = gridDims.height * px;
 
@@ -115,13 +164,26 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
     ctx.fillStyle = '#22212a';
     ctx.fillRect(0, 0, mapPxW, mapPxH);
 
-    ctx.drawImage(img, 0, 0, imgSize.width, imgSize.height);
+    ctx.drawImage(img, ox, oy, imgSize.width, imgSize.height);
 
-    // Realce discreto da faixa extra da última célula quando não há divisão exata.
-    if (!gridDims.exact) {
+    // Escurece suavemente trechos da imagem fora dos limites do grid (ex.: borda recortada com offset negativo).
+    if (ox < 0 || oy < 0 || ox + imgSize.width > mapPxW || oy + imgSize.height > mapPxH) {
+      ctx.fillStyle = 'rgba(12, 11, 18, 0.58)';
+      if (ox < 0) ctx.fillRect(ox, oy, -ox, imgSize.height);
+      if (oy < 0) ctx.fillRect(Math.max(0, ox), oy, imgSize.width - Math.max(0, -ox), -oy);
+      if (ox + imgSize.width > mapPxW) ctx.fillRect(mapPxW, Math.max(0, oy), ox + imgSize.width - mapPxW, imgSize.height);
+      if (oy + imgSize.height > mapPxH) ctx.fillRect(Math.max(0, ox), mapPxH, Math.min(mapPxW, ox + imgSize.width) - Math.max(0, ox), oy + imgSize.height - mapPxH);
+    }
+
+    // Realce discreto da faixa extra quando a imagem não preenche toda a última célula ou há deslocamento positivo.
+    if (!gridDims.exact || ox > 0 || oy > 0) {
       ctx.fillStyle = 'rgba(143, 124, 247, 0.16)';
-      if (mapPxW > imgSize.width) ctx.fillRect(imgSize.width, 0, mapPxW - imgSize.width, mapPxH);
-      if (mapPxH > imgSize.height) ctx.fillRect(0, imgSize.height, imgSize.width, mapPxH - imgSize.height);
+      const imgRight = Math.min(mapPxW, ox + imgSize.width);
+      const imgBottom = Math.min(mapPxH, oy + imgSize.height);
+      if (ox > 0) ctx.fillRect(0, 0, Math.min(mapPxW, ox), mapPxH);
+      if (oy > 0) ctx.fillRect(Math.max(0, ox), 0, mapPxW - Math.max(0, ox), Math.min(mapPxH, oy));
+      if (mapPxW > imgRight) ctx.fillRect(Math.max(0, imgRight), Math.max(0, oy), mapPxW - Math.max(0, imgRight), mapPxH - Math.max(0, oy));
+      if (mapPxH > imgBottom) ctx.fillRect(Math.max(0, ox), Math.max(0, imgBottom), Math.max(0, imgRight - Math.max(0, ox)), mapPxH - Math.max(0, imgBottom));
     }
 
     // Linhas do grid com espessura constante na tela.
@@ -138,12 +200,12 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
     ctx.lineWidth = 1 / cam.zoom;
     ctx.stroke();
 
-    if (!gridDims.exact) {
+    if (!gridDims.exact || ox !== 0 || oy !== 0) {
       ctx.save();
       ctx.setLineDash([6 / cam.zoom, 4 / cam.zoom]);
       ctx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
       ctx.lineWidth = 1.5 / cam.zoom;
-      ctx.strokeRect(0, 0, imgSize.width, imgSize.height);
+      ctx.strokeRect(ox, oy, imgSize.width, imgSize.height);
       ctx.restore();
     }
 
@@ -156,7 +218,7 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
 
   useEffect(() => {
     draw();
-  }, [draw, cellPx, dims, tone]);
+  }, [draw, cellPx, offsetX, offsetY, dims, tone]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -193,6 +255,18 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
     setInputText(String(clamped));
   };
 
+  const applyOffsetX = (value: number): void => {
+    const clamped = clampOffsetPx(value, imageSize.width);
+    setOffsetX(clamped);
+    setOffsetXText(String(clamped));
+  };
+
+  const applyOffsetY = (value: number): void => {
+    const clamped = clampOffsetPx(value, imageSize.height);
+    setOffsetY(clamped);
+    setOffsetYText(String(clamped));
+  };
+
   const switchMode = (next: GridMode): void => {
     setMode(next);
     if (next === 'recommended' && recommended.length > 0 && !recommended.some((r) => r.cellPx === cellPx)) {
@@ -227,23 +301,48 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    panRef.current = { pointerId: event.pointerId, fromX: event.clientX, fromY: event.clientY, camera: cameraRef.current };
+    if (event.shiftKey) {
+      dragRef.current = {
+        kind: 'offset',
+        pointerId: event.pointerId,
+        fromX: event.clientX,
+        fromY: event.clientY,
+        startOffsetX: offsetX,
+        startOffsetY: offsetY,
+        zoom: cameraRef.current.zoom,
+      };
+      return;
+    }
+    dragRef.current = {
+      kind: 'pan',
+      pointerId: event.pointerId,
+      fromX: event.clientX,
+      fromY: event.clientY,
+      camera: cameraRef.current,
+    };
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    const pan = panRef.current;
-    if (!pan || pan.pointerId !== event.pointerId) return;
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.kind === 'offset') {
+      const dxPx = Math.round((event.clientX - drag.fromX) / drag.zoom);
+      const dyPx = Math.round((event.clientY - drag.fromY) / drag.zoom);
+      applyOffsetX(drag.startOffsetX + dxPx);
+      applyOffsetY(drag.startOffsetY + dyPx);
+      return;
+    }
     cameraRef.current = {
-      ...pan.camera,
-      x: pan.camera.x + (event.clientX - pan.fromX),
-      y: pan.camera.y + (event.clientY - pan.fromY),
+      ...drag.camera,
+      x: drag.camera.x + (event.clientX - drag.fromX),
+      y: drag.camera.y + (event.clientY - drag.fromY),
     };
     draw();
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    if (panRef.current?.pointerId !== event.pointerId) return;
-    panRef.current = null;
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
@@ -253,12 +352,19 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
         <div>
           <ModalTitle>Ajustar grid do mapa</ModalTitle>
           <p className="hint">
-            Imagem: {imageSize.width} × {imageSize.height} px · Arraste para mover e use a roda do mouse para dar zoom.
+            {subtitle ? `${subtitle} · ` : ''}Imagem: {imageSize.width} × {imageSize.height} px · Arraste para mover a vista, Shift+Arraste para deslocar a imagem e use a roda do mouse para dar zoom.
           </p>
         </div>
-        <button type="button" className="secondary" onClick={onCancel}>
-          Fechar
-        </button>
+        <div className="row">
+          {onReplaceImage && (
+            <button type="button" className="secondary" onClick={onReplaceImage}>
+              Trocar imagem…
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={onCancel}>
+            Fechar
+          </button>
+        </div>
       </header>
 
       <div className="grid-modal-body">
@@ -437,11 +543,119 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
             )}
           </ModeTabs>
 
+          <div className="stack grid-offset-controls">
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="hint">Deslocamento da imagem (px)</span>
+              {(offsetX !== 0 || offsetY !== 0) && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    applyOffsetX(0);
+                    applyOffsetY(0);
+                  }}
+                >
+                  Zerar
+                </button>
+              )}
+            </div>
+            <div className="row">
+              <div style={{ flex: 1 }}>
+                <label htmlFor="grid-offset-x">X (px)</label>
+                <div className="stepper-row">
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label="Deslocar imagem 1 pixel para a esquerda"
+                    onClick={() => {
+                      applyOffsetX(offsetX - 1);
+                    }}
+                  >
+                    −
+                  </button>
+                  <input
+                    id="grid-offset-x"
+                    type="number"
+                    step={1}
+                    value={offsetXText}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      setOffsetXText(raw);
+                      const parsed = Number(raw);
+                      if (Number.isInteger(parsed)) setOffsetX(clampOffsetPx(parsed, imageSize.width));
+                    }}
+                    onBlur={() => {
+                      const parsed = Number(offsetXText);
+                      applyOffsetX(Number.isFinite(parsed) && offsetXText.trim() !== '' ? parsed : offsetX);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label="Deslocar imagem 1 pixel para a direita"
+                    onClick={() => {
+                      applyOffsetX(offsetX + 1);
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              <div style={{ flex: 1 }}>
+                <label htmlFor="grid-offset-y">Y (px)</label>
+                <div className="stepper-row">
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label="Deslocar imagem 1 pixel para cima"
+                    onClick={() => {
+                      applyOffsetY(offsetY - 1);
+                    }}
+                  >
+                    −
+                  </button>
+                  <input
+                    id="grid-offset-y"
+                    type="number"
+                    step={1}
+                    value={offsetYText}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      setOffsetYText(raw);
+                      const parsed = Number(raw);
+                      if (Number.isInteger(parsed)) setOffsetY(clampOffsetPx(parsed, imageSize.height));
+                    }}
+                    onBlur={() => {
+                      const parsed = Number(offsetYText);
+                      applyOffsetY(Number.isFinite(parsed) && offsetYText.trim() !== '' ? parsed : offsetY);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label="Deslocar imagem 1 pixel para baixo"
+                    onClick={() => {
+                      applyOffsetY(offsetY + 1);
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <dl className="grid-summary">
             <div>
               <dt>Célula</dt>
               <dd>{cellPx} × {cellPx} px</dd>
             </div>
+            {(offsetX !== 0 || offsetY !== 0) && (
+              <div>
+                <dt>Deslocamento</dt>
+                <dd>{offsetX} px, {offsetY} px</dd>
+              </div>
+            )}
             <div>
               <dt>Mapa resultante</dt>
               <dd>
@@ -461,13 +675,18 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
       </div>
 
       <footer className="modal-footer">
+        {error && (
+          <p className="error" role="alert" style={{ margin: '0 auto 0 0' }}>
+            {error}
+          </p>
+        )}
         <button type="button" className="secondary" onClick={onCancel}>
           Cancelar
         </button>
         <button
           type="button"
           onClick={() => {
-            onApply(cellPx);
+            onApply({ cellPx, gridOffsetX: offsetX, gridOffsetY: offsetY });
           }}
         >
           Aplicar grid

@@ -209,3 +209,5 @@ export const ChatTextSchema = z.string().min(1).max(2000);
 export const MapCellsSchema = z.int().min(1).max(MAX_MAP_CELLS);
 /** Pixels da imagem de fundo por célula do grid. */
 export const MapCellPxSchema = z.int().min(1).max(MAX_CELL_PX);
+/** Deslocamento em pixels (X/Y) da imagem de fundo em relação à origem do grid. */
+export const MapGridOffsetPxSchema = z.int().min(-MAX_CELL_PX).max(MAX_CELL_PX);

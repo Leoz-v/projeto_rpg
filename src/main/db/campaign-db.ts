@@ -202,6 +202,8 @@ export const CAMPAIGN_DB_MIGRATIONS = [
   `ALTER TABLE tokens ADD COLUMN npc_hit_dice_spent INTEGER CHECK (npc_hit_dice_spent BETWEEN 0 AND 200);`,
   `ALTER TABLE campaign ADD COLUMN map_effects_json TEXT NOT NULL DEFAULT 'null';`,
   `ALTER TABLE campaign ADD COLUMN compendium_packages_json TEXT NOT NULL DEFAULT '[]';`,
+  `ALTER TABLE maps ADD COLUMN grid_offset_x INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE maps ADD COLUMN grid_offset_y INTEGER NOT NULL DEFAULT 0;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
@@ -216,7 +218,7 @@ export class CampaignDbError extends Error {
 const ContentRow = z.object({ id: z.string(), record: z.string() });
 const CampaignRow = z.object({ compendium_packages_json: z.string(), interactive_dice_policy: z.string().nullable(), pending_tray_rolls_json: z.string(), world_dice_designs_json: z.string(), dice_role_styles_json: z.string(), dice_roll_effects_json: z.string(), dice_roll_finishes_json: z.string(), custom_dice_terms_json: z.string(), shared_dice_default_effect: z.string().nullable(), shared_dice_default_finish: z.string().nullable(), shared_dice_access: z.string().nullable(), shared_dice_json: z.string(), id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), spell_areas_json: z.string(), banked_inspiration_json: z.string(), map_effects_json: z.string() });
 const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string(), shared_roll_finish: z.string().nullable() });
-const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string(), pins: z.string() });
+const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), grid_offset_x: z.number(), grid_offset_y: z.number(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string(), pins: z.string() });
 // A coluna legada ainda tem o DEFAULT antigo no SQLite. Aceita esse valor
 // apenas durante a leitura e converte sem inventar data ou compartilhar texto.
 const LegacyNpcJournal = z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() });
@@ -325,11 +327,19 @@ export class CampaignDb {
       // Revisões locais de desenvolvimento já podem ter a coluna do
       // compêndio no número que a main passou a usar para efeitos. O
       // migrador ainda cria o backup e aplica a coluna ausente atomicamente.
+      const compendiumIndex = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('compendium_packages_json'));
       const columns = db.prepare('PRAGMA table_info(campaign)').all();
-      const earlyCompendium = userVersion(db) === CAMPAIGN_DB_SCHEMA_VERSION - 1
+      const earlyCompendium = compendiumIndex > 0
+        && userVersion(db) === compendiumIndex
         && columns.some(column => column.name === 'compendium_packages_json')
         && !columns.some(column => column.name === 'map_effects_json');
-      const migrations = earlyCompendium ? [...CAMPAIGN_DB_MIGRATIONS.slice(0, -1), "ALTER TABLE campaign ADD COLUMN map_effects_json TEXT NOT NULL DEFAULT 'null';"] : CAMPAIGN_DB_MIGRATIONS;
+      const migrations = earlyCompendium
+        ? [
+            ...CAMPAIGN_DB_MIGRATIONS.slice(0, compendiumIndex),
+            "ALTER TABLE campaign ADD COLUMN map_effects_json TEXT NOT NULL DEFAULT 'null';",
+            ...CAMPAIGN_DB_MIGRATIONS.slice(compendiumIndex + 1),
+          ]
+        : CAMPAIGN_DB_MIGRATIONS;
       return new CampaignDb(db, migrate(db, migrations, path === ':memory:' ? undefined : path));
     } catch (err: unknown) {
       db.close();
@@ -391,7 +401,7 @@ export class CampaignDb {
     );
     const maps = Object.fromEntries(
       this.db
-        .prepare('SELECT id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides, prop_light_settings, traps, pins FROM maps')
+        .prepare('SELECT id, name, width, height, background, cell_px, grid_offset_x, grid_offset_y, scene_3d, fog, walls, lighting, lights, prop_light_overrides, prop_light_settings, traps, pins FROM maps')
         .all()
         .map((row) => {
           const m = MapRow.parse(row);
@@ -400,7 +410,7 @@ export class CampaignDb {
           const lighting: unknown = JSON.parse(m.lighting);
           const lights: unknown = JSON.parse(m.lights);
           const propLightOverrides: unknown = JSON.parse(m.prop_light_overrides);
-          return [m.id, { id: m.id, name: m.name, width: m.width, height: m.height, background: m.background, cellPx: m.cell_px, scene3d: m.scene_3d, fog, walls, lighting, lights, propLightOverrides, ...(m.prop_light_settings === null ? {} : { propLightSettings: JSON.parse(m.prop_light_settings) as unknown }), traps: JSON.parse(m.traps) as unknown, pins: JSON.parse(m.pins) as unknown }];
+          return [m.id, { id: m.id, name: m.name, width: m.width, height: m.height, background: m.background, cellPx: m.cell_px, ...(m.grid_offset_x !== 0 ? { gridOffsetX: m.grid_offset_x } : {}), ...(m.grid_offset_y !== 0 ? { gridOffsetY: m.grid_offset_y } : {}), scene3d: m.scene_3d, fog, walls, lighting, lights, propLightOverrides, ...(m.prop_light_settings === null ? {} : { propLightSettings: JSON.parse(m.prop_light_settings) as unknown }), traps: JSON.parse(m.traps) as unknown, pins: JSON.parse(m.pins) as unknown }];
         }),
     );
     const tokens = Object.fromEntries(
@@ -521,10 +531,10 @@ export class CampaignDb {
 
       if (!changes || changes.rows.maps.size > 0) {
         const upsertMap = db.prepare(
-          `INSERT INTO maps (id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides, prop_light_settings, traps, pins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET name = excluded.name, width = excluded.width, height = excluded.height, background = excluded.background, cell_px = excluded.cell_px, scene_3d = excluded.scene_3d, fog = excluded.fog, walls = excluded.walls, lighting = excluded.lighting, lights = excluded.lights, prop_light_overrides = excluded.prop_light_overrides, prop_light_settings = excluded.prop_light_settings, traps = excluded.traps, pins = excluded.pins`,
+          `INSERT INTO maps (id, name, width, height, background, cell_px, grid_offset_x, grid_offset_y, scene_3d, fog, walls, lighting, lights, prop_light_overrides, prop_light_settings, traps, pins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET name = excluded.name, width = excluded.width, height = excluded.height, background = excluded.background, cell_px = excluded.cell_px, grid_offset_x = excluded.grid_offset_x, grid_offset_y = excluded.grid_offset_y, scene_3d = excluded.scene_3d, fog = excluded.fog, walls = excluded.walls, lighting = excluded.lighting, lights = excluded.lights, prop_light_overrides = excluded.prop_light_overrides, prop_light_settings = excluded.prop_light_settings, traps = excluded.traps, pins = excluded.pins`,
         );
-        for (const [, m] of affectedRows(state.maps, changes?.rows.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides), m.propLightSettings === undefined ? null : JSON.stringify(m.propLightSettings), JSON.stringify(m.traps), JSON.stringify(m.pins));
+        for (const [, m] of affectedRows(state.maps, changes?.rows.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.gridOffsetX ?? 0, m.gridOffsetY ?? 0, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides), m.propLightSettings === undefined ? null : JSON.stringify(m.propLightSettings), JSON.stringify(m.traps), JSON.stringify(m.pins));
       }
 
       if (!changes || changes.rows.tokens.size > 0) {

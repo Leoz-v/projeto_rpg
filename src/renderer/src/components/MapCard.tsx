@@ -35,6 +35,7 @@ export interface MapCardProps {
   onActivate: (mapId: string, mode: MapViewerMode) => void;
   onSwitchViewerMode: (mapId: string, mode: MapViewerMode) => void;
   onOpen3dEditor: (map: GameMap) => void;
+  onRecalibrate2d?: (map: GameMap) => void;
   onTransferParty?: (map: GameMap) => void;
 }
 
@@ -46,6 +47,7 @@ export function MapCard({
   onActivate,
   onSwitchViewerMode,
   onOpen3dEditor,
+  onRecalibrate2d,
   onTransferParty,
 }: MapCardProps) {
   const kind = mapKind(map);
@@ -135,7 +137,7 @@ export function MapCard({
           )}
           {onTransferParty && <button type="button" className="secondary small"
             onClick={() => { onTransferParty(map); }}>Transferir grupo</button>}
-          {map.scene3d !== null && (
+          {map.scene3d !== null ? (
             <button
               type="button"
               className="secondary small map-card-edit-3d"
@@ -145,7 +147,18 @@ export function MapCard({
             >
               Editar 3D
             </button>
-          )}
+          ) : onRecalibrate2d ? (
+            <button
+              type="button"
+              className="secondary small"
+              title={map.background ? 'Recalibrar grid, deslocamento ou trocar a imagem de fundo' : 'Adicionar imagem de fundo e calibrar grid'}
+              onClick={() => {
+                onRecalibrate2d(map);
+              }}
+            >
+              {map.background ? 'Calibrar grid…' : 'Imagem / grid…'}
+            </button>
+          ) : null}
         </div>
       </div>
     </li>

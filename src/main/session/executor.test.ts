@@ -406,6 +406,43 @@ describe('HostSession: maps', () => {
     expect(rejection(session.handle(ANA.playerId, { kind: 'map.update', data: { mapId: map3d.id, name: 'Hack' } }))).toBe('not_allowed');
     expect(applied(session.handle(GM.playerId, { kind: 'map.update', data: { mapId: map3d.id, name: 'Masmorra 3D v2', width: 48, height: 48, scene3d: KNOWN_IMAGE } }))).toBe(true);
     expect(session.state.maps[map3d.id]).toMatchObject({ name: 'Masmorra 3D v2', width: 48, height: 48, scene3d: KNOWN_IMAGE });
+
+    // Recalibração pós-criação de mapa 2D: background, cellPx e deslocamento X/Y preservando tokens e paredes.
+    const map2d = Object.values(session.state.maps).find((m) => m.name === 'Com grid px');
+    if (!map2d) throw new Error('esperava mapa 2D com grid px');
+    expect(applied(session.handle(GM.playerId, {
+      kind: 'wall.add',
+      data: { mapId: map2d.id, walls: [{ x1: 2, y1: 2, x2: 6, y2: 2, kind: 'one_way' }] },
+    }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, {
+      kind: 'map.update',
+      data: { mapId: map2d.id, width: 32, height: 22, background: KNOWN_IMAGE, cellPx: 64, gridOffsetX: -12, gridOffsetY: 8 },
+    }))).toBe(true);
+    expect(session.state.maps[map2d.id]).toMatchObject({
+      width: 32,
+      height: 22,
+      background: KNOWN_IMAGE,
+      cellPx: 64,
+      gridOffsetX: -12,
+      gridOffsetY: 8,
+    });
+    expect(session.state.maps[map2d.id]?.walls).toHaveLength(1);
+
+    // Zerar offsets remove as chaves opcionais; mapa 3D rejeita imagem 2D; offsets exigem cellPx.
+    expect(applied(session.handle(GM.playerId, {
+      kind: 'map.update',
+      data: { mapId: map2d.id, gridOffsetX: 0, gridOffsetY: 0 },
+    }))).toBe(true);
+    expect(session.state.maps[map2d.id]?.gridOffsetX).toBeUndefined();
+    expect(session.state.maps[map2d.id]?.gridOffsetY).toBeUndefined();
+    expect(rejection(session.handle(GM.playerId, {
+      kind: 'map.update',
+      data: { mapId: map3d.id, background: KNOWN_IMAGE, cellPx: 70 },
+    }))).toBe('rule_violation');
+    expect(rejection(session.handle(GM.playerId, {
+      kind: 'map.update',
+      data: { mapId: map2d.id, cellPx: null, gridOffsetX: 10 },
+    }))).toBe('rule_violation');
   });
 });
 

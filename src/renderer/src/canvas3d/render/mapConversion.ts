@@ -91,7 +91,7 @@ export interface Rendered3dTopDown {
  * imagem (alinhada ao canto `(0, 0)`) sem esticar bordas parciais.
  */
 export function compute2dMapPlaneMetrics(
-  map: Pick<GameMap, 'width' | 'height' | 'cellPx'>,
+  map: Pick<GameMap, 'width' | 'height' | 'cellPx' | 'gridOffsetX' | 'gridOffsetY'>,
   imageSize: ImageSize | null,
 ): Flat2dMapPlaneMetrics {
   const mapWidthMeters = map.width * TILE_SIZE_METERS;
@@ -113,6 +113,8 @@ export function compute2dMapPlaneMetrics(
   const imgCellsH = map.cellPx !== null ? imageSize.height / map.cellPx : map.height;
   const widthMeters = imgCellsW * TILE_SIZE_METERS;
   const lengthMeters = imgCellsH * TILE_SIZE_METERS;
+  const offsetMetersX = map.cellPx !== null ? ((map.gridOffsetX ?? 0) / map.cellPx) * TILE_SIZE_METERS : 0;
+  const offsetMetersZ = map.cellPx !== null ? ((map.gridOffsetY ?? 0) / map.cellPx) * TILE_SIZE_METERS : 0;
 
   return {
     mapWidthMeters,
@@ -122,8 +124,8 @@ export function compute2dMapPlaneMetrics(
     imagePlane: {
       widthMeters,
       lengthMeters,
-      centerX: widthMeters / 2,
-      centerZ: lengthMeters / 2,
+      centerX: offsetMetersX + widthMeters / 2,
+      centerZ: offsetMetersZ + lengthMeters / 2,
     },
   };
 }

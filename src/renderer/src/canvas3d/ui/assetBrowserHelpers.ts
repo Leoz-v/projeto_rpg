@@ -18,10 +18,10 @@ export const MAX_RECENT_ASSETS = 8;
 const CATEGORY_ORDER: readonly AssetCategory[] = ['architecture', 'nature', 'prop', 'creature', 'fx'];
 
 const CATEGORY_LABELS: Record<AssetCategory, string> = {
-  architecture: 'Arch',
-  nature: 'Nature',
-  prop: 'Prop',
-  creature: 'Creature',
+  architecture: 'Arq.',
+  nature: 'Natureza',
+  prop: 'Objeto',
+  creature: 'Criatura',
   fx: 'FX',
 };
 

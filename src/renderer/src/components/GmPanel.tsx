@@ -109,6 +109,19 @@ interface BackgroundGrid {
   asset: ImportedAsset;
   image: HTMLImageElement;
   cellPx: number;
+  gridOffsetX: number;
+  gridOffsetY: number;
+}
+
+interface Recalibrating2dMap {
+  mapId: string;
+  mapName: string;
+  backgroundSha: string;
+  image: HTMLImageElement;
+  cellPx: number;
+  gridOffsetX: number;
+  gridOffsetY: number;
+  error: string | null;
 }
 
 function Maps({
@@ -137,6 +150,7 @@ function Maps({
   const [height, setHeight] = useState('20');
   const [background, setBackground] = useState<BackgroundGrid | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [recalibrating, setRecalibrating] = useState<Recalibrating2dMap | null>(null);
   const [open, setOpen] = useState(false);
   const [importing3d, setImporting3d] = useState(false);
   const import3dInputRef = useRef<HTMLInputElement>(null);
@@ -176,7 +190,11 @@ function Maps({
   };
 
   const backgroundDims = background
-    ? gridDimensionsForImage({ width: background.image.naturalWidth, height: background.image.naturalHeight }, background.cellPx)
+    ? gridDimensionsForImage(
+        { width: background.image.naturalWidth, height: background.image.naturalHeight },
+        background.cellPx,
+        { x: background.gridOffsetX, y: background.gridOffsetY },
+      )
     : null;
 
   const handleBackgroundChange = (asset: ImportedAsset | null): void => {
@@ -188,7 +206,7 @@ function Maps({
     void loadMapImage(asset.sha256).then(
       (image) => {
         const cellPx = defaultCellPx({ width: image.naturalWidth, height: image.naturalHeight });
-        setBackground({ asset, image, cellPx });
+        setBackground({ asset, image, cellPx, gridOffsetX: 0, gridOffsetY: 0 });
         setPreviewOpen(true);
         onError(null);
       },
@@ -196,6 +214,91 @@ function Maps({
         onError(err instanceof Error ? err.message : 'Não foi possível carregar a imagem do mapa');
       },
     );
+  };
+
+  const handleOpenRecalibrate2d = (map: GameMap): void => {
+    if (map.scene3d !== null) return;
+    if (map.background === null) {
+      void chooseImage().then((picked) => {
+        if (typeof picked === 'string') {
+          onError(picked);
+          return;
+        }
+        if (!picked) return;
+        void loadMapImage(picked.sha256).then(
+          (image) => {
+            const cellPx = defaultCellPx({ width: image.naturalWidth, height: image.naturalHeight });
+            setRecalibrating({
+              mapId: map.id,
+              mapName: map.name,
+              backgroundSha: picked.sha256,
+              image,
+              cellPx,
+              gridOffsetX: 0,
+              gridOffsetY: 0,
+              error: null,
+            });
+            onError(null);
+          },
+          (err: unknown) => {
+            onError(err instanceof Error ? err.message : 'Não foi possível carregar a imagem do mapa');
+          },
+        );
+      });
+      return;
+    }
+    const sha = map.background;
+    void loadMapImage(sha).then(
+      (image) => {
+        const cellPx = map.cellPx ?? defaultCellPx({ width: image.naturalWidth, height: image.naturalHeight });
+        setRecalibrating({
+          mapId: map.id,
+          mapName: map.name,
+          backgroundSha: sha,
+          image,
+          cellPx,
+          gridOffsetX: map.gridOffsetX ?? 0,
+          gridOffsetY: map.gridOffsetY ?? 0,
+          error: null,
+        });
+        onError(null);
+      },
+      (err: unknown) => {
+        onError(err instanceof Error ? err.message : 'Não foi possível carregar a imagem do mapa');
+      },
+    );
+  };
+
+  const handleReplaceRecalibratingImage = (): void => {
+    void chooseImage().then((picked) => {
+      if (typeof picked === 'string') {
+        setRecalibrating((cur) => (cur ? { ...cur, error: picked } : null));
+        return;
+      }
+      if (!picked) return;
+      void loadMapImage(picked.sha256).then(
+        (image) => {
+          const cellPx = defaultCellPx({ width: image.naturalWidth, height: image.naturalHeight });
+          setRecalibrating((cur) =>
+            cur
+              ? {
+                  ...cur,
+                  backgroundSha: picked.sha256,
+                  image,
+                  cellPx,
+                  gridOffsetX: 0,
+                  gridOffsetY: 0,
+                  error: null,
+                }
+              : null,
+          );
+        },
+        (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Não foi possível carregar a imagem do mapa';
+          setRecalibrating((cur) => (cur ? { ...cur, error: msg } : null));
+        },
+      );
+    });
   };
 
   const create = async (event: SyntheticEvent): Promise<void> => {
@@ -208,7 +311,14 @@ function Maps({
         name: name.trim(),
         width: mapWidth,
         height: mapHeight,
-        ...(background ? { background: background.asset.sha256, cellPx: background.cellPx } : {}),
+        ...(background
+          ? {
+              background: background.asset.sha256,
+              cellPx: background.cellPx,
+              ...(background.gridOffsetX !== 0 ? { gridOffsetX: background.gridOffsetX } : {}),
+              ...(background.gridOffsetY !== 0 ? { gridOffsetY: background.gridOffsetY } : {}),
+            }
+          : {}),
       },
     });
     onError(refused);
@@ -249,6 +359,7 @@ function Maps({
                 onActivate={activateMap}
                 onSwitchViewerMode={onSelectViewerMode}
                 onOpen3dEditor={onOpen3dEditor}
+                onRecalibrate2d={handleOpenRecalibrate2d}
                 {...(activeMapId !== null && m.id !== activeMapId && m.scene3d === null && view.state.combat === null
                   ? { onTransferParty: () => { setTransfer({ from: activeMapId, to: m.id }); } }
                   : {})}
@@ -282,6 +393,9 @@ function Maps({
                 </strong>
                 <span className="hint">
                   {background.image.naturalWidth} × {background.image.naturalHeight} px
+                  {background.gridOffsetX !== 0 || background.gridOffsetY !== 0
+                    ? ` · desloc. (${background.gridOffsetX}, ${background.gridOffsetY}) px`
+                    : ''}
                   {backgroundDims.exact ? ' · divisão exata' : ' · borda parcial'}
                 </span>
               </div>
@@ -385,14 +499,58 @@ function Maps({
       )}
       {previewOpen && background && (
         <MapGridModal
+          key={background.asset.sha256}
           image={background.image}
           initialCellPx={background.cellPx}
-          onApply={(cellPx) => {
-            setBackground((current) => (current ? { ...current, cellPx } : null));
+          initialOffsetX={background.gridOffsetX}
+          initialOffsetY={background.gridOffsetY}
+          onApply={({ cellPx, gridOffsetX, gridOffsetY }) => {
+            setBackground((current) => (current ? { ...current, cellPx, gridOffsetX, gridOffsetY } : null));
             setPreviewOpen(false);
           }}
           onCancel={() => {
             setPreviewOpen(false);
+          }}
+        />
+      )}
+      {recalibrating && (
+        <MapGridModal
+          key={`${recalibrating.mapId}:${recalibrating.backgroundSha}`}
+          image={recalibrating.image}
+          initialCellPx={recalibrating.cellPx}
+          initialOffsetX={recalibrating.gridOffsetX}
+          initialOffsetY={recalibrating.gridOffsetY}
+          subtitle={recalibrating.mapName}
+          error={recalibrating.error}
+          onReplaceImage={handleReplaceRecalibratingImage}
+          onApply={({ cellPx, gridOffsetX, gridOffsetY }) => {
+            const dims = gridDimensionsForImage(
+              { width: recalibrating.image.naturalWidth, height: recalibrating.image.naturalHeight },
+              cellPx,
+              { x: gridOffsetX, y: gridOffsetY },
+            );
+            void sendIntent({
+              kind: 'map.update',
+              data: {
+                mapId: recalibrating.mapId,
+                width: dims.width,
+                height: dims.height,
+                background: recalibrating.backgroundSha,
+                cellPx,
+                gridOffsetX,
+                gridOffsetY,
+              },
+            }).then((refused) => {
+              if (refused) {
+                setRecalibrating((cur) => (cur ? { ...cur, error: refused } : null));
+                return;
+              }
+              onError(null);
+              setRecalibrating(null);
+            });
+          }}
+          onCancel={() => {
+            setRecalibrating(null);
           }}
         />
       )}
