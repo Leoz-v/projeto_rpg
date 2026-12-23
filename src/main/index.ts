@@ -180,7 +180,7 @@ function handle<T>(channel: string, run: (payload: unknown, event: IpcMainInvoke
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
 const studioResolver = new StudioPackageResolver();
-const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return (kind, id) => studioResolver.artwork(state, kind, id); };
+const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return (kind, id, name) => studioResolver.artwork(state, kind, id, name); };
 const getCompendium = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined = table?.view()?.state): Compendium =>
   campaignCompendium(compendium ??= loadSrdCompendium(), state?.content, studioResolver.entries(state));
 

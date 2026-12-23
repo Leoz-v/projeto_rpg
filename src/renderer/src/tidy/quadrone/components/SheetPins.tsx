@@ -34,11 +34,13 @@ export function sheetPinCandidates(ctx: Pick<TidyCharacterContext, 'sheet' | 'sh
   const {sheet,sheetView}=ctx;
   const candidates: LiveSheetPin[] = [];
   if (tab === 'actions') for (const attack of sheet.attacks) {
-    candidates.push({ id: 'attack:' + attack.instanceId, kind: 'attack', name: attack.name, icon: 'weapon', value: signed(attack.attack.total) });
+    const image = sheetView.inventoryDetails?.[attack.instanceId]?.image ?? undefined;
+    candidates.push({ id: 'attack:' + attack.instanceId, kind: 'attack', name: attack.name, icon: 'weapon', ...(image ? { image } : {}), value: signed(attack.attack.total) });
   }
   if (tab === 'actions' || tab === 'inventory') for (const line of sheet.inventory) {
     const charges = favoriteCharges(line.charges);
-    candidates.push({ id: 'item:' + line.instanceId, kind: 'item', name: line.name, icon: line.kind ?? 'other', value: charges ? charges.available + '/' + charges.max : line.quantity, quantity:line.quantity, ...(charges?{uses:charges.available+'/'+charges.max}:{}) });
+    const image = sheetView.inventoryDetails?.[line.instanceId]?.image ?? undefined;
+    candidates.push({ id: 'item:' + line.instanceId, kind: 'item', name: line.name, icon: line.kind ?? 'other', ...(image ? { image } : {}), value: charges ? charges.available + '/' + charges.max : line.quantity, quantity:line.quantity, ...(charges?{uses:charges.available+'/'+charges.max}:{}) });
   }
   if (tab === 'actions' || tab === 'features') for (const entry of sheet.features) {
     candidates.push({ id: 'feature:' + entry.source.id + ':' + entry.feature.id, kind: 'feature', name: entry.feature.name, icon: 'feature', subtitle: entry.source.name });

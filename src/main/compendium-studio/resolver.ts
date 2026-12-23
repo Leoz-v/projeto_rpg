@@ -5,9 +5,17 @@ export type PackageState = Pick<SessionState, 'compendiumPackages'>;
 export type StudioAssetReader = (hash: string) => Promise<Buffer | undefined>;
 
 const EMPTY: readonly ContentPayload[] = [];
-interface PreparedRules { entries: readonly ContentPayload[]; artwork: ReadonlyMap<string, StudioArtwork>; hashes: ReadonlySet<string> }
+interface PreparedRules {
+  entries: readonly ContentPayload[];
+  artwork: ReadonlyMap<string, StudioArtwork>;
+  artworkByName: ReadonlyMap<string, StudioArtwork>;
+  hashes: ReadonlySet<string>;
+}
 const key = (pkg: ActiveStudioPackage): string => JSON.stringify(pkg);
 const stateKey = (state: PackageState): string => JSON.stringify(state.compendiumPackages ?? []);
+function normalizeArtworkName(name: string): string {
+  return name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
 
 /** Só regras nativas verificadas, sem suplementos. Carrega antes de expor o estado
  * ao motor ou renderer; caches por identidade completa dos fragmentos. */
@@ -68,10 +76,21 @@ export class StudioPackageResolver {
     return this.origins.get(definition);
   }
 
-  artwork(state: PackageState | undefined, kind: ContentKind, id: string): StudioArtwork | undefined {
-    for (const pkg of state?.compendiumPackages ?? []) {
+  artwork(state: PackageState | undefined, kind: ContentKind, id: string, name?: string): StudioArtwork | undefined {
+    const packages = state?.compendiumPackages ?? [];
+    for (const pkg of packages) {
       const artwork = this.prepared.get(key(pkg))?.artwork.get(kind + ':' + id);
       if (artwork) return artwork;
+    }
+    if (name) {
+      const normalized = normalizeArtworkName(name);
+      if (normalized) {
+        const nameKey = kind + ':' + normalized;
+        for (const pkg of packages) {
+          const artwork = this.prepared.get(key(pkg))?.artworkByName.get(nameKey);
+          if (artwork) return artwork;
+        }
+      }
     }
     return undefined;
   }
@@ -87,6 +106,7 @@ export class StudioPackageResolver {
   private async load(pkg: ActiveStudioPackage, read: StudioAssetReader): Promise<PreparedRules> {
     const records: ContentPayload[] = [];
     const artwork = new Map<string, StudioArtwork>();
+    const artworkByName = new Map<string, StudioArtwork>();
     const hashes = new Set<string>();
     const seen = new Set<string>();
     let bytes = 0;
@@ -97,23 +117,29 @@ export class StudioPackageResolver {
       if (bytes > pkg.bytes) throw new Error('Tamanho de pacote incompatível.');
       const parsed = StudioShardSchema.parse(JSON.parse(buffer.toString('utf8')));
       if (parsed.revision !== pkg.revision || parsed.index !== index) throw new Error('Revisão de fragmento incompatível.');
-      const local = new Set<string>();
+      const local = new Map<string, { kind: ContentKind; name: string }>();
       for (const entry of parsed.entries) {
         const id = entry.kind + ':' + entry.definition.id;
         if (!entry.definition.id.startsWith('homebrew_cst_') || seen.has(id)) throw new Error('Identidade de regra de pacote inválida.');
         seen.add(id);
-        local.add(id);
+        local.set(id, { kind: entry.kind, name: entry.definition.name });
         records.push(entry);
         if (records.length > pkg.records) throw new Error('Contagem de pacote incompatível.');
       }
       for (const [id, art] of Object.entries(parsed.artwork ?? {})) {
-        if (!local.has(id)) throw new Error('Apresentação sem regra correspondente no fragmento.');
+        const meta = local.get(id);
+        if (!meta) throw new Error('Apresentação sem regra correspondente no fragmento.');
         artwork.set(id, art);
+        const normalized = normalizeArtworkName(meta.name);
+        if (normalized) {
+          const nameKey = meta.kind + ':' + normalized;
+          if (!artworkByName.has(nameKey)) artworkByName.set(nameKey, art);
+        }
         for (const hash of [art.image, art.token, ...(art.variants ?? [])]) if (hash) hashes.add(hash);
       }
     }
     if (records.length !== pkg.records || bytes !== pkg.bytes) throw new Error('Contagem ou tamanho de pacote incompatível.');
     for (const record of records) this.origins.set(record.definition, pkg.revision);
-    return { entries: records, artwork, hashes };
+    return { entries: records, artwork, artworkByName, hashes };
   }
 }
