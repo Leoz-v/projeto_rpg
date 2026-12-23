@@ -37,6 +37,23 @@ describe('Studio spell compilation', () => {
     expect(resolveSpellParts(scaled.spell, { characterLevel: 11, modifier: 3 })).toMatchObject([{ damage: [{ dice: '6d6' }] }]);
   });
 
+  it('uses the native scaling rules at the limits for cantrips and slot damage', () => {
+    const scaling = { ...program, baseLevel: 0, bindings: { cantripUpgrade: 'damage' },
+      capabilities: ['cantrip_scaling', 'spell_attack'] };
+    const cantrip = (dice: string) => compileStudioSpell({ ...bare, level: 0 }, 'signal', {
+      ...scaling, steps: [{ ...step, damage: [{ dice, type: 'fire' }] }],
+    }, {});
+    const accepted = cantrip('25d6+300');
+    expect(accepted.review.mode).toBe('compiled');
+    expect(resolveSpellParts(accepted.spell, { characterLevel: 17, modifier: 0 }))
+      .toMatchObject([{ damage: [{ dice: '100d6+300' }] }]);
+    expect(cantrip('26d6').review.mode).toBe('manual');
+    const over = compileStudioSpell(bare, 'signal', { ...program, capabilities: ['slot_scaling', 'spell_attack'],
+      steps: [{ ...step, damage: [{ dice: '1d6+1', type: 'fire', perSlot: '1d6+125' }] }],
+    }, {});
+    expect(over.review.mode).toBe('manual');
+  });
+
   it('refuses the entire replacement on invalid targets, steps, costs, metadata or dice', () => {
     const variants = [
       { spellId: 'another' }, { baseLevel: 2 }, { compatibility: 'also' }, { capabilities: ['deal_damage'] },

@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { AbilitySchema, AreaSchema, DamageTypeSchema, SpellSchema, type Spell } from 'rules-engine/schemas';
 import { DAMAGE_NAME } from 'rules-engine';
+import { resolveSpellParts } from 'rules-engine/spells';
 import { MAX_CONTENT_DICE, MAX_CONTENT_FLAT, contentDefinitionProblem } from '../../shared/protocol/content';
 import type { StudioSpellReview } from '../../shared/compendium-studio';
 
@@ -62,15 +63,17 @@ function capabilitiesMatch(program: Program, expected: string[]): boolean {
   return program.capabilities.length === expected.length && expected.every(name => program.capabilities.includes(name));
 }
 
-function damageWithinBudget(step: Exclude<Program['steps'][0], { op: 'teleport' }>, level: number, cantrip: boolean): boolean {
+// Conferir o maior dano possível com a mesma progressão usada pelo Host.
+function damageWithinBudget(spell: Spell): boolean {
+  const [part] = resolveSpellParts(spell, { slotLevel: 9, characterLevel: 20, modifier: 0 });
+  if (!part || !('damage' in part)) return true;
   let dice = 0;
   let flat = 0;
-  for (const part of step.damage) {
-    if (part.perSlot && (level === 0 || level === 9)) return false;
-    for (const [formula, factor] of [[part.dice, cantrip ? 4 : 1], [part.perSlot, 9 - level]] as const) {
-      if (!formula) continue;
-      dice += Number(formula.split('d')[0]) * factor;
-      flat += Number(formula.split('+')[1] ?? 0) * factor;
+  for (const damage of part.damage) {
+    for (const term of damage.dice.split('+')) {
+      const [count, sides] = term.split('d');
+      if (sides === undefined) flat += Number(count);
+      else dice += Number(count);
     }
   }
   return dice <= MAX_CONTENT_DICE && flat <= MAX_CONTENT_FLAT;
@@ -84,9 +87,10 @@ function project(spell: Spell, program: Program): unknown {
   if (program.generation?.kind === 'native_damage' && (step.op === 'teleport' || trigger.event !== 'spell_cast')) return;
   if ((spell.area && !area) || (spell.cantripUpgrade && !upgrade)) return;
   if (spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.summon || spell.shape) return;
+  if (step.op !== 'teleport' && (spell.level === 0 || spell.level === 9) && step.damage.some(d => d.perSlot)) return;
   if (trigger.event === 'damage_applied') {
     if (!('reaction' in cost) || area || upgrade || step.op !== 'saving_throw' || step.target !== 'event.source' ||
-        !capabilitiesMatch(program, ['damage_retaliation']) || !damageWithinBudget(step, spell.level, false)) return;
+        !capabilitiesMatch(program, ['damage_retaliation'])) return;
     return { ...spell, reaction: { kind: 'damage_retaliation', rangeFeet: trigger.source.rangeFeet },
       resolution: [{ kind: 'save', ability: step.ability, onSuccess: step.onSuccess, damage: step.damage }] };
   }
@@ -96,7 +100,7 @@ function project(spell: Spell, program: Program): unknown {
     return { ...spell, resolution: [{ kind: 'teleport', subject: 'self', distanceFeet: step.destination.withinFeet,
       requiresSight: true, requiresUnoccupiedSpace: true }] };
   }
-  if (step.target !== 'cast.targets' || !damageWithinBudget(step, spell.level, !!upgrade)) return;
+  if (step.target !== 'cast.targets') return;
   if (area && (step.op !== 'saving_throw' || Object.values(area).some(value => typeof value === 'number' && value > 1000))) return;
   const required: string[] = [step.op];
   if (area) required.push('area_template');
@@ -134,7 +138,7 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
     return fallback('A identidade, a edição ou o círculo do programa não confere.');
   }
   const candidate = SpellSchema.safeParse(project(spell, program));
-  if (!candidate.success || contentDefinitionProblem(candidate.data)) {
+  if (!candidate.success || contentDefinitionProblem(candidate.data) || !damageWithinBudget(candidate.data)) {
     return fallback('Custo, alvo, dados ou capacidades incompatíveis com a conjuração nativa.');
   }
   const next = candidate.data;

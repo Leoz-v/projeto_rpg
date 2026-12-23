@@ -4,6 +4,7 @@ import { ContentPayloadSchema } from '../src/shared/protocol/content';
 import { StudioCatalogSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioReportSchema } from '../src/shared/compendium-studio';
 import { CharacterSchema } from 'rules-engine/schemas';
 import type { VttApi } from '../src/shared/ipc';
+import type { Intent } from '../src/shared/protocol';
 import { confirm, expect, joinTable, openTool, test } from './support/app';
 import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
 
@@ -610,4 +611,37 @@ test('GM activates compiled Studio spells and players receive the native catalog
   const catalog = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
   if (!catalog.ok) throw new Error('Missing player spell catalog');
   expect(catalog.value.map(spell => spell.name)).toEqual(expect.arrayContaining(['Tidal Ring', 'Signal Bolt', 'Measured Spark']));
+  const spellId = catalog.value.find(spell => spell.name === 'Tidal Ring')?.id;
+  if (!spellId) throw new Error('Missing imported sphere');
+  const send = async (client: typeof gm, intent: Intent) => {
+    const outcome = await client.page.evaluate(i => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);
+    expect(outcome).toMatchObject({ ok: true, value: { status: 'applied' } });
+  };
+  await createMap(gm, 'Studio spells');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  await send(player, { kind: 'character.create', data: { name: 'Caster' } });
+  const characterId = Object.values((await stateOf(player)).characters).find(c => c.name === 'Caster')?.id;
+  if (!characterId) throw new Error('Missing player wizard');
+  const fixture = CharacterSchema.parse((JSON.parse(await readFile(resolve('packages/rules-engine/tests/fixtures/elf-wizard-7.json'), 'utf8')) as { character: unknown }).character);
+  await send(player, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+  await send(gm, { kind: 'adjustment.add', data: { characterId, name: 'Tidal Ring', effects: [
+    { type: 'grant_spell', spellId, ability: 'int', uses: 'slot' },
+  ] } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Caster', characterId, position: { x: 200, y: 300 }, size: 'medium' } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Target', monsterId: 'commoner', position: { x: 700, y: 300 }, size: 'medium' } });
+  await expect.poll(async () => Object.keys((await stateOf(player)).tokens)).toHaveLength(2);
+  await send(player, { kind: 'spell.cast', data: { characterId, spellId, using: { slot: { level: 3 } } } });
+  const cast = (await stateOf(gm)).chat.findLast(e => e.kind === 'spell_cast');
+  expect(cast?.effect).toMatchObject({ area: { shape: 'sphere', radius: 10 },
+    parts: [{ kind: 'save', ability: 'dex', damage: [{ dice: '4d8', type: 'cold' }] }] });
+  const entryId = cast?.id ?? '';
+  await send(gm, { kind: 'template.place', data: { mapId, at: { x: 7, y: 3 }, source: { entryId, part: 0 } } });
+  const template = Object.values((await stateOf(gm)).templates)[0];
+  if (!template) throw new Error('Missing Studio template');
+  expect(template.targets).toEqual([(await tokenOf(gm, 'Target'))?.id]);
+  await send(gm, { kind: 'spell.effect', data: { entryId, part: 0, targetTokenIds: template.targets, templateId: template.id } });
+  const resolved = await stateOf(gm);
+  expect(resolved.chat.filter(e => e.kind === 'save_roll')).toMatchObject([{ ability: 'dex' }]);
+  expect(resolved.characters[characterId]?.spellSlotsSpent.byLevel['3']).toBe(1);
+  expect(Object.keys(resolved.templates)).toHaveLength(0);
 });
