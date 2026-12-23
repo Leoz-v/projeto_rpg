@@ -1,4 +1,5 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
 import {globalEmptySectionNames,knownGlobalSectionNames} from '../features/custom-item-sections';
 import {useDragCancellation} from '../features/use-drag-cancellation';
 import {staysInDropTarget} from '../features/drag-lifecycle';
@@ -27,6 +28,7 @@ import { buildSectionExtensionItems, characterSectionContext } from '../extensio
 export interface ItemColumn {
   key: string;
   label: ReactNode;
+  tooltip?: string;
   widthRems: number;
   priority: number;
 }
@@ -199,7 +201,9 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
         {headerEnd}
         {menusEnabled && panelActive && (controls.canConfigure && (!forceOpen || customTitle) || extensionItems.length > 0) && <TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only" aria-label="Opções da seção" onClick={menu}><i className="fa-solid fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}
       </div>
-      {visible.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
+      {visible.map(column => column.tooltip ? <TidyTooltip key={column.key} content={column.tooltip} accessibleDescription={column.tooltip}
+        renderTrigger={trigger => <div {...trigger} tabIndex={0} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>}/>
+        : <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
       {actionWidthRems > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidthRems)}>{headerActions}</div>}
     </header>
     {open && <div className="item-table-body">{rows.length ? rows.map((row, index) => renderRow(row, visible, index)) : empty}</div>}

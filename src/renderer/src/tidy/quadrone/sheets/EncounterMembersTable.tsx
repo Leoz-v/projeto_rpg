@@ -1,3 +1,6 @@
+import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { TidyEncounterMember, TidyEncounterSheetData } from '../host-api';
 import type { EncounterMemberActions } from './TidyEncounterSheet';
@@ -10,11 +13,11 @@ import { appendGlobalSections, applyCustomSections } from '../features/custom-it
 import { useSheetPins } from '../features/sections-and-columns';
 
 const columns: readonly ItemColumn[] = [
-  {key:'quantity',label:'Qtd',widthRems:3,priority:500},
-  {key:'cr',label:'ND',widthRems:2.5,priority:300},
-  {key:'vitals',label:'CA / PV',widthRems:5,priority:600},
-  {key:'xp',label:'XP',widthRems:3.8,priority:200},
-  {key:'qtyFormulaColumn',label:'Fórmula',widthRems:4,priority:100},
+  {key:'quantity',label:'Qtd',tooltip:'Quantidade de criaturas; modelos variáveis mostram a faixa ou o total pré-rolado.',widthRems:3,priority:500},
+  {key:'cr',label:'ND',tooltip:'Nível de desafio publicado da criatura.',widthRems:2.5,priority:300},
+  {key:'vitals',label:'CA / PV',tooltip:'Classe de Armadura e Pontos de Vida; use os valores conhecidos do token ou do modelo.',widthRems:5,priority:600},
+  {key:'xp',label:'XP',tooltip:'XP publicado por criatura multiplicado pela quantidade; não é XP concedido.',widthRems:3.8,priority:200},
+  {key:'qtyFormulaColumn',label:'Fórmula',tooltip:'Expressão de dados usada para sortear a quantidade da criatura.',widthRems:4,priority:100},
 ];
 const width=(n:number)=>({'--tidy-table-column-width':n+'rem'} as CSSProperties);
 const memberKey=(m:TidyEncounterMember)=>m.planned?m.id+':'+(m.monsterId??''):m.id;
@@ -46,18 +49,26 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
   const open=(m:TidyEncounterMember)=>{const f=memberActions?.(m).open;if(f)f();else if(!m.planned)onOpenMember?.(m.id);};
   const pinRows=pins.pins.flatMap(pin=>{const m=encounter.members.find(m=>memberKey(m)===pin.id);return m?[m]:[];});
   const shownColumns=columns.filter(c=>c.key!=='qtyFormulaColumn'||encounter.members.some(m=>m.quantityFormula));
+  const vitalDetails=(m:TidyEncounterMember)=>[m.ac!=null?'CA: '+String(m.ac):'CA não informada',
+    'PV: '+(m.hpSummary??(m.hp?String(m.hp.value)+'/'+String(m.hp.max):'não informados')),m.hpFormula? 'Fórmula de PV: '+m.hpFormula:undefined,m.hpTooltip].filter(Boolean).join(' · ');
+  const vitalCell=(m:TidyEncounterMember,className:string,column?:ItemColumn)=> {
+    const detail=vitalDetails(m);
+    return <TidyTooltip key={column?.key} content={detail} accessibleDescription={detail} renderTrigger={trigger=><span {...trigger}
+      className={className} data-tidy-column-key={column?.key} style={column?width(column.widthRems):undefined}>{vitals(m)}</span>}/>;
+  };
   const cell=(m:TidyEncounterMember,c:ItemColumn)=>{
     const value=c.key==='quantity'?qty(m):c.key==='cr'?(m.crKnown===false?'—':formatCr(m.cr)):c.key==='xp'?(m.xpKnown===false?'—':(m.xp*m.quantity).toLocaleString('pt-BR')+' XP'):c.key==='qtyFormulaColumn'?(m.quantityFormula??'—'):vitals(m);
     const cls=c.key==='quantity'?'secondary-quantity-column':c.key==='vitals'?'encounter-vitals-column':c.key==='cr'?'encounter-cr-column':c.key==='xp'?'encounter-xp-column':'';
-    return <span key={c.key} className={'tidy-table-cell font-data-medium '+cls} data-tidy-column-key={c.key} style={width(c.widthRems)} title={c.key==='vitals'?[m.hpFormula,m.hpTooltip].filter(Boolean).join(' · '):undefined}>{value}</span>;
+    if(c.key==='vitals')return vitalCell(m,'tidy-table-cell font-data-medium '+cls,c);
+    return <span key={c.key} className={'tidy-table-cell font-data-medium '+cls} data-tidy-column-key={c.key} style={width(c.widthRems)}>{value}</span>;
   };
   return <>
     <ItemsActionBar controls={controls} sectionKeys={sections.map(s=>s.key)} configSections={full.map(s=>({key:s.key,label:s.title}))} placeholder="Buscar criaturas" disableCollapse={!!controls.search.trim()} configTab="encounter-members">
-      {isGm&&<button type="button" className="button button-secondary" aria-pressed={pinnedOnly} onClick={()=>setPinnedOnly(v=>!v)}><i className="fas fa-thumbtack"/> Fixados</button>}
+      {isGm&&<TooltipButton type="button" className="button button-secondary" title="Mostrar apenas criaturas fixadas" aria-pressed={pinnedOnly} onClick={()=>setPinnedOnly(v=>!v)}><i className="fas fa-thumbtack"/> Fixados</TooltipButton>}
     </ItemsActionBar>
     {!!pinRows.length&&<div className="encounter-member-pins" aria-label="Criaturas fixadas">{pinRows.map(m=><span key={memberKey(m)} className="pill">
-      <button type="button" className="unbutton" onClick={()=>open(m)} onMouseEnter={()=>onEmphasized(m.id)} onMouseLeave={()=>onEmphasized(undefined)}>{m.name} {qty(m)}</button>
-      <button type="button" className="unbutton" aria-label={'Desafixar '+m.name} onClick={()=>togglePin(m)}><i className="fas fa-times"/></button>
+      <TooltipButton type="button" className="unbutton" title="Abrir ficha ou referência da criatura" onClick={()=>open(m)} onMouseEnter={()=>onEmphasized(m.id)} onMouseLeave={()=>onEmphasized(undefined)}>{m.name} {qty(m)}</TooltipButton>
+      <TooltipButton type="button" className="unbutton" aria-label={'Desafixar '+m.name} onClick={()=>togglePin(m)}><i className="fas fa-times"/></TooltipButton>
     </span>)}</div>}
     {!sections.length&&<div className="empty-state-container">Nenhuma criatura corresponde aos filtros.</div>}
     {sections.map(section=><TidyItemTable key={section.key} sectionKey={section.key} title={section.title} rows={section.rows} columns={shownColumns}
@@ -69,10 +80,10 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
         const canOpen=!!actions?.open||(!m.planned&&!!onOpenMember);
         const buttons:Record<string,ReactNode>={
           section:<SectionAssignmentAction controls={controls} id={'member:'+memberKey(m)} name={m.name}/>,
-          pin:<button type="button" className="button button-borderless" aria-label={(pins.isPinned(memberKey(m))?'Desafixar ':'Fixar ')+m.name} aria-pressed={pins.isPinned(memberKey(m))} title="Fixar criatura" onClick={()=>togglePin(m)}><i className="fas fa-thumbtack"/></button>,
-          rollHp:actions?.rollHp&&<button type="button" className="button button-borderless" title="Rolar PV máximos" aria-label={'Rolar PV de '+m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6"/></button>,
-          remove:actions?.remove&&<button type="button" className="button button-borderless" title="Retirar do encontro" aria-label={'Retirar '+m.name+' do encontro'} onClick={actions.remove}><i className="fas fa-trash"/></button>,
-          menu:menusEnabled&&actions&&Object.values(actions).some(Boolean)&&<button type="button" className="button button-borderless" title="Mais ações" aria-label={'Mais ações de '+m.name} onClick={e=>onMenu(m,e)}><i className="fas fa-ellipsis-v"/></button>,
+          pin:<TooltipButton type="button" className="button button-borderless" aria-label={(pins.isPinned(memberKey(m))?'Desafixar ':'Fixar ')+m.name} aria-pressed={pins.isPinned(memberKey(m))} title={pins.isPinned(memberKey(m))?'Desafixar criatura da lista pessoal':'Fixar criatura na lista pessoal'} onClick={()=>togglePin(m)}><i className="fas fa-thumbtack"/></TooltipButton>,
+          rollHp:actions?.rollHp&&<TooltipButton type="button" className="button button-borderless" title="Rolar PV máximos" aria-label={'Rolar PV de '+m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6"/></TooltipButton>,
+          remove:actions?.remove&&<TooltipButton type="button" className="button button-borderless" title="Retirar do encontro, sem excluir o token do mapa" aria-label={'Retirar '+m.name+' do encontro'} onClick={actions.remove}><i className="fas fa-trash"/></TooltipButton>,
+          menu:menusEnabled&&actions&&Object.values(actions).some(Boolean)&&<TidyMenuButton tooltip className="button button-borderless" aria-label={'Mais ações de '+m.name} onClick={e=>onMenu(m,e)}><i className="fas fa-ellipsis-v"/></TidyMenuButton>,
         };
         return <div key={m.id} className="tidy-table-row secondary-member-row" data-member-id={m.id} data-context-menu="encounter-member" tabIndex={menusEnabled?0:undefined}
           onMouseEnter={()=>onEmphasized(m.id)} onMouseLeave={()=>onEmphasized(undefined)} onFocus={()=>onEmphasized(m.id)} onBlur={()=>onEmphasized(undefined)}
@@ -80,12 +91,12 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
           <div className="tidy-table-cell primary item-label secondary-member-name-cell">
             <SecondaryActorPortrait image={m.image} name={m.name} icon="fas fa-user"/>
             <div className="item-name flexcol flex1">
-              {canOpen?<button type="button" className="unbutton cell-name font-label-medium color-text-default" onClick={()=>open(m)}>{m.name}</button>:<span className="cell-name font-label-medium color-text-default">{m.name}</span>}
+              {canOpen?<TooltipButton type="button" className="unbutton cell-name font-label-medium color-text-default" title={m.planned?'Abrir referência da criatura':'Abrir ficha da criatura'} onClick={()=>open(m)}>{m.name}</TooltipButton>:<span className="cell-name font-label-medium color-text-default">{m.name}</span>}
               {m.subtitle&&<span className="cell-context color-text-gold font-label-medium">{m.subtitle}</span>}
               {(!available('quantity')||!available('cr'))&&<span className="encounter-member-compact-meta">
                 {!available('quantity')&&<span className="secondary-quantity-column">{qty(m)}</span>}{!available('cr')&&m.crKnown!==false&&<span>ND {formatCr(m.cr)}</span>}
               </span>}
-              {!available('vitals')&&!controls.layout.columns.member?.hidden.includes('vitals')&&<span className="encounter-vitals-column" title={[m.hpFormula,m.hpTooltip].filter(Boolean).join(' · ')}>{vitals(m)}</span>}
+              {!available('vitals')&&!controls.layout.columns.member?.hidden.includes('vitals')&&vitalCell(m,"encounter-vitals-column")}
             </div>
           </div>
           {visible.map(c=>cell(m,c))}

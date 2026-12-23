@@ -1,3 +1,4 @@
+import { TooltipButton } from '../tidy/quadrone/tooltips/TooltipButton';
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { ItemsActionBar, TidyItemTable, matchesItem, sortItems, useItemTableControls, type ItemColumn } from '../tidy/quadrone/components/TidyItemTable';
 import type { TidyEncounterMember } from '../tidy';
@@ -8,13 +9,13 @@ import { useTidySetting } from '../tidy/quadrone/settings/store';
 import { useTabPanelActive } from '../tidy/quadrone/components/TidyPersistentTab';
 
 const specs = {
-  cr: { key:'cr', label:'ND', widthRems:2.5, priority:100 },
-  quantity: { key:'quantity', label:'Qtd', widthRems:2.6, priority:110 },
-  include: { key:'include', label:'Incl.', widthRems:3, priority:400 },
-  surprised: { key:'surprised', label:'Surp.', widthRems:3, priority:300 },
-  hidden: { key:'hidden', label:'Ocult.', widthRems:3.2, priority:300 },
-  initiative: { key:'initiative', label:'Iniciativa', widthRems:5, priority:600 },
-  duration: { key:'duration', label:'Rod.', widthRems:3.4, priority:350 },
+  cr: { key:'cr', label:'ND', tooltip:'Nível de desafio publicado da criatura.', widthRems:2.5, priority:100 },
+  quantity: { key:'quantity', label:'Qtd', tooltip:'Quantidade de criaturas nesta linha.', widthRems:2.6, priority:110 },
+  include: { key:'include', label:'Incl.', tooltip:'Incluir este membro na preparação do combate.', widthRems:3, priority:400 },
+  surprised: { key:'surprised', label:'Surp.', tooltip:'Surpresa: aplica desvantagem à rolagem de iniciativa do membro.', widthRems:3, priority:300 },
+  hidden: { key:'hidden', label:'Ocult.', tooltip:'Ocultar do carrossel dos jogadores, sem ocultar o token no mapa.', widthRems:3.2, priority:300 },
+  initiative: { key:'initiative', label:'Iniciativa', tooltip:'Valor da iniciativa; no plano, vazio deixa a rolagem pendente.', widthRems:5, priority:600 },
+  duration: { key:'duration', label:'Rod.', tooltip:'Duração do evento em rodadas; 0 indica evento permanente.', widthRems:3.4, priority:350 },
 } satisfies Record<string,ItemColumn>;
 export type CombatColumn = keyof typeof specs;
 type CombatAction = 'roll'|'visibility'|'defeated'|'remove'|'add'|'removeEvent'|'placeholder';
@@ -107,7 +108,7 @@ export function EncounterCombatTables({documentId,sections,live=false,canConfigu
             {controls.actionKeys('combat',[...Object.keys(actions),...(canMenu?['menu']:[])]).map(key=>{
               if(key==='menu')return <TidyMenuButton key={key} tooltip className="button button-borderless" aria-label={'Mais ações de '+row.name} onClick={e=>{menu(s.key,row,e);}}><i className="fas fa-ellipsis-v"/></TidyMenuButton>;
               const action=actions[key as CombatAction];
-              return action?<button key={key} type="button" className="button button-borderless" title={action.label} aria-label={action.label} aria-pressed={action.pressed} disabled={action.disabled} onClick={action.run}><i className={'fas fa-'+action.icon} aria-hidden/></button>:null;
+              return action?<TooltipButton key={key} type="button" className="button button-borderless" title={action.label} aria-label={action.label} aria-pressed={action.pressed} disabled={action.disabled} onClick={action.run}><i className={'fas fa-'+action.icon} aria-hidden/></TooltipButton>:null;
             })}
           </div>}
         </div>;

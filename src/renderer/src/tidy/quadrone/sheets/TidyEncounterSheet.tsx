@@ -1,3 +1,5 @@
+import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { confirmAction } from '../../../store/confirm';
 import { type ReactNode, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
@@ -174,18 +176,20 @@ function EncounterSheetInstance({
               {encounter.wealth !== undefined && <span className="font-label-medium color-text-gold"><i className="fas fa-coins" /> {encounter.wealth.toLocaleString('pt-BR')} PO</span>}
             </div>
             {isGm && <div className="sheet-header-actions flexrow encounter-header-actions">
-              {onRollQuantities && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onRollQuantities(); }}><i className="fas fa-dice" /> Rolar quantidades</button>}
-              {onPlaceMembers && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</button>}
-              {onStartCombat && !encounter.inCombat && <button type="button" className="button button-gold" onClick={onStartCombat}><i className="fas fa-dice-d20" /> Iniciar encontro</button>}
-              {encounter.supportsTreasure !== false && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('inventory'); onOpenRewards?.(); }}><i className="fas fa-trophy" /> Distribuir saque</button>}
+              {onRollQuantities && <TooltipButton title="Pré-rolar quantidades variáveis do modelo no Host." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onRollQuantities(); }}><i className="fas fa-dice" /> Rolar quantidades</TooltipButton>}
+              {onPlaceMembers && <TooltipButton title="Escolher a posição das criaturas no mapa; marcadores vinculados são substituídos pelos tokens." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</TooltipButton>}
+              {onStartCombat && !encounter.inCombat && <TooltipButton title="Iniciar a ordem de combate dos membros do encontro." type="button" className="button button-gold" onClick={onStartCombat}><i className="fas fa-dice-d20" /> Iniciar encontro</TooltipButton>}
+              {encounter.supportsTreasure !== false && <TooltipButton title="Abrir a distribuição de itens e moedas do encontro." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('inventory'); onOpenRewards?.(); }}><i className="fas fa-trophy" /> Distribuir saque</TooltipButton>}
             </div>}
           </div>
           {encounter.difficulty && (
-            <div className="difficulty-block theme-dark"><span className="label difficulty font-label-medium color-text-default">{encounter.difficulty}</span></div>
+            <TidyTooltip content="Dificuldade pelo orçamento de XP do grupo de referência; não representa XP distribuído aos personagens."
+              accessibleDescription="Dificuldade pelo orçamento de XP do grupo de referência"
+              renderTrigger={trigger => <div {...trigger} tabIndex={0} className="difficulty-block theme-dark"><span className="label difficulty font-label-medium color-text-default">{encounter.difficulty}</span></div>}/>
           )}
           <div className="actor-vitals-container secondary-actor-portrait">
-            {onChoosePortrait ? <button type="button" className="unbutton encounter-portrait-button" aria-label="Alterar retrato do encontro" title="Alterar retrato do encontro" onClick={onChoosePortrait}><SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" /><i className="fas fa-pencil" aria-hidden="true" /></button> : <SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" />}
-            {onRemovePortrait && <button type="button" className="button button-small" onClick={onRemovePortrait} aria-label="Remover retrato do encontro"><i className="fas fa-trash" /></button>}
+            {onChoosePortrait ? <TooltipButton type="button" className="unbutton encounter-portrait-button" aria-label="Alterar retrato do encontro" title="Alterar retrato do encontro" onClick={onChoosePortrait}><SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" /><i className="fas fa-pencil" aria-hidden="true" /></TooltipButton> : <SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" />}
+            {onRemovePortrait && <TooltipButton title="Remover apenas o retrato deste encontro." type="button" className="button button-small" onClick={onRemovePortrait} aria-label="Remover retrato do encontro"><i className="fas fa-trash" /></TooltipButton>}
             {portraitError && <p role="alert">{portraitError}</p>}
           </div>
         </div>
@@ -334,10 +338,12 @@ function EncounterBudgetBar({ budget, difficulty }: { budget: NonNullable<TidyEn
   const number = (value: number) => value.toLocaleString('pt-BR');
   return <section className="encounter-budget-row" aria-label="Orçamento de XP">
     <div className="flexrow"><strong>{difficulty || 'Dificuldade não determinada'}</strong><span>{budget.minimumXp !== budget.xp ? number(budget.minimumXp)+'–' : ''}{number(budget.xp)} XP{!budget.complete ? ' (dados incompletos)' : ''}</span></div>
-    {budget.high > 0 && <div className="encounter-budget-track" role="meter" aria-label="XP do encontro" aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={budget.xp}>
+    {budget.high > 0 && <TidyTooltip content={<section><h3>Orçamento de XP</h3><p>Encontro: {number(budget.xp)} XP{budget.complete?'':' (dados incompletos)'}</p><p>Baixa: {number(budget.low)} XP · Moderada: {number(budget.moderate)} XP · Alta: {number(budget.high)} XP</p></section>}
+      accessibleDescription={'Limites de XP do grupo: baixa '+number(budget.low)+', moderada '+number(budget.moderate)+', alta '+number(budget.high)}
+      renderTrigger={trigger => <div {...trigger} tabIndex={0} className="encounter-budget-track" role="meter" aria-label="XP do encontro" aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={budget.xp}>
       <div className="encounter-budget-fill" style={{width:pct(budget.xp)}} data-difficulty={difficulty || ''} />
-      {[budget.low,budget.moderate,budget.high].map((value,i) => <span key={i} className="encounter-budget-marker" style={{left:pct(value)}} title={number(value)+' XP'} />)}
-    </div>}
+      {[budget.low,budget.moderate,budget.high].map((value,i) => <span key={i} className="encounter-budget-marker" style={{left:pct(value)}} />)}
+    </div>}/>}
     <small>Baixa {number(budget.low)} · Moderada {number(budget.moderate)} · Alta {number(budget.high)}</small>
   </section>;
 }

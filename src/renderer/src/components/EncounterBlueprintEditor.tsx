@@ -1,3 +1,4 @@
+import { TooltipButton } from '../tidy/quadrone/tooltips/TooltipButton';
 import { useEffect, useState } from 'react';
 import type { MonsterSummary } from '../../../shared/ipc';
 import { EncounterBlueprintSchema, MAX_COMBATANTS, WORLD_UNITS_PER_CELL, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
@@ -103,12 +104,12 @@ export function EncounterBlueprintEditor({ selected, action, onDirty, onOpenRefe
         const name = monster?.name ?? row.monsterId;
         return <div key={i} className="encounter-planned-entry">
           <div className="tidy-table-row">
-            <div className="tidy-table-cell primary encounter-planned-name">{monster?.image && <img src={'vtt-asset://' + monster.image} alt="" />}{onOpenReference && monster ? <button type="button" className="unbutton cell-name" onClick={() => { onOpenReference(row.monsterId,name); }}>{name}</button> : <span>{name}</span>}</div>
+            <div className="tidy-table-cell primary encounter-planned-name">{monster?.image && <img src={'vtt-asset://' + monster.image} alt="" />}{onOpenReference && monster ? <TooltipButton title="Abrir ficha de referência do Compêndio" type="button" className="unbutton cell-name" onClick={() => { onOpenReference(row.monsterId,name); }}>{name}</TooltipButton> : <span>{name}</span>}</div>
             <div className="tidy-table-cell"><input aria-label={'Quantidade mínima de ' + name} type="number" min={0} max={row.positions.length} value={row.min} disabled={disabled || row.quantityFormula !== undefined} onChange={e => { const n = number(e.target.value, 0, row.positions.length); if (n !== undefined) changeEnemy(i, { ...row, min: n }); }} /></div>
             <div className="tidy-table-cell"><input aria-label={'Quantidade máxima de ' + name} type="number" min={1} max={MAX_COMBATANTS - total(variant) + row.positions.length} value={row.positions.length} disabled={disabled || row.quantityFormula !== undefined} onChange={e => { const n = number(e.target.value, 1, MAX_COMBATANTS - total(variant) + row.positions.length); if (n !== undefined) changeVariant(resizeEncounterEnemy(variant, i, n)); }} /></div>
             <div className="tidy-table-cell">{monster ? crLabel(monster.cr) : '—'}</div>
             <div className="tidy-table-cell">{monster ? (monster.xp * row.positions.length).toLocaleString('pt-BR') : '—'}</div>
-            <div className="tidy-table-cell"><button type="button" className="button button-borderless" aria-label={'Remover ' + name + ' da variante'} disabled={disabled} onClick={() => { changeVariant({ ...variant, enemies: variant.enemies.filter((_, j) => i !== j) }); }}><i className="fas fa-trash" /></button></div>
+            <div className="tidy-table-cell"><TooltipButton type="button" className="button button-borderless" aria-label={'Remover ' + name + ' da variante'} disabled={disabled} onClick={() => { changeVariant({ ...variant, enemies: variant.enemies.filter((_, j) => i !== j) }); }}><i className="fas fa-trash" /></TooltipButton></div>
           </div>
           <QuantityFormulaEditor key={row.monsterId + ':' + (row.quantityFormula ?? '')} name={name} formula={row.quantityFormula} disabled={disabled} apply={raw => applyFormula(i, raw)} />
           <details className="encounter-positions"><summary>Posições ({row.positions.length}){row.equipment.length ? ' · Equipamentos: ' + String(row.equipment.length) : ''}</summary>

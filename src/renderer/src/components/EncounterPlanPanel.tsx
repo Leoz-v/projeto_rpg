@@ -1,3 +1,4 @@
+import { TooltipButton } from '../tidy/quadrone/tooltips/TooltipButton';
 import { useEffect, useState } from 'react';
 import { variantPlaceholderSlots } from '../../../shared/encounter-placeholders';
 import type { TableView } from '../../../shared/ipc';
@@ -57,7 +58,18 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
       ...(variant ? { variant: variant.name } : {}), members: draft.members, events: draft.events.map(e => ({ ...e, name: e.name.trim() })), preRoll } })) setStored(null);
   };
   const prepare = (preRoll: boolean) => { void action.run({ kind: 'encounter.plan.prepare', data: { encounterId: encounter.id, expectedRevision: encounter.revision, preRoll } }); };
-  const btn = (label: string, fn: () => void, inactive = false) => <button type="button" className="button" disabled={disabled || inactive} onClick={fn}>{label}</button>;
+  const planHelp: Record<string,string> = {
+    'Salvar plano':'Guardar inclusão, surpresa, visibilidade, iniciativas e eventos neste encontro.',
+    'Colocar membros':'Abrir a colocação do modelo no mapa.',
+    'Adicionar todos como marcadores':'Reservar os membros incluídos sem colocar tokens; a colocação preserva a iniciativa.',
+    'Pré-rolar iniciativas':'Salvar o plano e rolar os valores pendentes no Host, sem iniciar combate.',
+    'Preparar iniciativa':'Carregar o plano salvo para a preparação, sem rolar as iniciativas pendentes.',
+    'Preparar e rolar pendentes':'Carregar o plano salvo e rolar valores pendentes no Host.',
+    'Ação de covil':'Adicionar evento permanente na iniciativa 20.',
+    'Incluir todos':'Incluir todos os membros no planejamento.',
+    'Excluir todos':'Desmarcar a inclusão; não exclui criaturas ou tokens.',
+  };
+  const btn = (label: string, fn: () => void, inactive = false) => <TooltipButton type="button" className="button" title={planHelp[label]??label} disabled={disabled || inactive} onClick={fn}>{label}</TooltipButton>;
   const placeholderSlots=variant?variantPlaceholderSlots(variant):undefined;
   const canReserve=!!placeholderSlots?.length&&!stored&&!disabled;
   const reserve=(memberKeys?:string[])=>{
@@ -75,7 +87,7 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
       const value=member.manualInitiative!==undefined?member.manualInitiative:previous?.total;
       return [{id:row.key,name:row.name,className:!member.include||!row.active?'encounter-excluded':'',
         primary:<div className="secondary-member-name-cell"><SecondaryActorPortrait image={row.image} name={row.name} icon="fas fa-user"/>
-          <div className="item-name flexcol flex1">{variant?<span className="cell-name">{row.name}</span>:<button className="unbutton cell-name" type="button" onClick={()=>{onOpenMember(row.key);}}>{row.name}</button>}{!row.active&&<span className="cell-context">Fora da quantidade atual</span>}</div></div>,
+          <div className="item-name flexcol flex1">{variant?<span className="cell-name">{row.name}</span>:<TooltipButton title="Abrir ficha da criatura" className="unbutton cell-name" type="button" onClick={()=>{onOpenMember(row.key);}}>{row.name}</TooltipButton>}{!row.active&&<span className="cell-context">Fora da quantidade atual</span>}</div></div>,
         cells:{...combatMemberColumns(row.stats),
           include:<input type="checkbox" checked={member.include} aria-label={'Incluir '+row.name} disabled={disabled} onChange={e=>{update(row.key,{include:e.target.checked});}}/>,
           surprised:<input type="checkbox" checked={member.surprised} aria-label={'Surpresa de '+row.name} disabled={disabled||!member.include} onChange={e=>{update(row.key,{surprised:e.target.checked});}}/>,
@@ -120,7 +132,7 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
       <section className="combat-sidebar-section">
         <h4 className="font-label-medium bordered"><i className="fas fa-circle-dashed" /> Eventos sem token</h4>
         {btn('Ação de covil', () => { addEvent({ name:'Ação de covil',initiative:20,duration:0,hidden:false }); }, draft.events.length >= MAX_COMBATANTS)}
-        <div className="encounter-combat-buttons">{[20,15,10,0].map(initiative => <button type="button" key={initiative} className="button" aria-label={'Adicionar evento na iniciativa ' + String(initiative)} disabled={disabled || draft.events.length >= MAX_COMBATANTS} onClick={() => {addEvent({name:'Evento '+String(initiative),initiative,duration:0,hidden:false});}}>{initiative}</button>)}</div>
+        <div className="encounter-combat-buttons">{[20,15,10,0].map(initiative => <TooltipButton type="button" key={initiative} className="button" aria-label={'Adicionar evento na iniciativa ' + String(initiative)} disabled={disabled || draft.events.length >= MAX_COMBATANTS} onClick={() => {addEvent({name:'Evento '+String(initiative),initiative,duration:0,hidden:false});}}>{initiative}</TooltipButton>)}</div>
         <details><summary>Evento personalizado</summary><EventForm campaign={view.state.campaign.id} busy={disabled || draft.events.length >= MAX_COMBATANTS} send={intent => {if(intent.kind === 'combat.add_event') addEvent(intent.data);}} /></details>
       </section>
       {conflict && <p role="alert">O encontro foi alterado. Descarte o rascunho para editar novamente.</p>}

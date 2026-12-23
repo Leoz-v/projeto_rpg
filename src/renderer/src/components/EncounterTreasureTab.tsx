@@ -1,3 +1,4 @@
+import { TooltipButton } from '../tidy/quadrone/tooltips/TooltipButton';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { EncounterInventoryRow, EncounterInventorySnapshot, TableView } from '../../../shared/ipc';
@@ -122,9 +123,9 @@ export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty
   if (referenceItem && !shown.price) delete referenceItem.price;
   return <div className="tab-right-column encounter-treasure-tab" ref={setNodeRef} id={'compendium-target:'+dropId} data-compendium-frame="" data-compendium-recipient-kind="encounter" data-compendium-recipient-id={encounter.id} data-compendium-minimized={!active||disabled} data-compendium-over={isOver||undefined}>
     <ItemsActionBar controls={controls} sectionKeys={sections.map(s=>s.key)} configSections={allSections.map(s=>({key:s.key,label:s.title}))} placeholder="Buscar no tesouro" disableCollapse={!!controls.search.trim()} configTab="encounter-inventory">
-      <button type="button" className="button button-secondary" aria-pressed={pinnedOnly} onClick={()=>{setPinnedOnly(v=>!v);}}><i className="fas fa-thumbtack"/> Fixados</button>
-      <button type="button" className="button button-secondary" aria-expanded={drawer==='add'} disabled={disabled} onClick={()=>{setDrawer(old=>old==='add'?null:'add');}}>Adicionar saque</button>
-      <button type="button" className="button button-secondary" aria-expanded={drawer==='distribute'} onClick={()=>{setDrawer(old=>old==='distribute'?null:'distribute');setTransferItem(undefined);}}>Distribuir saque</button>
+      <TooltipButton title="Mostrar apenas itens fixados na lista pessoal" type="button" className="button button-secondary" aria-pressed={pinnedOnly} onClick={()=>{setPinnedOnly(v=>!v);}}><i className="fas fa-thumbtack"/> Fixados</TooltipButton>
+      <TooltipButton title="Adicionar itens do Compêndio ao estoque do encontro" type="button" className="button button-secondary" aria-expanded={drawer==='add'} disabled={disabled} onClick={()=>{setDrawer(old=>old==='add'?null:'add');}}>Adicionar saque</TooltipButton>
+      <TooltipButton title="Transferir itens e moedas para os personagens" type="button" className="button button-secondary" aria-expanded={drawer==='distribute'} onClick={()=>{setDrawer(old=>old==='distribute'?null:'distribute');setTransferItem(undefined);}}>Distribuir saque</TooltipButton>
     </ItemsActionBar>
     <div className="tab-content">
       {action.error&&<p role="alert" className="error">{action.error}</p>}
@@ -145,8 +146,8 @@ export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty
           renderRow={(row,columns)=>{
             const buttons:Record<string,React.ReactNode> = {
               section:<SectionAssignmentAction controls={controls} id={'item:'+row.id} name={row.name}/>,
-              pin:<button type="button" className="button button-borderless" title={pins.isPinned(row.id)?'Desafixar':'Fixar'} aria-label={(pins.isPinned(row.id)?'Desafixar ':'Fixar ')+row.name} aria-pressed={pins.isPinned(row.id)} onClick={()=>{togglePin(row);}}><i className="fas fa-thumbtack"/></button>,
-              transfer:<button type="button" className="button button-borderless" aria-label={'Transferir '+row.name} title="Transferir para personagem" disabled={disabled||!!view.state.combat} onClick={()=>{transfer(row);}}><i className="fas fa-arrow-right"/></button>,
+              pin:<TooltipButton type="button" className="button button-borderless" title={pins.isPinned(row.id)?'Desafixar':'Fixar'} aria-label={(pins.isPinned(row.id)?'Desafixar ':'Fixar ')+row.name} aria-pressed={pins.isPinned(row.id)} onClick={()=>{togglePin(row);}}><i className="fas fa-thumbtack"/></TooltipButton>,
+              transfer:<TooltipButton type="button" className="button button-borderless" aria-label={'Transferir '+row.name} title="Transferir para personagem" disabled={disabled||!!view.state.combat} onClick={()=>{transfer(row);}}><i className="fas fa-arrow-right"/></TooltipButton>,
               menu:<TidyMenuButton className="button button-borderless" tooltip aria-label={'Opções de '+row.name} onClick={event=>{menu(row,event);}}><i className="fas fa-ellipsis-v"/></TidyMenuButton>,
             };
             const keys=controls.actionKeys('inventory',menus?['section','pin','transfer','menu']:['section','pin','transfer']);

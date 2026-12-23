@@ -1,3 +1,4 @@
+import { TooltipButton } from '../tidy/quadrone/tooltips/TooltipButton';
 import { useContext, useState, useSyncExternalStore } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, type Intent, type IntentData, type Combatant, type SavedEncounter } from '../../../shared/protocol';
@@ -102,14 +103,14 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
   };
   const flag = (entry: Combatant, key: 'hidden' | 'defeated') => { send({ kind: 'combat.flag', data: { tokenId: entry.tokenId, flag: key, value: !entry[key] } }); };
   const button = (icon: string, label: string, run: () => void, disabled = false, pressed?: boolean) =>
-    <button type="button" className="button button-borderless" title={label} aria-label={label} aria-pressed={pressed} disabled={action.busy || disabled} onClick={run}><i className={'fas fa-' + icon} aria-hidden /></button>;
+    <TooltipButton type="button" className="button button-borderless" title={label} aria-label={label} aria-pressed={pressed} disabled={action.busy || disabled} onClick={run}><i className={'fas fa-' + icon} aria-hidden /></TooltipButton>;
   const rowAction=(icon:string,label:string,run:()=>void,disabled=false,pressed?:boolean,danger=false)=>combatRowAction(icon,label,run,action.busy||disabled,pressed,danger);
   const member = (id: string) => members.find(m => m.tokenId === id);
   const memberName = (id: string, fallback: string, image?: string) => {
     const m = member(id), token = state.tokens[id];
     return <div className="secondary-member-name-cell">
       <SecondaryActorPortrait image={m?.image ?? (image ? 'vtt-asset://' + image : token?.image ? 'vtt-asset://' + token.image : null)} name={m?.name ?? fallback} icon={token ? 'fas fa-user' : 'fas fa-circle-dashed'} />
-      <div className="item-name flexcol flex1">{token ? <button type="button" className="unbutton cell-name" onClick={() => { onOpenMember(id); }}>{token.name}</button> : <span className="cell-name">{fallback}</span>}
+      <div className="item-name flexcol flex1">{token ? <TooltipButton title="Abrir ficha do combatente" type="button" className="unbutton cell-name" onClick={() => { onOpenMember(id); }}>{token.name}</TooltipButton> : <span className="cell-name">{fallback}</span>}
         {token?.hidden && <span className="cell-context color-text-lighter">Oculto no mapa</span>}{m?.subtitle && <span className="cell-context color-text-gold">{m.subtitle}</span>}
       </div>
     </div>;
@@ -159,20 +160,20 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
     <aside className="sidebar expanded flexcol encounter-combat-sidebar">
       <section className="combat-sidebar-section">
         <h4 className="font-label-medium bordered"><i className="fas fa-street-view" /> Colocação</h4>
-        <button type="button" className="button" disabled={(!!combat&&!linked.length) || !gm || action.busy || blocked} onClick={onPlaceMembers}>Colocar membros</button>
+        <TooltipButton title="Abrir a colocação do modelo no mapa." type="button" className="button" disabled={(!!combat&&!linked.length) || !gm || action.busy || blocked} onClick={onPlaceMembers}>Colocar membros</TooltipButton>
         {!combat && <p className="hint">Coloque os membros do modelo antes de preparar a iniciativa.</p>}
       </section>
       <section className="combat-sidebar-section">
         <h4 className="font-label-medium bordered"><i className="fas fa-dice-d20" /> Iniciativa</h4>
         {!combat && gm && <>
-          <button type="button" className="button button-primary" disabled={action.busy || !selectedIds.length || overLimit} onClick={() => { void prepare(true); }}>Pré-rolar iniciativas</button>
-          <button type="button" className="button" disabled={action.busy || !selectedIds.length || overLimit} onClick={() => { void prepare(false); }}>Preparar iniciativa</button>
+          <TooltipButton title="Rolar as iniciativas no Host e preparar o combate sem iniciar a rodada." type="button" className="button button-primary" disabled={action.busy || !selectedIds.length || overLimit} onClick={() => { void prepare(true); }}>Pré-rolar iniciativas</TooltipButton>
+          <TooltipButton title="Preparar o combate com iniciativas pendentes; a rodada ainda não começa." type="button" className="button" disabled={action.busy || !selectedIds.length || overLimit} onClick={() => { void prepare(false); }}>Preparar iniciativa</TooltipButton>
           <p className="hint">{selectedIds.length} criatura(s) + {draftEvents.length} evento(s). A rodada só começa após confirmação.</p>
         </>}
         {combat && gm && <>
-          <button type="button" className="button button-primary" disabled={action.busy || !!mask || !canRoll('all')} onClick={() => { send({kind:'combat.reroll', data:{scope:'all'}}); }}>Rolar todas as iniciativas</button>
-          <button type="button" className="button" disabled={action.busy || !!mask || !canRoll('npc')} onClick={() => { send({kind:'combat.reroll', data:{scope:'npc'}}); }}>Rolar iniciativas de NPCs</button>
-          {combat.preparing && <><span className="hint">{pending.length} iniciativa(s) pendente(s)</span><button type="button" className="button button-gold" disabled={action.busy || !ready || !!mask} onClick={() => { send({ kind: 'combat.begin', data: {} }); }}>Começar rodada</button></>}
+          <TooltipButton title="Rolar iniciativa de todos os combatentes elegíveis." type="button" className="button button-primary" disabled={action.busy || !!mask || !canRoll('all')} onClick={() => { send({kind:'combat.reroll', data:{scope:'all'}}); }}>Rolar todas as iniciativas</TooltipButton>
+          <TooltipButton title="Rolar apenas os NPCs sem jogador responsável." type="button" className="button" disabled={action.busy || !!mask || !canRoll('npc')} onClick={() => { send({kind:'combat.reroll', data:{scope:'npc'}}); }}>Rolar iniciativas de NPCs</TooltipButton>
+          {combat.preparing && <><span className="hint">{pending.length} iniciativa(s) pendente(s)</span><TooltipButton title="Iniciar a primeira rodada após resolver as iniciativas pendentes." type="button" className="button button-gold" disabled={action.busy || !ready || !!mask} onClick={() => { send({ kind: 'combat.begin', data: {} }); }}>Começar rodada</TooltipButton></>}
           {!combat.preparing && <div className="encounter-combat-buttons">{button('chevron-left','Turno anterior',() => { send({kind:'combat.previous',data:{}}); })}<span>Rodada {combat.round}</span>{button('chevron-right','Próximo turno',() => { send({kind:'combat.next',data:{}}); })}</div>}
           <button type="button" className="button danger" disabled={action.busy} onClick={end}>{combat.preparing ? 'Cancelar preparação' : 'Encerrar combate'}</button>
           <CombatSettings combat={combat} busy={action.busy} send={send} />
@@ -185,14 +186,14 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
         </select></label>
         {linked.length>0&&<p className="hint">{linked.length} marcador(es) será(ão) substituído(s) quando colocar o modelo no mapa.</p>}
         {!availableSlots&&<p className="hint">Pré-role as quantidades variáveis no modelo antes de reservar marcadores.</p>}
-        <button type="button" className="button" disabled={!mayReserve||!unreserved.length||combat.combatants.length+unreserved.length>MAX_COMBATANTS} onClick={()=>{reserve();}}>Adicionar todos como marcadores</button>
-        {!!unreserved.length&&<details><summary>Adicionar membro individual</summary>{unreserved.map(slot=><button type="button" className="button button-small" key={slot.key} disabled={!mayReserve||combat.combatants.length>=MAX_COMBATANTS} onClick={()=>{reserve([slot.key]);}}>Criar marcador de {plannedMembers[slot.row]?.name??slot.monsterId} {slot.slot+1}</button>)}</details>}
+        <TooltipButton title="Reservar iniciativa sem criar tokens; colocar o modelo substitui os marcadores." type="button" className="button" disabled={!mayReserve||!unreserved.length||combat.combatants.length+unreserved.length>MAX_COMBATANTS} onClick={()=>{reserve();}}>Adicionar todos como marcadores</TooltipButton>
+        {!!unreserved.length&&<details><summary>Adicionar membro individual</summary>{unreserved.map(slot=><TooltipButton title="Reservar este membro sem colocar o token no mapa." type="button" className="button button-small" key={slot.key} disabled={!mayReserve||combat.combatants.length>=MAX_COMBATANTS} onClick={()=>{reserve([slot.key]);}}>Criar marcador de {plannedMembers[slot.row]?.name??slot.monsterId} {slot.slot+1}</TooltipButton>)}</details>}
       </section>}
       {gm && <section className="combat-sidebar-section">
         <h4 className="font-label-medium bordered"><i className="fas fa-circle-dashed" /> Eventos sem token</h4>
-        <button type="button" className="button" disabled={full || action.busy} onClick={() => { addEvent({name:'Ação de covil', initiative:20, duration:0, hidden:false}); }}>Ação de covil</button>
+        <TooltipButton title="Adicionar evento permanente na iniciativa 20." type="button" className="button" disabled={full || action.busy} onClick={() => { addEvent({name:'Ação de covil', initiative:20, duration:0, hidden:false}); }}>Ação de covil</TooltipButton>
         <small>Adicionar na iniciativa</small>
-        <div className="encounter-combat-buttons">{[20,15,10,0].map(initiative => <button key={initiative} type="button" className="button" disabled={full || action.busy} aria-label={'Adicionar evento na iniciativa ' + String(initiative)} onClick={() => { addEvent({name:'Evento ' + String(initiative), initiative, duration:0, hidden:false}); }}>{initiative}</button>)}</div>
+        <div className="encounter-combat-buttons">{[20,15,10,0].map(initiative => <TooltipButton key={initiative} type="button" className="button" disabled={full || action.busy} aria-label={'Adicionar evento na iniciativa ' + String(initiative)} onClick={() => { addEvent({name:'Evento ' + String(initiative), initiative, duration:0, hidden:false}); }}>{initiative}</TooltipButton>)}</div>
         <details><summary>Evento personalizado</summary><EventForm campaign={state.campaign.id} busy={action.busy || full} send={intent => { if (intent.kind === 'combat.add_event') addEvent(intent.data); }} /></details>
       </section>}
       {(action.error || draftError) && <p role="alert" className="error">{action.error ?? draftError}</p>}
