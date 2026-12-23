@@ -11,6 +11,30 @@ import { installStudioAssets, readStudioPackage } from '../compendium-studio/rea
 const manifest = fileURLToPath(new URL('../compendium-studio/fixtures/v2/manifest.json', import.meta.url));
 
 describe('biblioteca instalada de compêndios', () => {
+  it('protege provedores e campanhas, remove só a revisão escolhida e permite reinstalar', async () => {
+    const { library: pkg } = await readStudioPackage(manifest);
+    const library = StudioLibrary.open(':memory:');
+    const campaigns = { assertStudioRevisionUnused: () => undefined };
+    const other = 'f'.repeat(64);
+    try {
+      library.install(pkg, 1);
+      library.install({ ...pkg, revision: other, namespace: 'module:other', externalDependencies: [{
+        namespace: pkg.namespace, revision: pkg.revision, kind: 'item', id: 'homebrew_cst_' + 'a'.repeat(64),
+      }] }, 2);
+      expect(() => library.removeRevision(pkg.revision, campaigns)).toThrow('necessária');
+      expect(() => library.removeRevision(other, {
+        assertStudioRevisionUnused: () => { throw new Error('em uso'); },
+      })).toThrow('em uso');
+      expect(library.list()).toHaveLength(2);
+      expect(library.removeRevision(other, campaigns)).toMatchObject([{ revision: pkg.revision }]);
+      expect(library.browse({ revision: other, query: '', page: 0 }).total).toBe(0);
+      expect(library.browse({ revision: pkg.revision, query: '', page: 0 }).total).toBe(3);
+      expect(library.removeRevision(pkg.revision, campaigns)).toEqual([]);
+      expect(() => library.removeRevision(pkg.revision, campaigns)).toThrow('não instalada');
+      expect(library.install(pkg, 3).records).toBe(3);
+    } finally { library.close(); }
+  });
+
   it('instala uma revisão idempotente, permite pesquisa e lê referências sem executar código', async () => {
     const { library: pkg } = await readStudioPackage(manifest);
     const library = StudioLibrary.open(':memory:');

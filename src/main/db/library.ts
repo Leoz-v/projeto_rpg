@@ -61,6 +61,18 @@ export class CampaignLibrary {
     return this.appDb.campaigns();
   }
 
+  assertStudioRevisionUnused(revision: string): void {
+    for (const campaign of this.list()) {
+      let inUse: boolean;
+      try {
+        inUse = CampaignDb.usesStudioRevision(campaign.file, campaign.id, revision);
+      } catch {
+        throw new Error('Não foi possível verificar a campanha “' + campaign.name + '”. A revisão foi mantida.');
+      }
+      if (inUse) throw new Error('Desative a revisão na campanha “' + campaign.name + '” antes de removê-la.');
+    }
+  }
+
   manageIdentities<T>(id: string, action: (db: CampaignDb, name: string) => T): T {
     const campaign = this.appDb.campaign(id);
     if (!campaign || !existsSync(campaign.file)) throw new CampaignNotFoundError('Campanha não encontrada');

@@ -720,6 +720,15 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.enableStudioPackage, payload => enableStudioPackage(table, assets, parse(StudioActivationSchema, payload), false));
   handle(IpcChannel.previewStudioRevision, payload => enableStudioPackage(table, assets, parse(StudioActivationSchema, payload), true));
   handle(IpcChannel.listStudioPackages, () => { gmContent(table); return withStudioLibrary(library => library.list()); });
+  handle(IpcChannel.removeStudioRevision, payload => {
+    gmContent(table);
+    const revision = parse(StudioActivationSchema.shape.revision, payload);
+    if (studioJob) throw new TableError('Aguarde a operação com pacote em andamento.');
+    if (table.view()?.state.compendiumPackages?.some(pkg => pkg.revision === revision)) {
+      throw new TableError('Desative a revisão nesta campanha antes de removê-la.');
+    }
+    return withStudioLibrary(studio => studio.removeRevision(revision, library));
+  });
   handle(IpcChannel.browseStudioPackage, payload => {
     gmContent(table);
     const query = parse(StudioLibraryQuerySchema, payload);

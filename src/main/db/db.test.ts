@@ -1110,6 +1110,35 @@ describe('CampaignDb', () => {
 });
 
 describe('CampaignLibrary', () => {
+  it('checks saved Studio revisions without touching the campaign index and fails closed on unreadable saves', () => {
+    const dir = tempDir();
+    const app = AppDb.open(join(dir, 'app.db'));
+    const library = new CampaignLibrary(app, join(dir, 'campaigns'));
+    const revision = 'a'.repeat(64);
+    const created = library.open({ kind: 'new', name: 'Mina' });
+    created.close();
+    const saved = library.open({ kind: 'existing', id: created.campaign.id });
+    try {
+      if (!saved.restored) throw new Error('Missing campaign');
+      saved.save({ ...saved.restored, compendiumPackages: [{
+        revision, namespace: 'module:fixture', title: 'Fixture', version: '1', records: 1, bytes: 100, shards: ['b'.repeat(64)],
+      }] });
+    } finally { saved.close(); }
+    try {
+      const live = library.open({ kind: 'new', name: 'Torre' });
+      try {
+        const before = library.list();
+        expect(() => { library.assertStudioRevisionUnused(revision); }).toThrow('Mina');
+        expect(() => { library.assertStudioRevisionUnused('c'.repeat(64)); }).not.toThrow();
+        expect(library.list()).toEqual(before);
+      } finally { live.close(); }
+      const missing = join(dir, 'absent.db');
+      app.touchCampaign({ id: randomUUID(), file: missing, name: 'Ausente' }, Date.now());
+      expect(() => { library.assertStudioRevisionUnused('c'.repeat(64)); }).toThrow('Ausente');
+      expect(existsSync(missing)).toBe(false);
+    } finally { app.close(); }
+  });
+
   it('creates one file per campaign and reopens it from the index', () => {
     const dir = tempDir();
     const app = AppDb.open(join(dir, 'app.db'));

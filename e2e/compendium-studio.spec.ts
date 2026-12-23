@@ -164,6 +164,13 @@ test('active package rules synchronize to connected and newly joined players wit
   await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  const activeRevision = (await stateOf(gm)).compendiumPackages?.[0]?.revision;
+  if (!activeRevision) throw new Error('Missing active revision');
+  for (const client of [gm, player]) {
+    const removal = await client.page.evaluate(revision =>
+      (window as unknown as { vtt: VttApi }).vtt.removeStudioRevision(revision), activeRevision);
+    expect(removal.ok).toBe(false);
+  }
   expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
   expect(Object.values((await stateOf(player)).content ?? {})).toHaveLength(0);
   const gear = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
@@ -178,6 +185,11 @@ test('active package rules synchronize to connected and newly joined players wit
   await expect.poll(async () => (await stateOf(third)).compendiumPackages ?? []).toEqual([]);
   const absent = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
   expect(absent).toMatchObject({ ok: true, value: [] });
+  await library.getByText('Identidade da revisão').click();
+  await library.getByRole('button', { name: 'Remover revisão da biblioteca…' }).click();
+  await confirm(gm, 'Remover revisão');
+  await expect(library.getByText('Revisão removida da biblioteca local.', { exact: true })).toBeVisible();
+  await expect(library.getByText(/Nenhum pacote instalado/)).toBeVisible();
 });
 
 test('active artwork is visible to players and creature tokens use packaged variants', async ({ table: { gm, player } }) => {

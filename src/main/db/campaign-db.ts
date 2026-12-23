@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { type ChatEntry, defaultMapFog, type PatchOp, type SessionState, SessionStateSchema } from '../../shared/protocol';
 import { campaignChanges, campaignColumns } from './campaign-changes';
 import { migrate, type MigrateResult } from './migrate';
-import { type Database, openDatabase, transaction, userVersion } from './sqlite';
+import { type Database, openDatabase, openReadOnlyDatabase, transaction, userVersion } from './sqlite';
+import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-packages';
 
 /**
  * `<campanha>.db`: arquivo portátil com tudo o que é da mesa: jogadores,
@@ -298,6 +299,23 @@ export class CampaignDb {
     }
     store.db.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, NULL)').run(campaign.id, campaign.name, now);
     return store;
+  }
+
+  /** Consulta só os descritores, sem migrar ou alterar a data de abertura da campanha. */
+  static usesStudioRevision(path: string, campaignId: string, revision: string): boolean {
+    const db = openReadOnlyDatabase(path);
+    try {
+      const version = userVersion(db);
+      if (version < 1 || version > CAMPAIGN_DB_SCHEMA_VERSION) throw new CampaignDbError('Versão de campanha desconhecida.');
+      const hasPackages = db.prepare('PRAGMA table_info(campaign)').all().some(column => column.name === 'compendium_packages_json');
+      if (!hasPackages && version === CAMPAIGN_DB_SCHEMA_VERSION) throw new CampaignDbError('Campanha incompleta.');
+      // Uma versão anterior de desenvolvimento já tinha a coluna antes da migração oficial.
+      const row = db.prepare(hasPackages ? 'SELECT id, compendium_packages_json FROM campaign' : 'SELECT id FROM campaign').get();
+      if (row?.id !== campaignId) throw new CampaignDbError('Identidade de campanha divergente.');
+      if (!hasPackages) return false;
+      const raw = z.string().parse(row.compendium_packages_json);
+      return ActiveStudioPackagesSchema.parse(JSON.parse(raw)).some(pkg => pkg.revision === revision);
+    } finally { db.close(); }
   }
 
   /** Abre (e migra, se preciso) o arquivo de uma campanha. */

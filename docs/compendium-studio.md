@@ -168,6 +168,20 @@ pode remover a concessão pelo menu da própria linha do grimório; magias
 aprendidas por classe, talento ou item continuam vinculadas à sua origem.
 Ajustes com efeitos adicionais continuam editáveis na aba Efeitos.
 
+## Remover uma revisão instalada
+
+Na **Biblioteca de pacotes instalados**, selecione a revisão e abra
+**Identidade da revisão**. Confira a versão e o identificador antes de
+escolher **Remover revisão da biblioteca…**. Para apenas deixar de usar
+o livro na mesa atual, escolha **Desativar**.
+
+O Host impede a remoção se a revisão estiver ativa em alguma campanha
+local ou se outro pacote instalado exigir essa revisão. Desative-a nas
+campanhas indicadas e remova primeiro os pacotes dependentes. Se um
+arquivo de campanha estiver indisponível, restabeleça o acesso antes
+de tentar novamente. As outras revisões, as imagens em cache e os
+rascunhos permanecem disponíveis.
+
 ## Pacotes ativos na campanha (nota 0295)
 
 O mestre pode ativar a revisão instalada. O worker gera fragmentos de
