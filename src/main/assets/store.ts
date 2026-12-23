@@ -46,7 +46,7 @@ async function readSlice(file: FileHandle, offset: number, length: number): Prom
 /** O JSON já foi validado no put; aqui só identificamos o tipo sem reler o documento inteiro. */
 async function downloadMime(file: FileHandle, size: number, signal: AbortSignal): Promise<AssetMime | undefined> {
   const head = await readSlice(file, 0, Math.min(size, 4_096));
-  const media = sniffRasterMime(head) ?? sniffAudioMime(head);
+  const media = sniffRasterMime(head) ?? sniffVideoMime(head) ?? sniffAudioMime(head);
   if (media) return media;
   let start = startsWith(head, [0xef, 0xbb, 0xbf]) ? 3 : 0;
   let offset = 0;
@@ -90,6 +90,27 @@ export function sniffImageMime(bytes: Uint8Array): Extract<AssetMime, `image/${s
   return sniffRasterMime(bytes) ?? (isSafeSvg(bytes) ? 'image/svg+xml' : undefined);
 }
 
+/** Identifica vídeos WebM (EBML/webm) ou MP4 (ISO BMFF ftyp) para mapas e tokens animados. */
+export function sniffVideoMime(bytes: Uint8Array): Extract<AssetMime, `video/${string}`> | undefined {
+  if (bytes.length < 12) return undefined;
+  // WebM: cabeçalho EBML (0x1A 0x45 0xDF 0xA3) contendo o DocType "webm" nos primeiros bytes.
+  if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3])) {
+    const header = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, 64));
+    if (header.includes('webm')) return 'video/webm';
+  }
+  // MP4 / ISO BMFF: caixa `ftyp` no deslocamento 4 com tamanho válido (>= 8).
+  if (startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4)) {
+    const boxSize = (((bytes[0] ?? 0) << 24) | ((bytes[1] ?? 0) << 16) | ((bytes[2] ?? 0) << 8) | (bytes[3] ?? 0)) >>> 0;
+    if (boxSize >= 8 && boxSize <= 1024) return 'video/mp4';
+  }
+  return undefined;
+}
+
+/** Identifica qualquer mídia visual suportada (imagens estáticas ou vídeos WebM/MP4). */
+export function sniffVisualMime(bytes: Uint8Array): Extract<AssetMime, `image/${string}` | `video/${string}`> | undefined {
+  return sniffImageMime(bytes) ?? sniffVideoMime(bytes);
+}
+
 /** O tipo do áudio pela assinatura; `undefined` se não for MP3, OGG, WAV nem FLAC (nota 0290). */
 export function sniffAudioMime(bytes: Uint8Array): Extract<AssetMime, `audio/${string}`> | undefined {
   if (startsWith(bytes, [0x4f, 0x67, 0x67, 0x53])) return 'audio/ogg';
@@ -102,9 +123,9 @@ export function sniffAudioMime(bytes: Uint8Array): Extract<AssetMime, `audio/${s
   return undefined;
 }
 
-/** O tipo do asset, ou `undefined` se não for imagem, áudio nem objeto JSON válido. */
+/** O tipo do asset, ou `undefined` se não for imagem, vídeo, áudio nem objeto JSON válido. */
 export function sniffMime(bytes: Uint8Array): AssetMime | undefined {
-  const media = sniffImageMime(bytes) ?? sniffAudioMime(bytes);
+  const media = sniffVisualMime(bytes) ?? sniffAudioMime(bytes);
   if (media) return media;
   // Objeto JSON UTF-8 (documentos de mapa 3D).
   let i = 0;
@@ -178,7 +199,7 @@ export class AssetStore {
     if (bytes.length === 0) throw new AssetError('Arquivo vazio');
     if (bytes.length > MAX_ASSET_BYTES) throw new AssetError('Arquivo maior que 32 MiB');
     const mime = sniffMime(bytes);
-    if (!mime) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, SVG estático, MP3, OGG, WAV, FLAC ou JSON de mapa 3D');
+    if (!mime) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, SVG estático, WebM, MP4, MP3, OGG, WAV, FLAC ou JSON de mapa 3D');
     const sha256 = sha256Hex(bytes);
     if (expected !== undefined && expected !== sha256) throw new AssetError('O conteúdo não confere com o SHA-256');
 

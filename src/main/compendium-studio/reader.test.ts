@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { isPackagePath, STUDIO_COLLECTIONS, StudioAutomationSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioSupplementsSchema } from '../../shared/compendium-studio';
 import { guardProgram } from './fixtures/reactions';
-import { inspectStudioPackage, readStudioPackage } from './reader';
+import { inspectStudioPackage, installStudioAssets, readStudioPackage } from './reader';
+import { sha256Hex } from '../assets/store';
 import { StudioLibrary } from '../db/studio-library';
 import { prepareStudioRevision } from './prepare';
 import { studioDefinitionId } from './mapping';
@@ -274,5 +275,41 @@ describe('prévia de pacote Compendium Studio', () => {
       manifest.producer = { version: '2.0.0', rulesSchema: 'sha256:' + 'a'.repeat(64) };
     });
     expect((await inspectStudioPackage(join(root, 'manifest.json'))).producer?.version).toBe('2.0.0');
+  });
+
+  it('instala imagens pelos bytes reais mesmo com extensão trocada, aceita WebM/MP4 e ignora arquivos corrompidos', async () => {
+    const root = await copyFixture();
+    const assetDir = join(root, 'assets');
+    const outStore = await mkdtemp(join(tmpdir(), 'studio-store-'));
+    temporary.push(outStore);
+    await mkdir(assetDir, { recursive: true });
+
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const webmBytes = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d]);
+    const mp4Bytes = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]);
+    const corruptBytes = Buffer.from('404: Not Found');
+
+    // PNG salvo com extensão .webp (como ícones oficiais do Foundry dnd5e)
+    const misnamedPath = `assets/${sha256Hex(pngBytes)}.webp`;
+    const webmPath = `assets/${sha256Hex(webmBytes)}.webm`;
+    const mp4Path = `assets/${sha256Hex(mp4Bytes)}.mp4`;
+    const corruptPath = `assets/${sha256Hex(corruptBytes)}.webp`;
+
+    await writeFile(join(root, misnamedPath), pngBytes);
+    await writeFile(join(root, webmPath), webmBytes);
+    await writeFile(join(root, mp4Path), mp4Bytes);
+    await writeFile(join(root, corruptPath), corruptBytes);
+
+    const installed = await installStudioAssets(
+      join(root, 'manifest.json'),
+      [misnamedPath, webmPath, mp4Path, corruptPath],
+      outStore,
+    );
+    expect(installed).toEqual([
+      { path: misnamedPath, status: 'ready', sha256: sha256Hex(pngBytes) },
+      { path: webmPath, status: 'ready', sha256: sha256Hex(webmBytes) },
+      { path: mp4Path, status: 'ready', sha256: sha256Hex(mp4Bytes) },
+      { path: corruptPath, status: 'unsupported' },
+    ]);
   });
 });
