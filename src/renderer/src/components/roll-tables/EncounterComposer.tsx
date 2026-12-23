@@ -13,7 +13,7 @@ type TableRoll = Extract<ChatEntry, { kind: 'roll' }> & { tableOutcome: NonNulla
 interface Member { monsterId: string; count: number }
 const isTableRoll = (entry: ChatEntry): entry is TableRoll => entry.kind === 'roll' && entry.tableOutcome !== undefined;
 
-/** Do sorteio ao mapa (nota 0325): a janela existe enquanto há uma rolagem escolhida no chat. */
+/** Do sorteio ao mapa (nota 0326): a janela existe enquanto há uma rolagem escolhida no chat. */
 export function EncounterComposer({ view, stage }: { view: TableView; stage: MapStageHandle | null }) {
   const id = useEncounterDraft();
   const entry = view.state.chat.find((each): each is TableRoll => each.id === id && isTableRoll(each));

@@ -35,7 +35,7 @@ const RowSchema = z.strictObject({
 }).refine((row) => row.min <= row.max, 'a faixa começa depois de terminar');
 export type RandomTableRow = z.infer<typeof RowSchema>;
 
-/** Onde a tabela serve (nota 0325): marcação do mestre, só para filtrar. */
+/** Onde a tabela serve (nota 0326): marcação do mestre, só para filtrar. */
 export const ENVIRONMENTS = ['arctic', 'coast', 'desert', 'forest', 'grassland', 'hill', 'mountain', 'swamp', 'underground', 'underwater', 'ruins', 'road', 'urban', 'planar'] as const;
 export const EnvironmentSchema = z.enum(ENVIRONMENTS);
 export type Environment = z.infer<typeof EnvironmentSchema>;

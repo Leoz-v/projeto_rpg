@@ -166,7 +166,10 @@ export function studioSpellMechanics(spell: Spell): string[] {
       spell.reaction.damageTypes.map(type => DAMAGE_NAME[type]).join(' / '),
       'Primeiro acerto corpo a corpo no próximo turno · +' + spell.reaction.die + ' por círculo do mesmo tipo de dano');
   }
-  if (spell.reaction?.kind === 'counterspell') {
+  if (spell.reaction?.kind === 'counterspell' && spell.reaction.method === 'ability_check') {
+    lines.push('Interrompe uma conjuração visível a até 60 ft · sem devolver o espaço',
+      'Até o círculo usado, anula automaticamente. Acima dele, teste do atributo de conjuração contra CD 10 + círculo da magia alvo.');
+  } else if (spell.reaction?.kind === 'counterspell') {
     lines.push('Interrompe uma conjuração visível a até 60 ft · salvaguarda de CON · na falha, devolve o espaço da magia anulada');
   }
   if (spell.reaction?.kind === 'damage_retaliation') {

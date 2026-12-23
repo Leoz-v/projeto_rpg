@@ -114,7 +114,7 @@ O compilador aceita uma etapa de ataque mágico, dano direto ou salvaguarda
 com dano integral na falha e metade ou zero no sucesso. Aceita os gabaritos
 nativos nas salvaguardas, progressão por círculo ou nível de truque, teleporte
 pessoal para espaço livre visível e retaliação com salvaguarda contra a
-origem do dano. A nota 0320 acrescenta interrupção e defesa. A nota 0322 cobre a interceptação elemental. A nota 0323 descreve a nova rolagem de um sucesso. Programas com
+origem do dano. A nota 0320 acrescenta interrupção e defesa. A nota 0322 cobre a interceptação elemental. A nota 0323 descreve a nova rolagem de um sucesso. A nota 0325 cobre a interrupção por círculo. Programas com
 capacidades adicionais ficam de fora por inteiro.
 
 ### Cobertura das magias
@@ -135,7 +135,7 @@ os avisos da entrada para saber o que ainda cabe ao mestre.
 | Retaliação após dano | Sim | Salvaguarda da fonte visível que causou o dano confirmado. |
 | Interrupção por salvaguarda | Sim | CON, componentes, até 60 ft, antes da resolução. Falha devolve o espaço da magia anulada. |
 | Defesa contra acerto ou magia vinculada | Sim | Bônus de CA, imunidade a dano direto pelos IDs vinculados e nova conferência do acerto. |
-| Interrupção por círculo ou teste de atributo | Não | O ramo condicional mantém o gasto do espaço. |
+| Interrupção por círculo ou teste de atributo | Sim | Escolha um espaço no chat. A anulação é automática se o círculo da reação igualar ou superar o da magia. Caso contrário, faça um teste de atributo de conjuração com CD 10 + círculo da magia. Os gastos originais são mantidos. Veja a [nota 0325](decisions/0325-interrupcao-por-circulo.md). |
 | Interceptação elemental e dano no próximo ataque | Sim | Em combate, escolha o elemento e o espaço ou uso grátis na proposta antes da aplicação. A resistência dura até o início do próximo turno. O primeiro acerto corpo a corpo nesse turno ganha o dano extra. |
 | Nova rolagem de sucesso e vantagem transferida | Sim, em combate | No mesmo turno, escolha a reação no acerto ou na salvaguarda bem-sucedida de um alvo. Para testes avulsos, o mestre informa a CD. Uma criatura diferente pode receber Vantagem por até dez rodadas. Veja os limites na [nota 0323](decisions/0323-interrupcao-de-sucesso.md). |
 | Proteção contra queda e retaliação persistente | Não | Exigem acompanhar pouso ou acertos subsequentes por alvo. |

@@ -143,6 +143,7 @@ function facesFor(entry: ChatEntry): VisualFace[] {
       ...recorded(entry.tempHp, 'healing'),
     ];
     case 'spell_cast': return [
+      ...(entry.counter?.kind === 'ability_check' ? d20Faces(entry.counter, 'check') : []),
       ...recorded(entry.itemChargeRoll, 'free'), ...single(entry.slotRefundDie, 'free'),
       ...recorded(entry.overchannel?.backlash, 'damage'),
     ];

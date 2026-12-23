@@ -17,7 +17,7 @@ export const RollTableImportSchema = z.array(z.strictObject({ ref: z.uuid(), tab
 export type RollTableImport = z.infer<typeof RollTableImportSchema>;
 
 export const ROLL_TABLE_FILE_FORMAT = 'vtt-roll-tables';
-/** A versão 2 trouxe ambiente e níveis (nota 0325); os arquivos da 1 continuam valendo. */
+/** A versão 2 trouxe ambiente e níveis (nota 0326); os arquivos da 1 continuam valendo. */
 export const ROLL_TABLE_FILE_VERSION = 2;
 export const MAX_ROLL_TABLE_FILE_BYTES = 4_000_000;
 

@@ -52,7 +52,7 @@
 .roll-table-body label.check input { flex: none; width: auto; }
 .roll-table-body .roll-table-levels > label { flex: 0 0 8rem; }
 
-/* Do sorteio ao mapa (nota 0325). */
+/* Do sorteio ao mapa (nota 0326). */
 .encounter-composer { width: min(640px, 96vw); }
 .encounter-source { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .encounter-source p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }

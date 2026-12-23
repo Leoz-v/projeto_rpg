@@ -157,7 +157,7 @@ function freeSquares(map: { width: number; height: number }, occupied: Square[],
   });
 }
 
-/** O grupo de uma tabela aleatória (nota 0325): tokens novos em lugares livres e o encontro salvo, tudo ou nada. */
+/** O grupo de uma tabela aleatória (nota 0326): tokens novos em lugares livres e o encontro salvo, tudo ou nada. */
 function deployEncounter(ctx: SessionContext, data: Extract<EncounterIntent, { kind: 'encounter.deploy' }>['data']): PatchOp[] {
   if (ctx.current.combat) throw violation('Coloque o encontro no mapa fora de combate');
   if (Object.keys(ctx.current.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS) throw violation('Limite de encontros atingido');

@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from 'node:path';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { breakPackage } from '../src/shared/fixtures/studio-counter';
 import { shiftPackage } from '../src/shared/fixtures/studio-reroll';
 import { elementalPackage } from '../src/shared/fixtures/studio-elements';
 import { ContentPayloadSchema } from '../src/shared/protocol/content';
@@ -656,7 +657,7 @@ test('GM activates compiled Studio spells and players receive the native catalog
   expect(Object.keys(resolved.templates)).toHaveLength(0);
 });
 
-async function installReactions(gm: Person, player: Person, files: Record<string, unknown>, count: number) {
+async function installReactions(gm: Person, player: Person, files: Record<string, unknown>, count: number, level = 1) {
   const root = test.info().outputPath('reactions');
   for (const [path, value] of Object.entries(files)) {
     await mkdir(dirname(join(root, path)), { recursive: true });
@@ -674,10 +675,40 @@ async function installReactions(gm: Person, player: Person, files: Record<string
   await gm.page.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
-  const catalog = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
+  const catalog = await player.page.evaluate(n => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(n), level);
   if (!catalog.ok) throw new Error('Missing player spell catalog');
   return catalog.value;
 }
+
+test('Studio interruption offers a check or automatic cancellation for a monster upcast', async ({ table: { gm, player } }) => {
+  const catalog = await installReactions(gm, player, breakPackage(), 1, 3);
+  const spellId = catalog.find(s => s.name === 'Signal Break')?.id;
+  if (!spellId) throw new Error('Missing reaction');
+  await createMap(gm, 'Break');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const characterId = await createCaster(player);
+  await send(gm, { kind: 'adjustment.add', data: { characterId, name: 'Break', effects: [
+    { type: 'grant_spell', spellId, ability: 'int', uses: 'slot' },
+  ] } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Caster', characterId, position: { x: 200, y: 300 }, size: 'medium' } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Mage', monsterId: 'mage', position: { x: 600, y: 300 }, size: 'medium' } });
+  const caster = (await tokenOf(gm, 'Caster'))?.id ?? '';
+  const mage = (await tokenOf(gm, 'Mage'))?.id ?? '';
+  await send(gm, { kind: 'combat.start', data: { tokenIds: [caster, mage] } });
+  await send(gm, { kind: 'monster.cast', data: { tokenId: mage, spellId: 'fireball' } });
+  const target = (await stateOf(gm)).chat.findLast(e => e.kind === 'spell_cast');
+  expect(target).toMatchObject({ level: 3, castLevel: 4 });
+  const chat = player.page.getByRole('region', { name: 'Chat e rolagens' });
+  if (!await chat.isVisible()) await player.page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await expect(chat.getByRole('button', { name: 'Signal Break (Caster, 3º) · teste CD 14' })).toBeVisible();
+  await chat.getByRole('button', { name: 'Signal Break (Caster, 4º) · automática' }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(e => e.kind === 'spell_countered')?.entryOf).toBe(target?.id);
+  await expect.poll(async () => (await stateOf(player)).characters[characterId]?.spellSlotsSpent.byLevel['4']).toBe(1);
+  const resolved = await stateOf(gm);
+  expect(resolved.chat.findLast(e => e.kind === 'spell_cast')?.counter).toMatchObject({ kind: 'automatic', targetLevel: 4 });
+  expect(resolved.chat.some(e => e.kind === 'save_roll')).toBe(false);
+  expect(resolved.combat?.usedReactions).toHaveLength(1);
+});
 
 test('GM interrupts a successful NPC check and the player spends the transferred advantage', async ({ table: { gm, player } }) => {
   const catalog = await installReactions(gm, player, shiftPackage(), 1);

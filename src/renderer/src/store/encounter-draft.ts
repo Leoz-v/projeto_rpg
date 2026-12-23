@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** A rolagem de tabela que o mestre está transformando em encontro (nota 0325): o chat abre, o painel do mestre desenha. */
+/** A rolagem de tabela que o mestre está transformando em encontro (nota 0326): o chat abre, o painel do mestre desenha. */
 let entryId: string | null = null;
 const listeners = new Set<() => void>();
 

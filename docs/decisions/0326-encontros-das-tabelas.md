@@ -1,4 +1,4 @@
-# 0325 — Encontros a partir das tabelas aleatórias
+# 0326 — Encontros a partir das tabelas aleatórias
 
 ## Contexto
 
@@ -19,4 +19,4 @@ As tabelas da nota 0324 escreviam o resultado só no chat. Para jogar "3 lobos",
 
 ## Consequências
 
-`PROTOCOL_VERSION` sobe para 276, sem migração do banco. Itens e moedas sorteados continuam como texto, até a etapa dos tesouros. O sorteio por orçamento de XP, para quando não há tabela, vem depois e usa a mesma janela.
+`PROTOCOL_VERSION` sobe para 277, sem migração do banco. Itens e moedas sorteados continuam como texto, até a etapa dos tesouros. O sorteio por orçamento de XP, para quando não há tabela, vem depois e usa a mesma janela.
