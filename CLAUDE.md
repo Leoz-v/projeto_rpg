@@ -107,7 +107,7 @@ As esperas usam `LoadingNotice`, que surge depois de 0,3 s sem bloquear a mesa e
 
 A abertura mostra uma barra por etapas reais (`src/renderer/src/startup/`). A mesa carrega depois da tela inicial: `App`, `Lobby` e o que eles usam não importam a mesa por valor. Todo `.css` entra em `src/renderer/src/styles/index.ts`, na ordem da cascata ([decisão 0318](docs/decisions/0318-abertura-em-etapas.md)).
 
-O tutorial guiado aparece na primeira visita à tela inicial, à mesa do mestre e à do jogador, e volta pelo botão "?", inteiro ou por tópico. O conteúdo são dados em `src/renderer/src/tutorial/topics.ts`: mudou um painel ou o uso dele, atualize o tópico ([decisão 0312](docs/decisions/0312-tutorial-guiado.md)).
+O tutorial guiado aparece na primeira visita à tela inicial, à mesa do mestre e à do jogador, e volta pelo botão "?", inteiro ou por tópico. O conteúdo são dados em `src/renderer/src/tutorial/topics.ts`: mudou um painel ou o uso dele, atualize o tópico ([decisão 0312](docs/decisions/0312-tutorial-guiado.md)). Os guias avançados, em `guides.ts`, explicam uma ferramenta por vez e só abrem pela ajuda: mudou a ferramenta, atualize o guia ([decisão 0329](docs/decisions/0329-guias-avancados.md)).
 
 Em Cenas da campanha, o mestre pode pré-visualizar e transferir o grupo para uma cena 2D fora de combate (nota 0257).
 
