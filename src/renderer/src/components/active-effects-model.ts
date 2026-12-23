@@ -97,6 +97,7 @@ const TIMED_DESCRIPTION: Record<TimedEffect['kind'], string> = {
   defended: 'Ataques subsequentes da fonte têm penalidade até o fim do turno.',
   enfeebled: 'Desvantagem na próxima jogada de ataque.',
   suppressed: 'A ilusão para até o início do próximo turno: os ataques contra a criatura não têm Desvantagem.',
+  roll_advantage: 'Vantagem no próximo ataque, teste de atributo ou salvaguarda em até 10 rodadas.',
   stored_element: 'Dano adicional no primeiro acerto corpo a corpo do próximo turno. Expira no fim desse turno.',
 };
 

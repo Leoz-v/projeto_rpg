@@ -11,6 +11,7 @@ import { campaignCompendium } from '../campaign-compendium';
 import { StudioLibrary } from '../db/studio-library';
 import { HostSession } from '../session/executor';
 import { compileStudioSpell } from './automation';
+import { rerollProgram } from '../../shared/fixtures/studio-reroll';
 import { elementalProgram } from '../../shared/fixtures/studio-elements';
 import { guardProgram, interruptProgram } from './fixtures/reactions';
 import { readStudioPackage } from './reader';
@@ -28,6 +29,21 @@ const program = {
 };
 
 describe('Studio spell compilation', () => {
+  it('requires a complete lower-d20 program and an optional, nonstacking one-minute benefit', () => {
+    const spell = { ...bare, castingTime: '1 reaction' };
+    const p = rerollProgram('signal', spell.name);
+    const [die, grant] = p.steps;
+    const compile = (raw: unknown) => compileStudioSpell(spell, 'signal', raw, {});
+    expect(compile(p).spell.reaction).toEqual({ kind: 'successful_roll_interrupt' });
+    for (const change of [
+      { trigger: { ...p.trigger, outcome: 'failure' } }, { steps: [die] },
+      { steps: [{ ...die, keep: 'higher' }, grant] }, { steps: [{ ...die, preserveOtherModifiers: false }, grant] },
+      { steps: [die, { ...grant, target: { ...grant.target, differentFrom: 'caster' } }] },
+      { steps: [die, { ...grant, expires: { seconds: 120 } }] }, { steps: [die, { ...grant, uses: 2 }] },
+      { steps: [die, { ...grant, stacking: { ...grant.stacking, mode: 'stacking' } }] },
+    ]) expect(compile({ ...p, ...change }).review.mode).toBe('manual');
+  });
+
   it('only replaces a matching manual resistance with the complete interception program', () => {
     const spell = { ...bare, castingTime: '1 reaction', range: 'Self', duration: '1 round' };
     const p = elementalProgram('signal', spell.name);

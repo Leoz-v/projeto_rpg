@@ -1,4 +1,5 @@
 import { MANUAL_SHEET_ROLL_TTL_MS, type Intent, type IntentData, type PatchOp, type Role } from '../../shared/protocol';
+import { postChecks } from './roll-advantage';
 import { makeAttack, prepareCharacterWeapon, prepareSheetD20, prepareSheetDamage, rollDamage, rollFromSheet } from './attacks';
 import { requireCombatTargets } from './combat-targets';
 import { type SessionContext, violation } from './context';
@@ -101,6 +102,6 @@ export class ManualSheetRolls {
       return [ctx.appendChat(rollDamage(ctx, playerId, role, pending.data, intent.data.flick))];
     }
     const entry = rollFromSheet(ctx, playerId, role, pending.data);
-    return [ctx.appendChat({ ...entry, ...(intent.data.flick ? { sheetLaunch: intent.data.flick } : {}) })];
+    return postChecks(ctx, [{ ...entry, ...(intent.data.flick ? { sheetLaunch: intent.data.flick } : {}) }]);
   }
 }

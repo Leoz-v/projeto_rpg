@@ -1,3 +1,4 @@
+import { singleTest } from './roll-advantage';
 import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { homebrewRestoration, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
@@ -65,7 +66,9 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const costs = [patch(inventory)];
     const notes = ['Pergaminho consumido.'];
     if (reading.checkDc !== undefined) {
-      const check = creatureD20({ label: 'Atributo de conjuração', modifier: reading.modifier }, ctx.conditionsOf(token), { kind: 'check' }, {}, token.spellEffects);
+      const { roll: check, ops } = singleTest(ctx, token,
+        creatureD20({ label: 'Atributo de conjuração', modifier: reading.modifier }, ctx.conditionsOf(token), { kind: 'check' }, {}, token.spellEffects));
+      costs.push(...ops);
       const recorded = recordDice(ctx.deps.rng);
       const result = rollD20({ ...check.input, dc: reading.checkDc }, recorded.rng);
       const terms = recordedSheetDiceTerms(result, check.input.mode);

@@ -64,6 +64,7 @@ import { requireCombatTargets } from './combat-targets';
 import { npcArmorCastBlocked } from './token-block';
 import { teleportToken } from './teleportation';
 import { retaliationTarget } from './damage-events';
+import { prepareRollInterruption } from './roll-interruption';
 import { prepareInterception, storedElements } from './elemental-interception';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -103,6 +104,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
   const profile = spellReactionProfile(spell);
+  const interruptRoll = prepareRollInterruption(ctx, playerId, role, character, spell, data);
   const interception = prepareInterception(ctx, playerId, role, character, spell, data);
   if (spell.reaction && profile?.kind === 'counterspell' && !data.counter) throw violation('Escolha a magia a interromper');
   const counter = data.counter ? characterCounter(ctx, character, spell, data.counter.entryId) : undefined;
@@ -252,6 +254,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // O Sanctuary de quem conjura acaba (nota 0141).
   const casterToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));
+  if (interruptRoll) return ctx.inSequence([...castOps, ...(manualReaction?.ops ?? [])], [interruptRoll]);
   if (interception) return ctx.inSequence([...castOps, ...(manualReaction?.ops ?? [])], [() => interception(castLevel)]);
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
   if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);

@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from 'node:path';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { shiftPackage } from '../src/shared/fixtures/studio-reroll';
 import { elementalPackage } from '../src/shared/fixtures/studio-elements';
 import { ContentPayloadSchema } from '../src/shared/protocol/content';
 import { StudioCatalogSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioReportSchema } from '../src/shared/compendium-studio';
@@ -655,9 +656,9 @@ test('GM activates compiled Studio spells and players receive the native catalog
   expect(Object.keys(resolved.templates)).toHaveLength(0);
 });
 
-test('player intercepts one element of a Studio spell before the GM applies damage', async ({ table: { gm, player } }) => {
-  const root = test.info().outputPath('elements');
-  for (const [path, value] of Object.entries(elementalPackage())) {
+async function installReactions(gm: Person, player: Person, files: Record<string, unknown>, count: number) {
+  const root = test.info().outputPath('reactions');
+  for (const [path, value] of Object.entries(files)) {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), JSON.stringify(value));
   }
@@ -668,15 +669,47 @@ test('player intercepts one element of a Studio spell before the GM applies dama
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
   await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
-  await expect(studio.getByText('2 compiladas · 0 nativas · 0 manuais')).toBeVisible();
+  await expect(studio.getByText(String(count) + ' compiladas · 0 nativas · 0 manuais')).toBeVisible();
   await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
   await gm.page.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
   const catalog = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
   if (!catalog.ok) throw new Error('Missing player spell catalog');
-  const flash = catalog.value.find(s => s.name === 'Signal Flash')?.id;
-  const coil = catalog.value.find(s => s.name === 'Signal Coil')?.id;
+  return catalog.value;
+}
+
+test('GM interrupts a successful NPC check and the player spends the transferred advantage', async ({ table: { gm, player } }) => {
+  const catalog = await installReactions(gm, player, shiftPackage(), 1);
+  const spellId = catalog.find(s => s.name === 'Signal Shift')?.id;
+  if (!spellId) throw new Error('Missing reaction');
+  await createMap(gm, 'Shift');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const characterId = await createCaster(player);
+  await send(gm, { kind: 'adjustment.add', data: { characterId, name: 'Shift', effects: [
+    { type: 'grant_spell', spellId, ability: 'int', uses: 'slot' },
+  ] } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Caster', characterId, position: { x: 200, y: 300 }, size: 'medium' } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Scout', monsterId: 'commoner', position: { x: 300, y: 300 }, size: 'medium' } });
+  const caster = (await tokenOf(gm, 'Caster'))?.id ?? '';
+  const scout = (await tokenOf(gm, 'Scout'))?.id ?? '';
+  await send(gm, { kind: 'combat.start', data: { tokenIds: [caster, scout] } });
+  await send(gm, { kind: 'roll.npc_d20', data: { tokenId: scout, target: { kind: 'ability', ability: 'str' }, visibility: 'public' } });
+  const chat = gm.page.getByRole('region', { name: 'Chat e rolagens' });
+  if (!await chat.isVisible()) await gm.page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await chat.getByLabel('CD do teste').fill('1');
+  await chat.getByLabel('Quem recebe Vantagem').selectOption(caster);
+  await chat.getByRole('button', { name: 'Signal Shift · Caster · 1º', exact: true }).click();
+  await expect.poll(async () => (await stateOf(player)).combat?.effects.some(e => e.kind === 'roll_advantage')).toBe(true);
+  await send(player, { kind: 'roll.d20', data: { characterId, target: { kind: 'skill', skill: 'arcana' }, visibility: 'public' } });
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(e => e.kind === 'd20_roll')?.mode).toBe('advantage');
+  expect((await stateOf(gm)).combat?.effects.some(e => e.kind === 'roll_advantage')).toBe(false);
+});
+
+test('player intercepts one element of a Studio spell before the GM applies damage', async ({ table: { gm, player } }) => {
+  const catalog = await installReactions(gm, player, elementalPackage(), 2);
+  const flash = catalog.find(s => s.name === 'Signal Flash')?.id;
+  const coil = catalog.find(s => s.name === 'Signal Coil')?.id;
   if (!flash || !coil) throw new Error('Missing spells');
   await createMap(gm, 'Elements');
   const mapId = (await stateOf(gm)).activeMapId ?? '';

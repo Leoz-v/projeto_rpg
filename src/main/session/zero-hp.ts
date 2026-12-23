@@ -1,3 +1,4 @@
+import { singleTest } from './roll-advantage';
 import { availableUses, currentHitPoints, d20StepNotes, type DerivedSheet, rollD20, sheetD20, zeroHpDc } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingZeroHp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
@@ -73,8 +74,10 @@ export function resolveZeroHp(ctx: SessionContext, playerId: string, role: Role,
   let save: Extract<ChatEntry, { kind: 'zero_hp' }>['save'];
   if (use.save) {
     const dc = option.dc ?? zeroHpDc(use.save, character.resourcesSpent[resource.id] ?? 0);
-    const roll = sheetD20(sheet, { kind: 'save', ability: use.save.ability });
-    if (!roll) throw violation('O personagem ainda não tem ficha');
+    const baseRoll = sheetD20(sheet, { kind: 'save', ability: use.save.ability });
+    if (!baseRoll) throw violation('O personagem ainda não tem ficha');
+    const { roll, ops } = singleTest(ctx, character, baseRoll);
+    spend.push(...ops);
     const result = rollD20({ ...roll.input, dc }, ctx.deps.rng);
     save = {
       ability: use.save.ability, dc, mode: roll.input.mode,

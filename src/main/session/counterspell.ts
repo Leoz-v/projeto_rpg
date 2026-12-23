@@ -62,6 +62,7 @@ export function counterTarget(ctx: SessionContext, entryId: string, by: { token:
   if (!entry) throw violation('Magia não encontrada no chat');
   if (entry.spellId === COUNTERSPELL_ID) throw violation('O Counterspell já foi resolvido');
   const spell = entry.spellId !== undefined ? ctx.deps.spell(entry.spellId) : undefined;
+  if (spell?.reaction?.kind === 'successful_roll_interrupt') throw violation('A nova rolagem já foi resolvida');
   if (spell?.reaction?.kind === 'damage_interception') throw violation('A interceptação já foi resolvida');
   if (spell && spellReactionProfile(spell)?.kind === 'counterspell') throw violation('O Counterspell já foi resolvido');
   if (spell && !counterable(spell)) throw violation(`${entry.spellName} não tem componentes: não dá para anular`);

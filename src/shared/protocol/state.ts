@@ -30,7 +30,7 @@ export const DetectionFilterKindSchema = z.enum([
 ]);
 
 /** Os efeitos temporários do combate (notas 0042, 0083, 0088, 0105 e 0142). */
-export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'stored_element', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled', 'suppressed']);
+export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'stored_element', 'roll_advantage', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled', 'suppressed']);
 export type TimedEffectKind = z.infer<typeof TimedEffectKindSchema>;
 
 /** `SessionState` (docs/network-protocol.md, seção 5). */
@@ -317,6 +317,8 @@ export type SaveFailure = z.infer<typeof SaveFailureSchema>;
 /** Parte de magia usada por uma entrada (`spell.effect`): o `spell_cast` e o índice da parte. */
 const SpellOfSchema = z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) });
 /** O d20 de uma rolagem, no log. */
+const RollTurnSchema = z.strictObject({ round: z.int().positive(), turn: z.int().nonnegative() }).optional();
+
 const d20Fields = {
   modifierDice: D20ModifierDiceSchema,
   mode: z.enum(['normal', 'advantage', 'disadvantage']),
@@ -420,6 +422,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   /** Teste d20 a partir da ficha (`roll.d20`): atributo, perícia, salvaguarda, iniciativa, morte ou ataque. */
   z.strictObject({
     kind: z.literal('d20_roll'),
+    rollTurn: RollTurnSchema,
     ...entryBase,
     sheetLaunch: SharedDieFlickSchema.optional(),
     diceTerms: RecordedDiceTermsSchema.optional(),
@@ -451,6 +454,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   /** Teste d20 avulso de um NPC, sem CD nem consequência de combate. */
   z.strictObject({
     kind: z.literal('npc_d20_roll'),
+    rollTurn: RollTurnSchema,
     ...entryBase,
     diceFinish: SharedDieFinishSchema.optional(),
     diceStyles: ActorDiceStylesSchema.optional(),
@@ -483,6 +487,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   /** Ataque contra um token (`attack.make`): o d20 contra a CA e, no acerto, o dano depois das defesas do alvo. */
   z.strictObject({
     kind: z.literal('attack_roll'),
+    rollTurn: RollTurnSchema,
     ...entryBase,
     sheetLaunch: SharedDieFlickSchema.optional(),
     diceTerms: RecordedDiceTermsSchema.optional(),
@@ -531,6 +536,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   /** Salvaguarda forçada (`save.force`): a CD, o dano rolado uma vez e o resultado de cada alvo. */
   z.strictObject({
     kind: z.literal('save_roll'),
+    rollTurn: RollTurnSchema,
     ...entryBase,
     /** Quem causa o efeito (token do monstro, ou quem pediu, num efeito informado). */
     actorName: NameSchema,

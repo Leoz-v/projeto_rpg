@@ -2,6 +2,7 @@ import { MAX_PARTY_GROUPS, toPointer, type Intent, type PatchOp, type PartyGroup
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 import { type SessionContext, violation, notAllowed } from './context';
 import { startRest } from './rest';
+import { postChecks } from './roll-advantage';
 import { rollFromSheet } from './attacks';
 
 type GroupIntent = Extract<Intent, { kind: 'group.create' | 'group.update' | 'group.remove' | 'group.transfer' | 'group.coins' | 'group.rest' | 'group.roll' }>;
@@ -42,7 +43,7 @@ export function mutateGroup(ctx: SessionContext, playerId: string, role: Role, i
         memberIds.some(id => !group.memberIds.includes(id))) throw violation('Seleção de membros inválida');
     // Validate every participant before consuming any dice or creating chat entries.
     for (const id of memberIds) ctx.sheetOf(playerId, role, id);
-    return memberIds.map(characterId => ctx.appendChat(rollFromSheet(ctx, playerId, role, {
+    return postChecks(ctx, memberIds.map(characterId => rollFromSheet(ctx, playerId, role, {
       characterId, target, visibility,
       ...(mode === 'advantage' ? { advantage: true } : mode === 'disadvantage' ? { disadvantage: true } : {}),
     })));

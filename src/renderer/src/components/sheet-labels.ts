@@ -126,6 +126,7 @@ export const TIMED_LABEL = {
   defended: 'Multiattack Defense',
   enfeebled: 'Ray of Enfeeblement',
   suppressed: 'Cloak of Displacement (parado)',
+  roll_advantage: 'Vantagem transferida',
   stored_element: 'Carga elemental',
 } as const;
 
