@@ -11,7 +11,7 @@ const ACTION_OPTIONS: Record<TableDomain, LayoutEntry[]> = {
   feature: FEATURE_ROW_ACTIONS.map(({key}) => ({key,label:key === 'menu' ? 'Menu da característica' : ACTION_LABELS[key] ?? key})),
   spell: SPELL_ROW_ACTIONS.map(({key}) => ({key,label:ACTION_LABELS[key] ?? key})),
   container: [],
-  combat: [{key:'roll',label:'Rolar iniciativa'},{key:'visibility',label:'Visibilidade no carrossel'},{key:'defeated',label:'Marcar como derrotado'},{key:'remove',label:'Retirar do combate'},{key:'add',label:'Incluir no combate'},{key:'removeEvent',label:'Remover evento'},{key:'menu',label:'Menu de combate'}],
+  combat: [{key:'roll',label:'Rolar iniciativa'},{key:'visibility',label:'Visibilidade no carrossel'},{key:'defeated',label:'Marcar como derrotado'},{key:'remove',label:'Retirar do combate'},{key:'add',label:'Incluir no combate'},{key:'removeEvent',label:'Remover evento'},{key:'placeholder',label:'Criar marcador de criatura'},{key:'menu',label:'Menu de combate'}],
   member: [{key:'section',label:'Escolher seção'},{key:'pin',label:'Fixar'},{key:'rollHp',label:'Rolar PV'},{key:'remove',label:'Retirar do encontro'},{key:'menu',label:'Menu da criatura'}],
 };
 const TAB_DOMAINS: Record<string, TableDomain[]> = {

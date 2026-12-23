@@ -4,6 +4,7 @@ import type { TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_COMBATANTS, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
 import { COINS, splitEncounterCoins } from '../../../shared/encounter-coins';
+import { linkedMemberPlaceholders } from '../../../shared/encounter-placeholders';
 import { EncounterBlueprintEditor } from './EncounterBlueprintEditor';
 
 type Coin = typeof COINS[number];
@@ -67,6 +68,7 @@ function BlueprintPanel({ view, mapId, selected, action, open, onOpen, preferred
   const source = templates.find(e => e.id === sourceId) ?? (selected?.blueprint ? selected : undefined);
   const variants = source?.blueprint?.variants ?? [];
   const chosen = variants.find(v => v.name === variant) ?? variants[0];
+  const linked=source&&chosen?linkedMemberPlaceholders(view.state.combat,source.id,chosen.name):[];
   return <details className="stack" open={open} onToggle={e => { onOpen(e.currentTarget.open); }}>
     <summary>Modelos reutilizáveis de encontro</summary>
     <p className="hint">Crie um encontro salvo, selecione-o e configure seu modelo. Instanciar cria outro encontro com novos tokens e saque próprio; não inicia combate.</p>
@@ -75,11 +77,12 @@ function BlueprintPanel({ view, mapId, selected, action, open, onOpen, preferred
       <label>Dificuldade / variante<select value={chosen.name} onChange={e => { setVariant(e.target.value); }}>{variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>
       {dirty && <p className="hint">Salve ou descarte as alterações antes de colocar ou rolar quantidades.</p>}
       {chosen.rolledQuantities && <p role="status">Pré-rolado: {chosen.rolledQuantities.reduce((sum, count) => sum + count, 0)} criaturas. Estes valores serão usados na colocação.</p>}
-      <button type="button" disabled={busy || dirty} onClick={() => { void run({ kind: 'encounter.blueprint.roll_quantities', data: { ...base(source), variant: chosen.name } }); }}>Rolar quantidades da variante</button>
+      <button type="button" disabled={busy || dirty || !!linked.length} onClick={() => { void run({ kind: 'encounter.blueprint.roll_quantities', data: { ...base(source), variant: chosen.name } }); }}>Rolar quantidades da variante</button>
       <label className="check"><input type="checkbox" checked={hidden} disabled={busy} onChange={e => { setHidden(e.target.checked); }} /> Criar tokens ocultos para os jogadores</label>
       <label>Origem X (células)<input type="number" min={0} max={199} value={x} onChange={e => { setX(e.target.value); }} /></label>
       <label>Origem Y (células)<input type="number" min={0} max={199} value={y} onChange={e => { setY(e.target.value); }} /></label>
-      <button type="button" disabled={busy || dirty || !!view.state.combat || !number(x, 0, 199) || !number(y, 0, 199)} onClick={() => {
+      {linked.length>0&&<p className="hint">A colocação substituirá {linked.length} marcador(es) vinculados no combate, sem alterar suas iniciativas.</p>}
+      <button type="button" disabled={busy || dirty || (!!view.state.combat && !linked.length) || !number(x, 0, 199) || !number(y, 0, 199)} onClick={() => {
         void run({ kind: 'encounter.instantiate', data: { ...base(source), mapId, hidden, variant: chosen.name, origin: { x: Number(x) * WORLD_UNITS_PER_CELL, y: Number(y) * WORLD_UNITS_PER_CELL } } });
       }}>Instanciar no mapa</button>
     </>}

@@ -3,13 +3,15 @@ import { COINS, splitEncounterCoins } from '../../shared/encounter-coins';
 import { EncounterRecipientsSchema, FormulaSchema, MAX_HIT_POINTS, MAX_COMBATANTS, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type EncounterCombatPlan, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
 import { nextTokenName } from '../../shared/token-name';
 import { EMPTY_INVENTORY, type SessionContext, violation } from './context';
-import { startCombat } from './combat';
+import { startCombat, triggers, turnStart } from './combat';
 import { beginCombat, prepareSavedCombat } from './combat-dock';
 import { clearPlanRolls, preserveVariantPlan, saveEncounterCombatPlan } from './encounter-combat-plan';
+import { linkedMemberPlaceholders, slotKey } from '../../shared/encounter-placeholders';
+import { reserveEncounterMembers } from './encounter-placeholders';
 import { createToken, roll } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.description' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.update' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.description' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.plan.placeholders' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.update' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -26,6 +28,10 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   if (intent.kind === 'encounter.deploy') return deployEncounter(ctx, intent.data);
   const current = encounters[intent.data.encounterId];
   if (!current || current.revision !== intent.data.expectedRevision) throw violation('Encontro alterado ou removido');
+  const activeLinks=linkedMemberPlaceholders(ctx.current.combat,current.id);
+  if(intent.kind==='encounter.plan.placeholders')return reserveEncounterMembers(ctx,current,intent.data);
+  if(activeLinks.length&&(intent.kind==='encounter.remove'||intent.kind==='encounter.blueprint.save'||(intent.kind==='encounter.update'&&intent.data.mapId!==current.mapId)||
+    ((intent.kind==='encounter.blueprint.roll_quantities'||intent.kind==='encounter.plan.save')&&activeLinks.some(({link})=>link.variant===intent.data.variant))))throw violation('Coloque ou retire os marcadores de criatura antes de alterar a composição');
   const path = toPointer('encounters', current.id);
   const replace = (changes: Partial<SavedEncounter>): PatchOp => ({ op: 'replace', path, value: { ...current, ...changes, revision: current.revision + 1 } });
   if (intent.kind === 'encounter.description') return [replace({ summary: intent.data.summary, description: intent.data.description })];
@@ -89,7 +95,7 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     }
     return [replace({ blueprint: { variants: intent.data.blueprint.variants.map(v => preserveVariantPlan(current.blueprint?.variants.find(old => old.name === v.name), v)) } })];
   }
-  if (intent.kind === 'encounter.instantiate') return instantiateEncounter(ctx, current, intent.data);
+  if (intent.kind === 'encounter.instantiate') return instantiateEncounter(ctx, playerId, current, intent.data);
   if (intent.kind === 'encounter.update') {
     const { name, description, mapId, tokenIds } = intent.data;
     checkRoster(mapId, tokenIds);
@@ -255,8 +261,10 @@ function rollQuantity(ctx: SessionContext, row: EncounterBlueprint['variants'][n
 }
 
 /** Deployment creates an independent encounter without modifying the template. */
-function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data: Extract<EncounterIntent, { kind: 'encounter.instantiate' }>['data']): PatchOp[] {
-  if (ctx.current.combat) throw violation('Instancie o encontro fora de combate');
+function instantiateEncounter(ctx: SessionContext, playerId:string, source: SavedEncounter, data: Extract<EncounterIntent, { kind: 'encounter.instantiate' }>['data']): PatchOp[] {
+  const combat=ctx.current.combat;
+  const links=linkedMemberPlaceholders(combat,source.id,data.variant);
+  if(combat&&(!links.length||data.mapId!==source.mapId||ctx.current.activeMapId!==source.mapId))throw violation('Instancie o encontro fora de combate ou coloque seus marcadores no mapa ativo');
   if (Object.keys(ctx.current.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS) throw violation('Limite de encontros atingido');
   const variant = source.blueprint?.variants.find(v => v.name === data.variant);
   if (!variant) throw violation('Variante não encontrada');
@@ -266,6 +274,8 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
   const steps: (() => PatchOp[])[] = [];
   const placedMembers: EncounterCombatPlan['members'] = [];
   let includedCount = 0;
+  const materialized=new Map<string,string>();
+  const matchedLinks=new Set<string>();
   for (const [index, row] of variant.enemies.entries()) {
     const creature = ctx.deps.creature(row.monsterId);
     const size = creature?.size[0];
@@ -277,13 +287,21 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
       const side = spaceSquares(size) * WORLD_UNITS_PER_CELL;
       if (occupied.some(other => overlaps({ ...position, side }, other))) throw violation('Posição inicial ocupada');
       occupied.push({ ...position, side });
-      const planned = variant.combatPlan?.members.find(m => m.key === String(index) + ':' + String(slot));
+      const planned = variant.combatPlan?.members.find(m => m.key === slotKey(index,slot));
+      const marker=links.find(({link})=>link.row===index&&link.slot===slot);
+      if(marker){if(marker.link.monsterId!==row.monsterId)throw violation('Marcador incompatível com a composição');matchedLinks.add(marker.entry.tokenId);}
       if (planned?.include !== false) includedCount++;
       steps.push(() => {
         const hp = variant.preparedHp?.find(h => h.row === index && h.slot === slot)?.max;
         const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position, ...(hp === undefined ? {} : { hpMax: hp }) }, null, data.hidden);
         tokenIds.push(token.id);
-        if (planned) placedMembers.push({ ...planned, key: token.id });
+        if(marker)materialized.set(marker.entry.tokenId,token.id);
+        if(marker){
+          const total=marker.entry.initiative, modifier=marker.entry.modifier;
+          if(total===null||modifier===null)throw violation('Iniciativa de marcador indisponível');
+          placedMembers.push({key:token.id,include:true,surprised:!!marker.entry.surprised,hidden:!!marker.entry.hidden,
+            initiative:{total,modifier,source:planned?.initiative?.total===total&&planned.initiative.modifier===modifier?planned.initiative.source:'manual'}});
+        }else if (planned) placedMembers.push({ ...planned, key: token.id });
         if (row.equipment.length) {
           const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: row.equipment.map(item => freshItem(ctx, item)) });
           ops.push({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: { revision: 1, inventory } });
@@ -292,10 +310,31 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
       });
     }
   }
+  if(matchedLinks.size!==links.length)throw violation('Marcador não pertence à quantidade atual');
   if (variant.combatPlan && includedCount + variant.combatPlan.events.length > MAX_COMBATANTS) throw violation('Limite de combatentes atingido');
   const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: variant.loot.filter(item => item.chance === 100 || (item.chance > 0 && ctx.deps.rng.roll(100) <= item.chance)).map(item => freshItem(ctx, item)) });
   return ctx.inSequence([], [...steps, () => {
-    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, ...(source.summary === undefined ? {} : { summary: source.summary }), mapId: map.id, tokenIds, inventory, ...(source.image === undefined ? {} : { image: source.image }), ...(variant.combatPlan ? { combatPlan: { members: placedMembers, events: variant.combatPlan.events } } : {}) };
-    return [{ op: 'add', path: toPointer('encounters', encounter.id), value: encounter }];
+    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, ...(source.summary === undefined ? {} : { summary: source.summary }), mapId: map.id, tokenIds, inventory, ...(source.image === undefined ? {} : { image: source.image }), ...(variant.combatPlan||links.length ? { combatPlan: { members: placedMembers, events: variant.combatPlan?.events??[] } } : {}) };
+    const ops:PatchOp[]=[{ op: 'add', path: toPointer('encounters', encounter.id), value: encounter }];
+    const ongoing=ctx.current.combat;
+    if(ongoing&&materialized.size){
+      const combatants=ongoing.combatants.map(entry=>{
+        const tokenId=materialized.get(entry.tokenId);
+        if(!tokenId)return entry;
+        // Substitute in place: exact initiative, modifier, visibility, turn and round.
+        const next={...entry,tokenId};
+        delete next.event;delete next.placeholder;
+        return next;
+      });
+      ops.push(ctx.replaceCombat({...ongoing,combatants}));
+    }
+    return ops;
+  },()=>{
+    if(!combat||combat.preparing)return [];
+    return [...materialized.values()].flatMap(tokenId=>triggers(ctx,playerId,ctx.current,'initiative',tokenId));
+  },()=>{
+    if(!combat||combat.preparing)return [];
+    const tokenId=materialized.get(combat.combatants[combat.turn]?.tokenId??'');
+    return tokenId?turnStart(ctx,playerId,ctx.current,tokenId):[];
   }]);
 }

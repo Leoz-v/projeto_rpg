@@ -1,6 +1,7 @@
 import { useContext, useState, useSyncExternalStore } from 'react';
 import type { TableView } from '../../../shared/ipc';
-import { MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, type Intent, type IntentData, type Combatant } from '../../../shared/protocol';
+import { MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, type Intent, type IntentData, type Combatant, type SavedEncounter } from '../../../shared/protocol';
+import { linkedMemberPlaceholders, samePlaceholderSlot, variantPlaceholderSlots } from '../../../shared/encounter-placeholders';
 import { confirmThen } from '../store/confirm';
 import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 import { initiativeRoster } from '../dice/chat-reveal';
@@ -41,10 +42,11 @@ function InitiativeField({ entry, name, action }: { entry: Combatant; name: stri
 }
 
 /** Native Quadrone combat table. The combat carousel remains on the map. */
-export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenIds, members, action, onOpenMember, onPlaceMembers }: {
+export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenIds, members, action, onOpenMember, onPlaceMembers, placeholderSource, placeholderVariant, plannedMembers=[], onVariant, blocked=false }: {
   view: TableView; mapId: string; documentId:string; candidateTokenIds?: readonly string[] | undefined;
   members: readonly TidyEncounterMember[]; action: Action;
   onOpenMember: (id: string) => void; onPlaceMembers: () => void;
+  placeholderSource?:SavedEncounter;placeholderVariant?:string;plannedMembers?:readonly TidyEncounterMember[];onVariant?:(name:string)=>void;blocked?:boolean;
 }) {
   const { state, info } = view;
   const combat = state.combat;
@@ -68,6 +70,12 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
   const pending = rows.filter(c => c.pendingRoll && !c.defeated && !c.event && !c.follows);
   const canRoll = (scope: 'all' | 'npc') => rows.some(c => !c.event && !c.follows &&
     (!combat?.preparing || c.pendingRoll) && (scope === 'all' || (!state.tokens[c.tokenId]?.characterId && !state.tokens[c.tokenId]?.ownerIds.length)));
+  const linkedVariant=placeholderSource?.blueprint?.variants.find(v=>v.name===placeholderVariant);
+  const linked=placeholderSource&&linkedVariant?linkedMemberPlaceholders(combat,placeholderSource.id,linkedVariant.name):[];
+  const availableSlots=linkedVariant&&variantPlaceholderSlots(linkedVariant);
+  const unreserved=availableSlots?.filter(slot=>!linked.some(({link})=>samePlaceholderSlot(link,placeholderSource?.id??'',linkedVariant?.name??'',slot.key)))??[];
+  const mayReserve=!!combat&&!!placeholderSource&&!!linkedVariant&&gm&&!blocked&&!action.busy&&view.state.activeMapId===placeholderSource.mapId;
+  const reserve=(memberKeys?:string[])=>{if(mayReserve)void action.run({kind:'encounter.plan.placeholders',data:{encounterId:placeholderSource.id,expectedRevision:placeholderSource.revision,variant:linkedVariant.name,...(memberKeys?{memberKeys}:{})}});};
   const full = combat ? combat.combatants.length >= MAX_COMBATANTS : draftEvents.length >= MAX_COMBATANTS;
   const send = (intent: Intent) => { void action.run(intent); };
   const addEvent = (data: EventData) => {
@@ -133,7 +141,7 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
         const rolling=mask?.tokens.has(entry.tokenId)===true;
         return {id:entry.tokenId,name,combatantId:entry.tokenId,current:active,className:(active?'current-turn ':'')+(entry.defeated?'encounter-excluded':''),
           primary:entry.event?<div className="secondary-member-name-cell"><SecondaryActorPortrait image={entry.event.image?'vtt-asset://'+entry.event.image:null} name={name} icon="fas fa-circle-dashed"/>
-            <div className="item-name flexcol flex1"><span className="cell-name">{name}</span><span className="cell-context color-text-gold">{entry.event.expires?String(entry.event.expires-combat.round)+' rodada(s)':'Evento permanente'}{active?' · Turno atual':''}</span></div></div>:memberName(entry.tokenId,name),
+            <div className="item-name flexcol flex1"><span className="cell-name">{name}</span><span className="cell-context color-text-gold">{entry.placeholder?'Marcador de criatura':entry.event.expires?String(entry.event.expires-combat.round)+' rodada(s)':'Evento permanente'}{active?' · Turno atual':''}</span></div></div>:memberName(entry.tokenId,name),
           cells:{...(!entry.event&&token?combatMemberColumns(member(entry.tokenId)):{}),
             initiative:rolling?<span aria-label={'Iniciativa de '+name+' em andamento'}><i className="fas fa-hourglass-half"/></span>:gm&&entry.initiative!==null?<InitiativeField entry={entry} name={name} action={action}/>:<span>{entry.pendingRoll?'—':entry.initiative??'—'}</span>},
           actions:{
@@ -151,7 +159,7 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
     <aside className="sidebar expanded flexcol encounter-combat-sidebar">
       <section className="combat-sidebar-section">
         <h4 className="font-label-medium bordered"><i className="fas fa-street-view" /> Colocação</h4>
-        <button type="button" className="button" disabled={!!combat || !gm || action.busy} onClick={onPlaceMembers}>Colocar membros</button>
+        <button type="button" className="button" disabled={(!!combat&&!linked.length) || !gm || action.busy || blocked} onClick={onPlaceMembers}>Colocar membros</button>
         {!combat && <p className="hint">Coloque os membros do modelo antes de preparar a iniciativa.</p>}
       </section>
       <section className="combat-sidebar-section">
@@ -170,6 +178,16 @@ export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenId
           <CombatSettings combat={combat} busy={action.busy} send={send} />
         </>}
       </section>
+      {gm&&combat&&placeholderSource?.blueprint&&<section className="combat-sidebar-section">
+        <h4 className="font-label-medium bordered"><i className="fas fa-circle-dashed"/> Marcadores de criaturas</h4>
+        <label>Variante dos marcadores<select value={linkedVariant?.name??''} disabled={action.busy||blocked} onChange={e=>{onVariant?.(e.target.value);}}>
+          {placeholderSource.blueprint.variants.map(v=><option key={v.name}>{v.name}</option>)}
+        </select></label>
+        {linked.length>0&&<p className="hint">{linked.length} marcador(es) será(ão) substituído(s) quando colocar o modelo no mapa.</p>}
+        {!availableSlots&&<p className="hint">Pré-role as quantidades variáveis no modelo antes de reservar marcadores.</p>}
+        <button type="button" className="button" disabled={!mayReserve||!unreserved.length||combat.combatants.length+unreserved.length>MAX_COMBATANTS} onClick={()=>{reserve();}}>Adicionar todos como marcadores</button>
+        {!!unreserved.length&&<details><summary>Adicionar membro individual</summary>{unreserved.map(slot=><button type="button" className="button button-small" key={slot.key} disabled={!mayReserve||combat.combatants.length>=MAX_COMBATANTS} onClick={()=>{reserve([slot.key]);}}>Criar marcador de {plannedMembers[slot.row]?.name??slot.monsterId} {slot.slot+1}</button>)}</details>}
+      </section>}
       {gm && <section className="combat-sidebar-section">
         <h4 className="font-label-medium bordered"><i className="fas fa-circle-dashed" /> Eventos sem token</h4>
         <button type="button" className="button" disabled={full || action.busy} onClick={() => { addEvent({name:'Ação de covil', initiative:20, duration:0, hidden:false}); }}>Ação de covil</button>

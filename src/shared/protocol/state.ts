@@ -2031,7 +2031,14 @@ export const CombatOptionsSchema = z.strictObject({
   shareParty: z.boolean().optional(),
 });
 
+export const EncounterPlaceholderLinkSchema = z.strictObject({
+  encounterId: UuidSchema, variant: NameSchema, row: z.int().min(0).max(MAX_COMBATANTS-1),
+  slot: z.int().min(0).max(MAX_COMBATANTS-1), monsterId: IdSchema,
+});
+export type EncounterPlaceholderLink = z.infer<typeof EncounterPlaceholderLinkSchema>;
 export const CombatantSchema = z.strictObject({
+  /** Private Host link for a tokenless initiative position reserved by a saved template. */
+  placeholder: EncounterPlaceholderLinkSchema.optional(),
   hidden: z.boolean().optional(),
   defeated: z.boolean().optional(),
   surprised: z.boolean().optional(),
@@ -2045,7 +2052,7 @@ export const CombatantSchema = z.strictObject({
   modifier: z.int().nullable(),
   /** Age logo depois deste combatente, na mesma iniciativa (a criatura invocada; nota 0119). */
   follows: UuidSchema.optional(),
-});
+}).refine(c => !c.placeholder || (!!c.event && c.event.expires === undefined && c.event.duration === undefined && !c.pendingRoll && !c.follows && c.initiative !== null && c.modifier !== null), "Marcador de criatura inválido");
 export type Combatant = z.infer<typeof CombatantSchema>;
 
 /** Efeito temporário de uma maestria, preso ao próximo turno do atacante (nota 0042). */

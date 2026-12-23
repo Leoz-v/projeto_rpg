@@ -761,6 +761,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.blueprint.roll_hp'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema, row: z.int().min(0).max(MAX_COMBATANTS - 1), mode: z.enum(['roll','average']) }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.roll_quantities'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema }) }),
   z.strictObject({ kind: z.literal('encounter.plan.save'), data: EncounterPlanDraftSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema.optional(), preRoll: z.boolean().optional() }) }),
+  z.strictObject({ kind: z.literal('encounter.plan.placeholders'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema, memberKeys: z.array(z.string().regex(/^\d{1,2}:\d{1,2}$/)).min(1).max(MAX_COMBATANTS).refine(keys=>new Set(keys).size===keys.length).optional() }) }),
   z.strictObject({ kind: z.literal('encounter.plan.prepare'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), preRoll: z.boolean().optional() }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.save'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), blueprint: EncounterBlueprintSchema }) }),
   /** O Host sorteia um grupo dentro do orçamento de XP e o escreve no chat do mestre (nota 0327). */

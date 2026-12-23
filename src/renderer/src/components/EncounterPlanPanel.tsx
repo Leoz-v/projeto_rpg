@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { variantPlaceholderSlots } from '../../../shared/encounter-placeholders';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, type SavedEncounter, type EncounterBlueprint, type EncounterPlanDraft, type IntentData } from '../../../shared/protocol';
 import { EventForm } from './DockEvents';
@@ -57,8 +58,14 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
   };
   const prepare = (preRoll: boolean) => { void action.run({ kind: 'encounter.plan.prepare', data: { encounterId: encounter.id, expectedRevision: encounter.revision, preRoll } }); };
   const btn = (label: string, fn: () => void, inactive = false) => <button type="button" className="button" disabled={disabled || inactive} onClick={fn}>{label}</button>;
+  const placeholderSlots=variant?variantPlaceholderSlots(variant):undefined;
+  const canReserve=!!placeholderSlots?.length&&!stored&&!disabled;
+  const reserve=(memberKeys?:string[])=>{
+    if(!variant||!canReserve)return;
+    void action.run({kind:'encounter.plan.placeholders',data:{encounterId:encounter.id,expectedRevision:encounter.revision,variant:variant.name,...(memberKeys?{memberKeys}:{})}});
+  };
   const sections:CombatTableSection[]=[{
-    key:'combat:roster',title:variant?'Criaturas planejadas':'Combatentes',className:'encounter-plan-table',columns:['cr','quantity','include','surprised','hidden','initiative'],
+    key:'combat:roster',title:variant?'Criaturas planejadas':'Combatentes',className:'encounter-plan-table',actionWidth:variant?3.5:0,columns:['cr','quantity','include','surprised','hidden','initiative'],
     empty:<p className="hint">Ponha tokens no mapa para iniciar um combate.</p>,
     rows:rows.flatMap(row=>{
       const member=draft.members.find(m=>m.key===row.key);
@@ -75,7 +82,7 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
           hidden:<input type="checkbox" checked={member.hidden} aria-label={'Ocultar '+row.name+' no carrossel'} disabled={disabled||!member.include} onChange={e=>{update(row.key,{hidden:e.target.checked});}}/>,
           initiative:<div className="encounter-plan-initiative"><input type="number" aria-label={'Iniciativa de '+row.name} min={MIN_INITIATIVE} max={MAX_INITIATIVE} value={value!=null&&!Number.isNaN(value)?value:''} placeholder="—" disabled={disabled||!member.include} onChange={e=>{update(row.key,{manualInitiative:e.target.value===''?null:e.target.valueAsNumber});}}/>
             <small>{member.manualInitiative!=null?'Manual':previous&&member.manualInitiative!==null?(previous.source==='roll'?'Host':'Manual'):'Pendente'}</small></div>
-        }}];
+        },actions:variant?{placeholder:combatRowAction('circle-dashed','Criar marcador de '+row.name,()=>{reserve([row.key]);},!canReserve||!placeholderSlots.some(slot=>slot.key===row.key))}:undefined}];
     })}];
   if(draft.events.length)sections.push({key:'combat:events',title:'Eventos planejados',className:'encounter-draft-events',columns:['initiative','duration','hidden'],actionWidth:3.5,
     rows:draft.events.map((event,index)=>({id:String(index),name:event.name,
@@ -95,6 +102,9 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
         {btn('Salvar plano', () => { void save(false); }, !stored || overLimit)}
         <button type="button" className="button" disabled={!stored || action.busy} onClick={() => { setStored(null); setError(''); }}>Descartar plano não salvo</button>
         {variant && btn('Colocar membros',onPlaceMembers,!!stored)}
+        {variant&&btn('Adicionar todos como marcadores',()=>{reserve();},!canReserve)}
+        {variant&&!placeholderSlots&&<p className="hint">Pré-role as quantidades variáveis antes de criar marcadores.</p>}
+        {variant&&stored&&<p className="hint">Salve o plano antes de criar marcadores vinculados.</p>}
         {plan && !stored && <p role="status">Plano salvo na campanha</p>}
       </section>
       <section className="combat-sidebar-section">

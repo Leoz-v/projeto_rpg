@@ -75,7 +75,7 @@ export function addEvent(ctx: SessionContext, data: IntentData<'combat.add_event
   return [ctx.replaceCombat({ ...combat, ...order })];
 }
 
-function eventEntry(ctx: SessionContext, round: number, data: IntentData<'combat.add_event'>): Combat['combatants'][number] {
+export function eventEntry(ctx: SessionContext, round: number, data: IntentData<'combat.add_event'>): Combat['combatants'][number] {
   ctx.requireAsset(data.image);
   const event = {
     name: data.name,
@@ -111,10 +111,10 @@ export function automateCombat(ctx: SessionContext, gm: string): PatchOp[] {
   const combat: Combat | null = ctx.current.combat;
   if (!combat?.options) return [];
   if (combat.preparing) {
-    const active = combat.combatants.filter(c => !c.defeated && !c.event);
+    const active = combat.combatants.filter(c => !c.defeated && (!c.event || c.placeholder));
     return combat.options.autoBegin && active.length && active.every(c => !c.pendingRoll) ? beginCombat(ctx, gm) : [];
   }
-  if (combat.options.autoEnd) {
+  if (combat.options.autoEnd && !combat.combatants.some(c=>c.placeholder)) {
     const enemies = combat.combatants.filter(c => npcDefeated(ctx.current, c.tokenId) !== undefined);
     if (enemies.length && enemies.every(c => c.defeated)) return endCombat(ctx, gm);
   }

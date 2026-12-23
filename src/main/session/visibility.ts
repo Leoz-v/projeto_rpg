@@ -543,7 +543,7 @@ function redactCombat(
     for (const [index, c] of combat.combatants.entries()) {
       const token = tokens[c.tokenId];
       const visible = c.revealed || (!combat.preparing && index === combat.turn);
-      if (token && !token.characterId && !token.ownerIds.length && !visible) concealed.add(c.tokenId);
+      if ((c.placeholder || (token && !token.characterId && !token.ownerIds.length)) && !visible) concealed.add(c.tokenId);
     }
   }
   const visible = combat.combatants.filter((c) => !isHidden(c.tokenId));
@@ -565,8 +565,9 @@ function redactCombat(
     combatants: visible.map(c => {
       const copy = { ...c };
       delete copy.surprised;
+      delete copy.placeholder;
       if (copy.follows && isHidden(copy.follows)) delete copy.follows;
-      if (!c.event && !combat.options?.shareInitiative && !seesInitiative(tokens[c.tokenId], viewer)) {
+      if ((!c.event || c.placeholder) && !combat.options?.shareInitiative && !seesInitiative(tokens[c.tokenId], viewer)) {
         copy.initiative = null;
         copy.modifier = null;
       }

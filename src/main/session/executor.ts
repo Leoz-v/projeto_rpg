@@ -588,6 +588,7 @@ export class HostSession extends SessionContext {
       case 'encounter.blueprint.roll_hp':
       case 'encounter.blueprint.roll_quantities':
       case 'encounter.plan.save':
+      case 'encounter.plan.placeholders':
       case 'encounter.plan.prepare':
       case 'encounter.blueprint.save':
       case 'encounter.reveal':

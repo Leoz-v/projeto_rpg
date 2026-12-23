@@ -24,7 +24,7 @@ export function preserveVariantPlan(old: Variant | undefined, incoming: Variant)
     ...(same && old.rolledQuantities ? { rolledQuantities: old.rolledQuantities } : {}), ...(same && old.preparedHp ? { preparedHp: old.preparedHp } : {}) };
 }
 
-function templateInitiative(ctx: SessionContext, monsterId: string, surprised: boolean, manual?: number): Result {
+export function templateInitiative(ctx: SessionContext, monsterId: string, surprised: boolean, manual?: number): Result {
   const creature = ctx.deps.creature(monsterId);
   if (!creature || !ctx.deps.monsterExists(monsterId)) throw violation('Monstro não encontrado no compêndio');
   const conditions = new Set<never>();

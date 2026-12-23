@@ -17,7 +17,7 @@ const specs = {
   duration: { key:'duration', label:'Rod.', widthRems:3.4, priority:350 },
 } satisfies Record<string,ItemColumn>;
 export type CombatColumn = keyof typeof specs;
-type CombatAction = 'roll'|'visibility'|'defeated'|'remove'|'add'|'removeEvent';
+type CombatAction = 'roll'|'visibility'|'defeated'|'remove'|'add'|'removeEvent'|'placeholder';
 export interface CombatRowAction { icon:string;label:string;run:()=>void;disabled?:boolean;pressed?:boolean;danger?:boolean }
 export function combatRowAction(icon:string,label:string,run:()=>void,disabled=false,pressed?:boolean,danger=false):CombatRowAction {
   return {icon,label,run,disabled,pressed,danger};
