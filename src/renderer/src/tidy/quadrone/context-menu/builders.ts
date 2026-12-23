@@ -290,11 +290,14 @@ export function buildEncounterMemberContextMenu(params: {
   canEdit:boolean;
   onOpenSheet?: (()=>void)|undefined;
   onRollInitiative?: (()=>void)|undefined;
+  onRollHp?: (()=>void)|undefined;
+  onAverageHp?: (()=>void)|undefined;
   onRemoveMember?: (()=>void)|undefined;
 }): ContextMenuItem[] {
   const items:ContextMenuItem[]=[];
   if(params.onOpenSheet)items.push({id:'open',label:'Abrir bloco',icon:'fas fa-eye fa-fw',group:'common',onSelect:params.onOpenSheet});
-  // Host exposes initiative, not Foundry's HP formula roll.
+  if(params.canEdit&&params.onRollHp)items.push({id:'roll-hp',label:'Rolar PV máximos',icon:'fas fa-dice-d6',group:'action',onSelect:params.onRollHp});
+  if(params.canEdit&&params.onAverageHp)items.push({id:'average-hp',label:'Aplicar PV médios',icon:'fas fa-heart',group:'action',onSelect:params.onAverageHp});
   if(params.canEdit&&params.onRollInitiative)items.push({id:'init',label:'Rolar iniciativa',icon:'fas fa-dice-d20',group:'action',onSelect:params.onRollInitiative});
   if(params.canEdit&&params.onRemoveMember)items.push({id:'remove',label:'Remover do encontro',icon:'fas fa-trash fa-fw',group:'be-careful',danger:true,onSelect:params.onRemoveMember});
   return items;

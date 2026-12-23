@@ -1,13 +1,13 @@
 import { Icon } from './Icon';
 import { useAnchoredPopover } from './useAnchoredPopover';
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
-import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from '../tidy';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { TidyActorLimitedSheet, TidyNpcSheet, TidySettingsScope, TidyWorldSettingsDialog } from '../tidy';
 import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
 import { TidyEncounterSheetHost } from './TidyEncounterSheetHost';
 import { TidyGroupSheetHost } from './TidyGroupSheetHost';
 import { TidyVehicleSheetHost } from './TidyVehicleSheetHost';
 import { TidyFactionSheetHost } from './TidyFactionSheetHost';
-import type { TableView } from '../../../shared/ipc';
+import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import type { SyncedSheetPreferences } from '../../../shared/protocol';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 import { EncumbranceRuleControl } from './EncumbranceRuleControl';
@@ -17,6 +17,7 @@ import { useCompendiumDropTarget, type CompendiumRecipient } from './CompendiumS
 export type TidyWindowSpec =
   | { id: string; kind: 'character'; characterId: string }
   | { id: string; kind: 'npc'; tokenId: string }
+  | { id: string; kind: 'creature-reference'; monsterId: string; name: string }
   | { id: string; kind: 'world-settings' }
   | { id: string; kind: 'encounter'; mapId: string }
   | { id: string; kind: 'group'; groupId: string }
@@ -108,6 +109,10 @@ export function useTidyWindowManager() {
     [openWindow],
   );
 
+  const openCreatureReference = useCallback((monsterId: string, name: string) => {
+    openWindow({ id: 'creature-reference:' + monsterId, kind: 'creature-reference', monsterId, name });
+  }, [openWindow]);
+
   const openWorldSettings = useCallback(() => {
     openWindow({ id: 'tidy:world-settings', kind: 'world-settings' });
   }, [openWindow]);
@@ -138,6 +143,7 @@ export function useTidyWindowManager() {
     openGroup,
     openEncounter,
     openNpc,
+    openCreatureReference,
     openWorldSettings,
     closeWindow,
     focusWindow,
@@ -154,6 +160,7 @@ function windowLabel(view: TableView, spec: TidyWindowSpec): string | undefined 
       const token = state.tokens[spec.tokenId];
       return token && canInspectToken(view, token) ? token.name : undefined;
     }
+    case 'creature-reference': return view.info.role === 'gm' ? spec.name : undefined;
     case 'encounter': return view.info.role === 'gm' && spec.mapId === state.activeMapId ? 'Encontro' : undefined;
     case 'group': return state.groups?.[spec.groupId]?.name;
     case 'vehicle': return state.vehicles?.[spec.vehicleId]?.name;
@@ -304,6 +311,18 @@ function FloatingFrame({
   );
 }
 
+function CreatureReference({ monsterId, onClose }: { monsterId: string; onClose: () => void }) {
+  const [block, setBlock] = useState<MonsterBlockView | null | undefined>(undefined);
+  useEffect(() => {
+    let active = true;
+    void window.vtt.monsterBlock(monsterId).then(result => { if (active) setBlock(result.ok ? result.value : null); },
+      () => { if (active) setBlock(null); });
+    return () => { active = false; };
+  }, [monsterId]);
+  if (block === undefined) return <p role="status">Carregando bloco...</p>;
+  return <TidyNpcSheet block={block} isGm floating onClose={onClose} />;
+}
+
 export function TidyWindowLayer({
   view,
   manager,
@@ -340,10 +359,13 @@ export function TidyWindowLayer({
           if (!group) return null;
           return frame(group.name, <TidyGroupSheetHost group={group} view={view} onClose={close} onOpenMember={manager.openCharacter} />);
         }
+        if (win.spec.kind === 'creature-reference') {
+          return view.info.role === 'gm' ? frame(win.spec.name, <CreatureReference monsterId={win.spec.monsterId} onClose={close} />) : null;
+        }
         if (win.spec.kind === 'encounter') {
           if (view.info.role !== 'gm' || view.state.activeMapId !== win.spec.mapId) return null;
           return frame('Encontro', <TidyEncounterSheetHost view={view} mapId={win.spec.mapId} onClose={close}
-                onOpenMember={(tokenId) => {
+                onOpenReference={manager.openCreatureReference} onOpenMember={(tokenId) => {
                   const token = view.state.tokens[tokenId];
                   if (!token) return;
                   if (token.characterId !== null && view.state.characters[token.characterId]) manager.openCharacter(token.characterId);

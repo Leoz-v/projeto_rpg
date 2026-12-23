@@ -1,4 +1,4 @@
-# 0331 — Preparação de combate pela ficha de encontro
+# 0332 — Preparação de combate pela ficha de encontro
 
 O combate da ficha Quadrone usa uma tabela e uma barra lateral próprias, sem outro carrossel embutido. O carrossel do mapa e a ficha agem sobre o mesmo estado autoritativo.
 

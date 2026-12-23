@@ -757,6 +757,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.portrait'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), image: Sha256Schema.nullable() }) }),
+  z.strictObject({ kind: z.literal('encounter.blueprint.roll_hp'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema, row: z.int().min(0).max(MAX_COMBATANTS - 1), mode: z.enum(['roll','average']) }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.roll_quantities'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema }) }),
   z.strictObject({ kind: z.literal('encounter.plan.save'), data: EncounterPlanDraftSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema.optional(), preRoll: z.boolean().optional() }) }),
   z.strictObject({ kind: z.literal('encounter.plan.prepare'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), preRoll: z.boolean().optional() }) }),

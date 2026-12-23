@@ -982,6 +982,11 @@ export interface TidyEncounterMember {
   quantity: number;
   minQuantity?: number;
   quantityFormula?: string;
+  monsterId?: string;
+  plannedRow?: number;
+  hpFormula?: string;
+  hpSummary?: string;
+  hpTooltip?: string;
   subtitle?: string;
   creatureType?: string;
   planned?: boolean;

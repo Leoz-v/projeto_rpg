@@ -18,9 +18,10 @@ export function clearPlanRolls(plan: EncounterCombatPlan): EncounterCombatPlan {
 
 export function preserveVariantPlan(old: Variant | undefined, incoming: Variant): Variant {
   const { name, enemies, loot } = incoming;
-  if (!old?.combatPlan) return { name, enemies, loot };
+  if (!old || (!old.combatPlan && !old.preparedHp)) return { name, enemies, loot };
   const same = JSON.stringify(old.enemies) === JSON.stringify(enemies);
-  return { name, enemies, loot, combatPlan: same ? old.combatPlan : { members: [], events: old.combatPlan.events }, ...(same && old.rolledQuantities ? { rolledQuantities: old.rolledQuantities } : {}) };
+  return { name, enemies, loot, ...(old.combatPlan ? { combatPlan: same ? old.combatPlan : { members: [], events: old.combatPlan.events } } : {}),
+    ...(same && old.rolledQuantities ? { rolledQuantities: old.rolledQuantities } : {}), ...(same && old.preparedHp ? { preparedHp: old.preparedHp } : {}) };
 }
 
 function templateInitiative(ctx: SessionContext, monsterId: string, surprised: boolean, manual?: number): Result {

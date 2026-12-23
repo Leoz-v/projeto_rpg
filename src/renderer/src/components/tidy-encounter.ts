@@ -46,13 +46,18 @@ export function plannedEncounterMembers(variant: EncounterBlueprint['variants'][
     const id = 'planned:' + variant.name + ':' + String(index);
     const name = creature?.name ?? row.monsterId;
     const image = block?.artwork ? 'vtt-asset://' + block.artwork : null;
+    const count = variant.rolledQuantities?.[index] ?? row.positions.length;
+    const prepared = variant.preparedHp?.filter(h => h.row === index) ?? [];
+    const maxes = creature && prepared.length ? Array.from({ length: count }, (_, slot) => prepared.find(h => h.slot === slot)?.max ?? creature.hp.average) : [];
+    const hpSummary = maxes.length ? String(Math.min(...maxes)) + (Math.min(...maxes) === Math.max(...maxes) ? '' : '–' + String(Math.max(...maxes))) : undefined;
     return {
-      id, name, image, planned: true, quantity: variant.rolledQuantities?.[index] ?? row.positions.length, minQuantity: variant.rolledQuantities?.[index] ?? row.min,
+      id, name, image, monsterId: row.monsterId, plannedRow: index, planned: true, quantity: variant.rolledQuantities?.[index] ?? row.positions.length, minQuantity: variant.rolledQuantities?.[index] ?? row.min,
       ...(row.quantityFormula === undefined ? {} : { quantityFormula: row.quantityFormula }),
       cr: creature?.cr ?? 0, xp: creature?.xp ?? 0, crKnown: !!creature, xpKnown: !!creature, current: false,
       ...(creature ? { subtitle: creature.size.map(size => SIZE_LABEL[size]).join(' / ') + ' · ' + npcCreatureTypeLabel(creature),
         creatureType: npcCreatureTypeLabel({ ...creature, tags: [] }), ac: creature.ac,
-        hp: { value: creature.hp.average, max: creature.hp.average } } : {}),
+        hpFormula: creature.hp.formula, hp: { value: creature.hp.average, max: creature.hp.average } } : {}),
+      ...(hpSummary ? { hpSummary, hpTooltip: maxes.map((max, i) => String(i+1) + ': ' + String(max) + ' PV').join(' · ') } : {}),
       ...(block && variant.rolledQuantities?.[index] !== 0 ? { statistics: blockStatistics(id, name, image, block) } : {}),
     };
   });
@@ -67,7 +72,7 @@ export function encounterTokenIds(view: TableView, mapId: string): string[] {
 }
 
 export function buildEncounterData(view: TableView, mapId: string,
-  blocks: ReadonlyMap<string, MonsterBlockView>, maxima: Readonly<Record<string, number>>, roster?: readonly string[],
+  blocks: ReadonlyMap<string, MonsterBlockView>, maxima: Readonly<Record<string, number>>, roster?: readonly string[], armorClasses: Readonly<Record<string, number>> = {},
 ): EncounterData {
   const { state } = view;
   const combat = state.combat;
@@ -92,8 +97,9 @@ export function buildEncounterData(view: TableView, mapId: string,
       cr: block?.cr ?? 0, crKnown: block !== undefined && !character,
       xp: earnsXp ? block?.xp ?? 0 : 0, xpKnown: !earnsXp || block !== undefined,
       initiative: initiative.get(id) ?? null, current: id === currentId,
-      ...(hpMax !== undefined && hpState ? { hp: { value: currentHitPoints(hpMax, hpState), max: hpMax } } : {}),
-      ...(block && !character ? { ac: block.ac } : {}),
+      ...(hpMax !== undefined && hpState ? { hp: { value: currentHitPoints(hpMax, hpState), max: hpMax }, hpTooltip: 'PV: ' + String(currentHitPoints(hpMax,hpState)) + '/' + String(hpMax) + ' · Temporários: ' + String(hpState.temp) } : {}),
+      ...(token.monsterId ? { monsterId: token.monsterId } : {}), ...(block ? { hpFormula: block.hp.formula } : {}),
+      ...(armorClasses[token.id] !== undefined ? { ac: armorClasses[token.id] } : block && !character ? { ac: block.ac } : {}),
     }];
   });
   const hasCombat = combat !== null;

@@ -2226,6 +2226,9 @@ const BlueprintVariantSchema = z.strictObject({
   name: NameSchema,
   enemies: z.array(BlueprintEnemySchema).min(1).max(MAX_COMBATANTS),
   rolledQuantities: z.array(z.int().min(0).max(MAX_COMBATANTS)).max(MAX_COMBATANTS).optional(),
+  preparedHp: z.array(z.strictObject({ row: z.int().min(0).max(MAX_COMBATANTS - 1), slot: z.int().min(0).max(MAX_COMBATANTS - 1),
+    max: z.int().min(1).max(MAX_HIT_POINTS) })).max(MAX_COMBATANTS)
+    .refine(rows => new Set(rows.map(r => String(r.row) + ':' + String(r.slot))).size === rows.length, 'PV de posição repetida').optional(),
   combatPlan: EncounterCombatPlanSchema.optional(),
   loot: z.array(BlueprintItemSchema.extend({ chance: z.int().min(0).max(100) })).max(50),
 }).refine(v => v.enemies.reduce((n, row) => n + row.positions.length, 0) <= MAX_COMBATANTS &&
@@ -2233,7 +2236,9 @@ const BlueprintVariantSchema = z.strictObject({
   .refine(v => v.rolledQuantities === undefined || (v.rolledQuantities.length === v.enemies.length &&
     v.rolledQuantities.every((count, i) => count >= (v.enemies[i]?.min ?? MAX_COMBATANTS + 1) && count <= (v.enemies[i]?.positions.length ?? -1))), 'Pré-rolagem incompatível com a composição')
   .refine(v => v.combatPlan === undefined || v.combatPlan.members.every(m =>
-    v.enemies.some((row, i) => row.positions.some((_, j) => m.key === String(i) + ':' + String(j)))), 'Membro do plano fora da composição');
+    v.enemies.some((row, i) => row.positions.some((_, j) => m.key === String(i) + ':' + String(j)))), 'Membro do plano fora da composição')
+  .refine(v => v.preparedHp === undefined || v.preparedHp.every(h =>
+    h.slot < (v.rolledQuantities?.[h.row] ?? v.enemies[h.row]?.positions.length ?? 0)), 'PV preparados fora da composição');
 export const EncounterBlueprintSchema = z.strictObject({
   variants: z.array(BlueprintVariantSchema).min(1).max(6)
     .refine(rows => new Set(rows.map(row => row.name)).size === rows.length, 'Variante repetida'),

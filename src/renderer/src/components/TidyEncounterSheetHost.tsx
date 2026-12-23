@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { TidyEncounterSheet } from '../tidy';
+import { useEffect, useState } from 'react';
+import { TidyEncounterSheet, type TidyEncounterMember } from '../tidy';
+import type { EncounterMemberActions } from '../tidy/quadrone/sheets/TidyEncounterSheet';
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import { EncounterCombatPanel } from './EncounterCombatPanel';
 import { EncounterPlanPanel } from './EncounterPlanPanel';
@@ -9,10 +10,11 @@ import { useInventoryLabels } from './inventory-labels';
 import { useParty } from './Encounters';
 import { encounterBudget, encounterDifficulty } from 'rules-engine/encounters';
 import { groupWealth } from './tidy-group-projection';
+import { FormulaSchema } from '../../../shared/protocol';
 import { confirmThen } from '../store/confirm';
 
-export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
-  view: TableView; mapId: string; onOpenMember: (tokenId: string) => void; onClose: () => void;
+export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenReference, onClose }: {
+  view: TableView; mapId: string; onOpenMember: (tokenId: string) => void; onOpenReference: (monsterId: string, name: string) => void; onClose: () => void;
 }) {
   const [selectedId, setSelectedId] = useState('');
   const [unlocked, setUnlocked] = useState(false);
@@ -41,12 +43,36 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     const monster = token?.form?.monsterId ?? token?.monsterId;
     return monster == null ? [] : [monster];
   }), ...(selectedVariant?.enemies.map(row => row.monsterId) ?? [])])].sort());
-  const monsterIds = useMemo(() => JSON.parse(monsterKey) as string[], [monsterKey]);
+  const catalogRevision = JSON.stringify([view.state.compendiumPackages?.map(pkg => pkg.revision), Object.values(view.state.content ?? {}).map(record => [record.id, record.revision, record.status])]);
   const [blocks, setBlocks] = useState<ReadonlyMap<string, MonsterBlockView>>(new Map());
   const [maxima, setMaxima] = useState<Record<string, number>>({});
+  const [armorClasses, setArmorClasses] = useState<Record<string, number>>({});
+  const defenseKey = JSON.stringify(ids.flatMap(id => {
+    const token = view.state.tokens[id];
+    if (!token) return [];
+    return [{ id, character: token.characterId ? view.state.characters[token.characterId] : null, characterId: token.characterId,
+      monster: token.monsterId, form: token.form, shift: token.shift, inventory: token.npcInventory, effects: token.spellEffects, conditions: token.conditions }];
+  }));
+  useEffect(() => {
+    let active = true;
+    const subjects = JSON.parse(defenseKey) as { id: string; characterId: string | null; monster: string | null }[];
+    void Promise.allSettled(subjects.map(async subject => {
+      if (subject.characterId) {
+        const r = await window.vtt.characterSheet(subject.characterId);
+        return r.ok && r.value.sheet ? [subject.id, r.value.sheet.ac.total] as const : null;
+      }
+      if (!subject.monster) return null;
+      const r = await window.vtt.npcDefenses(subject.id);
+      return r.ok && r.value ? [subject.id, r.value.ac] as const : null;
+    })).then(results => {
+      if (active) setArmorClasses(Object.fromEntries(results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])));
+    });
+    return () => { active = false; };
+  }, [defenseKey, catalogRevision]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
+    const monsterIds = JSON.parse(monsterKey) as string[];
     void Promise.allSettled(monsterIds.map(async (id) => {
       const result = await window.vtt.monsterBlock(id);
       if (!result.ok) throw new Error(result.error.message);
@@ -59,7 +85,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
         ? 'Alguns blocos do compêndio estão indisponíveis.' : null);
     });
     return () => { alive = false; };
-  }, [monsterIds]);
+  }, [monsterKey, catalogRevision]);
   useEffect(() => {
     let alive = true;
     void window.vtt.characterHpMaxima().then((result) => {
@@ -67,8 +93,8 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     }, () => { if (alive) setMaxima({}); });
     return () => { alive = false; };
   }, [view.rev]);
-  const live = buildEncounterData(view, mapId, blocks, maxima, saved?.tokenIds);
-  const combatMembers = buildEncounterData(view, mapId, blocks, maxima).members;
+  const live = buildEncounterData(view, mapId, blocks, maxima, saved?.tokenIds, armorClasses);
+  const combatMembers = buildEncounterData(view, mapId, blocks, maxima, undefined, armorClasses).members;
   const members = planned ? plannedEncounterMembers(selectedVariant, blocks) : live.members;
   const xp = members.reduce((n, m) => n + (m.xpKnown ? m.xp * m.quantity : 0), 0);
   const minimumXp = members.reduce((n, m) => n + (m.xpKnown ? m.xp * (m.minQuantity ?? m.quantity) : 0), 0);
@@ -117,6 +143,58 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
   const rollQuantities = saved && selectedVariant && !dirty && !action.busy
     ? () => { setPreviewModel(true); void action.run({ kind: 'encounter.blueprint.roll_quantities', data: { encounterId: saved.id, expectedRevision: saved.revision, variant: selectedVariant.name } }); }
     : undefined;
+  const memberActions = (member: TidyEncounterMember): EncounterMemberActions => {
+    const actions: EncounterMemberActions = {};
+    const canChange = view.info.role === 'gm' && !dirty && !action.busy;
+    if (member.planned && saved?.blueprint && selectedVariant && member.plannedRow !== undefined) {
+      const row = member.plannedRow;
+      const group = selectedVariant.enemies[row];
+      const blueprint = saved.blueprint;
+      if (!group || group.monsterId !== member.monsterId) return actions;
+      actions.open = () => { onOpenReference(group.monsterId, member.name); };
+      const reset = (mode: 'roll' | 'average') => {
+        confirmThen({ title: mode === 'roll' ? 'Rolar PV individuais de ' + member.name + '?' : 'Aplicar PV médios de ' + member.name + '?',
+          detail: mode === 'roll' ? 'O Host resolve as quantidades pendentes e rola os PV de cada criatura. Os resultados serão usados na colocação.' : 'Remove os PV preparados deste grupo. Os novos tokens usarão a média do bloco.',
+          action: mode === 'roll' ? 'Rolar' : 'Aplicar média' }, () => {
+          void action.run({ kind: 'encounter.blueprint.roll_hp', data: { encounterId: saved.id, expectedRevision: saved.revision, variant: selectedVariant.name, row, mode } });
+        });
+      };
+      if (canChange && member.hpFormula && FormulaSchema.safeParse(member.hpFormula).success && member.quantity > 0) actions.rollHp = () => { reset('roll'); };
+      if (canChange && selectedVariant.preparedHp?.some(h => h.row === row)) actions.averageHp = () => { reset('average'); };
+      const remaining = selectedVariant.enemies.filter((_, i) => i !== row);
+      if (canChange && remaining.some(enemy => enemy.min > 0)) actions.remove = () => {
+        confirmThen({ title: 'Retirar ' + member.name + ' do modelo?', detail: 'A composição da variante muda; os PV, quantidades e iniciativas preparados serão recalculados. Os eventos permanecem.', action: 'Retirar grupo', danger: true }, () => {
+          void action.run({ kind: 'encounter.blueprint.save', data: { encounterId: saved.id, expectedRevision: saved.revision,
+            blueprint: { variants: blueprint.variants.map(v => v.name === selectedVariant.name ? { name: v.name, enemies: remaining, loot: v.loot } : v) } } });
+        });
+      };
+      return actions;
+    }
+    const token = member.tokenId ? view.state.tokens[member.tokenId] : undefined;
+    if (!token) return actions;
+    actions.open = () => { onOpenMember(token.id); };
+    const { hp, monsterId } = token;
+    if (canChange && hp && monsterId && token.characterId === null && token.summon === null && !token.form && !token.shift && !(token.npcDeathSaves && token.dead)) {
+      const reset = (mode: 'roll' | 'average') => {
+        confirmThen({ title: mode === 'roll' ? 'Rolar PV máximos de ' + token.name + '?' : 'Aplicar PV médios de ' + token.name + '?',
+          detail: mode === 'roll' ? 'Usa a fórmula publicada e conserva os PV atuais de uma criatura ferida até o novo máximo.' : 'Restaura os PV atuais à média publicada, preservando PV temporários.',
+          action: mode === 'roll' ? 'Rolar' : 'Aplicar média' }, () => {
+          void action.run({ kind: 'monster.hp_reset', data: { tokenId: token.id, monsterId, mode, expectedHp: { max: hp.max, damage: hp.damage, temp: hp.temp, ...(hp.tempMax === undefined ? {} : { tempMax: hp.tempMax }) } } });
+        });
+      };
+      if (member.hpFormula && FormulaSchema.safeParse(member.hpFormula).success) actions.rollHp = () => { reset('roll'); };
+      actions.averageHp = () => { reset('average'); };
+    }
+    if (canChange && saved?.tokenIds.includes(token.id)) actions.remove = () => {
+      confirmThen({ title: 'Retirar ' + token.name + ' do encontro?', detail: 'O token e o combate no mapa não serão alterados.', action: 'Retirar', danger: true }, () => {
+        void action.run({ kind: 'encounter.update', data: { encounterId: saved.id, expectedRevision: saved.revision, name: saved.name, description: saved.description,
+          mapId: saved.mapId, tokenIds: saved.tokenIds.filter(id => id !== token.id) } });
+      });
+    };
+    const combatant = view.state.combat?.combatants.find(c => c.tokenId === token.id);
+    if (canChange && combatant?.pendingRoll && !combatant.follows) actions.rollInitiative = () => { void action.run({ kind: 'combat.roll', data: { tokenId: token.id } }); };
+    return actions;
+  };
   return <TidyEncounterSheet floating encounter={{ ...encounter, members, combatMembers, planned, quantitiesRolled: planned && selectedVariant.rolledQuantities !== undefined, budget, difficulty,
       ...(portrait ? { image: portrait } : {}),
       description: [encounter.description, error].filter(Boolean).join('\n\n') }}
@@ -126,8 +204,8 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     onChoosePortrait={saved && unlocked && !dirty && !action.busy ? () => { void changePortrait(); } : undefined}
     onRemovePortrait={saved?.image && unlocked && !dirty && !action.busy ? () => { void action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: null } }); } : undefined}
     portraitError={portraitError} {...(onStartCombat ? { onStartCombat } : {})}
-    sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} /> : undefined}
+    sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} onOpenReference={onOpenReference} /> : undefined}
     combatPanel={place => saved && !view.state.combat ? <EncounterPlanPanel key={saved.id + ':' + (planned ? selectedVariant.name : 'placed')} view={view} encounter={saved} variant={planned ? selectedVariant : undefined} members={live.members} plannedMembers={selectedVariant ? plannedEncounterMembers(selectedVariant, blocks) : []} action={action} onDirty={setPlanDirty} onPlaceMembers={place} onOpenMember={onOpenMember} onVariant={changeVariant} blocked={modelDirty} /> : <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
     lootPanel={saved ? <EncounterLoot key={saved.id} encounter={saved} view={view} action={action} /> : undefined}
-    onOpenMember={onOpenMember} onClose={onClose} />;
+    memberActions={memberActions} onOpenMember={onOpenMember} onClose={onClose} />;
 }

@@ -1,4 +1,4 @@
-# 0332 — Planos persistentes de combate
+# 0333 — Planos persistentes de combate
 
 O mestre configura a variante antes da colocação. Índices de grupo e posição identificam membros do modelo, não tokens fictícios; instâncias usam UUIDs reais. Eventos, surpresa, inclusão, visibilidade e iniciativas pertencem ao plano.
 

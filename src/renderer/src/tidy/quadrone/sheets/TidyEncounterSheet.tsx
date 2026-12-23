@@ -16,6 +16,13 @@ import { useActorTabs } from '../components/useActorTabs';
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
 import { useTidySetting, useTidySettingsStore } from '../settings/store';
 
+export interface EncounterMemberActions {
+  open?: () => void;
+  rollHp?: () => void;
+  averageHp?: () => void;
+  remove?: () => void;
+  rollInitiative?: () => void;
+}
 export interface TidyEncounterSheetProps {
   encounter: TidyEncounterSheetData;
   isGm?: boolean;
@@ -35,6 +42,7 @@ export interface TidyEncounterSheetProps {
   managementPanel?: ReactNode;
   lootPanel?: ReactNode;
   onOpenMember?: (memberId: string) => void;
+  memberActions?: (member: TidyEncounterSheetData['members'][number]) => EncounterMemberActions;
   onRollMemberInitiative?: (memberId: string) => void;
   onRemoveMember?: (memberId: string) => void;
   floating?: boolean;
@@ -67,6 +75,7 @@ function EncounterSheetInstance({
   managementPanel,
   lootPanel,
   onOpenMember,
+  memberActions,
   onRollMemberInitiative,
   onRemoveMember,
   floating = false,
@@ -78,11 +87,23 @@ function EncounterSheetInstance({
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
   const { openMenu } = useTidyContextMenu();
   const [menusEnabled]=useTidySetting('useContextMenu');
-  const latestMenu=useRef({encounter,isGm,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled});
-  latestMenu.current={encounter,isGm,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled};
+  const latestMenu=useRef({encounter,isGm,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled,memberActions});
+  latestMenu.current={encounter,isGm,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled,memberActions};
   const memberMenu=(m:TidyEncounterSheetData['members'][number],event:Parameters<typeof openMenu>[0])=>{
     const current=()=>{const now=latestMenu.current;return now.menusEnabled&&now.encounter.id===encounter.id&&currentMenuRow(now.encounter.members,m)?now:undefined;};
     if(!current())return;
+    if (memberActions) {
+      const initial = memberActions(m);
+      const invoke = (key: keyof EncounterMemberActions) => () => { current()?.memberActions?.(m)[key]?.(); };
+      openMenu(event, buildEncounterMemberContextMenu({canEdit:isGm,
+        onOpenSheet: initial.open ? invoke('open') : undefined,
+        onRollHp: initial.rollHp ? invoke('rollHp') : undefined,
+        onAverageHp: initial.averageHp ? invoke('averageHp') : undefined,
+        onRollInitiative: initial.rollInitiative ? invoke('rollInitiative') : undefined,
+        onRemoveMember: initial.remove ? invoke('remove') : undefined,
+      }), theme);
+      return;
+    }
     openMenu(event,buildEncounterMemberContextMenu({canEdit:isGm,
       onOpenSheet:onOpenMember?()=>current()?.onOpenMember?.(m.id):undefined,
       onRollInitiative:onRollMemberInitiative?()=>{const now=current();if(now?.isGm)now.onRollMemberInitiative?.(m.id);}:undefined,
@@ -204,6 +225,7 @@ function EncounterSheetInstance({
                       <div className="tidy-table-header-cell encounter-xp-column" data-tidy-column-key="xp">
                         XP
                       </div>
+                      {memberActions && <div className="tidy-table-header-cell encounter-row-actions">Ações</div>}
                     </header>
                     <div className="item-table-body">
                       {encounter.members.length === 0 ? (
@@ -211,24 +233,25 @@ function EncounterSheetInstance({
                           <span className="color-text-lighter">Nenhuma criatura neste encontro.</span>
                         </div>
                       ) : (
-                        encounter.members.map((m) => (
-                          <div
+                        encounter.members.map((m) => {
+                          const actions = memberActions?.(m);
+                          return <div
                             key={m.id}
                             className="tidy-table-row secondary-member-row"
                             data-member-id={m.id} data-context-menu="encounter-member" tabIndex={menusEnabled?0:undefined}
                             onMouseEnter={() => setEmphasized(m.id)} onMouseLeave={() => setEmphasized(undefined)}
                             onFocus={() => setEmphasized(m.id)} onBlur={() => setEmphasized(undefined)}
-                            onContextMenu={event=>{if(!m.planned)memberMenu(m,event);}} onKeyDown={event=>{if(!m.planned)rowMenuKeyboard(event,anchor=>memberMenu(m,anchor));}}
+                            onContextMenu={event=>{if(!m.planned || memberActions)memberMenu(m,event);}} onKeyDown={event=>{if(!m.planned || memberActions)rowMenuKeyboard(event,anchor=>memberMenu(m,anchor));}}
                           >
                             <div className="tidy-table-cell primary item-label secondary-member-name-cell">
                               <SecondaryActorPortrait image={m.image} name={m.name} icon="fas fa-user" />
                               <div className="item-name flexcol flex1">
-                              {onOpenMember && !m.planned ? (
+                              {(actions?.open || (onOpenMember && !m.planned)) ? (
                                 <button
                                   type="button"
                                   className="unbutton cell-name font-label-medium color-text-default"
                                   onClick={() => {
-                                    onOpenMember(m.id);
+                                    if (actions?.open) actions.open(); else onOpenMember?.(m.id);
                                   }}
                                 >
                                   {m.name}
@@ -245,14 +268,20 @@ function EncounterSheetInstance({
                             <span className="tidy-table-cell encounter-cr-column font-data-medium color-text-gold" data-tidy-column-key="cr">
                               {m.crKnown === false ? '—' : formatCr(m.cr)}
                             </span>
-                            <span className="tidy-table-cell encounter-vitals-column font-default-small color-text-lighter" data-tidy-column-key="vitals">
-                              {m.ac ?? '—'} / {m.hp ? `${m.hp.value}/${m.hp.max}` : '—'}
+                            <span className="tidy-table-cell encounter-vitals-column font-default-small color-text-lighter" data-tidy-column-key="vitals" title={[m.hpFormula, m.hpTooltip].filter(Boolean).join(' · ')}>
+                              <span>{m.ac ?? '—'} / {m.hpSummary ?? (m.hp ? String(m.hp.value) + '/' + String(m.hp.max) : '—')}</span>
+                              {!m.planned && m.hp && <span className="encounter-row-hp-meter" role="meter" aria-label={'PV de ' + m.name} aria-valuemin={0} aria-valuemax={m.hp.max} aria-valuenow={m.hp.value}><b style={{width:String(100 * Math.max(0,Math.min(1,m.hp.value / Math.max(1,m.hp.max)))) + '%'}} /></span>}
                             </span>
                             <span className="tidy-table-cell encounter-xp-column font-data-small color-text-lighter" data-tidy-column-key="xp">
                               {m.xpKnown === false ? '—' : `${m.xp * m.quantity} XP`}
                             </span>
-                          </div>
-                        ))
+                            {memberActions && <div className="tidy-table-cell encounter-row-actions">
+                              {actions?.rollHp && <button type="button" className="button button-borderless" title="Rolar PV máximos" aria-label={'Rolar PV de ' + m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6" /></button>}
+                              {actions?.remove && <button type="button" className="button button-borderless" title="Retirar do encontro" aria-label={'Retirar ' + m.name + ' do encontro'} onClick={actions.remove}><i className="fas fa-trash" /></button>}
+                              {menusEnabled && actions && Object.values(actions).some(Boolean) && <button type="button" className="button button-borderless" title="Mais ações" aria-label={'Mais ações de ' + m.name} onClick={event => { memberMenu(m,event); }}><i className="fas fa-ellipsis-v" /></button>}
+                            </div>}
+                          </div>;
+                        })
                       )}
                     </div>
                   </section>}

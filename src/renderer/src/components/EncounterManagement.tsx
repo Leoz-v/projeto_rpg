@@ -48,12 +48,12 @@ export function EncounterManagement({ view, mapId, selected, select, action, unl
     {selected && !unlocked && hiddenCount > 0 && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Revelar todos os tokens ocultos deste encontro?', detail: 'Cada jogador passa a ver os que a visão dele alcança.', action: 'Revelar' }, () => { void run({ kind: 'encounter.reveal', data: base(selected) }); }); }}>Revelar tokens ocultos ({hiddenCount})</button>}
   </section>;
 }
-export function EncounterEditPanel({ view, selected, action, onDirty }: { view: TableView; selected: SavedEncounter; action: Action; onDirty: (dirty: boolean) => void }) {
+export function EncounterEditPanel({ view, selected, action, onDirty, onOpenReference }: { view: TableView; selected: SavedEncounter; action: Action; onDirty: (dirty: boolean) => void; onOpenReference?: ((monsterId: string, name: string) => void) | undefined }) {
   const [modelDirty,setModelDirty] = useState(false);
   const [rosterDirty,setRosterDirty] = useState(false);
   useEffect(() => { onDirty(modelDirty || rosterDirty); }, [modelDirty,rosterDirty,onDirty]);
   const tokens = Object.values(view.state.tokens).filter(t => t.mapId === selected.mapId);
-  return <div className="stack"><EncounterBlueprintEditor key={selected.id} selected={selected} action={action} onDirty={setModelDirty} />
+  return <div className="stack"><EncounterBlueprintEditor key={selected.id} selected={selected} action={action} onDirty={setModelDirty} onOpenReference={onOpenReference} />
     <details><summary>Dados do encontro e tokens já colocados</summary><RosterEditor key={selected.id} selected={selected} tokens={tokens} combat={view.state.combat !== null} action={action} onDirty={setRosterDirty} /></details>
   </div>;
 }

@@ -1,4 +1,4 @@
-# 0330 — Pré-rolagem de quantidades e retrato do encontro
+# 0331 — Pré-rolagem de quantidades e retrato do encontro
 
 A ficha de encontro Quadrone permite definir fórmulas de quantidades, rolar os resultados antes da colocação e escolher arte independente.
 

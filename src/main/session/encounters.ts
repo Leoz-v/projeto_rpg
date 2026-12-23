@@ -1,15 +1,15 @@
 import { chargedItem, rollDice, spaceSquares, type InventoryEntry } from 'rules-engine';
 import { COINS, splitEncounterCoins } from '../../shared/encounter-coins';
-import { EncounterRecipientsSchema, MAX_COMBATANTS, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type EncounterCombatPlan, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
+import { EncounterRecipientsSchema, FormulaSchema, MAX_HIT_POINTS, MAX_COMBATANTS, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type EncounterCombatPlan, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
 import { nextTokenName } from '../../shared/token-name';
 import { EMPTY_INVENTORY, type SessionContext, violation } from './context';
 import { startCombat } from './combat';
 import { beginCombat, prepareSavedCombat } from './combat-dock';
 import { clearPlanRolls, preserveVariantPlan, saveEncounterCombatPlan } from './encounter-combat-plan';
-import { createToken } from './map-tokens';
+import { createToken, roll } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -39,12 +39,44 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     const tokenIds = current.tokenIds.filter(id => !ctx.current.tokens[id]?.dead);
     return prepareSavedCombat(ctx, playerId, tokenIds, current.combatPlan ?? { members: [], events: [] }, intent.data.preRoll ?? false);
   }
+  if (intent.kind === 'encounter.blueprint.roll_hp') {
+    const { variant: name, row, mode } = intent.data;
+    const blueprint = current.blueprint;
+    const variant = blueprint?.variants.find(v => v.name === name);
+    const group = variant?.enemies[row];
+    const creature = group && ctx.deps.creature(group.monsterId);
+    if (!blueprint || !variant || !group || !creature) throw violation('Criatura planejada indisponível');
+    const next = { ...variant };
+    const prepared = (variant.preparedHp ?? []).filter(h => h.row !== row);
+    const chat: PatchOp[] = [];
+    if (mode === 'roll') {
+      const formula = FormulaSchema.safeParse(creature.hp.formula);
+      if (!formula.success) throw violation('Fórmula de PV inválida ou muito longa');
+      const counts = variant.rolledQuantities ?? variant.enemies.map(enemy => rollQuantity(ctx, enemy));
+      next.rolledQuantities = counts;
+      const count = counts[row] ?? 0;
+      if (!count) throw violation('Nenhuma criatura sorteada neste grupo');
+      for (let slot = 0; slot < count; slot++) {
+        const entry = roll(ctx, playerId, { formula: formula.data, label: ('PV planejados: ' + creature.name + ' ' + String(slot + 1)).slice(0,100), visibility: 'gm' });
+        const max = Math.max(1, entry.total);
+        if (!Number.isSafeInteger(max) || max > MAX_HIT_POINTS) throw violation('PV máximos fora do limite');
+        prepared.push({ row, slot, max });
+        chat.push(ctx.appendChat(entry));
+      }
+    }
+    if (prepared.length) next.preparedHp = prepared; else delete next.preparedHp;
+    return [replace({ blueprint: { variants: blueprint.variants.map(v => v.name === name ? next : v) } }), ...chat];
+  }
   if (intent.kind === 'encounter.blueprint.roll_quantities') {
     const blueprint = current.blueprint;
     if (!blueprint || !blueprint.variants.some(v => v.name === intent.data.variant)) throw violation('Variante não encontrada');
     const name = intent.data.variant;
-    return [replace({ blueprint: { variants: blueprint.variants.map(v => v.name === name
-      ? { ...v, rolledQuantities: v.enemies.map(row => rollQuantity(ctx, row)), ...(v.combatPlan ? { combatPlan: clearPlanRolls(v.combatPlan) } : {}) } : v) } })];
+    return [replace({ blueprint: { variants: blueprint.variants.map(v => {
+      if (v.name !== name) return v;
+      const next = { ...v, rolledQuantities: v.enemies.map(row => rollQuantity(ctx, row)), ...(v.combatPlan ? { combatPlan: clearPlanRolls(v.combatPlan) } : {}) };
+      delete next.preparedHp;
+      return next;
+    }) } })];
   }
   if (intent.kind === 'encounter.blueprint.save') {
     for (const variant of intent.data.blueprint.variants) {
@@ -239,7 +271,8 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
       const planned = variant.combatPlan?.members.find(m => m.key === String(index) + ':' + String(slot));
       if (planned?.include !== false) includedCount++;
       steps.push(() => {
-        const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position }, null, data.hidden);
+        const hp = variant.preparedHp?.find(h => h.row === index && h.slot === slot)?.max;
+        const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position, ...(hp === undefined ? {} : { hpMax: hp }) }, null, data.hidden);
         tokenIds.push(token.id);
         if (planned) placedMembers.push({ ...planned, key: token.id });
         if (row.equipment.length) {

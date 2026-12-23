@@ -338,7 +338,7 @@ describe('CampaignDb', () => {
     const inventory = { items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } };
     const encounters: NonNullable<SessionState['encounters']> = {
       [source]: { id: source, revision: 3, name: 'Modelo', description: '', mapId: MAP, tokenIds: [], inventory,
-        blueprint: { variants: [{ name: 'Normal', enemies: [{ monsterId: 'wolf', min: 1, positions: [{x:0,y:0}], equipment: [] }], loot: [], rolledQuantities: [1],
+        blueprint: { variants: [{ name: 'Normal', enemies: [{ monsterId: 'wolf', min: 1, positions: [{x:0,y:0}], equipment: [] }], loot: [], rolledQuantities: [1], preparedHp: [{row:0,slot:0,max:13}],
           combatPlan: { members: [{key:'0:0',include:true,surprised:true,hidden:false,initiative:{total:12,modifier:2,source:'roll'}}], events } }] } },
       [placed]: { id: placed, revision: 1, name: 'Instância', description: '', mapId: MAP, tokenIds: [TOKEN], inventory,
         combatPlan: { members: [{key:TOKEN,include:true,surprised:true,hidden:false,initiative:{total:12,modifier:2,source:'roll'}}], events } },

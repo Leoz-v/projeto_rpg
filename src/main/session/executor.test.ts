@@ -4567,6 +4567,37 @@ describe('Encounter coin splitting', () => {
 });
 
 describe('Reusable encounter blueprints', () => {
+  it('rolls and stores independent HP before placement and applies them without modifying the published block', () => {
+    let face = 2;
+    const session = setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7,rng:{roll:sides=>Math.min(face,sides)}});
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Missing encounter');
+    const blueprint = {variants:[{name:'Normal',loot:[],enemies:[{monsterId:'goblin_warrior',min:2,positions:[{x:0,y:0},{x:100,y:0}],equipment:[]}]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    const intent:Intent={kind:'encounter.blueprint.roll_hp',data:{encounterId:source.id,expectedRevision:2,variant:'Normal',row:0,mode:'roll'}};
+    expect(rejection(session.handle(ANA.playerId,intent))).toBe('not_allowed');
+    const tokens = structuredClone(session.state.tokens);
+    expect(applied(run(intent))).toBe(true);
+    const prepared = session.state.encounters?.[source.id]?.blueprint?.variants[0]?.preparedHp;
+    expect(prepared).toHaveLength(2);
+    expect(session.state.tokens).toEqual(tokens);
+    expect(session.state.chat.slice(-2).every(row=>row.kind==='roll'&&row.visibility==='gm')).toBe(true);
+    expect(session.viewFor(ANA.playerId).chat.slice(-2).every(row=>row.kind==='hidden_roll')).toBe(true);
+    face=6;
+    expect(applied(run({kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:3,variant:'Normal',mapId,origin:{x:0,y:200}}}))).toBe(true);
+    const placed=Object.values(session.state.encounters??{}).find(e=>e.id!==source.id);
+    expect(placed?.tokenIds.map(id=>session.state.tokens[id]?.hp?.max)).toEqual(prepared?.map(h=>h.max));
+    expect(session.state.encounters?.[source.id]?.blueprint?.variants[0]?.preparedHp).toEqual(prepared);
+    expect(rejection(run(intent))).toBe('rule_violation');
+    expect(applied(run({...intent,data:{...intent.data,expectedRevision:3,mode:'average'}}))).toBe(true);
+    expect(session.state.encounters?.[source.id]?.blueprint?.variants[0]?.preparedHp).toBeUndefined();
+    expect(placed?.tokenIds.map(id=>session.state.tokens[id]?.hp?.max)).toEqual(prepared?.map(h=>h.max));
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('persists private per-slot initiative plans and remaps them to independent placed tokens', () => {
     let face = 2, rolls = 0;
     const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, rng: { roll: sides => { rolls++; return Math.min(face, sides); } } });

@@ -39,7 +39,7 @@ export function addEncounterEnemy(variant: Variant, monsterId: string): Variant 
 const number = (raw: string, min: number, max: number): number | undefined =>
   raw.trim() !== '' && Number.isInteger(Number(raw)) && Number(raw) >= min && Number(raw) <= max ? Number(raw) : undefined;
 
-export function EncounterBlueprintEditor({ selected, action, onDirty }: { selected: SavedEncounter; action: Action; onDirty?: (dirty: boolean) => void }) {
+export function EncounterBlueprintEditor({ selected, action, onDirty, onOpenReference }: { selected: SavedEncounter; action: Action; onDirty?: (dirty: boolean) => void; onOpenReference?: ((monsterId: string, name: string) => void) | undefined }) {
   const [stored, setStored] = useState<{ revision: number; value: EncounterBlueprint } | null>(null);
   const [json, setJson] = useState<string | null>(null);
   useEffect(() => { onDirty?.(stored !== null || json !== null); }, [stored, json, onDirty]);
@@ -126,7 +126,7 @@ export function EncounterBlueprintEditor({ selected, action, onDirty }: { select
         const name = monster?.name ?? row.monsterId;
         return <div key={i} className="encounter-planned-entry">
           <div className="tidy-table-row">
-            <div className="tidy-table-cell primary encounter-planned-name">{monster?.image && <img src={'vtt-asset://' + monster.image} alt="" />}<span>{name}</span></div>
+            <div className="tidy-table-cell primary encounter-planned-name">{monster?.image && <img src={'vtt-asset://' + monster.image} alt="" />}{onOpenReference && monster ? <button type="button" className="unbutton cell-name" onClick={() => { onOpenReference(row.monsterId,name); }}>{name}</button> : <span>{name}</span>}</div>
             <div className="tidy-table-cell"><input aria-label={'Quantidade mínima de ' + name} type="number" min={0} max={row.positions.length} value={row.min} disabled={disabled || row.quantityFormula !== undefined} onChange={e => { const n = number(e.target.value, 0, row.positions.length); if (n !== undefined) changeEnemy(i, { ...row, min: n }); }} /></div>
             <div className="tidy-table-cell"><input aria-label={'Quantidade máxima de ' + name} type="number" min={1} max={MAX_COMBATANTS - total(variant) + row.positions.length} value={row.positions.length} disabled={disabled || row.quantityFormula !== undefined} onChange={e => { const n = number(e.target.value, 1, MAX_COMBATANTS - total(variant) + row.positions.length); if (n !== undefined) changeVariant(resizeEncounterEnemy(variant, i, n)); }} /></div>
             <div className="tidy-table-cell">{monster ? crLabel(monster.cr) : '—'}</div>
