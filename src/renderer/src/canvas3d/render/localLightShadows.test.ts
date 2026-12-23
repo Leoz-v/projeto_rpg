@@ -17,17 +17,29 @@ describe('local light shadow budget', () => {
     ])).toEqual([2, 0]);
   });
 
-  it('budgets the four shadow maps per radial source and reserves the global light slot', () => {
-    expect(selectLocalShadowSources(Array.from({ length: 16 }, () => prop))).toHaveLength(Math.floor(MAX_LOCAL_SHADOW_MAPS / 4));
-    expect(selectLocalShadowSources(Array.from({ length: 27 }, () => prop))).toEqual([0]);
-    expect(selectLocalShadowSources(Array.from({ length: 28 }, () => prop))).toEqual([]);
+  it('budgets the four shadow maps per radial source without letting non-shadowed lights starve them', () => {
+    const maxRadial = Math.floor(MAX_LOCAL_SHADOW_MAPS / 4);
+    expect(selectLocalShadowSources(Array.from({ length: 16 }, () => prop))).toHaveLength(maxRadial);
+    expect(selectLocalShadowSources(Array.from({ length: 27 }, () => prop))).toHaveLength(maxRadial);
+    expect(selectLocalShadowSources(Array.from({ length: 28 }, () => prop))).toHaveLength(maxRadial);
+    // 25 lava clusters + 3 radial torches: lava must not starve the torches' shadows
+    const lavaAndTorches = [
+      ...Array.from({ length: 25 }, () => ({ ...prop, sourceKind: 'lava' as const, baseIntensity: 18 })),
+      { ...prop, baseIntensity: 14 },
+      { ...prop, baseIntensity: 12 },
+      { ...prop, baseIntensity: 10 },
+    ];
+    expect(selectLocalShadowSources(lavaAndTorches)).toEqual([25, 26, 27]);
     expect(selectLocalShadowSources([])).toEqual([]);
   });
 
-  it('uses native cone lights without consuming an extra light slot', () => {
+  it('prioritizes native cone lights ahead of radial casters within the shadow budget', () => {
     const crowded = Array.from({ length: 31 }, () => ({ ...prop, nativeSpot: false }));
     crowded[4] = { ...prop, nativeSpot: true };
-    expect(selectLocalShadowSources(crowded)).toEqual([4]);
+    const selected = selectLocalShadowSources(crowded);
+    expect(selected[0]).toBe(4);
+    // 1 native spot (1 shadow map) + 2 radial casters (8 shadow maps) <= 12 shadow maps
+    expect(selected).toHaveLength(3);
   });
 
   it('converts authored full cone angles and maps directions to the world XZ plane', () => {

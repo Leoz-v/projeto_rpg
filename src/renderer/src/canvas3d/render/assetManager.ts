@@ -174,6 +174,9 @@ export class AssetManager {
   private _roofCutawayMode: RoofCutawayMode = 'hidden';
   private _autoCutawayEnabled = false;
   private _autoCutawayZoomThreshold = 18;
+  private static readonly MAX_SOURCE_CACHE_ENTRIES = 128;
+  private static readonly MAX_LOCAL_TRIANGLES_CACHE_ENTRIES = 128;
+
   private readonly sourceCache = new Map<string, Promise<Scene3DSource>>();
   private readonly placed: PlacedAsset[] = [];
   private readonly localTrianglesCache = new Map<string, Float32Array>();
@@ -387,6 +390,13 @@ export class AssetManager {
   }
 
   private applySurfaceGhostToProp(p: PlacedAsset): void {
+    if (p.propLightState === 'removed') {
+      p.model.visible = false;
+      if (p.shadowDisc) p.shadowDisc.visible = false;
+      if (p.caveVoidMesh) p.caveVoidMesh.visible = false;
+      return;
+    }
+
     const cutRoof = p.roofLayer && this.roofCutawayActive;
     const hideProp = cutRoof && this._roofCutawayMode === 'hidden';
     const ghostProp =
@@ -592,7 +602,11 @@ export class AssetManager {
 
   private getOrExtractModelLocalTriangles(p: PlacedAsset): Float32Array {
     const cached = this.localTrianglesCache.get(p.entry.glbUrl);
-    if (cached) return cached;
+    if (cached) {
+      this.localTrianglesCache.delete(p.entry.glbUrl);
+      this.localTrianglesCache.set(p.entry.glbUrl, cached);
+      return cached;
+    }
 
     const rootWorld = p.model.getGlobalTransform(new Matrix4());
     const invRoot = new Matrix4().getInverse(rootWorld);
@@ -657,6 +671,11 @@ export class AssetManager {
 
     visit(p.model);
     const out = new Float32Array(verts);
+    while (this.localTrianglesCache.size >= AssetManager.MAX_LOCAL_TRIANGLES_CACHE_ENTRIES) {
+      const oldestKey = this.localTrianglesCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.localTrianglesCache.delete(oldestKey);
+    }
     this.localTrianglesCache.set(p.entry.glbUrl, out);
     return out;
   }
@@ -871,14 +890,35 @@ export class AssetManager {
 
   private loadSource(entry: WorldLabAssetEntry): Promise<Scene3DSource> {
     const existing = this.sourceCache.get(entry.glbUrl);
-    if (existing) return existing;
+    if (existing) {
+      this.sourceCache.delete(entry.glbUrl);
+      this.sourceCache.set(entry.glbUrl, existing);
+      return existing;
+    }
+    while (this.sourceCache.size >= AssetManager.MAX_SOURCE_CACHE_ENTRIES) {
+      let evictKey: string | undefined;
+      const inUseUrls = new Set(this.placed.map((p) => p.entry.glbUrl));
+      for (const key of this.sourceCache.keys()) {
+        if (!inUseUrls.has(key)) {
+          evictKey = key;
+          break;
+        }
+      }
+      if (evictKey === undefined) {
+        evictKey = this.sourceCache.keys().next().value;
+      }
+      if (evictKey === undefined) break;
+      this.sourceCache.delete(evictKey);
+    }
     const promise = Assets.load<Scene3DSource>(entry.glbUrl)
       .then((source) => {
         normalizeSceneSourceWinding(source);
         return source;
       })
       .catch((err: unknown) => {
-        this.sourceCache.delete(entry.glbUrl);
+        if (this.sourceCache.get(entry.glbUrl) === promise) {
+          this.sourceCache.delete(entry.glbUrl);
+        }
         throw err;
       });
     this.sourceCache.set(entry.glbUrl, promise);
@@ -1207,23 +1247,39 @@ export class AssetManager {
 
     this.applyPlacedTransform(placed);
     this.applySurfaceGhostToProp(placed);
-    const layerMask = this.visionMaskByLayer[layer];
-    if (layerMask) {
-      for (const m of placed.flatMaterials) {
-        applyVisionMaskToMaterial(
-          m,
-          layerMask.texture,
-          layerMask.worldWidthMeters,
-          layerMask.worldLengthMeters,
-          layerMask.enabled,
-          layerMask.isGmOverview,
-        );
-      }
-    }
+    this.applyVisionMaskToProp(placed);
     this.rootForLayer(layer).addChild(model);
     this.placed.push(placed);
     this.invalidateWalkableSurfaceCache(layer);
     return placed;
+  }
+
+  private applyVisionMaskToProp(p: PlacedAsset): void {
+    const layerMask = this.visionMaskByLayer[p.layer];
+    if (!layerMask) return;
+    for (const m of p.flatMaterials) {
+      applyVisionMaskToMaterial(
+        m,
+        layerMask.texture,
+        layerMask.worldWidthMeters,
+        layerMask.worldLengthMeters,
+        layerMask.enabled,
+        layerMask.isGmOverview,
+      );
+    }
+  }
+
+  /** Re-invalidates prop meshes and re-applies vision masks after WebGL context loss. */
+  handleContextRestored(): void {
+    for (const p of this.placed) {
+      this.invalidateModelMeshes(p.model);
+      p.shadowDisc?.invalidate();
+      p.caveVoidMesh?.invalidate();
+      this.applyVisionMaskToProp(p);
+    }
+    if (this.ghostModel) {
+      this.invalidateModelMeshes(this.ghostModel);
+    }
   }
 
   setVisionMask(
@@ -1237,9 +1293,7 @@ export class AssetManager {
     this.visionMaskByLayer[layer] = { texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview };
     for (const p of this.placed) {
       if (p.layer !== layer) continue;
-      for (const m of p.flatMaterials) {
-        applyVisionMaskToMaterial(m, texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview);
-      }
+      this.applyVisionMaskToProp(p);
     }
   }
 
@@ -1248,16 +1302,7 @@ export class AssetManager {
       if (!p.propLightId) continue;
       const nextState = overrides[p.propLightId] ?? 'on';
       p.propLightState = nextState;
-      const removed = nextState === 'removed';
-      if (removed) {
-        p.model.visible = false;
-        if (p.shadowDisc) p.shadowDisc.visible = false;
-        if (p.caveVoidMesh) p.caveVoidMesh.visible = false;
-      } else {
-        p.model.visible = true;
-        if (p.shadowDisc) p.shadowDisc.visible = true;
-        if (p.caveVoidMesh) p.caveVoidMesh.visible = true;
-      }
+      this.applySurfaceGhostToProp(p);
       const flameStrength = nextState === 'on' ? 1.75 : 0;
       for (const fm of p.flameMaterials) {
         if (fm.emissive) {
@@ -1478,6 +1523,7 @@ export class AssetManager {
 
     this.applyPlacedTransform(p);
     this.applySurfaceGhostToProp(p);
+    this.applyVisionMaskToProp(p);
     this.rootForLayer(p.layer).addChild(nextModel);
     return p;
   }
@@ -1774,6 +1820,8 @@ export class AssetManager {
   destroy(): void {
     this.clearAll();
     this.destroyGhost();
+    this.sourceCache.clear();
+    this.localTrianglesCache.clear();
     this.shadowDiscGeo.destroy(true);
     this.shadowDiscMat.destroy();
     this.caveVoidMat.destroy();

@@ -170,6 +170,14 @@ export class TerrainRenderer {
     }
   }
 
+  private visionMask: {
+    texture: Texture;
+    worldWidthMeters: number;
+    worldLengthMeters: number;
+    enabled: boolean;
+    isGmOverview: boolean;
+  } | null = null;
+
   setVisionMask(
     texture: Texture,
     worldWidthMeters: number,
@@ -177,9 +185,36 @@ export class TerrainRenderer {
     enabled: boolean,
     isGmOverview: boolean,
   ): void {
+    this.visionMask = { texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview };
     applyVisionMaskToMaterial(this.rs2Material, texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview);
     applyVisionMaskToMaterial(this.pbrMaterial, texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview);
     applyVisionMaskToMaterial(this.skirtMaterial, texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview);
+  }
+
+  /** Rebuilds and re-uploads all terrain chunks, overlays, and vision masks after WebGL context loss. */
+  handleContextRestored(): void {
+    for (let i = 0; i < this.chunkMeshes.length; i++) {
+      const mesh = this.chunkMeshes[i];
+      if (!mesh) continue;
+      this.terrainRoot.removeChild(mesh);
+      mesh.geometry.destroy(true);
+      mesh.destroy();
+      this.chunkMeshes[i] = null;
+    }
+    this.chunkCache.fill(null);
+    this.totalTriangles = 0;
+
+    this.grid.markAllDirty();
+    this.syncDirtyChunks();
+    this.rebuildGridOverlay();
+    this.rebuildHoleOverlay();
+    this.rebuildSkirt();
+    if (this.visionMask) {
+      const m = this.visionMask;
+      applyVisionMaskToMaterial(this.rs2Material, m.texture, m.worldWidthMeters, m.worldLengthMeters, m.enabled, m.isGmOverview);
+      applyVisionMaskToMaterial(this.pbrMaterial, m.texture, m.worldWidthMeters, m.worldLengthMeters, m.enabled, m.isGmOverview);
+      applyVisionMaskToMaterial(this.skirtMaterial, m.texture, m.worldWidthMeters, m.worldLengthMeters, m.enabled, m.isGmOverview);
+    }
   }
 
   /** Suppresses grid lines on an inactive layer (e.g. Interior peeked through a Surface cutout). */
