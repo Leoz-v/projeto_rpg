@@ -234,7 +234,13 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
           <p className="hint">Origem: {detail.sourcePack} · {detail.sourceId}</p>
           {detail.artwork && <img src={'vtt-asset://' + detail.artwork} alt={detail.name} draggable={false} style={{ maxWidth: '100%', maxHeight: 220, objectFit: 'contain' }} />}
           {detail.token && detail.token !== detail.artwork && <img src={'vtt-asset://' + detail.token} alt="Token de origem" draggable={false} style={{ maxWidth: 100, maxHeight: 100, objectFit: 'contain' }} />}
-          {detail.hasAutomation && <p className="hint">Programa de automação preservado, não executado.</p>}
+          {detail.spellRules && <div className="stack">
+            <strong>{detail.spellRules.mode === 'compiled' ? 'Programa compilado para as regras nativas' :
+              detail.spellRules.mode === 'native' ? 'Resolução nativa' : 'Resolução manual'}</strong>
+            {detail.spellRules.reason && <p className="hint">{detail.spellRules.reason}</p>}
+            {!!detail.mechanics?.length && <ul>{detail.mechanics.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+          </div>}
+          {detail.hasAutomation && !detail.spellRules && <p className="hint">Programa indisponível para esta entrada.</p>}
           {detail.sections.map((section, index) => <div key={index} className="stack"><strong>{section.title}</strong><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{section.text}</p></div>)}
           <StudioReferenceActions key={revision+":"+detail.id} detail={detail} revision={revision} view={view} />
           {detail.links.map(link => <button key={link.id} type="button" className="secondary small" onClick={() => { openDetail(link.id); }}>{link.name}</button>)}

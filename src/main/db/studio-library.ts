@@ -10,6 +10,8 @@ import type { StudioLibraryPackage, StudioLibraryAsset } from '../compendium-stu
 import { openDatabase, transaction, type Database } from './sqlite';
 import { migrate } from './migrate';
 import type { CampaignLibrary } from './library';
+import { StudioSpellReviewSchema } from '../../shared/compendium-studio';
+import { nativeSpellReview, studioSpellMechanics } from '../compendium-studio/automation';
 
 const MIGRATIONS = [
   'CREATE TABLE studio_packages (revision TEXT PRIMARY KEY, namespace TEXT NOT NULL, title TEXT NOT NULL, version TEXT NOT NULL, source TEXT, records INTEGER NOT NULL, ready INTEGER NOT NULL, installed_at INTEGER NOT NULL, collections TEXT NOT NULL) STRICT;' +
@@ -185,7 +187,7 @@ export class StudioLibrary {
       id: z.string(), name: z.string(), collection: z.string(), source_id: z.string(), source_pack: z.string(), metadata: z.string(),
       reference: z.string().nullable(), payload: z.string().nullable(), automation: z.string().nullable(),
     }).parse(raw);
-    const metadata = z.object({ folder: z.string().optional(), image: z.string().optional(), token: z.string().optional(), tokenVariants: z.array(z.string()).optional(), links: z.record(z.string(), z.string()) }).parse(JSON.parse(row.metadata));
+    const metadata = z.object({ spellReview: StudioSpellReviewSchema.optional(), folder: z.string().optional(), image: z.string().optional(), token: z.string().optional(), tokenVariants: z.array(z.string()).optional(), links: z.record(z.string(), z.string()) }).parse(JSON.parse(row.metadata));
     const result: StudioLibraryDetail = {
       id: row.id, name: row.name, sourceId: row.source_id, sourcePack: row.source_pack,
       ...(metadata.folder ? { folder: metadata.folder } : {}),
@@ -201,6 +203,11 @@ export class StudioLibrary {
     // Texto inerte; o renderer nunca injeta HTML, flags ou macros de origem.
     if (row.payload) {
       const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
+      if (payload.kind === 'spell') {
+        result.spellRules = metadata.spellReview ?? nativeSpellReview(payload.definition,
+          result.hasAutomation ? 'Revisão anterior ao compilador. Reinstale o pacote para avaliar o programa.' : undefined);
+        result.mechanics = studioSpellMechanics(payload.definition);
+      }
       if ('description' in payload.definition) section('Descrição', payload.definition.description);
     }
     if (row.reference) {

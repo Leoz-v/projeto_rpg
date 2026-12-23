@@ -14,6 +14,7 @@ import {
   StudioReportSchema, StudioSupplementsSchema, StudioExternalReferenceSchema, type StudioPreview, type StudioExternalReference, type StudioMissingReference,
 } from '../../shared/compendium-studio';
 import { MAX_STUDIO_DEPENDENCIES } from '../../shared/protocol/studio-packages';
+import { compileStudioSpell } from './automation';
 
 const MAX_JSON_BYTES = 16_000_000;
 const MAX_PACKAGE_JSON_BYTES = 64_000_000;
@@ -200,7 +201,17 @@ export async function readStudioPackage(manifestFile: string, reviewed: readonly
       const parsed = ContentPayloadSchema.safeParse({ kind: kind.data, definition: { ...record, id: studioDefinitionId(namespace, source) } });
       if (parsed.success) {
         summary.schemaCompatible++;
-        native.push({ ...source, payload: parsed.data });
+        if (parsed.data.kind === 'spell') {
+          const { spell, review } = compileStudioSpell(parsed.data.definition, record.id, libraryRecord.automation, supplements[record.id] ?? {});
+          const counts = preview.spellRules ??= { compiled: 0, native: 0, manual: 0, unsupported: 0 };
+          counts[review.mode]++;
+          if (review.reason) {
+            counts.unsupported++;
+            warn(record.name, review.reason + (review.mode === 'native' ? ' Usando a regra nativa.' : ' Resolva manualmente.'));
+          }
+          if (libraryRecord.automation || review.reason) libraryRecord.metadata = { ...entry, spellReview: review };
+          native.push({ ...source, payload: { kind: 'spell', definition: spell } });
+        } else native.push({ ...source, payload: parsed.data });
       }
       else {
         libraryRecord.status = 'invalid';

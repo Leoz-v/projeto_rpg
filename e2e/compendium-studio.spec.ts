@@ -540,3 +540,28 @@ test('GM updates a character class revision and both clients derive the new shee
   await expect.poll(() => player.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.characterSheet(id), characterId))
     .toMatchObject({ ok: true, value: { sheet: { complete: true, hpMax: { total: expectedHp } } } });
 });
+
+test('GM activates compiled Studio spells and players receive the native catalog', async ({ table: { gm, player } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2-combat/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await expect(studio.getByText('3 compiladas · 0 nativas · 0 manuais')).toBeVisible();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ver Tidal Ring' }).click();
+  const detail = library.getByRole('region', { name: 'Detalhes da entrada' });
+  await expect(detail.getByText('Programa compilado para as regras nativas')).toBeVisible();
+  await expect(detail.getByText('Esfera de raio 10 ft')).toBeVisible();
+  await expect(detail.getByText(/1d8 por círculo/)).toBeVisible();
+  await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  const catalog = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
+  if (!catalog.ok) throw new Error('Missing player spell catalog');
+  expect(catalog.value.map(spell => spell.name)).toEqual(expect.arrayContaining(['Tidal Ring', 'Signal Bolt', 'Measured Spark']));
+});

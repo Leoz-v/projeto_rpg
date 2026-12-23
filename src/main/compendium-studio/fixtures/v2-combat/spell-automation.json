@@ -1,0 +1,129 @@
+{
+  "format": "compendium-studio/spell-automation",
+  "version": 1,
+  "spells": {
+    "signal_0c8800c987270df42422": {
+      "version": 1,
+      "spellId": "signal_0c8800c987270df42422",
+      "source": {
+        "name": "Signal Bolt",
+        "edition": "HB"
+      },
+      "baseLevel": 1,
+      "compatibility": "replace_resolution",
+      "generation": {
+        "kind": "native_damage"
+      },
+      "cost": {
+        "action": 1,
+        "spellResource": "normal_cast"
+      },
+      "trigger": {
+        "event": "spell_cast",
+        "actor": "caster"
+      },
+      "capabilities": [
+        "spell_attack"
+      ],
+      "bindings": {},
+      "steps": [
+        {
+          "op": "spell_attack",
+          "attackRange": "ranged",
+          "target": "cast.targets",
+          "damage": [
+            {
+              "dice": "2d6",
+              "type": "lightning"
+            }
+          ]
+        }
+      ]
+    },
+    "signal_3916eeb7d76149036046": {
+      "version": 1,
+      "spellId": "signal_3916eeb7d76149036046",
+      "source": {
+        "name": "Tidal Ring",
+        "edition": "HB"
+      },
+      "baseLevel": 1,
+      "compatibility": "replace_resolution",
+      "generation": {
+        "kind": "native_damage"
+      },
+      "cost": {
+        "action": 1,
+        "spellResource": "normal_cast"
+      },
+      "trigger": {
+        "event": "spell_cast",
+        "actor": "caster"
+      },
+      "capabilities": [
+        "saving_throw",
+        "area_template",
+        "slot_scaling"
+      ],
+      "bindings": {
+        "area": {
+          "shape": "sphere",
+          "radius": 10
+        }
+      },
+      "steps": [
+        {
+          "op": "saving_throw",
+          "ability": "dex",
+          "onSuccess": "half",
+          "dc": "caster.spellSaveDc",
+          "target": "cast.targets",
+          "damage": [
+            {
+              "dice": "2d8",
+              "type": "cold",
+              "perSlot": "1d8"
+            }
+          ]
+        }
+      ]
+    },
+    "signal_f452e93b4f26479dce98": {
+      "version": 1,
+      "spellId": "signal_f452e93b4f26479dce98",
+      "source": {
+        "name": "Measured Spark",
+        "edition": "HB"
+      },
+      "baseLevel": 1,
+      "compatibility": "replace_resolution",
+      "generation": {
+        "kind": "native_damage"
+      },
+      "cost": {
+        "action": 1,
+        "spellResource": "normal_cast"
+      },
+      "trigger": {
+        "event": "spell_cast",
+        "actor": "caster"
+      },
+      "capabilities": [
+        "deal_damage"
+      ],
+      "bindings": {},
+      "steps": [
+        {
+          "op": "deal_damage",
+          "target": "cast.targets",
+          "damage": [
+            {
+              "dice": "1d4",
+              "type": "force"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

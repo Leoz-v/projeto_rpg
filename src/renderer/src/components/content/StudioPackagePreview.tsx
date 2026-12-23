@@ -89,7 +89,13 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
             <span className="hint">{pack.referenceReady} com vínculos resolvidos · {pack.unresolvedRecords} com vínculos pendentes</span>
           </li>)}
         </ul>
-        <p className="hint">A prévia confere vínculos internos e do SRD, mas não confirma execução de regras ou integridade das imagens. As automações ainda não são executadas.</p>
+        {preview.spellRules && <div className="stack">
+          <strong>Resolução de magias</strong>
+          <span>{preview.spellRules.compiled} compiladas · {preview.spellRules.native} nativas · {preview.spellRules.manual} manuais</span>
+          {!!preview.spellRules.unsupported && <span className="hint">{preview.spellRules.unsupported} programas ignorados. Confira os avisos abaixo.</span>}
+          <span className="hint">Só as entradas com vínculos resolvidos ficam disponíveis. O Host aplica uma única resolução por magia.</span>
+        </div>}
+        <p className="hint">A integridade das imagens é verificada na instalação.</p>
         {preview.review && <StudioReferenceReview key={preview.installId} review={preview.review} links={links}
           disabled={busy || importing || installing} apply={next => { void inspect(next); }} />}
         {preview.externalDependencies?.length ? <details>
