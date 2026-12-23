@@ -45,3 +45,16 @@
 .roll-table-row-actions button, .roll-table-result > button { min-width: 36px; min-height: 36px; margin: 0; }
 .roll-table-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .table-roll-result { white-space: pre-line; }
+.roll-table-tags { display: grid; gap: 8px; }
+.roll-table-tags summary { cursor: pointer; color: var(--muted); }
+.roll-table-environments { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
+.roll-table-body label.check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.roll-table-body label.check input { flex: none; width: auto; }
+.roll-table-body .roll-table-levels > label { flex: 0 0 8rem; }
+
+/* Do sorteio ao mapa (nota 0325). */
+.encounter-composer { width: min(640px, 96vw); }
+.encounter-source { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.encounter-source p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.encounter-source button { flex: none; }
+.encounter-composer .item-actions > .roll-table-count { width: 5rem; }

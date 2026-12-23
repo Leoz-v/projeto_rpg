@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diceBounds, MAX_RANDOM_TABLE_ROLLS, type RandomTable, randomTableCoverage, RandomTableSchema, type Rng, rollRandomTable } from '../../src';
+import { diceBounds, MAX_RANDOM_TABLE_ROLLS, type RandomTable, randomTableCoverage, RandomTableSchema, rolledCreatures, type Rng, rollRandomTable } from '../../src';
 
 /** Devolve as faces na ordem pedida; depois da última, repete 1. */
 const faces = (...values: number[]): Rng => ({ roll: () => values.shift() ?? 1 });
@@ -42,6 +42,13 @@ describe('random tables', () => {
       { kind: 'creature', monsterId: 'wolf', count: 7 }, { kind: 'coins', coin: 'gp', amount: 60 },
       { kind: 'table', roll: { name: 'Gemas', roll: { total: 2 } } }, { kind: 'table', roll: { roll: { total: 3 } } },
     ]);
+  });
+
+  it('adds up the known creatures of a roll, nested tables included', () => {
+    const wolves = { kind: 'creature' as const, name: 'Wolf', monsterId: 'wolf', count: '2' };
+    const sub: RandomTable = { name: 'S', dice: '1d4', rows: [{ min: 1, max: 4, results: [wolves, { kind: 'creature', name: 'Bicho', count: '3' }] }] };
+    const table: RandomTable = { ...sub, rows: [{ min: 1, max: 4, results: [wolves, { kind: 'creature', name: 'Ogre', monsterId: 'ogre', count: '1' }, { kind: 'creature', name: 'Bat', monsterId: 'bat', count: '0' }, { kind: 'table', tableId: SUB, count: '2' }] }] };
+    expect(rolledCreatures(rollRandomTable(table, () => sub, faces()))).toEqual([{ monsterId: 'wolf', count: 6 }, { monsterId: 'ogre', count: 1 }]);
   });
 
   it('answers with no result in a gap and for a table that is gone', () => {

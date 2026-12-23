@@ -103,4 +103,54 @@ describe('roll tables', () => {
     expect(Object.keys(session.state.rollTables ?? {})).not.toContain(b);
     expect(session.state.rollTables?.[idOf('Covil')]?.table.rows[0]?.results).toEqual([{ kind: 'table', tableId: idOf('Gemas (2)'), count: '1' }]);
   });
+
+  it('give the GM, and nobody else, the creatures to build an encounter', () => {
+    const { session, create, roll } = setup();
+    const id = create(make('Covil', { kind: 'creature', name: 'Wolf', monsterId: 'wolf', count: '3' }, { kind: 'creature', name: 'Bicho do livro', count: '1' }));
+    expect(roll(id).tableOutcome).toEqual({ tableId: id, creatures: [{ monsterId: 'wolf', count: 3 }] });
+    const seen = session.viewFor(ANA.playerId).chat.at(-1);
+    expect(seen).toMatchObject({ kind: 'roll', tableResult: '3 × Wolf\n1 × Bicho do livro' });
+    expect(seen).not.toHaveProperty('tableOutcome');
+  });
+});
+
+describe('encounter.deploy', () => {
+  const map = (session: HostSession) => Object.values(session.state.maps)[0]?.id ?? '';
+  const deploy = (mapId: string, creatures: { monsterId: string; count: number }[], part: { origin?: { x: number; y: number }; hidden?: boolean } = {}): Intent =>
+    ({ kind: 'encounter.deploy', data: { name: 'Matilha', description: 'Do sorteio', mapId, origin: { x: 550, y: 550 }, hidden: true, creatures, ...part } });
+  const withMap = (side = 12) => {
+    const table = setup();
+    table.ok({ kind: 'map.create', data: { name: 'Mata', width: side, height: side } });
+    return { ...table, mapId: map(table.session) };
+  };
+
+  it('puts every creature on its own free cells, hidden, and saves the encounter', () => {
+    const { session, ok, refused, mapId } = withMap();
+    refused(deploy(mapId, [{ monsterId: 'wolf', count: 1 }]), /mestre/i, ANA.playerId);
+    const { change } = ok(deploy(mapId, [{ monsterId: 'wolf', count: 4 }, { monsterId: 'ogre', count: 3 }]));
+    ok(deploy(mapId, [{ monsterId: 'wolf', count: 2 }], { hidden: false }));
+    const tokens = Object.values(session.state.tokens);
+    expect(tokens.map((t) => t.name).sort()).toEqual(['Ogre 1', 'Ogre 2', 'Ogre 3', 'Wolf 1', 'Wolf 2', 'Wolf 3', 'Wolf 4', 'Wolf 5', 'Wolf 6']);
+    const cells = tokens.flatMap((t) => { const side = t.size === 'large' ? 2 : 1; return Array.from({ length: side * side }, (_, i) => `${t.position.x / 100 + (i % side)},${t.position.y / 100 + Math.floor(i / side)}`); });
+    expect(new Set(cells).size).toBe(cells.length);
+    const [saved] = Object.values(session.state.encounters ?? {});
+    expect(saved).toMatchObject({ name: 'Matilha', description: 'Do sorteio', mapId });
+    expect(saved?.tokenIds).toHaveLength(7);
+    expect(session.state.combat).toBeNull();
+    // Os ocultos não chegam ao jogador, nem no patch.
+    expect(Object.values(session.viewFor(ANA.playerId).tokens).every((t) => !saved?.tokenIds.includes(t.id))).toBe(true);
+    const patch = change ? JSON.stringify(session.patchFor(change, ANA.playerId)) : '';
+    for (const id of saved?.tokenIds ?? []) expect(patch).not.toContain(id);
+  });
+
+  it('works in a corner and changes nothing when the group does not fit or is unknown', () => {
+    const { session, ok, refused, mapId } = withMap(4);
+    ok(deploy(mapId, [{ monsterId: 'ogre', count: 1 }], { origin: { x: 399, y: 399 } }));
+    expect(Object.values(session.state.tokens)[0]?.position).toEqual({ x: 200, y: 200 });
+    const before = session.state;
+    refused(deploy(mapId, [{ monsterId: 'wolf', count: 13 }]), /espaço livre/);
+    refused(deploy(mapId, [{ monsterId: 'nao_existe', count: 1 }]), /não encontrado/);
+    expect(session.state).toEqual(before);
+    ok(deploy(mapId, [{ monsterId: 'wolf', count: 12 }]));
+  });
 });

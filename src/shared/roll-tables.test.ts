@@ -23,6 +23,7 @@ describe('roll table file', () => {
 
   it('leaves invalid tables out and refuses other files', () => {
     const json = JSON.parse(file(record(A, table('Boa', text)), record(B, table('Ruim', text)))) as { version: number; tables: { table: { dice: string } }[] };
+    expect(readRollTableFile(JSON.stringify({ ...json, version: 1 }), 'x').tables).toHaveLength(2);
     const bad = json.tables[1];
     if (bad) bad.table.dice = '9999d100';
     const read = readRollTableFile(JSON.stringify(json), 'x');
@@ -30,6 +31,6 @@ describe('roll table file', () => {
     expect(read.problems).toHaveLength(1);
     expect(() => readRollTableFile('{', 'x')).toThrow(/JSON/);
     expect(() => readRollTableFile('{"format":"vtt-homebrew"}', 'x')).toThrow(/tabelas exportadas/);
-    expect(() => readRollTableFile(JSON.stringify({ ...json, version: 2 }), 'x')).toThrow(/mais nova/);
+    expect(() => readRollTableFile(JSON.stringify({ ...json, version: 3 }), 'x')).toThrow(/mais nova/);
   });
 });

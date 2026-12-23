@@ -155,6 +155,10 @@ export function redactEntry(
   sourceById?: (id: string) => ChatEntry | undefined,
 ): ChatEntry {
   let entry = viewer.role === 'gm' ? original : withoutConcealed(original);
+  if (entry.kind === 'roll' && entry.tableOutcome && viewer.role !== 'gm') {
+    entry = { ...entry };
+    delete entry.tableOutcome;
+  }
   const seesPreciseTarget = (id: string): boolean => {
     const target = tokens[id];
     return (target !== undefined && (seesTokenHp(target, viewer) || (target.characterId !== null && ownsCharacter(target.characterId))))

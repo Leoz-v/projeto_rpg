@@ -86,3 +86,16 @@ export function rollRandomTable(table: RandomTable, tableById: (id: string) => R
   };
   return run(table, 1);
 }
+
+/** Todas as criaturas da rolagem que o compêndio conhece, somadas por bloco, inclusive as das tabelas encadeadas. */
+export function rolledCreatures(rolled: RolledRandomTable): { monsterId: string; count: number }[] {
+  const total = new Map<string, number>();
+  const visit = (results: readonly RolledTableResult[]): void => {
+    for (const result of results) {
+      if (result.kind === 'table') visit(result.roll.results);
+      else if (result.kind === 'creature' && result.monsterId !== undefined && result.count > 0) total.set(result.monsterId, (total.get(result.monsterId) ?? 0) + result.count);
+    }
+  };
+  visit(rolled.results);
+  return [...total].map(([monsterId, count]) => ({ monsterId, count }));
+}

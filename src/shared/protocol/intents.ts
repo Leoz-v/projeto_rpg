@@ -750,6 +750,13 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.save'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), blueprint: EncounterBlueprintSchema }) }),
+  /** Põe um grupo no mapa em volta de `origin` e o salva como encontro (nota 0325). O Host acha as células livres. */
+  z.strictObject({ kind: z.literal('encounter.deploy'), data: z.strictObject({
+    name: z.string().trim().min(1).max(100), description: z.string().max(4000), mapId: UuidSchema, origin: PointSchema, hidden: z.boolean(),
+    creatures: z.array(z.strictObject({ monsterId: IdSchema, count: z.int().min(1).max(MAX_COMBATANTS) })).min(1).max(MAX_COMBATANTS)
+      .refine((rows) => new Set(rows.map((row) => row.monsterId)).size === rows.length, 'criatura repetida')
+      .refine((rows) => rows.reduce((sum, row) => sum + row.count, 0) <= MAX_COMBATANTS, `No máximo ${MAX_COMBATANTS} criaturas por encontro`),
+  }) }),
   z.strictObject({ kind: z.literal('encounter.instantiate'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), mapId: UuidSchema, variant: NameSchema, origin: PointSchema, hidden: z.boolean().optional() }) }),
   z.strictObject({ kind: z.literal('encounter.reveal'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.start'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),

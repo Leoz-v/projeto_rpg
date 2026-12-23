@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { confirm, expect, openTool, test } from './support/app';
+import { createMap, stateOf } from './support/map';
 
 /** Tabelas aleatórias (nota 0324): colar, revisar, rolar em segredo e em público, e levar para um arquivo. */
 test('the GM pastes a table, rolls it and moves it through a file', async ({ table: { gm, player } }, info) => {
@@ -52,10 +53,50 @@ test('the GM pastes a table, rolls it and moves it through a file', async ({ tab
   await panel.getByRole('button', { name: 'Importar 1 tabela' }).click();
   await expect(panel.getByRole('button', { name: 'Rolar Mata fechada' })).toBeVisible();
 
-  await panel.getByLabel('Começar de uma tabela pronta').selectOption('Tesouro de covil (níveis 1 a 4)');
+  await panel.getByLabel('Começar de uma tabela pronta').selectOption('Tesouro de covil');
   const starter = gm.page.getByRole('dialog', { name: 'Nova tabela' });
   await expect(starter.getByRole('combobox', { name: 'Linha 3, resultado 2: versão' })).toHaveValue('healing');
   await gm.page.screenshot({ path: info.outputPath('starter.png') });
   await starter.getByRole('button', { name: 'Fechar' }).click();
   await expect(starter).toBeHidden();
+});
+
+test('a rolled table becomes a hidden group on the map', async ({ table: { gm, player } }, info) => {
+  await createMap(gm, 'Mata');
+  await openTool(gm, 'Encontros');
+  const panel = gm.page.getByRole('region', { name: 'Tabelas aleatórias' });
+  await panel.getByRole('button', { name: 'Tabelas aleatórias' }).click();
+  await panel.getByRole('button', { name: 'Nova tabela' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Nova tabela' });
+  await expect(editor.locator('#roll-table-creatures option[value="Wolf"]')).toBeAttached();
+  await editor.getByLabel('Texto da tabela').fill('Matilha\nd4 Encontro\n1–4 3 wolves');
+  await editor.getByRole('button', { name: 'Converter' }).click();
+  await editor.getByText('Ambiente e níveis (opcional)').click();
+  await editor.getByRole('checkbox', { name: 'Floresta' }).check();
+  await editor.getByLabel('Do nível').fill('1');
+  await editor.getByLabel('até o nível').fill('4');
+  await gm.page.screenshot({ path: info.outputPath('tags.png') });
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+
+  const roll = panel.getByRole('button', { name: 'Rolar Matilha' });
+  await panel.getByLabel('Nível', { exact: true }).fill('9');
+  await expect(roll).toHaveCount(0);
+  await panel.getByLabel('Nível', { exact: true }).fill('2');
+  await panel.getByLabel('Ambiente').selectOption({ label: 'Floresta' });
+  await roll.click();
+  await gm.page.locator('.chat').getByRole('button', { name: 'Preparar encontro' }).click();
+  const composer = gm.page.getByRole('dialog', { name: 'Preparar encontro' });
+  await expect(composer.getByText('150 XP').first()).toBeVisible();
+  await composer.getByLabel('Quantos Wolf').fill('5');
+  await composer.getByRole('button', { name: 'Sortear de novo' }).click();
+  await expect(composer.getByLabel('Quantos Wolf')).toHaveValue('3');
+  await composer.getByLabel('Somar criatura').fill('dire wolf');
+  await composer.getByRole('button', { name: /^\+ Dire Wolf/ }).click();
+  await gm.page.screenshot({ path: info.outputPath('composer.png') });
+  await composer.getByRole('button', { name: 'Colocar 4 criaturas no mapa' }).click();
+  await expect(composer).toBeHidden();
+  await expect.poll(async () => Object.keys((await stateOf(gm)).tokens).length).toBe(4);
+  expect(Object.values((await stateOf(gm)).encounters ?? {})).toMatchObject([{ name: 'Matilha' }]);
+  expect((await stateOf(player)).tokens).toEqual({});
+  await gm.page.screenshot({ path: info.outputPath('map.png') });
 });

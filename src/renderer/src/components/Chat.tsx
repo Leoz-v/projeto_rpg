@@ -1,3 +1,4 @@
+import { openEncounterDraft } from '../store/encounter-draft';
 import { confirmAction } from '../store/confirm';
 import { PendingTrayRollEntry } from './PendingTrayRollEntry';
 import { sendIntent } from '../store/table';
@@ -118,6 +119,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
             {entry.visibility === 'gm' && <span className="tag">secreta</span>}
           </p>
           <RollResult formula={entry.formula} rolls={entry.rolls} total={entry.total} />{entry.tableResult && <p className="table-roll-result">{entry.tableResult}</p>}
+          {entry.tableOutcome && entry.tableOutcome.creatures.length > 0 && <button type="button" className="secondary small" onClick={() => { openEncounterDraft(entry.id); }}>Preparar encontro</button>}
         </li>
       );
     case 'tray_throw': return null;

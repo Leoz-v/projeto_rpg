@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { RandomTable } from 'rules-engine/schemas';
+import { type Environment, ENVIRONMENTS, type RandomTable } from 'rules-engine/schemas';
 import type { TableView } from '../../../../shared/ipc';
 import type { RollTableFile } from '../../../../shared/roll-tables';
 import { sendIntent } from '../../store/table';
 import { Icon } from '../Icon';
 import { STARTER_TABLES } from '../../../../shared/roll-table-starters';
+import { ENVIRONMENT_LABEL, tableMatches } from './draft';
 import { TableEditor } from './TableEditor';
 
 type Open = { id: string } | { initial?: RandomTable };
@@ -15,11 +16,16 @@ export function RollTables({ view }: { view: TableView }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [secret, setSecret] = useState(true);
   const [query, setQuery] = useState('');
+  const [environment, setEnvironment] = useState<Environment | ''>('');
+  const [level, setLevel] = useState('');
   const [file, setFile] = useState<RollTableFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const tables = Object.values(view.state.rollTables ?? {}).sort((a, b) => a.table.name.localeCompare(b.table.name, 'pt-BR'));
-  const shown = tables.filter((each) => each.table.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const used = ENVIRONMENTS.filter((each) => tables.some(({ table }) => table.environments?.includes(each)));
+  const leveled = tables.some(({ table }) => table.levels);
+  // Um filtro que sumiu da tela não pode continuar escondendo tabelas.
+  const shown = tables.filter(({ table }) => tableMatches(table, tables.length > 8 ? query : '', environment !== '' && used.includes(environment) ? environment : '', leveled && /^\d+$/.test(level) ? Number(level) : undefined));
   const editing = open && 'id' in open ? view.state.rollTables?.[open.id] : undefined;
 
   /** `work` devolve a mensagem de sucesso, ou `null` para não dizer nada; uma falha é lançada. */
@@ -58,11 +64,20 @@ export function RollTables({ view }: { view: TableView }) {
   return <div className="stack">
     {tables.length === 0 && <p className="hint">Role encontros, tesouros e o que mais quiser sortear. Comece de uma tabela pronta, cole a de um livro seu ou crie do zero.</p>}
     {tables.length > 8 && <label>Buscar tabela <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); }} /></label>}
+    {(used.length > 0 || leveled) && <div className="row">
+      {used.length > 0 && <label>Ambiente
+        <select value={environment} onChange={(e) => { setEnvironment(e.target.value as Environment | ''); }}>
+          <option value="">Todos</option>
+          {used.map((each) => <option key={each} value={each}>{ENVIRONMENT_LABEL[each]}</option>)}
+        </select>
+      </label>}
+      {leveled && <label>Nível <input type="number" min={1} max={20} value={level} placeholder="Todos" onChange={(e) => { setLevel(e.target.value); }} /></label>}
+    </div>}
     {tables.length > 0 && <>
       <label className="check"><input type="checkbox" checked={secret} onChange={(e) => { setSecret(e.target.checked); }} /> Rolar em segredo</label>
       <ul className="items" aria-label="Tabelas da campanha">
         {shown.map(({ id, table }) => <li key={id}>
-          <span className="roll-table-title">{table.name} <span className="hint">{table.dice}</span></span>
+          <span className="roll-table-title">{table.name} <span className="hint">{[table.dice, table.levels && (table.levels.min === table.levels.max ? `nível ${table.levels.min}` : `níveis ${table.levels.min}–${table.levels.max}`)].filter(Boolean).join(' · ')}</span></span>
           <span className="item-actions">
             <button type="button" className="small" disabled={busy} aria-label={`Rolar ${table.name}`} onClick={() => { void run(async () => { await send({ kind: 'roll_table.roll', data: { id, visibility: secret ? 'gm' : 'public' } }); return null; }); }}>
               <Icon name="dice-d20" /> Rolar
@@ -71,7 +86,7 @@ export function RollTables({ view }: { view: TableView }) {
           </span>
         </li>)}
       </ul>
-      {shown.length === 0 && <p className="hint">Nenhuma tabela com esse nome.</p>}
+      {shown.length === 0 && <p className="hint">Nenhuma tabela com esse filtro.</p>}
     </>}
     <button type="button" onClick={() => { setOpen({}); }}><Icon name="plus" /> Nova tabela</button>
     <label>Começar de uma tabela pronta
