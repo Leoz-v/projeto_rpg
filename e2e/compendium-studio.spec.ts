@@ -686,13 +686,15 @@ async function installReactions(gm: Person, player: Person, files: Record<string
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
   }, join(root, 'manifest.json'));
   await openTool(gm, 'Compêndio');
-  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await gm.page.getByRole('button', { name: 'Importar', exact: true }).click();
   const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
   await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
   await expect(studio.getByText(String(count) + ' compiladas · 0 nativas · 0 manuais')).toBeVisible();
   await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await studio.getByRole('button', { name: /Abrir em Pacotes/ }).click();
   await gm.page.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
+  await gm.page.getByRole('dialog', { name: 'Importar e pacotes', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
   const catalog = await player.page.evaluate(n => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(n), level);
   if (!catalog.ok) throw new Error('Missing player spell catalog');
