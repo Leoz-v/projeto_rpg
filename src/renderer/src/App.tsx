@@ -1,6 +1,6 @@
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Lobby } from './components/Lobby';
-import { TableScreen } from './components/TableScreen';
+import { useTableScreen } from './startup/table-screen';
 import { useTable } from './store/table';
 
 export function App() {
@@ -10,12 +10,14 @@ export function App() {
 }
 
 function Screen({ table }: { table: ReturnType<typeof useTable> }) {
+  const renderTable = useTableScreen(table.status === 'table');
   switch (table.status) {
     case 'loading':
-      return <main className="startup" aria-busy role="status">Abrindo…</main>;
+      // O aviso de abertura do `index.html` ainda está na tela (nota 0318).
+      return null;
     case 'lobby':
       return <Lobby notice={table.notice} />;
     case 'table':
-      return <TableScreen view={table.view} />;
+      return renderTable ? renderTable(table.view) : null;
   }
 }
