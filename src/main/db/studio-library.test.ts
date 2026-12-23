@@ -55,6 +55,41 @@ describe('biblioteca instalada de compêndios', () => {
     } finally { library.close(); }
   });
 
+  it('limita mídia e vínculos do diário e da tabela aos registros verificados da própria revisão', async () => {
+    const { library: pkg } = await readStudioPackage(manifest);
+    const journal = pkg.records.find(row => row.collection === 'journals');
+    const item = pkg.records.find(row => row.collection === 'equipment');
+    if (!journal || !item) throw new Error('Missing fixture records');
+    const digest = 'a'.repeat(64);
+    const path = 'assets/' + digest + '.png';
+    const remote = 'https://example.invalid/never-fetch';
+    journal.reference = { pages: [
+      { name: 'Mapa', image: path, item: item.id },
+      { name: 'Notas', text: 'Texto preservado', image: remote, spells: ['absent', item.id] },
+    ] };
+    const other = 'b'.repeat(64);
+    const library = StudioLibrary.open(':memory:');
+    try {
+      library.install(pkg, 1, [{ path, status: 'ready', sha256: digest }]);
+      const detail = library.detail({ revision: pkg.revision, id: journal.id });
+      expect(detail.sections).toEqual([{ title: 'Mapa', text: '', image: digest },
+        { title: 'Notas', text: 'Texto preservado', missingImage: true }]);
+      expect(detail.links).toEqual([{ id: item.id, name: item.name }]);
+      expect(detail.missingLinks).toBe(1);
+      expect(JSON.stringify(detail)).not.toContain(remote);
+      const table = { ...journal, collection: 'tables', reference: { results: [
+        { text: 'Resultado', range: [1, 2], image: path, link: item.id },
+        { text: 'x'.repeat(8100) },
+      ] } };
+      library.install({ ...pkg, revision: other, records: [table] }, 2);
+      const isolated = library.detail({ revision: other, id: table.id });
+      expect(isolated.sections[0]).toEqual({ title: '1–2', text: 'Resultado', missingImage: true });
+      expect(isolated.links).toEqual([]);
+      expect(isolated.missingLinks).toBe(1);
+      expect(isolated.truncated).toBe(true);
+    } finally { library.close(); }
+  });
+
   it('indexa mais de mil registros e copia apenas o fechamento de dependências selecionado', async () => {
     const { library: pkg } = await readStudioPackage(manifest);
     const sample = pkg.records.find(record => record.payload?.kind === 'item');

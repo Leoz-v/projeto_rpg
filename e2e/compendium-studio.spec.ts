@@ -179,10 +179,26 @@ test('active package rules synchronize to connected and newly joined players wit
   await joinTable(third, port);
   const spells = await third.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(0));
   expect(spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell' })]) });
+  await openTool(third, 'Compêndio');
+  const browser = third.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await browser.getByRole('region', { name: 'Livros ativos' }).getByRole('button', { name: /fixture/ }).click();
+  const book = (await stateOf(third)).compendiumPackages?.[0];
+  if (!book) throw new Error('Expected an active book');
+  await expect(browser.getByLabel('Fonte')).toHaveValue(book.revision);
+  await expect(browser.getByText('Sample gear')).toBeVisible();
+  await browser.getByLabel('Categoria').selectOption('spells');
+  await expect(browser.getByText('Sample spell')).toBeVisible();
+  await expect(browser.getByText('Sample gear')).toHaveCount(0);
+  await browser.getByLabel('Fonte').selectOption('homebrew');
+  await expect(browser.getByText('Nenhuma entrada encontrada.')).toBeVisible();
+  await browser.getByLabel('Fonte').selectOption(book.revision);
+  await expect(browser.getByText('Sample spell')).toBeVisible();
   await library.getByRole('button', { name: 'Desativar fixture' }).click();
   await confirm(gm, 'Desativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages ?? []).toEqual([]);
   await expect.poll(async () => (await stateOf(third)).compendiumPackages ?? []).toEqual([]);
+  await expect(browser.getByText(/Esta revisão deixou de estar ativa/)).toBeVisible();
+  await expect(browser.getByText('Sample spell')).toHaveCount(0);
   const absent = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
   expect(absent).toMatchObject({ ok: true, value: [] });
   await library.getByText('Identidade da revisão').click();
@@ -244,6 +260,36 @@ test('active artwork is visible to players and creature tokens use packaged vari
   expect(token?.npcPortrait).toBe(portrait);
   expect(variants).toContain(token?.image);
   await expect.poll(() => tokenOf(player, 'Painted creature')).toMatchObject({ npcPortrait: portrait, image: token?.image });
+});
+
+test('GM reads verified journal artwork and returns from a linked entry', async ({ hostedTable: { gm } }) => {
+  const root = test.info().outputPath('illustrated');
+  await cp(resolve('src/main/compendium-studio/fixtures/v2-artwork'), root, { recursive: true });
+  const file = join(root, 'packs/journals.json');
+  const journals = StudioPackRecordsSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+  if (!journals[0]) throw new Error('Missing fixture journal');
+  journals[0].pages = [
+    { name: 'Mapa da torre', image: 'assets/e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555.png', item: 'fixture_d8deac9f5dd3cb8616d1' },
+    { name: 'Notas', text: 'Texto preservado', image: 'https://example.invalid/never-fetch' },
+  ];
+  await writeFile(file, JSON.stringify(journals));
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, join(root, 'manifest.json'));
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await gm.page.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await gm.page.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ver Sample journal' }).click();
+  const detail = library.getByRole('region', { name: 'Detalhes da entrada' });
+  const picture = detail.getByRole('img', { name: 'Mapa da torre' });
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate(node => node instanceof HTMLImageElement && node.naturalWidth > 0)).toBe(true);
+  await expect(detail.getByText('Imagem indisponível nesta revisão.')).toBeVisible();
+  await detail.getByRole('button', { name: 'Sample gear' }).click();
+  await detail.getByRole('button', { name: 'Voltar à referência' }).click();
+  await expect(detail.getByText('Texto preservado')).toBeVisible();
 });
 
 test('GM materializes reference journals, roll tables and actor drafts without exposing private rolls', async ({ table: { gm, player } }) => {

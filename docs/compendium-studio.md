@@ -134,9 +134,12 @@ selecionadas, inclusive vínculos cíclicos, antes de publicar em uma revisão.
 Durante a instalação, imagens indexadas com hash correto e formato
 PNG/JPEG/WebP ou SVG estático validado são armazenadas no AssetStore.
 O SVG conserva os bytes originais e usa as restrições da nota 0298.
-Formatos incompatíveis são sinalizados. O painel de detalhes mostra
-arte local e páginas de diário/tabela como texto inerte. Programas de
-automação ficam armazenados, mas não são executados.
+O painel de detalhes trata o texto como conteúdo inerte e mostra imagens
+verificadas da própria revisão em páginas de diário e resultados de tabelas.
+Uma imagem ausente ou incompatível recebe um aviso. Vínculos internos
+abrem a entrada correspondente. **Voltar à referência** recupera a anterior.
+O painel avisa se o documento exceder os limites da prévia. Os programas
+de automação continuam armazenados sem execução.
 
 A biblioteca permite navegar pastas aninhadas, copiar páginas de texto
 para diários nativos de personagens ou NPCs, rolar tabelas declarativas
@@ -183,6 +186,17 @@ de tentar novamente. As outras revisões, as imagens em cache e os
 rascunhos permanecem disponíveis.
 
 ## Pacotes ativos na campanha (nota 0295)
+
+Em **Compêndio → Biblioteca**, escolha um livro ativo para consultar apenas
+as regras daquela revisão. O seletor **Fonte** também permite combinar a
+busca e a categoria com **SRD 5.2.1**, **Homebrew publicado**, **Todos os
+livros ativos** ou uma revisão específica. **Campanha** reúne as publicações
+locais e os livros ativos. A versão e o início do identificador distinguem
+revisões com títulos iguais.
+
+Se uma publicação da campanha substituir a regra de um livro, a entrada
+aparece em **Homebrew publicado**. Se o mestre desativar ou trocar a revisão
+aberta, selecione outra fonte para retomar a consulta.
 
 O mestre pode ativar a revisão instalada. O worker gera fragmentos de
 regras nativas (até 512 KB por JSON), armazenados por SHA-256. A campanha
