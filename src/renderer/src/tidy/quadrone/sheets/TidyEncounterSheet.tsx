@@ -41,6 +41,9 @@ export interface TidyEncounterSheetProps {
   /** Host-owned saved encounter editor and treasure controls. */
   managementPanel?: ReactNode;
   lootPanel?: ReactNode;
+  descriptionPanel?: (theme: TidyTheme) => ReactNode;
+  onOpenRewards?: () => void;
+  dataWarning?: string | null;
   onOpenMember?: (memberId: string) => void;
   memberActions?: (member: TidyEncounterSheetData['members'][number]) => EncounterMemberActions;
   onRollMemberInitiative?: (memberId: string) => void;
@@ -74,6 +77,7 @@ function EncounterSheetInstance({
   combatPanel,
   managementPanel,
   lootPanel,
+  descriptionPanel, onOpenRewards, dataWarning,
   onOpenMember,
   memberActions,
   onRollMemberInitiative,
@@ -176,7 +180,7 @@ function EncounterSheetInstance({
               {onRollQuantities && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onRollQuantities(); }}><i className="fas fa-dice" /> Rolar quantidades</button>}
               {onPlaceMembers && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</button>}
               {onStartCombat && !encounter.inCombat && <button type="button" className="button button-gold" onClick={onStartCombat}><i className="fas fa-dice-d20" /> Iniciar encontro</button>}
-              {encounter.supportsTreasure !== false && <button type="button" className="button button-gold" onClick={() => tabSelection.selectTab('inventory')}><i className="fas fa-trophy" /> Distribuir saque</button>}
+              {encounter.supportsTreasure !== false && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('inventory'); onOpenRewards?.(); }}><i className="fas fa-trophy" /> Distribuir saque</button>}
             </div>}
           </div>
           {encounter.difficulty && (
@@ -189,6 +193,7 @@ function EncounterSheetInstance({
           </div>
         </div>
 
+        {dataWarning && <p role="alert" className="encounter-data-warning">{dataWarning}</p>}
         <div className="tabs-row">
           <TidyTabs tabs={tabSelection.tabs} selectedTabId={tabSelection.selectedTabId}
               extraTabs={tabSelection.extraTabs} onTabSelected={tabSelection.selectTab}
@@ -358,13 +363,12 @@ function EncounterSheetInstance({
 
             <TidyPersistentTab active={tabSelection.isTabActive('description')} available={tabSelection.isTabAvailable('description')}>
               <div {...tabPanelAttributes('description', tabSelection.isTabActive('description'), 'tidy-tab description')}>
-                <div className="tab-content">
+                {descriptionPanel ? descriptionPanel(theme) : <div className="tab-content">
+                  {encounter.summary && <><h3>Resumo</h3><p className="font-default-longform" style={{ whiteSpace: 'pre-wrap' }}>{encounter.summary}</p></>}
                   <p className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
-                    {encounter.description && encounter.description.trim() !== ''
-                      ? encounter.description
-                      : 'Sem descrição do encontro.'}
+                    {encounter.description?.trim() ? encounter.description : 'Sem descrição do encontro.'}
                   </p>
-                </div>
+                </div>}
               </div>
             </TidyPersistentTab>
 

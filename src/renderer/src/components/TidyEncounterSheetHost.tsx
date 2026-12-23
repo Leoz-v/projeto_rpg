@@ -4,7 +4,8 @@ import type { EncounterMemberActions } from '../tidy/quadrone/sheets/TidyEncount
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import { EncounterCombatPanel } from './EncounterCombatPanel';
 import { EncounterPlanPanel } from './EncounterPlanPanel';
-import { EncounterTreasureTab } from './EncounterTreasureTab';
+import { EncounterTreasureTab, type TreasureDrawer } from './EncounterTreasureTab';
+import { EncounterDescriptionTab, type EncounterDescriptionDraft } from './EncounterDescriptionTab';
 import { buildEncounterData, encounterTokenIds, plannedEncounterMembers } from './tidy-encounter';
 import { EncounterManagement, EncounterEditPanel, useEncounterAction } from './EncounterManagement';
 import { useInventoryLabels } from './inventory-labels';
@@ -22,7 +23,11 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   const [modelDirty,setDirty] = useState(false);
   const [planDirty,setPlanDirty] = useState(false);
   const [treasureDirty,setTreasureDirty] = useState(false);
-  const dirty = modelDirty || planDirty || treasureDirty;
+  const [descriptionDraft,setDescriptionDraft] = useState<EncounterDescriptionDraft|null>(null);
+  const [treasureDrawer,setTreasureDrawer] = useState<TreasureDrawer>(null);
+  const [transferItem,setTransferItem] = useState<string>();
+  const descriptionDirty = descriptionDraft !== null;
+  const dirty = modelDirty || planDirty || treasureDirty || descriptionDirty;
   const [placementOpen, setPlacementOpen] = useState(false);
   const [variantName, setVariantName] = useState('');
   const [previewModel, setPreviewModel] = useState(false);
@@ -104,11 +109,11 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   const difficultyLabels = { low: 'Baixa', moderate: 'Moderada', high: 'Alta', beyond: 'Acima de alta', none: '' } as const;
   const difficulty = complete ? difficultyLabels[encounterDifficulty(levels, xp)] : '';
   const budget = { ...encounterBudget(levels), xp, minimumXp, complete };
-  const encounter = saved ? { ...live, id: saved.id, name: saved.name, description: saved.description,
+  const encounter = saved ? { ...live, id: saved.id, name: saved.name, description: saved.description, ...(saved.summary === undefined ? {} : {summary:saved.summary}),
     inventory: saved.inventory.items.map(i => ({ id: i.instanceId, name: label(i), quantity: i.quantity })),
     currency: saved.inventory.currency, supportsTreasure: true, wealth: groupWealth(saved.inventory.currency).value } : live;
   const select = (id: string) => {
-    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPlanDirty(false); setTreasureDirty(false); setPortraitError(null); };
+    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPlanDirty(false); setTreasureDirty(false); setDescriptionDraft(null); setTreasureDrawer(null); setTransferItem(undefined); setPortraitError(null); };
     if (dirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, change);
     else change();
   };
@@ -199,7 +204,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   };
   return <TidyEncounterSheet floating encounter={{ ...encounter, members, combatMembers, planned, quantitiesRolled: planned && selectedVariant.rolledQuantities !== undefined, budget, difficulty,
       ...(portrait ? { image: portrait } : {}),
-      description: [encounter.description, error].filter(Boolean).join('\n\n') }}
+      description: encounter.description }} dataWarning={error}
     isGm={view.info.role === 'gm'} unlocked={unlocked && !!saved} {...(saved ? { onToggleUnlocked: () => { setUnlocked(value => !value); } } : {})}
     onPlaceMembers={() => { setPlacementOpen(true); }}
     onRollQuantities={rollQuantities}
@@ -207,7 +212,9 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
     onRemovePortrait={saved?.image && unlocked && !dirty && !action.busy ? () => { void action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: null } }); } : undefined}
     portraitError={portraitError} {...(onStartCombat ? { onStartCombat } : {})}
     sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} onOpenReference={onOpenReference} /> : undefined}
-    combatPanel={place => saved && !view.state.combat ? <EncounterPlanPanel key={saved.id + ':' + (planned ? selectedVariant.name : 'placed')} view={view} encounter={saved} variant={planned ? selectedVariant : undefined} members={live.members} plannedMembers={selectedVariant ? plannedEncounterMembers(selectedVariant, blocks) : []} action={action} onDirty={setPlanDirty} onPlaceMembers={place} onOpenMember={onOpenMember} onVariant={changeVariant} blocked={modelDirty || treasureDirty} /> : <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
-    lootPanel={saved ? <EncounterTreasureTab key={saved.id} encounter={saved} view={view} action={action} blocked={modelDirty || planDirty} onDirty={setTreasureDirty} /> : undefined}
-    memberActions={memberActions} onOpenMember={onOpenMember} onClose={onClose} />;
+    combatPanel={place => saved && !view.state.combat ? <EncounterPlanPanel key={saved.id + ':' + (planned ? selectedVariant.name : 'placed')} view={view} encounter={saved} variant={planned ? selectedVariant : undefined} members={live.members} plannedMembers={selectedVariant ? plannedEncounterMembers(selectedVariant, blocks) : []} action={action} onDirty={setPlanDirty} onPlaceMembers={place} onOpenMember={onOpenMember} onVariant={changeVariant} blocked={modelDirty || treasureDirty || descriptionDirty} /> : <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
+    lootPanel={saved ? <EncounterTreasureTab key={saved.id} encounter={saved} view={view} action={action} blocked={modelDirty || planDirty || descriptionDirty} onDirty={setTreasureDirty} drawer={treasureDrawer} setDrawer={setTreasureDrawer} transferItem={transferItem} setTransferItem={setTransferItem} /> : undefined}
+    onOpenRewards={saved ? () => {setTransferItem(undefined);setTreasureDrawer('distribute');} : undefined}
+    descriptionPanel={theme => <EncounterDescriptionTab encounter={saved} description={encounter.description ?? ''} summary={saved?.summary ?? ''} theme={theme} draft={descriptionDraft} setDraft={setDescriptionDraft} action={action} blocked={modelDirty || planDirty || treasureDirty} />}
+    memberActions={memberActions} onOpenMember={onOpenMember} onClose={() => {if (action.busy) return; if(dirty) confirmThen({title:'Descartar alterações não salvas?',action:'Descartar',danger:true},onClose); else onClose();}} />;
 }

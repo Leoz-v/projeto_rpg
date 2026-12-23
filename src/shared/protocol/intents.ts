@@ -755,6 +755,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }) }),
   z.strictObject({ kind: z.literal('encounter.create'), data: EncounterDetailsSchema }),
   z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.description'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), summary: z.string().max(1000), description: z.string().max(4000) }) }),
   z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.portrait'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), image: Sha256Schema.nullable() }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.roll_hp'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema, row: z.int().min(0).max(MAX_COMBATANTS - 1), mode: z.enum(['roll','average']) }) }),

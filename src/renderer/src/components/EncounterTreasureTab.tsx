@@ -51,8 +51,11 @@ function useStock(encounter: SavedEncounter, view: TableView) {
   return valid ? loaded.items : fallback;
 }
 
-export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty }: {
+export type TreasureDrawer = 'add' | 'distribute' | null;
+export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty, drawer, setDrawer, transferItem, setTransferItem }: {
   encounter:SavedEncounter; view:TableView; action:Action; blocked:boolean; onDirty:(dirty:boolean)=>void;
+  drawer:TreasureDrawer; setDrawer:React.Dispatch<React.SetStateAction<TreasureDrawer>>;
+  transferItem:string|undefined; setTransferItem:(id:string|undefined)=>void;
 }) {
   const rows = useStock(encounter,view);
   const active = useTabPanelActive();
@@ -61,15 +64,12 @@ export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty
   const [menus] = useTidySetting('useContextMenu');
   const pins = useSheetPins('encounter-treasure:'+encounter.id);
   const [pinnedOnly,setPinnedOnly] = useState(false);
-  const [drawer,setDrawer] = useState<'add'|'distribute'|null>(null);
-  const [transferItem,setTransferItem] = useState<string>();
   const [reference,setReference] = useState<string|null>(null);
   const [expanded,setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [quantityDraft,setQuantityDraft] = useState<QuantityDraft|null>(null);
   const [moneyDraft,setMoneyDraft] = useState<{revision:number;currency:SavedEncounter['inventory']['currency']}|null>(null);
   const dirty = !!moneyDraft || !!quantityDraft;
   useEffect(()=>{onDirty(dirty);},[dirty,onDirty]);
-  useEffect(()=>()=>{onDirty(false);},[onDirty]);
   const disabled = action.busy || blocked || dirty;
   const dropId = 'encounter-treasure:' + encounter.id;
   const { setNodeRef, isOver } = useCompendiumDropTarget(dropId, {kind:'encounter',id:encounter.id}, !active || disabled);

@@ -328,3 +328,10 @@
 .tidy5e-sheet.quadrone.encounter .encounter-coins-footer input { min-width: 2.5rem; width: 3.4rem; }
 
 .tidy5e-sheet.quadrone.encounter .encounter-treasure-tab[data-compendium-over] { outline: 2px dashed var(--t5e-color-text-gold, #d9b16c); outline-offset: -2px; }
+
+.tidy5e-sheet.quadrone.encounter .encounter-description-tab { min-width: 0; width: 100%; }
+.tidy5e-sheet.quadrone.encounter .encounter-description-tab article { margin-bottom: .9rem; min-width: 0; }
+.tidy5e-sheet.quadrone.encounter .encounter-description-tab .editor { padding: .35rem 0; overflow-wrap: anywhere; }
+.tidy5e-sheet.quadrone.encounter .encounter-description-editor { display: flex; flex-direction: column; gap: .4rem; }
+.tidy5e-sheet.quadrone.encounter .encounter-description-editor textarea { width: 100%; min-height: 6rem; resize: vertical; }
+.tidy5e-sheet.quadrone.encounter .encounter-data-warning { padding: .25rem 1rem; }

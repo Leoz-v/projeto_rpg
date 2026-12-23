@@ -1006,6 +1006,7 @@ export interface TidyEncounterMember {
 export interface TidyEncounterSheetData {
   id: string;
   name: string;
+  summary?: string;
   image?: string | null;
   description?: string;
   difficulty?: string;

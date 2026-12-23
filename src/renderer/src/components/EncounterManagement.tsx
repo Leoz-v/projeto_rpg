@@ -102,7 +102,6 @@ function RosterEditor({ selected, tokens, combat, action, onDirty }: { selected:
     {conflict && <p role="alert">Encontro alterado. Descarte o rascunho.</p>}
     <fieldset disabled={busy || conflict} className="stack">
       <label>Nome<input value={draft.name} maxLength={100} onChange={(e) => { patch({ name: e.target.value }); }} required /></label>
-      <label>Descrição<textarea rows={3} value={draft.description} maxLength={4000} onChange={(e) => { patch({ description: e.target.value }); }} /></label>
       <p className="hint">Tokens existentes do mapa ({draft.tokenIds.length}/{MAX_COMBATANTS}); não cria novas criaturas.</p>
       {tokens.map((t) => <label key={t.id} className="check"><input type="checkbox" checked={draft.tokenIds.includes(t.id)} disabled={!draft.tokenIds.includes(t.id) && draft.tokenIds.length >= MAX_COMBATANTS} onChange={(e) => { patch({ tokenIds: e.target.checked ? [...draft.tokenIds, t.id] : draft.tokenIds.filter((id) => id !== t.id) }); }} /> {t.name} {t.dead ? '(morto)' : ''} · {t.id.slice(0, 8)}</label>)}
       {missing.length > 0 && <button type="button" onClick={() => { patch({ tokenIds: draft.tokenIds.filter((id) => !missing.includes(id)) }); }}>Remover {missing.length} referência(s) ausente(s)</button>}

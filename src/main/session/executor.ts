@@ -582,6 +582,7 @@ export class HostSession extends SessionContext {
         return mutateBastion(this, playerId, role, intent);
       case 'encounter.create':
       case 'encounter.update':
+      case 'encounter.description':
       case 'encounter.remove':
       case 'encounter.portrait':
       case 'encounter.blueprint.roll_hp':

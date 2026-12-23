@@ -2251,6 +2251,8 @@ export const EncounterDetailsSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, 'token repetido'),
 });
 export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
+  /** Resumo privado, separado da descrição completa; ausente em encontros antigos. */
+  summary: z.string().max(1000).optional(),
   id: UuidSchema, revision: z.int().positive(),
   blueprint: EncounterBlueprintSchema.optional(),
   combatPlan: EncounterCombatPlanSchema.optional(),

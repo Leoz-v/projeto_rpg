@@ -130,3 +130,45 @@ test('GM drops compendium items directly onto the selected encounter treasure ta
   await modal.getByRole('button',{name:'Adicionar item'}).click();
   await expect.poll(async()=>Object.values((await stateOf(gm)).encounters??{})[0]?.inventory.items.some(i=>i.itemId==='longsword')).toBe(true);
 });
+
+
+test('the GM edits separate private narratives, retains drafts across tabs and opens rewards from the header',async({table:{gm,player},open})=>{
+  await createMap(gm,'Narrativa');
+  const state=()=>stateOf(gm);
+  const mapId=(await state()).activeMapId;
+  if(!mapId)throw new Error('Missing map');
+  const request=async(intent:Intent)=>{
+    const result=await gm.page.evaluate(i=>(window as unknown as {vtt:VttApi}).vtt.sendIntent(i),intent);
+    expect(result).toMatchObject({ok:true,value:{status:'applied'}});
+  };
+  await request({kind:'encounter.create',data:{name:'Patrulha',description:'Texto antigo',mapId,tokenIds:[]}});
+  await openTool(gm,'Encontros');
+  const {page}=gm;
+  await page.getByRole('button',{name:'Ficha de encontro'}).click();
+  const sheet=page.locator('.tidy5e-sheet.encounter');
+  await page.getByRole('combobox',{name:'Encontro',exact:true}).selectOption({label:'Patrulha'});
+  await sheet.getByRole('tab',{name:'Descrição'}).click();
+  await expect(sheet.getByText('Texto antigo',{exact:true})).toBeVisible();
+  await sheet.getByRole('button',{name:'Editar: Resumo',exact:true}).click();
+  await sheet.getByRole('textbox',{name:'Resumo',exact:true}).fill('**Emboscada**');
+  await sheet.getByRole('tab',{name:/Criaturas/}).click();
+  await sheet.getByRole('tab',{name:'Descrição'}).click();
+  await expect(sheet.getByRole('textbox',{name:'Resumo',exact:true})).toHaveValue('**Emboscada**');
+  await sheet.getByRole('button',{name:'Salvar resumo'}).click();
+  await expect(sheet.locator('.summary-editor-container strong')).toHaveText('Emboscada');
+  await sheet.getByRole('button',{name:'Editar: Descrição',exact:true}).click();
+  await sheet.getByRole('textbox',{name:'Descrição',exact:true}).fill('Segredo <script>literal</script>');
+  await sheet.getByRole('button',{name:'Salvar descrição'}).click();
+  await expect(sheet.locator('.description-editor-container .editor')).toHaveText('Segredo <script>literal</script>');
+  expect(await sheet.locator('.description-editor-container script').count()).toBe(0);
+  await sheet.locator('.encounter-header-actions').getByRole('button',{name:'Distribuir saque'}).click();
+  await expect(sheet.getByRole('group',{name:'Dividir moedas do saque'})).toBeVisible();
+  const saved=Object.values((await state()).encounters??{})[0];
+  expect(saved).toMatchObject({summary:'**Emboscada**',description:'Segredo <script>literal</script>'});
+  expect((await stateOf(player)).encounters).toEqual({});
+  await gm.app.close();
+  const back=await open('Mestre');
+  await lobbyForm(back,'Hospedar mesa').getByRole('button',{name:'Hospedar'}).click();
+  await expect(chat(back)).toBeVisible();
+  expect(Object.values((await stateOf(back)).encounters??{})[0]).toEqual(saved);
+});

@@ -4487,6 +4487,34 @@ describe('HostSession: NPC published homebrew passive effects', () => {
   });
 });
 
+describe('Encounter summary and description', () => {
+  it('edits private narrative only, rejects stale or unauthorized writes and copies it to instantiated encounters', () => {
+    const session=setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7});
+    const {mapId}=withMap(session);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'Antigo',mapId,tokenIds:[]}}))).toBe(true);
+    const source=Object.values(session.state.encounters??{})[0];
+    if(!source)throw new Error('No encounter');
+    expect(source.summary).toBeUndefined();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    const blueprint={variants:[{name:'Normal',loot:[],enemies:[{monsterId:'goblin_warrior',min:1,positions:[{x:0,y:0}],equipment:[]}]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    const prior=session.state.encounters?.[source.id];
+    const intent:Intent={kind:'encounter.description',data:{encounterId:source.id,expectedRevision:2,summary:'**Emboscada**',description:'Segredo do mestre'}};
+    expect(rejection(session.handle(ANA.playerId,intent))).toBe('not_allowed');
+    expect(applied(run(intent))).toBe(true);
+    expect(session.state.encounters?.[source.id]).toEqual({...prior,revision:3,summary:'**Emboscada**',description:'Segredo do mestre'});
+    expect(rejection(run(intent))).toBe('rule_violation');
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    expect(applied(run({kind:'encounter.update',data:{encounterId:source.id,expectedRevision:3,name:'Guardas',description:'Segredo do mestre',mapId,tokenIds:[]}}))).toBe(true);
+    expect(session.state.encounters?.[source.id]?.summary).toBe('**Emboscada**');
+    expect(applied(run({kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:4,mapId,variant:'Normal',origin:{x:0,y:200}}}))).toBe(true);
+    const placed=Object.values(session.state.encounters??{}).find(e=>e.id!==source.id);
+    expect(placed).toMatchObject({summary:'**Emboscada**',description:'Segredo do mestre'});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
 describe('Encounter treasure entry quantity', () => {
   it('changes only the existing stock instance, rejects stale and player requests, and preserves magic identity', () => {
     const session = setup({item:id=>compendium.items.find(item=>item.id===id),itemProblems:()=>[]});

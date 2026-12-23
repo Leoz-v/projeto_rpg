@@ -9,7 +9,7 @@ import { clearPlanRolls, preserveVariantPlan, saveEncounterCombatPlan } from './
 import { createToken, roll } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.update' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.description' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.update' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -28,6 +28,7 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   if (!current || current.revision !== intent.data.expectedRevision) throw violation('Encontro alterado ou removido');
   const path = toPointer('encounters', current.id);
   const replace = (changes: Partial<SavedEncounter>): PatchOp => ({ op: 'replace', path, value: { ...current, ...changes, revision: current.revision + 1 } });
+  if (intent.kind === 'encounter.description') return [replace({ summary: intent.data.summary, description: intent.data.description })];
   if (intent.kind === 'encounter.portrait') {
     if (intent.data.image !== null) ctx.requireAsset(intent.data.image);
     return [replace({ image: intent.data.image })];
@@ -294,7 +295,7 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
   if (variant.combatPlan && includedCount + variant.combatPlan.events.length > MAX_COMBATANTS) throw violation('Limite de combatentes atingido');
   const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: variant.loot.filter(item => item.chance === 100 || (item.chance > 0 && ctx.deps.rng.roll(100) <= item.chance)).map(item => freshItem(ctx, item)) });
   return ctx.inSequence([], [...steps, () => {
-    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, mapId: map.id, tokenIds, inventory, ...(source.image === undefined ? {} : { image: source.image }), ...(variant.combatPlan ? { combatPlan: { members: placedMembers, events: variant.combatPlan.events } } : {}) };
+    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, ...(source.summary === undefined ? {} : { summary: source.summary }), mapId: map.id, tokenIds, inventory, ...(source.image === undefined ? {} : { image: source.image }), ...(variant.combatPlan ? { combatPlan: { members: placedMembers, events: variant.combatPlan.events } } : {}) };
     return [{ op: 'add', path: toPointer('encounters', encounter.id), value: encounter }];
   }]);
 }
