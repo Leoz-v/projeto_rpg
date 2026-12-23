@@ -11,12 +11,14 @@ async function walk(person: Person): Promise<string[]> {
   const overlay = tutorial(person);
   const missing: string[] = [];
   await expect(overlay).toBeVisible();
-  const total = Number((await overlay.locator('.tutorial-count').innerText()).split(' de ')[1]);
+  // `textContent`, e não `innerText`: o cartão nasce invisível, e o texto de um elemento invisível vem vazio.
+  const total = Number((await overlay.locator('.tutorial-count').textContent())?.split(' de ')[1]);
+  expect(total).toBeGreaterThan(0);
   for (let step = 1; step <= total; step++) {
     await expect(overlay.locator('.tutorial-count')).toHaveText(`${step} de ${total}`);
-    const title = await overlay.getByRole('heading').innerText();
     // O destaque já chegou neste passo, e não no anterior.
     await expect(overlay.locator('.tutorial-card')).toHaveAttribute('aria-busy', 'false');
+    const title = await overlay.getByRole('heading').innerText();
     // O primeiro passo de cada percurso completo é a apresentação, sem alvo.
     if (step > 1) await expect(overlay.locator('.tutorial-spotlight, .tutorial-missing').first(), title).toBeVisible();
     if (await overlay.locator('.tutorial-missing').isVisible()) missing.push(title);
@@ -100,4 +102,71 @@ test('help opens a single topic, with the keyboard, over the panel it needs', as
   await gm.page.keyboard.press('Escape');
   await expect(overlay).toHaveCount(0);
   await expect(gm.page.locator('#tool-sheets')).toHaveAttribute('aria-pressed', 'true');
+});
+
+/** Abre cada guia avançado pela ajuda, percorre e devolve os passos sem alvo na tela. */
+async function walkGuides(person: Person, shot?: string): Promise<string[]> {
+  const missing: string[] = [];
+  let count = 1;
+  for (let index = 0; index < count; index++) {
+    const help = await openHelp(person);
+    await help.getByRole('button', { name: 'Guias avançados' }).click();
+    const guides = help.locator('.help-topics button');
+    count = await guides.count();
+    if (index === count - 1 && shot) await person.page.screenshot({ path: shot });
+    await guides.nth(index).click();
+    missing.push(...await walk(person));
+  }
+  expect(count).toBeGreaterThan(0);
+  const help = await openHelp(person);
+  await help.getByRole('button', { name: 'Guias avançados' }).click();
+  await expect(help.locator('.help-done')).toHaveCount(count);
+  await person.page.keyboard.press('Escape');
+  return missing;
+}
+
+test('every advanced guide of the GM points to something on the table and leaves it as it was', async ({ hostedTable: { gm } }, info) => {
+  test.setTimeout(180_000);
+  await createMap(gm, 'Caverna');
+  const section = gm.page.getByRole('region', { name: 'Tabelas aleatórias' });
+  await openTool(gm, 'Encontros');
+  await expect(section).toHaveClass(/collapsed/);
+  // Só a faixa de turnos falta: não há combate.
+  expect(await walkGuides(gm, info.outputPath('guides.png'))).toEqual(['A faixa de turnos', 'Eventos na iniciativa', 'Regras e automação']);
+  await expect(gm.page.locator('#tool-encounters')).toHaveAttribute('aria-pressed', 'true');
+  await expect(section).toHaveClass(/collapsed/);
+});
+
+test('a guide opens the collapsed section it needs, and lists details and shortcuts', async ({ hostedTable: { gm } }, info) => {
+  await createMap(gm, 'Caverna');
+  const help = await openHelp(gm);
+  await help.getByRole('button', { name: 'Guias avançados' }).click();
+  await help.getByRole('button', { name: /^Tabelas aleatórias/ }).click();
+  const overlay = tutorial(gm);
+  await expect(gm.page.getByRole('region', { name: 'Tabelas aleatórias', includeHidden: true })).toHaveClass(/open/);
+  await expect(overlay.locator('.tutorial-tips li')).toHaveCount(2);
+  await expect(overlay.locator('.tutorial-card')).toHaveAttribute('aria-busy', 'false');
+  // O destaque chega à seção aberta e a cobre inteira (com a folga de 6 px, até a borda do painel).
+  const region = gm.page.getByRole('region', { name: 'Tabelas aleatórias', includeHidden: true });
+  await expect.poll(async () => {
+    const [light, target] = [await overlay.locator('.tutorial-spotlight').boundingBox(), await region.boundingBox()];
+    return light && target ? Math.abs(light.y - (target.y - 6)) : Infinity;
+  }).toBeLessThan(2);
+  await gm.page.screenshot({ path: info.outputPath('section.png') });
+  await gm.page.keyboard.press('Escape');
+  await (await openHelp(gm)).getByRole('button', { name: /^Mouse e teclado/ }).click();
+  await expect(overlay.locator('.tutorial-keys kbd').first()).toHaveText('W A S D');
+  await expect(overlay.locator('.tutorial-card')).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(async () => (await overlay.locator('.tutorial-spotlight').boundingBox())?.x ?? 0).toBeGreaterThan(200);
+  await gm.page.screenshot({ path: info.outputPath('keys.png') });
+});
+
+test('players and the lobby have advanced guides of their own', async ({ open, hostedTable: { gm, port } }) => {
+  test.setTimeout(150_000);
+  await createMap(gm, 'Caverna');
+  const player = await open('Ana');
+  expect(await walkGuides(player)).toEqual([]);
+  await joinTable(player, port);
+  await expect(player.page.locator('.map')).toBeVisible();
+  expect(await walkGuides(player)).toEqual(['Economia do turno']);
 });

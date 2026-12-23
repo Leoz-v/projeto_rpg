@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { ModalDialog, ModalTitle } from '../components/ModalDialog';
-import { markTutorialSeen, TUTORIAL_PLACES, type TutorialPlace, tutorialSeen } from './progress';
+import { guidesDone, markGuideDone, markTutorialSeen, TUTORIAL_PLACES, type TutorialPlace, tutorialSeen } from './progress';
 import { TutorialOverlay } from './TutorialOverlay';
-import { topicsFor, type TutorialNeeds, type TutorialTopic } from './topics';
+import { setGuideSection } from '../store/guide-focus';
+import { GUIDE_AREAS, guidesFor } from './guides';
+import type { TutorialNeeds, TutorialTopic } from './topic';
+import { topicsFor } from './topics';
 import './tutorial.css';
 
 interface Props {
@@ -13,7 +16,16 @@ interface Props {
 }
 
 /** O botão de ajuda, a lista de tópicos e o tutorial, que abre sozinho na primeira visita (nota 0312). */
-export function Tutorial({ place, prepare }: Props) {
+export function Tutorial({ place, prepare: prepareScreen }: Props) {
+  const guides = useMemo(() => guidesFor(place), [place]);
+  const [advanced, setAdvanced] = useState(false);
+  const [done, setDone] = useState(guidesDone);
+  // Sair da mesa no meio de um passo não pode deixar uma seção presa aberta.
+  useEffect(() => () => { setGuideSection(undefined); }, []);
+  const prepare = (needs: TutorialNeeds | null) => {
+    setGuideSection(needs?.section);
+    prepareScreen(needs);
+  };
   const topics = useMemo(() => topicsFor(place), [place]);
   const [menu, setMenu] = useState(false);
   const [run, setRun] = useState<{ topics: readonly TutorialTopic[]; index: number } | null>(() => tutorialSeen(place) ? null : { topics, index: 0 });
@@ -46,20 +58,27 @@ export function Tutorial({ place, prepare }: Props) {
             <button type="button" className="secondary" onClick={() => { setMenu(false); }}>Fechar</button>
           </header>
           <div className="help-body">
-            <button type="button" className="help-full" onClick={() => { start(topics); }}>
-              <Icon name="play" /> Ver o tutorial completo
-            </button>
-            <h3>Ou escolha um tópico</h3>
-            <ul className="unlist help-topics">
-              {topics.map((topic) => (
-                <li key={topic.id}>
-                  <button type="button" className="secondary" onClick={() => { start([topic]); }}>
-                    <Icon name={topic.icon} />
-                    <span><strong>{topic.title}</strong><small>{topic.summary}</small></span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="help-levels" role="group" aria-label="Nível da ajuda">
+              <button type="button" className="secondary" aria-pressed={!advanced} onClick={() => { setAdvanced(false); }}>Tutorial básico</button>
+              <button type="button" className="secondary" aria-pressed={advanced} onClick={() => { setAdvanced(true); }}>Guias avançados</button>
+            </div>
+            {!advanced && <>
+              <button type="button" className="help-full" onClick={() => { start(topics); }}>
+                <Icon name="play" /> Ver o tutorial completo
+              </button>
+              <h3>Ou escolha um tópico</h3>
+              <TopicList topics={topics} onPick={(topic) => { start([topic]); }} />
+            </>}
+            {advanced && <>
+              <p className="hint">Cada guia mostra uma ferramenta a fundo, em poucos passos. Leia quando precisar dela.</p>
+              {GUIDE_AREAS.map((area) => {
+                const here = guides.filter((guide) => guide.area === area);
+                return here.length > 0 && <section key={area} aria-label={area}>
+                  <h3>{area}</h3>
+                  <TopicList topics={here} done={done} onPick={(topic) => { start([topic]); }} />
+                </section>;
+              })}
+            </>}
             {place === 'lobby' && <p className="hint">Dentro de uma mesa, este botão traz os tópicos de fichas, mapa, combate e chat.</p>}
           </div>
         </ModalDialog>
@@ -76,8 +95,29 @@ export function Tutorial({ place, prepare }: Props) {
             setMenu(true);
           }}
           // Quem pula não quer ser interrompido de novo ao entrar numa mesa.
-          onClose={(reason) => { stop(reason === 'skip' && full ? TUTORIAL_PLACES : [place]); }} />
+          onClose={(reason) => {
+            const guide = guides.find((each) => each.id === run.topics[0]?.id);
+            if (reason === 'done' && guide) {
+              markGuideDone(guide.id);
+              setDone([...done, guide.id]);
+            }
+            stop(reason === 'skip' && full ? TUTORIAL_PLACES : [place]);
+          }} />
       )}
     </>
   );
+}
+
+function TopicList({ topics, done, onPick }: { topics: readonly TutorialTopic[]; done?: readonly string[]; onPick: (topic: TutorialTopic) => void }) {
+  return <ul className="unlist help-topics">
+    {topics.map((topic) => (
+      <li key={topic.id}>
+        <button type="button" className="secondary" onClick={() => { onPick(topic); }}>
+          <Icon name={topic.icon} />
+          <span><strong>{topic.title}</strong><small>{topic.summary}</small></span>
+          {done?.includes(topic.id) && <span className="help-done"><Icon name="check" /><small>Lido</small></span>}
+        </button>
+      </li>
+    ))}
+  </ul>;
 }

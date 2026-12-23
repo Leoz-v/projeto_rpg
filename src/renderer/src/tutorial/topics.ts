@@ -1,7 +1,5 @@
-import type { ComponentProps } from 'react';
-import type { Icon } from '../components/Icon';
-import type { TableTool } from '../components/TableTools';
 import type { TutorialPlace } from './progress';
+import { GM, NO_MAP, PLAYER, TABLE, type TutorialStep, type TutorialTopic } from './topic';
 
 /**
  * O conteúdo do tutorial (nota 0312), só dados. Cada passo aponta para um
@@ -9,41 +7,9 @@ import type { TutorialPlace } from './progress';
  * falha se um deles deixar de existir.
  */
 
-/** O que a tela precisa mostrar antes do passo. */
-export interface TutorialNeeds {
-  tool?: TableTool;
-  chat?: true;
-  /** Na tela inicial: o formulário do mestre ou o do jogador. */
-  lobby?: 'host' | 'join';
-}
-
-export interface TutorialStep {
-  title: string;
-  text: string;
-  /** Sem alvo, o passo fica no centro da tela. */
-  target?: string;
-  needs?: TutorialNeeds;
-  /** O que dizer quando o alvo não está na tela (ex.: sem mapa aberto). */
-  missing?: string;
-}
-
-export interface TutorialTopic {
-  id: string;
-  title: string;
-  summary: string;
-  icon: ComponentProps<typeof Icon>['name'];
-  places: readonly TutorialPlace[];
-  steps: readonly TutorialStep[];
-}
-
-const GM = ['gm'] as const;
-const PLAYER = ['player'] as const;
-const TABLE = ['gm', 'player'] as const;
-
-const NO_MAP = 'Aparece quando há um mapa aberto na mesa.';
 const HELP: TutorialStep = {
   title: 'Ajuda sempre à mão',
-  text: 'Este botão abre o tutorial de novo, completo ou só no tópico em que você tem dúvida.',
+  text: 'Este botão abre o tutorial de novo, completo ou só no tópico em que você tem dúvida. Em Guias avançados, cada ferramenta é explicada a fundo.',
   target: '.help-button',
 };
 
@@ -162,7 +128,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     steps: [
       { title: 'Paredes e portas', text: 'Desenhe paredes, portas e janelas no mapa 2D. Elas bloqueiam a visão e o movimento.', target: '.map .map3d-hud [aria-label="Paredes"]', missing: 'Aparece com um mapa 2D aberto.' },
       { title: 'Luz', text: 'Defina a luz do ambiente e coloque tochas e outras fontes. A visão de cada personagem leva isso em conta.', target: '.map .map3d-hud [aria-label="Luz"]', missing: NO_MAP },
-      { title: 'Área livre', text: 'Coloca uma área no mapa, como fumaça ou escuridão, sem precisar de uma magia.', target: '.map-areas', missing: 'Aparece com um mapa 2D aberto.' },
+      { title: 'Área livre', text: 'Marca uma área no mapa para o grupo ver, como fumaça ou terreno difícil, sem precisar de uma magia.', target: '.map-areas', missing: 'Aparece com um mapa 2D aberto.' },
     ],
   },
   {

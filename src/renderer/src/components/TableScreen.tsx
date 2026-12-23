@@ -41,7 +41,7 @@ import { type MapViewerMode, MapView } from './MapView';
 import { readSectionOpen, SidebarSection, writeSectionOpen } from './SidebarSection';
 import { TableTools, ToolDrawer, type TableTool } from './TableTools';
 import { Tutorial } from '../tutorial/Tutorial';
-import type { TutorialNeeds } from '../tutorial/topics';
+import type { TutorialNeeds } from '../tutorial/topic';
 
 function Players({ view }: { view: TableView }) {
   const players = Object.entries(view.state.players).sort(([, a], [, b]) => (a.role === b.role ? a.displayName.localeCompare(b.displayName, 'pt-BR') : a.role === 'gm' ? -1 : 1));
