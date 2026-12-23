@@ -1,0 +1,33 @@
+{
+  "formatVersion": 2,
+  "id": "signal",
+  "title": "Signal Magic",
+  "version": "1",
+  "ruleset": "dnd5e-2024",
+  "source": "signal",
+  "catalog": "catalog.json",
+  "assets": "assets/index.json",
+  "contract": {
+    "version": 1,
+    "namespace": "module:signal",
+    "targetSchema": "projeto-rpg/schemas@f1d177e062030fc60a72dbf3d5c3271e6cfb858d"
+  },
+  "producer": {
+    "version": "2.0.0",
+    "rulesSchema": "sha256:6567ee208a617b106a5fe12c77fc7345499b20e85b1da57ae71d0ced0f8079ce"
+  },
+  "report": "conversion-report.json",
+  "dependencies": "dependencies.json",
+  "packs": [
+    {
+      "id": "spells",
+      "title": "Spells",
+      "type": "spell",
+      "count": 3,
+      "format": "rules-engine",
+      "path": "packs/spells.json",
+      "supplement": "supplements/spells.json"
+    }
+  ],
+  "contentDigest": "7d0c2c62833aa636f7ac3792d6eea185dfc4cfe968ea90b161326cdb809e4684"
+}

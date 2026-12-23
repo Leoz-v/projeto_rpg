@@ -1,0 +1,347 @@
+{
+  "signal_0c8800c987270df42422": {
+    "_id": "f231c9e0456656d2",
+    "name": "Signal Bolt",
+    "type": "spell",
+    "system": {
+      "level": 1,
+      "school": "evo",
+      "properties": [
+        "vocal",
+        "somatic"
+      ],
+      "activation": {
+        "type": "action",
+        "value": 1
+      },
+      "range": {
+        "units": "ft",
+        "value": 60
+      },
+      "duration": {
+        "units": "inst"
+      },
+      "materials": {
+        "value": ""
+      },
+      "description": {
+        "value": "Make a ranged spell attack against a creature. On a hit, the target takes 2d6 lightning damage."
+      }
+    },
+    "flags": {
+      "compendiumStudio": {
+        "importer": "5etools-native",
+        "source": "HB",
+        "original": {
+          "source": "HB",
+          "level": 1,
+          "school": "V",
+          "time": [
+            {
+              "number": 1,
+              "unit": "action"
+            }
+          ],
+          "duration": [
+            {
+              "type": "instant"
+            }
+          ],
+          "range": {
+            "type": "point",
+            "distance": {
+              "type": "feet",
+              "amount": 60
+            }
+          },
+          "components": {
+            "v": true,
+            "s": true
+          },
+          "name": "Signal Bolt",
+          "spellAttack": [
+            "R"
+          ],
+          "damageInflict": [
+            "lightning"
+          ],
+          "entries": [
+            "Make a ranged spell attack against a creature. On a hit, the target takes {@damage 2d6} lightning damage."
+          ]
+        },
+        "review": [],
+        "automation": {
+          "version": 1,
+          "spellId": "signal_0c8800c987270df42422",
+          "source": {
+            "name": "Signal Bolt",
+            "edition": "HB"
+          },
+          "baseLevel": 1,
+          "compatibility": "replace_resolution",
+          "generation": {
+            "kind": "native_damage"
+          },
+          "cost": {
+            "action": 1,
+            "spellResource": "normal_cast"
+          },
+          "trigger": {
+            "event": "spell_cast",
+            "actor": "caster"
+          },
+          "capabilities": [
+            "spell_attack"
+          ],
+          "bindings": {},
+          "steps": [
+            {
+              "op": "spell_attack",
+              "attackRange": "ranged",
+              "target": "cast.targets",
+              "damage": [
+                {
+                  "dice": "2d6",
+                  "type": "lightning"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "signal_3916eeb7d76149036046": {
+    "_id": "2919191ea9b04727",
+    "name": "Tidal Ring",
+    "type": "spell",
+    "system": {
+      "level": 1,
+      "school": "evo",
+      "properties": [
+        "vocal",
+        "somatic"
+      ],
+      "activation": {
+        "type": "action",
+        "value": 1
+      },
+      "range": {
+        "units": "ft",
+        "value": 60
+      },
+      "duration": {
+        "units": "inst"
+      },
+      "materials": {
+        "value": ""
+      },
+      "description": {
+        "value": "Each creature in a 10-foot-radius sphere makes a Dexterity saving throw. On a failed save, it takes 2d8 cold damage. On a successful save, it takes half as much damage.<br>The damage increases by 1d8 for each slot level above 1."
+      }
+    },
+    "flags": {
+      "compendiumStudio": {
+        "importer": "5etools-native",
+        "source": "HB",
+        "original": {
+          "source": "HB",
+          "level": 1,
+          "school": "V",
+          "time": [
+            {
+              "number": 1,
+              "unit": "action"
+            }
+          ],
+          "duration": [
+            {
+              "type": "instant"
+            }
+          ],
+          "range": {
+            "type": "point",
+            "distance": {
+              "type": "feet",
+              "amount": 60
+            }
+          },
+          "components": {
+            "v": true,
+            "s": true
+          },
+          "name": "Tidal Ring",
+          "savingThrow": [
+            "dexterity"
+          ],
+          "damageInflict": [
+            "cold"
+          ],
+          "entries": [
+            "Each creature in a 10-foot-radius sphere makes a Dexterity saving throw. On a failed save, it takes {@damage 2d8} cold damage. On a successful save, it takes half as much damage."
+          ],
+          "entriesHigherLevel": [
+            "The damage increases by {@scaledamage 2d8|1-9|1d8} for each slot level above 1."
+          ]
+        },
+        "review": [],
+        "automation": {
+          "version": 1,
+          "spellId": "signal_3916eeb7d76149036046",
+          "source": {
+            "name": "Tidal Ring",
+            "edition": "HB"
+          },
+          "baseLevel": 1,
+          "compatibility": "replace_resolution",
+          "generation": {
+            "kind": "native_damage"
+          },
+          "cost": {
+            "action": 1,
+            "spellResource": "normal_cast"
+          },
+          "trigger": {
+            "event": "spell_cast",
+            "actor": "caster"
+          },
+          "capabilities": [
+            "saving_throw",
+            "area_template",
+            "slot_scaling"
+          ],
+          "bindings": {
+            "area": {
+              "shape": "sphere",
+              "radius": 10
+            }
+          },
+          "steps": [
+            {
+              "op": "saving_throw",
+              "ability": "dex",
+              "onSuccess": "half",
+              "dc": "caster.spellSaveDc",
+              "target": "cast.targets",
+              "damage": [
+                {
+                  "dice": "2d8",
+                  "type": "cold",
+                  "perSlot": "1d8"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "signal_f452e93b4f26479dce98": {
+    "_id": "b026c3e888820a99",
+    "name": "Measured Spark",
+    "type": "spell",
+    "system": {
+      "level": 1,
+      "school": "evo",
+      "properties": [
+        "vocal",
+        "somatic"
+      ],
+      "activation": {
+        "type": "action",
+        "value": 1
+      },
+      "range": {
+        "units": "ft",
+        "value": 60
+      },
+      "duration": {
+        "units": "inst"
+      },
+      "materials": {
+        "value": ""
+      },
+      "description": {
+        "value": "One creature takes 1d4 force damage."
+      }
+    },
+    "flags": {
+      "compendiumStudio": {
+        "importer": "5etools-native",
+        "source": "HB",
+        "original": {
+          "source": "HB",
+          "level": 1,
+          "school": "V",
+          "time": [
+            {
+              "number": 1,
+              "unit": "action"
+            }
+          ],
+          "duration": [
+            {
+              "type": "instant"
+            }
+          ],
+          "range": {
+            "type": "point",
+            "distance": {
+              "type": "feet",
+              "amount": 60
+            }
+          },
+          "components": {
+            "v": true,
+            "s": true
+          },
+          "name": "Measured Spark",
+          "damageInflict": [
+            "force"
+          ],
+          "entries": [
+            "One creature takes {@damage 1d4} force damage."
+          ]
+        },
+        "review": [],
+        "automation": {
+          "version": 1,
+          "spellId": "signal_f452e93b4f26479dce98",
+          "source": {
+            "name": "Measured Spark",
+            "edition": "HB"
+          },
+          "baseLevel": 1,
+          "compatibility": "replace_resolution",
+          "generation": {
+            "kind": "native_damage"
+          },
+          "cost": {
+            "action": 1,
+            "spellResource": "normal_cast"
+          },
+          "trigger": {
+            "event": "spell_cast",
+            "actor": "caster"
+          },
+          "capabilities": [
+            "deal_damage"
+          ],
+          "bindings": {},
+          "steps": [
+            {
+              "op": "deal_damage",
+              "target": "cast.targets",
+              "damage": [
+                {
+                  "dice": "1d4",
+                  "type": "force"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

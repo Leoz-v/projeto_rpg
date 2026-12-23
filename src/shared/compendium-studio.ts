@@ -98,10 +98,15 @@ export const StudioReportSchema = z.object({
   images: z.object({ missing: z.array(z.unknown()).optional() }).optional(),
   spellAutomation: z.object({ path: PackagePath, version: z.literal(1), count: z.int().nonnegative().max(STUDIO_MAX_RECORDS) }).optional(),
 });
-export const StudioAutomationSchema = z.object({
+export const StudioAutomationSchema = z.strictObject({
   format: z.literal('compendium-studio/spell-automation'), version: z.literal(1),
-  spells: z.record(Id, z.object({ version: z.literal(1), spellId: Id, trigger: JsonObject, steps: z.array(JsonObject).min(1) }).loose()),
+  spells: z.record(Id, z.object({ version: z.literal(1), spellId: Id, trigger: JsonObject, steps: z.array(JsonObject).min(1).max(64) }).loose()),
 });
+export const StudioSpellReviewSchema = z.strictObject({
+  mode: z.enum(['compiled', 'native', 'manual']),
+  reason: z.string().max(300).optional(),
+});
+export type StudioSpellReview = z.infer<typeof StudioSpellReviewSchema>;
 
 export type StudioManifest = z.infer<typeof StudioManifestSchema>;
 export interface StudioPackPreview {
@@ -126,6 +131,7 @@ export interface StudioPreview {
   assets: number;
   dependencies: number;
   automation: number;
+  spellRules?: Record<StudioSpellReview['mode'], number> & { unsupported: number };
   importable: number;
   importLimitExceeded: boolean;
   externalDependencies?: StudioDependencyLock[];
@@ -205,6 +211,8 @@ export interface StudioLibraryDetail {
   sourcePack: string;
   folder?: string;
   hasAutomation: boolean;
+  spellRules?: StudioSpellReview;
+  mechanics?: string[];
   nativeAction?: StudioReferenceCapability;
   artwork?: string;
   token?: string;

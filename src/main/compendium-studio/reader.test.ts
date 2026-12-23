@@ -30,10 +30,40 @@ afterEach(async () => {
 
 describe('prévia de pacote Compendium Studio', () => {
   const contract = fileURLToPath(new URL('./fixtures/v2-contract/', import.meta.url));
-  it('confere as 14 coleções geradas pelo Studio, vínculos, arte e automação inerte', async () => {
+  it('compila a área e o dano só do programa e preserva a regra nativa quando as cópias divergem', async () => {
+    const root = await copyFixture(fileURLToPath(new URL('./fixtures/v2-combat/', import.meta.url)));
+    // Variante v2 sem cabeçalho de integridade para testar regras com arquivos distintos.
+    await mutate(root, 'manifest.json', StudioManifestSchema, manifest => {
+      delete manifest.contract;
+      delete manifest.contentDigest;
+    });
+    await mutate(root, 'packs/spells.json', StudioPackRecordsSchema, records => {
+      const spell = records.find(r => r.name === 'Tidal Ring');
+      if (!spell) throw new Error('Missing spell');
+      delete spell.area;
+      delete spell.resolution;
+    });
+    const path = join(root, 'manifest.json');
+    const first = await readStudioPackage(path);
+    expect(first.preview.spellRules?.compiled).toBe(3);
+    expect(first.entries.find(e => e.definition.name === 'Tidal Ring')?.definition).toMatchObject({
+      area: { shape: 'sphere', radius: 10 }, resolution: [{ kind: 'save', damage: [{ dice: '2d8', perSlot: '1d8' }] }],
+    });
+    const sidecar = join(root, 'spell-automation.json');
+    const original = await readFile(sidecar, 'utf8');
+    await writeFile(sidecar, original.replace('2d8', '8d8').replace('2d6', '6d6'));
+    const second = await readStudioPackage(path);
+    expect(second.preview.spellRules).toEqual({ compiled: 1, native: 1, manual: 1, unsupported: 2 });
+    expect(second.entries.find(e => e.definition.name === 'Tidal Ring')?.definition).toMatchObject({ resolution: [] });
+    expect(second.entries.find(e => e.definition.name === 'Signal Bolt')?.definition)
+      .toMatchObject({ resolution: [{ damage: [{ dice: '2d6' }] }] });
+  });
+
+  it('confere as 14 coleções geradas pelo Studio, vínculos, arte e teleporte compilado', async () => {
     const { preview, library, entries } = await readStudioPackage(join(contract, 'manifest.json'));
     expect(preview.packs.map(pack => pack.id).sort()).toEqual(Object.keys(STUDIO_COLLECTIONS).sort());
     expect(preview).toMatchObject({ records: 14, assets: 2, automation: 1, dependencies: 1, importable: 8 });
+    expect(preview.spellRules?.compiled).toBe(1);
     expect(library.namespace).toBe('module:prism');
     const classId = entries.find(entry => entry.kind === 'class')?.definition.id;
     expect(classId).toMatch(/^homebrew_cst_/);

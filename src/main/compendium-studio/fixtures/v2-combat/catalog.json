@@ -1,0 +1,23 @@
+{
+  "signal_0c8800c987270df42422": {
+    "name": "Signal Bolt",
+    "collection": "spells",
+    "sourcePack": "combat",
+    "sourceId": "f231c9e0456656d2",
+    "links": {}
+  },
+  "signal_3916eeb7d76149036046": {
+    "name": "Tidal Ring",
+    "collection": "spells",
+    "sourcePack": "combat",
+    "sourceId": "2919191ea9b04727",
+    "links": {}
+  },
+  "signal_f452e93b4f26479dce98": {
+    "name": "Measured Spark",
+    "collection": "spells",
+    "sourcePack": "combat",
+    "sourceId": "b026c3e888820a99",
+    "links": {}
+  }
+}

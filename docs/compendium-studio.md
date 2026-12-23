@@ -69,8 +69,8 @@ documentos sintéticos e dois PNGs da fixture anterior, sem Foundry.
 - Compatibilidade de schema usa temporariamente o prefixo homebrew (sem
   resolver vínculos ou gravar ids). É diagnóstico, não autorização de publicação.
 - A prévia informa a disponibilidade dos assets. A instalação valida os
-  bytes, o formato e os hashes antes de armazenar imagens. Programas de
-  automação permanecem inertes.
+  bytes, o formato e os hashes antes de armazenar imagens. Para magias,
+  a prévia separa regras compiladas, nativas e manuais.
 
 A fixture v2 de teste foi produzida pelo conversor Studio 01cf471b a partir
 de três documentos sintéticos (equipamento, magia e diário), sem conteúdo
@@ -93,8 +93,34 @@ Pendências:
   ampliação dos campos de referência reconhecidos.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
-- Interpretador declarativo de automações, com validação de capacidades e
-  fallback explícito. Nunca executar simultaneamente as duas resoluções.
+- Ampliar a cobertura de programas com várias etapas, reações e efeitos
+  persistentes, preservando a resolução única pelo Host.
+
+## Magias e automação (nota 0319)
+
+Em **Compêndio → Homebrew**, abra o pacote e confira os avisos da prévia.
+Depois de instalar, abra uma magia na biblioteca para conferir a área, o
+ataque ou a salvaguarda e o dano por círculo. Ative a revisão na campanha
+para disponibilizar a regra. O personagem precisa conhecer ou receber a
+magia. A conjuração usa as ações, os alvos e as rolagens normais da ficha.
+
+| Estado | O que acontece na mesa |
+| --- | --- |
+| Compilada | O programa inteiro corresponde a uma regra do motor. A conjuração usa essa regra uma vez. |
+| Nativa | A magia já traz uma regra válida. Um aviso indica se um programa foi ignorado e por quê. |
+| Manual | O mestre resolve os efeitos descritos no texto. Nenhum passo do programa é aplicado. |
+
+O compilador aceita uma etapa de ataque mágico, dano direto ou salvaguarda
+com dano integral na falha e metade ou zero no sucesso. Aceita os gabaritos
+nativos nas salvaguardas, progressão por círculo ou nível de truque, teleporte
+pessoal para espaço livre visível e retaliação com salvaguarda contra a
+origem do dano. Programas com capacidades adicionais ficam de fora por inteiro.
+
+No exemplo sintético `v2-combat`, **Tidal Ring** usa uma esfera de raio
+10 ft e uma salvaguarda de Destreza. O dano de frio é 2d8 no 1º círculo
+e 4d8 no 3º, com metade no sucesso. A biblioteca conserva a revisão anterior
+ao compilador. Para avaliar um programa antigo, reinstale o pacote e confira
+a nova revisão antes de trocar a ativa.
 
 ## Importação inicial como rascunhos (nota 0293)
 
@@ -138,8 +164,8 @@ O painel de detalhes trata o texto como conteúdo inerte e mostra imagens
 verificadas da própria revisão em páginas de diário e resultados de tabelas.
 Uma imagem ausente ou incompatível recebe um aviso. Vínculos internos
 abrem a entrada correspondente. **Voltar à referência** recupera a anterior.
-O painel avisa se o documento exceder os limites da prévia. Os programas
-de automação continuam armazenados sem execução.
+O painel avisa se o documento exceder os limites da prévia. A biblioteca
+guarda o programa original e o diagnóstico da compilação local.
 
 A biblioteca permite navegar pastas aninhadas, copiar páginas de texto
 para diários nativos de personagens ou NPCs, rolar tabelas declarativas

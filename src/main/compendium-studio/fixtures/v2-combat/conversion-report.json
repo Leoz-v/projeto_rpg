@@ -1,0 +1,127 @@
+{
+  "converted": {
+    "spells": 3
+  },
+  "skipped": [],
+  "review": [
+    {
+      "id": "signal_0c8800c987270df42422",
+      "name": "Signal Bolt",
+      "reason": "No supported base class association resolved"
+    },
+    {
+      "id": "signal_0c8800c987270df42422",
+      "name": "Signal Bolt",
+      "reason": "Base spell damage automated; secondary effects and special targeting remain descriptive"
+    },
+    {
+      "id": "signal_3916eeb7d76149036046",
+      "name": "Tidal Ring",
+      "reason": "No supported base class association resolved"
+    },
+    {
+      "id": "signal_3916eeb7d76149036046",
+      "name": "Tidal Ring",
+      "reason": "Base spell damage automated; secondary effects and special targeting remain descriptive"
+    },
+    {
+      "id": "signal_f452e93b4f26479dce98",
+      "name": "Measured Spark",
+      "reason": "No supported base class association resolved"
+    },
+    {
+      "id": "signal_f452e93b4f26479dce98",
+      "name": "Measured Spark",
+      "reason": "Base spell damage automated; secondary effects and special targeting remain descriptive"
+    }
+  ],
+  "fallback": [],
+  "obsoleteIndexLinks": [],
+  "effectOrigins": [],
+  "idCollisions": [],
+  "dependencyIssues": [],
+  "notes": [
+    "Rules entries are schema-validated. Spells and creature actions include reference text.",
+    "The catalog maps stable IDs to artwork, folder membership and links. Supplement files preserve embedded records, formulas, advancements and effects for each entry.",
+    "Foundry activities, scripts, choices and conditional effects can require manual implementation in a rules engine.",
+    "Standalone 5etools entries are normalized intermediate documents, not actual Foundry exports. Original entities are retained in flags and supplements; inspect review entries."
+  ],
+  "missingDependencies": [],
+  "dependencies": 0,
+  "images": {
+    "files": 0,
+    "sources": 0,
+    "missing": [],
+    "substitutions": [],
+    "wildcardIssues": [],
+    "physicalSources": 0
+  },
+  "externalLinks": [],
+  "spellArtwork": {
+    "coverage": {
+      "signal_0c8800c987270df42422": {
+        "name": "Signal Bolt",
+        "attempted": [
+          "modules/plutonium/media/icon/spell/hb-signal-bolt.webp",
+          "modules/plutonium/media/icon/spell-book.svg"
+        ],
+        "status": "missing",
+        "strategy": "unavailable"
+      },
+      "signal_3916eeb7d76149036046": {
+        "name": "Tidal Ring",
+        "attempted": [
+          "modules/plutonium/media/icon/spell/hb-tidal-ring.webp",
+          "modules/plutonium/media/icon/spell-book.svg"
+        ],
+        "status": "missing",
+        "strategy": "unavailable"
+      },
+      "signal_f452e93b4f26479dce98": {
+        "name": "Measured Spark",
+        "attempted": [
+          "modules/plutonium/media/icon/spell/hb-measured-spark.webp",
+          "modules/plutonium/media/icon/spell-book.svg"
+        ],
+        "status": "missing",
+        "strategy": "unavailable"
+      }
+    },
+    "counts": {
+      "illustration": 0,
+      "spell_icon": 0,
+      "generic_icon": 0,
+      "source_image": 0,
+      "missing": 3
+    }
+  },
+  "spellAutomation": {
+    "path": "spell-automation.json",
+    "version": 1,
+    "count": 3,
+    "coverage": {
+      "signal_0c8800c987270df42422": {
+        "name": "Signal Bolt",
+        "status": "program",
+        "generation": {
+          "kind": "native_damage"
+        }
+      },
+      "signal_3916eeb7d76149036046": {
+        "name": "Tidal Ring",
+        "status": "program",
+        "generation": {
+          "kind": "native_damage"
+        }
+      },
+      "signal_f452e93b4f26479dce98": {
+        "name": "Measured Spark",
+        "status": "program",
+        "generation": {
+          "kind": "native_damage"
+        }
+      }
+    }
+  },
+  "unresolvedLinks": []
+}

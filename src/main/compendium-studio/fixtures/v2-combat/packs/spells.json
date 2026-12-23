@@ -1,0 +1,98 @@
+[
+  {
+    "id": "signal_0c8800c987270df42422",
+    "name": "Signal Bolt",
+    "level": 1,
+    "school": "evocation",
+    "castingTime": "1 action",
+    "range": "60 ft",
+    "components": {
+      "verbal": true,
+      "somatic": true
+    },
+    "duration": "Instantaneous",
+    "concentration": false,
+    "ritual": false,
+    "classes": [],
+    "description": "Make a ranged spell attack against a creature. On a hit, the target takes 2d6 lightning damage.",
+    "resolution": [
+      {
+        "damage": [
+          {
+            "dice": "2d6",
+            "type": "lightning"
+          }
+        ],
+        "kind": "attack",
+        "attackKind": "ranged",
+        "onHitConditions": []
+      }
+    ]
+  },
+  {
+    "id": "signal_3916eeb7d76149036046",
+    "name": "Tidal Ring",
+    "level": 1,
+    "school": "evocation",
+    "castingTime": "1 action",
+    "range": "60 ft",
+    "components": {
+      "verbal": true,
+      "somatic": true
+    },
+    "duration": "Instantaneous",
+    "concentration": false,
+    "ritual": false,
+    "classes": [],
+    "description": "Each creature in a 10-foot-radius sphere makes a Dexterity saving throw. On a failed save, it takes 2d8 cold damage. On a successful save, it takes half as much damage.\nThe damage increases by 1d8 for each slot level above 1.",
+    "resolution": [
+      {
+        "damage": [
+          {
+            "dice": "2d8",
+            "type": "cold",
+            "perSlot": "1d8"
+          }
+        ],
+        "kind": "save",
+        "ability": "dex",
+        "onSuccess": "half",
+        "onFailConditions": [],
+        "onFailEffects": [],
+        "options": []
+      }
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 10
+    }
+  },
+  {
+    "id": "signal_f452e93b4f26479dce98",
+    "name": "Measured Spark",
+    "level": 1,
+    "school": "evocation",
+    "castingTime": "1 action",
+    "range": "60 ft",
+    "components": {
+      "verbal": true,
+      "somatic": true
+    },
+    "duration": "Instantaneous",
+    "concentration": false,
+    "ritual": false,
+    "classes": [],
+    "description": "One creature takes 1d4 force damage.",
+    "resolution": [
+      {
+        "damage": [
+          {
+            "dice": "1d4",
+            "type": "force"
+          }
+        ],
+        "kind": "damage"
+      }
+    ]
+  }
+]
