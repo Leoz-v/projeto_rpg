@@ -31,7 +31,7 @@ export function useEncounterAction() {
 type Action = ReturnType<typeof useEncounterAction>;
 const details = (e: SavedEncounter) => ({ name: e.name, description: e.description, mapId: e.mapId, tokenIds: e.tokenIds, revision: e.revision });
 
-export function EncounterManagement({ view, mapId, selected, select, action, unlocked = false, onEdit, placementOpen, setPlacementOpen }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; select: (id: string) => void; action: Action; unlocked?: boolean; onEdit?: () => void; placementOpen: boolean; setPlacementOpen: (open: boolean) => void }) {
+export function EncounterManagement({ view, mapId, selected, select, action, unlocked = false, onEdit, placementOpen, setPlacementOpen, preferredVariant, dirty = false }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; select: (id: string) => void; action: Action; unlocked?: boolean; onEdit?: () => void; placementOpen: boolean; setPlacementOpen: (open: boolean) => void; preferredVariant?: string | undefined; dirty?: boolean }) {
   const { busy, error, run } = action;
   const saved = Object.values(view.state.encounters ?? {}).filter((e) => e.mapId === mapId);
   const hiddenCount = selected ? selected.tokenIds.filter(id => view.state.tokens[id]?.hidden).length : 0;
@@ -43,7 +43,7 @@ export function EncounterManagement({ view, mapId, selected, select, action, unl
       <label>Novo encontro<input value={newName} maxLength={100} required onChange={(e) => { setNewName(e.target.value); }} /></label>
       <button type="submit" disabled={busy || !newName.trim() || Object.keys(view.state.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS}>Criar</button>
     </form></div>
-    <BlueprintPanel open={placementOpen} onOpen={setPlacementOpen} view={view} mapId={mapId} selected={selected} action={action} />
+    <BlueprintPanel key={(selected?.id ?? mapId) + ':' + (preferredVariant ?? '')} preferredVariant={preferredVariant} dirty={dirty} open={placementOpen} onOpen={setPlacementOpen} view={view} mapId={mapId} selected={selected} action={action} />
     {selected && !unlocked && <button type="button" className="button button-small" onClick={onEdit}>Editar composição</button>}
     {selected && !unlocked && hiddenCount > 0 && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Revelar todos os tokens ocultos deste encontro?', detail: 'Cada jogador passa a ver os que a visão dele alcança.', action: 'Revelar' }, () => { void run({ kind: 'encounter.reveal', data: base(selected) }); }); }}>Revelar tokens ocultos ({hiddenCount})</button>}
   </section>;
@@ -57,11 +57,11 @@ export function EncounterEditPanel({ view, selected, action, onDirty }: { view: 
     <details><summary>Dados do encontro e tokens já colocados</summary><RosterEditor key={selected.id} selected={selected} tokens={tokens} combat={view.state.combat !== null} action={action} onDirty={setRosterDirty} /></details>
   </div>;
 }
-function BlueprintPanel({ view, mapId, selected, action, open, onOpen }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; action: Action; open: boolean; onOpen: (open: boolean) => void }) {
+function BlueprintPanel({ view, mapId, selected, action, open, onOpen, preferredVariant, dirty }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; action: Action; open: boolean; onOpen: (open: boolean) => void; preferredVariant: string | undefined; dirty: boolean }) {
   const { run, busy } = action;
   const [hidden, setHidden] = useState(false);
   const [sourceId, setSource] = useState('');
-  const [variant, setVariant] = useState('');
+  const [variant, setVariant] = useState(preferredVariant ?? '');
   const [x, setX] = useState('0');
   const [y, setY] = useState('0');
   const templates = Object.values(view.state.encounters ?? {}).filter(e => e.blueprint);
@@ -74,10 +74,13 @@ function BlueprintPanel({ view, mapId, selected, action, open, onOpen }: { view:
     <label>Modelo<select value={source?.id ?? ""} disabled={busy} onChange={e => { setSource(e.target.value); setVariant(''); }}><option value="">Selecionar…</option>{templates.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
     {source && chosen && <>
       <label>Dificuldade / variante<select value={chosen.name} onChange={e => { setVariant(e.target.value); }}>{variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>
+      {dirty && <p className="hint">Salve ou descarte as alterações antes de colocar ou rolar quantidades.</p>}
+      {chosen.rolledQuantities && <p role="status">Pré-rolado: {chosen.rolledQuantities.reduce((sum, count) => sum + count, 0)} criaturas. Estes valores serão usados na colocação.</p>}
+      <button type="button" disabled={busy || dirty} onClick={() => { void run({ kind: 'encounter.blueprint.roll_quantities', data: { ...base(source), variant: chosen.name } }); }}>Rolar quantidades da variante</button>
       <label className="check"><input type="checkbox" checked={hidden} disabled={busy} onChange={e => { setHidden(e.target.checked); }} /> Criar tokens ocultos para os jogadores</label>
       <label>Origem X (células)<input type="number" min={0} max={199} value={x} onChange={e => { setX(e.target.value); }} /></label>
       <label>Origem Y (células)<input type="number" min={0} max={199} value={y} onChange={e => { setY(e.target.value); }} /></label>
-      <button type="button" disabled={busy || !!view.state.combat || !number(x, 0, 199) || !number(y, 0, 199)} onClick={() => {
+      <button type="button" disabled={busy || dirty || !!view.state.combat || !number(x, 0, 199) || !number(y, 0, 199)} onClick={() => {
         void run({ kind: 'encounter.instantiate', data: { ...base(source), mapId, hidden, variant: chosen.name, origin: { x: Number(x) * WORLD_UNITS_PER_CELL, y: Number(y) * WORLD_UNITS_PER_CELL } } });
       }}>Instanciar no mapa</button>
     </>}

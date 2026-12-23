@@ -4532,6 +4532,43 @@ describe('Encounter coin splitting', () => {
 });
 
 describe('Reusable encounter blueprints', () => {
+  it('pre-rolls quantities privately, preserves them during placement, and inherits independent artwork', () => {
+    let face = 2;
+    const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, rng: { roll: sides => Math.min(face, sides) } });
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({ kind: 'encounter.create', data: { name: 'Patrulha', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Expected saved encounter');
+    const current = () => session.state.encounters?.[source.id];
+    const blueprint = { variants: [{ name: 'Normal', enemies: [{ monsterId: 'goblin_warrior', min: 1, quantityFormula: '1d4', positions: Array.from({length: 4}, (_, i) => ({ x: 100 * i, y: 0 })), equipment: [] }], loot: [] }] };
+    expect(applied(run({kind: 'encounter.blueprint.save', data: {encounterId: source.id, expectedRevision: 1, blueprint}}))).toBe(true);
+    const roll: Intent = {kind: 'encounter.blueprint.roll_quantities', data: {encounterId: source.id, expectedRevision: 2, variant: 'Normal'}};
+    expect(rejection(session.handle(ANA.playerId, roll))).toBe('not_allowed');
+    expect(applied(run(roll))).toBe(true);
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
+    expect(rejection(run(roll))).toBe('rule_violation');
+    const portrait: Intent = {kind: 'encounter.portrait', data: {encounterId: source.id, expectedRevision: 3, image: KNOWN_IMAGE}};
+    expect(rejection(session.handle(ANA.playerId, portrait))).toBe('not_allowed');
+    expect(rejection(run({...portrait, data: {...portrait.data, image: 'f'.repeat(64)}}))).toBe('rule_violation');
+    expect(applied(run(portrait))).toBe(true);
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    face = 4;
+    expect(applied(run({kind: 'encounter.instantiate', data: {encounterId: source.id, expectedRevision: 4, mapId, variant: 'Normal', origin: {x: 0, y: 200}}}))).toBe(true);
+    const instance = Object.values(session.state.encounters ?? {}).find(e => e.id !== source.id);
+    expect(instance?.tokenIds).toHaveLength(2);
+    expect(instance?.image).toBe(KNOWN_IMAGE);
+    expect(instance?.tokenIds.every(id => session.state.tokens[id]?.image !== KNOWN_IMAGE)).toBe(true);
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
+    const forged = {variants: [{...blueprint.variants[0], name: 'Normal', enemies: blueprint.variants[0]?.enemies ?? [], loot: [], rolledQuantities: [4]}]};
+    expect(applied(run({kind: 'encounter.blueprint.save', data: {encounterId: source.id, expectedRevision: 4, blueprint: forged}}))).toBe(true);
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toBeUndefined();
+    expect(current()?.image).toBe(KNOWN_IMAGE);
+    expect(applied(run({kind: 'encounter.portrait', data: {encounterId: source.id, expectedRevision: 5, image: null}}))).toBe(true);
+    expect(current()?.image).toBeNull();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('deploys independent fresh rosters and loot, rejects occupied positions and player edits', () => {
     const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], rng: { roll: sides => sides } });
     const { mapId } = withMap(session);

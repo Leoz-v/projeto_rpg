@@ -749,6 +749,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.create'), data: EncounterDetailsSchema }),
   z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.portrait'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), image: Sha256Schema.nullable() }) }),
+  z.strictObject({ kind: z.literal('encounter.blueprint.roll_quantities'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.save'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), blueprint: EncounterBlueprintSchema }) }),
   /** O Host sorteia um grupo dentro do orçamento de XP e o escreve no chat do mestre (nota 0327). */
   z.strictObject({ kind: z.literal('encounter.generate'), data: EncounterRequestSchema }),

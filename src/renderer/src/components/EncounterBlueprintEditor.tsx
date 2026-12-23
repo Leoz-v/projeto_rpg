@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MonsterSummary } from '../../../shared/ipc';
 import { EncounterBlueprintSchema, MAX_COMBATANTS, WORLD_UNITS_PER_CELL, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { crLabel } from './sheet-labels';
+import { encounterQuantityBounds } from '../../../shared/encounter-quantities';
 
 type Variant = EncounterBlueprint['variants'][number];
 type Enemy = Variant['enemies'][number];
@@ -27,7 +28,7 @@ export function resizeEncounterEnemy(variant: Variant, index: number, maximum: n
 
 export function addEncounterEnemy(variant: Variant, monsterId: string): Variant {
   if (total(variant) >= MAX_COMBATANTS) return variant;
-  const index = variant.enemies.findIndex(row => row.monsterId === monsterId && row.equipment.length === 0);
+  const index = variant.enemies.findIndex(row => row.monsterId === monsterId && row.equipment.length === 0 && row.quantityFormula === undefined);
   const existing = variant.enemies[index];
   if (existing) return resizeEncounterEnemy(variant, index, existing.positions.length + 1);
   const next = { ...variant, enemies: [...variant.enemies, { monsterId, min: 0, positions: [], equipment: [] }] };
@@ -52,9 +53,24 @@ export function EncounterBlueprintEditor({ selected, action, onDirty }: { select
   const activeIndex = Math.min(index, draft.variants.length - 1);
   const conflict = stored !== null && stored.revision !== selected.revision;
   const disabled = action.busy || conflict || json !== null;
-  const change = (value: EncounterBlueprint) => { setStored(old => ({ revision: old?.revision ?? selected.revision, value })); setError(''); };
+  const change = (value: EncounterBlueprint) => { setStored(old => ({ revision: old?.revision ?? selected.revision, value: { variants: value.variants.map(({ name, enemies, loot }) => ({ name, enemies, loot })) } })); setError(''); };
   const changeVariant = (next: Variant) => { change({ variants: draft.variants.map((entry, i) => i === activeIndex ? next : entry) }); };
   const changeEnemy = (i: number, next: Enemy) => { changeVariant({ ...variant, enemies: variant.enemies.map((entry, j) => i === j ? next : entry) }); };
+  const applyFormula = (i: number, raw: string): string | null => {
+    const row = variant.enemies[i];
+    if (!row) return 'Criatura indisponível.';
+    if (!raw.trim()) {
+      const rest = { ...row };
+      delete rest.quantityFormula;
+      changeEnemy(i, rest);
+      return null;
+    }
+    const bounds = encounterQuantityBounds(raw);
+    if (!bounds || total(variant) - row.positions.length + bounds.max > MAX_COMBATANTS) return 'Use uma fórmula de dados válida, com resultados de 0 a 50 e dentro do limite da variante.';
+    const resized = resizeEncounterEnemy(variant, i, bounds.max);
+    changeVariant({ ...resized, enemies: resized.enemies.map((enemy, j) => j === i ? { ...enemy, min: bounds.min, quantityFormula: bounds.formula } : enemy) });
+    return null;
+  };
   const monsterIds = JSON.stringify([...new Set(draft.variants.flatMap(v => v.enemies.map(row => row.monsterId)))].sort());
   useEffect(() => {
     let live = true;
@@ -111,12 +127,13 @@ export function EncounterBlueprintEditor({ selected, action, onDirty }: { select
         return <div key={i} className="encounter-planned-entry">
           <div className="tidy-table-row">
             <div className="tidy-table-cell primary encounter-planned-name">{monster?.image && <img src={'vtt-asset://' + monster.image} alt="" />}<span>{name}</span></div>
-            <div className="tidy-table-cell"><input aria-label={'Quantidade mínima de ' + name} type="number" min={0} max={row.positions.length} value={row.min} disabled={disabled} onChange={e => { const n = number(e.target.value, 0, row.positions.length); if (n !== undefined) changeEnemy(i, { ...row, min: n }); }} /></div>
-            <div className="tidy-table-cell"><input aria-label={'Quantidade máxima de ' + name} type="number" min={1} max={MAX_COMBATANTS - total(variant) + row.positions.length} value={row.positions.length} disabled={disabled} onChange={e => { const n = number(e.target.value, 1, MAX_COMBATANTS - total(variant) + row.positions.length); if (n !== undefined) changeVariant(resizeEncounterEnemy(variant, i, n)); }} /></div>
+            <div className="tidy-table-cell"><input aria-label={'Quantidade mínima de ' + name} type="number" min={0} max={row.positions.length} value={row.min} disabled={disabled || row.quantityFormula !== undefined} onChange={e => { const n = number(e.target.value, 0, row.positions.length); if (n !== undefined) changeEnemy(i, { ...row, min: n }); }} /></div>
+            <div className="tidy-table-cell"><input aria-label={'Quantidade máxima de ' + name} type="number" min={1} max={MAX_COMBATANTS - total(variant) + row.positions.length} value={row.positions.length} disabled={disabled || row.quantityFormula !== undefined} onChange={e => { const n = number(e.target.value, 1, MAX_COMBATANTS - total(variant) + row.positions.length); if (n !== undefined) changeVariant(resizeEncounterEnemy(variant, i, n)); }} /></div>
             <div className="tidy-table-cell">{monster ? crLabel(monster.cr) : '—'}</div>
             <div className="tidy-table-cell">{monster ? (monster.xp * row.positions.length).toLocaleString('pt-BR') : '—'}</div>
             <div className="tidy-table-cell"><button type="button" className="button button-borderless" aria-label={'Remover ' + name + ' da variante'} disabled={disabled} onClick={() => { changeVariant({ ...variant, enemies: variant.enemies.filter((_, j) => i !== j) }); }}><i className="fas fa-trash" /></button></div>
           </div>
+          <QuantityFormulaEditor key={row.monsterId + ':' + (row.quantityFormula ?? '')} name={name} formula={row.quantityFormula} disabled={disabled} apply={raw => applyFormula(i, raw)} />
           <details className="encounter-positions"><summary>Posições ({row.positions.length}){row.equipment.length ? ' · Equipamentos: ' + String(row.equipment.length) : ''}</summary>
             <div className="encounter-position-grid">{row.positions.map((point, j) => <div key={j}><span>{j + 1}</span>{(['x','y'] as const).map(axis => <label key={axis}>{axis.toUpperCase()} <input type="number" step="1" value={point[axis] / WORLD_UNITS_PER_CELL} disabled={disabled} aria-label={name + ' ' + String(j + 1) + ' posição ' + axis.toUpperCase()} onChange={e => { const n = Number(e.target.value); if (!Number.isFinite(n) || e.target.value.trim() === '') return; changeEnemy(i, { ...row, positions: row.positions.map((other,k) => j === k ? { ...other, [axis]: Math.round(n * WORLD_UNITS_PER_CELL) } : other) }); }} /></label>)}</div>)}</div>
             {row.equipment.length > 0 && <p className="hint">Equipamentos existentes são preservados. Ajustes avançados pelo JSON.</p>}
@@ -124,7 +141,7 @@ export function EncounterBlueprintEditor({ selected, action, onDirty }: { select
         </div>;
       })}
     </section>
-    <p className="hint">O Host sorteia entre o mínimo e o máximo na colocação. As posições são relativas à origem escolhida, em células; o Host valida espaço e limites. Saque da variante: {variant.loot.length} entrada(s).</p>
+    <p className="hint">O Host usa a fórmula ou sorteia entre o mínimo e o máximo. Role antes de colocar, ou deixe o Host sortear na colocação. As posições são relativas à origem escolhida, em células; o Host valida espaço e limites. Saque da variante: {variant.loot.length} entrada(s).</p>
     <details className="encounter-json"><summary>Configuração avançada (equipamentos, saque e JSON)</summary>
       <label>Configuração do modelo (JSON)<textarea rows={10} value={json ?? JSON.stringify(draft, null, 2)} disabled={action.busy || conflict} onChange={e => { if (!stored) setStored({ revision: selected.revision, value: draft }); setJson(e.target.value); }} /></label>
       {json !== null && <button type="button" disabled={action.busy || conflict} onClick={() => { setJson(null); }}>Descartar edição JSON</button>}
@@ -133,4 +150,14 @@ export function EncounterBlueprintEditor({ selected, action, onDirty }: { select
     {error && <p role="alert">{error}</p>}
     <div className="row"><button type="button" className="button button-primary" disabled={action.busy || conflict} onClick={() => { void save(); }}>Salvar modelo</button><button type="button" disabled={action.busy || (stored === null && json === null)} onClick={reset}>Descartar modelo</button></div>
   </section>;
+}
+
+function QuantityFormulaEditor({ name, formula, disabled, apply }: { name: string; formula: string | undefined; disabled: boolean; apply: (raw: string) => string | null }) {
+  const [raw, setRaw] = useState(formula ?? '');
+  const [error, setError] = useState<string | null>(null);
+  return <div className="encounter-formula-row">
+    <label>Fórmula de quantidade <input aria-label={'Fórmula de quantidade de ' + name} value={raw} maxLength={100} placeholder="2d4+1" disabled={disabled} onChange={e => { setRaw(e.target.value); setError(null); }} /></label>
+    <button type="button" disabled={disabled || raw === (formula ?? '')} onClick={() => { setError(apply(raw)); }}>Aplicar fórmula</button>
+    {error && <span role="alert">{error}</span>}
+  </div>;
 }

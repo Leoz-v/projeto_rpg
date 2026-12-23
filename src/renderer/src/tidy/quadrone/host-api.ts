@@ -981,6 +981,7 @@ export interface TidyEncounterMember {
   image?: string | null;
   quantity: number;
   minQuantity?: number;
+  quantityFormula?: string;
   subtitle?: string;
   creatureType?: string;
   planned?: boolean;
@@ -1006,6 +1007,7 @@ export interface TidyEncounterSheetData {
   members: readonly TidyEncounterMember[];
   combatMembers?: readonly TidyEncounterMember[];
   planned?: boolean;
+  quantitiesRolled?: boolean;
   wealth?: number;
   budget?: { low: number; moderate: number; high: number; xp: number; minimumXp: number; complete: boolean };
   inventory: readonly TidyContainerItem[];

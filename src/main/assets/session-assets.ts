@@ -9,6 +9,7 @@ export function sessionAssets(state: SessionState): Set<string> {
     ]),
     ...Object.values(state.tokens).flatMap(t => [t.image, t.npcPortrait]),
     ...Object.values(state.characters).map(c => c.portrait),
+    ...Object.values(state.encounters ?? {}).map(e => e.image),
     ...Object.keys(state.mapEffects?.sounds ?? {}),
     ...(state.combat?.combatants ?? []).map(c => c.event?.image),
   ];

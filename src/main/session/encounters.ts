@@ -1,4 +1,4 @@
-import { chargedItem, spaceSquares, type InventoryEntry } from 'rules-engine';
+import { chargedItem, rollDice, spaceSquares, type InventoryEntry } from 'rules-engine';
 import { COINS, splitEncounterCoins } from '../../shared/encounter-coins';
 import { EncounterRecipientsSchema, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
 import { nextTokenName } from '../../shared/token-name';
@@ -7,7 +7,7 @@ import { startCombat } from './combat';
 import { createToken } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_quantities' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -26,6 +26,17 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   if (!current || current.revision !== intent.data.expectedRevision) throw violation('Encontro alterado ou removido');
   const path = toPointer('encounters', current.id);
   const replace = (changes: Partial<SavedEncounter>): PatchOp => ({ op: 'replace', path, value: { ...current, ...changes, revision: current.revision + 1 } });
+  if (intent.kind === 'encounter.portrait') {
+    if (intent.data.image !== null) ctx.requireAsset(intent.data.image);
+    return [replace({ image: intent.data.image })];
+  }
+  if (intent.kind === 'encounter.blueprint.roll_quantities') {
+    const blueprint = current.blueprint;
+    if (!blueprint || !blueprint.variants.some(v => v.name === intent.data.variant)) throw violation('Variante não encontrada');
+    const name = intent.data.variant;
+    return [replace({ blueprint: { variants: blueprint.variants.map(v => v.name === name
+      ? { ...v, rolledQuantities: v.enemies.map(row => rollQuantity(ctx, row)) } : v) } })];
+  }
   if (intent.kind === 'encounter.blueprint.save') {
     for (const variant of intent.data.blueprint.variants) {
       for (const row of variant.enemies) {
@@ -34,7 +45,7 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
       }
       for (const item of variant.loot) validateBlueprintItem(ctx, item);
     }
-    return [replace({ blueprint: intent.data.blueprint })];
+    return [replace({ blueprint: { variants: intent.data.blueprint.variants.map(({ name, enemies, loot }) => ({ name, enemies, loot })) } })];
   }
   if (intent.kind === 'encounter.instantiate') return instantiateEncounter(ctx, current, intent.data);
   if (intent.kind === 'encounter.update') {
@@ -186,6 +197,12 @@ function deployEncounter(ctx: SessionContext, data: Extract<EncounterIntent, { k
   }]);
 }
 
+function rollQuantity(ctx: SessionContext, row: EncounterBlueprint['variants'][number]['enemies'][number]): number {
+  if (row.quantityFormula !== undefined) return rollDice(row.quantityFormula, ctx.deps.rng).total;
+  const range = row.positions.length - row.min + 1;
+  return row.min + (range === 1 ? 0 : ctx.deps.rng.roll(range) - 1);
+}
+
 /** Deployment creates an independent encounter without modifying the template. */
 function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data: Extract<EncounterIntent, { kind: 'encounter.instantiate' }>['data']): PatchOp[] {
   if (ctx.current.combat) throw violation('Instancie o encontro fora de combate');
@@ -196,12 +213,11 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
   const tokenIds: string[] = [];
   const occupied = squaresOnMap(ctx, map.id);
   const steps: (() => PatchOp[])[] = [];
-  for (const row of variant.enemies) {
+  for (const [index, row] of variant.enemies.entries()) {
     const creature = ctx.deps.creature(row.monsterId);
     const size = creature?.size[0];
     if (!creature || !size || !ctx.deps.monsterExists(row.monsterId)) throw violation('Monstro não encontrado no compêndio');
-    const range = row.positions.length - row.min + 1;
-    const count = row.min + (range === 1 ? 0 : ctx.deps.rng.roll(range) - 1);
+    const count = variant.rolledQuantities?.[index] ?? rollQuantity(ctx, row);
     for (const offset of row.positions.slice(0, count)) {
       const position = { x: data.origin.x + offset.x, y: data.origin.y + offset.y };
       ctx.requireInside(map, position, size);
@@ -221,7 +237,7 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
   }
   const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: variant.loot.filter(item => item.chance === 100 || (item.chance > 0 && ctx.deps.rng.roll(100) <= item.chance)).map(item => freshItem(ctx, item)) });
   return ctx.inSequence([], [...steps, () => {
-    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, mapId: map.id, tokenIds, inventory };
+    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, mapId: map.id, tokenIds, inventory, ...(source.image === undefined ? {} : { image: source.image }) };
     return [{ op: 'add', path: toPointer('encounters', encounter.id), value: encounter }];
   }]);
 }

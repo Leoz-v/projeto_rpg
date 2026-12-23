@@ -21,6 +21,10 @@ export interface TidyEncounterSheetProps {
   isGm?: boolean;
   onStartCombat?: () => void;
   onPlaceMembers?: () => void;
+  onRollQuantities?: (() => void) | undefined;
+  onChoosePortrait?: (() => void) | undefined;
+  onRemovePortrait?: (() => void) | undefined;
+  portraitError?: string | null;
   unlocked?: boolean;
   onToggleUnlocked?: () => void;
   sidebarPanel?: ReactNode;
@@ -58,7 +62,7 @@ export function TidyEncounterSheet(props: TidyEncounterSheetProps) {
 function EncounterSheetInstance({
   encounter,
   isGm = false,
-  onStartCombat, onPlaceMembers, unlocked = false, onToggleUnlocked, sidebarPanel, navigationPanel,
+  onStartCombat, onPlaceMembers, onRollQuantities, onChoosePortrait, onRemovePortrait, portraitError, unlocked = false, onToggleUnlocked, sidebarPanel, navigationPanel,
   combatPanel,
   managementPanel,
   lootPanel,
@@ -143,11 +147,12 @@ function EncounterSheetInstance({
               <span className="font-label-medium color-text-lighter">
                 {countLabel} criaturas · {xpLabel}{encounter.round !== undefined && ` · Rodada ${encounter.round}`}
               </span>
-              {encounter.planned && <span className="pill">Modelo · máximo na composição</span>}
+              {encounter.planned && <span className="pill">{encounter.quantitiesRolled ? 'Modelo · quantidades pré-roladas' : 'Modelo · máximo na composição'}</span>}
               {[...types].map(([type,count])=><span key={type} className="font-label-medium color-text-gold">{type} <b>{count}</b></span>)}
               {encounter.wealth !== undefined && <span className="font-label-medium color-text-gold"><i className="fas fa-coins" /> {encounter.wealth.toLocaleString('pt-BR')} PO</span>}
             </div>
             {isGm && <div className="sheet-header-actions flexrow encounter-header-actions">
+              {onRollQuantities && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onRollQuantities(); }}><i className="fas fa-dice" /> Rolar quantidades</button>}
               {onPlaceMembers && <button type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</button>}
               {onStartCombat && !encounter.inCombat && <button type="button" className="button button-gold" onClick={onStartCombat}><i className="fas fa-dice-d20" /> Iniciar encontro</button>}
               {encounter.supportsTreasure !== false && <button type="button" className="button button-gold" onClick={() => tabSelection.selectTab('inventory')}><i className="fas fa-trophy" /> Distribuir saque</button>}
@@ -157,7 +162,9 @@ function EncounterSheetInstance({
             <div className="difficulty-block theme-dark"><span className="label difficulty font-label-medium color-text-default">{encounter.difficulty}</span></div>
           )}
           <div className="actor-vitals-container secondary-actor-portrait">
-            <SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" />
+            {onChoosePortrait ? <button type="button" className="unbutton encounter-portrait-button" aria-label="Alterar retrato do encontro" title="Alterar retrato do encontro" onClick={onChoosePortrait}><SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" /><i className="fas fa-pencil" aria-hidden="true" /></button> : <SecondaryActorPortrait image={encounter.image} name={encounter.name} icon="fas fa-skull" />}
+            {onRemovePortrait && <button type="button" className="button button-small" onClick={onRemovePortrait} aria-label="Remover retrato do encontro"><i className="fas fa-trash" /></button>}
+            {portraitError && <p role="alert">{portraitError}</p>}
           </div>
         </div>
 
@@ -232,7 +239,7 @@ function EncounterSheetInstance({
                               {m.subtitle && <span className="cell-context color-text-gold font-label-medium">{m.subtitle}</span>}
                               </div>
                             </div>
-                            <span className="tidy-table-cell secondary-quantity-column font-data-medium" data-tidy-column-key="quantity">
+                            <span className="tidy-table-cell secondary-quantity-column font-data-medium" data-tidy-column-key="quantity" title={m.quantityFormula}>
                               ×{m.minQuantity !== undefined && m.minQuantity !== m.quantity ? m.minQuantity + "–" : ""}{m.quantity}
                             </span>
                             <span className="tidy-table-cell encounter-cr-column font-data-medium color-text-gold" data-tidy-column-key="cr">

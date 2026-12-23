@@ -77,7 +77,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     inventory: saved.inventory.items.map(i => ({ id: i.instanceId, name: label(i), quantity: i.quantity })),
     currency: saved.inventory.currency, supportsTreasure: true, wealth: groupWealth(saved.inventory.currency).value } : live;
   const select = (id: string) => {
-    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); };
+    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPortraitError(null); };
     if (dirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, change);
     else change();
   };
@@ -89,16 +89,36 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
       <p className="hint">{partyKnown ? String(levels.length) + ' personagens com nível conhecido' : 'Níveis do grupo incompletos'}</p>
       {selectedVariant && saved?.tokenIds.length !== 0 && <label>Composição<select value={previewModel ? 'model' : 'tokens'} onChange={e => { setPreviewModel(e.target.value === 'model'); }}><option value="tokens">Tokens colocados</option><option value="model">Modelo planejado</option></select></label>}
       {selectedVariant && planned && <label>Variante em prévia<select value={selectedVariant.name} onChange={e => { setVariantName(e.target.value); }}>{saved?.blueprint?.variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>}
+      {planned && selectedVariant.rolledQuantities && <p className="hint" role="status">Quantidades pré-roladas pelo Host. A colocação usará esses valores.</p>}
     </section>
 
   </>;
-  const portrait = members.find(member => member.image)?.image;
-  return <TidyEncounterSheet floating encounter={{ ...encounter, members, combatMembers, planned, budget, difficulty,
+  const portrait = saved ? (saved.image ? 'vtt-asset://' + saved.image : undefined) : members.find(member => member.image)?.image;
+  const [portraitError, setPortraitError] = useState<string | null>(null);
+  const changePortrait = async () => {
+    if (!saved || dirty || action.busy) return;
+    setPortraitError(null);
+    try {
+      const picked = await window.vtt.importAsset();
+      if (!picked.ok) { setPortraitError(picked.error.message); return; }
+      if (!picked.value) return;
+      if (!picked.value.mime.startsWith('image/')) { setPortraitError('Selecione uma imagem PNG, JPEG, WebP ou SVG.'); return; }
+      await action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: picked.value.sha256 } });
+    } catch (failure) { setPortraitError(String(failure)); }
+  };
+  const rollQuantities = saved && selectedVariant && !dirty && !action.busy
+    ? () => { setPreviewModel(true); void action.run({ kind: 'encounter.blueprint.roll_quantities', data: { encounterId: saved.id, expectedRevision: saved.revision, variant: selectedVariant.name } }); }
+    : undefined;
+  return <TidyEncounterSheet floating encounter={{ ...encounter, members, combatMembers, planned, quantitiesRolled: planned && selectedVariant.rolledQuantities !== undefined, budget, difficulty,
       ...(portrait ? { image: portrait } : {}),
       description: [encounter.description, error].filter(Boolean).join('\n\n') }}
     isGm={view.info.role === 'gm'} unlocked={unlocked && !!saved} {...(saved ? { onToggleUnlocked: () => { setUnlocked(value => !value); } } : {})}
-    onPlaceMembers={() => { setPlacementOpen(true); }} {...(onStartCombat ? { onStartCombat } : {})}
-    sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} /> : undefined}
+    onPlaceMembers={() => { setPlacementOpen(true); }}
+    onRollQuantities={rollQuantities}
+    onChoosePortrait={saved && unlocked && !dirty && !action.busy ? () => { void changePortrait(); } : undefined}
+    onRemovePortrait={saved?.image && unlocked && !dirty && !action.busy ? () => { void action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: null } }); } : undefined}
+    portraitError={portraitError} {...(onStartCombat ? { onStartCombat } : {})}
+    sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} /> : undefined}
     combatPanel={<CombatTracker key={saved?.id ?? mapId} view={view} onSelect={onOpenMember} candidateTokenIds={saved?.tokenIds} />}
     lootPanel={saved ? <EncounterLoot key={saved.id} encounter={saved} view={view} action={action} /> : undefined}
     onOpenMember={onOpenMember} onClose={onClose} />;

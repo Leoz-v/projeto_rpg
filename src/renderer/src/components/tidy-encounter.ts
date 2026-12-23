@@ -47,12 +47,13 @@ export function plannedEncounterMembers(variant: EncounterBlueprint['variants'][
     const name = creature?.name ?? row.monsterId;
     const image = block?.artwork ? 'vtt-asset://' + block.artwork : null;
     return {
-      id, name, image, planned: true, quantity: row.positions.length, minQuantity: row.min,
+      id, name, image, planned: true, quantity: variant.rolledQuantities?.[index] ?? row.positions.length, minQuantity: variant.rolledQuantities?.[index] ?? row.min,
+      ...(row.quantityFormula === undefined ? {} : { quantityFormula: row.quantityFormula }),
       cr: creature?.cr ?? 0, xp: creature?.xp ?? 0, crKnown: !!creature, xpKnown: !!creature, current: false,
       ...(creature ? { subtitle: creature.size.map(size => SIZE_LABEL[size]).join(' / ') + ' · ' + npcCreatureTypeLabel(creature),
         creatureType: npcCreatureTypeLabel({ ...creature, tags: [] }), ac: creature.ac,
         hp: { value: creature.hp.average, max: creature.hp.average } } : {}),
-      ...(block ? { statistics: blockStatistics(id, name, image, block) } : {}),
+      ...(block && variant.rolledQuantities?.[index] !== 0 ? { statistics: blockStatistics(id, name, image, block) } : {}),
     };
   });
 }
