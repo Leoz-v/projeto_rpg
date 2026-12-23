@@ -49,3 +49,27 @@ test('refreshes local models through the worker and reuses unchanged headers', a
   })).toBe(true);
   await expect(reload).toBeEnabled();
 });
+
+test('sculpt height mask keeps the range and live readouts in sync', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
+  await page.locator('[data-tool="SCULPT"]').click();
+
+  const radius = page.locator('#sc-radius');
+  await radius.press('End');
+  await expect(radius.locator('..').locator('strong')).toHaveText('10 células (50 ft)');
+
+  await page.locator('#sc-mask-mode').selectOption('HEIGHT');
+  const min = page.locator('#sc-mask-min-h');
+  const max = page.locator('#sc-mask-max-h');
+  await min.press('End');
+  await max.press('Home');
+  await expect(max).toHaveValue(await min.inputValue());
+  await expect(max.locator('..').locator('strong')).toHaveText('80.0 ft');
+  await min.press('Home');
+  await max.press('Home');
+  await min.press('End');
+  await expect(min).toHaveValue(await max.inputValue());
+  await expect(min.locator('..').locator('strong')).toHaveText('-40.0 ft');
+});

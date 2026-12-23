@@ -22,6 +22,7 @@ import type { SceneManager } from './sceneManager';
 import {
   LOCAL_RADIAL_SHADOW_CONE_ANGLE, LOCAL_RADIAL_SHADOW_DIRECTIONS,
   LOCAL_RADIAL_SHADOW_INTENSITY, LOCAL_SHADOW_UPDATE_INTERVAL,
+  MAX_LOCAL_LIGHT_SLOTS,
   localConeDirection, nativeSpotHalfAngle, selectLocalShadowSources,
 } from './localLightShadows';
 import { isWallDecorEntry } from './wallDecoration';
@@ -1023,17 +1024,63 @@ export class LightingManager {
 
   private applyPointLightScalars(): void {
     const s = this.settings;
+    // Reserve active GPU light slots for shadow casters first so non-shadowed lights
+    // (including lava clusters) stay within the 31 local light limit without starving shadows.
+    let remainingSlots = MAX_LOCAL_LIGHT_SLOTS;
+    const unshadowedCandidates: ManagedPointLight[] = [];
+
     for (const m of this.managedLights) {
       const enabled = m.sourceKind === 'lava' ? s.lavaGlowEnabled && s.pointLightsEnabled : s.pointLightsEnabled;
-      m.light.visible = enabled && !m.shadowLights?.length;
       const range = m.baseRange * s.pointLightRangeScale;
       m.light.range = range;
-      for (const shadow of m.shadowLights ?? []) {
-        shadow.visible = enabled;
-        shadow.range = range;
+      const isRadialShadowed = Boolean(m.shadowLights?.length);
+      const isNativeSpotShadowed = m.light instanceof SpotLight && m.light.castShadow;
+
+      if (isRadialShadowed) {
+        const slotCost = m.shadowLights!.length;
+        const canEnable = enabled && remainingSlots >= slotCost;
+        if (canEnable) remainingSlots -= slotCost;
+        m.light.visible = false;
+        for (const shadow of m.shadowLights!) {
+          shadow.visible = canEnable;
+          shadow.range = range;
+        }
+        this.setLocalLightIntensity(m, canEnable ? m.baseIntensity * s.pointLightIntensity : 0);
+      } else if (isNativeSpotShadowed) {
+        const canEnable = enabled && remainingSlots >= 1;
+        if (canEnable) remainingSlots -= 1;
+        m.light.visible = canEnable;
+        this.setLocalLightIntensity(m, canEnable ? m.baseIntensity * s.pointLightIntensity : 0);
+      } else if (enabled) {
+        unshadowedCandidates.push(m);
+      } else {
+        m.light.visible = false;
+        this.setLocalLightIntensity(m, 0);
       }
-      this.setLocalLightIntensity(m, enabled ? m.baseIntensity * s.pointLightIntensity : 0);
     }
+
+    // Fill remaining light slots with highest-priority unshadowed lights (props/custom before lava).
+    unshadowedCandidates.sort(
+      (a, b) =>
+        Number(a.sourceKind === 'lava') - Number(b.sourceKind === 'lava') ||
+        b.baseIntensity - a.baseIntensity ||
+        b.baseRange - a.baseRange,
+    );
+    for (const m of unshadowedCandidates) {
+      const canEnable = remainingSlots >= 1;
+      if (canEnable) remainingSlots -= 1;
+      m.light.visible = canEnable;
+      this.setLocalLightIntensity(m, canEnable ? m.baseIntensity * s.pointLightIntensity : 0);
+    }
+  }
+
+  /** Refreshes all local shadow maps and sun shadow bounds after WebGL context loss. */
+  handleContextRestored(): void {
+    for (const m of this.managedLights) {
+      if (m.light instanceof SpotLight && m.light.castShadow) m.light.refreshShadows();
+      for (const shadow of m.shadowLights ?? []) shadow.refreshShadows();
+    }
+    this.scene.fitSunShadows();
   }
 
   /** Animates subtle organic fire flicker on all active prop & lava PointLights. */

@@ -466,11 +466,6 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
           setError('Contexto gráfico 3D (WebGL) perdido. Aguardando restauração…');
         }
       };
-      scene.onContextRestored = () => {
-        if (!isCancelled()) {
-          setError(null);
-        }
-      };
 
       // Controles padrão de mesa 3D: botão esquerdo seleciona/arrasta tokens e ferramentas, direito orbita (ou faz pan em Topo), meio faz pan.
       scene.setLeftButtonAction('none');
@@ -650,6 +645,29 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
           });
         }
         fog3d.syncPropVisibility();
+      };
+
+      scene.onContextRestored = () => {
+        if (isCancelled()) return;
+        setError(null);
+        surfaceRenderer.handleContextRestored();
+        interiorRenderer.handleContextRestored();
+        liquids.handleContextRestored();
+        assets.handleContextRestored();
+        fog3d.surfaceVisionTexture.source.update();
+        fog3d.interiorVisionTexture.source.update();
+        lastLightsSig = '';
+        if (latestSync) {
+          syncLightingAndVision(
+            latestSync.nextMap,
+            latestSync.tokens,
+            latestSync.viewerInfo,
+            latestSync.profiles,
+            latestSync.characters,
+          );
+        }
+        lighting.handleContextRestored();
+        scene.fitSunShadows();
       };
 
       const lightGizmo = new LightTranslationGizmo(scene.overlayRoot);

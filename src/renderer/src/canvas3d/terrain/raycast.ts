@@ -7,7 +7,10 @@
  */
 
 import { CHUNK_SIZE, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from './constants';
+import { VOID_OVERLAY_ID } from './materials';
 import type { TerrainGrid } from './terrainGrid';
+import { getTileShape } from './tileSurface';
+import { shapeContainsOverlayPoint } from '../tools/shapeFitter';
 
 export interface Ray3 {
   originX: number;
@@ -246,6 +249,12 @@ export function pickTerrain(grid: TerrainGrid, ray: Ray3, options: TerrainPickOp
       const z1 = (tz + 1) * TILE_SIZE_METERS;
       for (let tx = startTx; tx < endTx; tx++) {
         if (!includeHoles && grid.isHole(tx, tz)) continue;
+        const tile = !includeHoles ? grid.getTile(tx, tz) : null;
+        const isVoidOverlay = tile !== null && tile.overlayId === VOID_OVERLAY_ID && tile.overlayShape > 0;
+        if (isVoidOverlay && tile.overlayShape === 1) continue;
+        const voidShape = isVoidOverlay
+          ? getTileShape(tile.overlayId, tile.overlayShape, tile.overlayRotation)
+          : null;
         const x0 = tx * TILE_SIZE_METERS;
         const x1 = (tx + 1) * TILE_SIZE_METERS;
         const ySW = grid.getHeight(tx, tz) * METERS_PER_HEIGHT_UNIT;
@@ -253,10 +262,20 @@ export function pickTerrain(grid: TerrainGrid, ray: Ray3, options: TerrainPickOp
         const yNW = grid.getHeight(tx, tz + 1) * METERS_PER_HEIGHT_UNIT;
         const yNE = grid.getHeight(tx + 1, tz + 1) * METERS_PER_HEIGHT_UNIT;
 
+        const acceptHit = (t: number): boolean => {
+          if (t <= 0 || t >= bestT) return false;
+          if (voidShape !== null) {
+            const hitU = (ray.originX + ray.dirX * t) / TILE_SIZE_METERS - tx;
+            const hitV = (ray.originZ + ray.dirZ * t) / TILE_SIZE_METERS - tz;
+            if (shapeContainsOverlayPoint(voidShape, hitU, hitV)) return false;
+          }
+          return true;
+        };
+
         const t1 = intersectTriangle(ray, x0, ySW, z0, x0, yNW, z1, x1, yNE, z1);
-        if (t1 > 0 && t1 < bestT) bestT = t1;
+        if (acceptHit(t1)) bestT = t1;
         const t2 = intersectTriangle(ray, x0, ySW, z0, x1, yNE, z1, x1, ySE, z0);
-        if (t2 > 0 && t2 < bestT) bestT = t2;
+        if (acceptHit(t2)) bestT = t2;
       }
     }
   }

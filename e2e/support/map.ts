@@ -36,7 +36,7 @@ export async function createMap(gm: Person, name: string): Promise<void> {
 }
 
 /** Cria uma cena 3D plana válida pelo mesmo IPC usado pelo editor, sem depender do catálogo de modelos. */
-export async function createSceneMap(gm: Person, name: string): Promise<void> {
+export async function createSceneMap(gm: Person, name: string, view: '2D' | '3D' = '2D'): Promise<void> {
   const width = 11;
   const height = 9;
   const tileCount = width * height;
@@ -47,7 +47,8 @@ export async function createSceneMap(gm: Person, name: string): Promise<void> {
     const stored = await api.save3dMapAsset(JSON.stringify({
       schemaVersion: 1, id: 'e2e-scene', name, createdAt: now, updatedAt: now,
       scale: { tileMeters: 1.5, tileFeet: 5, heightUnitsPerTile: 128 },
-      settings: { shadingMode: 'pbr_shadows', showGrid: true },
+      // A régua e os controles não dependem de sombras PBR; usar o modo plano real.
+      settings: { shadingMode: 'worldlab_flat', showGrid: true },
       terrain: {
         width, length: height,
         heights: Array<number>((width + 1) * (height + 1)).fill(0),
@@ -64,6 +65,7 @@ export async function createSceneMap(gm: Person, name: string): Promise<void> {
   await expect(gm.page.getByRole('region', { name: `Mapa 3D: ${name}` })).toBeVisible();
   await expect(gm.page.locator('.map-loading')).toHaveCount(0);
   await expect(canvas(gm)).toBeVisible();
+  if (view === '3D') return;
   await gm.page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '2D' }).click();
   await expect(gm.page.getByRole('region', { name: `Mapa 2D: ${name}` })).toBeVisible();
   await expect(gm.page.locator('.map-loading')).toHaveCount(0);

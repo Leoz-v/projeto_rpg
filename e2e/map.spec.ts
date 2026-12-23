@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { chat, confirm, expect, openTool, test } from './support/app';
 import { canvas, createMap, createSceneMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
@@ -288,10 +288,7 @@ test('damage to 0 HP marks the monster dead for everyone, and healing clears it'
   await expect(hud.locator('.hp-summary strong')).toHaveText('3');
 });
 
-test('map tools follow their toolbar buttons and stay within both map views', async ({ table: { gm, player } }) => {
-  const { page } = gm;
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await createSceneMap(gm, 'Oficina');
+function mapToolPanelControls(page: Page) {
   const toolbar = page.locator('.map').getByRole('toolbar');
   const tool = (name: string) => toolbar.getByRole('button', { name, exact: true });
   const panels = page.locator('.map-tool-panel');
@@ -311,59 +308,94 @@ test('map tools follow their toolbar buttons and stay within both map views', as
         box.bottom <= map.bottom - 11;
     })).toBe(true);
   };
+  return { toolbar, tool, panels, checkPanel };
+}
+
+async function checkMapToolPanels(page: Page, mode: '2D' | '3D') {
+  const { toolbar, tool, panels, checkPanel } = mapToolPanelControls(page);
+  await expect(page.getByRole('region', { name: `Mapa ${mode}: Oficina` })).toBeVisible();
+  await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
+  await expect(tool('Alvos')).toHaveText('');
+  await expect(tool('Alvos').locator('svg')).toBeVisible();
+  await expect(tool('Régua').locator('svg')).toBeVisible();
+  const targetsBox = await tool('Alvos').boundingBox();
+  const rulerBox = await tool('Régua').boundingBox();
+  expect(targetsBox && rulerBox && Math.abs(targetsBox.x - rulerBox.x) < 1 && targetsBox.y < rulerBox.y).toBe(true);
+  if (mode === '3D') {
+    for (const name of ['Perspectiva', 'Ortogonal', 'Topo', 'Grade', 'Centralizar']) {
+      await expect(tool(name)).toHaveText('');
+      await expect(tool(name).locator('svg')).toBeVisible();
+    }
+  }
+  await tool('Alvos').click();
+  await checkPanel('Alvos');
+  await page.keyboard.press('r');
+  await checkPanel('Régua');
+  await expect(tool('Alvos')).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await expect(panels).toHaveCount(0);
+  if (mode === '2D') {
+    await tool('Paredes').click();
+    await checkPanel('Paredes');
+  }
+  await tool('Névoa').click();
+  await checkPanel('Névoa');
+  await tool('Luz').click();
+  await checkPanel('Luz');
+  await tool('Luz').click();
+  await expect(panels).toHaveCount(0);
+}
+
+async function checkMapToolPanelResize(page: Page, mode: '2D' | '3D') {
+  const { toolbar, tool, panels, checkPanel } = mapToolPanelControls(page);
+  await tool('Luz').click();
+  await checkPanel('Luz');
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await checkPanel('Luz');
+  if (mode === '3D') {
+    // Shorten just the rail so the ruler can move independently of the canvas.
+    await toolbar.evaluate(node => { node.style.maxHeight = '240px'; });
+    await tool('Régua').click();
+    await checkPanel('Régua');
+    const before = await tool('Régua').evaluate(node => node.getBoundingClientRect().top);
+    await toolbar.evaluate(node => { node.scrollTop += 16; });
+    await expect.poll(() => tool('Régua').evaluate(node => node.getBoundingClientRect().top)).toBeLessThan(before);
+    await checkPanel('Régua');
+    await toolbar.evaluate(node => { node.style.removeProperty('max-height'); });
+    await tool('Luz').click();
+  }
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await checkPanel('Luz');
+  await tool('Luz').click();
+  await expect(panels).toHaveCount(0);
+}
+
+test('2D map tools follow their toolbar buttons and stay within the map', async ({ table: { gm, player } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Oficina');
   const playerTools = player.page.locator('.map').getByRole('toolbar');
   await expect(playerTools).toBeVisible();
   await expect(playerTools.getByRole('button', { name: /Paredes|Névoa/ })).toHaveCount(0);
-  for (const mode of ['2D', '3D']) {
-    if (mode === '3D') await toolbar.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
-    await expect(page.getByRole('region', { name: `Mapa ${mode}: Oficina` })).toBeVisible();
-    await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
-    await expect(tool('Alvos')).toHaveText('');
-    await expect(tool('Alvos').locator('svg')).toBeVisible();
-    await expect(tool('Régua').locator('svg')).toBeVisible();
-    const targetsBox = await tool('Alvos').boundingBox();
-    const rulerBox = await tool('Régua').boundingBox();
-    expect(targetsBox && rulerBox && Math.abs(targetsBox.x - rulerBox.x) < 1 && targetsBox.y < rulerBox.y).toBe(true);
-    if (mode === '3D') {
-      for (const name of ['Perspectiva', 'Ortogonal', 'Topo', 'Grade', 'Centralizar']) {
-        await expect(tool(name)).toHaveText('');
-        await expect(tool(name).locator('svg')).toBeVisible();
-      }
-    }
-    await tool('Alvos').click();
-    await checkPanel('Alvos');
-    await page.keyboard.press('r');
-    await checkPanel('Régua');
-    await expect(tool('Alvos')).toHaveAttribute('aria-pressed', 'false');
-    await page.keyboard.press('Escape');
-    await expect(panels).toHaveCount(0);
-    if (mode === '2D') {
-      await tool('Paredes').click();
-      await checkPanel('Paredes');
-    }
-    await tool('Névoa').click();
-    await checkPanel('Névoa');
-    await tool('Luz').click();
-    await checkPanel('Luz');
-    await page.setViewportSize({ width: 1100, height: 620 });
-    await checkPanel('Luz');
-    if (mode === '3D') {
-      // Shorten just the rail so the ruler can move independently of the canvas.
-      await toolbar.evaluate(node => { node.style.maxHeight = '240px'; });
-      await tool('Régua').click();
-      await checkPanel('Régua');
-      const before = await tool('Régua').evaluate(node => node.getBoundingClientRect().top);
-      await toolbar.evaluate(node => { node.scrollTop += 16; });
-      await expect.poll(() => tool('Régua').evaluate(node => node.getBoundingClientRect().top)).toBeLessThan(before);
-      await checkPanel('Régua');
-      await toolbar.evaluate(node => { node.style.removeProperty('max-height'); });
-      await tool('Luz').click();
-    }
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await checkPanel('Luz');
-    await tool('Luz').click();
-    await expect(panels).toHaveCount(0);
-  }
+  await checkMapToolPanels(page, '2D');
+  await checkMapToolPanelResize(page, '2D');
+});
+
+test('3D map tools follow their toolbar buttons and stay within the map', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  // A geometria dos painéis é local; não abrir outro renderizador 3D no jogador.
+  await createSceneMap(gm, 'Oficina', '3D');
+  await checkMapToolPanels(page, '3D');
+});
+
+// Redimensionamento e scroll sao um cenario separado: na CI, o WebGL por
+// software pode consumir quase todo o limite de tempo durante as interacoes.
+test('3D map tool panels follow viewport resizing and toolbar scrolling', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createSceneMap(gm, 'Oficina', '3D');
+  await checkMapToolPanelResize(page, '3D');
 });
 
 test('the map retains its token and targets when switching between 2D and 3D', async ({ hostedTable: { gm } }) => {

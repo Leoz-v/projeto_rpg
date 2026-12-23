@@ -59,11 +59,6 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
           setBannerError('Contexto gráfico 3D (WebGL) perdido. Aguardando restauração…');
         }
       };
-      scene.onContextRestored = () => {
-        if (!isCancelled()) {
-          setBannerError(null);
-        }
-      };
 
       const surfaceRenderer = new TerrainRenderer(surfaceGrid, scene.terrainRoot, scene.overlayRoot);
       const interiorRenderer = new TerrainRenderer(interiorGrid, scene.interiorTerrainRoot, scene.overlayRoot);
@@ -95,6 +90,18 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
         lighting,
         editorHistory,
       );
+
+      scene.onContextRestored = () => {
+        if (isCancelled()) return;
+        setBannerError(null);
+        surfaceRenderer.handleContextRestored();
+        interiorRenderer.handleContextRestored();
+        liquids.handleContextRestored();
+        assets.handleContextRestored();
+        controller.syncDynamicLights();
+        lighting.handleContextRestored();
+        scene.fitSunShadows();
+      };
 
       if (editingMap) {
         controller.mapName = editingMap.name;

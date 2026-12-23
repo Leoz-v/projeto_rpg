@@ -177,91 +177,105 @@ export function resolveWallSnap(
 
     for (const s of supports) {
       if (!isWallSupportEntry(s.entry)) continue;
-      // Approximate axis-aligned half-extents in tile coordinates after rotation
+      // Evaluate the support wall's oriented bounding box (OBB) in its local space so
+      // 45° and arbitrary-angle walls snap cleanly onto their true rotated faces.
       const rad = (s.rotationDegrees * Math.PI) / 180;
-      const cos = Math.abs(Math.cos(rad));
-      const sin = Math.abs(Math.sin(rad));
-      const halfTilesX = Math.max(0.1, (s.worldHalfX * cos + s.worldHalfZ * sin) / TILE_SIZE_METERS);
-      const halfTilesZ = Math.max(0.1, (s.worldHalfX * sin + s.worldHalfZ * cos) / TILE_SIZE_METERS);
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const localHalfX = Math.max(0.1, s.worldHalfX / TILE_SIZE_METERS);
+      const localHalfZ = Math.max(0.1, s.worldHalfZ / TILE_SIZE_METERS);
 
-      // Quick reject if cursor is far outside bounding box + 0.85 tile reach
-      if (
-        Math.abs(tileFloatX - s.tileX) > halfTilesX + 0.9 ||
-        Math.abs(tileFloatZ - s.tileZ) > halfTilesZ + 0.9
-      ) {
+      const dx = tileFloatX - s.tileX;
+      const dz = tileFloatZ - s.tileZ;
+      // Inverse yaw transform (world -> local): local +X = (cos, -sin), local +Z = (sin, cos)
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+
+      // Quick reject if cursor is far outside OBB + 0.9 tile reach
+      if (Math.abs(lx) > localHalfX + 0.9 || Math.abs(lz) > localHalfZ + 0.9) {
         continue;
       }
 
-      const clampX = Math.max(s.tileX - halfTilesX + 0.15, Math.min(s.tileX + halfTilesX - 0.15, tileFloatX));
-      const clampZ = Math.max(s.tileZ - halfTilesZ + 0.15, Math.min(s.tileZ + halfTilesZ - 0.15, tileFloatZ));
+      const marginX = Math.min(0.15, localHalfX * 0.5);
+      const marginZ = Math.min(0.15, localHalfZ * 0.5);
+      const clampLx = Math.max(-localHalfX + marginX, Math.min(localHalfX - marginX, lx));
+      const clampLz = Math.max(-localHalfZ + marginZ, Math.min(localHalfZ - marginZ, lz));
 
-      const faces: readonly {
-        side: 'N' | 'S' | 'E' | 'W';
-        fx: number;
-        fz: number;
-        nx: number;
-        nz: number;
-        yaw: number;
-        start: { x: number; z: number };
-        end: { x: number; z: number };
+      const toWorld = (px: number, pz: number): { x: number; z: number } => ({
+        x: s.tileX + px * cos + pz * sin,
+        z: s.tileZ - px * sin + pz * cos,
+      });
+
+      const localFaces: readonly {
+        lfx: number;
+        lfz: number;
+        lnx: number;
+        lnz: number;
+        localYaw: number;
+        lStart: { x: number; z: number };
+        lEnd: { x: number; z: number };
       }[] = [
         {
-          side: 'S',
-          fx: clampX,
-          fz: s.tileZ + halfTilesZ,
-          nx: 0,
-          nz: 1,
-          yaw: 0,
-          start: { x: s.tileX - halfTilesX, z: s.tileZ + halfTilesZ },
-          end: { x: s.tileX + halfTilesX, z: s.tileZ + halfTilesZ },
+          lfx: clampLx,
+          lfz: localHalfZ,
+          lnx: 0,
+          lnz: 1,
+          localYaw: 0,
+          lStart: { x: -localHalfX, z: localHalfZ },
+          lEnd: { x: localHalfX, z: localHalfZ },
         },
         {
-          side: 'N',
-          fx: clampX,
-          fz: s.tileZ - halfTilesZ,
-          nx: 0,
-          nz: -1,
-          yaw: 180,
-          start: { x: s.tileX - halfTilesX, z: s.tileZ - halfTilesZ },
-          end: { x: s.tileX + halfTilesX, z: s.tileZ - halfTilesZ },
+          lfx: clampLx,
+          lfz: -localHalfZ,
+          lnx: 0,
+          lnz: -1,
+          localYaw: 180,
+          lStart: { x: -localHalfX, z: -localHalfZ },
+          lEnd: { x: localHalfX, z: -localHalfZ },
         },
         {
-          side: 'E',
-          fx: s.tileX + halfTilesX,
-          fz: clampZ,
-          nx: 1,
-          nz: 0,
-          yaw: 90,
-          start: { x: s.tileX + halfTilesX, z: s.tileZ - halfTilesZ },
-          end: { x: s.tileX + halfTilesX, z: s.tileZ + halfTilesZ },
+          lfx: localHalfX,
+          lfz: clampLz,
+          lnx: 1,
+          lnz: 0,
+          localYaw: 90,
+          lStart: { x: localHalfX, z: -localHalfZ },
+          lEnd: { x: localHalfX, z: localHalfZ },
         },
         {
-          side: 'W',
-          fx: s.tileX - halfTilesX,
-          fz: clampZ,
-          nx: -1,
-          nz: 0,
-          yaw: 270,
-          start: { x: s.tileX - halfTilesX, z: s.tileZ - halfTilesZ },
-          end: { x: s.tileX - halfTilesX, z: s.tileZ + halfTilesZ },
+          lfx: -localHalfX,
+          lfz: clampLz,
+          lnx: -1,
+          lnz: 0,
+          localYaw: 270,
+          lStart: { x: -localHalfX, z: -localHalfZ },
+          lEnd: { x: -localHalfX, z: localHalfZ },
         },
       ];
 
-      for (const f of faces) {
-        const d = Math.hypot(tileFloatX - f.fx, tileFloatZ - f.fz);
+      for (const f of localFaces) {
+        const d = Math.hypot(lx - f.lfx, lz - f.lfz);
         if (d < bestDist) {
           bestDist = d;
+          const worldFace = toWorld(f.lfx + f.lnx * faceClearance, f.lfz + f.lnz * faceClearance);
+          const worldYaw = (((s.rotationDegrees + f.localYaw) % 360) + 360) % 360;
+          let wallSide: 'N' | 'S' | 'E' | 'W' | 'DIAG' = 'DIAG';
+          if (Math.abs(worldYaw) < 1 || Math.abs(worldYaw - 360) < 1) wallSide = 'S';
+          else if (Math.abs(worldYaw - 90) < 1) wallSide = 'E';
+          else if (Math.abs(worldYaw - 180) < 1) wallSide = 'N';
+          else if (Math.abs(worldYaw - 270) < 1) wallSide = 'W';
+
           bestResult = {
-            tileX: f.fx + f.nx * faceClearance,
-            tileZ: f.fz + f.nz * faceClearance,
-            rotationDegrees: f.yaw,
+            tileX: worldFace.x,
+            tileZ: worldFace.z,
+            rotationDegrees: worldYaw,
             edgeTileX: tileX,
             edgeTileZ: tileZ,
-            wallSide: f.side,
+            wallSide,
             attachedToPropId: s.id,
             wallOffsetTiles: faceClearance,
-            edgeStart: f.start,
-            edgeEnd: f.end,
+            edgeStart: toWorld(f.lStart.x, f.lStart.z),
+            edgeEnd: toWorld(f.lEnd.x, f.lEnd.z),
           };
         }
       }
