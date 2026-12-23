@@ -36,9 +36,10 @@ import { HazardPanel } from './Hazards';
 import { AfflictionPanel } from './Afflictions';
 import { EncounterPanel } from './Encounters';
 import { RollTables } from './roll-tables/RollTables';
+import { EncounterComposer } from './roll-tables/EncounterComposer';
 import { TravelPanel } from './Travel';
 import { crLabel } from './sheet-labels';
-import { nextTokenName } from './token-name';
+import { nextTokenName } from '../../../shared/token-name';
 
 /** Painel do mestre: mapas (criar e mostrar) e tokens (colocar e remover). Tudo vira `Intent`. */
 
@@ -1064,6 +1065,7 @@ export function GmPanel({
   const [error, setError] = useState<string | null>(null);
   return (
     <>
+      <EncounterComposer view={view} stage={stage} />
       {error && (
         <p className="error" role="alert">
           {error}

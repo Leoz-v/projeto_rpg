@@ -3,7 +3,7 @@ import type { TableView } from '../../../shared/ipc';
 import type { GameMap, Point } from '../../../shared/protocol';
 import { placeToken, tokenSide } from '../canvas/geometry';
 import { sendIntent } from '../store/table';
-import { nextTokenName } from './token-name';
+import { nextTokenName } from '../../../shared/token-name';
 
 /**
  * Arrastar personagens e NPCs/monstros da interface diretamente para o mapa

@@ -71,6 +71,8 @@ export const CHAT_WINDOW = 200;
 export const MAX_CHAT_HISTORY = 200;
 /** Combatentes num combate. */
 export const MAX_COMBATANTS = 50;
+/** Blocos diferentes que uma rolagem de tabela guarda para montar o encontro (nota 0326). */
+export const MAX_TABLE_CREATURES = 50;
 /** Faixa da iniciativa (rolada ou definida pelo mestre). */
 export const MIN_INITIATIVE = -20;
 export const MAX_INITIATIVE = 60;

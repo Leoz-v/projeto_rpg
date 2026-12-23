@@ -1,12 +1,13 @@
 import { chargedItem, spaceSquares, type InventoryEntry } from 'rules-engine';
 import { COINS, splitEncounterCoins } from '../../shared/encounter-coins';
 import { EncounterRecipientsSchema, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
+import { nextTokenName } from '../../shared/token-name';
 import { EMPTY_INVENTORY, type SessionContext, violation } from './context';
 import { startCombat } from './combat';
 import { createToken } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -20,6 +21,7 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     const encounter: SavedEncounter = { ...intent.data, id: ctx.deps.newId(), revision: 1, inventory: { items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } } };
     return [{ op: 'add', path: '/encounters', value: { ...encounters, [encounter.id]: encounter } }];
   }
+  if (intent.kind === 'encounter.deploy') return deployEncounter(ctx, intent.data);
   const current = encounters[intent.data.encounterId];
   if (!current || current.revision !== intent.data.expectedRevision) throw violation('Encontro alterado ou removido');
   const path = toPointer('encounters', current.id);
@@ -126,6 +128,64 @@ function freshItem(ctx: SessionContext, item: BlueprintItem): InventoryEntry {
     ...(baseItemId === undefined ? {} : { baseItemId }), ...(variantId === undefined ? {} : { variantId }), ...(spellId === undefined ? {} : { spellId }) };
 }
 
+interface Square { x: number; y: number; side: number }
+const overlaps = (a: Square, b: Square): boolean => a.x < b.x + b.side && b.x < a.x + a.side && a.y < b.y + b.side && b.y < a.y + a.side;
+const squaresOnMap = (ctx: SessionContext, mapId: string): Square[] =>
+  Object.values(ctx.current.tokens).filter((t) => t.mapId === mapId).map((t) => ({ ...t.position, side: spaceSquares(t.size) * WORLD_UNITS_PER_CELL }));
+
+/** Até onde procurar lugar, em células: cabem 50 criaturas Imensas mesmo num canto do mapa. */
+const DEPLOY_REACH = 40;
+
+/** Os lugares livres mais perto da origem, de célula em célula. As paredes não contam: quem afina a posição é o mestre. */
+function freeSquares(map: { width: number; height: number }, occupied: Square[], origin: { x: number; y: number }, cells: readonly number[]): Square[] {
+  const [cx, cy] = [Math.floor(origin.x / WORLD_UNITS_PER_CELL), Math.floor(origin.y / WORLD_UNITS_PER_CELL)];
+  const spots: { x: number; y: number; far: number }[] = [];
+  for (let y = Math.max(0, cy - DEPLOY_REACH); y < Math.min(map.height, cy + DEPLOY_REACH); y += 1)
+    for (let x = Math.max(0, cx - DEPLOY_REACH); x < Math.min(map.width, cx + DEPLOY_REACH); x += 1) spots.push({ x, y, far: (x - cx) ** 2 + (y - cy) ** 2 });
+  spots.sort((a, b) => a.far - b.far);
+  const taken = [...occupied];
+  return cells.map((size) => {
+    const side = size * WORLD_UNITS_PER_CELL;
+    for (const { x, y } of spots) {
+      if (x + size > map.width || y + size > map.height) continue;
+      const square = { x: x * WORLD_UNITS_PER_CELL, y: y * WORLD_UNITS_PER_CELL, side };
+      if (taken.some((other) => overlaps(square, other))) continue;
+      taken.push(square);
+      return square;
+    }
+    throw violation('Não há espaço livre por perto para todas as criaturas');
+  });
+}
+
+/** O grupo de uma tabela aleatória (nota 0326): tokens novos em lugares livres e o encontro salvo, tudo ou nada. */
+function deployEncounter(ctx: SessionContext, data: Extract<EncounterIntent, { kind: 'encounter.deploy' }>['data']): PatchOp[] {
+  if (ctx.current.combat) throw violation('Coloque o encontro no mapa fora de combate');
+  if (Object.keys(ctx.current.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS) throw violation('Limite de encontros atingido');
+  const map = ctx.map(data.mapId);
+  const names = Object.values(ctx.current.tokens).filter((t) => t.mapId === map.id).map((t) => t.name);
+  const members = data.creatures.flatMap(({ monsterId, count }) => {
+    const creature = ctx.deps.creature(monsterId);
+    const size = creature?.size[0];
+    if (!creature || !size || !ctx.deps.monsterExists(monsterId)) throw violation('Monstro não encontrado no compêndio');
+    return Array.from({ length: count }, () => {
+      const name = nextTokenName(creature.name.slice(0, 90), names);
+      names.push(name);
+      return { monsterId, size, name };
+    });
+  }).sort((a, b) => spaceSquares(b.size) - spaceSquares(a.size)); // Os grandes primeiro: os pequenos cabem no que sobra.
+  const squares = freeSquares(map, squaresOnMap(ctx, map.id), data.origin, members.map((member) => spaceSquares(member.size)));
+  const tokenIds: string[] = [];
+  return ctx.inSequence([], [...members.map((member, i) => () => {
+    const { x = 0, y = 0 } = squares[i] ?? {};
+    const { token, ops } = createToken(ctx, { mapId: map.id, ...member, position: { x, y } }, null, data.hidden);
+    tokenIds.push(token.id);
+    return ops;
+  }), () => {
+    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: data.name, description: data.description, mapId: map.id, tokenIds, inventory: structuredClone(EMPTY_INVENTORY) };
+    return [{ op: 'add', path: '/encounters', value: { ...ctx.current.encounters, [encounter.id]: encounter } }];
+  }]);
+}
+
 /** Deployment creates an independent encounter without modifying the template. */
 function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data: Extract<EncounterIntent, { kind: 'encounter.instantiate' }>['data']): PatchOp[] {
   if (ctx.current.combat) throw violation('Instancie o encontro fora de combate');
@@ -134,7 +194,7 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
   if (!variant) throw violation('Variante não encontrada');
   const map = ctx.map(data.mapId);
   const tokenIds: string[] = [];
-  const occupied = Object.values(ctx.current.tokens).filter(t => t.mapId === map.id).map(t => ({ ...t.position, side: spaceSquares(t.size) * WORLD_UNITS_PER_CELL }));
+  const occupied = squaresOnMap(ctx, map.id);
   const steps: (() => PatchOp[])[] = [];
   for (const row of variant.enemies) {
     const creature = ctx.deps.creature(row.monsterId);
@@ -146,7 +206,7 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
       const position = { x: data.origin.x + offset.x, y: data.origin.y + offset.y };
       ctx.requireInside(map, position, size);
       const side = spaceSquares(size) * WORLD_UNITS_PER_CELL;
-      if (occupied.some(p => position.x < p.x + p.side && p.x < position.x + side && position.y < p.y + p.side && p.y < position.y + side)) throw violation('Posição inicial ocupada');
+      if (occupied.some(other => overlaps({ ...position, side }, other))) throw violation('Posição inicial ocupada');
       occupied.push({ ...position, side });
       steps.push(() => {
         const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position }, null, data.hidden);

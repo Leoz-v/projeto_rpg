@@ -1,16 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { convertRandomTable } from 'rules-engine/convert';
-import { MAX_RANDOM_TABLE_RESULTS, MAX_RANDOM_TABLE_ROWS, type RandomTable } from 'rules-engine/schemas';
+import { ENVIRONMENTS, MAX_RANDOM_TABLE_RESULTS, MAX_RANDOM_TABLE_ROWS, type RandomTable } from 'rules-engine/schemas';
 import type { TableView } from '../../../../shared/ipc';
 import type { RollTableRecord } from '../../../../shared/roll-tables';
 import { confirmAction } from '../../store/confirm';
 import { sendIntent } from '../../store/table';
 import { useContentRefs } from '../content/ContentWorkspace';
 import { Icon } from '../Icon';
-import { checkDraft, type DraftRow, draftRow, type DraftTable, sameDraft, toDraft, withCited } from './draft';
+import { checkDraft, type DraftRow, draftRow, type DraftTable, ENVIRONMENT_LABEL, sameDraft, toDraft, withCited } from './draft';
 import { CREATURE_LIST, ITEM_LIST, nameKey, ResultFields, type TableLookups } from './ResultFields';
 
-const EMPTY: DraftTable = { name: '', dice: '1d6', rows: [] };
+const EMPTY: DraftTable = { name: '', dice: '1d6', rows: [], environments: [], minLevel: '', maxLevel: '' };
 
 /** A janela de edição de uma tabela aleatória (nota 0324). `initial` é o modelo de uma tabela nova. */
 export function TableEditor({ view, record, initial, onClose }: { view: TableView; record: RollTableRecord | undefined; initial: RandomTable | undefined; onClose: () => void }) {
@@ -58,8 +58,8 @@ export function TableEditor({ view, record, initial, onClose }: { view: TableVie
     const filled = draft.rows.some((row) => row.results.some((result) => result.kind !== 'text' || result.text.trim()));
     if (filled && !await confirmAction({ title: 'Trocar as linhas pelas do texto colado?', action: 'Trocar', danger: true })) return;
     const next = toDraft(table);
-    setDraft((current) => ({ ...next, name: current.name.trim() || next.name }));
-    setNotes([`${table.rows.length} linhas convertidas. Confira antes de salvar.`, ...problems]);
+    setDraft((current) => ({ ...current, dice: next.dice, rows: next.rows, name: current.name.trim() || next.name }));
+    setNotes([`${table.rows.length === 1 ? '1 linha convertida' : `${table.rows.length} linhas convertidas`}. Confira antes de salvar.`, ...problems]);
     setPasting(false);
     setPasted('');
   };
@@ -101,6 +101,20 @@ export function TableEditor({ view, record, initial, onClose }: { view: TableVie
         <button type="button" className="secondary" aria-expanded={pasting} onClick={() => { setPasting(!pasting); }}>Colar tabela</button>
       </div>
       {errors.has(-1) && <p role="alert" className="error">{errors.get(-1)}</p>}
+      <details className="roll-table-tags" open={start.environments.length > 0 || start.minLevel !== ''}>
+        <summary>Ambiente e níveis (opcional)</summary>
+        <p className="hint">Servem para filtrar a lista de tabelas.</p>
+        <div className="roll-table-environments" role="group" aria-label="Ambientes">
+          {ENVIRONMENTS.map((each) => <label key={each} className="check">
+            <input type="checkbox" checked={draft.environments.includes(each)} onChange={(e) => { change({ environments: ENVIRONMENTS.filter((other) => (other === each ? e.target.checked : draft.environments.includes(other))) }); }} />
+            {ENVIRONMENT_LABEL[each]}
+          </label>)}
+        </div>
+        <div className="row roll-table-levels">
+          <label>Do nível <input type="number" min={1} max={20} value={draft.minLevel} onChange={(e) => { change({ minLevel: e.target.value }); }} /></label>
+          <label>até o nível <input type="number" min={1} max={20} value={draft.maxLevel} onChange={(e) => { change({ maxLevel: e.target.value }); }} /></label>
+        </div>
+      </details>
       {pasting && <div className="stack roll-table-paste">
         <label>Texto da tabela
           <textarea rows={6} value={pasted} maxLength={100_000} placeholder={'d100 Encontro\n01–10 2d4 wolves\n11–15 1 ogre e 3d6 PO'} onChange={(e) => { setPasted(e.target.value); }} />

@@ -14,20 +14,10 @@ import { crLabel } from './sheet-labels';
 const DIFFICULTY = { none: '—', low: 'Baixa', moderate: 'Moderada', high: 'Alta', beyond: 'Acima de alta' } as const;
 const number = (n: number): string => n.toLocaleString('pt-BR');
 
-interface Planned {
-  monster: MonsterSummary;
-  count: number;
-}
-
-export function EncounterPanel({ state }: { state: SessionState }) {
+/** Os personagens da mesa pelo nível da ficha calculada, com a opção de tirar alguém da conta. */
+export function useParty(state: SessionState) {
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [left, setLeft] = useState<string[]>([]);
-  const [xpOf, setXpOf] = useState<Record<string, { xp: number; lairXp?: number | undefined }>>({});
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const [lair, setLair] = useState(false);
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<MonsterSummary[]>([]);
-  const [planned, setPlanned] = useState<Planned[]>([]);
   const characters = Object.values(state.characters);
   const characterIds = characters.map((c) => c.id).join(',');
   // O nível de cada personagem vem da ficha calculada (IPC).
@@ -41,6 +31,52 @@ export function EncounterPanel({ state }: { state: SessionState }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recalcula só quando a lista de personagens muda
   }, [characterIds]);
+  const party = characters.filter((c) => !left.includes(c.id) && (levels[c.id] ?? 0) > 0).map((c) => levels[c.id] ?? 0);
+  return { characters, levels, left, setLeft, party };
+}
+
+export function PartyFields({ group: { characters, levels, left, setLeft } }: { group: ReturnType<typeof useParty> }) {
+  return (
+    <fieldset className="target-list">
+      <legend>Grupo</legend>
+      {characters.length === 0 && <p className="hint">Nenhum personagem na mesa.</p>}
+      {characters.map((c) => (
+        <label key={c.id} className="check">
+          <input type="checkbox" checked={!left.includes(c.id)} onChange={(e) => { setLeft(e.target.checked ? left.filter((id) => id !== c.id) : [...left, c.id]); }} />
+          {c.name} <span className="hint">({(levels[c.id] ?? 0) > 0 ? `nível ${levels[c.id] ?? 0}` : 'sem ficha'})</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+export function DifficultySummary({ party, total }: { party: readonly number[]; total: number }) {
+  const budget = encounterBudget(party);
+  return (
+    <>
+      <p>
+        <strong>{number(total)} XP</strong> · dificuldade <span className="tag">{DIFFICULTY[encounterDifficulty(party, total)]}</span>
+      </p>
+      <p className="hint">
+        Orçamento do grupo ({party.length} personagem{party.length === 1 ? '' : 's'}): baixa {number(budget.low)} · moderada {number(budget.moderate)} · alta {number(budget.high)}
+      </p>
+    </>
+  );
+}
+
+interface Planned {
+  monster: MonsterSummary;
+  count: number;
+}
+
+export function EncounterPanel({ state }: { state: SessionState }) {
+  const group = useParty(state);
+  const [xpOf, setXpOf] = useState<Record<string, { xp: number; lairXp?: number | undefined }>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [lair, setLair] = useState(false);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<MonsterSummary[]>([]);
+  const [planned, setPlanned] = useState<Planned[]>([]);
   // Os monstros do mapa ativo: sem personagens, invocações e mortos.
   const tokens = useMemo(
     () => Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === null && t.monsterId !== null && t.summon === null && !t.dead),
@@ -70,25 +106,13 @@ export function EncounterPanel({ state }: { state: SessionState }) {
   }, [query]);
 
   const xp = (base: { xp: number; lairXp?: number | undefined } | undefined): number => (base ? (lair && base.lairXp !== undefined ? base.lairXp : base.xp) : 0);
-  const party = characters.filter((c) => !left.includes(c.id) && (levels[c.id] ?? 0) > 0).map((c) => levels[c.id] ?? 0);
   const onMap = tokens.filter((t) => !skipped.includes(t.id));
   const total = onMap.reduce((sum, t) => sum + xp(t.monsterId !== null ? xpOf[t.monsterId] : undefined), 0) + planned.reduce((sum, p) => sum + xp(p.monster) * p.count, 0);
-  const budget = encounterBudget(party);
-  const difficulty = encounterDifficulty(party, total);
   const toggle = (list: string[], id: string, on: boolean): string[] => (on ? list.filter((x) => x !== id) : [...list, id]);
 
   return (
     <div className="stack">
-      <fieldset className="target-list">
-        <legend>Grupo</legend>
-        {characters.length === 0 && <p className="hint">Nenhum personagem na mesa.</p>}
-        {characters.map((c) => (
-          <label key={c.id} className="check">
-            <input type="checkbox" checked={!left.includes(c.id)} onChange={(e) => { setLeft(toggle(left, c.id, e.target.checked)); }} />
-            {c.name} <span className="hint">({(levels[c.id] ?? 0) > 0 ? `nível ${levels[c.id] ?? 0}` : 'sem ficha'})</span>
-          </label>
-        ))}
-      </fieldset>
+      <PartyFields group={group} />
       <fieldset className="target-list">
         <legend>Monstros no mapa</legend>
         {tokens.length === 0 && <p className="hint">Nenhum monstro vivo no mapa ativo.</p>}
@@ -140,12 +164,7 @@ export function EncounterPanel({ state }: { state: SessionState }) {
         <input type="checkbox" checked={lair} onChange={(e) => { setLair(e.target.checked); }} />
         no covil (XP do covil, quando houver)
       </label>
-      <p>
-        <strong>{number(total)} XP</strong> · dificuldade <span className="tag">{DIFFICULTY[difficulty]}</span>
-      </p>
-      <p className="hint">
-        Orçamento do grupo ({party.length} personagem{party.length === 1 ? '' : 's'}): baixa {number(budget.low)} · moderada {number(budget.moderate)} · alta {number(budget.high)}
-      </p>
+      <DifficultySummary party={group.party} total={total} />
     </div>
   );
 }

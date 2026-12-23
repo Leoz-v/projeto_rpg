@@ -1,5 +1,5 @@
-import { type RandomTable, type RolledRandomTable, type RolledTableResult, rollRandomTable } from 'rules-engine';
-import { type Intent, type PatchOp, type Role, toPointer } from '../../shared/protocol';
+import { type RandomTable, type RolledRandomTable, type RolledTableResult, rolledCreatures, rollRandomTable } from 'rules-engine';
+import { type Intent, MAX_TABLE_CREATURES, type PatchOp, type Role, toPointer } from '../../shared/protocol';
 import { MAX_ROLL_TABLES, MAX_ROLL_TABLES_SIZE, remapTableRefs, type RollTableRecord, tableRefs } from '../../shared/roll-tables';
 import { type SessionContext, violation } from './context';
 import { recordedDiceTerms } from './damage-playback';
@@ -66,6 +66,7 @@ export function mutateRollTables(ctx: SessionContext, playerId: string, role: Ro
       return [ctx.appendChat({
         kind: 'roll', ...ctx.entryBase(playerId), formula: table.dice, label: table.name, visibility: intent.data.visibility,
         rolls: rolled.roll.rolls.map(({ sides, value }) => ({ sides, value })), ...recordedDiceTerms(table.dice, rolled.roll.rolls), total: rolled.roll.total,
+        tableOutcome: { tableId: intent.data.id, creatures: rolledCreatures(rolled).filter(({ monsterId }) => ctx.deps.monsterExists(monsterId)).slice(0, MAX_TABLE_CREATURES) },
         tableResult: text.length > MAX_RESULT_TEXT ? `${text.slice(0, MAX_RESULT_TEXT - 1)}…` : text,
       })];
     }

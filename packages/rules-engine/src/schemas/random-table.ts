@@ -35,6 +35,11 @@ const RowSchema = z.strictObject({
 }).refine((row) => row.min <= row.max, 'a faixa começa depois de terminar');
 export type RandomTableRow = z.infer<typeof RowSchema>;
 
+/** Onde a tabela serve (nota 0326): marcação do mestre, só para filtrar. */
+export const ENVIRONMENTS = ['arctic', 'coast', 'desert', 'forest', 'grassland', 'hill', 'mountain', 'swamp', 'underground', 'underwater', 'ruins', 'road', 'urban', 'planar'] as const;
+export const EnvironmentSchema = z.enum(ENVIRONMENTS);
+export type Environment = z.infer<typeof EnvironmentSchema>;
+
 export const RandomTableSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   dice: RandomTableDiceSchema.refine((dice) => dice.includes('d'), 'a tabela precisa de um dado'),
@@ -42,5 +47,8 @@ export const RandomTableSchema = z.strictObject({
     const sorted = [...rows].sort((a, b) => a.min - b.min);
     return sorted.every((row, i) => i === 0 || row.min > (sorted[i - 1]?.max ?? -1));
   }, 'duas faixas da tabela se sobrepõem'),
+  environments: z.array(EnvironmentSchema).min(1).max(ENVIRONMENTS.length).refine((list) => new Set(list).size === list.length, 'ambiente repetido').optional(),
+  /** Os níveis de personagem para os quais a tabela foi pensada. */
+  levels: z.strictObject({ min: z.int().min(1).max(20), max: z.int().min(1).max(20) }).refine((levels) => levels.min <= levels.max, 'os níveis começam depois de terminar').optional(),
 });
 export type RandomTable = z.infer<typeof RandomTableSchema>;
