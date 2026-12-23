@@ -1,33 +1,52 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MonsterSummary, TableView } from '../../../../shared/ipc';
-import { type ChatEntry, MAX_COMBATANTS, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
+import { type ChatEntry, type Intent, MAX_COMBATANTS, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import type { MapStageHandle } from '../../canvas/MapStage';
 import { openEncounterDraft, useEncounterDraft } from '../../store/encounter-draft';
 import { sendIntent } from '../../store/table';
 import { DifficultySummary, PartyFields, useParty } from '../Encounters';
 import { Icon } from '../Icon';
 import { crLabel } from '../sheet-labels';
+import { ENVIRONMENT_LABEL } from './draft';
+import { generatedText, requestLabel } from './generated';
 
-type TableRoll = Extract<ChatEntry, { kind: 'roll' }> & { tableOutcome: NonNullable<Extract<ChatEntry, { kind: 'roll' }>['tableOutcome']> };
 interface Member { monsterId: string; count: number }
-const isTableRoll = (entry: ChatEntry): entry is TableRoll => entry.kind === 'roll' && entry.tableOutcome !== undefined;
+/** O que a janela usa de uma rolagem de tabela ou de um sorteio por orçamento. */
+interface Source { id: string; name: string; title: string; text: string; creatures: Member[]; again: Intent; note?: string; party?: { count: number; level: number } }
+
+function sourceOf(entry: ChatEntry): Source | undefined {
+  if (entry.kind === 'roll' && entry.tableOutcome) {
+    const name = entry.label ?? 'Encontro';
+    return { id: entry.id, name, title: `${name} (${entry.total})`, text: entry.tableResult ?? '', creatures: entry.tableOutcome.creatures, again: { kind: 'roll_table.roll', data: { id: entry.tableOutcome.tableId, visibility: 'gm' } } };
+  }
+  if (entry.kind !== 'encounter_generated') return undefined;
+  const { environment } = entry.request;
+  return { id: entry.id, name: environment ? `Encontro: ${ENVIRONMENT_LABEL[environment]}` : 'Encontro sorteado', title: requestLabel(entry.request), text: generatedText(entry), creatures: entry.creatures.map(({ monsterId, count }) => ({ monsterId, count })), again: { kind: 'encounter.generate', data: entry.request },
+    ...('count' in entry.request.party ? { party: entry.request.party } : {}),
+    ...(entry.onTarget ? {} : { note: 'Abaixo da dificuldade pedida: as criaturas deste filtro não alcançam.' }) };
+}
+
+/** O resultado mais novo da mesma tabela ou, para o sorteio, o mais novo de todos. */
+const latestLike = (chat: readonly ChatEntry[], first: Source): Source | undefined => chat.map(sourceOf).findLast((each) => each !== undefined
+  && (first.again.kind === 'roll_table.roll' ? each.again.kind === 'roll_table.roll' && each.again.data.id === first.again.data.id : each.again.kind === first.again.kind));
 
 /** Do sorteio ao mapa (nota 0326): a janela existe enquanto há uma rolagem escolhida no chat. */
 export function EncounterComposer({ view, stage }: { view: TableView; stage: MapStageHandle | null }) {
   const id = useEncounterDraft();
-  const entry = view.state.chat.find((each): each is TableRoll => each.id === id && isTableRoll(each));
+  const chosen = id === null ? undefined : view.state.chat.find((each) => each.id === id);
+  const source = chosen && sourceOf(chosen);
   // Sair da mesa ou limpar o chat fecha a janela.
   useEffect(() => () => { openEncounterDraft(null); }, []);
-  return entry ? createPortal(<Composer view={view} stage={stage} first={entry} />, document.body) : null;
+  return source ? createPortal(<Composer key={source.id} view={view} stage={stage} first={source} />, document.body) : null;
 }
 
-function Composer({ view, stage, first }: { view: TableView; stage: MapStageHandle | null; first: TableRoll }) {
+function Composer({ view, stage, first }: { view: TableView; stage: MapStageHandle | null; first: Source }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const [roll, setRoll] = useState(first);
-  const [members, setMembers] = useState<Member[]>(first.tableOutcome.creatures);
-  const [name, setName] = useState(first.label ?? 'Encontro');
+  const [members, setMembers] = useState<Member[]>(first.creatures);
+  const [name, setName] = useState(first.name);
   const [hidden, setHidden] = useState(true);
   const [blocks, setBlocks] = useState<Record<string, { name: string; xp: number; cr: number }>>({});
   const [query, setQuery] = useState('');
@@ -37,12 +56,11 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const group = useParty(view.state);
-  const { tableId } = first.tableOutcome;
-  const latest = view.state.chat.findLast((each): each is TableRoll => isTableRoll(each) && each.tableOutcome.tableId === tableId);
+  const latest = latestLike(view.state.chat, first);
   if (waiting !== null && latest && latest.id !== waiting) {
     setWaiting(null);
     setRoll(latest);
-    setMembers(latest.tableOutcome.creatures);
+    setMembers(latest.creatures);
   }
 
   useEffect(() => {
@@ -64,6 +82,9 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
     return () => { live = false; };
   }, [query]);
 
+  // Sorteado sem personagens na mesa: vale o grupo informado no pedido.
+  const informed = group.party.length === 0 ? first.party : undefined;
+  const party = informed ? Array.from({ length: informed.count }, () => informed.level) : group.party;
   const map = view.state.activeMapId === null ? undefined : view.state.maps[view.state.activeMapId];
   const count = members.reduce((sum, each) => sum + each.count, 0);
   const total = members.reduce((sum, each) => sum + (blocks[each.monsterId]?.xp ?? 0) * each.count, 0);
@@ -79,9 +100,10 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
     setError(problem);
     return problem === null;
   };
+  const canReroll = first.again.kind !== 'roll_table.roll' || view.state.rollTables?.[first.again.data.id] !== undefined;
   const reroll = async () => {
     setWaiting(latest?.id ?? roll.id);
-    if (!await run(() => sendIntent({ kind: 'roll_table.roll', data: { id: tableId, visibility: 'gm' } }))) setWaiting(null);
+    if (!await run(() => sendIntent(first.again))) setWaiting(null);
   };
   const add = (monster: MonsterSummary) => {
     setMembers((list) => (list.some((each) => each.monsterId === monster.id) ? list.map((each) => (each.monsterId === monster.id ? { ...each, count: each.count + 1 } : each)) : [...list, { monsterId: monster.id, count: 1 }]));
@@ -93,7 +115,7 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
     const center = stage?.viewCenter() ?? middle;
     const inside = (value: number, cells: number) => Math.round(Math.min(Math.max(0, value), cells * WORLD_UNITS_PER_CELL - 1));
     const ok = await run(() => sendIntent({ kind: 'encounter.deploy', data: {
-      name: name.trim(), description: roll.tableResult ?? '', mapId: map.id, hidden, creatures: members,
+      name: name.trim(), description: roll.text, mapId: map.id, hidden, creatures: members,
       origin: { x: inside(center.x, map.width), y: inside(center.y, map.height) },
     } }));
     if (ok) close();
@@ -107,8 +129,8 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
     <div className="roll-table-body">
       <label>Nome do encontro <input type="text" value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} /></label>
       <div className="encounter-source">
-        <p className="table-roll-result" aria-live="polite"><strong>{roll.label} ({roll.total}):</strong>{'\n'}{roll.tableResult}</p>
-        {view.state.rollTables?.[tableId] && <button type="button" className="secondary" disabled={busy} onClick={() => { void reroll(); }}><Icon name="dice-d20" /> Sortear de novo</button>}
+        <p className="table-roll-result" aria-live="polite"><strong>{roll.title}:</strong>{'\n'}{roll.text}{roll.note ? `\n${roll.note}` : ''}</p>
+        {canReroll && <button type="button" className="secondary" disabled={busy} onClick={() => { void reroll(); }}><Icon name="dice-d20" /> Sortear de novo</button>}
       </div>
       {members.length === 0 ? <p className="hint">Nenhuma criatura do compêndio neste resultado. Sorteie de novo ou some criaturas pela busca.</p>
         : <ul className="items" aria-label="Criaturas do encontro">
@@ -131,8 +153,8 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
       {query.trim().length >= 2 && <ul className="items">
         {found.slice(0, 6).map((monster) => <li key={monster.id}><button type="button" className="link" onClick={() => { add(monster); }}>+ {monster.name} <span className="hint">ND {crLabel(monster.cr)}, {monster.xp.toLocaleString('pt-BR')} XP</span></button></li>)}
       </ul>}
-      <PartyFields group={group} />
-      <div><DifficultySummary party={group.party} total={total} /></div>
+      {informed ? <p className="hint">Grupo informado no sorteio: {informed.count} de nível {informed.level}.</p> : <PartyFields group={group} />}
+      <div><DifficultySummary party={party} total={total} /></div>
       <label className="check"><input type="checkbox" checked={hidden} onChange={(e) => { setHidden(e.target.checked); }} /> Colocar os tokens ocultos dos jogadores</label>
     </div>
     <footer>

@@ -17,6 +17,7 @@ import { mutatePin } from './pins';
 import { mutateJournal, mutateNpcJournal } from './journal';
 import { studioReferenceOps } from './studio-references';
 import { mutateRollTables } from './roll-tables';
+import { generateEncounterEntry, setMonsterEnvironments } from './encounter-generator';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
@@ -136,6 +137,7 @@ export class HostSession extends SessionContext {
       content: restored?.content ?? {},
       ...(restored?.mapEffects === undefined ? {} : { mapEffects: restored.mapEffects }),
       ...(restored?.rollTables === undefined ? {} : { rollTables: restored.rollTables }),
+      ...(restored?.monsterEnvironments === undefined ? {} : { monsterEnvironments: restored.monsterEnvironments }),
       ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
@@ -610,6 +612,10 @@ export class HostSession extends SessionContext {
       case 'effect_sound.add':
       case 'effect_sound.remove':
         return mutateMapEffects(this, role, intent);
+      case 'encounter.generate':
+        return generateEncounterEntry(this, playerId, role, intent.data);
+      case 'monster_environments.set':
+        return setMonsterEnvironments(this, role, intent.data);
       case 'roll_table.create':
       case 'roll_table.update':
       case 'roll_table.remove':

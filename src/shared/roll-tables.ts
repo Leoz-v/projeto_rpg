@@ -1,4 +1,4 @@
-import { type RandomTable, RandomTableSchema } from 'rules-engine/schemas';
+import { type Environment, EnvironmentSchema, IdSchema, type RandomTable, RandomTableSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 
 /** Tabelas aleatórias da campanha (nota 0324): o registro no estado e o arquivo de troca entre mesas. */
@@ -9,6 +9,16 @@ export const MAX_ROLL_TABLES_SIZE = 1_000_000;
 export const RollTableRecordSchema = z.strictObject({ id: z.uuid(), revision: z.int().positive(), table: RandomTableSchema });
 export type RollTableRecord = z.infer<typeof RollTableRecordSchema>;
 export const RollTablesSchema = z.record(z.uuid(), RollTableRecordSchema);
+
+/** Uma lista vazia tira a criatura de todos os ambientes. */
+export const MonsterEnvironmentListSchema = z.array(EnvironmentSchema).max(14).refine((list) => new Set(list).size === list.length, 'ambiente repetido');
+export const MonsterEnvironmentsSchema = z.record(IdSchema, MonsterEnvironmentListSchema);
+export type MonsterEnvironments = z.infer<typeof MonsterEnvironmentsSchema>;
+/** Criaturas com ambiente mudado por campanha. */
+export const MAX_MONSTER_ENVIRONMENTS = 2000;
+
+/** Uma criatura do compêndio da campanha com o ambiente sugerido, para a lista do mestre. */
+export interface MonsterEnvironmentRow { id: string; name: string; cr: number; suggested: readonly Environment[] }
 
 /** `ref` é o id de onde a tabela veio: os resultados que apontam para outra tabela do lote usam ele. */
 export const RollTableImportSchema = z.array(z.strictObject({ ref: z.uuid(), table: RandomTableSchema })).min(1).max(MAX_ROLL_TABLES)

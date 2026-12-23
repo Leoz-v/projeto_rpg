@@ -54,6 +54,7 @@ const api: VttApi = {
   importHomebrew: () => ipcRenderer.invoke(IpcChannel.importHomebrew),
   exportRollTables: (ids) => ipcRenderer.invoke(IpcChannel.exportRollTables, ids),
   importRollTables: () => ipcRenderer.invoke(IpcChannel.importRollTables),
+  monsterEnvironments: () => ipcRenderer.invoke(IpcChannel.monsterEnvironments),
   previewStudioPackage: mode => ipcRenderer.invoke(IpcChannel.previewStudioPackage, mode),
   cancelStudioPreview: () => ipcRenderer.invoke(IpcChannel.cancelStudioPreview),
   importStudioPackage: id => ipcRenderer.invoke(IpcChannel.importStudioPackage, id),

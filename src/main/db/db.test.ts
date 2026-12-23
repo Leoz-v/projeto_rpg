@@ -299,6 +299,10 @@ describe('CampaignDb', () => {
     const both = { ...first, [other]: record(other, 'Rumores') };
     db.save({ ...s, rollTables: both }, [{ op: 'add', path: `/rollTables/${other}`, value: both[other] }]);
     expect(db.load().rollTables).toEqual(both);
+    expect(db.load().monsterEnvironments).toBeUndefined();
+    const monsterEnvironments: NonNullable<SessionState['monsterEnvironments']> = { wolf: ['arctic'], ogre: [] };
+    db.save({ ...s, rollTables: both, monsterEnvironments }, [{ op: 'add', path: '/monsterEnvironments', value: monsterEnvironments }]);
+    expect(db.load().monsterEnvironments).toEqual(monsterEnvironments);
     db.close();
   });
 

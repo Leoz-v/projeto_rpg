@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { encounterBudget, encounterDifficulty } from 'rules-engine/encounters';
 import type { MonsterSummary } from '../../../shared/ipc';
 import type { SessionState } from '../../../shared/protocol';
+import { EncounterGenerator } from './roll-tables/EncounterGenerator';
 import { crLabel } from './sheet-labels';
 
 /**
@@ -113,6 +114,7 @@ export function EncounterPanel({ state }: { state: SessionState }) {
   return (
     <div className="stack">
       <PartyFields group={group} />
+      <EncounterGenerator state={state} characterIds={group.characters.filter((c) => !group.left.includes(c.id) && (group.levels[c.id] ?? 0) > 0).map((c) => c.id)} />
       <fieldset className="target-list">
         <legend>Monstros no mapa</legend>
         {tokens.length === 0 && <p className="hint">Nenhum monstro vivo no mapa ativo.</p>}

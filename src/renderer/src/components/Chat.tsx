@@ -1,4 +1,5 @@
 import { openEncounterDraft } from '../store/encounter-draft';
+import { generatedText, requestLabel } from './roll-tables/generated';
 import { confirmAction } from '../store/confirm';
 import { PendingTrayRollEntry } from './PendingTrayRollEntry';
 import { sendIntent } from '../store/table';
@@ -178,6 +179,17 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
       return <CraftingBody entry={entry} header={header} />;
     case 'service_paid':
       return <ServicePaidBody entry={entry} header={header} />;
+    case 'encounter_generated':
+      return (
+        <li className="entry roll secret">
+          {header}
+          <p><span className="roll-label">Encontro sorteado</span> <span className="tag">secreta</span></p>
+          <p className="hint">{requestLabel(entry.request)}</p>
+          <p className="table-roll-result">{generatedText(entry)}</p>
+          <p className="hint">{entry.xp.toLocaleString('pt-BR')} XP{entry.onTarget ? '' : ', abaixo da dificuldade pedida: as criaturas deste filtro não alcançam'}</p>
+          <button type="button" className="secondary small" onClick={() => { openEncounterDraft(entry.id); }}>Preparar encontro</button>
+        </li>
+      );
     case 'trinket_rolled':
       return <TrinketRolledBody entry={entry} header={header} />;
     case 'attack_roll':
