@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { STUDIO_TARGET_SCHEMA, studioContentDigest, studioFileDigest } from '../../shared/studio-contract';
-import { isSafeSvg } from '../assets/svg';
-import { AssetStore, sha256Hex, sniffImageMime } from '../assets/store';
+import { AssetStore, sha256Hex, sniffVisualMime } from '../assets/store';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { z } from 'zod';
@@ -361,23 +360,18 @@ export async function installStudioAssets(manifestFile: string, paths: readonly 
   const results: StudioLibraryAsset[] = [];
   let total = 0;
   for (const path of paths) {
-    const match = /^assets\/([a-f0-9]{64})\.(webp|png|gif|jpe?g|avif|svg|bmp)$/.exec(path);
+    const match = /^assets\/([a-f0-9]{64})\.(webp|png|gif|jpe?g|avif|svg|bmp|webm|mp4)$/.exec(path);
     if (!match) reject('Caminho de imagem não indexado: ' + path);
     const expected = match[1];
-    const ext = match[2];
     const bytes = await readBounded(await packageFile(root, path), MAX_ASSET_BYTES);
     total += bytes.length;
     if (total > 2_000_000_000) reject('As imagens do pacote excedem o limite de instalação de 2 GB.');
     if (sha256Hex(bytes) !== expected) reject('Hash da imagem não confere: ' + path);
-    if (ext === 'svg') {
-      if (!isSafeSvg(bytes)) { results.push({ path, status: 'unsupported' }); continue; }
-      results.push({ path, status: 'ready', sha256: store.put(bytes).sha256 });
-      continue;
-    }
-    const mime = sniffImageMime(bytes);
-    const supportedMime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : undefined;
-    if (supportedMime === undefined) { results.push({ path, status: 'unsupported' }); continue; }
-    if (mime !== supportedMime) reject('Formato de imagem não confere: ' + path);
+    // Confia nos bytes reais (assinatura MIME validada), não na extensão do arquivo de origem:
+    // pacotes externos (como Foundry dnd5e) frequentemente trazem PNGs salvos com extensão .webp
+    // ou ícones corrompidos/404; formatos não suportados ficam marcados como `unsupported` sem abortar o pacote.
+    const mime = sniffVisualMime(bytes);
+    if (!mime) { results.push({ path, status: 'unsupported' }); continue; }
     const stored = store.put(bytes);
     results.push({ path, status: 'ready', sha256: stored.sha256 });
   }
