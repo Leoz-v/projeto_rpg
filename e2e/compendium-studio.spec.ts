@@ -188,6 +188,36 @@ test('active artwork is visible to players and creature tokens use packaged vari
   await expect.poll(() => tokenOf(player, 'Painted creature')).toMatchObject({ npcPortrait: portrait, image: token?.image });
 });
 
+test('GM reads verified journal artwork and returns from a linked entry', async ({ hostedTable: { gm } }) => {
+  const root = test.info().outputPath('illustrated');
+  await cp(resolve('src/main/compendium-studio/fixtures/v2-artwork'), root, { recursive: true });
+  const file = join(root, 'packs/journals.json');
+  const journals = StudioPackRecordsSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+  if (!journals[0]) throw new Error('Missing fixture journal');
+  journals[0].pages = [
+    { name: 'Mapa da torre', image: 'assets/e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555.png', item: 'fixture_d8deac9f5dd3cb8616d1' },
+    { name: 'Notas', text: 'Texto preservado', image: 'https://example.invalid/never-fetch' },
+  ];
+  await writeFile(file, JSON.stringify(journals));
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, join(root, 'manifest.json'));
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await gm.page.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await gm.page.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
+  await library.getByRole('button', { name: 'Ver Sample journal' }).click();
+  const detail = library.getByRole('region', { name: 'Detalhes da entrada' });
+  const picture = detail.getByRole('img', { name: 'Mapa da torre' });
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate(node => node instanceof HTMLImageElement && node.naturalWidth > 0)).toBe(true);
+  await expect(detail.getByText('Imagem indisponível nesta revisão.')).toBeVisible();
+  await detail.getByRole('button', { name: 'Sample gear' }).click();
+  await detail.getByRole('button', { name: 'Voltar à referência' }).click();
+  await expect(detail.getByText('Texto preservado')).toBeVisible();
+});
+
 test('GM materializes reference journals, roll tables and actor drafts without exposing private rolls', async ({ table: { gm, player } }) => {
   const manifest = resolve('src/main/compendium-studio/fixtures/v2-artwork/manifest.json');
   await gm.app.evaluate(({ dialog }, path) => {

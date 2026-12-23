@@ -134,9 +134,12 @@ selecionadas, inclusive vínculos cíclicos, antes de publicar em uma revisão.
 Durante a instalação, imagens indexadas com hash correto e formato
 PNG/JPEG/WebP ou SVG estático validado são armazenadas no AssetStore.
 O SVG conserva os bytes originais e usa as restrições da nota 0298.
-Formatos incompatíveis são sinalizados. O painel de detalhes mostra
-arte local e páginas de diário/tabela como texto inerte. Programas de
-automação ficam armazenados, mas não são executados.
+O painel de detalhes trata o texto como conteúdo inerte e mostra imagens
+verificadas da própria revisão em páginas de diário e resultados de tabelas.
+Uma imagem ausente ou incompatível recebe um aviso. Vínculos internos
+abrem a entrada correspondente. **Voltar à referência** recupera a anterior.
+O painel avisa se o documento exceder os limites da prévia. Os programas
+de automação continuam armazenados sem execução.
 
 A biblioteca permite navegar pastas aninhadas, copiar páginas de texto
 para diários nativos de personagens ou NPCs, rolar tabelas declarativas

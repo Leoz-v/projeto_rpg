@@ -200,7 +200,10 @@ export interface StudioLibraryDetail {
   nativeAction?: StudioReferenceCapability;
   artwork?: string;
   token?: string;
-  sections: { title: string; text: string }[];
+  sections: { title: string; text: string; image?: string; missingImage?: boolean }[];
+  referenceNote?: string;
+  truncated?: boolean;
+  missingLinks?: number;
   links: { id: string; name: string }[];
 }
 
