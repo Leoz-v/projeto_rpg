@@ -1,4 +1,4 @@
-# 0318 — Compilar magias do Studio na leitura da revisão
+# 0319 — Compilar magias do Studio na leitura da revisão
 
 A exportação pode trazer tanto a resolução nativa da magia quanto um
 programa declarativo de substituição. Rodar os dois caminhos duplicaria

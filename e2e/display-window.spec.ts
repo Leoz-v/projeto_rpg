@@ -51,16 +51,19 @@ test('native menu and fullscreen controls stay synchronized and local', async ({
   await page.screenshot({ path: test.info().outputPath('display-settings.png') });
   const fullscreen = settings.getByLabel('Tela cheia (F11)');
   await expect(menu).not.toBeChecked();
-  await menu.check();
+  // As caixas só mudam quando a janela nativa confirma: `check` e `uncheck` exigiriam a mudança no próprio clique.
+  await menu.click();
+  await expect(menu).toBeChecked();
   await expect.poll(() => nativeDisplay(gm)).toEqual({ fullscreen: false, menu: true, autoHide: false });
   await expect.poll(() => nativeDisplay(player)).toEqual({ fullscreen: false, menu: false, autoHide: false });
 
   // The settings checkbox uses the native window, not DOM fullscreen.
-  await fullscreen.check();
+  await fullscreen.click();
   await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: true, menu: false });
   await expect(fullscreen).toBeChecked();
-  await fullscreen.uncheck();
+  await fullscreen.click();
   await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: false, menu: true });
+  await expect(fullscreen).not.toBeChecked();
   await settings.getByRole('button', { name: 'Fechar', exact: true }).click();
   await enter.click();
   await expect.poll(() => nativeDisplay(gm)).toMatchObject({ fullscreen: true, menu: false });

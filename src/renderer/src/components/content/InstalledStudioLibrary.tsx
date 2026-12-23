@@ -19,6 +19,7 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<StudioLibraryPage | null>(null);
   const [detailId, setDetailId] = useState('');
+  const [trail, setTrail] = useState<string[]>([]);
   const [detail, setDetail] = useState<StudioLibraryDetail | null>(null);
   const [selected, setSelected] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
@@ -61,9 +62,15 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
     }).catch(() => { if (live) setError('Não foi possível ler a referência.'); });
     return () => { live = false; };
   }, [revision, detailId]);
-  function openDetail(id: string) {
+  function openDetail(id: string, linked = false) {
     if (id === detailId) return;
+    setTrail(previous => linked ? [...previous.slice(-15), detailId] : []);
     setDetailId(id); setDetail(null);
+  }
+  function previousDetail() {
+    const id = trail.at(-1);
+    if (!id) return;
+    setTrail(trail.slice(0, -1)); setDetailId(id); setDetail(null);
   }
   function changePackage(value: string) {
     setDetailId(''); setDetail(null);
@@ -230,7 +237,11 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
           </div>
         </>}
         {detail && <section className="stack content-transfer-row" aria-label="Detalhes da entrada">
-          <div className="row content-transfer-actions"><strong>{detail.name}</strong><button type="button" className="secondary small" onClick={() => { setDetailId(''); setDetail(null); }}>Fechar</button></div>
+          <div className="row content-transfer-actions">
+            {trail.length > 0 && <button type="button" className="secondary small" onClick={previousDetail}>Voltar à referência</button>}
+            <strong>{detail.name}</strong>
+            <button type="button" className="secondary small" onClick={() => { setDetailId(''); setDetail(null); }}>Fechar</button>
+          </div>
           <p className="hint">Origem: {detail.sourcePack} · {detail.sourceId}</p>
           {detail.artwork && <img src={'vtt-asset://' + detail.artwork} alt={detail.name} draggable={false} style={{ maxWidth: '100%', maxHeight: 220, objectFit: 'contain' }} />}
           {detail.token && detail.token !== detail.artwork && <img src={'vtt-asset://' + detail.token} alt="Token de origem" draggable={false} style={{ maxWidth: 100, maxHeight: 100, objectFit: 'contain' }} />}
@@ -241,9 +252,18 @@ export function InstalledStudioLibrary({ refresh, activePackages, view }: { refr
             {!!detail.mechanics?.length && <ul>{detail.mechanics.map((line, index) => <li key={index}>{line}</li>)}</ul>}
           </div>}
           {detail.hasAutomation && !detail.spellRules && <p className="hint">Programa indisponível para esta entrada.</p>}
-          {detail.sections.map((section, index) => <div key={index} className="stack"><strong>{section.title}</strong><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{section.text}</p></div>)}
+          {detail.referenceNote && <p className="hint">{detail.referenceNote}</p>}
+          {detail.sections.map((section, index) => <div key={index} className="stack">
+            <strong>{section.title}</strong>
+            {section.image && <img src={'vtt-asset://' + section.image} alt={section.title} loading="lazy"
+              draggable={false} style={{ maxWidth: '100%', maxHeight: 320, objectFit: 'contain' }} />}
+            {section.missingImage && <p className="hint">Imagem indisponível nesta revisão.</p>}
+            {section.text && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{section.text}</p>}
+          </div>)}
+          {detail.truncated && <p className="hint">Prévia parcial. O documento ultrapassa o limite de exibição.</p>}
+          {detail.missingLinks && <p className="hint">Vínculos ausentes nesta revisão: {detail.missingLinks}</p>}
           <StudioReferenceActions key={revision+":"+detail.id} detail={detail} revision={revision} view={view} />
-          {detail.links.map(link => <button key={link.id} type="button" className="secondary small" onClick={() => { openDetail(link.id); }}>{link.name}</button>)}
+          {detail.links.map(link => <button key={link.id} type="button" className="secondary small" onClick={() => { openDetail(link.id, true); }}>{link.name}</button>)}
         </section>}
 
         <div className="row content-transfer-actions">

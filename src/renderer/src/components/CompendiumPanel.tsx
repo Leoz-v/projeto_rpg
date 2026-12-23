@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { COMPENDIUM_QUERY_LIMIT, COMPENDIUM_PAGE_SIZE, isCampaignPack, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../../../shared/compendium-browser';
 import type { TableView } from '../../../shared/ipc';
+import type { ActiveStudioPackage } from '../../../shared/protocol/studio-packages';
 import { publishedContent } from '../../../shared/protocol';
 import { ContentWorkspace } from './content/ContentWorkspace';
 import { EffectStudioButton } from './effects/EffectStudio';
@@ -22,6 +23,8 @@ const SOURCE_OPTIONS = [
   ['all', 'Todas as fontes'],
   ['srd', 'SRD 5.2.1'],
   ['campaign', 'Campanha'],
+  ['homebrew', 'Homebrew publicado'],
+  ['studio', 'Todos os livros ativos'],
 ] as const satisfies readonly (readonly [CompendiumQuery['source'], string])[];
 
 const PACKS = {
@@ -70,7 +73,9 @@ function PackDirectory({ counts, onOpen }: { counts: CompendiumPage['packCounts'
 
 type Result = { key: string; data: CompendiumPage } | { key: string; error: string };
 
-function Library({ active, revision, canPlaceCreatures }: { active: boolean; revision: string; canPlaceCreatures: boolean }) {
+function Library({ active, revision, canPlaceCreatures, books }: {
+  active: boolean; revision: string; canPlaceCreatures: boolean; books: ActiveStudioPackage[];
+}) {
   const [query, setQuery] = useState('');
   const [directory, setDirectory] = useState(true);
   const [pack, setPack] = useState<CompendiumPackId>();
@@ -79,16 +84,19 @@ function Library({ active, revision, canPlaceCreatures }: { active: boolean; rev
   const pendingFocus = useRef<'search' | 'shelf' | null>(null);
   const [category, setCategory] = useState<CompendiumQuery['category']>('all');
   const [source, setSource] = useState<CompendiumQuery['source']>('all');
+  const [book, setBook] = useState('');
+  const titles = new Map(books.map(pkg => [pkg.revision, pkg.title + ' · ' + pkg.version]));
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<Result>();
-  const key = JSON.stringify([query, category, source, page, pack, revision, retry]);
+  const key = JSON.stringify([query, category, source, book, page, pack, revision, retry]);
 
   useEffect(() => {
     if (!active) return;
     let live = true;
     const timer = setTimeout(() => {
-      void window.vtt.browseCompendium({ query, category, source, page, ...(pack ? { pack } : {}) }).then(response => {
+      void window.vtt.browseCompendium({ query, category, source, page, ...(pack ? { pack } : {}),
+        ...(book ? { studioRevision: book } : {}) }).then(response => {
         if (!live) return;
         setResult(response.ok ? { key, data: response.value } : { key, error: response.error.message });
       }).catch((cause: unknown) => {
@@ -96,7 +104,7 @@ function Library({ active, revision, canPlaceCreatures }: { active: boolean; rev
       });
     }, query ? 120 : 0);
     return () => { live = false; clearTimeout(timer); };
-  }, [active, category, key, pack, page, query, source]);
+  }, [active, category, key, pack, page, query, source, book]);
 
   useEffect(() => {
     if (!active || !pendingFocus.current) return;
@@ -105,14 +113,15 @@ function Library({ active, revision, canPlaceCreatures }: { active: boolean; rev
     target?.focus();
   }, [active, directory, pack]);
 
-  function browse(next?: CompendiumPackId) {
+  function browse(next?: CompendiumPackId, selectedBook = '') {
     pendingFocus.current = 'search';
-    setPack(next); setQuery(''); setCategory('all'); setSource('all'); setPage(0); setDirectory(false);
+    setPack(next); setQuery(''); setCategory('all'); setSource(selectedBook ? 'studio' : 'all');
+    setBook(selectedBook); setPage(0); setDirectory(false);
   }
 
   function back() {
     pendingFocus.current = 'shelf';
-    setPack(undefined); setQuery(''); setCategory('all'); setSource('all'); setPage(0); setDirectory(true);
+    setPack(undefined); setQuery(''); setCategory('all'); setSource('all'); setBook(''); setPage(0); setDirectory(true);
   }
 
   const current = result?.key === key ? result : undefined;
@@ -125,7 +134,7 @@ function Library({ active, revision, canPlaceCreatures }: { active: boolean; rev
       {directory ? <p className="hint">Abra um pacote ou pesquise em toda a biblioteca.</p> :
         <div className="compendium-location stack">
           <button type="button" className="secondary" onClick={back}><Icon name="angles-left" /> Pacotes</button>
-          <div><h3>{pack ? PACKS[pack].title : 'Toda a biblioteca'}</h3>
+          <div><h3>{pack ? PACKS[pack].title : titles.get(book) ?? 'Toda a biblioteca'}</h3>
             {pack && <p className="hint">{isCampaignPack(pack) ? 'Campanha' : 'SRD 5.2.1'} · {PACKS[pack].description}</p>}
           </div>
         </div>}
@@ -146,16 +155,41 @@ function Library({ active, revision, canPlaceCreatures }: { active: boolean; rev
             }}>{CATEGORY_OPTIONS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
           </label>
           <label>Fonte
-            <select value={source} onChange={event => {
-              setSource(SOURCE_OPTIONS.find(([value]) => value === event.target.value)?.[0] ?? 'all');
+            <select value={book || source} onChange={event => {
+              const selected = event.target.value;
+              setBook(titles.has(selected) ? selected : '');
+              setSource(titles.has(selected) ? 'studio' : SOURCE_OPTIONS.find(([value]) => value === selected)?.[0] ?? 'all');
               setPage(0);
-            }}>{SOURCE_OPTIONS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
+            }}>
+              {SOURCE_OPTIONS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+              {book && !titles.has(book) && <option value={book} disabled>Revisão inativa</option>}
+              {books.length > 0 && <optgroup label="Livros ativos">
+                {books.map(pkg => <option key={pkg.revision} value={pkg.revision}>
+                  {titles.get(pkg.revision)} · {pkg.revision.slice(0, 8)}
+                </option>)}
+              </optgroup>}
+            </select>
           </label>
         </>}
       </div>
       {directory && <button ref={shelfHeading} type="button" className="secondary" onClick={() => { browse(); }}>
         <Icon name="list" /> Ver todas as entradas
       </button>}
+      {directory && books.length > 0 && <section aria-label="Livros ativos">
+        <h3>Livros ativos</h3>
+        <ul className="compendium-packs">{books.map(pkg => <li key={pkg.revision}>
+          <button type="button" className="secondary compendium-pack" data-source="campaign"
+            onClick={() => { browse(undefined, pkg.revision); }}>
+            <span className="compendium-pack-icon"><Icon name="address-book" /></span>
+            <span className="compendium-pack-label"><strong>{pkg.title}</strong>
+              <small>Versão {pkg.version} · {pkg.revision.slice(0, 8)}</small></span>
+            <Icon name="arrow-right" />
+          </button>
+        </li>)}</ul>
+      </section>}
+      {!directory && book && !titles.has(book) && <p role="status" className="hint">
+        Esta revisão deixou de estar ativa. Escolha outra fonte para continuar.
+      </p>}
       {directory && data && <PackDirectory counts={data.packCounts} onOpen={browse} />}
       <p className="hint" role="status">
         {!current ? 'Carregando compêndio…' : directory ? '' :
@@ -171,9 +205,10 @@ function Library({ active, revision, canPlaceCreatures }: { active: boolean; rev
         {data.entries.map(entry => (
           <CompendiumResultRow entry={entry} key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`} summary={<>
             {entry.image && <img className="compendium-entry-art" src={entry.image} alt="" draggable={false} />}<span className="compendium-entry-label"><strong>{entry.name}</strong><small>{entry.kind}</small></span>
-            <span className="tag">{entry.source === 'srd' ? 'SRD' : 'Campanha'}</span>
+            <span className="tag">{entry.source === 'srd' ? 'SRD' : entry.studioRevision ? 'Livro' : 'Homebrew'}</span>
           </>}>
               <div className="compendium-entry-body">
+                {entry.studioRevision && <p className="hint">{titles.get(entry.studioRevision)} · {entry.studioRevision.slice(0, 8)}</p>}
                 {entry.image && <img className="compendium-detail-art" src={entry.image} alt={entry.name} />}
                 {canPlaceCreatures && entry.creatureSize && <button type="button" draggable className="secondary" onDragStart={event => {
                   if (entry.creatureSize) startMapDrag(event.dataTransfer, { kind: 'monster', monsterId: entry.id, name: entry.name, size: entry.creatureSize });
@@ -214,7 +249,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
       </button>
     </div>}
     <div hidden={!showLibrary}>
-      <Library active={active && showLibrary} revision={revision} canPlaceCreatures={gm} />
+      <Library active={active && showLibrary} revision={revision} canPlaceCreatures={gm} books={view.state.compendiumPackages ?? []} />
     </div>
     {gm && <div hidden={showLibrary}>
       <EffectStudioButton view={view} />

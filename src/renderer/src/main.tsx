@@ -1,30 +1,25 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { I18nProvider } from 'react-aria-components';
-import { z } from 'zod';
-import { App } from './App';
-import { CrashBoundary } from './components/CrashBoundary';
-import { watchErrors } from './store/diagnostics';
-import './styles.css';
-import './styles/lobby.css';
-import './styles/table.css';
-import './styles/battle.css';
-import './styles/chat.css';
-import './styles/visual-active-effects.css';
-import './styles/content.css';
+import { Opening } from './startup/opening';
+import { hideOpening, openingTimes, openingView } from './startup/opening-view';
+import { reportError, watchErrors } from './store/diagnostics';
 
-// Evita a sondagem `new Function("")` do JIT do Zod v4 sob a CSP restritiva do Electron.
-z.config({ jitless: true });
+/**
+ * A entrada só cuida da abertura (nota 0318): importe o resto em `app-root.tsx`,
+ * para a barra aparecer antes de o código e o CSS da tela carregarem.
+ */
 
 watchErrors();
 
-const root = document.getElementById('root');
-if (!root) throw new Error('Elemento #root não encontrado');
+let mountApp: () => Promise<boolean>;
+let tableOpen = false;
+const app = new Opening([
+  { id: 'base', expectedMs: 80, load: () => import('./store/table') },
+  { id: 'app', expectedMs: 170, load: async () => { ({ mountApp } = await import('./app-root')); } },
+  { id: 'state', expectedMs: 80, load: async () => { tableOpen = await mountApp(); } },
+], openingTimes);
 
-createRoot(root).render(
-  <StrictMode>
-    <I18nProvider locale={document.documentElement.lang}>
-      <CrashBoundary><App /></CrashBoundary>
-    </I18nProvider>
-  </StrictMode>,
-);
+void app.attach(openingView);
+app.run().then(() => {
+  app.detach();
+  // Com uma mesa aberta, a tela dela assume o aviso (`useTableScreen`).
+  if (!tableOpen) hideOpening();
+}, (error: unknown) => { reportError('Falha ao abrir a tela', error); });

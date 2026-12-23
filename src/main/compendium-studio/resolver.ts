@@ -15,6 +15,9 @@ export class StudioPackageResolver {
   private readonly prepared = new Map<string, PreparedRules>();
   private readonly pending = new Map<string, Promise<void>>();
   private readonly combined = new Map<string, readonly ContentPayload[]>();
+  // A campanha pode publicar uma definição com o mesmo ID. Só a instância
+  // verificada do fragmento pertence à revisão do pacote.
+  private readonly origins = new WeakMap<object, string>();
   private lastRetained: string | undefined;
 
   ready(state: PackageState): boolean {
@@ -59,6 +62,10 @@ export class StudioPackageResolver {
     const entries = state.compendiumPackages.flatMap(pkg => this.prepared.get(key(pkg))?.entries ?? EMPTY);
     this.combined.set(identity, entries);
     return entries;
+  }
+
+  revisionOf(definition: object): string | undefined {
+    return this.origins.get(definition);
   }
 
   artwork(state: PackageState | undefined, kind: ContentKind, id: string): StudioArtwork | undefined {
@@ -106,6 +113,7 @@ export class StudioPackageResolver {
       }
     }
     if (records.length !== pkg.records || bytes !== pkg.bytes) throw new Error('Contagem ou tamanho de pacote incompatível.');
+    for (const record of records) this.origins.set(record.definition, pkg.revision);
     return { entries: records, artwork, hashes };
   }
 }

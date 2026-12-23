@@ -5,7 +5,7 @@ import { studioDefinitionId } from '../compendium-studio/mapping';
 import { StudioDependencyLocksSchema, type StudioArtwork } from '../../shared/protocol/studio-packages';
 import { z } from 'zod';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
-import { STUDIO_LIBRARY_PAGE_SIZE, StudioLibraryStatusSchema, type StudioInstalledPackage, type StudioLibraryPage, type StudioLibraryQuery, type StudioLibrarySelection, type StudioLibraryDetail, type StudioLibraryDetailQuery } from '../../shared/compendium-studio';
+import { STUDIO_LIBRARY_PAGE_SIZE, StudioAssetPathSchema, StudioLibraryStatusSchema, type StudioInstalledPackage, type StudioLibraryPage, type StudioLibraryQuery, type StudioLibrarySelection, type StudioLibraryDetail, type StudioLibraryDetailQuery } from '../../shared/compendium-studio';
 import type { StudioLibraryPackage, StudioLibraryAsset } from '../compendium-studio/library-data';
 import { openDatabase, transaction, type Database } from './sqlite';
 import { migrate } from './migrate';
@@ -193,12 +193,31 @@ export class StudioLibrary {
       ...(metadata.folder ? { folder: metadata.folder } : {}),
       hasAutomation: row.automation !== null, sections: [], links: [],
     };
+    const readyAsset = this.db.prepare("SELECT sha256 FROM studio_assets WHERE revision=? AND path=? AND status='ready'");
+    const hash = (path: unknown): string | undefined => {
+      const file = StudioAssetPathSchema.safeParse(path);
+      if (!file.success) return undefined;
+      const match = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(readyAsset.get(query.revision, file.data));
+      return match.success ? match.data.sha256 : undefined;
+    };
+    const targets = new Set<string>();
+    const include = (id: unknown) => {
+      if (typeof id !== 'string' || !id || targets.has(id)) return;
+      if (targets.size >= 50) { result.truncated = true; return; }
+      targets.add(id);
+    };
     let budget = 32_000;
-    const section = (title: string, text: unknown): void => {
-      if (typeof text !== 'string' || !text.trim() || budget <= 0 || result.sections.length >= 100) return;
-      const value = text.slice(0, Math.min(budget, 8000));
+    const section = (title: string, text: unknown, path?: unknown): void => {
+      const hasImage = typeof path === 'string' && path.length > 0;
+      const content = typeof text === 'string' && text.trim() ? text : '';
+      if (!content && !hasImage) return;
+      if (budget <= 0 || result.sections.length >= 100) { result.truncated = true; return; }
+      const value = content.slice(0, Math.min(budget, 8000));
+      if (value.length < content.length) result.truncated = true;
       budget -= value.length;
-      result.sections.push({ title: title.slice(0, 300), text: value });
+      const image = hasImage ? hash(path) : undefined;
+      result.sections.push({ title: title.slice(0, 300), text: value,
+        ...(image ? { image } : hasImage ? { missingImage: true } : {}) });
     };
     // Texto inerte; o renderer nunca injeta HTML, flags ou macros de origem.
     if (row.payload) {
@@ -213,25 +232,35 @@ export class StudioLibrary {
     if (row.reference) {
       const ref = z.record(z.string(), z.unknown()).parse(JSON.parse(row.reference));
       section('Descrição', ref.description);
-      const pages = z.array(z.object({ name: z.string().optional(), type: z.string().optional(), text: z.unknown().optional() })).safeParse(ref.pages);
-      if (pages.success) for (const page of pages.data) section(page.name ?? 'Página', page.text);
+      if (row.collection === 'features') {
+        result.referenceNote = 'Característica de referência. Os benefícios incorporados a outras regras não são concedidos novamente.';
+      } else if (row.collection === 'references') {
+        result.referenceNote = 'Documento mantido para consulta. Este tipo não possui uma ação nativa.';
+      }
+      const pages = z.array(z.object({ name: z.string().optional(), text: z.unknown().optional(), image: z.unknown().optional(),
+        spells: z.unknown().optional(), item: z.unknown().optional() })).safeParse(ref.pages);
+      if (pages.success) for (const page of pages.data) {
+        section(page.name ?? 'Página', page.text, page.image);
+        include(page.item);
+        if (Array.isArray(page.spells)) for (const spell of page.spells) include(spell);
+      }
       section('Fórmula', ref.formula);
-      const table = z.array(z.object({ text: z.string().optional(), range: z.array(z.number()).optional(), weight: z.number().optional() })).safeParse(ref.results);
-      if (table.success) for (const item of table.data) section(item.range?.join('–') ?? 'Resultado', item.text);
+      const table = z.array(z.object({ text: z.string().optional(), range: z.array(z.number()).optional(),
+        image: z.unknown().optional(), link: z.unknown().optional() })).safeParse(ref.results);
+      if (table.success) for (const item of table.data) {
+        section(item.range?.join('–') ?? 'Resultado', item.text, item.image);
+        include(item.link);
+      }
       const inventory = z.array(z.object({ name: z.string(), type: z.string().optional() })).safeParse(ref.inventory);
       if (inventory.success) section('Inventário de origem', inventory.data.slice(0, 100).map(item => item.name).join('\n'));
     }
     const lookup = this.db.prepare('SELECT name FROM studio_records WHERE revision=? AND id=?');
-    for (const id of [...new Set(Object.values(metadata.links))].slice(0, 50)) {
+    for (const target of Object.values(metadata.links)) include(target);
+    for (const id of targets) {
       const linked = z.object({ name: z.string() }).safeParse(lookup.get(query.revision, id));
       if (linked.success) result.links.push({ id, name: linked.data.name });
+      else result.missingLinks = (result.missingLinks ?? 0) + 1;
     }
-    const readyAsset = this.db.prepare("SELECT sha256 FROM studio_assets WHERE revision=? AND path=? AND status='ready'");
-    const hash = (path: string | undefined): string | undefined => {
-      if (!path) return undefined;
-      const match = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(readyAsset.get(query.revision, path));
-      return match.success ? match.data.sha256 : undefined;
-    };
     const artwork = hash(metadata.image);
     const token = hash(metadata.token) ?? metadata.tokenVariants?.map(hash).find(value => value !== undefined);
     if (artwork) result.artwork = artwork;
