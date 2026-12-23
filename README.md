@@ -41,6 +41,7 @@ O app cuida da iniciativa, dos acertos, do dano, das resistências e das condiç
 ### Mestrar com tudo à mão
 
 - **330 criaturas, 339 magias e 258 itens mágicos** prontos para usar, além das 12 classes
+- Encontros e tesouros sorteados na medida do grupo, ou pelas tabelas que você cola dos seus livros
 - Encontros montados antes da sessão, escondidos até a hora de revelar
 - Editores para criar suas próprias criaturas, magias, itens, classes e espécies
 - Marcadores no mapa, armadilhas, viagens, saque e diário
@@ -74,7 +75,7 @@ Todos instalam o mesmo app. Uma pessoa é o **mestre** e abre a mesa no computad
 
 <img src="docs/images/entrada.webp" alt="Tela inicial do app, com as opções Mestre e Jogador e o formulário para hospedar uma mesa" width="100%">
 
-Na primeira vez, um tutorial mostra onde fica cada coisa. Para revê-lo, use o botão **?** no canto superior direito.
+Na primeira vez, um tutorial mostra onde fica cada coisa. Para revê-lo, use o botão **?** no canto superior direito. Ali também há guias avançados, um para cada ferramenta.
 
 O mestre precisa deixar o app aberto durante a sessão. A campanha fica salva no computador dele.
 
