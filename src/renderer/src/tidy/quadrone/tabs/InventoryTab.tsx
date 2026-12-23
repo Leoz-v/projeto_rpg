@@ -199,6 +199,7 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
           const name = line.name + (line.scroll?.spell != null ? ': ' + line.scroll.spell : '');
           const subtitle = [line.scroll?.problem, line.scroll?.checkDc === undefined ? undefined : 'teste CD ' + line.scroll.checkDc].filter(Boolean).join(' · ');
           return <TidyItemRow key={line.instanceId} id={line.instanceId} kind={line.kind ?? 'other'} name={name} icon={line.kind ?? 'other'}
+            image={ctx.sheetView.inventoryDetails?.[line.instanceId]?.image ?? undefined}
             subtitle={subtitle} equipped={line.equipped} onUse={use} onOpen={inspect} onExpand={toggle} expanded={open}
             onContextMenu={menusEnabled && panelActive ? event => openMenu(event, [...buildItemContextMenu({
               canEdit: canEdit && panelActive, equipped: line.equipped, attuned: line.attuned, requiresAttunement: line.requiresAttunement,

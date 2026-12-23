@@ -60,7 +60,8 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
       const inspectDamage = () => setDetail({ title: 'Dano: ' + a.name, stat: a.damage.bonus, signedTotal: true });
       const rollAttack = canRoll ? () => roller?.attack(a) : undefined;
       const manualAttack = canRoll && roller?.attackManual ? () => roller.attackManual?.(a) : undefined;
-      return <TidyItemRow key={a.instanceId} id={a.instanceId} kind="weapon" name={a.name} icon="weapon" subtitle={context}
+      return <TidyItemRow key={a.instanceId} id={a.instanceId} kind="weapon" name={a.name} icon="weapon"
+        image={ctx.sheetView.inventoryDetails?.[a.instanceId]?.image ?? undefined} subtitle={context}
         onUse={rollAttack} useLabel={'Rolar ataque: ' + a.name} expanded={open} onExpand={() => toggle()}
         onContextMenu={menusEnabled && manualAttack && rollAttack ? event => {
           openMenu(event, buildSkillRollContextMenu({ label: a.name, canRoll, onRollNormal: rollAttack, onRollManual: manualAttack, onInspect: inspectAttack }), ctx.theme);

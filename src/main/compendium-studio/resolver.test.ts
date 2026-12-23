@@ -71,6 +71,9 @@ it('reconstrói arte verificada, pesos de variantes e rejeita arte sem regra', a
     const artwork = resolver.artwork(state, 'creature', creature.definition.id);
     expect(artwork?.variants).toHaveLength(3);
     expect(artwork?.variants?.[1]).toBe(artwork?.variants?.[2]);
+    // Normalized name fallback lets SRD / custom entries inherit active Studio package icons
+    expect(resolver.artwork(state, 'creature', 'non_studio_id', '  ' + creature.definition.name.toUpperCase() + '  ')).toEqual(artwork);
+    expect(resolver.artwork(state, 'creature', 'non_studio_id', 'Unknown Name')).toBeUndefined();
     expect(new Set(resolver.assetHashes(state)).size).toBe(4);
     expect([...resolver.assetHashes({ compendiumPackages: [] })]).toEqual([]);
     const bytes = store.read(descriptor.shards[0] ?? '')?.bytes;
