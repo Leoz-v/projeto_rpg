@@ -28,7 +28,7 @@ function makeEntry(overrides: Partial<WorldLabAssetEntry>): WorldLabAssetEntry {
 
 describe('HTML & color sanitization helpers', () => {
   it('escapes HTML special characters including quotes and apostrophes', () => {
-    const raw = `"><img src=x onerror='alert(1)'> & "test"`;
+    const raw = `"><img src=x onerror='document.body.dataset.injected=1'> & "test"`;
     const escaped = escapeHtml(raw);
     expect(escaped).not.toContain('<');
     expect(escaped).not.toContain('>');
@@ -42,7 +42,7 @@ describe('HTML & color sanitization helpers', () => {
   it('sanitizes hex colors and rejects injection strings', () => {
     expect(sanitizeHexColor('#FF9442', '#000000')).toBe('#ff9442');
     expect(sanitizeHexColor('  #12ab34  ', '#000000')).toBe('#12ab34');
-    expect(sanitizeHexColor('"#ff0000" onmouseover="alert(1)', '#ff9442')).toBe('#ff9442');
+    expect(sanitizeHexColor('"#ff0000" onmouseover="document.body.dataset.injected=1', '#ff9442')).toBe('#ff9442');
     expect(sanitizeHexColor('red', '#ff9442')).toBe('#ff9442');
     expect(sanitizeHexColor(undefined, '#ff9442')).toBe('#ff9442');
   });
