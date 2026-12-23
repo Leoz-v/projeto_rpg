@@ -172,10 +172,14 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
-    id: 'guide-encounters', area: 'Preparação', title: 'Encontros e tesouros', summary: 'Sortear na medida, emboscar e dividir o saque', icon: 'crown', places: GM,
+    id: 'guide-encounters', area: 'Preparação', title: 'Encontros e tesouros', summary: 'Montar modelos, preparar combate e dividir o saque', icon: 'crown', places: GM,
     steps: [
       { title: 'Sortear na medida do grupo', text: 'Escolha dificuldade, ambiente e tipo de criatura. O sorteio respeita o XP do grupo e, no automático, não usa ninguém acima do nível dele.', target: '#table-panel [aria-label="Cálculo de encontro"]', needs: { tool: 'encounters', section: 'encounter' },
         tips: ['Sem personagens na mesa, informe quantos são e o nível.', 'Os ambientes são uma sugestão do app: mude-os em Ambientes das criaturas.'] },
+      { title: 'Montar um modelo reutilizável', text: 'Abra Ficha de encontro, crie um encontro salvo, entre no Modo Edição e busque criaturas no compêndio. Defina quantidade fixa ou fórmula, posições e variantes; então salve o modelo.', target: '#table-panel', needs: { tool: 'encounters' },
+        tips: ['Rolar quantidades mostra a composição e o XP antes de colocar.', 'Clique no nome de uma criatura para consultar o bloco. O botão de dados e o menu da linha permitem rolar PV individuais.'] },
+      { title: 'Planejar o combate sem colocar tokens', text: 'Na aba Combate, escolha quem entra, surpresa, visibilidade e eventos. Pré-rolar iniciativas salva os resultados na variante. Ao colocar os membros, o plano e os PV preparados passam ao encontro novo.', target: '#table-panel', needs: { tool: 'encounters' },
+        tips: ['Preparar iniciativa não inicia a rodada. Rolar pendentes conserva os resultados anteriores.', 'Retirar um membro do encontro não exclui o token do mapa.'] },
       { title: 'Armar uma emboscada', text: 'Coloque o grupo com os tokens ocultos. Na hora certa, abra a Ficha de encontro, escolha o encontro salvo e revele todos de uma vez.', target: '#table-panel', needs: { tool: 'encounters' },
         tips: ['Os jogadores não veem tokens ocultos no mapa nem o nome deles no chat.', 'Pela mesma ficha você inicia o combate só com esse grupo.'] },
       { title: 'Sortear tesouro', text: 'Escolha o tamanho e revise antes de guardar. Se faltar algo, some itens pela busca.', target: '#table-panel [aria-label="Tesouro"]', needs: { tool: 'encounters', section: 'treasure' } },
