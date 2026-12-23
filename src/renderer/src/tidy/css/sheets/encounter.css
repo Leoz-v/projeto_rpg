@@ -320,3 +320,11 @@
 .tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-vitals-column { display: flex; flex-direction: column; justify-content: center; gap: .2rem; }
 .tidy5e-sheet.application.quadrone.encounter .encounter-row-hp-meter { display: block; width: 90%; height: .27rem; background: var(--t5e-component-field-background, #292929); border: 1px solid var(--t5e-component-field-border, #555); border-radius: .3rem; overflow: hidden; }
 .tidy5e-sheet.application.quadrone.encounter .encounter-row-hp-meter b { display: block; height: 100%; background: var(--t5e-color-text-gold, #d9b16c); }
+
+.tidy5e-sheet.quadrone.encounter .encounter-treasure-tab { min-width: 0; width: 100%; }
+.tidy5e-sheet.quadrone.encounter .encounter-treasure-pins { display: flex; flex-wrap: wrap; gap: .3rem; padding: .3rem; }
+.tidy5e-sheet.quadrone.encounter .encounter-treasure-drawer { margin: .3rem 0; padding: .5rem; border: 1px solid var(--t5e-component-field-border, #555); }
+.tidy5e-sheet.quadrone.encounter .encounter-coins-footer { flex-wrap: wrap; gap: .3rem; }
+.tidy5e-sheet.quadrone.encounter .encounter-coins-footer input { min-width: 2.5rem; width: 3.4rem; }
+
+.tidy5e-sheet.quadrone.encounter .encounter-treasure-tab[data-compendium-over] { outline: 2px dashed var(--t5e-color-text-gold, #d9b16c); outline-offset: -2px; }

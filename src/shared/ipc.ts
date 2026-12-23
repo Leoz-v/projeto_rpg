@@ -3,7 +3,7 @@ import type { HomebrewImport } from './homebrew-file';
 import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
-import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
+import type { CraftPlan, Creature, DerivedSheet, InventoryLine } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
@@ -94,6 +94,7 @@ export const IpcChannel = {
   previewItemEdit: 'content:preview-item-edit',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
+  encounterInventorySnapshot: 'table:encounter-inventory-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
   tokenVisionProfiles: 'table:token-vision-profiles',
   tokenVisionPreview: 'table:token-vision-preview',
@@ -162,6 +163,13 @@ export interface GroupInventoryRow {
   uses?: { value: number; max: number };
 }
 export interface GroupInventoryView { revision: number; items: GroupInventoryRow[] }
+export interface EncounterInventoryRow extends GroupInventoryRow {
+  line: InventoryLine;
+  detail?: InventoryItemDetail;
+}
+export interface EncounterInventorySnapshot {
+  campaignId: string; playerId: string; encounterId: string; revision: number; items: EncounterInventoryRow[];
+}
 /** One local-table snapshot, with derived sheets only for authorized members. */
 export interface GroupSheetSnapshot {
   campaignId: string;
@@ -562,6 +570,7 @@ export interface VttApi {
   searchItems(query: string): Promise<IpcResult<ItemSummary[]>>;
   inventoryLabels(entries: readonly InventoryLabelRef[]): Promise<IpcResult<string[]>>;
   groupSheetSnapshot(groupId: string): Promise<IpcResult<GroupSheetSnapshot>>;
+  encounterInventorySnapshot(encounterId: string): Promise<IpcResult<EncounterInventorySnapshot>>;
   /** Ações de ataque e de salvaguarda do bloco de estatísticas de um monstro. */
   monsterActions(monsterId: string): Promise<IpcResult<MonsterAction[]>>;
   /** Bloco de estatísticas inteiro de um monstro; `null` se não existe. */

@@ -1,0 +1,3 @@
+# 0335 — Inventário do tesouro na ficha de encontro
+
+Uma tabela real de inventário Quadrone substitui as duas listas de saque da ficha. Os metadados do estoque usam o resolvedor existente e um IPC local autorizado exclusivamente ao mestre, sem criar personagem fictício. Busca, seções, colunas, ordenação e pins são apresentação local; a quantidade de cada entrada é revisionada pelo Host. A ficha do item é uma referência somente leitura ao bloco do compêndio, com a variante e cópia corretas. Cadastro, retirada, transferências, moedas e divisão continuam nas regras existentes. A alteração de quantidade nunca substitui a identidade de uma entrada nem permite empilhar itens com cargas. Protocolo 284.

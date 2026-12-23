@@ -183,7 +183,7 @@ export const GUIDES: readonly Guide[] = [
       { title: 'Armar uma emboscada', text: 'Coloque o grupo com os tokens ocultos. Na hora certa, abra a Ficha de encontro, escolha o encontro salvo e revele todos de uma vez.', target: '#table-panel', needs: { tool: 'encounters' },
         tips: ['Os jogadores não veem tokens ocultos no mapa nem o nome deles no chat.', 'Pela mesma ficha você inicia o combate só com esse grupo.'] },
       { title: 'Sortear tesouro', text: 'Escolha o tamanho e revise antes de guardar. Se faltar algo, some itens pela busca.', target: '#table-panel [aria-label="Tesouro"]', needs: { tool: 'encounters', section: 'treasure' } },
-      { title: 'Dividir o saque', text: 'Na Ficha de encontro, passe itens do saque para os personagens e divida as moedas em partes iguais. O que não divide fica no saque.', target: '#table-panel', needs: { tool: 'encounters' },
+      { title: 'Dividir o saque', text: 'Na aba Tesouro da Ficha de encontro, busque, organize e fixe itens; adicione-os pela busca ou arraste itens do Compêndio. Edite quantidades e moedas e use Distribuir saque para repassar itens e dividir moedas. O que não divide fica no saque.', target: '#table-panel', needs: { tool: 'encounters' },
         tips: ['A distribuição é feita fora de combate.'] },
     ],
   },

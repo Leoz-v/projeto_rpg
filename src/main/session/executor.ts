@@ -594,6 +594,7 @@ export class HostSession extends SessionContext {
       case 'encounter.instantiate':
       case 'encounter.start':
       case 'encounter.loot.add':
+      case 'encounter.loot.update':
       case 'encounter.loot.remove':
       case 'encounter.loot.currency':
       case 'encounter.transfer':

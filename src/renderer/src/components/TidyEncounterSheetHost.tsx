@@ -4,8 +4,9 @@ import type { EncounterMemberActions } from '../tidy/quadrone/sheets/TidyEncount
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import { EncounterCombatPanel } from './EncounterCombatPanel';
 import { EncounterPlanPanel } from './EncounterPlanPanel';
+import { EncounterTreasureTab } from './EncounterTreasureTab';
 import { buildEncounterData, encounterTokenIds, plannedEncounterMembers } from './tidy-encounter';
-import { EncounterManagement, EncounterEditPanel, EncounterLoot, useEncounterAction } from './EncounterManagement';
+import { EncounterManagement, EncounterEditPanel, useEncounterAction } from './EncounterManagement';
 import { useInventoryLabels } from './inventory-labels';
 import { useParty } from './Encounters';
 import { encounterBudget, encounterDifficulty } from 'rules-engine/encounters';
@@ -20,7 +21,8 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   const [unlocked, setUnlocked] = useState(false);
   const [modelDirty,setDirty] = useState(false);
   const [planDirty,setPlanDirty] = useState(false);
-  const dirty = modelDirty || planDirty;
+  const [treasureDirty,setTreasureDirty] = useState(false);
+  const dirty = modelDirty || planDirty || treasureDirty;
   const [placementOpen, setPlacementOpen] = useState(false);
   const [variantName, setVariantName] = useState('');
   const [previewModel, setPreviewModel] = useState(false);
@@ -106,7 +108,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
     inventory: saved.inventory.items.map(i => ({ id: i.instanceId, name: label(i), quantity: i.quantity })),
     currency: saved.inventory.currency, supportsTreasure: true, wealth: groupWealth(saved.inventory.currency).value } : live;
   const select = (id: string) => {
-    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPlanDirty(false); setPortraitError(null); };
+    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPlanDirty(false); setTreasureDirty(false); setPortraitError(null); };
     if (dirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, change);
     else change();
   };
@@ -205,7 +207,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
     onRemovePortrait={saved?.image && unlocked && !dirty && !action.busy ? () => { void action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: null } }); } : undefined}
     portraitError={portraitError} {...(onStartCombat ? { onStartCombat } : {})}
     sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} onOpenReference={onOpenReference} /> : undefined}
-    combatPanel={place => saved && !view.state.combat ? <EncounterPlanPanel key={saved.id + ':' + (planned ? selectedVariant.name : 'placed')} view={view} encounter={saved} variant={planned ? selectedVariant : undefined} members={live.members} plannedMembers={selectedVariant ? plannedEncounterMembers(selectedVariant, blocks) : []} action={action} onDirty={setPlanDirty} onPlaceMembers={place} onOpenMember={onOpenMember} onVariant={changeVariant} blocked={modelDirty} /> : <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
-    lootPanel={saved ? <EncounterLoot key={saved.id} encounter={saved} view={view} action={action} /> : undefined}
+    combatPanel={place => saved && !view.state.combat ? <EncounterPlanPanel key={saved.id + ':' + (planned ? selectedVariant.name : 'placed')} view={view} encounter={saved} variant={planned ? selectedVariant : undefined} members={live.members} plannedMembers={selectedVariant ? plannedEncounterMembers(selectedVariant, blocks) : []} action={action} onDirty={setPlanDirty} onPlaceMembers={place} onOpenMember={onOpenMember} onVariant={changeVariant} blocked={modelDirty || treasureDirty} /> : <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
+    lootPanel={saved ? <EncounterTreasureTab key={saved.id} encounter={saved} view={view} action={action} blocked={modelDirty || planDirty} onDirty={setTreasureDirty} /> : undefined}
     memberActions={memberActions} onOpenMember={onOpenMember} onClose={onClose} />;
 }

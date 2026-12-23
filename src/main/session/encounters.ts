@@ -9,7 +9,7 @@ import { clearPlanRolls, preserveVariantPlan, saveEncounterCombatPlan } from './
 import { createToken, roll } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.portrait' | 'encounter.blueprint.roll_hp' | 'encounter.blueprint.roll_quantities' | 'encounter.plan.save' | 'encounter.plan.prepare' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.deploy' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.update' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -138,6 +138,14 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     const entry: InventoryEntry = { instanceId: ctx.deps.newId(), itemId, quantity, equipped: false, attuned: false,
       ...(baseItemId === undefined ? {} : { baseItemId }), ...(variantId === undefined ? {} : { variantId }), ...(spellId === undefined ? {} : { spellId }) };
     inventory.items.push(entry);
+  } else if (intent.kind === 'encounter.loot.update') {
+    const { instanceId, expectedQuantity, quantity } = intent.data;
+    const entry = inventory.items.find(item => item.instanceId === instanceId);
+    if (!entry || entry.quantity !== expectedQuantity) throw violation('Quantidade do saque alterada');
+    const definition = ctx.deps.item(entry.itemId);
+    if (!definition || ctx.deps.itemProblems(entry).length) throw violation('Item do saque inválido');
+    if (quantity > 1 && chargedItem(definition)) throw violation('Cadastre itens com cargas individualmente');
+    entry.quantity = quantity;
   } else if (intent.kind === 'encounter.loot.remove') {
     const index = inventory.items.findIndex((entry) => entry.instanceId === intent.data.instanceId);
     if (index < 0) throw violation('Item não encontrado');

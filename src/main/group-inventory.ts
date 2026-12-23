@@ -4,7 +4,7 @@ import type { PartyGroup } from '../shared/protocol';
 
 /** Resolve collective stock against the campaign compendium without assigning
  * it to a synthetic character. Invalid/unresolved entries remain visible. */
-export function groupInventoryView(group: PartyGroup, compendium: Compendium): GroupInventoryView {
+export function groupInventoryView(group: Pick<PartyGroup, 'inventory' | 'revision'>, compendium: Compendium): GroupInventoryView {
   const resolved = new Map(resolveInventory(group.inventory, compendium, { classIds: [], spellcaster: false }, []).map(row => [row.entry.instanceId, row]));
   const spells = new Map(compendium.spells.map(spell => [spell.id, spell.name]));
   const items = group.inventory.items.map((entry): GroupInventoryRow => {

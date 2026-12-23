@@ -4487,6 +4487,33 @@ describe('HostSession: NPC published homebrew passive effects', () => {
   });
 });
 
+describe('Encounter treasure entry quantity', () => {
+  it('changes only the existing stock instance, rejects stale and player requests, and preserves magic identity', () => {
+    const session = setup({item:id=>compendium.items.find(item=>item.id===id),itemProblems:()=>[]});
+    const {mapId}=withMap(session);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Tesouro',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const encounter=Object.values(session.state.encounters??{})[0];
+    if(!encounter)throw new Error('No encounter');
+    expect(applied(run({kind:'encounter.loot.add',data:{encounterId:encounter.id,expectedRevision:1,itemId:'weapon_plus',baseItemId:'longsword',variantId:'plus_1',quantity:1}}))).toBe(true);
+    const item=session.state.encounters?.[encounter.id]?.inventory.items[0];
+    if(!item)throw new Error('No item');
+    const update:Intent={kind:'encounter.loot.update',data:{encounterId:encounter.id,expectedRevision:2,instanceId:item.instanceId,expectedQuantity:1,quantity:3}};
+    expect(rejection(session.handle(ANA.playerId,update))).toBe('not_allowed');
+    expect(rejection(run({...update,data:{...update.data,expectedQuantity:2}}))).toBe('rule_violation');
+    expect(applied(run(update))).toBe(true);
+    expect(session.state.encounters?.[encounter.id]?.inventory.items[0]).toEqual({...item,quantity:3});
+    expect(rejection(run(update))).toBe('rule_violation');
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    const chargedId='wand_of_magic_missiles';
+    expect(applied(run({kind:'encounter.loot.add',data:{encounterId:encounter.id,expectedRevision:3,itemId:chargedId,quantity:1}}))).toBe(true);
+    const stock=session.state.encounters?.[encounter.id]?.inventory.items.find(e=>e.itemId===chargedId);
+    if(!stock)throw new Error('No charged item');
+    expect(rejection(run({kind:'encounter.loot.update',data:{encounterId:encounter.id,expectedRevision:4,instanceId:stock.instanceId,expectedQuantity:1,quantity:2}}))).toBe('rule_violation');
+  });
+});
+
 describe('Encounter coin splitting', () => {
   function prepare(currency = { cp: 5, sp: 2, ep: 1, gp: 11, pp: 8 }) {
     const session = setup();

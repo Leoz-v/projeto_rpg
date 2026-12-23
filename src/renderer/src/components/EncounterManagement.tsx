@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_COMBATANTS, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
-import { ItemPicker } from './ItemPicker';
 import { COINS, splitEncounterCoins } from '../../../shared/encounter-coins';
 import { EncounterBlueprintEditor } from './EncounterBlueprintEditor';
 
@@ -119,14 +118,13 @@ function RosterEditor({ selected, tokens, combat, action, onDirty }: { selected:
   </form>;
 }
 
-export function EncounterLoot({ encounter, view, action }: { encounter: SavedEncounter; view: TableView; action: Action }) {
-  const { busy, error, run } = action;
-  const [moneyDraft, setMoneyDraft] = useState<{ revision: number; currency: SavedEncounter['inventory']['currency'] } | null>(null);
-  const money = moneyDraft?.currency ?? encounter.inventory.currency;
-  const moneyConflict = moneyDraft !== null && moneyDraft.revision !== encounter.revision;
+export function EncounterTransfers({ encounter, view, action, selectedItem, disabled }: {
+  encounter: SavedEncounter; view: TableView; action: Action; selectedItem?: string | undefined; disabled: boolean;
+}) {
+  const { busy, run } = action;
   const [characterId, setCharacter] = useState('');
   const [direction, setDirection] = useState<'deposit' | 'withdraw'>('withdraw');
-  const [instanceId, setInstance] = useState('');
+  const [instanceId, setInstance] = useState(selectedItem ?? '');
   const [transferQuantity, setTransferQuantity] = useState('1');
   const [coin, setCoin] = useState<Coin>('gp');
   const [coinQuantity, setCoinQuantity] = useState('1');
@@ -135,23 +133,10 @@ export function EncounterLoot({ encounter, view, action }: { encounter: SavedEnc
   const entries = (source?.items ?? []).filter((i) => !i.equipped && !i.attuned && !i.pact);
   const selected = entries.find((i) => i.instanceId === instanceId);
   const label = useInventoryLabels([...encounter.inventory.items, ...(source?.items ?? [])]);
-  const canTransfer = !busy && !!character && !character.form && !view.state.combat;
+  const canTransfer = !disabled && !busy && !!character && !character.form && !view.state.combat;
   return <section className="stack">
-    <h3>Administrar saque (mestre)</h3>
-    {error && <p role="alert" className="error">{error}</p>}
-    <p className="hint">O estoque não é carga de um personagem. O mestre cadastra e distribui o saque; os tesouros sorteados também chegam aqui.</p>
-    <ul>{encounter.inventory.items.map((i) => <li key={i.instanceId}>{label(i)} × {i.quantity} <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Remover esta entrada de saque?', action: 'Remover', danger: true }, () => void run({ kind: 'encounter.loot.remove', data: { ...base(encounter), instanceId: i.instanceId } })); }}>Remover</button></li>)}</ul>
-    <ItemPicker label="Buscar no compêndio" action="Cadastrar saque" busy={busy} onAdd={(item) => run({ kind: 'encounter.loot.add', data: { ...base(encounter), ...item } })} />
-    <form className="row" onSubmit={(e) => { e.preventDefault(); if (!moneyDraft || moneyConflict || busy || !Object.values(money).every((n) => Number.isSafeInteger(n) && n >= 0 && n <= MAX_COINS)) return;
-      void run({ kind: 'encounter.loot.currency', data: { encounterId: encounter.id, expectedRevision: moneyDraft.revision, currency: money } }).then((ok) => { if (ok) setMoneyDraft(null); });
-    }}>
-      {COINS.map((c) => <label key={c}>{c.toUpperCase()}<input type="number" min={0} max={MAX_COINS} value={money[c]} disabled={busy || moneyConflict} onChange={(e) => { setMoneyDraft({ revision: moneyDraft?.revision ?? encounter.revision, currency: { ...money, [c]: Number(e.target.value) } }); }} /></label>)}
-      <button type="submit" disabled={busy || !moneyDraft || moneyConflict}>Salvar moedas</button><button type="button" disabled={busy || !moneyDraft} onClick={() => { setMoneyDraft(null); }}>Descartar</button>
-      {moneyConflict && <p role="alert">Saque alterado; descarte o rascunho.</p>}
-    </form>
-    <CoinSplit key={encounter.revision} encounter={encounter} view={view} action={action} editing={!!moneyDraft} />
     <h4>Transferências</h4>
-    <div className="row"><label>Personagem<select value={characterId} onChange={(e) => { setCharacter(e.target.value); setInstance(''); }}><option value="">Selecionar…</option>{Object.values(view.state.characters).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <div className="row"><label>Personagem<select value={characterId} onChange={(e) => { setCharacter(e.target.value); if (direction === 'deposit') setInstance(''); }}><option value="">Selecionar…</option>{Object.values(view.state.characters).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <label>Direção<select value={direction} onChange={(e) => { setDirection(e.target.value === 'deposit' ? 'deposit' : 'withdraw'); setInstance(''); }}><option value="withdraw">Saque → personagem</option><option value="deposit">Personagem → saque</option></select></label></div>
     <form className="row" onSubmit={(e) => { e.preventDefault(); if (!canTransfer || !selected || !number(transferQuantity, 1, selected.quantity)) return;
       void run({ kind: 'encounter.transfer', data: { ...base(encounter), characterId, direction, instanceId: selected.instanceId, quantity: Number(transferQuantity), expectedQuantity: selected.quantity } });
@@ -168,7 +153,7 @@ function formatCoins(currency: SavedEncounter['inventory']['currency']) {
   return COINS.filter(coin => currency[coin] > 0).map(coin => `${currency[coin]} ${coin.toUpperCase()}`).join(' · ') || '0';
 }
 
-function CoinSplit({ encounter, view, action, editing }: {
+export function CoinSplit({ encounter, view, action, editing }: {
   encounter: SavedEncounter; view: TableView; action: Action; editing: boolean;
 }) {
   const [ids, setIds] = useState<string[]>([]);

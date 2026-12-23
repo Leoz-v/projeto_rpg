@@ -321,8 +321,7 @@ function EncounterSheetInstance({
 
             <TidyPersistentTab active={tabSelection.isTabActive('inventory')} available={tabSelection.isTabAvailable('inventory')}>
               <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab inventory')}>
-                <div className="tab-content">
-                  {isGm && lootPanel != null && <div className="tidy5e-embedded-panel">{lootPanel}</div>}
+                {isGm && lootPanel != null ? lootPanel : <><div className="tab-content">
                   <section className="tidy-table">
                     <header className="tidy-table-header-row theme-dark">
                       <div className="tidy-table-header-cell header-label-cell primary">
@@ -353,7 +352,7 @@ function EncounterSheetInstance({
                   <span className="font-data-small">{encounter.currency.ep} PE</span>
                   <span className="font-data-small">{encounter.currency.sp} PP</span>
                   <span className="font-data-small">{encounter.currency.cp} PC</span>
-                </div>
+                </div></>}
               </div>
             </TidyPersistentTab>
 
