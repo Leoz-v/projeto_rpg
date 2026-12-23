@@ -45,7 +45,7 @@ function reviseCritical(ctx: SessionContext, entry: Extract<ChatEntry, { kind: '
   const { defenses } = withDefenseAgainst(ctx, defender, targetOf(ctx, defender), entry.range, !entry.spellOf);
   const reduced = applyDamage(defenses, instances, ctx.deps.rng);
   ops.push(proposalOp(damage.proposalId, entry.id, defender, reduced));
-  notes.push('Acerto sem crítico · dano revisto para ' + reduced.total);
+  notes.push(`Acerto sem crítico · dano revisto para ${reduced.total}`);
 }
 
 function grant(ctx: SessionContext, playerId: string, caster: Token, recipient: Token): PatchOp[] {
@@ -98,7 +98,7 @@ export function prepareRollInterruption(ctx: SessionContext, playerId: string, r
     const natural = Math.min(result.natural, die);
     const value = natural - result.natural;
     const after = result.total + value;
-    const notes = ['Mantém o menor d20 entre ' + result.natural + ' e ' + die + ' (' + natural + ')'];
+    const notes = [`Mantém o menor d20 entre ${result.natural} e ${die} (${natural})`];
     const ops: PatchOp[] = [];
     let target: Extract<ChatEntry, { kind: 'roll_reaction' }>['target'];
     if (entry.kind === 'attack_roll' && value === 0) {
@@ -119,7 +119,7 @@ export function prepareRollInterruption(ctx: SessionContext, playerId: string, r
       notes.push(...changed.notes);
       ops.push(...changed.ops);
     } else if (checkDc !== undefined) {
-      notes.push('CD ' + checkDc + (after >= checkDc ? ' · continua passando' : ' · agora falha'));
+      notes.push(`CD ${checkDc}` + (after >= checkDc ? ' · continua passando' : ' · agora falha'));
     }
     if (recipient) notes.push('Vantagem transferida para ' + recipient.name);
     const log = ctx.appendChat({
