@@ -2188,6 +2188,24 @@ export const VehicleRecordSchema = VehicleDetailsSchema.extend({
 export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
 
 export const MAX_SAVED_ENCOUNTERS = 40;
+export const EncounterCombatEventSchema = z.strictObject({
+  name: NameSchema, initiative: InitiativeSchema, duration: z.int().min(0).max(100), hidden: z.boolean(), image: Sha256Schema.optional(),
+});
+const EncounterPlanMemberBaseSchema = z.strictObject({
+  key: z.string().min(1).max(36), include: z.boolean(), surprised: z.boolean(), hidden: z.boolean(),
+});
+const EncounterPlanInitiativeSchema = z.strictObject({ total: InitiativeSchema, modifier: z.int(), source: z.enum(['roll', 'manual']) });
+const EncounterPlanMemberSchema = EncounterPlanMemberBaseSchema.extend({ initiative: EncounterPlanInitiativeSchema.optional() });
+export const EncounterCombatPlanSchema = z.strictObject({
+  members: z.array(EncounterPlanMemberSchema).max(MAX_COMBATANTS).refine(rows => new Set(rows.map(row => row.key)).size === rows.length, 'Membro repetido'),
+  events: z.array(EncounterCombatEventSchema).max(MAX_COMBATANTS),
+});
+export const EncounterPlanDraftSchema = z.strictObject({
+  members: z.array(EncounterPlanMemberBaseSchema.extend({ manualInitiative: InitiativeSchema.nullable().optional() })).max(MAX_COMBATANTS).refine(rows => new Set(rows.map(row => row.key)).size === rows.length, 'Membro repetido'),
+  events: z.array(EncounterCombatEventSchema).max(MAX_COMBATANTS),
+});
+export type EncounterCombatPlan = z.infer<typeof EncounterCombatPlanSchema>;
+export type EncounterPlanDraft = z.infer<typeof EncounterPlanDraftSchema>;
 const BlueprintItemSchema = z.strictObject({
   itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(),
   quantity: z.int().min(1).max(MAX_ITEM_QUANTITY),
@@ -2208,11 +2226,14 @@ const BlueprintVariantSchema = z.strictObject({
   name: NameSchema,
   enemies: z.array(BlueprintEnemySchema).min(1).max(MAX_COMBATANTS),
   rolledQuantities: z.array(z.int().min(0).max(MAX_COMBATANTS)).max(MAX_COMBATANTS).optional(),
+  combatPlan: EncounterCombatPlanSchema.optional(),
   loot: z.array(BlueprintItemSchema.extend({ chance: z.int().min(0).max(100) })).max(50),
 }).refine(v => v.enemies.reduce((n, row) => n + row.positions.length, 0) <= MAX_COMBATANTS &&
   v.enemies.some(row => row.min > 0), 'Composição vazia ou acima do limite de combatentes')
   .refine(v => v.rolledQuantities === undefined || (v.rolledQuantities.length === v.enemies.length &&
-    v.rolledQuantities.every((count, i) => count >= (v.enemies[i]?.min ?? MAX_COMBATANTS + 1) && count <= (v.enemies[i]?.positions.length ?? -1))), 'Pré-rolagem incompatível com a composição');
+    v.rolledQuantities.every((count, i) => count >= (v.enemies[i]?.min ?? MAX_COMBATANTS + 1) && count <= (v.enemies[i]?.positions.length ?? -1))), 'Pré-rolagem incompatível com a composição')
+  .refine(v => v.combatPlan === undefined || v.combatPlan.members.every(m =>
+    v.enemies.some((row, i) => row.positions.some((_, j) => m.key === String(i) + ':' + String(j)))), 'Membro do plano fora da composição');
 export const EncounterBlueprintSchema = z.strictObject({
   variants: z.array(BlueprintVariantSchema).min(1).max(6)
     .refine(rows => new Set(rows.map(row => row.name)).size === rows.length, 'Variante repetida'),
@@ -2227,6 +2248,7 @@ export const EncounterDetailsSchema = z.strictObject({
 export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
   id: UuidSchema, revision: z.int().positive(),
   blueprint: EncounterBlueprintSchema.optional(),
+  combatPlan: EncounterCombatPlanSchema.optional(),
   image: Sha256Schema.nullable().optional(),
   inventory: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
     inventory.items.length <= 500 && inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact)),

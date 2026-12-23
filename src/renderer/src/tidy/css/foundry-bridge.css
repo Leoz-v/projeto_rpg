@@ -2126,3 +2126,6 @@
 .tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout .tidy-table-cell input { min-width: 0; max-width: 100%; }
 .tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout .encounter-excluded { opacity: .55; }
 .tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout .current-turn { outline: 1px solid var(--t5e-color-text-gold, #d9b16c); outline-offset: -1px; }
+
+.tidy5e-sheet.application.quadrone.encounter .encounter-plan-table :is(.tidy-table-row,.tidy-table-header-row) { display: grid; grid-template-columns: minmax(5rem,1fr) repeat(3,3rem) 4.5rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-plan-initiative { display: flex; flex-direction: column; gap: .15rem; }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TidyEncounterSheet } from '../tidy';
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import { EncounterCombatPanel } from './EncounterCombatPanel';
+import { EncounterPlanPanel } from './EncounterPlanPanel';
 import { buildEncounterData, encounterTokenIds, plannedEncounterMembers } from './tidy-encounter';
 import { EncounterManagement, EncounterEditPanel, EncounterLoot, useEncounterAction } from './EncounterManagement';
 import { useInventoryLabels } from './inventory-labels';
@@ -15,7 +16,9 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
 }) {
   const [selectedId, setSelectedId] = useState('');
   const [unlocked, setUnlocked] = useState(false);
-  const [dirty,setDirty] = useState(false);
+  const [modelDirty,setDirty] = useState(false);
+  const [planDirty,setPlanDirty] = useState(false);
+  const dirty = modelDirty || planDirty;
   const [placementOpen, setPlacementOpen] = useState(false);
   const [variantName, setVariantName] = useState('');
   const [previewModel, setPreviewModel] = useState(false);
@@ -77,18 +80,23 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     inventory: saved.inventory.items.map(i => ({ id: i.instanceId, name: label(i), quantity: i.quantity })),
     currency: saved.inventory.currency, supportsTreasure: true, wealth: groupWealth(saved.inventory.currency).value } : live;
   const select = (id: string) => {
-    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPortraitError(null); };
+    const change = () => { setSelectedId(id); setUnlocked(false); setVariantName(''); setPreviewModel(false); setDirty(false); setPlanDirty(false); setPortraitError(null); };
     if (dirty) confirmThen({ title: 'Descartar alterações não salvas?', action: 'Descartar', danger: true }, change);
     else change();
   };
-  const onStartCombat = saved && saved.tokenIds.some(id => { const token = view.state.tokens[id]; return token?.mapId === mapId && !token.dead; }) && !view.state.combat
+  const changeVariant = (name: string) => {
+    const change = () => { setVariantName(name); setPlanDirty(false); };
+    if (planDirty) confirmThen({ title: 'Descartar o plano não salvo?', action: 'Descartar', danger: true }, change);
+    else change();
+  };
+  const onStartCombat = !dirty && saved && saved.tokenIds.some(id => { const token = view.state.tokens[id]; return token?.mapId === mapId && !token.dead; }) && !view.state.combat
     ? () => { confirmThen({ title: 'Iniciar o encontro salvo?', detail: 'O Host rola a iniciativa dos tokens vivos.', action: 'Rolar iniciativa' }, () => { void action.run({ kind: 'encounter.start', data: { encounterId: saved.id, expectedRevision: saved.revision } }); }); } : undefined;
   const sidebar = <>
     <section className="encounter-budget-target stack">
       <label>Grupo de referência<select value={group?.id ?? ''} onChange={e => { setPartyId(e.target.value); }}><option value="">Todos os personagens</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
       <p className="hint">{partyKnown ? String(levels.length) + ' personagens com nível conhecido' : 'Níveis do grupo incompletos'}</p>
-      {selectedVariant && saved?.tokenIds.length !== 0 && <label>Composição<select value={previewModel ? 'model' : 'tokens'} onChange={e => { setPreviewModel(e.target.value === 'model'); }}><option value="tokens">Tokens colocados</option><option value="model">Modelo planejado</option></select></label>}
-      {selectedVariant && planned && <label>Variante em prévia<select value={selectedVariant.name} onChange={e => { setVariantName(e.target.value); }}>{saved?.blueprint?.variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>}
+      {selectedVariant && saved?.tokenIds.length !== 0 && <label>Composição<select value={previewModel ? 'model' : 'tokens'} onChange={e => { const next = e.target.value === 'model'; const change = () => { setPreviewModel(next); setPlanDirty(false); }; if (planDirty) confirmThen({ title: 'Descartar o plano não salvo?', action: 'Descartar', danger: true }, change); else change(); }}><option value="tokens">Tokens colocados</option><option value="model">Modelo planejado</option></select></label>}
+      {selectedVariant && planned && <label>Variante em prévia<select value={selectedVariant.name} onChange={e => { changeVariant(e.target.value); }}>{saved?.blueprint?.variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>}
       {planned && selectedVariant.rolledQuantities && <p className="hint" role="status">Quantidades pré-roladas pelo Host. A colocação usará esses valores.</p>}
     </section>
 
@@ -119,7 +127,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     onRemovePortrait={saved?.image && unlocked && !dirty && !action.busy ? () => { void action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: null } }); } : undefined}
     portraitError={portraitError} {...(onStartCombat ? { onStartCombat } : {})}
     sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} /> : undefined}
-    combatPanel={place => <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
+    combatPanel={place => saved && !view.state.combat ? <EncounterPlanPanel key={saved.id + ':' + (planned ? selectedVariant.name : 'placed')} view={view} encounter={saved} variant={planned ? selectedVariant : undefined} members={live.members} plannedMembers={selectedVariant ? plannedEncounterMembers(selectedVariant, blocks) : []} action={action} onDirty={setPlanDirty} onPlaceMembers={place} onOpenMember={onOpenMember} onVariant={changeVariant} blocked={modelDirty} /> : <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
     lootPanel={saved ? <EncounterLoot key={saved.id} encounter={saved} view={view} action={action} /> : undefined}
     onOpenMember={onOpenMember} onClose={onClose} />;
 }

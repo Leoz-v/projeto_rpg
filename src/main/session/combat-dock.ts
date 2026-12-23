@@ -1,5 +1,5 @@
 import { currentHitPoints } from 'rules-engine';
-import { MAX_COMBATANTS, type Combat, type IntentData, type PatchOp, type SessionState } from '../../shared/protocol';
+import { MAX_COMBATANTS, type Combat, type EncounterCombatPlan, type IntentData, type PatchOp, type SessionState } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 import { expire, ordered, rollInitiatives, triggers, turnStart } from './combat';
 import { cancelRest } from './rest';
@@ -15,6 +15,30 @@ export function prepareCombat(ctx: SessionContext, gm: string, data: IntentData<
     ...(rolled ? { ...rolled.combatants[i], pendingRoll: false } : {}),
   }));
   const order = rolled || events.length ? ordered(ctx, [...combatants, ...events], undefined) : { combatants, turn: 0 };
+  return [ctx.replaceCombat({ preparing: true, round: 1, ...order, effects: [] }),
+    ...(rolled ? [ctx.appendChat({ kind: 'initiative_roll', ...ctx.entryBase(gm), results: rolled.entry })] : [])];
+}
+
+/** Saved results are authoritative; only pending live tokens roll here. */
+export function prepareSavedCombat(ctx: SessionContext, gm: string, tokenIds: string[], plan: EncounterCombatPlan, preRoll: boolean): PatchOp[] {
+  if (ctx.current.combat) throw violation('Já há um combate em andamento');
+  const selected = tokenIds.filter(id => plan.members.find(m => m.key === id)?.include !== false);
+  if (!selected.length) throw violation('Encontro sem combatentes incluídos');
+  if (selected.length + plan.events.length > MAX_COMBATANTS) throw violation('Limite de combatentes atingido');
+  const events = plan.events.map(event => eventEntry(ctx, 1, event));
+  const missing = selected.filter(id => !plan.members.find(m => m.key === id)?.initiative);
+  const rolled = preRoll && missing.length ? rollInitiatives(ctx, { tokenIds: missing,
+    surprisedTokenIds: missing.filter(id => plan.members.find(m => m.key === id)?.surprised) }) : undefined;
+  const combatants = selected.map(id => {
+    const token = ctx.token(id);
+    const entry = plan.members.find(m => m.key === id);
+    const generated = rolled?.combatants.find(c => c.tokenId === id);
+    const initiative = entry?.initiative?.total ?? generated?.initiative;
+    return { tokenId: token.id, initiative: initiative ?? 0, modifier: entry?.initiative?.modifier ?? generated?.modifier ?? 0,
+      pendingRoll: initiative === undefined || initiative === null,
+      ...(entry?.hidden ? { hidden: true } : {}), ...(entry?.surprised ? { surprised: true } : {}) };
+  });
+  const order = ordered(ctx, [...combatants, ...events], undefined);
   return [ctx.replaceCombat({ preparing: true, round: 1, ...order, effects: [] }),
     ...(rolled ? [ctx.appendChat({ kind: 'initiative_roll', ...ctx.entryBase(gm), results: rolled.entry })] : [])];
 }
