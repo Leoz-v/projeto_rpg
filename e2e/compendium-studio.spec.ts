@@ -598,6 +598,8 @@ test('GM activates compiled Studio spells and players receive the native catalog
   const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
   await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
   await expect(studio.getByText('3 compiladas · 0 nativas · 0 manuais')).toBeVisible();
+  await studio.getByText('Cobertura da automação de magias').click();
+  await expect(studio.getByText(/area_template \+ saving_throw \+ slot_scaling/)).toBeVisible();
   await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
   const library = gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' });
   await library.getByRole('button', { name: 'Ver Tidal Ring' }).click();

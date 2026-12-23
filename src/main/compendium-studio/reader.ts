@@ -144,6 +144,7 @@ export async function readStudioPackage(manifestFile: string, reviewed: readonly
   const dependencies = await json(manifest.dependencies, StudioDependenciesSchema);
   const automation = report.spellAutomation ? await json(report.spellAutomation.path, StudioAutomationSchema) : undefined;
   const programs = Object.entries(automation?.spells ?? {});
+  const compiled = new Set<string>();
   if (report.spellAutomation && programs.length !== report.spellAutomation.count) reject('Quantidade de automações incompatível.');
   const preview: StudioPreview = {
     id: manifest.id, title: manifest.title, version: manifest.version,
@@ -205,6 +206,7 @@ export async function readStudioPackage(manifestFile: string, reviewed: readonly
           const { spell, review } = compileStudioSpell(parsed.data.definition, record.id, libraryRecord.automation, supplements[record.id] ?? {});
           const counts = preview.spellRules ??= { compiled: 0, native: 0, manual: 0, unsupported: 0 };
           counts[review.mode]++;
+          if (review.mode === 'compiled') compiled.add(record.id);
           if (review.reason) {
             counts.unsupported++;
             warn(record.name, review.reason + (review.mode === 'native' ? ' Usando a regra nativa.' : ' Resolva manualmente.'));
@@ -233,9 +235,24 @@ export async function readStudioPackage(manifestFile: string, reviewed: readonly
       if (target?.startsWith('assets/') && !assets.has(target)) warn(entry.name, 'Imagem não indexada: ' + target);
     }
   }
+  // Agrupe o programa inteiro. Uma capacidade isolada pode ser aceita
+  // num perfil e não ter a mesma semântica em outro.
+  const coverage = new Map<string, { names: string[]; total: number; compiled: number }>();
   for (const [id, program] of programs) {
     if (ids.get(id) !== 'spells' || program.spellId !== id) reject('Automação sem magia correspondente: ' + id);
+    const labels = program.capabilities;
+    const names = Array.isArray(labels) && labels.length > 0 && labels.length <= 16 &&
+        labels.every((name: unknown): name is string => typeof name === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(name))
+      ? [...new Set(labels)].sort() : [];
+    const key = names.join(',');
+    const row = coverage.get(key) ?? { names, total: 0, compiled: 0 };
+    row.total++;
+    if (compiled.has(id)) row.compiled++;
+    coverage.set(key, row);
   }
+  if (coverage.size) preview.spellCapabilities = [...coverage.values()]
+    .sort((a, b) => (b.total - b.compiled) - (a.total - a.compiled) || b.total - a.total)
+    .slice(0, STUDIO_MAX_DIAGNOSTICS);
   for (const asset of assets) {
     if (claimed.has(asset.toLowerCase())) reject('Imagem também referenciada como JSON: ' + asset);
     const file = await packageFile(root, asset);

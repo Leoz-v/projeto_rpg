@@ -96,6 +96,17 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
           <span className="hint">Só as entradas com vínculos resolvidos ficam disponíveis. O Host aplica uma única resolução por magia.</span>
         </div>}
         <p className="hint">A integridade das imagens é verificada na instalação.</p>
+        {preview.spellCapabilities && <details>
+          <summary>Cobertura da automação de magias</summary>
+          <p className="hint">Programas compilados por conjunto de capacidades. A lista prioriza os programas ignorados.</p>
+          <ul className="content-transfer-list">
+            {preview.spellCapabilities.map(row => <li key={row.names.join(',')} style={{ overflowWrap: 'anywhere' }}>
+              <strong>{row.compiled} de {row.total}</strong> · {row.names.join(' + ') || 'Capacidades ausentes ou inválidas'}
+            </li>)}
+          </ul>
+          {preview.spellCapabilities.reduce((sum, row) => sum + row.total, 0) < preview.automation &&
+            <p className="hint">Alguns conjuntos foram omitidos pelo limite da prévia.</p>}
+        </details>}
         {preview.review && <StudioReferenceReview key={preview.installId} review={preview.review} links={links}
           disabled={busy || importing || installing} apply={next => { void inspect(next); }} />}
         {preview.externalDependencies?.length ? <details>

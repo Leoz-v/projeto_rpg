@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { isPackagePath, STUDIO_COLLECTIONS, StudioManifestSchema, StudioPackRecordsSchema } from '../../shared/compendium-studio';
+import { isPackagePath, STUDIO_COLLECTIONS, StudioAutomationSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioSupplementsSchema } from '../../shared/compendium-studio';
+import { guardProgram } from './fixtures/reactions';
 import { inspectStudioPackage, readStudioPackage } from './reader';
 import { StudioLibrary } from '../db/studio-library';
 import { prepareStudioRevision } from './prepare';
@@ -29,6 +30,41 @@ afterEach(async () => {
 });
 
 describe('prévia de pacote Compendium Studio', () => {
+  it('mapeia a imunidade pelo ID exportado e conta conjuntos completos de capacidades', async () => {
+    const root = await copyFixture(fileURLToPath(new URL('./fixtures/v2-combat/', import.meta.url)));
+    await mutate(root, 'manifest.json', StudioManifestSchema, manifest => {
+      delete manifest.contract;
+      delete manifest.contentDigest;
+    });
+    const path = 'packs/spells.json';
+    const records = StudioPackRecordsSchema.parse(JSON.parse(await readFile(join(root, path), 'utf8')));
+    const [guard, other, bolt] = records;
+    if (!guard || !other || !bolt) throw new Error('Missing spells');
+    guard.castingTime = '1 reaction';
+    guard.duration = '1 round';
+    guard.range = 'Self';
+    delete guard.resolution;
+    await writeFile(join(root, path), JSON.stringify(records));
+    const program = guardProgram(guard.id, guard.name, [bolt.id]);
+    const unsupported = { ...program, spellId: other.id, source: { ...program.source, name: other.name },
+      capabilities: ['spell_interrupt', 'conditional_branch'], steps: [{ op: 'branch' }] };
+    await mutate(root, 'spell-automation.json', StudioAutomationSchema, data => {
+      data.spells[guard.id] = program;
+      data.spells[other.id] = unsupported;
+    });
+    await mutate(root, 'supplements/spells.json', StudioSupplementsSchema, data => {
+      data[guard.id] = { ...data[guard.id], flags: { compendiumStudio: { automation: program } } };
+      data[other.id] = { ...data[other.id], flags: { compendiumStudio: { automation: unsupported } } };
+    });
+    const { entries, preview } = await readStudioPackage(join(root, 'manifest.json'));
+    expect(preview.spellRules).toEqual({ compiled: 2, native: 1, manual: 0, unsupported: 1 });
+    expect(preview.spellCapabilities?.[0]).toEqual({ names: ['conditional_branch', 'spell_interrupt'], total: 1, compiled: 0 });
+    const mapped = entries.find(e => e.definition.name === bolt.name)?.definition.id;
+    expect(mapped).toMatch(/^homebrew_cst_/);
+    expect(entries.find(e => e.definition.name === guard.name)?.definition)
+      .toMatchObject({ resolution: [{ reaction: { negates: [mapped] } }] });
+  });
+
   const contract = fileURLToPath(new URL('./fixtures/v2-contract/', import.meta.url));
   it('compila a área e o dano só do programa e preserva a regra nativa quando as cópias divergem', async () => {
     const root = await copyFixture(fileURLToPath(new URL('./fixtures/v2-combat/', import.meta.url)));

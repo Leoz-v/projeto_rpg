@@ -5,6 +5,7 @@ import { DAMAGE_NAME } from 'rules-engine';
 import { resolveSpellParts } from 'rules-engine/spells';
 import { MAX_CONTENT_DICE, MAX_CONTENT_FLAT, contentDefinitionProblem } from '../../shared/protocol/content';
 import type { StudioSpellReview } from '../../shared/compendium-studio';
+import { ProgramHeader, projectReaction, ReactionProgram } from './reaction-program';
 
 // Uma única instrução completa. Nada do programa bruto chega à mesa.
 const Dice = z.string().max(24).regex(/^[1-9]\d?d(?:3|4|6|8|10|12|20|100)(?:\+[1-9]\d{0,2})?$/);
@@ -26,10 +27,7 @@ const Step = z.discriminatedUnion('op', [
   }) }),
 ]);
 const resource = z.literal('normal_cast');
-const Program = z.strictObject({
-  version: z.literal(1), spellId: z.string().min(1).max(200),
-  source: z.strictObject({ name: z.string().min(1).max(500), edition: z.string().min(1).max(100) }),
-  baseLevel: z.int().min(0).max(9), compatibility: z.literal('replace_resolution'),
+const Program = ProgramHeader.extend({
   generation: z.union([
     z.strictObject({ kind: z.literal('verified_adapter') }),
     z.strictObject({ kind: z.literal('content_pattern'), pattern: z.literal('visible_self_teleport') }),
@@ -91,8 +89,13 @@ function project(spell: Spell, program: Program): unknown {
   if (trigger.event === 'damage_applied') {
     if (!('reaction' in cost) || area || upgrade || step.op !== 'saving_throw' || step.target !== 'event.source' ||
         !capabilitiesMatch(program, ['damage_retaliation'])) return;
+    if (spell.range !== String(trigger.source.rangeFeet) + ' ft') return;
+    // O Studio também envia o rótulo e a contagem explícita de uma criatura.
+    const existing = spell.resolution[0];
+    const single = existing?.kind === 'save' && existing.count?.base === 1 && existing.count.perSlot === undefined;
     return { ...spell, reaction: { kind: 'damage_retaliation', rangeFeet: trigger.source.rangeFeet },
-      resolution: [{ kind: 'save', ability: step.ability, onSuccess: step.onSuccess, damage: step.damage }] };
+      resolution: [{ kind: 'save', ability: step.ability, onSuccess: step.onSuccess, damage: step.damage,
+        ...(single ? { count: { base: 1 } } : {}), ...(existing?.label ? { label: existing.label } : {}) }] };
   }
   if ('reaction' in cost || spell.reaction || spell.castingTime.toLowerCase() !== ('action' in cost ? '1 action' : '1 bonus action')) return;
   if (step.op === 'teleport') {
@@ -126,9 +129,10 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
     return fallback('O programa difere da cópia no suplemento.');
   }
   if (raw === undefined) return { spell, review: nativeSpellReview(spell) };
-  const parsed = Program.safeParse(raw);
-  if (!parsed.success) return fallback('Programa inválido ou operação ainda não suportada.');
-  const program = parsed.data;
+  const simple = Program.safeParse(raw).data;
+  const reaction = simple ? undefined : ReactionProgram.safeParse(raw).data;
+  const program = simple ?? reaction;
+  if (!program) return fallback('Programa inválido ou operação ainda não suportada.');
   const original = z.object({ source: z.string().optional(), name: z.string().optional(), level: z.int().optional() })
     .safeParse(studio?.original ?? {});
   if (program.spellId !== exportId || program.baseLevel !== spell.level || program.source.name !== spell.name ||
@@ -137,7 +141,7 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
       (original.data.level !== undefined && original.data.level !== program.baseLevel)) {
     return fallback('A identidade, a edição ou o círculo do programa não confere.');
   }
-  const candidate = SpellSchema.safeParse(project(spell, program));
+  const candidate = SpellSchema.safeParse(simple ? project(spell, simple) : reaction && projectReaction(spell, reaction));
   if (!candidate.success || contentDefinitionProblem(candidate.data) || !damageWithinBudget(candidate.data)) {
     return fallback('Custo, alvo, dados ou capacidades incompatíveis com a conjuração nativa.');
   }
@@ -153,6 +157,12 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
 
 export function studioSpellMechanics(spell: Spell): string[] {
   const lines: string[] = [];
+  if (spell.reaction?.kind === 'counterspell') {
+    lines.push('Interrompe uma conjuração visível a até 60 ft · salvaguarda de CON · na falha, devolve o espaço da magia anulada');
+  }
+  if (spell.reaction?.kind === 'damage_retaliation') {
+    lines.push('Reage ao dano recebido · origem visível a até ' + String(spell.reaction.rangeFeet) + ' ft');
+  }
   const area = spell.area;
   if (area) {
     switch (area.shape) {
@@ -165,6 +175,15 @@ export function studioSpellMechanics(spell: Spell): string[] {
     }
   }
   for (const part of spell.resolution.slice(0, 12)) {
+    if (part.kind === 'buff' && part.reaction) {
+      lines.push('Reavalia o ataque contra a nova CA');
+      for (const effect of part.effects) {
+        if (effect.type === 'flat_bonus' && effect.target === 'ac' && typeof effect.value === 'number') {
+          lines.push('CA ' + (effect.value > 0 ? '+' : '') + String(effect.value));
+        }
+      }
+      if (part.reaction.negates.length) lines.push('Anula dano direto das magias vinculadas enquanto a proteção durar');
+    }
     if (part.kind === 'teleport') lines.push('Teleporte de até ' + String(part.distanceFeet) + ' ft');
     if (part.kind === 'attack') lines.push(part.attackKind === 'melee' ? 'Ataque mágico corpo a corpo' : 'Ataque mágico à distância');
     if (part.kind === 'save') lines.push('Salvaguarda de ' + part.ability.toUpperCase() +
