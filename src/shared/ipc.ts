@@ -1,5 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
+import type { RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
@@ -75,6 +76,8 @@ export const IpcChannel = {
   previewMonsterBlock: 'compendium:preview-monster-block',
   exportHomebrew: 'content:export-homebrew',
   importHomebrew: 'content:import-homebrew',
+  exportRollTables: 'roll-tables:export',
+  importRollTables: 'roll-tables:import',
   previewStudioPackage: 'content:preview-studio-package',
   cancelStudioPreview: 'content:cancel-studio-preview',
   importStudioPackage: 'content:import-studio-package',
@@ -592,6 +595,10 @@ export interface VttApi {
   exportHomebrew(contentIds: readonly string[]): Promise<IpcResult<number | null>>;
   /** Lê e valida um arquivo de homebrew escolhido pelo mestre (nota 0247), sem alterar a campanha; `null` se cancelou. */
   importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
+  /** Grava as tabelas aleatórias escolhidas num arquivo (nota 0324); `null` se o mestre cancelou. */
+  exportRollTables(ids: readonly string[]): Promise<IpcResult<number | null>>;
+  /** Lê e valida um arquivo de tabelas, sem alterar a campanha; `null` se cancelou. */
+  importRollTables(): Promise<IpcResult<RollTableFile | null>>;
   previewStudioPackage(mode?: 'directory' | StudioReview): Promise<IpcResult<StudioPreview | null>>;
   cancelStudioPreview(): Promise<IpcResult<null>>;
   importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;

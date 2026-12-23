@@ -2,6 +2,7 @@ import { ActiveStudioPackagesSchema } from './studio-packages';
 import { InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
+import { RollTablesSchema } from '../roll-tables';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
@@ -2277,6 +2278,8 @@ export const SessionStateSchema = z.strictObject({
   content: ContentCatalogSchema.optional(),
   /** Efeitos, vínculos e sons da campanha (nota 0290). Os jogadores recebem só a aparência em uso. */
   mapEffects: MapEffectsSchema.optional(),
+  /** Tabelas aleatórias do mestre (nota 0324). Os jogadores não as recebem. */
+  rollTables: RollTablesSchema.optional(),
   compendiumPackages: ActiveStudioPackagesSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),

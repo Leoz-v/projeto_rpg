@@ -8,3 +8,4 @@ export { type ConvertLookups, convertMonster, type ConvertMonsterOptions, type M
 export { parseArea } from './areas';
 export { convertSpell, type SpellConversion } from './spell';
 export { cleanLines, normalizeText } from './text';
+export { type RandomTableConversion, type RandomTableLookups, type TableNames, convertRandomTable } from './random-table';

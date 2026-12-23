@@ -286,6 +286,22 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('keeps the roll tables of the campaign, whole or as a single change', () => {
+    const s = state();
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().rollTables).toBeUndefined();
+    const [id, other] = [randomUUID(), randomUUID()];
+    const record = (key: string, name: string) => ({ id: key, revision: 2, table: { name, dice: '1d4', rows: [{ min: 1, max: 4, results: [{ kind: 'text' as const, text: 'Nada' }] }] } });
+    const first = { [id]: record(id, 'Clima') };
+    db.save({ ...s, rollTables: first }, [{ op: 'add', path: '/rollTables', value: first }]);
+    expect(db.load().rollTables).toEqual(first);
+    const both = { ...first, [other]: record(other, 'Rumores') };
+    db.save({ ...s, rollTables: both }, [{ op: 'add', path: `/rollTables/${other}`, value: both[other] }]);
+    expect(db.load().rollTables).toEqual(both);
+    db.close();
+  });
+
   it('enrolls and rotates only an existing player, retaining ownership across restarts', () => {
     const s = state();
     const path = join(tempDir(), 'identity.db');

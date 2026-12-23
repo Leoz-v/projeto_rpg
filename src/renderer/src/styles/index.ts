@@ -18,3 +18,4 @@ import './battle.css';
 import './chat.css';
 import './visual-active-effects.css';
 import './content.css';
+import './roll-tables.css';

@@ -35,6 +35,7 @@ import { TrapPanel } from './Traps';
 import { HazardPanel } from './Hazards';
 import { AfflictionPanel } from './Afflictions';
 import { EncounterPanel } from './Encounters';
+import { RollTables } from './roll-tables/RollTables';
 import { TravelPanel } from './Travel';
 import { crLabel } from './sheet-labels';
 import { nextTokenName } from './token-name';
@@ -1090,6 +1091,9 @@ export function GmPanel({
         )}
         <SidebarSection id="encounter" title="Encontro" ariaLabel="Cálculo de encontro" className="panel" defaultOpen={false}>
           <EncounterPanel state={view.state} />
+        </SidebarSection>
+        <SidebarSection id="roll-tables" title="Tabelas aleatórias" className="panel" defaultOpen={false}>
+          <RollTables view={view} />
         </SidebarSection>
       </div>
       <div className="tool-panel" hidden={tool !== 'journey'}>
