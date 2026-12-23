@@ -13,6 +13,8 @@ import { AssetError, AssetStore, sha256Hex, sniffMime } from './store';
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
 const WEBP = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
+const WEBM = [0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d];
+const MP4 = [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d];
 const image = (signature: number[], size = 100): Buffer => Buffer.concat([Buffer.from(signature), randomBytes(size)]);
 
 const dirs: string[] = [];
@@ -37,7 +39,31 @@ describe('sniffMime', () => {
     expect(sniffMime(Buffer.from('{invalid'))).toBeUndefined();
     expect(sniffMime(Buffer.from('GIF89a…'))).toBeUndefined();
     expect(sniffMime(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('image/svg+xml');
+    expect(sniffMime(image(WEBM))).toBe('video/webm');
+    expect(sniffMime(image(MP4))).toBe('video/mp4');
     expect(sniffMime(Buffer.alloc(0))).toBeUndefined();
+  });
+
+  it('serves WebM and MP4 videos with byte-range (206) and HEAD support on vtt-asset://', async () => {
+    const s = store();
+    const video = image(MP4, 200);
+    const { sha256, mime } = s.put(video);
+    expect(mime).toBe('video/mp4');
+    const resolve = (hash: string) => Promise.resolve(s.read(hash));
+
+    const head = await assetResponse(new Request(`vtt-asset://${sha256}`, { method: 'HEAD' }), resolve);
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toBe('video/mp4');
+    expect(head.headers.get('accept-ranges')).toBe('bytes');
+    expect(head.headers.get('content-length')).toBe(String(video.length));
+
+    const partial = await assetResponse(new Request(`vtt-asset://${sha256}`, { headers: { Range: 'bytes=10-29' } }), resolve);
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get('content-range')).toBe(`bytes 10-29/${video.length}`);
+    expect(Buffer.from(await partial.arrayBuffer())).toEqual(video.subarray(10, 30));
+
+    const oob = await assetResponse(new Request(`vtt-asset://${sha256}`, { headers: { Range: 'bytes=9999-10000' } }), resolve);
+    expect(oob.status).toBe(416);
   });
 });
 

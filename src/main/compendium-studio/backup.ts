@@ -1,7 +1,7 @@
 import { open, rm, type FileHandle } from 'node:fs/promises';
 import { loadSrdCompendium } from 'rules-engine';
 import { MAX_ACTIVE_STUDIO_PACKAGES, MAX_ASSET_BYTES, MAX_STUDIO_SHARD_BYTES, type SessionState } from '../../shared/protocol';
-import { type AssetStore, sha256Hex, sniffImageMime } from '../assets/store';
+import { type AssetStore, sha256Hex, sniffVisualMime } from '../assets/store';
 import { campaignCompendium } from '../campaign-compendium';
 import { readRecovery, recoveryDetails } from '../recovery';
 import { studioCatalogProblem } from '../session/content';
@@ -40,7 +40,7 @@ async function visitPackages(state: SessionState, transfer: (hash: string, limit
   if (images.size > MAX_IMAGES) invalid();
   for (const hash of [...images].sort()) {
     const bytes = await transfer(hash, MAX_ASSET_BYTES);
-    if (!sniffImageMime(bytes)) invalid();
+    if (!sniffVisualMime(bytes)) invalid();
   }
   return images;
 }

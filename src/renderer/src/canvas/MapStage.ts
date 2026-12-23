@@ -71,6 +71,7 @@ import { preciselySeen } from './live-entries';
 import { fxAudio } from './fx-sound';
 import { prefersReducedMistMotion, TeleportMist } from './teleport-mist';
 import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
+import { loadMediaTexture } from './animated-media';
 import { TextureCache } from './texture-cache';
 
 /**
@@ -290,18 +291,9 @@ function assetUrl(sha256: string): string {
   return `vtt-asset://${sha256}`;
 }
 
-/** Carrega a imagem por `<img>` (permitido pela CSP) e cria a textura, sem o carregador do PixiJS (que usa workers `blob:`). */
+/** Carrega imagem estática, WebP animado ou vídeo WebM/MP4 do protocolo `vtt-asset://`. */
 async function loadTexture(sha256: string): Promise<Texture | null> {
-  const img = new Image();
-  // `vtt-asset://` é outra origem para a tela (`file://`): sem CORS, a imagem fica "contaminada" e o WebGL a recusa.
-  img.crossOrigin = 'anonymous';
-  img.src = assetUrl(sha256);
-  try {
-    await img.decode();
-  } catch {
-    return null;
-  }
-  return new Texture({ source: new ImageSource({ resource: img }) });
+  return loadMediaTexture(assetUrl(sha256));
 }
 
 export interface WorldLayers {

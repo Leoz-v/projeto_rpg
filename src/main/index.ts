@@ -19,7 +19,7 @@ import { captureConsole, describeError, ErrorLog } from './diagnostics';
 import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
-import { sniffAudioMime, sniffImageMime } from './assets/store';
+import { sniffAudioMime, sniffVisualMime } from './assets/store';
 import { MAX_SOUND_BYTES } from '../shared/map-effect';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
@@ -221,17 +221,17 @@ function createUpdateService(controller: TableController): UpdateService {
 async function importAsset(assets: AssetStore, table: TableController): Promise<StoredAsset | null> {
   const win = BrowserWindow.getFocusedWindow();
   const options: Electron.OpenDialogOptions = {
-    title: 'Escolher imagem',
+    title: 'Escolher imagem ou vídeo',
     properties: ['openFile'],
-    filters: [{ name: 'Imagens (PNG, JPEG, WebP, SVG)', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }],
+    filters: [{ name: 'Imagens e vídeos (PNG, JPEG, WebP, SVG, WebM, MP4)', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg', 'webm', 'mp4'] }],
   };
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   const file = result.filePaths[0];
   if (result.canceled || file === undefined) return null;
   // Confere o tamanho antes de ler tudo para a memória.
-  if (statSync(file).size > MAX_ASSET_BYTES) throw new AssetError('Imagem maior que 32 MiB');
+  if (statSync(file).size > MAX_ASSET_BYTES) throw new AssetError('Arquivo maior que 32 MiB');
   const bytes = readFileSync(file);
-  if (!sniffImageMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP ou SVG estático');
+  if (!sniffVisualMime(bytes)) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, SVG estático, WebM ou MP4');
   const stored = assets.put(bytes);
   await table.uploadAsset(stored.sha256);
   return stored;

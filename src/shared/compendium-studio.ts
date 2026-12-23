@@ -24,7 +24,7 @@ export function isPackagePath(value: string): boolean {
 }
 
 const PackagePath = z.string().refine(isPackagePath, 'Caminho de pacote inválido');
-export const StudioAssetPathSchema = z.string().regex(/^assets\/[a-f0-9]{64}\.(?:webp|png|gif|jpe?g|avif|svg|bmp)$/);
+export const StudioAssetPathSchema = z.string().regex(/^assets\/[a-f0-9]{64}\.(?:webp|png|gif|jpe?g|avif|svg|bmp|webm|mp4)$/);
 export const STUDIO_COLLECTIONS = {
   classes: ['class', 'rules-engine'],
   subclasses: ['subclass', 'rules-engine'],
