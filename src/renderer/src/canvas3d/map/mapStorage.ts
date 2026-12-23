@@ -1,7 +1,7 @@
 /**
  * Map persistence client:
- *  - Primary: disk-backed `/local-maps` API (saves `.vttmap.json` files inside `maps/`)
- *  - Automatic fallback: browser `localStorage` when opened without the Vite middleware
+ *  - Primary: browser IndexedDB (`vtt3d_maps`, large quota suitable for 64×64 / 96×96 maps)
+ *  - Legacy fallback: browser `localStorage` when IndexedDB is unavailable (and reads any legacy entries)
  *  - Direct local disk open/save via File System Access API (`showOpenFilePicker` / `showSaveFilePicker`)
  *    so opened `.vttmap.json` files can be saved back in-place without prompting "Save As"
  *  - Fallback file download / `<input type="file">` upload for browsers without File System Access API
@@ -15,6 +15,9 @@ import {
 } from './mapDocument';
 
 const BROWSER_STORAGE_PREFIX = 'vtt3d_map:';
+const IDB_NAME = 'vtt3d_maps';
+const IDB_VERSION = 1;
+const IDB_STORE = 'maps';
 
 export interface MapFileWritable {
   write(data: string): Promise<void>;
@@ -75,7 +78,76 @@ export function describeSaveTarget(target: MapSaveTarget | null): string {
   return target.storage === 'disk' ? `maps/${target.id}.vttmap.json` : `browser:${target.id}`;
 }
 
-function listBrowserFallbackMaps(): SavedMapSummary[] {
+function openMapDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const request = indexedDB.open(IDB_NAME, IDB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = () => { resolve(request.result); };
+      request.onerror = () => { resolve(null); };
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function idbGetAll(db: IDBDatabase): Promise<unknown[]> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).getAll();
+    req.onsuccess = () => { resolve(Array.isArray(req.result) ? req.result : []); };
+    req.onerror = () => { reject(req.error ?? new Error('Failed to list maps from IndexedDB.')); };
+  });
+}
+
+function idbGet(db: IDBDatabase, id: string): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).get(id);
+    req.onsuccess = () => { resolve(req.result); };
+    req.onerror = () => { reject(req.error ?? new Error('Failed to load map from IndexedDB.')); };
+  });
+}
+
+function idbPut(db: IDBDatabase, doc: VttMapDocument): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(doc);
+    tx.oncomplete = () => { resolve(); };
+    tx.onerror = () => { reject(tx.error ?? new Error('Failed to save map to IndexedDB.')); };
+    tx.onabort = () => { reject(tx.error ?? new Error('IndexedDB transaction aborted.')); };
+  });
+}
+
+function idbDelete(db: IDBDatabase, id: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(id);
+    tx.oncomplete = () => { resolve(); };
+    tx.onerror = () => { reject(tx.error ?? new Error('Failed to delete map from IndexedDB.')); };
+    tx.onabort = () => { reject(tx.error ?? new Error('IndexedDB transaction aborted.')); };
+  });
+}
+
+function toSummary(doc: VttMapDocument): SavedMapSummary {
+  return {
+    id: doc.id,
+    name: doc.name,
+    width: doc.terrain.width,
+    length: doc.terrain.length,
+    propCount: doc.props.length,
+    updatedAt: doc.updatedAt,
+    storage: 'browser',
+  };
+}
+
+function listLegacyLocalStorageMaps(): SavedMapSummary[] {
   const results: SavedMapSummary[] = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -84,16 +156,7 @@ function listBrowserFallbackMaps(): SavedMapSummary[] {
       const raw = localStorage.getItem(k);
       if (!raw) continue;
       try {
-        const doc = parseMapDocument(JSON.parse(raw));
-        results.push({
-          id: doc.id,
-          name: doc.name,
-          width: doc.terrain.width,
-          length: doc.terrain.length,
-          propCount: doc.props.length,
-          updatedAt: doc.updatedAt,
-          storage: 'browser',
-        });
+        results.push(toSummary(parseMapDocument(JSON.parse(raw))));
       } catch {
         // Ignore corrupted entry
       }
@@ -101,78 +164,77 @@ function listBrowserFallbackMaps(): SavedMapSummary[] {
   } catch {
     // localStorage unavailable
   }
-  results.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return results;
 }
 
 export async function listSavedMaps(): Promise<SavedMapSummary[]> {
-  try {
-    const res = await fetch('/local-maps');
-    if (res.ok) {
-      const contentType = res.headers.get('content-type') ?? '';
-      if (contentType.includes('application/json')) {
-        const data = (await res.json()) as { maps?: SavedMapSummary[] };
-        if (Array.isArray(data.maps)) {
-          return data.maps.map((m) => ({ ...m, storage: 'disk' as const }));
+  const byId = new Map<string, SavedMapSummary>();
+  for (const legacy of listLegacyLocalStorageMaps()) {
+    byId.set(legacy.id, legacy);
+  }
+
+  const db = await openMapDb();
+  if (db) {
+    try {
+      const records = await idbGetAll(db);
+      for (const record of records) {
+        try {
+          const summary = toSummary(parseMapDocument(record));
+          byId.set(summary.id, summary);
+        } catch {
+          // Ignore corrupted entry
         }
       }
+    } catch {
+      // Fall back to any legacy localStorage entries
+    } finally {
+      db.close();
     }
-  } catch {
-    // Fall back to browser storage
   }
-  return listBrowserFallbackMaps();
+
+  const results = Array.from(byId.values());
+  results.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return results;
 }
 
 export async function saveMapToStorage(doc: VttMapDocument): Promise<SavedMapSummary> {
   const id = sanitizeMapId(doc.id || doc.name);
   const payload: VttMapDocument = { ...doc, id };
 
-  try {
-    const res = await fetch(`/local-maps/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload, null, 2),
-    });
-    if (res.ok) {
-      const contentType = res.headers.get('content-type') ?? '';
-      if (contentType.includes('application/json')) {
-        const data = (await res.json()) as { meta?: SavedMapSummary };
-        if (data.meta) {
-          return { ...data.meta, storage: 'disk' };
-        }
+  const db = await openMapDb();
+  if (db) {
+    try {
+      await idbPut(db, payload);
+      try {
+        localStorage.removeItem(`${BROWSER_STORAGE_PREFIX}${id}`);
+      } catch {
+        // Ignore localStorage cleanup errors
       }
+      return toSummary(payload);
+    } finally {
+      db.close();
     }
-  } catch {
-    // Fall back to browser storage
   }
 
   localStorage.setItem(`${BROWSER_STORAGE_PREFIX}${id}`, JSON.stringify(payload));
-  return {
-    id,
-    name: payload.name,
-    width: payload.terrain.width,
-    length: payload.terrain.length,
-    propCount: payload.props.length,
-    updatedAt: payload.updatedAt,
-    storage: 'browser',
-  };
+  return toSummary(payload);
 }
 
 export async function loadMapFromStorageWithMeta(
   id: string
 ): Promise<{ doc: VttMapDocument; storage: 'disk' | 'browser'; id: string }> {
   const safeId = sanitizeMapId(id);
-  try {
-    const res = await fetch(`/local-maps/${encodeURIComponent(safeId)}`);
-    if (res.ok) {
-      const contentType = res.headers.get('content-type') ?? '';
-      if (contentType.includes('application/json')) {
-        const parsed: unknown = await res.json();
-        return { doc: parseMapDocument(parsed, safeId), storage: 'disk', id: safeId };
+
+  const db = await openMapDb();
+  if (db) {
+    try {
+      const record = await idbGet(db, safeId);
+      if (record !== undefined) {
+        return { doc: parseMapDocument(record, safeId), storage: 'browser', id: safeId };
       }
+    } finally {
+      db.close();
     }
-  } catch {
-    // Try browser fallback
   }
 
   const raw = localStorage.getItem(`${BROWSER_STORAGE_PREFIX}${safeId}`);
@@ -189,10 +251,15 @@ export async function loadMapFromStorage(id: string): Promise<VttMapDocument> {
 
 export async function deleteMapFromStorage(id: string): Promise<void> {
   const safeId = sanitizeMapId(id);
-  try {
-    await fetch(`/local-maps/${encodeURIComponent(safeId)}`, { method: 'DELETE' });
-  } catch {
-    // Ignore network error if using browser storage
+  const db = await openMapDb();
+  if (db) {
+    try {
+      await idbDelete(db, safeId);
+    } catch {
+      // Ignore IndexedDB delete error
+    } finally {
+      db.close();
+    }
   }
   try {
     localStorage.removeItem(`${BROWSER_STORAGE_PREFIX}${safeId}`);

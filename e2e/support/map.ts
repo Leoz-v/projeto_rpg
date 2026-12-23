@@ -35,6 +35,43 @@ export async function createMap(gm: Person, name: string): Promise<void> {
   await expect(canvas(gm)).toBeVisible();
 }
 
+/** Cria uma cena 3D plana válida pelo mesmo IPC usado pelo editor, sem depender do catálogo de modelos. */
+export async function createSceneMap(gm: Person, name: string, view: '2D' | '3D' = '2D'): Promise<void> {
+  const width = 11;
+  const height = 9;
+  const tileCount = width * height;
+  const result = await gm.page.evaluate(async ({ name, width, height, tileCount }) => {
+    const api = (window as unknown as { vtt: VttApi }).vtt;
+    const zeroTiles = () => Array<number>(tileCount).fill(0);
+    const now = new Date().toISOString();
+    const stored = await api.save3dMapAsset(JSON.stringify({
+      schemaVersion: 1, id: 'e2e-scene', name, createdAt: now, updatedAt: now,
+      scale: { tileMeters: 1.5, tileFeet: 5, heightUnitsPerTile: 128 },
+      // A régua e os controles não dependem de sombras PBR; usar o modo plano real.
+      settings: { shadingMode: 'worldlab_flat', showGrid: true },
+      terrain: {
+        width, length: height,
+        heights: Array<number>((width + 1) * (height + 1)).fill(0),
+        underlays: Array<number>(tileCount).fill(1),
+        overlays: zeroTiles(), shapes: zeroTiles(), rotations: zeroTiles(),
+        autoMetadata: zeroTiles(), autoBaseUnderlays: zeroTiles(),
+      },
+      props: [],
+    }));
+    if (!stored.ok) throw new Error(stored.error.message);
+    return api.sendIntent({ kind: 'map.create', data: { name, width, height, scene3d: stored.value.sha256 } });
+  }, { name, width, height, tileCount });
+  expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect(gm.page.getByRole('region', { name: `Mapa 3D: ${name}` })).toBeVisible();
+  await expect(gm.page.locator('.map-loading')).toHaveCount(0);
+  await expect(canvas(gm)).toBeVisible();
+  if (view === '3D') return;
+  await gm.page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '2D' }).click();
+  await expect(gm.page.getByRole('region', { name: `Mapa 2D: ${name}` })).toBeVisible();
+  await expect(gm.page.locator('.map-loading')).toHaveCount(0);
+  await expect(canvas(gm)).toBeVisible();
+}
+
 /** Põe um monstro do compêndio no centro da tela. */
 export async function placeMonster(gm: Person, monster: string, options: { name: string; owner?: string }): Promise<void> {
   await openTool(gm, 'Tokens');

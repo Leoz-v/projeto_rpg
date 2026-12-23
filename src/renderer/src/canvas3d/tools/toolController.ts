@@ -686,6 +686,7 @@ export class ToolController {
       lights: this.lighting.serializeCustomLights(),
       shadingMode: this.surfaceRenderer.currentShadingMode,
       showGrid: this.surfaceRenderer.gridVisible,
+      roofCutaway: this.assets.roofCutawayManual,
       lighting: this.lighting.settings,
     });
   }
@@ -774,6 +775,7 @@ export class ToolController {
     this.liquids.setTerrainGrids(nextSurface, nextInterior);
     this.liquids.clear();
     this.assets.setActiveLayer('surface');
+    this.assets.setRoofCutaway(false);
     this.assets.setGrids(nextSurface, nextInterior);
     this.applyInteriorDepth();
     this.syncLayerVisibility();
@@ -818,6 +820,7 @@ export class ToolController {
     this.setShadingMode(doc.settings.shadingMode);
     this.setGridVisible(doc.settings.showGrid);
     this.assets.setActiveLayer('surface');
+    this.assets.setRoofCutaway(doc.settings.roofCutaway ?? false);
     this.assets.setGrids(nextSurface, nextInterior);
     this.applyInteriorDepth();
     this.syncLayerVisibility();

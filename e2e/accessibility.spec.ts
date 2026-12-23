@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, freePort, hostCampaign, openTool, test } from './support/app';
-import { canvas, createMap, placeMonster, tokenOf } from './support/map';
+import { canvas, createSceneMap, placeMonster, tokenOf } from './support/map';
 
 test('About keeps focus inside, hides the lobby and restores its trigger on dismissal', async ({ open }) => {
   const { page } = await open('Lia');
@@ -56,7 +56,7 @@ test('sidebar disclosures keep a named target and save keyboard changes', async 
 test('map toolbar navigates the same way in 2D and 3D and returns focus from its panels', async ({ open }) => {
   const gm = await open('Mestre');
   await hostCampaign(gm, 'Cartografia', await freePort());
-  await createMap(gm, 'Porto');
+  await createSceneMap(gm, 'Porto');
   const { page } = gm;
   for (const mode of ['2D', '3D']) {
     const map = page.getByRole('region', { name: `Mapa ${mode}: Porto` });
@@ -87,7 +87,7 @@ test('map toolbar navigates the same way in 2D and 3D and returns focus from its
 test('toolbar navigation and dialog keys leave the 3D map selection and targets alone', async ({ open }) => {
   const gm = await open('Mestre');
   await hostCampaign(gm, 'Atalhos', await freePort());
-  await createMap(gm, 'Salão');
+  await createSceneMap(gm, 'Salão');
   await placeMonster(gm, 'Wolf', { name: 'Lobo' });
   const { page } = gm;
   await canvas(gm).click();
