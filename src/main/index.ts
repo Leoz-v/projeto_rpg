@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
+import { buildRollTableFile, MAX_ROLL_TABLE_FILE_BYTES, MAX_ROLL_TABLES, readRollTableFile, type RollTableFile, RollTableFileError } from '../shared/roll-tables';
 import { HostTableRequestSchema, JoinTableRequestSchema, WindowDisplayPatchSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
 import { ContentKindSchema, contentDefinitionProblem, DraftItemDefinitionSchema, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
@@ -169,7 +170,7 @@ function handle<T>(channel: string, run: (payload: unknown, event: IpcMainInvoke
       return { ok: true, value: await run(payload, event) };
     } catch (err: unknown) {
       if (err instanceof InvalidPayload) return { ok: false, error: { code: 'invalid_payload', message: err.message } };
-      if (err instanceof TableError || err instanceof AssetError || err instanceof HomebrewFileError || err instanceof CampaignNotFoundError || err instanceof UpdateError) return { ok: false, error: { code: 'table_error', message: err.message } };
+      if (err instanceof TableError || err instanceof AssetError || err instanceof HomebrewFileError || err instanceof RollTableFileError || err instanceof CampaignNotFoundError || err instanceof UpdateError) return { ok: false, error: { code: 'table_error', message: err.message } };
       console.error(`[ipc ${channel}]`, err);
       return { ok: false, error: { code: 'internal_error', message: 'Erro interno' } };
     }
@@ -280,58 +281,81 @@ async function addAsset3dFolder(appDb: AppDb, catalog3d: Catalog3dController): P
   return listAsset3dFolders(appDb);
 }
 
-/** O catálogo da mesa que este app hospeda; o arquivo de homebrew é coisa do mestre (nota 0247). */
-function gmContent(table: TableController): NonNullable<SessionState['content']> {
+/** O estado da mesa para as trocas em arquivo, que são coisa do mestre (notas 0247 e 0324). */
+function gmState(table: TableController): SessionState {
   const view = table.view();
   if (!view || view.info.role !== 'gm') throw new TableError('Só o mestre da mesa exporta e importa homebrew');
-  return view.state.content ?? {};
+  return view.state;
 }
 
-async function exportHomebrew(table: TableController, contentIds: readonly string[]): Promise<number | null> {
-  const catalog = gmContent(table);
-  const wanted = new Set(contentIds);
-  // Na ordem do catálogo; um id que sumiu do Host no meio do caminho é recusado.
-  const records = Object.values(catalog).filter(record => wanted.has(record.id));
+/** O catálogo de conteúdo da mesa que este app hospeda. */
+const gmContent = (table: TableController): NonNullable<SessionState['content']> => gmState(table).content ?? {};
+
+/** Os registros pedidos pela tela, na ordem da campanha; um id que sumiu do Host no meio do caminho é recusado. */
+function pickRecords<T extends { id: string }>(all: Record<string, T> | undefined, ids: readonly string[]): T[] {
+  const wanted = new Set(ids);
+  const records = Object.values(all ?? {}).filter(record => wanted.has(record.id));
   if (records.length !== wanted.size) throw new TableError('Alguma entrada escolhida não existe mais. Confira a lista e tente de novo.');
+  return records;
+}
+
+/** `false` se o mestre cancelou. */
+async function saveJsonFile(title: string, prefix: string, content: string): Promise<boolean> {
   const win = BrowserWindow.getFocusedWindow();
   const options: Electron.SaveDialogOptions = {
-    title: 'Exportar homebrew',
-    defaultPath: `homebrew-${new Date().toISOString().slice(0, 10)}.json`,
-    filters: [{ name: 'Homebrew (JSON)', extensions: ['json'] }],
+    title,
+    defaultPath: `${prefix}-${new Date().toISOString().slice(0, 10)}.json`,
+    filters: [{ name: 'JSON', extensions: ['json'] }],
   };
   const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
-  if (result.canceled || !result.filePath) return null;
+  if (result.canceled || !result.filePath) return false;
   try {
-    await writeFile(result.filePath, buildHomebrewFile(records, app.getVersion(), new Date()), 'utf8');
+    await writeFile(result.filePath, content, 'utf8');
   } catch (err: unknown) {
-    console.error('[exportar homebrew]', err);
+    console.error(`[${title}]`, err);
     throw new TableError('Não foi possível gravar o arquivo. Escolha outra pasta ou disco.');
   }
-  return records.length;
+  return true;
 }
 
-async function importHomebrew(table: TableController): Promise<HomebrewImport | null> {
-  gmContent(table);
+/** `null` se o mestre cancelou. */
+async function openJsonFile(title: string, maxBytes: number): Promise<{ text: string; fileName: string } | null> {
   const win = BrowserWindow.getFocusedWindow();
-  const options: Electron.OpenDialogOptions = {
-    title: 'Importar homebrew',
-    properties: ['openFile'],
-    filters: [{ name: 'Homebrew (JSON)', extensions: ['json'] }],
-  };
+  const options: Electron.OpenDialogOptions = { title, properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] };
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   const file = result.filePaths[0];
   if (result.canceled || file === undefined) return null;
-  let text: string;
   try {
     // Confere o tamanho antes de ler tudo para a memória.
-    if ((await stat(file)).size > MAX_HOMEBREW_FILE_BYTES) throw new HomebrewFileError('O arquivo é grande demais para um homebrew.');
-    text = await readFile(file, 'utf8');
+    if ((await stat(file)).size > maxBytes) throw new TableError('O arquivo é grande demais.');
+    return { text: await readFile(file, 'utf8'), fileName: basename(file) };
   } catch (err: unknown) {
-    if (err instanceof HomebrewFileError) throw err;
-    console.error('[importar homebrew]', err);
-    throw new HomebrewFileError('Não foi possível ler o arquivo.');
+    if (err instanceof TableError) throw err;
+    console.error(`[${title}]`, err);
+    throw new TableError('Não foi possível ler o arquivo.');
   }
-  return readHomebrewFile(text, basename(file));
+}
+
+async function exportHomebrew(table: TableController, contentIds: readonly string[]): Promise<number | null> {
+  const records = pickRecords(gmState(table).content, contentIds);
+  return await saveJsonFile('Exportar homebrew', 'homebrew', buildHomebrewFile(records, app.getVersion(), new Date())) ? records.length : null;
+}
+
+async function importHomebrew(table: TableController): Promise<HomebrewImport | null> {
+  gmState(table);
+  const file = await openJsonFile('Importar homebrew', MAX_HOMEBREW_FILE_BYTES);
+  return file && readHomebrewFile(file.text, file.fileName);
+}
+
+async function exportRollTables(table: TableController, ids: readonly string[]): Promise<number | null> {
+  const records = pickRecords(gmState(table).rollTables, ids);
+  return await saveJsonFile('Exportar tabelas', 'tabelas', buildRollTableFile(records, app.getVersion(), new Date())) ? records.length : null;
+}
+
+async function importRollTables(table: TableController): Promise<RollTableFile | null> {
+  gmState(table);
+  const file = await openJsonFile('Importar tabelas', MAX_ROLL_TABLE_FILE_BYTES);
+  return file && readRollTableFile(file.text, file.fileName);
 }
 
 let studioJob: AbortController | undefined;
@@ -713,6 +737,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
+  handle(IpcChannel.exportRollTables, (payload) => exportRollTables(table, parse(z.array(UuidSchema).min(1).max(MAX_ROLL_TABLES), payload)));
+  handle(IpcChannel.importRollTables, () => importRollTables(table));
   handle(IpcChannel.previewStudioPackage, payload =>
     previewStudioPackage(table, parse(z.union([z.literal('directory'), StudioReviewSchema]).optional(), payload)));
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });

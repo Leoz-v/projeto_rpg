@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Os perfis novos são extensões aditivas do motor. O leitor continua
  * aceitando as revisões anteriores dos programas v1. */
-export const STUDIO_TARGET_SCHEMA = 'projeto-rpg/schemas@2b3b6689b1a9b778b888fe6e812e22d90f4a2cf0';
+export const STUDIO_TARGET_SCHEMA = 'projeto-rpg/schemas@bd0ff64dac0e7565e6cf3ad5a326c968b6299a12';
 const REROLL_TARGET = 'projeto-rpg/schemas@2fc593dad64697d64b65d587510ad986e5fe29c6';
 const ELEMENTAL_TARGET = 'projeto-rpg/schemas@05223b79d153c99d038a06279670f8b2bef59348';
 const ORIGINAL_TARGET = 'projeto-rpg/schemas@f1d177e062030fc60a72dbf3d5c3271e6cfb858d';

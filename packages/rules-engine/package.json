@@ -31,6 +31,7 @@
     "./conditions": "./src/engine/conditions.ts",
     "./feature-uses": "./src/engine/feature-uses.ts",
     "./bastions": "./src/engine/bastions.ts",
+    "./random-tables": "./src/engine/random-tables.ts",
     "./convert": "./src/convert/index.ts"
   },
   "scripts": {

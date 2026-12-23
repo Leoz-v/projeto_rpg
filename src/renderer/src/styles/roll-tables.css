@@ -1,0 +1,47 @@
+/* Tabelas aleatórias (nota 0324). */
+.roll-table-editor {
+  width: min(980px, 96vw);
+  height: min(820px, 94vh);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.roll-table-editor[open] { display: flex; flex-direction: column; }
+.roll-table-editor::backdrop { background: #080912b3; }
+.roll-table-editor > header,
+.roll-table-editor > footer { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+.roll-table-editor > header { justify-content: space-between; border-bottom: 1px solid var(--border); }
+.roll-table-editor > header h2 { margin: 0; }
+.roll-table-editor > footer { border-top: 1px solid var(--border); }
+.roll-table-editor .hint, .roll-table-editor .error { margin: 0; }
+.roll-table-status { flex: 1; min-width: 0; }
+.roll-table-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 18px; overflow-y: auto; }
+.roll-table-body > * { flex: none; }
+.roll-table-body label { display: grid; gap: 4px; }
+.roll-table-body input, .roll-table-body select, .roll-table-body textarea { width: 100%; min-width: 0; margin: 0; }
+.roll-table-body textarea { resize: vertical; }
+.roll-table-body .row > .roll-table-dice { flex: 0 0 9rem; }
+.roll-table-paste { padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.roll-table-notes { padding-left: 1.25rem; }
+.roll-table-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.roll-table-rows > li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.roll-table-rows > li.invalid { border-color: var(--error); }
+.roll-table-range { display: flex; align-items: center; gap: 6px; }
+.roll-table-range input { text-align: center; font-variant-numeric: tabular-nums; }
+.roll-table-results { display: grid; gap: 6px; min-width: 0; }
+.roll-table-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.roll-table-result > select { flex: 0 0 8.5rem; width: auto; }
+.roll-table-result > .roll-table-name + select { flex: 0 1 15rem; }
+.roll-table-result > textarea, .roll-table-result > .roll-table-name { flex: 1 1 12rem; }
+.roll-table-result > .roll-table-count { flex: 0 0 5.5rem; }
+.roll-table-result > .roll-table-times { flex: 0 0 5.5rem; }
+.roll-table-missing { flex-basis: 100%; }
+.roll-table-row-actions { display: flex; gap: 6px; }
+.roll-table-row-actions button, .roll-table-result > button { min-width: 36px; min-height: 36px; margin: 0; }
+.roll-table-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.table-roll-result { white-space: pre-line; }
