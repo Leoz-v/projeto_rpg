@@ -1,6 +1,7 @@
 import { journalDrafts, referenceTable, actorNotes } from '../compendium-studio/references';
 import type { StudioReferenceIntentData } from '../../shared/protocol/studio-references';
-import type { StudioReferenceRequest, StudioReferenceCapability } from '../../shared/compendium-studio';
+import { StudioExternalReferenceSchema, type StudioReview, type StudioExternalReference, type StudioReferenceRequest, type StudioReferenceCapability } from '../../shared/compendium-studio';
+import { studioDefinitionId } from '../compendium-studio/mapping';
 import { StudioDependencyLocksSchema, type StudioArtwork } from '../../shared/protocol/studio-packages';
 import { z } from 'zod';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
@@ -58,6 +59,24 @@ export class StudioLibrary {
     } catch (error) { db.close(); throw error; }
   }
   close(): void { this.db.close(); }
+
+  resolveProviders(links: StudioReview['links']): StudioExternalReference[] {
+    const read = this.db.prepare(
+      "SELECT p.namespace, r.source_pack, r.source_id, r.payload FROM studio_records r JOIN studio_packages p USING(revision) WHERE r.revision=? AND r.id=? AND r.status='ready'"
+    );
+    const provider = z.object({ namespace: z.string(), source_pack: z.string(), source_id: z.string(), payload: z.string() });
+    return links.map(({ alias, kind, revision, id }) => {
+      const row = provider.safeParse(read.get(revision, id));
+      if (!row.success) throw new Error('Entrada indisponível na revisão selecionada.');
+      const { namespace, source_pack: sourcePack, source_id: sourceId, payload } = row.data;
+      const link = StudioExternalReferenceSchema.parse({ alias, kind, revision, namespace, sourcePack, sourceId });
+      const content = ContentPayloadSchema.parse(JSON.parse(payload));
+      if (content.kind !== kind || content.definition.id !== studioDefinitionId(namespace, link)) {
+        throw new Error('Tipo ou identidade incompatível com o vínculo.');
+      }
+      return link;
+    });
+  }
 
   list(): StudioInstalledPackage[] {
     return this.db.prepare('SELECT * FROM studio_packages ORDER BY title, installed_at DESC, revision').all()

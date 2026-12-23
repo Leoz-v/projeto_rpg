@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { StudioPreview } from '../../../../shared/compendium-studio';
 import { SidebarSection } from '../SidebarSection';
+import { StudioReferenceReview, type ReviewedLink } from './StudioReferenceReview';
 
 export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void }) {
   const [preview, setPreview] = useState<StudioPreview | null>(null);
@@ -9,17 +10,27 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
   const [importing, setImporting] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [outcome, setOutcome] = useState('');
+  const [links, setLinks] = useState<ReviewedLink[]>([]);
 
-  async function inspect(mode?: 'directory') {
+  async function inspect(mode?: 'directory' | ReviewedLink[]) {
     if (busy || importing || installing) return;
     setBusy(true);
     setError('');
     setOutcome('');
-    setPreview(null);
+    const review = Array.isArray(mode);
+    if (!review) setPreview(null);
     try {
-      const result = await window.vtt.previewStudioPackage(mode);
+      const previewId = preview?.installId;
+      if (review && !previewId) return;
+      const result = await window.vtt.previewStudioPackage(review && previewId ? {
+        previewId,
+        links: mode.map(({ alias, kind, revision, id }) => ({ alias, kind, revision, id })),
+      } : mode === 'directory' ? mode : undefined);
       if (!result.ok) setError(result.error.message);
-      else setPreview(result.value);
+      else {
+        setPreview(result.value);
+        setLinks(review && result.value ? mode : []);
+      }
     } catch {
       setError('Não foi possível abrir a prévia do pacote.');
     } finally { setBusy(false); }
@@ -79,6 +90,8 @@ export function StudioPackagePreview({ onInstalled }: { onInstalled: () => void 
           </li>)}
         </ul>
         <p className="hint">A prévia confere vínculos internos e do SRD, mas não confirma execução de regras ou integridade das imagens. As automações ainda não são executadas.</p>
+        {preview.review && <StudioReferenceReview key={preview.installId} review={preview.review} links={links}
+          disabled={busy || importing || installing} apply={next => { void inspect(next); }} />}
         {preview.externalDependencies?.length ? <details>
           <summary>{preview.externalDependencies.length} dependências externas declaradas</summary>
           <p className="hint">Ative as revisões provedoras antes desta. Entradas dependentes não podem virar rascunhos.</p>

@@ -89,8 +89,8 @@ Implementado:
 
 Pendências:
 
-- Migração de efeitos ativos, pergaminhos e referências incompatíveis, remoção de
-  revisões instaladas e seleção visual de dependências externas.
+- Migração de efeitos ativos, pergaminhos e referências incompatíveis e
+  ampliação dos campos de referência reconhecidos.
 - Cobertura dos formatos de referência ainda não materializados, conforme a
   nota 0297.
 - Interpretador declarativo de automações, com validação de capacidades e
@@ -144,6 +144,20 @@ com o Host e criar rascunhos de personagem com retrato e notas de origem.
 Tabelas sem reposição, fórmulas dinâmicas, mídias especiais de diário e
 a reconstrução completa de escolhas de personagem são pendências
 (nota 0297).
+
+## Revisar vínculos externos
+
+Instale primeiro o pacote que fornece a regra. Na prévia do livro que depende
+dela, escolha a referência ausente e a revisão provedora. Busque a entrada
+pelo nome e confira sua origem e seu identificador antes de clicar em
+**Vincular**. A escolha vale para todas as ocorrências desse identificador.
+Use **Desfazer vínculo** para corrigir a escolha antes de instalar.
+
+O Host recalcula a prévia sem modificar os arquivos exportados. A revisão
+instalada guarda as dependências das regras liberadas. Ative a provedora
+antes da dependente. Entradas com dependências externas não viram rascunhos.
+Ao reabrir o arquivo original, refaça as escolhas ou declare os vínculos
+no Studio para incluí-los no manifesto.
 
 ## Magias concedidas a personagens
 

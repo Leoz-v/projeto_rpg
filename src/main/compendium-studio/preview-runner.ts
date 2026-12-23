@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import type { ActiveStudioPackage } from '../../shared/protocol/studio-packages';
-import type { StudioInstalledPackage } from '../../shared/compendium-studio';
+import type { StudioInstalledPackage, StudioReview } from '../../shared/compendium-studio';
 import type { StudioPreviewInspection } from './reader';
 import type { BackupRequest, StudioWorkerMessage, StudioWorkerRequest } from './preview-worker';
 import { TableError } from '../table/error';
@@ -45,15 +45,15 @@ function runStudioJob(path: string, request: StudioWorkerRequest, signal: AbortS
   });
 }
 
-export async function runStudioPreview(path: string, manifest: string, signal: AbortSignal): Promise<StudioPreviewInspection | null> {
-  const result = await runStudioJob(path, { kind: 'preview', manifest }, signal);
+export async function runStudioPreview(path: string, manifest: string, database: string, links: StudioReview['links'], signal: AbortSignal): Promise<StudioPreviewInspection | null> {
+  const result = await runStudioJob(path, { kind: 'preview', manifest, database, links }, signal);
   if (!result) return null;
   if (result.kind !== 'preview') throw new Error('Resposta inesperada da prévia.');
   return result.inspection;
 }
 
-export async function runStudioInstall(path: string, manifest: string, revision: string, database: string, assetDirectory: string, signal: AbortSignal): Promise<StudioInstalledPackage | null> {
-  const result = await runStudioJob(path, { kind: 'install', manifest, revision, database, assetDirectory }, signal);
+export async function runStudioInstall(path: string, manifest: string, revision: string, database: string, assetDirectory: string, links: StudioReview['links'], signal: AbortSignal): Promise<StudioInstalledPackage | null> {
+  const result = await runStudioJob(path, { kind: 'install', manifest, revision, database, assetDirectory, links }, signal);
   if (!result) return null;
   if (result.kind !== 'installed') throw new Error('Resposta inesperada da instalação.');
   return result.result;

@@ -28,6 +28,52 @@ test('GM previews and installs the nested package from a Studio export directory
   expect((await stateOf(gm)).compendiumPackages ?? []).toEqual([]);
 });
 
+test('GM reviews a missing class against an installed Studio revision', async ({ hostedTable: { gm } }) => {
+  const root = test.info().outputPath('consumer');
+  await cp(resolve('src/main/compendium-studio/fixtures/v2'), root, { recursive: true });
+  const spells = join(root, 'packs/spells.json');
+  const records = StudioPackRecordsSchema.parse(JSON.parse(await readFile(spells, 'utf8')));
+  if (!records[0]) throw new Error('Missing spell');
+  records[0].classes = ['missing_class'];
+  await writeFile(spells, JSON.stringify(records));
+  await gm.app.evaluate(({ dialog }, paths) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: paths.splice(0, 1) });
+  }, [resolve('src/main/compendium-studio/fixtures/v2-contract/manifest.json'), join(root, 'manifest.json')]);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  const open = studio.getByRole('button', { name: 'Escolher pacote…' });
+  const install = studio.getByRole('button', { name: 'Instalar na biblioteca local' });
+  await open.click();
+  await install.click();
+  await expect(studio.getByText(/Revisão instalada: Signal Tower/)).toBeVisible();
+  await open.click();
+  const choose = async () => {
+    const provider = studio.getByLabel('Revisão provedora');
+    await provider.selectOption({ index: 1 });
+    await studio.getByRole('button', { name: /Vincular a Wayfinder/ }).click();
+  };
+  await choose();
+  const undo = studio.getByRole('button', { name: 'Desfazer vínculo com Wayfinder' });
+  await expect(undo).toBeEnabled();
+  await expect(studio.getByRole('button', { name: 'Importar 1 como rascunhos' })).toBeVisible();
+  await undo.click();
+  await choose();
+  await expect(undo).toBeEnabled();
+  await install.click();
+  await expect(studio.getByText(/Revisão instalada: fixture/)).toBeVisible();
+  const installed = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.listStudioPackages());
+  if (!installed.ok) throw new Error(installed.error.message);
+  const provider = installed.value.find(pkg => pkg.title === 'Signal Tower');
+  expect(installed.value.find(pkg => pkg.title === 'fixture')?.externalDependencies).toMatchObject([
+    { revision: provider?.revision, kind: 'class' },
+  ]);
+  await writeFile(spells, JSON.stringify(records, null, 2));
+  await undo.click();
+  await expect(studio.getByRole('alert')).toContainText('O pacote mudou');
+  expect((await stateOf(gm)).compendiumPackages ?? []).toEqual([]);
+});
+
 test('GM previews and imports a Compendium Studio package as private drafts', async ({ table: { gm, player } }) => {
   const manifest = resolve('src/main/compendium-studio/fixtures/v2/manifest.json');
   await gm.app.evaluate(({ dialog }, path) => {

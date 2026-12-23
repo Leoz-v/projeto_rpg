@@ -56,6 +56,13 @@ export const StudioExternalReferenceSchema = z.strictObject({
   sourcePack: SourceId, sourceId: SourceId, revision: Sha256Schema,
 });
 export type StudioExternalReference = z.infer<typeof StudioExternalReferenceSchema>;
+export const StudioReviewSchema = z.strictObject({
+  previewId: UuidSchema,
+  links: z.array(z.strictObject({ alias: Id, kind: ContentKindSchema, revision: Sha256Schema, id: Id }))
+    .max(STUDIO_MAX_DIAGNOSTICS),
+});
+export type StudioReview = z.infer<typeof StudioReviewSchema>;
+export type StudioMissingReference = Pick<StudioExternalReference, 'alias' | 'kind'> & { label: string; path: string };
 export const StudioManifestSchema = z.object({
   formatVersion: z.literal(STUDIO_FORMAT_VERSION),
   id: Id, title: Label, version: Label, ruleset: z.literal(STUDIO_RULESET),
@@ -122,6 +129,7 @@ export interface StudioPreview {
   importable: number;
   importLimitExceeded: boolean;
   externalDependencies?: StudioDependencyLock[];
+  review?: { namespace: string; missing: StudioMissingReference[]; limit: number };
   importId?: string;
   installId?: string;
   report: { skipped: number; review: number; fallback: number; missingDependencies: number; unresolvedLinks: number; missingImages: number };

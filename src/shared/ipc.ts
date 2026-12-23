@@ -1,6 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
-import type { StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
+import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -591,7 +591,7 @@ export interface VttApi {
   exportHomebrew(contentIds: readonly string[]): Promise<IpcResult<number | null>>;
   /** Lê e valida um arquivo de homebrew escolhido pelo mestre (nota 0247), sem alterar a campanha; `null` se cancelou. */
   importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
-  previewStudioPackage(mode?: 'directory'): Promise<IpcResult<StudioPreview | null>>;
+  previewStudioPackage(mode?: 'directory' | StudioReview): Promise<IpcResult<StudioPreview | null>>;
   cancelStudioPreview(): Promise<IpcResult<null>>;
   importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;
   installStudioPackage(id: string): Promise<IpcResult<StudioInstalledPackage | null>>;
