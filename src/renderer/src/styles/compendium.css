@@ -1,0 +1,1524 @@
+/* Compêndio: barra lateral da Biblioteca + janelas amplas de Homebrew e Importação. */
+
+.compendium-panel {
+  padding: 8px 6px 14px;
+  gap: 10px;
+}
+
+/* Atalhos do mestre no topo do Compêndio para abrir as janelas dedicadas. */
+.compendium-gm-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.compendium-gm-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 8px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.compendium-gm-bar button .line-icon {
+  color: var(--accent);
+}
+
+.compendium-gm-bar button:hover {
+  border-color: var(--brass);
+  color: var(--crit);
+}
+
+.compendium-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--crit);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.compendium-tab-count.active-books {
+  background: #1b3d31;
+  color: var(--ok);
+}
+
+/* Sub-navegação segmentada (filtros de status do Homebrew). */
+.compendium-subtabs {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, auto);
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.compendium-subtabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.compendium-subtabs button:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+
+.compendium-subtabs button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--crit);
+  border-color: var(--brass);
+  font-weight: 600;
+}
+
+/* Campo de busca com ícone e botão de limpar. */
+.compendium-search-field {
+  display: grid;
+  gap: 4px;
+}
+
+.compendium-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.compendium-search-box .compendium-search-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--muted);
+  pointer-events: none;
+  font-size: 0.95rem;
+}
+
+.compendium-search-box input {
+  width: 100%;
+  padding-left: 29px;
+  padding-right: 30px;
+}
+
+.compendium-search-clear {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.compendium-search-clear:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* Biblioteca (barra lateral). */
+.compendium-location {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.compendium-location-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.compendium-location h3 {
+  margin: 0;
+  font: 400 1.2rem/1.2 var(--display);
+  color: var(--text);
+}
+
+.compendium-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.compendium-filters-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.compendium-filters-bar label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.compendium-filters-bar select {
+  width: 100%;
+}
+
+.compendium-sort-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.compendium-sort-row > label {
+  flex: 1;
+  min-width: 0;
+}
+
+.compendium-sort-row select {
+  width: 100%;
+}
+
+.compendium-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.compendium-advanced-filters {
+  display: grid;
+  gap: 8px;
+  padding: 9px;
+  background: #14171e;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.compendium-advanced-filters label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.compendium-filter-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.compendium-filter-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+/* Cartão-ficha unificado (Biblioteca, Homebrew e Importar). */
+.compendium-card-token {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  overflow: hidden;
+}
+
+.compendium-card-token.round {
+  border-radius: 50%;
+  border-color: var(--brass);
+}
+
+.compendium-card-token img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.compendium-card-token .line-icon {
+  font-size: 1rem;
+}
+
+.compendium-sheet-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: #14171e;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--press), background-color var(--press), transform var(--press);
+}
+
+.compendium-sheet-card:hover {
+  background: var(--raised);
+  border-color: var(--brass);
+}
+
+.compendium-sheet-card:active {
+  transform: scale(0.99);
+}
+
+.compendium-sheet-card:focus-visible {
+  outline: 2px solid var(--crit);
+  outline-offset: 2px;
+}
+
+.compendium-result-row[data-compendium-draggable='true'] .compendium-sheet-card {
+  cursor: grab;
+  touch-action: none;
+}
+
+.compendium-result-row[data-compendium-dragging='true'] .compendium-sheet-card {
+  cursor: grabbing;
+  opacity: 0.72;
+  border-color: var(--accent);
+}
+
+/* Menu de contexto na camada superior (popover="manual"). */
+.compendium-context-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 12.5rem;
+  padding: 5px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px #000a;
+  display: grid;
+  gap: 2px;
+}
+
+.compendium-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.compendium-context-menu button .line-icon {
+  color: var(--accent);
+}
+
+.compendium-context-menu button:enabled:hover {
+  background: var(--raised);
+  color: var(--crit);
+}
+
+.compendium-context-menu button.danger {
+  color: var(--error);
+}
+
+.compendium-context-menu button.danger .line-icon {
+  color: var(--error);
+}
+
+.compendium-context-menu button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.compendium-shelf-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.compendium-shelf-actions > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.compendium-shelf-actions > button > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.compendium-library > p {
+  margin: 0;
+}
+
+.compendium-shelf section {
+  min-width: 0;
+}
+
+.compendium-shelf h3 {
+  margin: 0 0 6px;
+  color: var(--text);
+  font: 400 1.18rem/1.2 var(--display);
+}
+
+.compendium-packs {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.compendium-packs button.compendium-pack {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  text-align: start;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-inline-start: 2px solid var(--accent);
+}
+
+.compendium-packs button.compendium-pack:hover {
+  border-color: var(--field-border);
+  border-inline-start-color: var(--crit);
+}
+
+.compendium-packs button.compendium-pack[data-source='campaign'] {
+  border-inline-start-color: var(--ok);
+}
+
+.compendium-pack-icon {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--accent);
+}
+
+.compendium-pack[data-source='campaign'] .compendium-pack-icon {
+  color: var(--ok);
+}
+
+.compendium-pack-label {
+  display: grid;
+  gap: 2px;
+  white-space: normal;
+  min-width: 0;
+}
+
+.compendium-pack-label strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.compendium-pack-label small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.compendium-results {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.compendium-result-row {
+  min-width: 0;
+}
+
+.compendium-result-row > .compendium-entry {
+  min-width: 0;
+}
+
+.compendium-result-row[data-compendium-draggable='true'] summary {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.compendium-result-row[data-compendium-dragging='true'] summary {
+  cursor: grabbing;
+}
+
+.compendium-drop-notice {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100001;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--panel, #211b19);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px #0008;
+  max-width: calc(100vw - 2rem);
+}
+
+.compendium-detail-art {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+
+.compendium-entry-body {
+  display: grid;
+  gap: 8px;
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.compendium-entry-body .compendium-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.compendium-facts > .tag {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+.compendium-entry-body p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.compendium-note {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.compendium-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.compendium-entry {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #14171e;
+  transition: border-color var(--press), background-color var(--press);
+}
+
+.compendium-entry:hover {
+  border-color: var(--field-border);
+}
+
+.compendium-entry[open] {
+  background: var(--raised);
+  border-color: var(--brass);
+}
+
+.compendium-entry summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.compendium-entry summary::-webkit-details-marker {
+  display: none;
+}
+
+.compendium-entry summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform var(--press), border-color var(--press);
+}
+
+.compendium-entry[open] summary::before {
+  transform: rotate(45deg);
+  border-color: var(--accent);
+}
+
+.compendium-entry summary:hover {
+  background: var(--raised);
+  border-radius: 5px;
+}
+
+.compendium-entry-art {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.compendium-entry-label {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+
+.compendium-entry-label strong {
+  font-size: 0.92rem;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.compendium-entry-label small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+
+.compendium-source-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.compendium-source-badge[data-origin='homebrew'] {
+  border-color: var(--brass);
+  color: var(--accent);
+}
+
+.compendium-source-badge[data-origin='book'] {
+  border-color: #3a7560;
+  color: var(--ok);
+}
+
+.compendium-drag-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #14171e;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* Estados de carregamento (skeleton) e vazio compostos. */
+@keyframes compendium-shimmer {
+  0% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+  100% { opacity: 0.45; }
+}
+
+.compendium-skeletons {
+  display: grid;
+  gap: 6px;
+}
+
+.compendium-skeleton-row {
+  height: 44px;
+  border-radius: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  animation: compendium-shimmer 1.3s ease-in-out infinite;
+}
+
+.compendium-empty-card {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 18px 16px;
+  border-radius: var(--radius);
+  background: #14171e;
+  border: 1px dashed var(--field-border);
+}
+
+.compendium-empty-card strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.compendium-empty-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  max-width: 60ch;
+}
+
+.compendium-quick-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compendium-quick-grid button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 0.88rem;
+}
+
+/* ===== Janelas amplas (HomebrewWindow e ImportWindow sobre SettingsWindow) ===== */
+
+.compendium-window {
+  inline-size: min(72rem, 96vw);
+  block-size: min(52rem, 92dvh);
+}
+
+.compendium-window .vtt-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.compendium-window .vtt-settings-title {
+  margin-bottom: 0;
+}
+
+.compendium-window button.secondary {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--field-border);
+}
+
+.compendium-window button.secondary:hover {
+  border-color: var(--brass);
+}
+
+.compendium-window button.danger {
+  color: var(--error);
+  border-color: #8a433e;
+}
+
+.compendium-window button.small {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.84rem;
+}
+
+.compendium-window button.link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.compendium-window input[type='checkbox'],
+.compendium-window input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.compendium-window .compendium-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  background: #14171e;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+.compendium-window .compendium-card.accent {
+  border-color: var(--brass);
+  background: #181a22;
+}
+
+.compendium-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.compendium-card-header h3,
+.compendium-card-header h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font: 400 1.25rem/1.2 var(--display);
+  color: var(--crit);
+}
+
+.compendium-card-header .line-icon {
+  color: var(--accent);
+}
+
+.compendium-card-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+.compendium-card-close:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.homebrew-created-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #172e27;
+  border: 1px solid #3a7560;
+  color: var(--text);
+  font-size: 0.92rem;
+}
+
+.homebrew-created-banner strong {
+  color: var(--ok);
+}
+
+.homebrew-created-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Status pills consistentes */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill.draft {
+  background: #3d2e1b;
+  color: var(--accent);
+  border: 1px solid var(--brass);
+}
+
+.status-pill.published {
+  background: #17332a;
+  color: var(--ok);
+  border: 1px solid #3a7560;
+}
+
+.status-pill.warning {
+  background: #3a1f1e;
+  color: var(--error);
+  border: 1px solid #8a433e;
+}
+
+.status-pill.neutral {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+/* ===== HomebrewWindow: Catálogo e Criador amplos ===== */
+
+.homebrew-catalog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.homebrew-catalog-bar .compendium-search-field {
+  flex: 1 1 14rem;
+}
+
+.homebrew-catalog-bar select {
+  flex: 0 1 14rem;
+  width: auto;
+  min-width: 11rem;
+}
+
+.homebrew-group {
+  display: grid;
+  gap: 8px;
+}
+
+.homebrew-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.homebrew-group-header h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font: 400 1.2rem/1.2 var(--display);
+  color: var(--text);
+}
+
+.homebrew-group-header h4 .line-icon {
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.homebrew-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.homebrew-item-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--brass);
+  cursor: pointer;
+  transition: border-color var(--press), background-color var(--press);
+}
+
+.homebrew-item-card:hover {
+  border-color: var(--brass);
+}
+
+.homebrew-item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.homebrew-item-card[data-status='published'] {
+  border-inline-start-color: var(--ok);
+}
+
+.homebrew-item-title {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.homebrew-item-title strong {
+  font-size: 0.98rem;
+  line-height: 1.25;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.homebrew-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.homebrew-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Criador guiado em 2 colunas (Seletor visual de tipo + Formulário) */
+.homebrew-create-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.homebrew-kind-picker {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: #14171e;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+.homebrew-kind-group {
+  display: grid;
+  gap: 6px;
+}
+
+.homebrew-kind-group h4 {
+  margin: 0;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.homebrew-kind-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.homebrew-kind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  text-align: start;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.homebrew-kind-chip:hover {
+  background: var(--raised);
+  color: var(--text);
+  border-color: var(--field-border);
+}
+
+.homebrew-kind-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--crit);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.homebrew-kind-chip .line-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.homebrew-restoration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 6px 12px;
+}
+
+.homebrew-restoration-grid label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+.homebrew-effects-card {
+  display: grid;
+  gap: 14px;
+  max-width: 44rem;
+}
+
+/* ===== ImportWindow: Studio, Pacotes (Master-Detail) e JSON ===== */
+
+.import-drop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.import-drop-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.import-drop-card h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.import-drop-card h4 .line-icon {
+  color: var(--accent);
+}
+
+.import-drop-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.import-drop-card button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.import-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.import-metric {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.import-metric strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--crit);
+}
+
+.import-metric span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.import-preview-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.import-action-box {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+}
+
+.import-action-option {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+
+.import-action-option:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.import-action-option strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.import-action-option p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.import-active-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.import-book-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  border: 1px solid #3a7560;
+}
+
+.import-active-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex-shrink: 0;
+}
+
+.import-book-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.import-book-info strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.import-book-info small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Master-Detail de pacotes instalados dentro da ImportWindow */
+.studio-package-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.studio-package-toolbar > label {
+  flex: 1 1 16rem;
+  display: grid;
+  gap: 4px;
+}
+
+.studio-master-detail {
+  display: grid;
+  grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 24rem;
+  align-items: start;
+}
+
+.studio-master-pane {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: #14171e;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+.studio-entry-list {
+  display: grid;
+  gap: 6px;
+  max-height: 26rem;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 2px 0 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--field-border) transparent;
+}
+
+.studio-entry-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--press), background-color var(--press);
+}
+
+.studio-entry-card:hover {
+  background: var(--raised);
+  border-color: var(--field-border);
+}
+
+.studio-entry-card.selected {
+  background: #1f222d;
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.studio-entry-card:focus-visible {
+  outline: 2px solid var(--crit);
+  outline-offset: 2px;
+}
+
+.studio-entry-check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.studio-entry-info {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.studio-entry-info strong {
+  font-size: 0.9rem;
+  line-height: 1.25;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.studio-entry-info small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.studio-folder-arrow {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.import-media-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.import-token-figure {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.studio-detail-pane {
+  min-width: 0;
+}
+
+.import-entry-card {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.import-entry-card.selected {
+  border-color: var(--accent);
+  background: #1c1d26;
+}
+
+.import-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.import-entry-head label {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.import-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  border: 1px solid var(--brass);
+}
+
+.import-detail-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: #14171e;
+  border: 1px solid var(--brass);
+}
+
+.import-detail-media {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.import-detail-token {
+  max-width: 96px;
+  max-height: 96px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.import-detail-section-img {
+  max-width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.import-detail-prose {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  max-width: 65ch;
+}
+
+.import-detail-links,
+.import-breadcrumbs,
+.import-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.import-code-hash {
+  display: block;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.json-export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 10px;
+}
+
+.json-import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 960px) {
+  .homebrew-create-layout,
+  .import-preview-split,
+  .studio-master-detail,
+  .import-drop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .import-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compendium-skeleton-row {
+    animation: none;
+    opacity: 0.6;
+  }
+}

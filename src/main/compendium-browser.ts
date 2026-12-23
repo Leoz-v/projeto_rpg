@@ -1,6 +1,15 @@
 import { type Compendium, DAMAGE_NAME } from 'rules-engine';
-import type { Item } from 'rules-engine/schemas';
-import { COMPENDIUM_PAGE_SIZE, type CompendiumEntry, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../shared/compendium-browser';
+import type { CreatureType, Item, Rarity, Size } from 'rules-engine/schemas';
+import {
+  COMPENDIUM_PAGE_SIZE,
+  type CompendiumCrBucket,
+  type CompendiumEntry,
+  type CompendiumItemKind,
+  type CompendiumPackId,
+  type CompendiumPage,
+  type CompendiumQuery,
+  type CompendiumSpellSchool,
+} from '../shared/compendium-browser';
 import type { ContentCatalog, ContentPayload } from '../shared/protocol';
 import { campaignCompendium } from './campaign-compendium';
 
@@ -13,16 +22,49 @@ const itemKinds = {
   magic_item: 'Item mágico',
 } satisfies Record<Item['kind'], string>;
 
-function presentItem(item: Item, source: CompendiumEntry['source']): CompendiumEntry {
+interface EntryMeta {
+  spellLevel?: number;
+  spellSchool?: CompendiumSpellSchool;
+  spellClasses?: readonly string[];
+  spellConcentration?: boolean;
+  spellRitual?: boolean;
+  creatureType?: CreatureType;
+  creatureSizes?: readonly Size[];
+  cr?: number;
+  itemKind?: CompendiumItemKind;
+  itemRarities?: readonly Rarity[];
+  itemAttunement?: boolean;
+}
+
+type BuiltEntry = { entry: CompendiumEntry; meta: EntryMeta };
+
+function itemRarities(item: Item): Rarity[] {
+  if (item.kind !== 'magic_item') return [];
+  const set = new Set<Rarity>();
+  if (item.rarity) set.add(item.rarity);
+  for (const variant of item.variants) set.add(variant.rarity);
+  return [...set];
+}
+
+function presentItem(item: Item, source: CompendiumEntry['source'], studioRevision?: string): BuiltEntry {
   const facts: string[] = [];
   if (item.kind === 'weapon') facts.push(`${item.damage.dice} ${DAMAGE_NAME[item.damage.type]}`);
   if (item.kind === 'magic_item' && item.attunement) facts.push('Requer sintonização');
   if (item.cost) facts.push(`${item.cost.amount.toLocaleString('pt-BR')} ${coins[item.cost.coin]}`);
   if (item.weight !== undefined) facts.push(`${item.weight.toLocaleString('pt-BR')} lb`);
+  const rarities = itemRarities(item);
   return {
-    id: item.id, name: item.name, contentKind: 'item', category: 'items', source, kind: itemKinds[item.kind], facts,
-    pack: source === 'campaign' ? 'published-items' : item.kind === 'magic_item' ? 'magic-items' : 'equipment',
-    ...(item.description ? { description: item.description } : {}),
+    entry: {
+      id: item.id, name: item.name, contentKind: 'item', category: 'items', source, kind: itemKinds[item.kind], facts,
+      pack: source === 'campaign' ? 'published-items' : item.kind === 'magic_item' ? 'magic-items' : 'equipment',
+      ...(studioRevision ? { studioRevision } : {}),
+      ...(item.description ? { description: item.description } : {}),
+    },
+    meta: {
+      itemKind: item.kind,
+      itemRarities: rarities,
+      itemAttunement: item.kind === 'magic_item' && Boolean(item.attunement),
+    },
   };
 }
 
@@ -30,7 +72,7 @@ type Lists = Pick<Compendium, 'items' | 'species' | 'backgrounds' | 'feats' | 'c
 
 /** Apresenta as listas do compêndio; o conteúdo da campanha vai para os pacotes da campanha (nota 0232). */
 function presentLists(lists: Lists, source: CompendiumEntry['source'], classNames: ReadonlyMap<string, string>,
-  revisionOf?: (definition: object) => string | undefined): CompendiumEntry[] {
+  revisionOf?: (definition: object) => string | undefined): BuiltEntry[] {
   const campaign = source === 'campaign';
   const base = { source } as const;
   const character = { ...base, category: 'character' } as const;
@@ -46,32 +88,59 @@ function presentLists(lists: Lists, source: CompendiumEntry['source'], className
     ...(entry.description ? { description: entry.description } : {}),
   });
   return [
-    ...lists.items.map(item => ({ ...presentItem(item, source), ...origin(item) })),
+    ...lists.items.map(item => presentItem(item, source, revisionOf?.(item))),
     ...lists.spells.map(spell => ({
-      ...base, contentKind: 'spell' as const, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
-      ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
+      entry: {
+        ...base, contentKind: 'spell' as const, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
+        ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
+      },
+      meta: {
+        spellLevel: spell.level,
+        spellSchool: spell.school,
+        spellClasses: spell.classes,
+        spellConcentration: spell.concentration,
+        spellRitual: spell.ritual,
+      },
     })),
     ...lists.creatures.map(creature => ({
-      ...base, contentKind: 'creature' as const, creatureSize: creature.size[0] ?? 'medium', category: 'creatures' as const, pack: campaign ? 'campaign-bestiary' as const : 'bestiary' as const,
-      ...present(creature, 'Criatura', [`ND ${creature.cr}`, `CA ${creature.ac}`, `PV ${creature.hp.average}`, `${creature.xp.toLocaleString('pt-BR')} XP`]),
-      notes: [...creature.traits, ...creature.actions].flatMap(part => part.description ? [{ title: part.name, text: part.description }] : []),
+      entry: {
+        ...base, contentKind: 'creature' as const, creatureSize: creature.size[0] ?? 'medium', cr: creature.cr, category: 'creatures' as const, pack: campaign ? 'campaign-bestiary' as const : 'bestiary' as const,
+        ...present(creature, 'Criatura', [`ND ${creature.cr}`, `CA ${creature.ac}`, `PV ${creature.hp.average}`, `${creature.xp.toLocaleString('pt-BR')} XP`]),
+        notes: [...creature.traits, ...creature.actions].flatMap(part => part.description ? [{ title: part.name, text: part.description }] : []),
+      },
+      meta: {
+        creatureType: creature.type,
+        creatureSizes: creature.size,
+        cr: creature.cr,
+      },
     })),
-    ...lists.species.map(entry => ({ contentKind: 'species' as const, ...character, pack: origins, ...present(entry, 'Espécie', [`Deslocamento: ${entry.speed} ft`]) })),
-    ...lists.backgrounds.map(entry => ({ contentKind: 'background' as const, ...character, pack: origins, ...present(entry, 'Antecedente') })),
-    ...lists.classes.map(entry => ({ contentKind: 'class' as const, ...character, pack: progression, ...present(entry, 'Classe', [`Dado de Vida: d${entry.hitDie}`]) })),
-    ...lists.subclasses.map(entry => ({ contentKind: 'subclass' as const, ...character, pack: progression, ...present(entry, 'Subclasse', [classNames.get(entry.classId) ?? entry.classId]) })),
-    ...lists.feats.map(entry => ({ contentKind: 'feat' as const, ...character, pack: progression, ...present(entry, 'Talento') })),
-    ...lists.traps.map(entry => ({ contentKind: 'trap' as const, ...rules, ...present(entry, 'Armadilha', [`Níveis ${entry.levels}`]) })),
-    ...lists.hazards.map(entry => ({ contentKind: 'hazard' as const, ...rules, ...present(entry, 'Perigo') })),
-    ...lists.afflictions.map(entry => ({ contentKind: 'affliction' as const, ...rules, ...present(entry, entry.kind === 'curse' ? 'Maldição' : 'Contágio') })),
+    ...lists.species.map(entry => ({ entry: { contentKind: 'species' as const, ...character, pack: origins, ...present(entry, 'Espécie', [`Deslocamento: ${entry.speed} ft`]) }, meta: {} })),
+    ...lists.backgrounds.map(entry => ({ entry: { contentKind: 'background' as const, ...character, pack: origins, ...present(entry, 'Antecedente') }, meta: {} })),
+    ...lists.classes.map(entry => ({ entry: { contentKind: 'class' as const, ...character, pack: progression, ...present(entry, 'Classe', [`Dado de Vida: d${entry.hitDie}`]) }, meta: {} })),
+    ...lists.subclasses.map(entry => ({ entry: { contentKind: 'subclass' as const, ...character, pack: progression, ...present(entry, 'Subclasse', [classNames.get(entry.classId) ?? entry.classId]) }, meta: {} })),
+    ...lists.feats.map(entry => ({ entry: { contentKind: 'feat' as const, ...character, pack: progression, ...present(entry, 'Talento') }, meta: {} })),
+    ...lists.traps.map(entry => ({ entry: { contentKind: 'trap' as const, ...rules, ...present(entry, 'Armadilha', [`Níveis ${entry.levels}`]) }, meta: {} })),
+    ...lists.hazards.map(entry => ({ entry: { contentKind: 'hazard' as const, ...rules, ...present(entry, 'Perigo') }, meta: {} })),
+    ...lists.afflictions.map(entry => ({ entry: { contentKind: 'affliction' as const, ...rules, ...present(entry, entry.kind === 'curse' ? 'Maldição' : 'Contágio') }, meta: {} })),
   ];
+}
+
+function matchesCrBucket(cr: number | undefined, bucket: CompendiumCrBucket): boolean {
+  if (cr === undefined) return false;
+  switch (bucket) {
+    case '0-0.5': return cr <= 0.5;
+    case '1-4': return cr >= 1 && cr <= 4;
+    case '5-10': return cr >= 5 && cr <= 10;
+    case '11-16': return cr >= 11 && cr <= 16;
+    case '17+': return cr >= 17;
+  }
 }
 
 const searchKey = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' });
-type IndexedEntry = { entry: CompendiumEntry; name: string; searchable: string };
-const index = (entry: CompendiumEntry): IndexedEntry => ({
-  entry, name: searchKey(entry.name),
+type IndexedEntry = { entry: CompendiumEntry; meta: EntryMeta; name: string; searchable: string };
+const index = ({ entry, meta }: BuiltEntry): IndexedEntry => ({
+  entry, meta, name: searchKey(entry.name),
   searchable: searchKey(`${entry.name} ${entry.kind} ${entry.id.replaceAll('_', ' ')}`),
 });
 const srdIndex = new WeakMap<Compendium, IndexedEntry[]>();
@@ -111,14 +180,45 @@ export function browseCompendium(srd: Compendium, catalog: ContentCatalog | unde
   const source = options.source === 'srd' ? official : options.source === 'all' ? entries : custom;
   const query = searchKey(options.query).trim();
   const terms = query.split(/\s+/).filter(Boolean);
+  const sort = options.sort ?? 'name_asc';
+
   const results = source
-    .filter(({ entry, searchable }) => (!options.pack || entry.pack === options.pack)
+    .filter(({ entry, meta, searchable }) => (!options.pack || entry.pack === options.pack)
       && (options.source !== 'studio' || (entry.studioRevision !== undefined &&
         (!options.studioRevision || entry.studioRevision === options.studioRevision)))
       && (options.source !== 'homebrew' || !entry.studioRevision)
-      && (options.category === 'all' || entry.category === options.category) && terms.every(term => searchable.includes(term)))
-    .sort((a, b) => Number(b.name.startsWith(query)) - Number(a.name.startsWith(query))
-      || collator.compare(a.entry.name, b.entry.name) || a.entry.category.localeCompare(b.entry.category) || a.entry.id.localeCompare(b.entry.id));
+      && (options.category === 'all' || entry.category === options.category)
+      && (options.spellLevel === undefined || meta.spellLevel === options.spellLevel)
+      && (options.spellSchool === undefined || meta.spellSchool === options.spellSchool)
+      && (options.spellClass === undefined || Boolean(meta.spellClasses?.includes(options.spellClass)))
+      && (options.spellConcentration === undefined || meta.spellConcentration === options.spellConcentration)
+      && (options.spellRitual === undefined || meta.spellRitual === options.spellRitual)
+      && (options.creatureType === undefined || meta.creatureType === options.creatureType)
+      && (options.creatureSize === undefined || Boolean(meta.creatureSizes?.includes(options.creatureSize)))
+      && (options.crBucket === undefined || matchesCrBucket(meta.cr, options.crBucket))
+      && (options.itemKind === undefined || meta.itemKind === options.itemKind)
+      && (options.itemRarity === undefined || Boolean(meta.itemRarities?.includes(options.itemRarity)))
+      && (options.itemAttunement === undefined || meta.itemAttunement === options.itemAttunement)
+      && terms.every(term => searchable.includes(term)))
+    .sort((a, b) => {
+      if (query) {
+        const prefix = Number(b.name.startsWith(query)) - Number(a.name.startsWith(query));
+        if (prefix !== 0) return prefix;
+      }
+      if (sort === 'cr_asc' || sort === 'cr_desc') {
+        const ca = a.meta.cr ?? (sort === 'cr_asc' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+        const cb = b.meta.cr ?? (sort === 'cr_asc' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+        if (ca !== cb) return sort === 'cr_asc' ? ca - cb : cb - ca;
+      } else if (sort === 'level_asc' || sort === 'level_desc') {
+        const la = a.meta.spellLevel ?? (sort === 'level_asc' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+        const lb = b.meta.spellLevel ?? (sort === 'level_asc' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+        if (la !== lb) return sort === 'level_asc' ? la - lb : lb - la;
+      } else if (sort === 'name_desc') {
+        const desc = collator.compare(b.entry.name, a.entry.name);
+        if (desc !== 0) return desc;
+      }
+      return collator.compare(a.entry.name, b.entry.name) || a.entry.category.localeCompare(b.entry.category) || a.entry.id.localeCompare(b.entry.id);
+    });
   const total = results.length;
   const page = Math.min(options.page, Math.max(0, Math.ceil(total / COMPENDIUM_PAGE_SIZE) - 1));
   return { entries: results.slice(page * COMPENDIUM_PAGE_SIZE, (page + 1) * COMPENDIUM_PAGE_SIZE).map(row => row.entry), total, page, packCounts };

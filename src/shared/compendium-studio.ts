@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { STUDIO_FORMAT_VERSION, STUDIO_RULESET, StudioContractHeaderSchema, StudioContractSchema } from './studio-contract';
 import { StudioReferenceTargetSchema } from './protocol/studio-references';
 import { Sha256Schema, UuidSchema } from './protocol/common';
-import { ContentKindSchema } from './protocol/content';
+import { ContentKindSchema, type ContentPayload } from './protocol/content';
 import { MAX_STUDIO_DEPENDENCIES, type StudioDependencyLock } from './protocol/studio-packages';
 
 /** Contrato v2 do Compendium Studio. Não é um arquivo de homebrew. */
@@ -195,6 +195,8 @@ export interface StudioLibraryEntry {
   status: StudioLibraryStatus;
   dependencyCount: number;
   requiresExternalPackage?: boolean;
+  image?: string;
+  token?: string;
 }
 export interface StudioLibraryPage {
   entries: StudioLibraryEntry[];
@@ -208,12 +210,16 @@ export type StudioLibraryDetailQuery = z.infer<typeof StudioLibraryDetailQuerySc
 export interface StudioLibraryDetail {
   id: string;
   name: string;
+  collection: string;
+  status: StudioLibraryStatus;
   sourceId: string;
   sourcePack: string;
   folder?: string;
   hasAutomation: boolean;
   spellRules?: StudioSpellReview;
   mechanics?: string[];
+  facts: string[];
+  payload?: ContentPayload;
   nativeAction?: StudioReferenceCapability;
   artwork?: string;
   token?: string;

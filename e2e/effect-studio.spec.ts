@@ -5,7 +5,9 @@ test('the GM opens the effect studio, plays a preset, changes it and goes back t
   const { page } = gm;
   await openTool(gm, 'Compêndio');
   await page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  await page.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
+  const homebrew = page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await homebrew.getByRole('button', { name: 'Efeitos', exact: true }).click();
+  await homebrew.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
   const studio = page.getByRole('dialog', { name: 'Estúdio de efeitos' });
   const stage = studio.getByRole('img', { name: /Prévia do efeito/ });
   await expect(stage.locator('canvas')).toBeVisible();
@@ -44,7 +46,9 @@ test('the GM builds an effect in layers and keeps them in the campaign', async (
   const { page } = gm;
   await openTool(gm, 'Compêndio');
   await page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  await page.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
+  const homebrew = page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await homebrew.getByRole('button', { name: 'Efeitos', exact: true }).click();
+  await homebrew.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
   const studio = page.getByRole('dialog', { name: 'Estúdio de efeitos' });
   await expect(studio.locator('canvas')).toBeVisible();
   await studio.getByLabel('Modo').selectOption({ label: 'Avançado, com camadas' });
