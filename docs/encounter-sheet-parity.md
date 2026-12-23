@@ -11,9 +11,10 @@ Referência primária: Tidy 5e Quadrone, commit 18edc48e4a9d521dcb1123c5457391da
 | EncounterInventoryTab.svelte | EncounterTreasureTab | Itens reais de compêndio, metadados, busca, categorias, pins, colunas, seções, quantidade, moedas e transferências; não cria portadores fictícios. |
 | EncounterDescriptionTab.svelte | EncounterDescriptionTab | Resumo e descrição privados separados, copia/edição, ênfase segura, prévia, revisão e persistência. Não importa ProseMirror, UUID links ou documentos Foundry. |
 
-## Diferenças restantes verificadas
+## Equivalentes nativos e limites da paridade
 
-- Edição de narrativa usa a mesma sintaxe de ênfase segura da biografia de NPC, não o editor rico Foundry. Integrações de documentos, links e extensões específicas daquele sistema não são equivalentes nativas.
-- A concessão de XP é condicional ao sistema de progressão em Tidy. O VTT não possui saldo de XP do personagem (ver decisões 0156, 0170, 0336); não acrescentar regras de progressão apenas para imitar um botão.
+- **Edição da narrativa:** a ficha de encontro já reutiliza `DescriptionControls`, `EnrichedNpcDescription` e `plainNpcDescription`, os controles e a apresentação de texto seguro da biografia de NPC. Resumo e descrição têm edição, negrito/itálico, prévia, cópia e salvamento por revisão do Host. É o equivalente nativo das fichas do VTT, em React e TypeScript.
+- **Referências de documentos:** a biblioteca do Compêndio Studio navega entre referências indexadas e permite retornar à entrada anterior; descrições de itens têm referências ao glossário. São fluxos específicos de dados estruturados, não um formato de links para documentos dentro de narrativas livres. As biografias e os diários nativos também não interpretam `@UUID` do Foundry. O editor rico ProseMirror, HTML arbitrário e extensões de documentos Foundry ficam fora deste PR; não se introduz um novo editor nem um novo formato de links.
+- **XP e progressão:** o equivalente nativo é o orçamento de XP, a dificuldade do encontro e a progressão pelas escolhas de nível/classe do personagem. O campo `xp` pertence à definição da criatura e ao cálculo de encontros; não existe saldo de XP do personagem nem fluxo nativo de concessão de XP (decisões 0156, 0170 e 0336). Não se acrescenta outra regra de progressão, controle de nível ou distribuição fictícia de XP. A distribuição de tesouro usa o estoque e as transferências autoritativas já existentes.
 
 Decisões 0330–0340 registram a implementação. Nenhuma preferência de layout altera os dados ou turnos autoritativos.
