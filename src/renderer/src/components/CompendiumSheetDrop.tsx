@@ -74,7 +74,7 @@ export function CompendiumResultRow({
   const hint = sheetDraggable
     ? 'Arraste para uma ficha aberta; clique duas vezes ou use o botão direito para abrir a ficha.'
     : mapDraggable
-      ? 'Arraste para o mapa; clique duas vezes ou use o botão direito para abrir a ficha.'
+      ? 'Arraste para o mapa ou uma ficha de encontro salva; clique duas vezes ou use o botão direito para abrir a ficha.'
       : 'Clique duas vezes ou use o botão direito para abrir a ficha.';
 
   return (

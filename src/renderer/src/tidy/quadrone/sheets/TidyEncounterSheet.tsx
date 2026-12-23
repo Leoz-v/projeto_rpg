@@ -41,6 +41,7 @@ export interface TidyEncounterSheetProps {
   combatPanel?: ReactNode | ((onPlaceMembers: () => void) => ReactNode);
   /** Host-owned saved encounter editor and treasure controls. */
   managementPanel?: ReactNode;
+  memberDropArea?: (content: ReactNode) => ReactNode;
   lootPanel?: ReactNode;
   descriptionPanel?: (theme: TidyTheme) => ReactNode;
   onOpenRewards?: () => void;
@@ -71,6 +72,7 @@ function EncounterSheetInstance({
   onStartCombat, onPlaceMembers, onRollQuantities, onChoosePortrait, onRemovePortrait, portraitError, unlocked = false, onToggleUnlocked, sidebarPanel, navigationPanel,
   combatPanel,
   managementPanel,
+  memberDropArea,
   lootPanel,
   descriptionPanel, onOpenRewards, dataWarning,
   onOpenMember,
@@ -205,11 +207,13 @@ function EncounterSheetInstance({
                 <GroupStatisticsSidebar encounter members={statistics} emphasizedId={emphasized} theme={theme}
                   before={<div className="encounter-sidebar-controls">{sidebarPanel}</div>} />
                 <div className="tab-right-column"><div className="tab-content">
+                  {((content:ReactNode)=>memberDropArea?memberDropArea(content):content)(<>
                   {navigationPanel && <div className="encounter-navigation-panel">{navigationPanel}</div>}
                   {encounter.budget && <EncounterBudgetBar budget={encounter.budget} difficulty={encounter.difficulty ?? ""} />}
                   {isGm && managementPanel != null && <div className="encounter-edit-content" hidden={!unlocked}>{managementPanel}</div>}
                   {(!unlocked || !encounter.planned) && <EncounterMembersTable encounter={encounter} isGm={isGm} menusEnabled={menusEnabled}
                     memberActions={memberActions} onOpenMember={onOpenMember} onEmphasized={setEmphasized} onMenu={memberMenu}/>}
+                  </>)}
                 </div></div>
               </div>
             </TidyPersistentTab>

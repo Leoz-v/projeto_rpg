@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEncounterEnemy, resizeEncounterEnemy } from './EncounterBlueprintEditor';
+import { addEncounterEnemy, resizeEncounterEnemy } from './encounter-blueprint-draft';
 import { EncounterBlueprintSchema, MAX_COMBATANTS, type EncounterBlueprint } from '../../../shared/protocol';
 
 type Variant = EncounterBlueprint['variants'][number];
@@ -23,6 +23,16 @@ describe('encounter roster drafts', () => {
     expect(next.enemies[1]).toEqual(input.enemies[1]);
     expect(next.loot).toEqual(input.loot);
     expect(input.enemies[0]?.positions).toHaveLength(1);
+  });
+  it('adds explicit creature quantities without altering a variable or equipped group',()=>{
+    const variable={monsterId:'goblin_warrior',quantityFormula:'1d4',min:1,positions:[{x:0,y:0},{x:400,y:0},{x:800,y:0},{x:1200,y:0}],equipment:[]};
+    const input={...blank,enemies:[variable]};
+    const next=addEncounterEnemy(input,'goblin_warrior',2);
+    expect(next.enemies[0]).toEqual(variable);
+    expect(next.enemies[1]).toEqual({monsterId:'goblin_warrior',min:2,positions:[{x:1600,y:0},{x:0,y:400}],equipment:[]});
+    expect(EncounterBlueprintSchema.safeParse({variants:[next]}).success).toBe(true);
+    expect(addEncounterEnemy(input,'wolf',0)).toBe(input);
+    expect(addEncounterEnemy(input,'wolf',MAX_COMBATANTS)).toBe(input);
   });
   it('enforces the aggregate maximum and never rewrites invalid edits', () => {
     const full = resizeEncounterEnemy(addEncounterEnemy(blank, 'goblin_warrior'), 0, MAX_COMBATANTS);

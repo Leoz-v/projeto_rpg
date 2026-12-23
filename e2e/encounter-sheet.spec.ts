@@ -370,3 +370,80 @@ test('member table uses persistent scoped pins, custom sections and columns with
   await expect(sheet.locator('.traits-speeds .trait-speed.emphasized .value')).toHaveText('0');
   expect(Object.values((await stateOf(gm)).encounters??{})[0]).toEqual(before);
 });
+
+
+test('Compendium creatures add to an explicit saved variant or an editor draft without placing map tokens',async({hostedTable:{gm}})=>{
+  const {page}=gm;
+  await page.setViewportSize({width:1600,height:900});
+  await createMap(gm,'Composição por arraste');
+  const mapId=(await stateOf(gm)).activeMapId;
+  if(!mapId)throw new Error('Missing map');
+  await send(gm,{kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}});
+  const saved=async()=>Object.values((await stateOf(gm)).encounters??{})[0];
+  const encounter=await saved();
+  if(!encounter)throw new Error('Missing encounter');
+  await send(gm,{kind:'encounter.blueprint.save',data:{encounterId:encounter.id,expectedRevision:1,blueprint:{variants:[
+    {name:'Normal',enemies:[{monsterId:'wolf',min:1,positions:[{x:0,y:0}],equipment:[]}],loot:[]},
+    {name:'Difícil',enemies:[{monsterId:'wolf',min:1,positions:[{x:0,y:0}],equipment:[]}],loot:[]},
+  ]}}});
+  await openTool(gm,'Encontros');
+  await page.getByRole('button',{name:'Ficha de encontro'}).click();
+  const sheet=page.locator('.tidy5e-sheet.encounter');
+  await sheet.getByRole('combobox',{name:'Encontro',exact:true}).selectOption({label:'Patrulha'});
+  const handle=page.locator('[id="compendium-target:encounter:'+mapId+'"] .sheet-handle > span');
+  const rect=await handle.boundingBox();
+  if(!rect)throw new Error('No sheet handle');
+  await page.mouse.move(rect.x+10,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x+350,rect.y+rect.height/2,{steps:12});await page.mouse.up();
+  await openTool(gm,'Compêndio');
+  const library=page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByLabel('Buscar no compêndio').fill('Goblin Warrior');
+  await library.getByLabel('Categoria').selectOption('creatures');
+  const card=library.locator('.compendium-sheet-card').filter({has:page.getByText('Goblin Warrior',{exact:true})});
+  await expect(card).toBeVisible();
+  const dragTo=async(target:ReturnType<typeof sheet.locator>)=>{
+    await target.scrollIntoViewIfNeeded();
+    const from=await card.boundingBox(),to=await target.boundingBox();
+    if(!from||!to)throw new Error('Drag endpoint unavailable');
+    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+    await page.mouse.down();
+    await page.mouse.move(from.x+from.width/2+12,from.y+from.height/2,{steps:5});
+    await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:20});
+    await page.mouse.move(to.x+to.width/2+1,to.y+to.height/2);await page.mouse.up();
+  };
+  const normalTarget=sheet.locator('.encounter-creature-drop-area > .encounter-drop-hint');
+  await dragTo(normalTarget);
+  const dialog=page.getByRole('dialog',{name:'Adicionar criatura ao encontro'});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('combobox',{name:'Variante',exact:true}).selectOption('Difícil');
+  await dialog.getByLabel('Quantidade',{exact:true}).fill('2');
+  await dialog.getByLabel('Criatura 1 posição X',{exact:true}).fill('12');
+  const before=await saved();
+  await dialog.getByRole('button',{name:'Adicionar à composição'}).click();
+  await expect.poll(async()=>(await saved())?.blueprint?.variants[1]?.enemies[1]?.positions).toEqual([{x:1200,y:0},{x:800,y:0}]);
+  expect((await saved())?.blueprint?.variants[0]).toEqual(before?.blueprint?.variants[0]);
+  expect((await stateOf(gm)).tokens).toEqual({});
+  // A new Host revision while the confirmation is open makes that drop stale.
+  await dragTo(normalTarget);
+  await expect(dialog).toBeVisible();
+  const current=await saved();
+  if(!current)throw new Error('Missing saved encounter');
+  await send(gm,{kind:'encounter.description',data:{encounterId:current.id,expectedRevision:current.revision,summary:'Atualizado',description:'Descrição atualizada'}});
+  await expect(dialog.getByRole('button',{name:'Adicionar à composição'})).toBeDisabled();
+  await expect(dialog.getByRole('alert')).toContainText('mudou');
+  await dialog.getByRole('button',{name:'Cancelar'}).click();
+  expect((await saved())?.blueprint).toEqual(current.blueprint);
+  // Edit mode stages another creature and keeps the already-modified draft and saved revision unchanged until Save.
+  await sheet.getByRole('button',{name:'Editar composição',exact:true}).click();
+  const editor=sheet.getByRole('region',{name:'Editar composição do encontro'});
+  await editor.getByRole('combobox',{name:'Variante',exact:true}).selectOption('0');
+  await editor.getByLabel('Nome da variante',{exact:true}).fill('Normal revisada');
+  const revision=(await saved())?.revision;
+  await dragTo(editor.locator('.encounter-drop-hint'));
+  await expect(editor.getByLabel('Quantidade máxima de Goblin Warrior')).toHaveValue('1');
+  await expect(editor.getByLabel('Nome da variante',{exact:true})).toHaveValue('Normal revisada');
+  expect((await saved())?.revision).toBe(revision);
+  await editor.getByRole('button',{name:'Salvar modelo'}).click();
+  await expect.poll(async()=>(await saved())?.blueprint?.variants[0]?.enemies[1]?.monsterId).toBe('goblin_warrior');
+  expect((await saved())?.blueprint?.variants[0]?.name).toBe('Normal revisada');
+  expect((await stateOf(gm)).tokens).toEqual({});
+});

@@ -4704,6 +4704,26 @@ describe('Reusable encounter blueprints', () => {
     expect(rerolled?.combatPlan?.events).toEqual(snapshot.events);
   });
 
+  it('retains quantity-only pre-rolls in untouched variants but clears them when the composition changes', () => {
+    const session=setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7,rng:{roll:sides=>Math.min(2,sides)}});
+    const {mapId}=withMap(session);
+    const priorTokens=structuredClone(session.state.tokens);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const source=Object.values(session.state.encounters??{})[0];
+    if(!source)throw new Error('Missing encounter');
+    const enemy={monsterId:'goblin_warrior',min:1,quantityFormula:'1d4',positions:Array.from({length:4},(_,i)=>({x:i*100,y:0})),equipment:[]};
+    const blueprint={variants:[{name:'Normal',enemies:[enemy],loot:[]},{name:'Difícil',enemies:[enemy],loot:[]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    for(const [index,variant] of blueprint.variants.entries())expect(applied(run({kind:'encounter.blueprint.roll_quantities',data:{encounterId:source.id,expectedRevision:2+index,variant:variant.name}}))).toBe(true);
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:4,blueprint:{variants:blueprint.variants.map(v=>v.name==='Difícil'?{...v,enemies:[...v.enemies,{monsterId:'goblin_warrior',min:1,positions:[{x:800,y:0}],equipment:[]}]}:v)}}}))).toBe(true);
+    const revised=session.state.encounters?.[source.id]?.blueprint;
+    expect(revised?.variants[0]?.rolledQuantities).toEqual([2]);
+    expect(revised?.variants[1]?.rolledQuantities).toBeUndefined();
+    expect(session.state.tokens).toEqual(priorTokens);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('pre-rolls quantities privately, preserves them during placement, and inherits independent artwork', () => {
     let face = 2;
     const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, rng: { roll: sides => Math.min(face, sides) } });
@@ -4734,7 +4754,8 @@ describe('Reusable encounter blueprints', () => {
     expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
     const forged = {variants: [{...blueprint.variants[0], name: 'Normal', enemies: blueprint.variants[0]?.enemies ?? [], loot: [], rolledQuantities: [4]}]};
     expect(applied(run({kind: 'encounter.blueprint.save', data: {encounterId: source.id, expectedRevision: 4, blueprint: forged}}))).toBe(true);
-    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toBeUndefined();
+    // Never trust forged rolls: an unchanged composition retains the Host's actual result.
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
     expect(current()?.image).toBe(KNOWN_IMAGE);
     expect(applied(run({kind: 'encounter.portrait', data: {encounterId: source.id, expectedRevision: 5, image: null}}))).toBe(true);
     expect(current()?.image).toBeNull();

@@ -759,7 +759,7 @@ function Library({
               {data.entries.some(entry => entry.category === 'items' || entry.category === 'spells')
                 ? ' Arraste para uma ficha aberta.'
                 : canPlaceCreatures && data.entries.some(entry => entry.creatureSize)
-                  ? ' Arraste uma criatura para o mapa.'
+                  ? ' Arraste uma criatura para o mapa ou uma ficha de encontro salva.'
                   : ''}
             </span>
           </p>
@@ -791,6 +791,7 @@ function Library({
                     if (target.creatureSize) {
                       startMapDrag(event.dataTransfer, {
                         kind: 'monster',
+                        source: 'compendium',
                         monsterId: target.id,
                         name: target.name,
                         size: target.creatureSize,

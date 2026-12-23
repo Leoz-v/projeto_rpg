@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeDropPosition,
+  startMapDrag, clearActiveMapDrag, activeCompendiumCreatureDrag, consumeCompendiumCreatureDrag, MAP_DRAG_MIME,
   mapDragLabel,
   parseMapDragPayload,
   serializeMapDragPayload,
@@ -31,6 +32,22 @@ describe('map-drag payload serialization', () => {
     expect(mapDragLabel(payload)).toBe('Chefe Goblin');
   });
 
+  it('only consumes a matching active Compendium creature, not another map source or forged transfer',()=>{
+    const data=new Map<string,string>();
+    const transfer={get types(){return [...data.keys()];},effectAllowed:'none',setData:(type:string,value:string)=>{data.set(type,value);},getData:(type:string)=>data.get(type)??''} as unknown as DataTransfer;
+    const monster:MapDragPayload={kind:'monster',monsterId:'wolf',name:'Wolf',size:'medium'};
+    try {
+      startMapDrag(transfer,monster);
+      expect(activeCompendiumCreatureDrag(transfer)).toBeNull();
+      startMapDrag(transfer,{...monster,source:'compendium'});
+      expect(activeCompendiumCreatureDrag(transfer)).toMatchObject({monsterId:'wolf',source:'compendium'});
+      data.set(MAP_DRAG_MIME,serializeMapDragPayload({...monster,monsterId:'goblin_warrior',source:'compendium'}));
+      expect(consumeCompendiumCreatureDrag(transfer)).toBeNull();
+      data.set(MAP_DRAG_MIME,serializeMapDragPayload({...monster,source:'compendium'}));
+      expect(consumeCompendiumCreatureDrag(transfer)).toMatchObject({monsterId:'wolf'});
+      expect(consumeCompendiumCreatureDrag(transfer)).toBeNull();
+    } finally {clearActiveMapDrag();}
+  });
   it('round-trips a custom NPC payload', () => {
     const payload: MapDragPayload = {
       kind: 'custom',

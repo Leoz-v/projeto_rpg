@@ -340,3 +340,10 @@
 .tidy5e-sheet.quadrone.encounter .encounter-member-compact-meta { display:flex; flex-wrap:wrap; gap:.35rem; font-size:.75rem; }
 .tidy5e-sheet.quadrone.encounter .encounter-member-compact-meta .secondary-quantity-column { width:auto; }
 .tidy5e-sheet.quadrone.encounter .encounter-member-table .item-name .encounter-vitals-column { width:auto; min-width:0; align-items:flex-start; }
+
+.tidy5e-sheet.quadrone.encounter [data-encounter-creature-over="true"] { outline:2px dashed var(--t5e-color-text-gold,#d9b16c); outline-offset:-2px; }
+.tidy5e-sheet.quadrone.encounter .encounter-drop-hint { padding:.25rem .4rem; }
+.encounter-creature-dialog { max-width:min(34rem,92vw); }
+.encounter-creature-dialog .encounter-position-grid { display:flex; flex-wrap:wrap; gap:.5rem; max-height:12rem; overflow:auto; }
+.encounter-creature-dialog .encounter-position-grid > div { display:flex; gap:.3rem; align-items:end; }
+.encounter-creature-dialog .encounter-position-grid input { width:4rem; }

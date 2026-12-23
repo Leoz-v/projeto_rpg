@@ -2,44 +2,17 @@ import { useEffect, useState } from 'react';
 import type { MonsterSummary } from '../../../shared/ipc';
 import { EncounterBlueprintSchema, MAX_COMBATANTS, WORLD_UNITS_PER_CELL, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { crLabel } from './sheet-labels';
+import { addEncounterEnemy, resizeEncounterEnemy, blankEncounterVariant as blank, encounterVariantTotal as total, editableEncounterBlueprint } from './encounter-blueprint-draft';
+import { useEncounterCreatureDrag } from './use-encounter-creature-drag';
 import { encounterQuantityBounds } from '../../../shared/encounter-quantities';
 
 type Variant = EncounterBlueprint['variants'][number];
 type Enemy = Variant['enemies'][number];
 type Action = { busy: boolean; run: (intent: Intent) => Promise<boolean> };
-const blank = (): Variant => ({ name: 'Normal', enemies: [], loot: [] });
-const total = (variant: Variant) => variant.enemies.reduce((n, row) => n + row.positions.length, 0);
-
-/** Place new slots on a conservative four-cell grid. Existing authored coordinates, gear and loot never change. */
-export function resizeEncounterEnemy(variant: Variant, index: number, maximum: number): Variant {
-  const row = variant.enemies[index];
-  if (!row || !Number.isInteger(maximum) || maximum < 1 || total(variant) - row.positions.length + maximum > MAX_COMBATANTS) return variant;
-  const positions = row.positions.slice(0, maximum);
-  const occupied = variant.enemies.flatMap(enemy => enemy.positions);
-  for (let slot = 0; positions.length < maximum; slot++) {
-    const point = { x: (slot % 5) * 4 * WORLD_UNITS_PER_CELL, y: Math.floor(slot / 5) * 4 * WORLD_UNITS_PER_CELL };
-    if (occupied.some(other => Math.abs(other.x - point.x) < 4 * WORLD_UNITS_PER_CELL && Math.abs(other.y - point.y) < 4 * WORLD_UNITS_PER_CELL)) continue;
-    positions.push(point);
-    occupied.push(point);
-  }
-  const min = row.min === row.positions.length ? maximum : Math.min(row.min, maximum);
-  return { ...variant, enemies: variant.enemies.map((enemy, i) => i === index ? { ...enemy, min, positions } : enemy) };
-}
-
-export function addEncounterEnemy(variant: Variant, monsterId: string): Variant {
-  if (total(variant) >= MAX_COMBATANTS) return variant;
-  const index = variant.enemies.findIndex(row => row.monsterId === monsterId && row.equipment.length === 0 && row.quantityFormula === undefined);
-  const existing = variant.enemies[index];
-  if (existing) return resizeEncounterEnemy(variant, index, existing.positions.length + 1);
-  const next = { ...variant, enemies: [...variant.enemies, { monsterId, min: 0, positions: [], equipment: [] }] };
-  const resized = resizeEncounterEnemy(next, next.enemies.length - 1, 1);
-  return resized;
-}
-
 const number = (raw: string, min: number, max: number): number | undefined =>
   raw.trim() !== '' && Number.isInteger(Number(raw)) && Number(raw) >= min && Number(raw) <= max ? Number(raw) : undefined;
 
-export function EncounterBlueprintEditor({ selected, action, onDirty, onOpenReference }: { selected: SavedEncounter; action: Action; onDirty?: (dirty: boolean) => void; onOpenReference?: ((monsterId: string, name: string) => void) | undefined }) {
+export function EncounterBlueprintEditor({ selected, action, onDirty, onOpenReference, allowCreatureDrop = false }: { selected: SavedEncounter; action: Action; allowCreatureDrop?:boolean; onDirty?: (dirty: boolean) => void; onOpenReference?: ((monsterId: string, name: string) => void) | undefined }) {
   const [stored, setStored] = useState<{ revision: number; value: EncounterBlueprint } | null>(null);
   const [json, setJson] = useState<string | null>(null);
   useEffect(() => { onDirty?.(stored !== null || json !== null); }, [stored, json, onDirty]);
@@ -53,7 +26,7 @@ export function EncounterBlueprintEditor({ selected, action, onDirty, onOpenRefe
   const activeIndex = Math.min(index, draft.variants.length - 1);
   const conflict = stored !== null && stored.revision !== selected.revision;
   const disabled = action.busy || conflict || json !== null;
-  const change = (value: EncounterBlueprint) => { setStored(old => ({ revision: old?.revision ?? selected.revision, value: { variants: value.variants.map(({ name, enemies, loot }) => ({ name, enemies, loot })) } })); setError(''); };
+  const change = (value: EncounterBlueprint) => { setStored(old => ({ revision: old?.revision ?? selected.revision, value: editableEncounterBlueprint(value) })); setError(''); };
   const changeVariant = (next: Variant) => { change({ variants: draft.variants.map((entry, i) => i === activeIndex ? next : entry) }); };
   const changeEnemy = (i: number, next: Enemy) => { changeVariant({ ...variant, enemies: variant.enemies.map((entry, j) => i === j ? next : entry) }); };
   const applyFormula = (i: number, raw: string): string | null => {
@@ -109,13 +82,17 @@ export function EncounterBlueprintEditor({ selected, action, onDirty, onOpenRefe
     change({ variants: [...draft.variants, { ...blank(), name: 'Variante ' + String(n) }] });
     setIndex(draft.variants.length);
   };
-  return <section className="encounter-blueprint-editor stack" aria-label="Editar composição do encontro">
+  const creatureDrag=useEncounterCreatureDrag(allowCreatureDrop&&!disabled&&total(variant)<MAX_COMBATANTS, creature=>{
+    changeVariant(addEncounterEnemy(variant,creature.monsterId));setQuery('');
+  });
+  return <section className="encounter-blueprint-editor stack" aria-label="Editar composição do encontro" data-encounter-creature-over={creatureDrag.over||undefined} {...creatureDrag.handlers}>
     <div className="encounter-edit-toolbar">
       <label>Variante <select value={activeIndex} disabled={disabled} onChange={e => { setIndex(Number(e.target.value)); }}>{draft.variants.map((v, i) => <option key={i} value={i}>{v.name || 'Sem nome'}</option>)}</select></label>
       <button type="button" className="button button-small" disabled={disabled || draft.variants.length >= 6} onClick={addVariant}><i className="fas fa-plus" /> Variante</button>
       <button type="button" className="button button-small" disabled={disabled || draft.variants.length <= 1} onClick={() => { change({ variants: draft.variants.filter((_, i) => activeIndex !== i) }); setIndex(0); }}>Remover variante</button>
     </div>
     <label>Nome da variante <input value={variant.name} maxLength={100} disabled={disabled} onChange={e => { changeVariant({ ...variant, name: e.target.value }); }} /></label>
+    {allowCreatureDrop&&<p className="hint encounter-drop-hint"><i className="fas fa-hand-pointer"/> Arraste uma criatura do Compêndio para este editor; ela entra no rascunho da variante atual.</p>}
     <label>Buscar criatura no compêndio <input type="search" value={query} disabled={disabled} onChange={e => { setQuery(e.target.value); setFound([]); }} /></label>
     {query.trim().length >= 2 && <ul className="encounter-search-results">{found.slice(0, 8).map(m => <li key={m.id}><button type="button" className="button button-small" disabled={disabled || total(variant) >= MAX_COMBATANTS} onClick={() => { changeVariant(addEncounterEnemy(variant, m.id)); setQuery(''); }}><i className="fas fa-plus" /> {m.name} · ND {crLabel(m.cr)}</button></li>)}</ul>}
     <section className="tidy-table encounter-planned-table">
