@@ -7,8 +7,12 @@ import {
   type VttMapDocument,
 } from '../mapDocument';
 import {
+  deleteMapFromStorage,
   describeSaveTarget,
+  listSavedMaps,
+  loadMapFromStorageWithMeta,
   saveMapToFileHandle,
+  saveMapToStorage,
   saveMapToTarget,
   type MapFileHandle,
   type MapSaveTarget,
@@ -107,42 +111,123 @@ describe('mapStorage save targets & in-place saving', () => {
     expect(requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
   });
 
-  it('overwrites the exact linked storage id when saving to a storage target', async () => {
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      expect(url).toBe('/local-maps/custom_slot');
-      expect(init?.method).toBe('PUT');
-      const rawBody = typeof init?.body === 'string' ? init.body : '';
-      const body = JSON.parse(rawBody) as VttMapDocument;
-      expect(body.id).toBe('custom_slot');
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            ok: true,
-            meta: {
-              id: 'custom_slot',
-              name: body.name,
-              width: body.terrain.width,
-              length: body.terrain.length,
-              propCount: body.props.length,
-              updatedAt: body.updatedAt,
-            },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      );
+  it('overwrites the exact linked storage id without calling dead /local-maps endpoints', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      get length() { return store.size; },
+      key: (index: number) => Array.from(store.keys())[index] ?? null,
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+      removeItem: (key: string) => { store.delete(key); },
     });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     const doc = makeSampleDoc('Renamed Display Name', 'different-id');
     const result = await saveMapToTarget(
-      { kind: 'storage', id: 'custom_slot', storage: 'disk' },
+      { kind: 'storage', id: 'custom_slot', storage: 'browser' },
       doc
     );
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(result.id).toBe('custom_slot');
-    expect(result.locationLabel).toBe('maps/custom_slot.vttmap.json');
-    expect(result.saveTarget).toEqual({ kind: 'storage', id: 'custom_slot', storage: 'disk' });
+    expect(result.locationLabel).toBe('browser storage');
+    expect(result.saveTarget).toEqual({ kind: 'storage', id: 'custom_slot', storage: 'browser' });
+
+    const loaded = await loadMapFromStorageWithMeta('custom_slot');
+    expect(loaded.id).toBe('custom_slot');
+    expect(loaded.storage).toBe('browser');
+    expect(loaded.doc.name).toBe('Renamed Display Name');
+
+    const listed = await listSavedMaps();
+    expect(listed.map((m) => m.id)).toEqual(['custom_slot']);
+
+    await deleteMapFromStorage('custom_slot');
+    expect(await listSavedMaps()).toEqual([]);
+  });
+
+  it('uses IndexedDB when available and migrates legacy localStorage entries on save', async () => {
+    const idbStore = new Map<string, unknown>();
+    const fakeIndexedDb = {
+      open: () => {
+        const req: {
+          result?: unknown;
+          onupgradeneeded?: () => void;
+          onsuccess?: () => void;
+          onerror?: () => void;
+        } = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: vi.fn(),
+          close: vi.fn(),
+          transaction: () => {
+            const tx: {
+              objectStore: () => unknown;
+              oncomplete?: () => void;
+              onerror?: () => void;
+              onabort?: () => void;
+            } = {
+              objectStore: () => ({
+                getAll: () => {
+                  const r: { result?: unknown; onsuccess?: () => void } = {};
+                  queueMicrotask(() => {
+                    r.result = Array.from(idbStore.values());
+                    r.onsuccess?.();
+                  });
+                  return r;
+                },
+                get: (id: string) => {
+                  const r: { result?: unknown; onsuccess?: () => void } = {};
+                  queueMicrotask(() => {
+                    r.result = idbStore.get(id);
+                    r.onsuccess?.();
+                  });
+                  return r;
+                },
+                put: (value: VttMapDocument) => {
+                  idbStore.set(value.id, value);
+                  queueMicrotask(() => { tx.oncomplete?.(); });
+                },
+                delete: (id: string) => {
+                  idbStore.delete(id);
+                  queueMicrotask(() => { tx.oncomplete?.(); });
+                },
+              }),
+            };
+            return tx;
+          },
+        };
+        queueMicrotask(() => {
+          req.result = db;
+          req.onsuccess?.();
+        });
+        return req;
+      },
+    };
+    const legacyStore = new Map<string, string>();
+    vi.stubGlobal('indexedDB', fakeIndexedDb);
+    vi.stubGlobal('localStorage', {
+      get length() { return legacyStore.size; },
+      key: (index: number) => Array.from(legacyStore.keys())[index] ?? null,
+      getItem: (key: string) => legacyStore.get(key) ?? null,
+      setItem: (key: string, value: string) => { legacyStore.set(key, value); },
+      removeItem: (key: string) => { legacyStore.delete(key); },
+    });
+
+    const doc = makeSampleDoc('Huge Dungeon', 'huge-dungeon');
+    legacyStore.set('vtt3d_map:huge-dungeon', JSON.stringify(doc));
+
+    const saved = await saveMapToStorage(doc);
+    expect(saved.id).toBe('huge-dungeon');
+    expect(saved.storage).toBe('browser');
+    expect(idbStore.has('huge-dungeon')).toBe(true);
+    expect(legacyStore.has('vtt3d_map:huge-dungeon')).toBe(false);
+
+    const loaded = await loadMapFromStorageWithMeta('huge-dungeon');
+    expect(loaded.doc.name).toBe('Huge Dungeon');
+
+    await deleteMapFromStorage('huge-dungeon');
+    expect(idbStore.has('huge-dungeon')).toBe(false);
   });
 
   it('round-trips standalone lights and custom prop lightColor in VttMapDocument', () => {

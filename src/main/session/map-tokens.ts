@@ -5,11 +5,13 @@ import {
   defaultMapFog,
   defaultMapLighting,
   extractDefaultLightingFrom3dMapDocument,
+  extractPropLightsFrom3dMapDocument,
   extractWallsFrom3dMapDocument,
   type GameMap,
   type IntentData,
   isMovementBlocked,
   isSurfaceHole,
+  type MapLightingConfig,
   NO_CONDITIONS,
   type PatchOp,
   type Role,
@@ -265,37 +267,102 @@ export function createMap(ctx: SessionContext, data: IntentData<'map.create'>): 
   return ops;
 }
 
+function sameMapLighting(a: MapLightingConfig, b: MapLightingConfig): boolean {
+  return a.environment === b.environment && a.timeOfDay === b.timeOfDay && a.ambientOverride === b.ambientOverride;
+}
+
 export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): PatchOp[] {
   const map = ctx.map(data.mapId);
   if (data.scene3d !== undefined) {
     if (map.background !== null) throw violation('Não é possível definir cena 3D em um mapa 2D com imagem de fundo');
     ctx.requireAsset(data.scene3d);
   }
+  const nextWidth = data.width ?? map.width;
+  const nextHeight = data.height ?? map.height;
+  const resized = nextWidth !== map.width || nextHeight !== map.height;
+  if (resized) {
+    const maxWorldX = nextWidth * WORLD_UNITS_PER_CELL;
+    const maxWorldY = nextHeight * WORLD_UNITS_PER_CELL;
+    if (map.pins.some(pin => pin.position.x >= maxWorldX || pin.position.y >= maxWorldY)) {
+      throw violation('Remova os marcadores fora dos novos limites do mapa antes de reduzir o tamanho');
+    }
+    for (const token of Object.values(ctx.current.tokens)) {
+      if (token.mapId !== map.id) continue;
+      const side = spaceSquares(token.size) * WORLD_UNITS_PER_CELL;
+      if (token.position.x + side > maxWorldX || token.position.y + side > maxWorldY) {
+        throw violation('Mova ou remova os tokens fora dos novos limites do mapa antes de reduzir o tamanho');
+      }
+    }
+  }
   const ops: PatchOp[] = [];
   if (data.name !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'name'), value: data.name });
   if (data.width !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'width'), value: data.width });
   if (data.height !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'height'), value: data.height });
   if (data.scene3d !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'scene3d'), value: data.scene3d });
-  const nextWidth = data.width ?? map.width;
-  const nextHeight = data.height ?? map.height;
-  if (nextWidth !== map.width || nextHeight !== map.height) {
-    if (map.pins.some(pin => pin.position.x >= nextWidth * WORLD_UNITS_PER_CELL || pin.position.y >= nextHeight * WORLD_UNITS_PER_CELL)) {
-      throw violation('Remova os marcadores fora dos novos limites do mapa antes de reduzir o tamanho');
-    }
+  if (resized) {
     const fresh = defaultMapFog(nextWidth, nextHeight);
     ops.push({
       op: 'replace',
       path: toPointer('maps', map.id, 'fog'),
       value: { ...fresh, autoEnabled: map.fog.autoEnabled, visionFeet: map.fog.visionFeet, rememberExplored: map.fog.rememberExplored },
     });
+    const keptLights = map.lights.filter((light) =>
+      light.attach.kind !== 'point' ||
+      (light.attach.x >= 0 && light.attach.x <= nextWidth && light.attach.y >= 0 && light.attach.y <= nextHeight),
+    );
+    if (keptLights.length !== map.lights.length) {
+      ops.push({ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: keptLights });
+    }
+    const keptTraps = map.traps.filter((trap) => trap.x + trap.size <= nextWidth && trap.y + trap.size <= nextHeight);
+    if (keptTraps.length !== map.traps.length) {
+      ops.push({ op: 'replace', path: toPointer('maps', map.id, 'traps'), value: keptTraps });
+    }
+    for (const template of Object.values(ctx.current.templates)) {
+      if (template.mapId !== map.id) continue;
+      if (template.at.x > nextWidth || template.at.y > nextHeight) {
+        ops.push({ op: 'remove', path: toPointer('templates', template.id) });
+      }
+    }
   }
   if (data.scene3d !== undefined) {
+    const sceneChanged = data.scene3d !== map.scene3d;
+    const prevSceneDoc = sceneChanged && map.scene3d !== null ? readScene3dJson(ctx, map.scene3d) : undefined;
+    const sceneDoc = readScene3dJson(ctx, data.scene3d);
     const manualWalls = map.walls.filter((w) => w.source === 'manual' && w.x1 <= nextWidth && w.x2 <= nextWidth && w.y1 <= nextHeight && w.y2 <= nextHeight);
-    const bakedWalls = extractBakedWalls(ctx, readScene3dJson(ctx, data.scene3d));
+    const bakedWalls = extractBakedWalls(ctx, sceneDoc);
     ops.push({ op: 'replace', path: toPointer('maps', map.id, 'walls'), value: [...manualWalls, ...bakedWalls] });
-    ops.push({ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: {} });
-    if (map.propLightSettings !== undefined) ops.push({ op: 'remove', path: toPointer('maps', map.id, 'propLightSettings') });
-  } else if (nextWidth !== map.width || nextHeight !== map.height) {
+    if (sceneChanged && sceneDoc !== undefined) {
+      const nextLighting = extractDefaultLightingFrom3dMapDocument(sceneDoc);
+      const prevDefaultLighting = prevSceneDoc !== undefined ? extractDefaultLightingFrom3dMapDocument(prevSceneDoc) : undefined;
+      if ((prevDefaultLighting === undefined || !sameMapLighting(prevDefaultLighting, nextLighting)) && !sameMapLighting(map.lighting, nextLighting)) {
+        ops.push({ op: 'replace', path: toPointer('maps', map.id, 'lighting'), value: nextLighting });
+      }
+    }
+    if (sceneDoc !== undefined) {
+      const validPropLightIds = new Set(extractPropLightsFrom3dMapDocument(sceneDoc).map((p) => p.id));
+      const overrideEntries = Object.entries(map.propLightOverrides);
+      const keptOverrides = overrideEntries.filter(([id]) => validPropLightIds.has(id));
+      if (keptOverrides.length !== overrideEntries.length) {
+        ops.push({ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: Object.fromEntries(keptOverrides) });
+      }
+      if (map.propLightSettings !== undefined) {
+        const settingsEntries = Object.entries(map.propLightSettings);
+        const keptSettings = settingsEntries.filter(([id]) => validPropLightIds.has(id));
+        if (keptSettings.length === 0) {
+          ops.push({ op: 'remove', path: toPointer('maps', map.id, 'propLightSettings') });
+        } else if (keptSettings.length !== settingsEntries.length) {
+          ops.push({ op: 'replace', path: toPointer('maps', map.id, 'propLightSettings'), value: Object.fromEntries(keptSettings) });
+        }
+      }
+    } else if (sceneChanged) {
+      if (Object.keys(map.propLightOverrides).length > 0) {
+        ops.push({ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: {} });
+      }
+      if (map.propLightSettings !== undefined) {
+        ops.push({ op: 'remove', path: toPointer('maps', map.id, 'propLightSettings') });
+      }
+    }
+  } else if (resized) {
     const kept = map.walls.filter((w) => w.x1 <= nextWidth && w.x2 <= nextWidth && w.y1 <= nextHeight && w.y2 <= nextHeight);
     if (kept.length !== map.walls.length) {
       ops.push({ op: 'replace', path: toPointer('maps', map.id, 'walls'), value: kept });

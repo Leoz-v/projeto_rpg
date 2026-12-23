@@ -138,6 +138,10 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
           ui.render();
           onCloseRef.current();
         } else {
+          const beforeTable = await window.vtt.getTable();
+          const existingIds = new Set(
+            beforeTable.ok && beforeTable.value ? Object.keys(beforeTable.value.state.maps) : [],
+          );
           const refused = await sendIntent({
             kind: 'map.create',
             data: {
@@ -154,7 +158,9 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
           // Ativa automaticamente o mapa recém-criado para que abrir um mapa 3D seja imediato.
           const table = await window.vtt.getTable();
           if (table.ok && table.value) {
-            const created = Object.values(table.value.state.maps).find((m) => m.scene3d === stored.value.sha256);
+            const created = Object.values(table.value.state.maps).find(
+              (m) => !existingIds.has(m.id) && m.scene3d === stored.value.sha256,
+            );
             if (created) {
               savedMapIdRef.current = created.id;
               if (table.value.state.activeMapId !== created.id) {
