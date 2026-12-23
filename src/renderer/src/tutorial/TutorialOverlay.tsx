@@ -1,7 +1,7 @@
 import { type SyntheticEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Box, placeCard, visibleBox } from './placement';
-import type { TutorialStep, TutorialTopic } from './topics';
+import type { TutorialStep, TutorialTopic } from './topic';
 
 /** A mesa atrás não recebe as teclas nem os cliques do tutorial. */
 const contain = (event: SyntheticEvent) => { event.stopPropagation(); };
@@ -135,7 +135,11 @@ export function TutorialOverlay({ topic, step, index, total, full, nextTopic, on
         <div aria-live="polite">
           <p className="tutorial-topic">{topic.title}</p>
           <h2 id={`${id}-title`}>{step.title}</h2>
-          <p id={`${id}-text`}>{step.text}</p>
+          <div id={`${id}-text`}>
+            <p>{step.text}</p>
+            {step.tips && <ul className="tutorial-tips">{step.tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>}
+            {step.keys && <dl className="tutorial-keys">{step.keys.map(([key, does]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{does}</dd></div>)}</dl>}
+          </div>
           {missing && step.missing && <p className="tutorial-missing">{step.missing}</p>}
         </div>
         <progress max={total} value={index + 1} aria-label="Progresso do tutorial" />

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { Button, Disclosure, DisclosurePanel } from 'react-aria-components';
+import { useGuideSection } from '../store/guide-focus';
 
 /**
  * Seção expansível do menu lateral da mesa. Mantém a semântica de região
@@ -70,7 +71,10 @@ export function SidebarSection({
   className,
   children,
 }: SidebarSectionProps) {
-  const [open, setOpen] = useState<boolean>(() => readSectionOpen(id, defaultOpen));
+  const [chosen, setOpen] = useState<boolean>(() => readSectionOpen(id, defaultOpen));
+  const guided = useGuideSection() === id;
+  // O tutorial abre a seção de que fala sem mudar a preferência salva.
+  const open = guided || chosen;
   const [prevAutoExpand, setPrevAutoExpand] = useState(autoExpandWhen);
 
   if (autoExpandWhen !== prevAutoExpand) {

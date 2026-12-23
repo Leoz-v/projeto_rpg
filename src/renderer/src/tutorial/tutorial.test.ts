@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { placeCard, visibleBox } from './placement';
-import { markTutorialSeen, TUTORIAL_KEY, TUTORIAL_PLACES, tutorialSeen } from './progress';
+import { GUIDE_AREAS, GUIDES, guidesFor } from './guides';
+import { guidesDone, markGuideDone, markTutorialSeen, TUTORIAL_KEY, TUTORIAL_PLACES, tutorialSeen } from './progress';
 import { topicsFor, TUTORIAL_TOPICS } from './topics';
 
 function memory(initial?: string) {
@@ -37,6 +38,36 @@ describe('tutorial topics', () => {
     const gmTools = ['maps', 'tokens', 'encounters', 'journey'];
     const tools = topicsFor('player').flatMap((t) => t.steps.map((s) => s.needs?.tool));
     expect(tools.filter((tool) => tool !== undefined && gmTools.includes(tool))).toEqual([]);
+  });
+});
+
+describe('advanced guides', () => {
+  it('exist for every place, in a known area, with ids of their own', () => {
+    const ids = [...GUIDES, ...TUTORIAL_TOPICS].map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const place of TUTORIAL_PLACES) expect(guidesFor(place).length, place).toBeGreaterThan(0);
+    for (const area of GUIDE_AREAS) expect(GUIDES.some((guide) => guide.area === area), area).toBe(true);
+  });
+
+  it('never send a player to a GM tool or a GM-only section', () => {
+    const needs = guidesFor('player').flatMap((guide) => guide.steps.map((step) => step.needs ?? {}));
+    expect(needs.filter((need) => need.section !== undefined || ['maps', 'tokens', 'encounters', 'journey'].includes(need.tool ?? ''))).toEqual([]);
+  });
+
+  it('stay short enough for the card', () => {
+    for (const step of [...GUIDES, ...TUTORIAL_TOPICS].flatMap((t) => t.steps)) {
+      expect(step.text.length, step.title).toBeLessThan(330);
+      expect(step.tips?.length ?? 0, step.title).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('remember the ones already read, apart from the tour', () => {
+    const storage = memory();
+    markGuideDone('guide-walls', storage);
+    markGuideDone('guide-walls', storage);
+    expect(guidesDone(storage)).toEqual(['guide-walls']);
+    expect(tutorialSeen('gm', storage)).toBe(false);
+    expect(guidesDone(null)).toEqual([]);
   });
 });
 

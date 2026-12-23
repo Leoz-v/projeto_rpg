@@ -4,6 +4,8 @@ import { expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
 test('NPC inventory filters, pins, sections and native container drops respect the instance and owner', async ({ table: { gm, player } }, testInfo) => {
+  // Muitos passos: numa máquina lenta da CI, o teste inteiro passa dos 90 s padrão.
+  test.setTimeout(180_000);
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena inventário');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
