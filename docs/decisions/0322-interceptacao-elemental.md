@@ -1,4 +1,4 @@
-# 0321 — Interceptação elemental do Studio
+# 0322 — Interceptação elemental do Studio
 
 O programa reúne resistência, recálculo e dano adicional. Para compilar,
 as três etapas precisam concordar sobre elemento, custo, duração e alvo.
@@ -14,7 +14,7 @@ refaz o dobro. Uma resistência existente continua valendo uma só vez. Os
 outros tipos e a diferença entre o total e a soma das partes são preservados.
 
 O Host registra a Reação, o custo e dois efeitos no mesmo passo (protocolo
-272). A resistência termina no início do próximo turno de quem conjurou.
+273). A resistência termina no início do próximo turno de quem conjurou.
 A carga guarda o tipo e os dados até o fim desse turno. Um acerto corpo a
 corpo, com arma ou magia, usa a carga uma vez e segue as regras de crítico.
 Ataques à distância, erros e golpes desviados para duplicatas preservam a

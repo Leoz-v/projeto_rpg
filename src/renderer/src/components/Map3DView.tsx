@@ -209,7 +209,10 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const cellPx = map.cellPx;
   const mapWidth = map.width;
   const mapHeight = map.height;
-  const mapName = map.name;
+  const mapNameRef = useRef(map.name);
+  useLayoutEffect(() => {
+    mapNameRef.current = map.name;
+  }, [map.name]);
 
   useEffect(() => {
     const element = hostRef.current;
@@ -444,7 +447,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         throw new Error(`Não foi possível carregar o mapa 3D (HTTP ${response.status})`);
       }
       const raw: unknown = await response.json();
-      const doc = parseMapDocument(raw, mapName);
+      const doc = parseMapDocument(raw, mapNameRef.current);
       if (isCancelled()) return;
       setStage('montando o terreno');
 
@@ -461,11 +464,6 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       scene.onContextLost = () => {
         if (!isCancelled()) {
           setError('Contexto gráfico 3D (WebGL) perdido. Aguardando restauração…');
-        }
-      };
-      scene.onContextRestored = () => {
-        if (!isCancelled()) {
-          setError(null);
         }
       };
 
@@ -649,6 +647,29 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         fog3d.syncPropVisibility();
       };
 
+      scene.onContextRestored = () => {
+        if (isCancelled()) return;
+        setError(null);
+        surfaceRenderer.handleContextRestored();
+        interiorRenderer.handleContextRestored();
+        liquids.handleContextRestored();
+        assets.handleContextRestored();
+        fog3d.surfaceVisionTexture.source.update();
+        fog3d.interiorVisionTexture.source.update();
+        lastLightsSig = '';
+        if (latestSync) {
+          syncLightingAndVision(
+            latestSync.nextMap,
+            latestSync.tokens,
+            latestSync.viewerInfo,
+            latestSync.profiles,
+            latestSync.characters,
+          );
+        }
+        lighting.handleContextRestored();
+        scene.fitSunShadows();
+      };
+
       const lightGizmo = new LightTranslationGizmo(scene.overlayRoot);
       active = {
         scene,
@@ -734,7 +755,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       latest.current.onStage(null);
       active?.destroy();
     };
-  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents,draftOnly,attempt]);
+  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, hudEvents, draftOnly, attempt]);
 
   const { state, info } = view;
   const globalPlacement=useAreaPlacement();
@@ -747,9 +768,14 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const tools = useMapToolPanel(fogTool, onFogTool, next => {
     if (next === 'pins') cancelAreaPlacement();
   });
-  const { active, panelProps } = tools;
-  const rulerActive = active === 'ruler';
+  const { active, toggle, panelProps } = tools;
+  const hasRuler = map.scene3d !== null;
+  const rulerActive = active === 'ruler' && hasRuler;
   const lightingHudOpen = active === 'lighting';
+
+  useEffect(() => {
+    if (!hasRuler && active === 'ruler') toggle('ruler');
+  }, [hasRuler, active, toggle]);
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !picking ? primarySelectedId : null);
@@ -800,7 +826,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
     const activeFog = isGm && fogTool !== 'none' && !picking;
-    const activeRuler = rulerActive && !activeFog && !picking;
+    const activeRuler = rulerActive && viewer.ruler3d !== null && !activeFog && !picking;
     viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog && !picking);
     viewer.ruler3d?.setActive(activeRuler);
     if (activeFog) {
@@ -972,6 +998,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         onEscape={() => { cancelAreaPlacement(); hudEvents.onCloseHud(); }}
         tools={tools}
         isGm={isGm}
+        showRuler={hasRuler}
         lightIcons={toggleGmLightIcons ? { visible: showGmLightIcons, toggle: toggleGmLightIcons } : undefined}
         targetCount={targetedIds.length}
         onClearTargets={onClearTargets}

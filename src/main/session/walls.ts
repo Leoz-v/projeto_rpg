@@ -147,3 +147,24 @@ export function toggleDoor(ctx: SessionContext, playerId: string, role: Role, da
   }
   return ops;
 }
+
+/** Abre ou fecha todas as portas do mapa em uma única transação (exclusivo do mestre; nota 0321). */
+export function setAllDoors(ctx: SessionContext, data: IntentData<'door.set_all'>): PatchOp[] {
+  const map = ctx.map(data.mapId);
+  const nextWalls: WallSegment[] = [];
+  let changed = false;
+  for (const w of map.walls) {
+    if (wallIsDoor(w) && w.open !== data.open) {
+      changed = true;
+      nextWalls.push({ ...w, open: data.open });
+    } else {
+      nextWalls.push(w);
+    }
+  }
+  if (!changed) return [];
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('maps', map.id, 'walls'), value: nextWalls }];
+  if (data.open) {
+    ops.push(...recordExploredOps(ctx, { ...map, walls: nextWalls }, Object.values(ctx.current.tokens)));
+  }
+  return ops;
+}

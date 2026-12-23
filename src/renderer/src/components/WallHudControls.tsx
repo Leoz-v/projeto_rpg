@@ -35,12 +35,7 @@ export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFee
   const anyClosedDoor = doors.some((d) => !d.open);
 
   const toggleAllDoors = (): void => {
-    const targetOpen = anyClosedDoor;
-    for (const d of doors) {
-      if (d.open !== targetOpen) {
-        void sendIntent({ kind: 'wall.update', data: { mapId: map.id, wallId: d.id, open: targetOpen } }).then(onError);
-      }
-    }
+    void sendIntent({ kind: 'door.set_all', data: { mapId: map.id, open: anyClosedDoor } }).then(onError);
   };
 
   return (

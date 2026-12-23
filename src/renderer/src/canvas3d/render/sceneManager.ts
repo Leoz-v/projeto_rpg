@@ -138,8 +138,11 @@ export class SceneManager {
     };
     this.onWebGlContextRestored = (): void => {
       if (this.destroyed) return;
+      this.skybox.mesh.invalidate();
+      this.skybox.syncToCamera(this.view.camera.position, this.view.camera.far);
       this.app.ticker.start();
       this.onContextRestored?.();
+      this.fitSunShadows();
     };
 
     this.app.canvas.addEventListener('webglcontextlost', this.onWebGlContextLost);

@@ -114,7 +114,7 @@ O compilador aceita uma etapa de ataque mágico, dano direto ou salvaguarda
 com dano integral na falha e metade ou zero no sucesso. Aceita os gabaritos
 nativos nas salvaguardas, progressão por círculo ou nível de truque, teleporte
 pessoal para espaço livre visível e retaliação com salvaguarda contra a
-origem do dano. A nota 0320 acrescenta interrupção e defesa. A nota 0321 cobre a interceptação elemental. Programas com
+origem do dano. A nota 0320 acrescenta interrupção e defesa. A nota 0322 cobre a interceptação elemental. Programas com
 capacidades adicionais ficam de fora por inteiro.
 
 ### Cobertura das magias

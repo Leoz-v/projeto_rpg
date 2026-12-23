@@ -9,7 +9,7 @@ import { SceneManager } from '../canvas3d/render/sceneManager';
 import { TerrainRenderer } from '../canvas3d/render/terrainRenderer';
 import { DEFAULT_MAP_SIZE } from '../canvas3d/terrain/constants';
 import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
-import { TerrainHistory } from '../canvas3d/tools/history';
+import { EditorHistory } from '../canvas3d/tools/history';
 import { ToolController } from '../canvas3d/tools/toolController';
 import { EditorUI } from '../canvas3d/ui/editorUI';
 import { sendIntent } from '../store/table';
@@ -59,11 +59,6 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
           setBannerError('Contexto gráfico 3D (WebGL) perdido. Aguardando restauração…');
         }
       };
-      scene.onContextRestored = () => {
-        if (!isCancelled()) {
-          setBannerError(null);
-        }
-      };
 
       const surfaceRenderer = new TerrainRenderer(surfaceGrid, scene.terrainRoot, scene.overlayRoot);
       const interiorRenderer = new TerrainRenderer(interiorGrid, scene.interiorTerrainRoot, scene.overlayRoot);
@@ -83,8 +78,7 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
       };
       lighting.setMapBounds(surfaceGrid.width, surfaceGrid.length);
 
-      const surfaceHistory = new TerrainHistory();
-      const interiorHistory = new TerrainHistory();
+      const editorHistory = new EditorHistory();
       const controller = new ToolController(
         surfaceGrid,
         interiorGrid,
@@ -94,9 +88,20 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
         liquids,
         assets,
         lighting,
-        surfaceHistory,
-        interiorHistory,
+        editorHistory,
       );
+
+      scene.onContextRestored = () => {
+        if (isCancelled()) return;
+        setBannerError(null);
+        surfaceRenderer.handleContextRestored();
+        interiorRenderer.handleContextRestored();
+        liquids.handleContextRestored();
+        assets.handleContextRestored();
+        controller.syncDynamicLights();
+        lighting.handleContextRestored();
+        scene.fitSunShadows();
+      };
 
       if (editingMap) {
         controller.mapName = editingMap.name;
@@ -138,6 +143,10 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
           ui.render();
           onCloseRef.current();
         } else {
+          const beforeTable = await window.vtt.getTable();
+          const existingIds = new Set(
+            beforeTable.ok && beforeTable.value ? Object.keys(beforeTable.value.state.maps) : [],
+          );
           const refused = await sendIntent({
             kind: 'map.create',
             data: {
@@ -154,7 +163,9 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
           // Ativa automaticamente o mapa recém-criado para que abrir um mapa 3D seja imediato.
           const table = await window.vtt.getTable();
           if (table.ok && table.value) {
-            const created = Object.values(table.value.state.maps).find((m) => m.scene3d === stored.value.sha256);
+            const created = Object.values(table.value.state.maps).find(
+              (m) => !existingIds.has(m.id) && m.scene3d === stored.value.sha256,
+            );
             if (created) {
               savedMapIdRef.current = created.id;
               if (table.value.state.activeMapId !== created.id) {

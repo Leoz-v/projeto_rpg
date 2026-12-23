@@ -66,8 +66,8 @@ import { resetNpcHitPoints, adjustNpcTemporaryMaximum } from './npc-health';
 import { configureNpcDeath, manualNpcDeath, reconcileNpcDeath, setNpcDeath } from './npc-death';
 import { setNpcLoyalty } from './npc-loyalty';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
-import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight, updateMapPropLight } from './lights';
-import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
+import { addLight, configureLighting, removeLight, setAllMapPropLights, setMapPropLight, toggleLight, updateLight, updateMapPropLight } from './lights';
+import { addWalls, removeWalls, replaceWalls, setAllDoors, toggleDoor, updateWall } from './walls';
 import { reactToDamage } from './damage-reactions';
 import { resolveZeroHp } from './zero-hp';
 import { reactToRoll } from './roll-reactions';
@@ -872,6 +872,9 @@ export class HostSession extends SessionContext {
         return replaceWalls(this, intent.data);
       case 'door.toggle':
         return toggleDoor(this, playerId, role, intent.data);
+      case 'door.set_all':
+        this.requireGm(role);
+        return setAllDoors(this, intent.data);
       case 'lighting.config':
         this.requireGm(role);
         return configureLighting(this, intent.data);
@@ -907,6 +910,9 @@ export class HostSession extends SessionContext {
         return updateMapPropLight(this, role, intent.data);
       case 'map_prop_light.set':
         return setMapPropLight(this, playerId, role, intent.data);
+      case 'map_prop_light.set_all':
+        this.requireGm(role);
+        return setAllMapPropLights(this, intent.data);
     }
   }
 }
