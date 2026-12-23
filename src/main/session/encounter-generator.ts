@@ -1,11 +1,11 @@
 import { defaultMaxCr, type Environment, generateEncounter, SUGGESTED_ENVIRONMENTS, encounterDifficulty } from 'rules-engine';
-import type { EncounterRequest, Intent, PatchOp, Role } from '../../shared/protocol';
+import type { EncounterRequest, Intent, PartyRequest, PatchOp, Role } from '../../shared/protocol';
 import { MAX_MONSTER_ENVIRONMENTS } from '../../shared/roll-tables';
 import { type SessionContext, violation } from './context';
 
 const environmentsOf = (ctx: SessionContext, id: string): readonly Environment[] => ctx.current.monsterEnvironments?.[id] ?? SUGGESTED_ENVIRONMENTS.get(id) ?? [];
 
-function partyLevels(ctx: SessionContext, { party }: EncounterRequest): number[] {
+export function partyLevels(ctx: SessionContext, party: PartyRequest): number[] {
   if ('count' in party) return Array.from({ length: party.count }, () => party.level);
   const levels = party.characterIds.flatMap((id) => {
     const character = ctx.current.characters[id];
@@ -21,7 +21,7 @@ function partyLevels(ctx: SessionContext, { party }: EncounterRequest): number[]
 export function generateEncounterEntry(ctx: SessionContext, playerId: string, role: Role, request: EncounterRequest): PatchOp[] {
   ctx.requireGm(role);
   const creatures = ctx.deps.compendium?.(ctx.current).creatures ?? [];
-  const levels = partyLevels(ctx, request);
+  const levels = partyLevels(ctx, request.party);
   const { environment, creatureType, difficulty, minCr, maxCr } = request;
   const candidates = creatures.filter((each) => (creatureType === undefined || each.type === creatureType)
     && (environment === undefined || environmentsOf(ctx, each.id).includes(environment)));

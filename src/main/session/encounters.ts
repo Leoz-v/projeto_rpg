@@ -103,7 +103,7 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   return [replace({ inventory: validateTransferredInventory(inventory) })];
 }
 
-function transferCharacter(ctx: SessionContext, id: string) {
+export function transferCharacter(ctx: SessionContext, id: string) {
   const character = ctx.current.characters[id];
   if (!character) throw violation('Personagem não encontrado');
   if (ctx.current.combat || character.form) throw violation('Distribua o saque fora de combate e transformação');
@@ -112,7 +112,7 @@ function transferCharacter(ctx: SessionContext, id: string) {
 
 type BlueprintItem = EncounterBlueprint['variants'][number]['loot'][number] | EncounterBlueprint['variants'][number]['enemies'][number]['equipment'][number];
 
-function validateBlueprintItem(ctx: SessionContext, item: BlueprintItem): void {
+function validateBlueprintItem(ctx: SessionContext, item: Parameters<typeof freshItem>[1]): void {
   const problems = ctx.deps.itemProblems(item);
   if (problems.length) throw violation(problems[0] ?? 'Item inválido');
   const definition = ctx.deps.item(item.itemId);
@@ -121,7 +121,7 @@ function validateBlueprintItem(ctx: SessionContext, item: BlueprintItem): void {
   if ('equipped' in item && item.equipped && !['weapon', 'armor', 'magic_item'].includes(definition.kind)) throw violation('Este item não pode ser equipado');
 }
 
-function freshItem(ctx: SessionContext, item: BlueprintItem): InventoryEntry {
+export function freshItem(ctx: SessionContext, item: Omit<BlueprintItem, 'chance' | 'equipped'>): InventoryEntry {
   validateBlueprintItem(ctx, item);
   const { itemId, quantity, baseItemId, variantId, spellId } = item;
   return { instanceId: ctx.deps.newId(), itemId, quantity, equipped: 'equipped' in item && item.equipped === true, attuned: false,

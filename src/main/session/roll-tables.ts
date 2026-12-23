@@ -1,5 +1,5 @@
-import { type RandomTable, type RolledRandomTable, type RolledTableResult, rolledCreatures, rollRandomTable } from 'rules-engine';
-import { type Intent, MAX_TABLE_CREATURES, type PatchOp, type Role, toPointer } from '../../shared/protocol';
+import { type RandomTable, type RolledRandomTable, type RolledTableResult, completeRolledItems, itemRefName, rolledCreatures, rolledTreasure, rollRandomTable } from 'rules-engine';
+import { type Intent, MAX_COINS, MAX_ITEM_QUANTITY, MAX_TABLE_CREATURES, MAX_TREASURE_ITEMS, type PatchOp, type Role, toPointer } from '../../shared/protocol';
 import { MAX_ROLL_TABLES, MAX_ROLL_TABLES_SIZE, remapTableRefs, type RollTableRecord, tableRefs } from '../../shared/roll-tables';
 import { type SessionContext, violation } from './context';
 import { recordedDiceTerms } from './damage-playback';
@@ -61,16 +61,30 @@ export function mutateRollTables(ctx: SessionContext, playerId: string, role: Ro
     }
     case 'roll_table.roll': {
       const { table } = existing(intent.data.id);
-      const rolled = rollRandomTable(table, (id): RandomTable | undefined => current[id]?.table, ctx.deps.rng);
+      const compendium = ctx.deps.compendium?.(ctx.current);
+      const dice = rollRandomTable(table, (id): RandomTable | undefined => current[id]?.table, ctx.deps.rng);
+      const rolled = compendium ? completeRolledItems(dice, compendium, ctx.deps.rng) : dice;
+      const treasure = tableTreasure(rolled);
       const text = resultText(ctx, rolled);
       return [ctx.appendChat({
         kind: 'roll', ...ctx.entryBase(playerId), formula: table.dice, label: table.name, visibility: intent.data.visibility,
         rolls: rolled.roll.rolls.map(({ sides, value }) => ({ sides, value })), ...recordedDiceTerms(table.dice, rolled.roll.rolls), total: rolled.roll.total,
-        tableOutcome: { tableId: intent.data.id, creatures: rolledCreatures(rolled).filter(({ monsterId }) => ctx.deps.monsterExists(monsterId)).slice(0, MAX_TABLE_CREATURES) },
+        tableOutcome: { tableId: intent.data.id, creatures: rolledCreatures(rolled).filter(({ monsterId }) => ctx.deps.monsterExists(monsterId)).slice(0, MAX_TABLE_CREATURES), ...treasure },
         tableResult: text.length > MAX_RESULT_TEXT ? `${text.slice(0, MAX_RESULT_TEXT - 1)}…` : text,
       })];
     }
   }
+}
+
+/** O que dá para guardar, dentro dos limites de um inventário; sem moedas nem itens, nada. */
+function tableTreasure(rolled: RolledRandomTable) {
+  const { coins, items } = rolledTreasure(rolled);
+  if (items.length === 0 && Object.values(coins).every((amount) => amount === 0)) return {};
+  const cap = (amount: number): number => Math.min(amount, MAX_COINS);
+  return {
+    items: items.slice(0, MAX_TREASURE_ITEMS).map((item) => ({ ...item, quantity: Math.min(item.quantity, MAX_ITEM_QUANTITY) })),
+    coins: { cp: cap(coins.cp), sp: cap(coins.sp), ep: cap(coins.ep), gp: cap(coins.gp), pp: cap(coins.pp) },
+  };
 }
 
 /** Uma linha por resultado; o que vem de outra tabela leva o nome dela e o que saiu no dado. */
@@ -85,6 +99,7 @@ function lines(ctx: SessionContext, result: RolledTableResult): string[] {
     // O nome atual do compêndio; se a criatura ou o item não está nele, o que foi escrito na tabela.
     case 'creature': return [`${result.count} × ${(result.monsterId && ctx.deps.creature(result.monsterId)?.name) ?? result.name}`];
     case 'item': {
+      if (result.ref) return [`${result.count} × ${itemRefName(result.ref, (id) => ctx.deps.item(id), (id) => ctx.deps.spell(id)?.name)}`];
       const item = result.itemId ? ctx.deps.item(result.itemId) : undefined;
       const variant = item?.kind === 'magic_item' ? item.variants.find((each) => each.id === result.variantId) : undefined;
       return [`${result.count} × ${variant?.name ?? item?.name ?? result.name}`];

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { MonsterSummary, TableView } from '../../../../shared/ipc';
 import { type ChatEntry, type Intent, MAX_COMBATANTS, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import type { MapStageHandle } from '../../canvas/MapStage';
-import { openEncounterDraft, useEncounterDraft } from '../../store/encounter-draft';
+import { openDraft, useDraft } from '../../store/encounter-draft';
 import { sendIntent } from '../../store/table';
 import { DifficultySummary, PartyFields, useParty } from '../Encounters';
 import { Icon } from '../Icon';
@@ -33,11 +33,11 @@ const latestLike = (chat: readonly ChatEntry[], first: Source): Source | undefin
 
 /** Do sorteio ao mapa (nota 0326): a janela existe enquanto há uma rolagem escolhida no chat. */
 export function EncounterComposer({ view, stage }: { view: TableView; stage: MapStageHandle | null }) {
-  const id = useEncounterDraft();
+  const id = useDraft('encounter');
   const chosen = id === null ? undefined : view.state.chat.find((each) => each.id === id);
   const source = chosen && sourceOf(chosen);
   // Sair da mesa ou limpar o chat fecha a janela.
-  useEffect(() => () => { openEncounterDraft(null); }, []);
+  useEffect(() => () => { openDraft(null); }, []);
   return source ? createPortal(<Composer key={source.id} view={view} stage={stage} first={source} />, document.body) : null;
 }
 
@@ -91,7 +91,7 @@ function Composer({ view, stage, first }: { view: TableView; stage: MapStageHand
   const blocked = !map ? 'Abra um mapa para colocar as criaturas.'
     : view.state.combat ? 'Termine o combate atual para colocar outro encontro.'
       : count > MAX_COMBATANTS ? `São ${count} criaturas; o máximo é ${MAX_COMBATANTS}.` : null;
-  const close = () => { openEncounterDraft(null); };
+  const close = () => { openDraft(null); };
   const run = async (work: () => Promise<string | null>): Promise<boolean> => {
     setBusy(true);
     setError(null);

@@ -18,6 +18,7 @@ import { mutateJournal, mutateNpcJournal } from './journal';
 import { studioReferenceOps } from './studio-references';
 import { mutateRollTables } from './roll-tables';
 import { generateEncounterEntry, setMonsterEnvironments } from './encounter-generator';
+import { generateTreasureEntry, giveTreasure } from './treasure';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
@@ -614,6 +615,10 @@ export class HostSession extends SessionContext {
         return mutateMapEffects(this, role, intent);
       case 'encounter.generate':
         return generateEncounterEntry(this, playerId, role, intent.data);
+      case 'treasure.generate':
+        return generateTreasureEntry(this, playerId, role, intent.data);
+      case 'treasure.give':
+        return giveTreasure(this, role, intent.data);
       case 'monster_environments.set':
         return setMonsterEnvironments(this, role, intent.data);
       case 'roll_table.create':

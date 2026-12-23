@@ -1,4 +1,5 @@
 import type { Dice } from '../schemas/common';
+import type { InventoryEntry } from '../schemas/inventory';
 import type { Coin } from '../schemas/item';
 import type { RandomTable, RandomTableRow } from '../schemas/random-table';
 import { type DiceRoll, rollDice, type Rng } from './dice';
@@ -39,7 +40,8 @@ export function randomTableCoverage(dice: Dice, rows: readonly RandomTableRange[
 export type RolledTableResult =
   | { kind: 'text'; text: string }
   | { kind: 'creature'; name: string; monsterId?: string | undefined; count: number }
-  | { kind: 'item'; name: string; itemId?: string | undefined; variantId?: string | undefined; count: number }
+  /** `ref`: o item pronto para o inventário (`completeRolledItems`, nota 0328). */
+  | { kind: 'item'; name: string; itemId?: string | undefined; variantId?: string | undefined; count: number; ref?: Pick<InventoryEntry, 'itemId' | 'variantId' | 'baseItemId' | 'spellId'> }
   | { kind: 'coins'; coin: Coin; amount: number }
   | { kind: 'table'; roll: RolledRandomTable }
   /** A outra tabela não existe mais, ou as rolagens encadeadas passaram do limite. */

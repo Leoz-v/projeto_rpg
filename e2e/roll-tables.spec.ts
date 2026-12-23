@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { VttApi } from '../src/shared/ipc';
 import { confirm, expect, openTool, test } from './support/app';
 import { createMap, stateOf } from './support/map';
 
@@ -135,4 +136,36 @@ test('the GM draws an encounter from the XP budget and changes where a creature 
   expect(seen.tokens).toEqual({});
   expect(JSON.stringify(seen)).not.toContain('Ochre');
   await expect(player.page.locator('.chat').getByText('rolagem secreta')).toHaveCount(0);
+});
+
+test('a drawn treasure is reviewed and stored in the loot of an encounter', async ({ table: { gm, player } }, info) => {
+  await createMap(gm, 'Covil');
+  const mapId = Object.keys((await stateOf(gm)).maps)[0] ?? '';
+  await gm.page.evaluate((id) => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'encounter.create', data: { name: 'Covil do ogro', description: '', mapId: id, tokenIds: [] } }), mapId);
+  await openTool(gm, 'Encontros');
+  const panel = gm.page.getByRole('region', { name: 'Tesouro', exact: true });
+  await panel.getByRole('button', { name: 'Tesouro', exact: true }).click();
+  await panel.getByLabel('Nível do grupo').fill('5');
+  await panel.getByLabel('Tamanho').selectOption({ label: 'Tesouro de covil' });
+  await gm.page.screenshot({ path: info.outputPath('treasure-panel.png') });
+  await panel.getByRole('button', { name: 'Sortear tesouro' }).click();
+  const composer = gm.page.getByRole('dialog', { name: 'Guardar tesouro' });
+  await expect(composer.getByLabel('PO', { exact: true })).not.toHaveValue('0');
+  await expect(composer.getByLabel('Guardar em')).toHaveValue(/^encounter:/);
+  await composer.getByRole('button', { name: 'Sortear de novo' }).click();
+  await expect(gm.page.locator('.chat').getByText('Tesouro sorteado')).toHaveCount(2);
+
+  await composer.getByLabel('PO', { exact: true }).fill('77');
+  await composer.getByLabel('Somar item').fill('potions of healing');
+  await composer.getByRole('button', { name: 'Potions of Healing', exact: true }).click();
+  await composer.getByLabel('Variante').selectOption({ label: 'Potion of Healing (greater)' });
+  await composer.getByRole('button', { name: 'Somar ao tesouro' }).click();
+  await expect(composer.getByLabel('Quantidade de Potion of Healing (greater)').last()).toBeVisible();
+  await gm.page.screenshot({ path: info.outputPath('treasure.png') });
+  await composer.getByRole('button', { name: 'Guardar tesouro' }).click();
+  await expect(composer).toBeHidden();
+  const [encounter] = Object.values((await stateOf(gm)).encounters ?? {});
+  expect(encounter?.inventory.currency.gp).toBe(77);
+  expect(encounter?.inventory.items.at(-1)).toMatchObject({ itemId: 'potion_of_healing', variantId: 'greater', quantity: 1 });
+  expect((await stateOf(player)).chat.every((entry) => entry.kind === 'hidden_roll')).toBe(true);
 });

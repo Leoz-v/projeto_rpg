@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
-/** A rolagem de tabela que o mestre está transformando em encontro (nota 0326): o chat abre, o painel do mestre desenha. */
-let entryId: string | null = null;
+/** O sorteio que o mestre está transformando em encontro (nota 0326) ou em saque (nota 0328): o chat abre, o painel do mestre desenha. */
+interface Draft { kind: 'encounter' | 'treasure'; entryId: string }
+let draft: Draft | null = null;
 const listeners = new Set<() => void>();
 
-export function openEncounterDraft(id: string | null): void {
-  entryId = id;
+export function openDraft(next: Draft | null): void {
+  draft = next;
   for (const listener of listeners) listener();
 }
 
@@ -14,4 +15,5 @@ function subscribe(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-export const useEncounterDraft = (): string | null => useSyncExternalStore(subscribe, () => entryId);
+/** O id da entrada do chat aberta nesta janela, ou `null`. */
+export const useDraft = (kind: Draft['kind']): string | null => useSyncExternalStore(subscribe, () => (draft?.kind === kind ? draft.entryId : null));

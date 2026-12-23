@@ -1,5 +1,5 @@
-import { openEncounterDraft } from '../store/encounter-draft';
-import { generatedText, requestLabel } from './roll-tables/generated';
+import { openDraft } from '../store/encounter-draft';
+import { generatedText, requestLabel, treasureLabel, treasureText } from './roll-tables/generated';
 import { confirmAction } from '../store/confirm';
 import { PendingTrayRollEntry } from './PendingTrayRollEntry';
 import { sendIntent } from '../store/table';
@@ -120,7 +120,8 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
             {entry.visibility === 'gm' && <span className="tag">secreta</span>}
           </p>
           <RollResult formula={entry.formula} rolls={entry.rolls} total={entry.total} />{entry.tableResult && <p className="table-roll-result">{entry.tableResult}</p>}
-          {entry.tableOutcome && entry.tableOutcome.creatures.length > 0 && <button type="button" className="secondary small" onClick={() => { openEncounterDraft(entry.id); }}>Preparar encontro</button>}
+          {entry.tableOutcome && entry.tableOutcome.creatures.length > 0 && <button type="button" className="secondary small" onClick={() => { openDraft({ kind: 'encounter', entryId: entry.id }); }}>Preparar encontro</button>}
+          {entry.tableOutcome?.items && <button type="button" className="secondary small" onClick={() => { openDraft({ kind: 'treasure', entryId: entry.id }); }}>Guardar tesouro</button>}
         </li>
       );
     case 'tray_throw': return null;
@@ -187,7 +188,17 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
           <p className="hint">{requestLabel(entry.request)}</p>
           <p className="table-roll-result">{generatedText(entry)}</p>
           <p className="hint">{entry.xp.toLocaleString('pt-BR')} XP{entry.onTarget ? '' : ', abaixo da dificuldade pedida: as criaturas deste filtro não alcançam'}</p>
-          <button type="button" className="secondary small" onClick={() => { openEncounterDraft(entry.id); }}>Preparar encontro</button>
+          <button type="button" className="secondary small" onClick={() => { openDraft({ kind: 'encounter', entryId: entry.id }); }}>Preparar encontro</button>
+        </li>
+      );
+    case 'treasure_generated':
+      return (
+        <li className="entry roll secret">
+          {header}
+          <p><span className="roll-label">Tesouro sorteado</span> <span className="tag">secreta</span></p>
+          <p className="hint">{treasureLabel(entry.request)}</p>
+          <p className="table-roll-result">{treasureText(entry)}</p>
+          <button type="button" className="secondary small" onClick={() => { openDraft({ kind: 'treasure', entryId: entry.id }); }}>Guardar tesouro</button>
         </li>
       );
     case 'trinket_rolled':
