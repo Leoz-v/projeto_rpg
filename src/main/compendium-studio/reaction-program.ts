@@ -14,13 +14,36 @@ const Reaction = ProgramHeader.extend({
   bindings: z.strictObject({}).optional(),
 });
 
-// Uma interrupção por salvaguarda. A variante por teste de atributo tem
-// outra regra de reembolso e não cabe no perfil nativo.
+const casting = z.strictObject({
+  event: z.literal('spell_cast_started'), stage: z.literal('before_resolution'),
+  actor: z.strictObject({ kind: z.literal('creature'), rangeFeet: z.literal(60), requiresSight: z.literal(true) }),
+});
+
+// O teste e a interrupção automática mantêm os custos da magia original.
+const cancel = z.tuple([z.strictObject({
+  op: z.literal('cancel_cast'), target: z.literal('event.cast'), refundSlot: z.literal(false), refundAction: z.literal(false),
+})]);
+const targetLevel = z.strictObject({ ref: z.literal('event.cast.level') });
+const CheckInterrupt = Reaction.extend({
+  capabilities: z.array(z.enum(['spell_interrupt', 'conditional_branch', 'spellcasting_ability_check']))
+    .length(3).refine(names => new Set(names).size === 3),
+  trigger: casting,
+  steps: z.tuple([z.strictObject({
+    op: z.literal('branch'),
+    condition: z.strictObject({ left: targetLevel, operator: z.literal('lte'), right: z.strictObject({ ref: z.literal('cast.slotLevel') }) }),
+    then: cancel,
+    else: z.tuple([z.strictObject({
+      op: z.literal('ability_check'), actor: z.literal('caster'),
+      ability: z.strictObject({ ref: z.literal('caster.spellcastingAbility') }),
+      dc: z.strictObject({ base: z.literal(10), add: targetLevel }),
+      onSuccess: cancel,
+    })]),
+  })]),
+});
+
 const Interrupt = Reaction.extend({
   capabilities: z.tuple([z.literal('spell_interrupt')]),
-  trigger: z.strictObject({
-    event: z.literal('spell_cast_started'), stage: z.literal('before_resolution'),
-    actor: z.strictObject({ kind: z.literal('creature'), rangeFeet: z.literal(60), requiresSight: z.literal(true) }),
+  trigger: casting.extend({
     componentsAny: z.tuple([z.literal('verbal'), z.literal('somatic'), z.literal('material')]),
   }),
   steps: z.tuple([z.strictObject({
@@ -100,7 +123,7 @@ const RollInterrupt = Reaction.extend({
   ]),
 });
 
-export const ReactionProgram = z.union([Guard, Interrupt, Intercept, RollInterrupt]);
+export const ReactionProgram = z.union([Guard, Interrupt, CheckInterrupt, Intercept, RollInterrupt]);
 
 // A projeção antiga do Studio permite escolher uma resistência à mão.
 // Substitua somente essa projeção exata, sem criar um segundo botão de efeito.
@@ -127,9 +150,9 @@ export function projectReaction(spell: Spell, program: z.infer<typeof ReactionPr
     if (spell.resolution.length) return;
     return { ...spell, reaction: { kind: 'successful_roll_interrupt' } };
   }
-  if (first.op === 'saving_throw') {
+  if (first.op === 'saving_throw' || first.op === 'branch') {
     if (spell.range !== '60 ft' || spell.resolution.length) return;
-    return { ...spell, reaction: { kind: 'counterspell' } };
+    return { ...spell, reaction: { kind: 'counterspell', ...(first.op === 'branch' ? { method: 'ability_check' } : {}) } };
   }
   if (!immunity || immunity.op !== 'grant_spell_damage_immunity' || spell.reaction || spell.duration !== '1 round' || spell.range !== 'Self') return;
   return { ...spell, resolution: [{

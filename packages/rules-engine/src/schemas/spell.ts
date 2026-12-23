@@ -350,9 +350,9 @@ export const SpellSchema = z
      * ataques (Eldritch Blast).
      */
     cantripUpgrade: z.enum(['damage', 'count']).optional(),
-    /** Interrupção declarativa de conjuração (regras 2024). Não executa scripts. */
+    /** Sem método explícito, Counterspell mantém a salvaguarda das regras de 2024. */
     reaction: z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('counterspell') }),
+      z.strictObject({ kind: z.literal('counterspell'), method: z.literal('ability_check').optional() }),
       z.strictObject({ kind: z.literal('damage_retaliation'), rangeFeet: z.int().min(1).max(120) }),
       InterceptionSchema,
       z.strictObject({ kind: z.literal('successful_roll_interrupt') }),
@@ -374,7 +374,7 @@ export const SpellSchema = z
         spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape || spell.cantripUpgrade)) {
       ctx.addIssue({ code: 'custom', message: 'Interrupção de sucesso requer reação instantânea de 1º círculo a 60 ft, sem partes adicionais' });
     }
-    if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
+    if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || (spell.reaction.method === 'ability_check' && (spell.range !== '60 ft' || spell.cantripUpgrade)) || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
       ctx.addIssue({ code: 'custom', message: 'Counterspell requer conjuração de reação instantânea de 3º círculo, sem partes adicionais' });
     }
     if (spell.reaction?.kind === 'damage_interception' && (!isReactionCastingTime(spell.castingTime) ||
@@ -422,7 +422,8 @@ export type SpellReactionProfile = NonNullable<Spell['reaction']> | { kind: 'shi
  * Counterspell remains compatible with older SRD packs. */
 export function spellReactionProfile(spell: Pick<Spell, 'id' | 'castingTime' | 'reaction' | 'resolution'>): SpellReactionProfile | undefined {
   if (!isReactionCastingTime(spell.castingTime)) return undefined;
-  if (spell.id === 'counterspell' || spell.reaction?.kind === 'counterspell') return { kind: 'counterspell' };
+  if (spell.reaction?.kind === 'counterspell') return spell.reaction;
+  if (spell.id === 'counterspell') return { kind: 'counterspell' };
   if (spell.reaction) return spell.reaction;
   if (spell.id === 'hellish_rebuke' && spell.resolution.length === 1 && spell.resolution[0]?.kind === 'save') return { kind: 'damage_retaliation', rangeFeet: 60 };
   const defense = spell.resolution.find(p => p.kind === 'buff' && p.reaction?.recheckAttack === true);

@@ -13,6 +13,21 @@ const stateEvent = (rev: number, chat: ChatEntry[], chatFrom = 0, chatEpoch = 0)
   ({ kind: 'state' as const, ...snapshot(rev, chat, chatFrom, chatEpoch) });
 
 describe('authored native presentation admission', () => {
+  it('replays a counterspell check and skips automatic cancellation', () => {
+    const cast: Extract<ChatEntry, { kind: 'spell_cast' }> = {
+      kind: 'spell_cast', id: 'counter', at: 1, authorId: 'player', characterId: 'character',
+      characterName: 'A', spellName: 'Signal', spellId: 'signal', level: 3, castLevel: 3,
+      using: { slot: { level: 3 } }, castingTime: '1 reaction', range: '60 ft', duration: 'Instantaneous',
+      concentration: false, description: 'Test', notes: [],
+    };
+    expect(prepareNativeRoll({ ...cast, counter: { kind: 'automatic', entryId: 'cast', targetLevel: 3 } }, minimal([]))).toBeNull();
+    const checked = prepareNativeRoll({ ...cast, counter: {
+      kind: 'ability_check', entryId: 'cast', targetLevel: 4, ability: 'int', dc: 14, mode: 'advantage',
+      natural: 15, dice: [4, 15], modifier: 3, total: 18, success: true, advantage: [], disadvantage: [], notes: [],
+    } }, minimal([]));
+    expect(checked?.dice.map(d => d.value)).toEqual([4, 15]);
+  });
+
   it('uses recorded faces and never computes from formula or total', () => {
     const entry = roll('a', { rolls: [{ sides: 6, value: 2 }, { sides: 20, value: 13 }], total: 900, formula: '99d20+900' });
     const prepared = prepareNativeRoll(entry, minimal([]));

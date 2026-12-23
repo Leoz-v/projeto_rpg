@@ -818,6 +818,19 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     spellName: NameSchema,
     /** Círculo da magia (0 = truque). */
     level: z.int().min(0).max(9),
+    /** Círculo efetivo no momento da conjuração, inclusive por Pacto, bloco ou item. */
+    castLevel: z.int().min(0).max(9).optional(),
+    counter: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('save'), entryId: UuidSchema }),
+      z.strictObject({ kind: z.literal('automatic'), entryId: UuidSchema, targetLevel: z.int().min(0).max(9) }),
+      z.strictObject({
+        kind: z.literal('ability_check'), entryId: UuidSchema, targetLevel: z.int().min(4).max(9),
+        ability: AbilitySchema, dc: z.int().min(14).max(19), success: z.boolean(),
+        mode: d20Fields.mode, dice: d20Fields.dice, natural: d20Fields.natural, modifier: z.int(), total: z.int(),
+        diceTerms: RecordedDiceTermsSchema.optional(), modifierDice: D20ModifierDiceSchema,
+        advantage: LogList, disadvantage: LogList, notes: LogList,
+      }),
+    ]).optional(),
     /** `item`: pelo item, com as cargas dele (nota 0075). */
     using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual'), z.strictObject({ item: LabelSchema })]),
     /** Última carga de um item de NPC; só o mestre e o dono recebem os dados. */
@@ -1205,20 +1218,20 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   }),
   /**
    * Magia anulada pelo Counterspell (nota 0138): o `spell_cast` `entryOf` se
-   * dissipou sem efeito na falha da salvaguarda `saveEntryId`. As partes da
-   * magia não podem mais ser usadas; o espaço que voltou e a Concentração que
-   * acabou vão nas notas.
+   * dissipou pela salvaguarda `saveEntryId` ou pela interrupção por círculo
+   * `counterCastId`. Só a variante por salvaguarda devolve o espaço.
    */
   z.strictObject({
     kind: z.literal('spell_countered'),
     ...entryBase,
     entryOf: UuidSchema,
-    saveEntryId: UuidSchema,
+    saveEntryId: UuidSchema.optional(),
+    counterCastId: UuidSchema.optional(),
     casterName: NameSchema,
     spellName: NameSchema,
     by: NameSchema,
     notes: LogList,
-  }),
+  }).refine(e => (e.saveEntryId === undefined) !== (e.counterCastId === undefined), { message: 'Indique a salvaguarda ou a conjuração que anulou a magia' }),
   z.strictObject({
     kind: z.literal('monster_reaction'),
     ...entryBase,

@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect, useState } from 'react';
+import { counterspellCheckDc } from 'rules-engine/counterspell';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
 import { availableUses } from 'rules-engine/resources';
 import { spellReactionProfile, type SpellReactionProfile } from 'rules-engine/schemas';
 import type { ChatEntry, SessionState, SpellSlotRef } from '../../../shared/protocol';
+import { effectiveCastLevel } from '../../../shared/counterspell';
+import { ABILITY_LABEL, signed } from './sheet-labels';
+import { RollOutcome } from './RollOutcome';
 import { sendIntent } from '../store/table';
 
 /**
@@ -29,7 +33,8 @@ export interface SlotCaster {
   spellName: string;
   profile: SpellReactionProfile;
   /** Os espaços que dão para a magia (do círculo dela ou maior), com algum disponível. */
-  slots: { slot: SpellSlotRef; label: string }[];
+  baseLevel: number;
+  slots: { slot: SpellSlotRef; label: string; level: number }[];
   free?: boolean;
 }
 
@@ -46,10 +51,10 @@ export function slotCastersFor(result: Awaited<ReturnType<typeof window.vtt.char
     const free = resources !== undefined && (use === 'at_will' || (typeof use === 'object' &&
       sheet.resources.some(r => r.id === use.resourceId && availableUses(r.max, resources, r.id) > 0)));
     const slots = !castable.slots ? [] : [
-      ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, label: `${p.level}º` })),
-      ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, label: `Pacto (${pools.pact.level}º)` }] : []),
+      ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, level: p.level, label: `${p.level}º` })),
+      ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, level: pools.pact.level, label: `Pacto (${pools.pact.level}º)` }] : []),
     ];
-    return slots.length || free ? [{ characterId: id, name, spellId: castable.spellId, spellName: definition.name, profile, slots, free }] : [];
+    return slots.length || free ? [{ characterId: id, name, spellId: castable.spellId, spellName: definition.name, baseLevel: castable.level, profile, slots, free }] : [];
   });
 }
 
@@ -61,14 +66,14 @@ export function slotCastersFor(result: Awaited<ReturnType<typeof window.vtt.char
 export function useSlotCasters(state: SessionState, viewer: Viewer, kind: SpellReactionProfile['kind']): SlotCaster[] {
   const [found, setFound] = useState<SlotCaster[]>([]);
   const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || c.ownerId === viewer.playerId);
-  const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.spellSlotsSpent, c.steps, c.adjustments.map((a) => a.id)]));
+  const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.spellSlotsSpent, kind === 'counterspell' ? c.resourcesSpent : undefined, c.steps, c.adjustments.map((a) => a.id)]));
   useEffect(() => {
     let alive = true;
-    const list = JSON.parse(key) as [string, string, Parameters<typeof availableSpellSlots>[1], ...unknown[]][];
+    const list = JSON.parse(key) as [string, string, Parameters<typeof availableSpellSlots>[1], Record<string, number> | null, ...unknown[]][];
     void Promise.all(
-      list.map(async ([id, name, spent]): Promise<SlotCaster[]> => {
+      list.map(async ([id, name, spent, resources]): Promise<SlotCaster[]> => {
         const result = await window.vtt.characterSheet(id);
-        return slotCastersFor(result, id, name, spent, kind);
+        return slotCastersFor(result, id, name, spent, kind, resources ?? undefined);
       }),
     ).then((all) => {
       if (alive) setFound(all.flat());
@@ -91,7 +96,7 @@ function castUsed(state: SessionState, entry: CastEntry): boolean {
 
 /** A magia ainda pode ser anulada: tem id, não é o próprio Counterspell, e nada dela foi usado. */
 export function counterOpen(state: SessionState, entry: CastEntry): boolean {
-  return entry.spellId !== undefined && entry.spellId !== COUNTERSPELL && !castCountered(state, entry.id) && !castUsed(state, entry);
+  return !entry.counter && entry.spellId !== undefined && entry.spellId !== COUNTERSPELL && !castCountered(state, entry.id) && !castUsed(state, entry);
 }
 
 export function CounterspellActions({ entry, state, viewer }: { entry: CastEntry; state: SessionState; viewer: Viewer }) {
@@ -99,11 +104,14 @@ export function CounterspellActions({ entry, state, viewer }: { entry: CastEntry
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const used = new Set(state.combat?.usedReactions?.flatMap((r) => (r.characterId !== undefined ? [r.characterId] : [])) ?? []);
-  const options = casters.filter((c) => c.characterId !== entry.characterId && !used.has(c.characterId));
+  const level = effectiveCastLevel(entry);
+  const options = casters.filter(c => c.characterId !== entry.characterId && !used.has(c.characterId) &&
+    (c.profile.kind !== 'counterspell' || !c.profile.method ||
+      (level !== undefined && !state.chat.some(e => e.kind === 'spell_cast' && e.characterId === c.characterId && e.counter?.entryId === entry.id))));
   if (!counterOpen(state, entry) || options.length === 0) return null;
-  const send = (characterId: string, spellId: string, slot: SpellSlotRef): void => {
+  const send = (characterId: string, spellId: string, slot: SpellSlotRef | undefined): void => {
     setBusy(true);
-    void sendIntent({ kind: 'spell.cast', data: { characterId, spellId, using: { slot }, counter: { entryId: entry.id } } }).then((refused) => {
+    void sendIntent({ kind: 'spell.cast', data: { characterId, spellId, using: slot ? { slot } : 'free', counter: { entryId: entry.id } } }).then((refused) => {
       setBusy(false);
       setError(refused);
     });
@@ -111,24 +119,47 @@ export function CounterspellActions({ entry, state, viewer }: { entry: CastEntry
   return (
     <div className="proposal">
       {options.flatMap((c) =>
-        c.slots.map((s) => (
-          <button
-            key={`${c.characterId}-${c.spellId}-${s.label}`}
-            type="button"
-            className="secondary small"
-            disabled={busy}
-            title={`Reação: ${c.name} conjura Counterspell com um espaço ${s.label}; ${entry.characterName} faz uma salvaguarda de Constituição`}
-            onClick={() => {
-              send(c.characterId, c.spellId, s.slot);
-            }}
-          >
-            {c.spellName} ({c.name}, {s.label})
-          </button>
-        )),
+        [...c.slots, ...(c.free ? [{ slot: undefined, level: c.baseLevel, label: 'Grátis' }] : [])].map(s => {
+          const check = c.profile.kind === 'counterspell' && c.profile.method === 'ability_check';
+          const dc = check && level !== undefined ? counterspellCheckDc(level, s.level) : undefined;
+          const outcome = !check ? 'salvaguarda de CON' : dc === undefined ? 'automática' : `teste CD ${dc}`;
+          return (
+            <button
+              key={`${c.characterId}-${c.spellId}-${s.label}`}
+              type="button"
+              className="secondary small"
+              disabled={busy}
+              title={check ? 'A magia anulada mantém o gasto de espaço' : 'Se a salvaguarda falhar, o espaço da magia anulada volta'}
+              onClick={() => {
+                send(c.characterId, c.spellId, s.slot);
+              }}
+            >
+              {c.spellName} ({c.name}, {s.label}) · {outcome}
+            </button>
+          );
+        }),
       )}
       {error && <p className="error">{error}</p>}
     </div>
   );
+}
+
+export function CounterResult({ counter }: { counter: NonNullable<CastEntry['counter']> }) {
+  if (counter.kind === 'save') return null;
+  if (counter.kind === 'automatic') return <p className="hint">Anulação automática · círculo alvo {counter.targetLevel}</p>;
+  return <>
+    <p>Teste de {ABILITY_LABEL[counter.ability].long} · CD {counter.dc} (10 + {counter.targetLevel})</p>
+    <p className="roll-result">
+      {counter.dice.map((value, index) => (
+        <span key={index} className={value === counter.natural ? 'die' : 'die dropped'}>{value}</span>
+      ))}
+      <span className="modifier">{signed(counter.modifier)}</span>
+      <span className="total">= {counter.total}</span>
+      <RollOutcome success={counter.success}>{counter.success ? 'sucesso' : 'falha · a magia continua'}</RollOutcome>
+    </p>
+    {[...counter.advantage.map(a => 'Vantagem · ' + a), ...counter.disadvantage.map(d => 'Desvantagem · ' + d), ...counter.notes].map((note, i) =>
+      <p key={i} className="hint">{note}</p>)}
+  </>;
 }
 
 export function SpellCounteredBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'spell_countered' }>; header: ReactNode }) {

@@ -116,7 +116,7 @@ export function itemSpellEntry(
     spellId: spell.id,
     characterName: character.name,
     spellName: spell.name.slice(0, 100),
-    level: spell.level,
+    level: spell.level, castLevel: level,
     using: { item: cast.itemName.slice(0, 100) },
     castingTime: spell.castingTime.slice(0, 100),
     range: spell.range.slice(0, 100),

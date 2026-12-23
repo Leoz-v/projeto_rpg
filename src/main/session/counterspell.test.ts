@@ -4,6 +4,7 @@ import { CharacterSchema, SpellSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { checkProgram } from '../../shared/fixtures/studio-counter';
 import { characterSheet } from '../character-sheet';
 import { compileStudioSpell } from '../compendium-studio/automation';
 import { interruptProgram } from '../compendium-studio/fixtures/reactions';
@@ -29,12 +30,12 @@ type CastData = Extract<Intent, { kind: 'spell.cast' }>['data'];
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table(importedCounter = false, grantRebuke = false, reflector?: Creature) {
+function table(importedCounter: boolean | 'check' = false, grantRebuke = false, reflector?: Creature) {
   const original = compendium.spells.find(s => s.id === 'counterspell');
   const content = importedCounter && original
     ? { ...compendium, spells: [...compendium.spells, compileStudioSpell(SpellSchema.parse({
       ...original, id: 'homebrew_cst_mute', name: 'Mute', range: '60 ft', castingTime: '1 reaction (when casting is observed)',
-    }), 'mute', interruptProgram('mute', 'Mute'), {}).spell] }
+    }), 'mute', (importedCounter === 'check' ? checkProgram : interruptProgram)('mute', 'Mute'), {}).spell] }
     : compendium;
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
@@ -79,6 +80,95 @@ function table(importedCounter = false, grantRebuke = false, reflector?: Creatur
   const valid = () => SessionStateSchema.safeParse(session.state).success;
   return { session, queue, id, token, place, character, last, cast, monsterCast, effect, react, spent3, valid };
 }
+
+function checkTable() {
+  const t = table('check');
+  const owner = randomUUID();
+  t.session.connect({ playerId: owner, displayName: 'Bia' });
+  t.session.handle(owner, { kind: 'character.create', data: { name: 'Bia' } });
+  const other = Object.values(t.session.state.characters).find(c => c.name === 'Bia')?.id ?? '';
+  const { character } = wizard as Fixture;
+  t.session.handle(owner, { kind: 'character.update', data: { characterId: other, baseScores: character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(character.steps) } });
+  t.session.handle(GM.playerId, { kind: 'token.create', data: { mapId: t.session.state.activeMapId ?? '', name: 'Bia',
+    position: cell(9, 5), size: 'medium', characterId: other, ownerIds: [owner] } });
+  const start = () => t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.token('Elara'), t.token('Bia')] } });
+  const original = (spellId: string, level: number) => {
+    const outcome = t.session.handle(owner, { kind: 'spell.cast', data: { characterId: other, spellId, using: { slot: { level } } } });
+    expect(applied(outcome)).toBe(true);
+    return t.last('spell_cast')?.id ?? '';
+  };
+  const interrupt = (entryId: string, level = 3) => t.cast('homebrew_cst_mute', { counter: { entryId }, using: { slot: { level } } });
+  return { ...t, start, original, interrupt, owner, other: () => t.session.state.characters[other] };
+}
+
+describe('HostSession: Studio spellcasting ability interruption', () => {
+  it('compares the actual levels of both casts, cancels on equality and leaves both slots spent', () => {
+    const t = checkTable();
+    expect(applied(t.start())).toBe(true);
+    const entryId = t.original('haste', 4);
+    expect(t.other()?.concentration?.spellId).toBe('haste');
+    t.queue.push(12);
+    expect(applied(t.interrupt(entryId, 4))).toBe(true);
+    expect(t.queue).toEqual([12]);
+    expect(t.last('spell_cast')?.counter).toEqual({ kind: 'automatic', targetLevel: 4, entryId });
+    expect(t.last('spell_countered')).toMatchObject({ entryOf: entryId, counterCastId: t.last('spell_cast')?.id });
+    expect(t.last('save_roll')).toBeUndefined();
+    expect(t.other()?.concentration).toBeNull();
+    expect(t.other()?.spellSlotsSpent.byLevel['4']).toBe(1);
+    expect(t.character().spellSlotsSpent.byLevel['4']).toBe(1);
+    expect(t.session.state.combat?.usedReactions).toHaveLength(1);
+    expect(t.valid()).toBe(true);
+  });
+
+  it.each([1, 20])('uses the interrupter’s casting ability on a higher-level spell (d20 = %i)', die => {
+    const t = checkTable();
+    const entryId = t.original('magic_missile', 4);
+    expect(t.last('spell_cast')).toMatchObject({ level: 1, castLevel: 4 });
+    t.queue.push(die);
+    expect(applied(t.interrupt(entryId))).toBe(true);
+    const check = t.last('spell_cast')?.counter;
+    expect(check).toMatchObject({ kind: 'ability_check', entryId, targetLevel: 4, ability: 'int', dc: 14, dice: [die], success: die === 20 });
+    expect(t.last('save_roll')).toBeUndefined();
+    expect(t.last('spell_countered') !== undefined).toBe(die === 20);
+    expect(t.other()?.spellSlotsSpent.byLevel['4']).toBe(1);
+    expect(applied(t.interrupt(entryId))).toBe(false);
+    expect(t.spent3()).toBe(1);
+    expect(applied(t.effect(entryId, [t.token('Elara')], t.owner))).toBe(die === 1);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('consumes transferred advantage only on a check and keeps the reaction marked', () => {
+    const t = checkTable();
+    expect(applied(t.start())).toBe(true);
+    const combat = t.session.state.combat;
+    if (!combat) throw new Error('Missing combat');
+    const token = t.token('Elara');
+    combat.effects.push({ kind: 'roll_advantage', id: randomUUID(), sourceTokenId: token, targetTokenId: token,
+      until: { at: 'turn_start', tokenId: token, round: 10 } });
+    const entryId = t.original('magic_missile', 4);
+    t.queue.push(1, 19);
+    expect(applied(t.interrupt(entryId))).toBe(true);
+    expect(t.last('spell_cast')?.counter).toMatchObject({ kind: 'ability_check', mode: 'advantage', natural: 19, success: true });
+    expect(t.session.state.combat?.effects).toEqual([]);
+    expect(t.session.state.combat?.usedReactions).toHaveLength(1);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('requires a visible unresolved cast and rejects a counter against the resolved reaction', () => {
+    const t = checkTable();
+    const mage = t.place('Mago', 'mage', 10, 5);
+    const entryId = t.monsterCast(mage, 'fireball').entryId;
+    expect(applied(t.cast('homebrew_cst_mute'))).toBe(false);
+    t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: mage, hidden: true } });
+    expect(applied(t.interrupt(entryId))).toBe(false);
+    expect(t.spent3()).toBe(0);
+    t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: mage, hidden: false } });
+    expect(applied(t.interrupt(entryId))).toBe(true);
+    expect(t.last('spell_cast')?.counter).toMatchObject({ kind: 'ability_check', targetLevel: 4, dc: 14 });
+    expect(applied(t.react(mage, t.last('spell_cast')?.id ?? ''))).toBe(false);
+    expect(t.valid()).toBe(true);
+  });
+});
 
 describe('HostSession: Counterspell by a character (note 0138)', () => {
   it('refuses a hidden caster before spending a slot or reaction on a Studio interrupt', () => {
