@@ -8,7 +8,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../canvas/geometry';
 import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
-import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
+import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, type WallKind, wallIsDoor, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
 import { type CombatFxEvent, numbersOnly } from '../canvas/combat-fx-events';
 import type { FogTool } from '../canvas/fog-render';
@@ -168,6 +168,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
   const [wallTool, setWallTool] = useState<WallTool>('none');
   const [wallHeightFeet, setWallHeightFeet] = useState<number | undefined>();
+  const [convertWallKind, setConvertWallKind] = useState<WallKind>('wall');
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const { hud, hudEvents, selectedLight } = useMapHud();
   useEffect(() => { if (!showGmLightIcons) hudEvents.onCloseHud(); }, [showGmLightIcons, hudEvents]);
@@ -179,11 +180,12 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
 
   const { state, info } = view;
   const isGm = info.role === 'gm';
+  const activeMapWalls = state.activeMapId !== null ? (state.maps[state.activeMapId]?.walls ?? []) : [];
 
   // O palco é criado uma vez; os callbacks leem sempre a versão atual.
-  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate, wallHeightFeet });
+  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate, wallHeightFeet, convertWallKind, activeMapWalls });
   useLayoutEffect(() => {
-    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate, wallHeightFeet };
+    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate, wallHeightFeet, convertWallKind, activeMapWalls };
   });
 
   useEffect(() => {
@@ -248,6 +250,36 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
           return;
         }
         void sendIntent({ kind: 'wall.update', data: { mapId, wallId, heightFeet: heightFeet === 0 ? null : heightFeet } }).then(setError);
+      },
+      onWallConvert: (mapId, wallId) => {
+        const nextKind = latest.current.convertWallKind;
+        const current = latest.current.activeMapWalls.find((w) => w.id === wallId);
+        if (current && current.kind === nextKind) return;
+        const clearDoorFlags = !wallIsDoor({ kind: nextKind }) && (current?.open || current?.locked);
+        void sendIntent({
+          kind: 'wall.update',
+          data: {
+            mapId,
+            wallId,
+            kind: nextKind,
+            ...(clearDoorFlags ? { open: false, locked: false } : {}),
+          },
+        }).then(setError);
+      },
+      onWallFlip: (mapId, wallId) => {
+        const current = latest.current.activeMapWalls.find((w) => w.id === wallId);
+        if (!current || current.kind !== 'one_way') return;
+        void sendIntent({
+          kind: 'wall.update',
+          data: {
+            mapId,
+            wallId,
+            x1: current.x2,
+            y1: current.y2,
+            x2: current.x1,
+            y2: current.y1,
+          },
+        }).then(setError);
       },
       onWallRemove: (mapId, wallIds) => {
         void sendIntent({ kind: 'wall.remove', data: { mapId, wallIds } }).then(setError);
@@ -609,7 +641,9 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
                   map={map}
                   wallTool={wallTool}
                   wallHeightFeet={wallHeightFeet}
+                  convertWallKind={convertWallKind}
                   onWallHeightFeet={setWallHeightFeet}
+                  onConvertWallKind={setConvertWallKind}
                   onWallTool={(tool) => {
                     onFogTool('none');
                     setWallTool(tool);

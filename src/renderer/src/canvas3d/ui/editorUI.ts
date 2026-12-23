@@ -114,10 +114,10 @@ function renderRs2ShapeSvg(shapeId: number, rotation: number, overlayHex: number
 
 function describeAutoMeta(meta: number): string {
   const tags: string[] = [];
-  if ((meta & TILE_AUTO_SEED) !== 0) tags.push('Seed');
-  if ((meta & TILE_AUTO_GENERATED) !== 0) tags.push('Fringe');
-  if ((meta & TILE_MANUAL_LOCK) !== 0) tags.push('Locked');
-  if ((meta & TILE_AUTO_UNDERLAY_OVERRIDE) !== 0) tags.push('Substrate');
+  if ((meta & TILE_AUTO_SEED) !== 0) tags.push('Semente');
+  if ((meta & TILE_AUTO_GENERATED) !== 0) tags.push('Borda');
+  if ((meta & TILE_MANUAL_LOCK) !== 0) tags.push('Travado');
+  if ((meta & TILE_AUTO_UNDERLAY_OVERRIDE) !== 0) tags.push('Substrato');
   return tags.length > 0 ? tags.join('+') : '';
 }
 
@@ -592,28 +592,28 @@ export class EditorUI {
     ];
 
     const cliffHintBySub: Record<CliffSubMode, string> = {
-      cliff: 'LMB paint faceted rock cliff faces · [ / ] radius · L switch Surface/Interior',
-      hole: 'LMB punch opening (reveals Interior layer below) · Shift+LMB fill restore · [ / ] radius',
-      shadow: 'LMB darken cave threshold / cliff shadow (AO) · Shift+LMB lighten · [ / ] radius',
+      cliff: 'Clique para pintar faces rochosas · [ / ] raio · L troca de camada',
+      hole: 'Clique para abrir recorte (revela o Interior abaixo) · Shift+Clique preenche · [ / ] raio',
+      shadow: 'Clique para escurecer bordas e sombras (AO) · Shift+Clique clareia · [ / ] raio',
     };
 
     const liquidHint =
       c.liquidTool.pickingTerrainLevel
-        ? 'Click any spot on the terrain to copy its exact elevation to the liquid level'
+        ? 'Clique em qualquer ponto do terreno para copiar sua elevação para o nível do líquido'
         : c.liquidTool.subMode === 'draw'
-          ? 'Drag to draw flat liquid (snaps flush to existing liquid edges & inherits level) · [ / ] level'
-          : 'Click select · Drag body to move · Drag edge ◇ to resize · Shift+Drag edge to continue · [ / ] level · Alt+Click delete';
+          ? 'Arraste para desenhar líquido plano (encaixa nas bordas vizinhas e herda o nível) · [ / ] nível'
+          : 'Clique seleciona · Arraste move · Alça ◇ redimensiona · Shift+Arraste borda continua · [ / ] nível · Alt+Clique exclui';
 
     const lightHintBySub: Record<LightSubMode, string> = {
-      environment: 'Adjust sun, mood presets & light colors · LMB orbit',
-      place: 'LMB click terrain to place a standalone point light (no object needed) · RMB orbit',
-      select: 'LMB select/drag standalone light · Alt+Click or Delete to remove · RMB orbit',
+      environment: 'Ajuste sol, predefinições e cores da luz · Botão esquerdo gira',
+      place: 'Clique no terreno para colocar uma luz pontual avulsa · Botão direito gira',
+      select: 'Clique para selecionar/arrastar uma luz pontual · Alt+Clique ou Delete remove · Botão direito gira',
     };
 
     const assetHintBySub: Record<AssetSubMode, string> = {
-      place: 'LMB place · Ctrl+Click select · R rotate · [ / ] scale · Alt+Click delete · L switch layer',
-      select: 'Click select · Shift+Click toggle · Drag box multi-select · Drag move · R rotate · Ctrl+D duplicate · Del delete',
-      replace: 'LMB click placed prop to swap with picked model · Alt+Click delete · L switch layer',
+      place: 'Clique coloca · Ctrl+Clique seleciona · R gira · [ / ] escala · Alt+Clique exclui · L troca de camada',
+      select: 'Clique seleciona · Shift+Clique alterna · Arraste caixa para multisseleção · Arraste move · R gira · Ctrl+D duplica · Del exclui',
+      replace: 'Clique num objeto para trocar pelo modelo escolhido · Alt+Clique exclui · L troca de camada',
     };
 
     const toolHints: Record<ActiveToolId, string> = {
@@ -633,8 +633,8 @@ export class EditorUI {
     const safeMapName = escapeHtml(c.mapName);
     const saveTargetLabel = escapeHtml(describeSaveTarget(c.saveTarget));
     const saveBtnTitle = c.saveTarget
-      ? `Save directly to ${saveTargetLabel} (Ctrl+S)`
-      : 'Save map to maps/ or file (Ctrl+S)';
+      ? `Salvar diretamente em ${saveTargetLabel} (Ctrl+S)`
+      : 'Salvar mapa em maps/ ou arquivo (Ctrl+S)';
 
     this.topbarEl.innerHTML = `
       <div class="topbar-row topbar-row-primary">
@@ -645,7 +645,7 @@ export class EditorUI {
           </div>
           <span class="topbar-divider"></span>
           <span class="topbar-kicker">Mapa</span>
-          <button class="map-name-pill" data-action="save-as-map" title="${safeMapName} (${c.grid.width}×${c.grid.length} tiles · ${saveTargetLabel}) — Salvar como ou renomear">
+          <button class="map-name-pill" data-action="save-as-map" title="${safeMapName} (${c.grid.width}×${c.grid.length} células · ${saveTargetLabel}) — Salvar como ou renomear">
             <span class="map-name-pill-title">${safeMapName}</span>${c.isDirty ? '<span class="dirty-dot">●</span>' : ''}
             <span class="map-name-pill-size">${c.grid.width}×${c.grid.length}</span>
           </button>
@@ -658,10 +658,10 @@ export class EditorUI {
                    <span class="topbar-divider"></span>
                    <button class="btn small vtt-campaign-btn" data-action="vtt-save" ${this.vttSaving ? 'disabled' : ''} title="Salvar mapa 3D na lista de mapas da mesa (Ctrl+S)">${this.vttSaving ? 'Salvando…' : escapeHtml(this.vttBridge.saveLabel)}</button>
                    <button class="btn small vtt-close-btn" data-action="vtt-close" title="Fechar o editor 3D e voltar para a mesa">Voltar</button>`
-                : `<button class="btn small" data-action="new-map" title="Create a new map with custom size & template">Novo</button>
+                : `<button class="btn small" data-action="new-map" title="Criar novo mapa com tamanho e modelo personalizados">Novo</button>
                    <button class="btn small ${c.isDirty ? 'primary' : ''}" data-action="save-map" title="${saveBtnTitle}">Salvar</button>
-                   <button class="btn small" data-action="save-as-map" title="Save as a new name or .vttmap.json file (Ctrl+Shift+S)">Salvar como</button>
-                   <button class="btn small" data-action="load-map" title="Load a saved map or open .vttmap.json (Ctrl+O)">Abrir</button>`
+                   <button class="btn small" data-action="save-as-map" title="Salvar com novo nome ou arquivo .vttmap.json (Ctrl+Shift+S)">Salvar como</button>
+                   <button class="btn small" data-action="load-map" title="Abrir mapa salvo ou arquivo .vttmap.json (Ctrl+O)">Abrir</button>`
             }
           </div>
         </div>
@@ -674,7 +674,7 @@ export class EditorUI {
           </div>
           ${
             c.activeLayer === 'interior'
-              ? `<button class="btn small ${c.showSurfaceGhost ? 'active' : ''}" data-action="toggle-ghost-surface" title="Show intact Surface floor faintly overhead to align cave entrances & rooms">Teto</button>`
+              ? `<button class="btn small ${c.showSurfaceGhost ? 'active' : ''}" data-action="toggle-ghost-surface" title="Mostrar o piso da Superfície translúcido acima para alinhar entradas de cavernas e salas">Teto</button>`
               : ''
           }
           <span class="topbar-divider"></span>
@@ -692,9 +692,9 @@ export class EditorUI {
             <button class="btn small" data-action="cycle-light" title="Alternar iluminação. Use Luz para ajustar.">☀ ${lightPresetLabel}</button>
             <button class="btn small" data-action="toggle-shading" title="Alternar sombreamento do terreno">${
               shading === 'pbr_shadows'
-                ? 'Flat + Lit'
+                ? 'Plano + Luz'
                 : shading === 'worldlab_flat'
-                  ? 'Flat RS2'
+                  ? 'Plano RS2'
                   : 'Gouraud RS2'
             }</button>
           </div>
@@ -828,8 +828,8 @@ export class EditorUI {
         <div class="section">
           <div class="section-title">Régua de 5 ft / 1,5 m</div>
           <div class="hint-box">
-            Click and drag anywhere on the terrain to measure D&D tactical grid distance
-            (<strong>5 ft / 1.5 m</strong> per tile) and elevation change (<strong>Δh</strong> in feet).
+            Clique e arraste em qualquer ponto do terreno para medir a distância tática
+            (<strong>5 ft / 1,5 m</strong> por célula) e o desnível (<strong>Δh</strong> em pés).
           </div>
         </div>
       `;
@@ -838,10 +838,10 @@ export class EditorUI {
         <div class="section">
           <div class="section-title">Órbita da câmera</div>
           <div class="hint-box">
-            <strong>Arrastar com o botão esquerdo ou direito</strong> Orbit camera<br/>
-            <strong>Botão do meio, WASD ou setas</strong> Pan across map<br/>
-            <strong>Roda do mouse</strong> Zoom in/out<br/><br/>
-            Tip: Right-drag orbits and WASD pans even while Sculpt/Paint tools are active!
+            <strong>Arrastar com o botão esquerdo ou direito</strong> Girar câmera<br/>
+            <strong>Botão do meio, WASD ou setas</strong> Mover pelo mapa<br/>
+            <strong>Roda do mouse</strong> Aproximar ou afastar<br/><br/>
+            Dica: arrastar com o botão direito gira e WASD move mesmo com as ferramentas de Relevo ou Pintura ativas.
           </div>
         </div>
       `;
@@ -1123,7 +1123,7 @@ export class EditorUI {
           <button class="btn small ${p.brushShape === 'SQUARE' ? 'active' : ''}" data-bshape="SQUARE">Quadrado</button>
         </div>
         <div class="field">
-          <div class="field-row"><span>Raio do pincel</span><strong>${p.radius} (${p.radius === 0 ? '1 tile' : `${(p.radius * 2 + 1) * 5} ft`})</strong></div>
+          <div class="field-row"><span>Raio do pincel</span><strong>${p.radius} (${p.radius === 0 ? '1 célula' : `${(p.radius * 2 + 1) * 5} ft`})</strong></div>
           <input type="range" id="pt-radius" min="0" max="6" step="1" value="${p.radius}" />
         </div>
       </div>
@@ -1134,33 +1134,33 @@ export class EditorUI {
         <div class="section">
           <div class="section-title">
             <span>Formas e pisos automáticos</span>
-            <span>${p.autoTile ? 'Auto' : 'Manual Lock'}</span>
+            <span>${p.autoTile ? 'Auto' : 'Manual'}</span>
           </div>
           <label class="checkbox-row">
             <input type="checkbox" id="pt-autotile" ${p.autoTile ? 'checked' : ''} />
-            <span>WorldLab Spatial Auto-Tiler (37-probe + edge harmonizer)</span>
+            <span>Auto-tiler espacial (suavização automática de bordas)</span>
           </label>
           ${
             p.autoTile
               ? `
             <div class="hint-box">
-              <strong>Lost-City RS2 Auto-Tiler:</strong> uses smooth vertex contours to generate Full, Diagonal, Half, Corner, Semi-Diagonal (2:1/1:2 slopes), and Fan curves with zero sawtooth Trapezoids or flipped corners. Uncheck for <strong>Bloqueio manual</strong> to hand-place all 12 RS2 shapes.
+              <strong>Auto-tiler automático:</strong> suaviza contornos para gerar formas inteiras, diagonais, meias-células, cantos e curvas sem serrilhado. Desmarque para entrar no <strong>Bloqueio manual</strong> e posicionar as 12 formas livremente.
             </div>
             <button class="btn small" id="pt-resolve-all">Recalcular formas automáticas</button>`
               : p.layer === 'OVERLAY'
                 ? `
             <div class="field-row">
-              <span>${OVERLAY_SHAPE_NAMES[p.overlayShape] ?? 'Full'}</span>
-              <button class="btn small" id="pt-rot-btn">Rot ${p.overlayRotation * 90}° (R)</button>
+              <span>${OVERLAY_SHAPE_NAMES[p.overlayShape] ?? 'Inteira'}</span>
+              <button class="btn small" id="pt-rot-btn">Girar ${p.overlayRotation * 90}° (R)</button>
             </div>
             <div class="shape-grid">
               ${OVERLAY_SHAPE_NAMES.slice(1)
                 .map((name, idx) => {
                   const sid = idx + 1;
                   const shortLabel = name
-                    .replace('Left Semi-Diag ', 'L-')
-                    .replace('Right Semi-Diag ', 'R-')
-                    .replace('Corner ', 'Crn ')
+                    .replace('Left Semi-Diag ', 'Esq-')
+                    .replace('Right Semi-Diag ', 'Dir-')
+                    .replace('Corner ', 'Cant ')
                     .replace('Trapezoid', 'Trap');
                   return `<button class="shape-tile-btn ${p.overlayShape === sid ? 'active' : ''}" data-shape-id="${sid}" title="${name}">
                     ${renderRs2ShapeSvg(sid, p.overlayRotation, getMaterial(p.overlayId).hex)}
@@ -1169,7 +1169,7 @@ export class EditorUI {
                 })
                 .join('')}
             </div>`
-                : `<div class="hint-box">Manual erase removes overlay & clears manual locks directly.</div>`
+                : `<div class="hint-box">Apagar no modo manual remove a cobertura e limpa bloqueios manuais diretamente.</div>`
           }
         </div>`
           : ''
@@ -1180,7 +1180,7 @@ export class EditorUI {
           ? `
         <div class="section">
           <div class="section-title">
-            <span>${p.layer === 'UNDERLAY' ? 'RS2 Blended Underlays' : 'Shaped Overlays'}</span>
+            <span>${p.layer === 'UNDERLAY' ? 'Pisos mesclados' : 'Coberturas com formas'}</span>
             <span>${mats.length}</span>
           </div>
           <div class="swatch-grid">
@@ -1217,7 +1217,7 @@ export class EditorUI {
         p.radius = Number(rInput.value);
         this.updateSliderReadout(
           rInput,
-          `${p.radius} (${p.radius === 0 ? '1 tile' : `${(p.radius * 2 + 1) * 5} ft`})`
+          `${p.radius} (${p.radius === 0 ? '1 célula' : `${(p.radius * 2 + 1) * 5} ft`})`
         );
       };
     }
@@ -1267,16 +1267,22 @@ export class EditorUI {
     const cliffMats = [120, 110, 109, 111, 104].map((id) => getMaterial(id));
     const holeCount = c.grid.countHoles();
 
+    const cliffModeLabels: Record<TerrainCliffMode, string> = {
+      DETECT: 'Detectar',
+      FORCE: 'Forçar',
+      ERASE: 'Apagar',
+    };
+
     this.inspectorEl.innerHTML = `
       <div class="section">
         <div class="section-title">
           <span>Penhascos e aberturas</span>
-          <span>${sub === 'cliff' ? 'Rock Faces' : sub === 'hole' ? `${holeCount} holes` : 'Vertex AO'}</span>
+          <span>${sub === 'cliff' ? 'Faces rochosas' : sub === 'hole' ? `${holeCount} ${holeCount === 1 ? 'abertura' : 'aberturas'}` : 'Sombra (AO)'}</span>
         </div>
         <div class="grid-3">
-          <button class="btn small ${sub === 'cliff' ? 'active' : ''}" data-csub="cliff" title="Paint faceted cliff rock faces on hillsides">Penhasco</button>
-          <button class="btn small ${sub === 'hole' ? 'active' : ''}" data-csub="hole" title="Punch or fill terrain cutout holes (reveals Interior layer below)">Abertura</button>
-          <button class="btn small ${sub === 'shadow' ? 'active' : ''}" data-csub="shadow" title="Paint dark ambient shadow into cave mouths & cliff bases">Sombra</button>
+          <button class="btn small ${sub === 'cliff' ? 'active' : ''}" data-csub="cliff" title="Pintar faces rochosas facetadas em encostas">Penhasco</button>
+          <button class="btn small ${sub === 'hole' ? 'active' : ''}" data-csub="hole" title="Abrir ou preencher recortes no terreno (revela a camada Interior abaixo)">Abertura</button>
+          <button class="btn small ${sub === 'shadow' ? 'active' : ''}" data-csub="shadow" title="Pintar sombra ambiente em entradas de cavernas e bases de penhascos">Sombra</button>
         </div>
       </div>
 
@@ -1287,15 +1293,15 @@ export class EditorUI {
           <div class="section-title">Pincel de penhascos</div>
           <div class="grid-3">
             ${(['DETECT', 'FORCE', 'ERASE'] as TerrainCliffMode[])
-              .map((m) => `<button class="btn small ${cl.mode === m ? 'active' : ''}" data-cmode="${m}">${m}</button>`)
+              .map((m) => `<button class="btn small ${cl.mode === m ? 'active' : ''}" data-cmode="${m}">${cliffModeLabels[m]}</button>`)
               .join('')}
           </div>
           <div class="field">
-            <div class="field-row"><span>Raio ([ / ])</span><strong>${cl.radius} tiles</strong></div>
+            <div class="field-row"><span>Raio ([ / ])</span><strong>${cl.radius} ${cl.radius === 1 ? 'célula' : 'células'}</strong></div>
             <input type="range" id="cl-radius" min="0" max="8" step="1" value="${cl.radius}" />
           </div>
           <div class="field">
-            <div class="field-row"><span>Inclinação mínima</span><strong>${heightUnitsToFeet(cl.slopeThreshold).toFixed(1)} ft/tile</strong></div>
+            <div class="field-row"><span>Inclinação mínima</span><strong>${heightUnitsToFeet(cl.slopeThreshold).toFixed(1)} ft/célula</strong></div>
             <input type="range" id="cl-thresh" min="24" max="160" step="8" value="${cl.slopeThreshold}" />
           </div>
           <div class="swatch-grid">
@@ -1310,7 +1316,7 @@ export class EditorUI {
               .join('')}
           </div>
           <div class="hint-box">
-            <strong>Detectar</strong> applies faceted rock only on steep slopes. Use <strong>Rocha da caverna</strong> to match Greyvein stone seamlessly.
+            <strong>Detectar</strong> aplica rocha facetada apenas em encostas íngremes. Use <strong>Rocha da caverna</strong> para combinar perfeitamente com pedra subterrânea.
           </div>
         </div>`
           : sub === 'hole'
@@ -1318,7 +1324,7 @@ export class EditorUI {
         <div class="section">
           <div class="section-title">
             <span>Recorte do terreno</span>
-            <span>${holeCount} holes</span>
+            <span>${holeCount} ${holeCount === 1 ? 'abertura' : 'aberturas'}</span>
           </div>
           <div class="grid-2">
             <button class="btn small ${hb.action === 'CUTOUT' ? 'active' : ''}" data-hact="CUTOUT">Abrir</button>
@@ -1329,19 +1335,19 @@ export class EditorUI {
             <button class="btn small ${hb.shape === 'SQUARE' ? 'active' : ''}" data-hshape="SQUARE">Quadrado</button>
           </div>
           <div class="field">
-            <div class="field-row"><span>Raio ([ / ])</span><strong>${hb.radius} (${hb.radius === 0 ? '1 tile' : `${(hb.radius * 2 + 1) * 5} ft`})</strong></div>
+            <div class="field-row"><span>Raio ([ / ])</span><strong>${hb.radius} (${hb.radius === 0 ? '1 célula' : `${(hb.radius * 2 + 1) * 5} ft`})</strong></div>
             <input type="range" id="hl-radius" min="0" max="6" step="1" value="${hb.radius}" />
           </div>
-          <button class="btn small" id="hl-restore-all" ${holeCount === 0 ? 'disabled' : ''}>Restore All Holes (${holeCount})</button>
+          <button class="btn small" id="hl-restore-all" ${holeCount === 0 ? 'disabled' : ''}>Restaurar todas as aberturas (${holeCount})</button>
           <div class="hint-box">
-            Punch a 1–2 tile entrance opening on <strong>Superfície</strong> without changing your hill's shape — the <strong>Interior</strong> layer sits directly below (press <strong>L</strong> to switch layers). Hold <strong>Shift</strong> to fill restore.
+            Abra uma entrada de 1–2 células na <strong>Superfície</strong> sem alterar o formato da colina — a camada <strong>Interior</strong> fica logo abaixo (pressione <strong>L</strong> para alternar). Segure <strong>Shift</strong> para preencher.
           </div>
         </div>`
             : `
         <div class="section">
           <div class="section-title">
             <span>Sombras dos vértices</span>
-            <span>${sb.action === 'DARKEN' ? 'Darken' : 'Erase'}</span>
+            <span>${sb.action === 'DARKEN' ? 'Escurecer' : 'Clarear'}</span>
           </div>
           <div class="grid-2">
             <button class="btn small ${sb.action === 'DARKEN' ? 'active' : ''}" data-sact="DARKEN">Escurecer</button>
@@ -1352,7 +1358,7 @@ export class EditorUI {
             <button class="btn small ${sb.shape === 'SQUARE' ? 'active' : ''}" data-sshape="SQUARE">Quadrado</button>
           </div>
           <div class="field">
-            <div class="field-row"><span>Raio ([ / ])</span><strong>${sb.radius} tiles</strong></div>
+            <div class="field-row"><span>Raio ([ / ])</span><strong>${sb.radius} ${sb.radius === 1 ? 'célula' : 'células'}</strong></div>
             <input type="range" id="sh-radius" min="0" max="8" step="1" value="${sb.radius}" />
           </div>
           <div class="field">
@@ -1365,7 +1371,7 @@ export class EditorUI {
           </div>
           <button class="btn small" id="sh-clear-all">Limpar sombras pintadas</button>
           <div class="hint-box">
-            Brush soft recessed shadow onto cave mouths, cliff bases, and under overhangs. Hold <strong>Shift</strong> to lighten.
+            Pinte sombras suaves em bocas de caverna, bases de penhascos e sob saliências. Segure <strong>Shift</strong> para clarear.
           </div>
         </div>`
       }
@@ -1373,7 +1379,7 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">
           <span>Camada interna</span>
-          <span id="cl-int-depth-badge">${c.activeLayer === 'interior' ? 'Active' : `-${c.interiorDepthFeet} ft`}</span>
+          <span id="cl-int-depth-badge">${c.activeLayer === 'interior' ? 'Ativa' : `-${c.interiorDepthFeet} ft`}</span>
         </div>
         <div class="grid-2">
           <button class="btn small ${c.activeLayer === 'surface' ? 'active' : ''}" data-clayer="surface">Superfície</button>
@@ -1384,7 +1390,7 @@ export class EditorUI {
           <input type="range" id="cl-int-depth" min="6" max="30" step="2" value="${c.interiorDepthFeet}" />
         </div>
         <div class="hint-box">
-          Your <strong>Superfície</strong> terrain keeps its exact shape and acts naturally as the cave roof. Switch to <strong>Interior</strong> (<strong>L</strong>) to sculpt, paint, and furnish caves underneath.
+          Sua <strong>Superfície</strong> mantém o formato exato e funciona naturalmente como teto da caverna. Alterne para o <strong>Interior</strong> (<strong>L</strong>) para esculpir, pintar e mobiliar cavernas abaixo.
         </div>
       </div>
     `;
@@ -1426,14 +1432,14 @@ export class EditorUI {
     if (rEl) {
       rEl.oninput = () => {
         cl.radius = Number(rEl.value);
-        this.updateSliderReadout(rEl, `${cl.radius} tiles`);
+        this.updateSliderReadout(rEl, `${cl.radius} ${cl.radius === 1 ? 'célula' : 'células'}`);
       };
     }
     const tEl = this.inspectorEl.querySelector<HTMLInputElement>('#cl-thresh');
     if (tEl) {
       tEl.oninput = () => {
         cl.slopeThreshold = Number(tEl.value);
-        this.updateSliderReadout(tEl, `${heightUnitsToFeet(cl.slopeThreshold).toFixed(1)} ft/tile`);
+        this.updateSliderReadout(tEl, `${heightUnitsToFeet(cl.slopeThreshold).toFixed(1)} ft/célula`);
       };
     }
 
@@ -1456,7 +1462,7 @@ export class EditorUI {
         hb.radius = Number(hlRad.value);
         this.updateSliderReadout(
           hlRad,
-          `${hb.radius} (${hb.radius === 0 ? '1 tile' : `${(hb.radius * 2 + 1) * 5} ft`})`
+          `${hb.radius} (${hb.radius === 0 ? '1 célula' : `${(hb.radius * 2 + 1) * 5} ft`})`
         );
       };
     }
@@ -1482,7 +1488,7 @@ export class EditorUI {
     if (shRad) {
       shRad.oninput = () => {
         sb.radius = Number(shRad.value);
-        this.updateSliderReadout(shRad, `${sb.radius} tiles`);
+        this.updateSliderReadout(shRad, `${sb.radius} ${sb.radius === 1 ? 'célula' : 'células'}`);
       };
     }
     const shStr = this.inspectorEl.querySelector<HTMLInputElement>('#sh-str');
@@ -1507,6 +1513,7 @@ export class EditorUI {
 
   private renderAssetInspector(): void {
     const a = this.controller.assetTool;
+    const tx = this.controller.getActiveAssetTransformState();
     const mgr = this.controller.assets;
     const packs = mgr.getPacks();
     const packCounts = countAssetsByPack(mgr.entries);
@@ -1529,7 +1536,7 @@ export class EditorUI {
       const entries = [...counts.entries()].sort((x, y) => y[1] - x[1]);
       const head = entries.slice(0, 3).map(([name, count]) => `${count}× ${escapeHtml(name)}`);
       if (entries.length > 3) {
-        head.push(`+${entries.length - 3} more`);
+        head.push(`+${entries.length - 3} mais`);
       }
       return head.join(' · ');
     })();
@@ -1560,30 +1567,30 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">
           <span>Objetos</span>
-          <span>${layerPlacedCount} on ${layerLabel}</span>
+          <span>${layerPlacedCount} em ${layerLabel}</span>
         </div>
         <div class="grid-3">
-          <button class="btn small ${a.subMode === 'place' ? 'active' : ''}" data-asub="place" title="Hover shows live 3D ghost preview; click places asset">Colocar</button>
-          <button class="btn small ${a.subMode === 'select' ? 'active' : ''}" data-asub="select" title="Click to select · Shift+Click to toggle · Drag empty space to box-select multiple props">Selecionar</button>
-          <button class="btn small ${a.subMode === 'replace' ? 'active' : ''}" data-asub="replace" title="Click any placed prop to swap it with the selected catalog model">Trocar</button>
+          <button class="btn small ${a.subMode === 'place' ? 'active' : ''}" data-asub="place" title="Mostra prévia 3D ao passar o mouse; clique para posicionar">Colocar</button>
+          <button class="btn small ${a.subMode === 'select' ? 'active' : ''}" data-asub="select" title="Clique seleciona · Shift+Clique alterna · Arraste no vazio para seleção em caixa">Selecionar</button>
+          <button class="btn small ${a.subMode === 'replace' ? 'active' : ''}" data-asub="replace" title="Clique em qualquer objeto no mapa para trocá-lo pelo modelo selecionado">Trocar</button>
         </div>
         <div class="grid-4">
-          <button class="btn small ${a.snapMode === 'center' ? 'active' : ''}" data-snap="center" title="Snap to tile/footprint center">Centro</button>
-          <button class="btn small ${a.snapMode === 'corner' ? 'active' : ''}" data-snap="corner" title="Snap to tile vertex corner">Canto</button>
-          <button class="btn small ${a.snapMode === 'wall' ? 'active' : ''}" data-snap="wall" title="WorldLab Wall-Decoration snap: attach to wall faces or tile edges at authored mount height">Parede</button>
-          <button class="btn small ${a.snapMode === 'free' ? 'active' : ''}" data-snap="free" title="Free continuous placement">Livre</button>
+          <button class="btn small ${a.snapMode === 'center' ? 'active' : ''}" data-snap="center" title="Encaixar no centro da célula">Centro</button>
+          <button class="btn small ${a.snapMode === 'corner' ? 'active' : ''}" data-snap="corner" title="Encaixar no vértice/canto da célula">Canto</button>
+          <button class="btn small ${a.snapMode === 'wall' ? 'active' : ''}" data-snap="wall" title="Fixar em faces de parede ou arestas da célula na altura correta">Parede</button>
+          <button class="btn small ${a.snapMode === 'free' ? 'active' : ''}" data-snap="free" title="Posicionamento livre sem grade">Livre</button>
         </div>
         ${
           a.snapMode !== 'wall'
             ? `
-          <label class="checkbox-row" title="Raycast against placed models to stack towers, roofs, crates, or braziers flush on top">
+          <label class="checkbox-row" title="Detecta modelos abaixo do cursor para empilhar torres, telhados, caixas ou braseiros sobre o topo">
             <input type="checkbox" id="as-stack" ${a.stackOnModels ? 'checked' : ''} />
-            <span>Stack on Models (fit onto tops · green frame)</span>
+            <span>Empilhar sobre modelos (encaixe no topo · borda verde)</span>
           </label>`
             : ''
         }
-        <label class="checkbox-row" title="Place model purely as visual decoration, disabling all floor and obstacle collision">
-          <input type="checkbox" id="as-decoration" ${a.decoration ? 'checked' : ''} />
+        <label class="checkbox-row" title="Coloca o modelo apenas como decoração visual, desativando colisão de piso e obstáculos">
+          <input type="checkbox" id="as-decoration" ${tx.decoration ? 'checked' : ''} />
           <span>Decoração sem colisão</span>
         </label>
         ${
@@ -1592,17 +1599,17 @@ export class EditorUI {
           <div class="field">
             <div class="field-row"><span>Decoração de parede</span><strong>Montagem</strong></div>
             <div class="grid-2">
-              <button class="btn small ${a.wallDecorMode === 'straight_offset' ? 'active' : ''}" data-wmode="straight_offset" title="Offset outward by supporting wall thickness">Distância da parede</button>
-              <button class="btn small ${a.wallDecorMode === 'straight_no_offset' ? 'active' : ''}" data-wmode="straight_no_offset" title="Flush directly on tile edge / wall face">Rente</button>
-              <button class="btn small ${a.wallDecorMode === 'diagonal_offset' ? 'active' : ''}" data-wmode="diagonal_offset" title="Diagonal wall outer face (+45°)">Exterior</button>
-              <button class="btn small ${a.wallDecorMode === 'diagonal_no_offset' ? 'active' : ''}" data-wmode="diagonal_no_offset" title="Diagonal wall inner face (+225°)">Interior</button>
+              <button class="btn small ${a.wallDecorMode === 'straight_offset' ? 'active' : ''}" data-wmode="straight_offset" title="Deslocar para fora pela espessura da parede de apoio">Distância da parede</button>
+              <button class="btn small ${a.wallDecorMode === 'straight_no_offset' ? 'active' : ''}" data-wmode="straight_no_offset" title="Rente à aresta da célula ou face da parede">Rente</button>
+              <button class="btn small ${a.wallDecorMode === 'diagonal_offset' ? 'active' : ''}" data-wmode="diagonal_offset" title="Face externa de parede diagonal (+45°)">Exterior</button>
+              <button class="btn small ${a.wallDecorMode === 'diagonal_no_offset' ? 'active' : ''}" data-wmode="diagonal_no_offset" title="Face interna de parede diagonal (+225°)">Interior</button>
             </div>
           </div>
           <div class="field">
-            <div class="field-row"><span>Alinhamento</span><strong>${a.wallEdgeAlign === 'corner' ? 'Corner' : 'Center'}</strong></div>
+            <div class="field-row"><span>Alinhamento</span><strong>${a.wallEdgeAlign === 'corner' ? 'Canto' : 'Centro'}</strong></div>
             <div class="grid-2">
-              <button class="btn small ${a.wallEdgeAlign === 'center' ? 'active' : ''}" data-walign="center" title="Center along the hovered tile edge (1-tile / odd-width models)">Centro</button>
-              <button class="btn small ${a.wallEdgeAlign === 'corner' ? 'active' : ''}" data-walign="corner" title="Snap to tile corner along the edge (2-tile / even-width models)">Canto</button>
+              <button class="btn small ${a.wallEdgeAlign === 'center' ? 'active' : ''}" data-walign="center" title="Centralizar na aresta da célula (modelos de largura ímpar)">Centro</button>
+              <button class="btn small ${a.wallEdgeAlign === 'corner' ? 'active' : ''}" data-walign="corner" title="Encaixar no canto da célula ao longo da aresta (modelos de largura par)">Canto</button>
             </div>
           </div>
           <div class="field">
@@ -1610,7 +1617,7 @@ export class EditorUI {
             <input type="range" id="as-woff" min="-1" max="2" step="0.2" value="${a.wallOffsetFeet}" />
           </div>
           <div class="hint-box">
-            Hover any placed <strong>wall, tower, or passage</strong> (amber frame) or tile edge (cyan frame) to mount torches, cressets, banners, canopies, and signs at authored height.
+            Passe o mouse sobre qualquer <strong>parede, torre ou passagem</strong> (borda âmbar) ou aresta de célula (borda ciano) para fixar tochas, braseiros, estandartes, toldos e placas na altura correta.
           </div>`
             : ''
         }
@@ -1622,17 +1629,17 @@ export class EditorUI {
         <div class="section">
           <div class="section-title">
             <span>Objetos selecionados</span>
-            <span>${selectedProps.length} selected</span>
+            <span>${selectedProps.length} selecionados</span>
           </div>
           <div class="hint-box" style="margin-bottom:6px">
             ${multiSummary}
           </div>
           <div class="grid-2">
-            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${selectedProps.length} selected props with '${escapeHtml(a.selectedAsset?.name ?? '')}'">
-              Replace Selected (${selectedProps.length})
+            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Trocar todos os ${selectedProps.length} objetos selecionados por '${escapeHtml(a.selectedAsset?.name ?? '')}'">
+              Trocar selecionados (${selectedProps.length})
             </button>
-            <button class="btn small" id="as-select-all" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Select all placed props on ${layerLabel} (Ctrl+A)">
-              Select All (${layerPlacedCount})
+            <button class="btn small" id="as-select-all" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Selecionar todos os objetos em ${layerLabel} (Ctrl+A)">
+              Selecionar todos (${layerPlacedCount})
             </button>
           </div>
           <label class="checkbox-row">
@@ -1640,13 +1647,13 @@ export class EditorUI {
             <span>Manter tamanho ao trocar</span>
           </label>
           <div class="grid-3">
-            <button class="btn small" id="as-dup" title="Duplicate selected group (Ctrl+D)">Duplicate (${selectedProps.length})</button>
-            <button class="btn small danger" id="as-del-sel" title="Delete all selected props (Del)">Delete (${selectedProps.length})</button>
-            <button class="btn small" id="as-desel" title="Clear selection (Esc)">Desmarcar</button>
+            <button class="btn small" id="as-dup" title="Duplicar grupo selecionado (Ctrl+D)">Duplicar (${selectedProps.length})</button>
+            <button class="btn small danger" id="as-del-sel" title="Excluir todos os objetos selecionados (Del)">Excluir (${selectedProps.length})</button>
+            <button class="btn small" id="as-desel" title="Limpar seleção (Esc)">Desmarcar</button>
           </div>
           ${
             anySelectedElevated
-              ? `<button class="btn small" id="as-drop-ground" title="Reset elevation offset to 0 ft on all selected props">Colocar todos no chão</button>`
+              ? `<button class="btn small" id="as-drop-ground" title="Zerar a elevação (0 ft) em todos os objetos selecionados">Colocar todos no chão</button>`
               : ''
           }
         </div>`
@@ -1664,7 +1671,7 @@ export class EditorUI {
           ${
             isCaveMouthEntry(selectedProp.entry) || selectedProp.caveVoidEnabled
               ? `
-            <label class="checkbox-row" title="Optional unlit pitch-black receding tunnel shell for dead-end scenic entrances">
+            <label class="checkbox-row" title="Túnel escuro opcional sem iluminação para entradas cênicas sem saída">
               <input type="checkbox" id="as-sel-void" ${selectedProp.caveVoidEnabled ? 'checked' : ''} />
               <span>Fundo escuro de caverna</span>
             </label>`
@@ -1690,11 +1697,11 @@ export class EditorUI {
             })()
           }
           <div class="grid-2">
-            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap this prop in-place with '${escapeHtml(a.selectedAsset?.name ?? '')}'">
-              Replace w/ Pick
+            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Trocar este objeto pelo modelo '${escapeHtml(a.selectedAsset?.name ?? '')}'">
+              Trocar pelo escolhido
             </button>
-            <button class="btn small" id="as-replace-all" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${sameTypeCount} '${escapeHtml(selectedProp.entry.name)}' props on the map">
-              Replace All (${sameTypeCount})
+            <button class="btn small" id="as-replace-all" ${a.selectedAsset ? '' : 'disabled'} title="Trocar todos os ${sameTypeCount} objetos '${escapeHtml(selectedProp.entry.name)}' no mapa">
+              Trocar todos (${sameTypeCount})
             </button>
           </div>
           <label class="checkbox-row">
@@ -1708,7 +1715,7 @@ export class EditorUI {
           </div>
           ${
             Math.abs(selectedProp.yOffsetFeet) > 0.1
-              ? `<button class="btn small" id="as-drop-ground" title="Reset elevation offset to 0 ft">Drop to Ground (currently ${selectedProp.yOffsetFeet >= 0 ? '+' : ''}${selectedProp.yOffsetFeet.toFixed(1)} ft)</button>`
+              ? `<button class="btn small" id="as-drop-ground" title="Zerar a elevação relativa para 0 ft">Colocar no chão (atual ${selectedProp.yOffsetFeet >= 0 ? '+' : ''}${selectedProp.yOffsetFeet.toFixed(1)} ft)</button>`
               : ''
           }
         </div>`
@@ -1717,13 +1724,13 @@ export class EditorUI {
         <div class="section">
           <div class="section-title">
             <span>Seleção múltipla</span>
-            <span>${layerPlacedCount} on ${layerLabel}</span>
+            <span>${layerPlacedCount} em ${layerLabel}</span>
           </div>
           <div class="hint-box" style="margin-bottom:6px">
-            <strong>Click</strong> a prop, <strong>Shift+Click</strong> to toggle, or <strong>drag a box</strong> on empty space to select multiple objects.
+            <strong>Clique</strong> num objeto, <strong>Shift+Clique</strong> para alternar ou <strong>arraste uma caixa</strong> no espaço vazio para selecionar vários objetos.
           </div>
-          <button class="btn small" id="as-select-all" style="width:100%" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Select all placed props on ${layerLabel} (Ctrl+A)">
-            Select All on ${layerLabel} (${layerPlacedCount})
+          <button class="btn small" id="as-select-all" style="width:100%" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Selecionar todos os objetos em ${layerLabel} (Ctrl+A)">
+            Selecionar todos em ${layerLabel} (${layerPlacedCount})
           </button>
         </div>`
               : ''
@@ -1731,8 +1738,8 @@ export class EditorUI {
 
       <div class="section">
         <button type="button" class="section-title section-toggle" id="as-toggle-transform" aria-expanded="${!this.assetTransformCollapsed}">
-          <span>${this.assetTransformCollapsed ? '▸' : '▾'} Resize & Transform</span>
-          <span>${this.assetTransformCollapsed ? `${a.scaleX.toFixed(2)}× · ${Math.round(a.rotationDegrees)}°` : selectedProp ? 'Live Edit' : 'Ghost Preview'}</span>
+          <span>${this.assetTransformCollapsed ? '▸' : '▾'} Tamanho e transformação</span>
+          <span>${this.assetTransformCollapsed ? `${tx.scaleX.toFixed(2)}× · ${Math.round(tx.rotationDegrees)}°` : selectedProp ? 'Edição ao vivo' : 'Prévia'}</span>
         </button>
         ${
           this.assetTransformCollapsed
@@ -1741,9 +1748,9 @@ export class EditorUI {
         <div class="field">
           <div class="field-row"><span>Escala</span></div>
           <select id="as-scale-policy">
-            <option value="auto_dnd" ${a.scalePolicy === 'auto_dnd' ? 'selected' : ''}>Automática (grade de 5 ft)</option>
-            <option value="tile_1_5m" ${a.scalePolicy === 'tile_1_5m' ? 'selected' : ''}>Por célula (1,5 m / 5 ft)</option>
-            <option value="metric_1_0m" ${a.scalePolicy === 'metric_1_0m' ? 'selected' : ''}>Original (1 m)</option>
+            <option value="auto_dnd" ${tx.scalePolicy === 'auto_dnd' ? 'selected' : ''}>Automática (grade de 5 ft)</option>
+            <option value="tile_1_5m" ${tx.scalePolicy === 'tile_1_5m' ? 'selected' : ''}>Por célula (1,5 m / 5 ft)</option>
+            <option value="metric_1_0m" ${tx.scalePolicy === 'metric_1_0m' ? 'selected' : ''}>Original (1 m)</option>
           </select>
         </div>
 
@@ -1751,61 +1758,61 @@ export class EditorUI {
           ${scalePresets
             .map(
               (preset) =>
-                `<button class="btn small ${Math.abs(a.scaleX - preset) < 0.02 && a.uniformScale ? 'active' : ''}" data-spreset="${preset}">${preset}×</button>`
+                `<button class="btn small ${Math.abs(tx.scaleX - preset) < 0.02 && tx.uniformScale ? 'active' : ''}" data-spreset="${preset}">${preset}×</button>`
             )
             .join('')}
         </div>
 
         <label class="checkbox-row">
-          <input type="checkbox" id="as-uniform" ${a.uniformScale ? 'checked' : ''} />
+          <input type="checkbox" id="as-uniform" ${tx.uniformScale ? 'checked' : ''} />
           <span>Escala uniforme ([ / ] ou − / +)</span>
         </label>
 
         ${
-          a.uniformScale
+          tx.uniformScale
             ? `
           <div class="field">
-            <div class="field-row"><span>Escala uniforme</span><strong>${a.scaleX.toFixed(2)}×</strong></div>
-            <input type="range" id="as-scale-u" min="0.2" max="4.0" step="0.05" value="${a.scaleX}" />
+            <div class="field-row"><span>Escala uniforme</span><strong>${tx.scaleX.toFixed(2)}×</strong></div>
+            <input type="range" id="as-scale-u" min="0.2" max="4.0" step="0.05" value="${tx.scaleX}" />
           </div>`
             : `
           <div class="field">
-            <div class="field-row"><span>Largura (X)</span><strong>${a.scaleX.toFixed(2)}×</strong></div>
-            <input type="range" id="as-scale-x" min="0.2" max="4.0" step="0.05" value="${a.scaleX}" />
+            <div class="field-row"><span>Largura (X)</span><strong>${tx.scaleX.toFixed(2)}×</strong></div>
+            <input type="range" id="as-scale-x" min="0.2" max="4.0" step="0.05" value="${tx.scaleX}" />
           </div>
           <div class="field">
-            <div class="field-row"><span>Altura (Y)</span><strong>${a.scaleY.toFixed(2)}×</strong></div>
-            <input type="range" id="as-scale-y" min="0.2" max="4.0" step="0.05" value="${a.scaleY}" />
+            <div class="field-row"><span>Altura (Y)</span><strong>${tx.scaleY.toFixed(2)}×</strong></div>
+            <input type="range" id="as-scale-y" min="0.2" max="4.0" step="0.05" value="${tx.scaleY}" />
           </div>
           <div class="field">
-            <div class="field-row"><span>Profundidade (Z)</span><strong>${a.scaleZ.toFixed(2)}×</strong></div>
-            <input type="range" id="as-scale-z" min="0.2" max="4.0" step="0.05" value="${a.scaleZ}" />
+            <div class="field-row"><span>Profundidade (Z)</span><strong>${tx.scaleZ.toFixed(2)}×</strong></div>
+            <input type="range" id="as-scale-z" min="0.2" max="4.0" step="0.05" value="${tx.scaleZ}" />
           </div>`
         }
 
         <div class="grid-2" style="margin-bottom:6px">
           <button
-            class="btn small ${a.flipX ? 'active' : ''}"
+            class="btn small ${tx.flipX ? 'active' : ''}"
             id="as-flip-x"
-            title="Mirror prop horizontally along its local X axis (F)"
+            title="Espelhar objeto horizontalmente no eixo X local (F)"
           >
-            Flip Horizontal (F)${a.flipX ? ' ✓' : ''}
+            Espelhar horizontal (F)${tx.flipX ? ' ✓' : ''}
           </button>
           <button
             class="btn small ${a.showRotationGizmo ? 'active' : ''}"
             id="as-gizmo-toggle"
-            title="Show or hide 3D axis rotation gizmo on selected prop (G)"
+            title="Mostrar ou ocultar o gizmo de rotação 3D no objeto selecionado (G)"
           >
-            3D Gizmo (G)${a.showRotationGizmo ? ' ✓' : ''}
+            Gizmo 3D (G)${a.showRotationGizmo ? ' ✓' : ''}
           </button>
         </div>
 
         <div class="field">
           <div class="field-row">
-            <span><strong style="color:#42eb70">Y</strong> Yaw (R / Shift+R)</span>
-            <strong>${Math.round(a.rotationDegrees)}°</strong>
+            <span><strong style="color:#42eb70">Y</strong> Giro (R / Shift+R)</span>
+            <strong>${Math.round(tx.rotationDegrees)}°</strong>
           </div>
-          <input type="range" id="as-rot-slider" min="0" max="355" step="5" value="${Math.round(a.rotationDegrees)}" />
+          <input type="range" id="as-rot-slider" min="0" max="355" step="5" value="${Math.round(tx.rotationDegrees)}" />
           <div class="grid-3">
             <button class="btn small" id="as-rot-90">+90°</button>
             <button class="btn small" id="as-rot-15">+15°</button>
@@ -1815,10 +1822,10 @@ export class EditorUI {
 
         <div class="field">
           <div class="field-row">
-            <span><strong style="color:#f54747">X</strong> Pitch (X / Shift+X)</span>
-            <strong>${Math.round(a.rotationXDegrees)}°</strong>
+            <span><strong style="color:#f54747">X</strong> Inclinação (X / Shift+X)</span>
+            <strong>${Math.round(tx.rotationXDegrees)}°</strong>
           </div>
-          <input type="range" id="as-rot-x-slider" min="0" max="355" step="5" value="${Math.round(a.rotationXDegrees)}" />
+          <input type="range" id="as-rot-x-slider" min="0" max="355" step="5" value="${Math.round(tx.rotationXDegrees)}" />
           <div class="grid-3">
             <button class="btn small" id="as-rot-x-90">+90°</button>
             <button class="btn small" id="as-rot-x-15">+15°</button>
@@ -1828,10 +1835,10 @@ export class EditorUI {
 
         <div class="field">
           <div class="field-row">
-            <span><strong style="color:#4d9eff">Z</strong> Roll (Z / Shift+Z)</span>
-            <strong>${Math.round(a.rotationZDegrees)}°</strong>
+            <span><strong style="color:#4d9eff">Z</strong> Rolagem (Z / Shift+Z)</span>
+            <strong>${Math.round(tx.rotationZDegrees)}°</strong>
           </div>
-          <input type="range" id="as-rot-z-slider" min="0" max="355" step="5" value="${Math.round(a.rotationZDegrees)}" />
+          <input type="range" id="as-rot-z-slider" min="0" max="355" step="5" value="${Math.round(tx.rotationZDegrees)}" />
           <div class="grid-3">
             <button class="btn small" id="as-rot-z-90">+90°</button>
             <button class="btn small" id="as-rot-z-15">+15°</button>
@@ -1840,25 +1847,25 @@ export class EditorUI {
         </div>
 
         ${
-          a.rotationDegrees !== 0 || a.rotationXDegrees !== 0 || a.rotationZDegrees !== 0
+          tx.rotationDegrees !== 0 || tx.rotationXDegrees !== 0 || tx.rotationZDegrees !== 0
             ? `<button class="btn small" id="as-rot-reset-all" style="width:100%;margin-bottom:6px">Zerar rotação</button>`
             : ''
         }
 
         ${
           selectedProp && a.showRotationGizmo
-            ? `<div class="hint-box" style="margin-bottom:6px">Drag the <strong style="color:#f54747">X</strong>, <strong style="color:#42eb70">Y</strong>, or <strong style="color:#4d9eff">Z</strong> gizmo rings in the viewport to rotate directly (hold <strong>Shift</strong> for 15° snap).</div>`
+            ? `<div class="hint-box" style="margin-bottom:6px">Arraste os anéis <strong style="color:#f54747">X</strong>, <strong style="color:#42eb70">Y</strong> ou <strong style="color:#4d9eff">Z</strong> no cenário para girar diretamente (segure <strong>Shift</strong> para passos de 15°).</div>`
             : ''
         }
 
         <div class="field">
-          <div class="field-row"><span>Elevação relativa</span><strong>${(selectedProp ? selectedProp.yOffsetFeet : a.yOffsetFeet) >= 0 ? '+' : ''}${(selectedProp ? selectedProp.yOffsetFeet : a.yOffsetFeet).toFixed(1)} ft</strong></div>
-          <input type="range" id="as-yoff" min="-10" max="40" step="0.5" value="${selectedProp ? selectedProp.yOffsetFeet : a.yOffsetFeet}" />
+          <div class="field-row"><span>Elevação relativa</span><strong>${tx.yOffsetFeet >= 0 ? '+' : ''}${tx.yOffsetFeet.toFixed(1)} ft</strong></div>
+          <input type="range" id="as-yoff" min="-10" max="40" step="0.5" value="${tx.yOffsetFeet}" />
         </div>
 
         <div class="grid-2">
           <button class="btn small" id="as-undo">Desfazer último objeto</button>
-          <button class="btn small danger" id="as-clear">Clear ${layerLabel}</button>
+          <button class="btn small danger" id="as-clear">Limpar ${layerLabel}</button>
         </div>`
         }
       </div>
@@ -1868,15 +1875,15 @@ export class EditorUI {
           <span>Modelos 3D locais</span>
           <span class="asset-title-actions">
             <span>${filtered.length} / ${mgr.entries.length}</span>
-            <span class="asset-view-toggle" role="group" aria-label="Library view mode">
-              <button type="button" class="btn tiny ${this.assetViewMode === 'list' ? 'active' : ''}" data-aview="list" title="List view">Lista</button>
-              <button type="button" class="btn tiny ${this.assetViewMode === 'grid' ? 'active' : ''}" data-aview="grid" title="Thumbnail grid view">Grade</button>
+            <span class="asset-view-toggle" role="group" aria-label="Modo de exibição da biblioteca">
+              <button type="button" class="btn tiny ${this.assetViewMode === 'list' ? 'active' : ''}" data-aview="list" title="Exibição em lista">Lista</button>
+              <button type="button" class="btn tiny ${this.assetViewMode === 'grid' ? 'active' : ''}" data-aview="grid" title="Exibição em grade de miniaturas">Grade</button>
             </span>
             ${hasActiveFilters ? `<button type="button" class="btn tiny" id="as-reset-filters" title="Limpar filtros e busca">Limpar</button>` : ''}
           </span>
         </div>
         <div class="grid-2">
-          <button class="btn small" id="as-add-folder" ${this.assetFoldersBusy ? 'disabled' : ''}>+ Add Folder</button>
+          <button class="btn small" id="as-add-folder" ${this.assetFoldersBusy ? 'disabled' : ''}>+ Adicionar pasta</button>
           <button class="btn small" id="as-reload-folders" ${this.assetFoldersBusy ? 'disabled' : ''}>Recarregar</button>
         </div>
         ${
@@ -1886,8 +1893,8 @@ export class EditorUI {
                   .map(
                     (f) => `
                   <div class="field-row" style="gap:6px;align-items:center" title="${escapeHtml(f.path)}">
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHtml(f.name)}${f.exists ? '' : ' (missing)'}</span>
-                    <button class="btn small" style="padding:2px 6px" data-remove-folder="${escapeHtml(f.path)}" title="Remove folder">×</button>
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHtml(f.name)}${f.exists ? '' : ' (ausente)'}</span>
+                    <button class="btn small" style="padding:2px 6px" data-remove-folder="${escapeHtml(f.path)}" title="Remover pasta">×</button>
                   </div>`
                   )
                   .join('')}
@@ -1903,25 +1910,25 @@ export class EditorUI {
           <div class="asset-active-head">
             ${this.renderAssetThumbHtml(selectedAsset, 'active-thumb')}
             <div class="asset-active-info">
-              <div class="asset-active-name" title="${selectedAsset ? escapeHtml(selectedAsset.name) : 'No model selected'}">
-                ${selectedAsset ? escapeHtml(selectedAsset.name) : 'No model selected'}
+              <div class="asset-active-name" title="${selectedAsset ? escapeHtml(selectedAsset.name) : 'Nenhum modelo selecionado'}">
+                ${selectedAsset ? escapeHtml(selectedAsset.name) : 'Nenhum modelo selecionado'}
               </div>
               <div class="asset-active-meta">
                 ${
                   selectedAsset
-                    ? `<span>${escapeHtml(selectedAsset.pack)} · ${selectedAsset.nominalWidthTiles}×${selectedAsset.nominalLengthTiles} tile (${selectedAsset.nominalWidthTiles * 5}×${selectedAsset.nominalLengthTiles * 5} ft)</span>`
+                    ? `<span>${escapeHtml(selectedAsset.pack)} · ${selectedAsset.nominalWidthTiles}×${selectedAsset.nominalLengthTiles} cél. (${selectedAsset.nominalWidthTiles * 5}×${selectedAsset.nominalLengthTiles * 5} ft)</span>`
                     : `<span>Escolha um modelo</span>`
                 }
               </div>
             </div>
           </div>
           <div class="asset-active-nav">
-            <button type="button" class="btn small" id="as-prev" ${filtered.length === 0 ? 'disabled' : ''} title="Previous model in list (,)">‹</button>
-            <span class="asset-nav-pos" title="Position in current filtered list">
-              ${selectedFilteredIndex >= 0 ? `${selectedFilteredIndex + 1}/${filtered.length}` : selectedAsset ? 'hidden' : `0/${filtered.length}`}
+            <button type="button" class="btn small" id="as-prev" ${filtered.length === 0 ? 'disabled' : ''} title="Modelo anterior na lista (,)">‹</button>
+            <span class="asset-nav-pos" title="Posição na lista filtrada atual">
+              ${selectedFilteredIndex >= 0 ? `${selectedFilteredIndex + 1}/${filtered.length}` : selectedAsset ? 'oculto' : `0/${filtered.length}`}
             </span>
-            <button type="button" class="btn small" id="as-next" ${filtered.length === 0 ? 'disabled' : ''} title="Next model in list (.)">›</button>
-            <button type="button" class="btn small" id="as-locate" ${selectedAsset ? '' : 'disabled'} title="Scroll to selected model in library (clears filters if hidden)">Localizar</button>
+            <button type="button" class="btn small" id="as-next" ${filtered.length === 0 ? 'disabled' : ''} title="Próximo modelo na lista (.)">›</button>
+            <button type="button" class="btn small" id="as-locate" ${selectedAsset ? '' : 'disabled'} title="Rolar até o modelo selecionado na biblioteca (limpa filtros se oculto)">Localizar</button>
           </div>
         </div>
 
@@ -1945,7 +1952,7 @@ export class EditorUI {
         }
 
         <select id="as-pack">
-          <option value="ALL" ${this.assetPackFilter === 'ALL' ? 'selected' : ''}>All Packs (${mgr.entries.length})</option>
+          <option value="ALL" ${this.assetPackFilter === 'ALL' ? 'selected' : ''}>Todos os pacotes (${mgr.entries.length})</option>
           ${packs
             .map(
               (pk) =>
@@ -1976,14 +1983,14 @@ export class EditorUI {
         </div>
 
         <div class="asset-search-wrap">
-          <input type="text" id="as-search" placeholder="Search 3D models (GLB/FBX/OBJ, e.g. stone wall) · /" value="${escapeHtml(this.assetSearch)}" />
-          ${this.assetSearch.length > 0 ? `<button type="button" class="asset-search-clear" id="as-search-clear" title="Clear search (Esc)">×</button>` : ''}
+          <input type="text" id="as-search" placeholder="Buscar modelos 3D (GLB/FBX/OBJ, ex.: parede) · /" value="${escapeHtml(this.assetSearch)}" />
+          ${this.assetSearch.length > 0 ? `<button type="button" class="asset-search-clear" id="as-search-clear" title="Limpar busca (Esc)">×</button>` : ''}
         </div>
 
         <div class="asset-list ${this.assetViewMode === 'grid' ? 'grid-view' : ''} ${this.assetTransformCollapsed ? 'expanded' : ''}">
           ${
             visibleSlice.length === 0
-              ? `<div class="hint-box">No matching 3D models.${hasActiveFilters ? ' Try clearing filters or search.' : ' Add a folder with .glb, .fbx, or .obj files.'}</div>`
+              ? `<div class="hint-box">Nenhum modelo 3D encontrado.${hasActiveFilters ? ' Tente limpar os filtros ou a busca.' : ' Adicione uma pasta com arquivos .glb, .fbx ou .obj.'}</div>`
               : visibleSlice
                   .map((entry) => {
                     const isWall = isWallDecorEntry(entry);
@@ -1991,13 +1998,13 @@ export class EditorUI {
                     const activeCls = selectedAsset?.key === entry.key ? 'active' : '';
                     if (this.assetViewMode === 'grid') {
                       return `
-                  <button type="button" class="asset-item grid-card ${activeCls}" data-asset-key="${escapeHtml(entry.key)}" title="${escapeHtml(entry.name)} · ${escapeHtml(entry.pack)} (${entry.nominalWidthTiles}×${entry.nominalLengthTiles} tile)">
+                  <button type="button" class="asset-item grid-card ${activeCls}" data-asset-key="${escapeHtml(entry.key)}" title="${escapeHtml(entry.name)} · ${escapeHtml(entry.pack)} (${entry.nominalWidthTiles}×${entry.nominalLengthTiles} cél.)">
                     ${this.renderAssetThumbHtml(entry, 'grid-thumb')}
                     <div class="asset-grid-name">${escapeHtml(entry.name)}</div>
                     <div class="asset-grid-meta">
                       <span>${entry.nominalWidthTiles}×${entry.nominalLengthTiles}</span>
                       <span class="badge-row">
-                        ${isWall ? `<span class="cat-badge wall">W</span>` : ''}
+                        ${isWall ? `<span class="cat-badge wall">P</span>` : ''}
                         ${animKind !== 'none' ? `<span class="cat-badge anim">A</span>` : ''}
                         <span class="cat-badge">${getCategoryShortLabel(entry.category)}</span>
                       </span>
@@ -2011,14 +2018,14 @@ export class EditorUI {
                       <div class="asset-item-top">
                         <span class="asset-item-name">${escapeHtml(entry.name)}</span>
                         <span class="badge-row">
-                          ${isWall ? `<span class="cat-badge wall" title="Wall-mounted decoration">PAREDE</span>` : ''}
-                          ${animKind !== 'none' ? `<span class="cat-badge anim" title="Embedded 3D animation">ANIM</span>` : ''}
-                          <span class="cat-badge">${escapeHtml(entry.category)}</span>
+                          ${isWall ? `<span class="cat-badge wall" title="Decoração montada em parede">PAREDE</span>` : ''}
+                          ${animKind !== 'none' ? `<span class="cat-badge anim" title="Animação 3D embutida">ANIM</span>` : ''}
+                          <span class="cat-badge">${getCategoryShortLabel(entry.category)}</span>
                         </span>
                       </div>
                       <div class="asset-item-meta">
                         <span>${escapeHtml(entry.pack)}</span>
-                        <span>${entry.nominalWidthTiles}×${entry.nominalLengthTiles} tile · ${entry.nominalWidthTiles * 5}×${entry.nominalLengthTiles * 5} ft</span>
+                        <span>${entry.nominalWidthTiles}×${entry.nominalLengthTiles} cél. · ${entry.nominalWidthTiles * 5}×${entry.nominalLengthTiles * 5} ft</span>
                       </div>
                     </div>
                   </button>`;
@@ -2027,23 +2034,21 @@ export class EditorUI {
                 (remainingCount > 0
                   ? `
                 <div class="asset-list-more">
-                  <button type="button" class="btn small" id="as-load-more">Show +${Math.min(ASSET_PAGE_SIZE, remainingCount)} more (${remainingCount} left)</button>
+                  <button type="button" class="btn small" id="as-load-more">Mostrar +${Math.min(ASSET_PAGE_SIZE, remainingCount)} (restam ${remainingCount})</button>
                   <button type="button" class="btn small" id="as-show-all">Ver todos</button>
                 </div>`
                   : '')
           }
         </div>
         <div class="hint-box">
-          <strong>Navigate:</strong> <code>,</code> / <code>.</code> prev/next model · <code>/</code> search · <strong>Place:</strong> live 3D ghost · <strong>Alt+Click:</strong> delete.
+          <strong>Navegar:</strong> <code>,</code> / <code>.</code> anterior/próximo · <code>/</code> buscar · <strong>Colocar:</strong> prévia 3D · <strong>Alt+Clique:</strong> excluir.
         </div>
       </div>
     `;
 
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-asub]').forEach((btn) => {
       btn.onclick = () => {
-        a.subMode = btn.dataset.asub as AssetSubMode;
-        this.controller.refreshAssetPreview();
-        this.renderInspector();
+        this.controller.setAssetSubMode(btn.dataset.asub as AssetSubMode);
       };
     });
     const selVoidCb = this.inspectorEl.querySelector<HTMLInputElement>('#as-sel-void');
@@ -2196,17 +2201,13 @@ export class EditorUI {
     const scalePolicySel = this.inspectorEl.querySelector<HTMLSelectElement>('#as-scale-policy');
     if (scalePolicySel) {
       scalePolicySel.onchange = () => {
-        a.scalePolicy = scalePolicySel.value as AssetScalePolicy;
-        this.controller.applyAssetTransformChange({ scalePolicy: a.scalePolicy });
+        this.controller.applyAssetTransformChange({ scalePolicy: scalePolicySel.value as AssetScalePolicy });
       };
     }
 
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-spreset]').forEach((btn) => {
       btn.onclick = () => {
         const v = Number(btn.dataset.spreset);
-        a.scaleX = v;
-        a.scaleY = v;
-        a.scaleZ = v;
         this.controller.applyAssetTransformChange({ scaleX: v, scaleY: v, scaleZ: v });
         this.renderInspector();
       };
@@ -2215,17 +2216,7 @@ export class EditorUI {
     const uniCb = this.inspectorEl.querySelector<HTMLInputElement>('#as-uniform');
     if (uniCb) {
       uniCb.onchange = () => {
-        a.uniformScale = uniCb.checked;
-        if (a.uniformScale) {
-          a.scaleY = a.scaleX;
-          a.scaleZ = a.scaleX;
-          this.controller.applyAssetTransformChange({
-            scaleX: a.scaleX,
-            scaleY: a.scaleX,
-            scaleZ: a.scaleX,
-          });
-        }
-        this.renderInspector();
+        this.controller.setAssetUniformScale(uniCb.checked);
       };
     }
 
@@ -2248,30 +2239,25 @@ export class EditorUI {
 
     bindAssetRange(
       'as-scale-u',
-      (n) => {
-        a.scaleX = n;
-        a.scaleY = n;
-        a.scaleZ = n;
-        return { scaleX: n, scaleY: n, scaleZ: n };
-      },
+      (n) => ({ scaleX: n, scaleY: n, scaleZ: n }),
       (n) => `${n.toFixed(2)}×`
     );
-    bindAssetRange('as-scale-x', (n) => ((a.scaleX = n), { scaleX: n }), (n) => `${n.toFixed(2)}×`);
-    bindAssetRange('as-scale-y', (n) => ((a.scaleY = n), { scaleY: n }), (n) => `${n.toFixed(2)}×`);
-    bindAssetRange('as-scale-z', (n) => ((a.scaleZ = n), { scaleZ: n }), (n) => `${n.toFixed(2)}×`);
+    bindAssetRange('as-scale-x', (n) => ({ scaleX: n }), (n) => `${n.toFixed(2)}×`);
+    bindAssetRange('as-scale-y', (n) => ({ scaleY: n }), (n) => `${n.toFixed(2)}×`);
+    bindAssetRange('as-scale-z', (n) => ({ scaleZ: n }), (n) => `${n.toFixed(2)}×`);
     bindAssetRange(
       'as-rot-slider',
-      (n) => ((a.rotationDegrees = n), { rotationDegrees: n }),
+      (n) => ({ rotationDegrees: n }),
       (n) => `${Math.round(n)}°`
     );
     bindAssetRange(
       'as-rot-x-slider',
-      (n) => ((a.rotationXDegrees = n), { rotationXDegrees: n }),
+      (n) => ({ rotationXDegrees: n }),
       (n) => `${Math.round(n)}°`
     );
     bindAssetRange(
       'as-rot-z-slider',
-      (n) => ((a.rotationZDegrees = n), { rotationZDegrees: n }),
+      (n) => ({ rotationZDegrees: n }),
       (n) => `${Math.round(n)}°`
     );
 
@@ -2564,34 +2550,35 @@ export class EditorUI {
       .filter((item): item is { placed: (typeof item)['placed']; profile: NonNullable<(typeof item)['profile']> } => item.profile !== null);
 
     const lightSwatches: readonly { label: string; hex: string }[] = [
-      { label: 'Torch', hex: '#ff9442' },
-      { label: 'Warm', hex: '#ffd28a' },
-      { label: 'White', hex: '#fff8e8' },
-      { label: 'Ice', hex: '#6ec6ff' },
-      { label: 'Arcane', hex: '#b76eff' },
-      { label: 'Emerald', hex: '#4dff9e' },
-      { label: 'Crimson', hex: '#ff3d4e' },
+      { label: 'Tocha', hex: '#ff9442' },
+      { label: 'Quente', hex: '#ffd28a' },
+      { label: 'Branca', hex: '#fff8e8' },
+      { label: 'Gelo', hex: '#6ec6ff' },
+      { label: 'Arcana', hex: '#b76eff' },
+      { label: 'Esmeralda', hex: '#4dff9e' },
+      { label: 'Carmesim', hex: '#ff3d4e' },
     ];
+    const lightLayerLabel = c.activeLayer === 'interior' ? 'Interior' : 'Superfície';
 
     this.inspectorEl.innerHTML = `
       <div class="section">
         <div class="section-title">
           <span>Luzes pontuais</span>
-          <span>${layerCustomLights.length} on ${c.activeLayer}</span>
+          <span>${layerCustomLights.length} em ${lightLayerLabel}</span>
         </div>
         <div class="grid-3">
-          <button class="btn small ${lt.subMode === 'environment' ? 'active' : ''}" data-lsub="environment" title="Orbit camera while adjusting environment lighting">Órbita</button>
-          <button class="btn small ${lt.subMode === 'place' ? 'active' : ''}" data-lsub="place" title="Click on terrain to add a standalone light (no object required)">+ Add Light</button>
-          <button class="btn small ${lt.subMode === 'select' ? 'active' : ''}" data-lsub="select" title="Click to select or drag a standalone light (Alt+Click deletes)">Selecionar e mover</button>
+          <button class="btn small ${lt.subMode === 'environment' ? 'active' : ''}" data-lsub="environment" title="Girar a câmera enquanto ajusta a iluminação do ambiente">Órbita</button>
+          <button class="btn small ${lt.subMode === 'place' ? 'active' : ''}" data-lsub="place" title="Clique no terreno para adicionar uma luz avulsa (sem precisar de objeto)">+ Nova luz</button>
+          <button class="btn small ${lt.subMode === 'select' ? 'active' : ''}" data-lsub="select" title="Clique para selecionar ou arrastar uma luz avulsa (Alt+Clique exclui)">Selecionar e mover</button>
         </div>
-        <button class="btn small primary" id="lt-add-center" style="margin-top:6px;width:100%">+ Add Light at Map Center</button>
+        <button class="btn small primary" id="lt-add-center" style="margin-top:6px;width:100%">+ Adicionar luz no centro do mapa</button>
 
         <div class="field" style="margin-top:8px">
-          <div class="field-row"><span>${selectedLight ? 'Selected Light Name' : 'New Light Name'}</span></div>
+          <div class="field-row"><span>${selectedLight ? 'Nome da luz selecionada' : 'Nome da nova luz'}</span></div>
           <input type="text" id="lt-cl-name" value="${escapeHtml(selectedLight ? selectedLight.name : lt.name)}" maxlength="80" />
         </div>
         <div class="color-row">
-          <span>${selectedLight ? 'Selected Light Color' : 'New Light Color'}</span>
+          <span>${selectedLight ? 'Cor da luz selecionada' : 'Cor da nova luz'}</span>
           <input type="color" id="lt-cl-col" value="${sanitizeHexColor(selectedLight ? selectedLight.color : lt.color, '#ff9442')}" />
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px">
@@ -2609,8 +2596,8 @@ export class EditorUI {
         <div class="field">
           <div class="field-row"><span>Raio de luz e penumbra</span><strong>${selectedLight ? selectedLight.brightFeet : lt.brightFeet} / ${selectedLight ? selectedLight.dimFeet : lt.dimFeet} ft</strong></div>
           <div class="grid-2">
-            <input type="range" id="lt-cl-bright" min="0" max="120" step="5" value="${selectedLight ? selectedLight.brightFeet : lt.brightFeet}" title="Bright radius (ft)" />
-            <input type="range" id="lt-cl-dim" min="0" max="120" step="5" value="${selectedLight ? selectedLight.dimFeet : lt.dimFeet}" title="Dim radius (ft)" />
+            <input type="range" id="lt-cl-bright" min="0" max="120" step="5" value="${selectedLight ? selectedLight.brightFeet : lt.brightFeet}" title="Raio de luz clara (ft)" />
+            <input type="range" id="lt-cl-dim" min="0" max="120" step="5" value="${selectedLight ? selectedLight.dimFeet : lt.dimFeet}" title="Raio de penumbra (ft)" />
           </div>
         </div>
         <div class="field">
@@ -2641,14 +2628,14 @@ export class EditorUI {
                   .map(
                     (cl) => `
                   <div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;background:${cl.id === lt.selectedLightId ? 'rgba(99,102,241,0.22)' : 'rgba(255,255,255,0.04)'};border:1px solid ${cl.id === lt.selectedLightId ? 'rgba(129,140,248,0.6)' : 'rgba(255,255,255,0.08)'}">
-                    <input type="color" data-lcol="${escapeHtml(cl.id)}" value="${sanitizeHexColor(cl.color, '#ff9442')}" title="Edit light color" style="width:24px;height:22px;padding:0;border:none;background:none;cursor:pointer" />
-                    <button type="button" class="btn small" data-lsel="${escapeHtml(cl.id)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Select (${cl.tileX.toFixed(1)}, ${cl.tileZ.toFixed(1)})">${escapeHtml(cl.name)} <span style="opacity:0.65">${cl.brightFeet}/${cl.dimFeet}ft</span></button>
-                    <button type="button" class="btn small danger" data-ldel="${escapeHtml(cl.id)}" title="Delete light">×</button>
+                    <input type="color" data-lcol="${escapeHtml(cl.id)}" value="${sanitizeHexColor(cl.color, '#ff9442')}" title="Editar cor da luz" style="width:24px;height:22px;padding:0;border:none;background:none;cursor:pointer" />
+                    <button type="button" class="btn small" data-lsel="${escapeHtml(cl.id)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Selecionar (${cl.tileX.toFixed(1)}, ${cl.tileZ.toFixed(1)})">${escapeHtml(cl.name)} <span style="opacity:0.65">${cl.brightFeet}/${cl.dimFeet} ft</span></button>
+                    <button type="button" class="btn small danger" data-ldel="${escapeHtml(cl.id)}" title="Excluir luz">×</button>
                   </div>`,
                   )
                   .join('')}
               </div>`
-            : `<div class="hint-box" style="margin-top:6px">Switch to <strong>+ Add Light</strong> and click anywhere on the terrain to place a light without any 3D object.</div>`
+            : `<div class="hint-box" style="margin-top:6px">Alterne para <strong>+ Nova luz</strong> e clique em qualquer ponto do terreno para posicionar uma luz sem precisar de objeto 3D.</div>`
         }
       </div>
 
@@ -2666,8 +2653,8 @@ export class EditorUI {
         ${
           this.controller.renderer.currentShadingMode !== 'pbr_shadows'
             ? `<div class="hint-box">
-                Switch display to <strong>Flat + Lit</strong> for full real-time torch PointLights &amp; sun shadows on terrain.
-                <button class="btn small primary" id="lt-enable-lit" style="margin-top:6px;width:100%">Usar iluminação plana</button>
+                Mude a exibição para <strong>Plano + Luz</strong> para ver luzes dinâmicas e sombras do sol em tempo real no terreno.
+                <button class="btn small primary" id="lt-enable-lit" style="margin-top:6px;width:100%">Ativar iluminação plana</button>
               </div>`
             : ''
         }
@@ -2676,7 +2663,7 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">
           <span>Fontes de luz dinâmicas</span>
-          <span>${lm.customLightCount} custom · ${lm.propLightCount} props · ${lm.lavaLightCount} lava</span>
+          <span>${lm.customLightCount} pontuais · ${lm.propLightCount} objetos · ${lm.lavaLightCount} lava</span>
         </div>
         <label class="checkbox-row">
           <input type="checkbox" id="lt-pl-en" ${s.pointLightsEnabled ? 'checked' : ''} />
@@ -2691,7 +2678,7 @@ export class EditorUI {
           <input type="range" id="lt-pl-int" min="0.2" max="2.5" step="0.05" value="${s.pointLightIntensity}" />
         </div>
         <div class="field">
-          <div class="field-row"><span>Raio de luz</span><strong>${s.pointLightRangeScale.toFixed(2)}× (~${torchFeet} ft torch)</strong></div>
+          <div class="field-row"><span>Raio de luz</span><strong>${s.pointLightRangeScale.toFixed(2)}× (~${torchFeet} ft tocha)</strong></div>
           <input type="range" id="lt-pl-rng" min="0.5" max="2.0" step="0.05" value="${s.pointLightRangeScale}" />
         </div>
         ${
@@ -2704,7 +2691,7 @@ export class EditorUI {
                       const col = sanitizeHexColor(placed.lightColor, hexCss(profile.color));
                       return `
                     <div style="display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:rgba(255,255,255,0.04)">
-                      <input type="color" data-pcol="${escapeHtml(placed.id)}" value="${col}" title="Edit prop light color" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer" />
+                      <input type="color" data-pcol="${escapeHtml(placed.id)}" value="${col}" title="Editar cor da luz do objeto" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer" />
                       <span style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(placed.entry.name)} <span style="opacity:0.6">(${placed.tileX.toFixed(0)}, ${placed.tileZ.toFixed(0)})</span></span>
                       ${placed.lightColor ? `<button type="button" class="btn small" data-presetcol="${escapeHtml(placed.id)}" title="Restaurar a cor padrão">↺</button>` : ''}
                     </div>`;
@@ -2713,7 +2700,7 @@ export class EditorUI {
                 </div>
               </div>`
             : `<div class="hint-box">
-                Automatically creates flickering 3D point lights for <strong>Tochas de pé</strong>, <strong>Tochas de parede</strong>, <strong>Braseiros</strong>, <strong>Braseiros de parede</strong>, and <strong>Magma / Lava</strong> tiles.
+                Cria automaticamente luzes 3D oscilantes para <strong>Tochas de pé</strong>, <strong>Tochas de parede</strong>, <strong>Braseiros</strong>, <strong>Braseiros de parede</strong> e áreas de <strong>Magma / Lava</strong>.
               </div>`
         }
       </div>
@@ -2787,7 +2774,7 @@ export class EditorUI {
     const clNameEl = this.inspectorEl.querySelector<HTMLInputElement>('#lt-cl-name');
     if (clNameEl) {
       clNameEl.onchange = () => {
-        lt.name = clNameEl.value.trim() || 'Point Light';
+        lt.name = clNameEl.value.trim() || 'Luz pontual';
         if (selectedLight) {
           c.updateCustomLightById(selectedLight.id, { name: lt.name }, true);
         }
@@ -3009,7 +2996,7 @@ export class EditorUI {
     bindNum(
       'lt-pl-rng',
       (n) => { c.patchLightingSettings({ pointLightRangeScale: n }, 'lighting:pointLightRangeScale', false); },
-      (n) => `${n.toFixed(2)}× (~${Math.round((9.5 * n * 5) / 1.5)} ft torch)`
+      (n) => `${n.toFixed(2)}× (~${Math.round((9.5 * n * 5) / 1.5)} ft tocha)`
     );
 
     bindBool('lt-shadows', (b) => { c.patchLightingSettings({ shadowsEnabled: b }, 'lighting:shadowsEnabled', false); });
@@ -3035,23 +3022,23 @@ export class EditorUI {
         this.statusLeftEl.innerHTML = `<span>Passe o mouse sobre o terreno · <strong>1 célula = 5 ft (1,5 m)</strong></span>`;
       } else {
         const uName = getMaterial(telemetry.underlayId).name;
-        const oName = telemetry.overlayId > 0 ? getMaterial(telemetry.overlayId).name : 'None';
+        const oName = telemetry.overlayId > 0 ? getMaterial(telemetry.overlayId).name : 'Nenhuma';
         const shapeName =
           telemetry.overlayId > 0
             ? `${OVERLAY_SHAPE_NAMES[telemetry.overlayShape] ?? `#${telemetry.overlayShape}`} ${telemetry.overlayRotation * 90}°`
             : '';
         const metaTag = describeAutoMeta(telemetry.autoMetadata);
-        const holeBadge = telemetry.isHole ? ` <span class="status-val" style="color:#ff7855">[CUTOUT]</span>` : '';
+        const holeBadge = telemetry.isHole ? ` <span class="status-val" style="color:#ff7855">[ABERTURA]</span>` : '';
         const aoBadge =
           telemetry.vertexShade > 0.01
-            ? `<span>Shadow/AO <span class="status-val">${Math.round(telemetry.vertexShade * 100)}%</span></span>`
+            ? `<span>Sombra <span class="status-val">${Math.round(telemetry.vertexShade * 100)}%</span></span>`
             : '';
         this.statusLeftEl.innerHTML = `
-          <span>Tile <span class="status-val">(${telemetry.hit.tileX}, ${telemetry.hit.tileZ})</span>${holeBadge}</span>
-          <span>Vertex <span class="status-val">(${telemetry.hit.vertexX}, ${telemetry.hit.vertexZ})</span></span>
-          <span>Elev <span class="status-val">${telemetry.elevationFeet.toFixed(1)} ft / ${telemetry.elevationMeters.toFixed(2)} m</span></span>
-          <span>Underlay <span class="status-val">${uName}</span></span>
-          <span>Overlay <span class="status-val">${oName}${shapeName ? ` (${shapeName})` : ''}${metaTag ? ` [${metaTag}]` : ''}</span></span>
+          <span>Célula <span class="status-val">(${telemetry.hit.tileX}, ${telemetry.hit.tileZ})</span>${holeBadge}</span>
+          <span>Vértice <span class="status-val">(${telemetry.hit.vertexX}, ${telemetry.hit.vertexZ})</span></span>
+          <span>Elevação <span class="status-val">${telemetry.elevationFeet.toFixed(1)} ft / ${telemetry.elevationMeters.toFixed(2)} m</span></span>
+          <span>Piso <span class="status-val">${uName}</span></span>
+          <span>Cobertura <span class="status-val">${oName}${shapeName ? ` (${shapeName})` : ''}${metaTag ? ` [${metaTag}]` : ''}</span></span>
           ${aoBadge}
         `;
       }
@@ -3070,12 +3057,12 @@ export class EditorUI {
     const layerLabel = c.activeLayer === 'interior' ? `Interior (-${c.interiorDepthFeet} ft)` : 'Superfície';
     const liquidBadge =
       c.liquids.count > 0
-        ? `<span>Liquids <span class="status-val">${layerLiquids} / ${c.liquids.count}</span></span>`
+        ? `<span>Líquidos <span class="status-val">${layerLiquids} / ${c.liquids.count}</span></span>`
         : '';
     this.statusRightEl.innerHTML = `
       <span>Camada <span class="status-val">${layerLabel}</span></span>
       <span>Mapa <span class="status-val">${c.grid.width}×${c.grid.length} (${c.grid.width * 5}×${c.grid.length * 5} ft)</span></span>
-      <span>Tris <span class="status-val">${c.renderer.triangleCount.toLocaleString()}</span></span>
+      <span>Triângulos <span class="status-val">${c.renderer.triangleCount.toLocaleString('pt-BR')}</span></span>
       ${liquidBadge}
       <span>Objetos <span class="status-val">${layerProps} / ${c.assets.placedAssets.length}</span></span>
       <span>Botão direito gira · WASD move · Roda aproxima</span>
@@ -3101,10 +3088,10 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">Superfície de líquido</div>
         <div class="grid-2">
-          <button class="btn small ${lt.subMode === 'draw' ? 'active' : ''}" data-lq-sub="draw" title="Click-drag on map to draw a flat liquid plane (snaps flush to neighbors)">Desenhar</button>
-          <button class="btn small ${lt.subMode === 'edit' ? 'active' : ''}" data-lq-sub="edit" title="Select, move, resize edge handles, or Shift+drag edge to continue">Selecionar e ajustar</button>
+          <button class="btn small ${lt.subMode === 'draw' ? 'active' : ''}" data-lq-sub="draw" title="Clique e arraste no mapa para desenhar um plano de líquido (encaixa nos vizinhos)">Desenhar</button>
+          <button class="btn small ${lt.subMode === 'edit' ? 'active' : ''}" data-lq-sub="edit" title="Selecione, mova, redimensione pelas alças ou use Shift+Arraste numa borda para continuar">Selecionar e ajustar</button>
         </div>
-        <button class="btn small primary" style="width:100%;margin-top:6px" data-lq-action="add-center">+ Add Flat Surface at Center</button>
+        <button class="btn small primary" style="width:100%;margin-top:6px" data-lq-action="add-center">+ Adicionar superfície plana no centro</button>
       </div>
 
       <div class="section">
@@ -3113,7 +3100,7 @@ export class EditorUI {
           ${LIQUID_PRESETS.map((p) => {
             const isSel = (sel?.preset ?? lt.preset) === p.id;
             return `
-              <button class="swatch ${isSel ? 'active' : ''}" data-lq-preset="${p.id}" title="${p.name}${p.emissive ? ' (Self-lit)' : ''}">
+              <button class="swatch ${isSel ? 'active' : ''}" data-lq-preset="${p.id}" title="${p.name}${p.emissive ? ' (Emissivo)' : ''}">
                 <span class="swatch-dot" style="background:${hexCss(p.hex)}"></span>
                 <span>${p.name}</span>
               </button>
@@ -3133,12 +3120,12 @@ export class EditorUI {
         </div>
         <div class="grid-2" style="margin-top:4px;gap:6px;align-items:center">
           <input type="number" id="lq-level-num" class="input-field" step="0.25" min="-40" max="80" value="${activeLevel}" />
-          <button class="btn small ${lt.pickingTerrainLevel ? 'active' : ''}" data-lq-action="pick-terrain" title="Click any terrain spot to copy its elevation to the liquid level">${lt.pickingTerrainLevel ? 'Click Terrain...' : 'Pick Terrain'}</button>
+          <button class="btn small ${lt.pickingTerrainLevel ? 'active' : ''}" data-lq-action="pick-terrain" title="Clique em qualquer ponto do terreno para copiar sua elevação para o nível do líquido">${lt.pickingTerrainLevel ? 'Clique no terreno…' : 'Capturar terreno'}</button>
         </div>
         <div class="grid-4" style="margin-top:6px">
           <button class="btn small" data-lq-nudge="-1">-1 ft</button>
-          <button class="btn small" data-lq-nudge="-0.25">-0.25</button>
-          <button class="btn small" data-lq-nudge="0.25">+0.25</button>
+          <button class="btn small" data-lq-nudge="-0.25">-0,25</button>
+          <button class="btn small" data-lq-nudge="0.25">+0,25</button>
           <button class="btn small" data-lq-nudge="1">+1 ft</button>
         </div>
 
@@ -3155,7 +3142,7 @@ export class EditorUI {
         sel
           ? `
         <div class="section">
-          <div class="section-title">Selected Surface (${sel.width}×${sel.length} tiles · ${Math.round(sel.width * 5)}×${Math.round(sel.length * 5)} ft)</div>
+          <div class="section-title">Superfície selecionada (${sel.width}×${sel.length} cél. · ${Math.round(sel.width * 5)}×${Math.round(sel.length * 5)} ft)</div>
           <div class="grid-2" style="gap:6px">
             <label class="mini-field">
               <span>Largura (células)</span>
@@ -3178,33 +3165,33 @@ export class EditorUI {
 
         <div class="section">
           <div class="section-title">Conectar e ampliar</div>
-          <label class="check-row" title="When enabled, changing level, liquid type, or opacity updates all flush-connected segments together">
+          <label class="check-row" title="Quando ativado, alterar nível, tipo ou opacidade atualiza todos os segmentos conectados juntos">
             <input type="checkbox" id="lq-link-conn" ${lt.linkConnected ? 'checked' : ''} />
-            <span>Link connected segments (${connectedCount})</span>
+            <span>Vincular segmentos conectados (${connectedCount})</span>
           </label>
 
           <div class="control-row" style="margin-top:8px">
             <div class="control-label">
               <span>Extensão</span>
-              <span class="val">${lt.continueSpan} tiles (${lt.continueSpan * 5} ft)</span>
+              <span class="val">${lt.continueSpan} células (${lt.continueSpan * 5} ft)</span>
             </div>
             <input type="range" id="lq-cont-span" min="1" max="16" step="0.5" value="${lt.continueSpan}" />
           </div>
 
           <div class="continue-pad">
             <span></span>
-            <button class="btn small" data-lq-continue="N" title="Spawn connected segment flush on North (-Z) edge">+ North</button>
+            <button class="btn small" data-lq-continue="N" title="Criar segmento conectado rente à borda Norte (-Z)">+ Norte</button>
             <span></span>
-            <button class="btn small" data-lq-continue="W" title="Spawn connected segment flush on West (-X) edge">+ West</button>
+            <button class="btn small" data-lq-continue="W" title="Criar segmento conectado rente à borda Oeste (-X)">+ Oeste</button>
             <span class="continue-pad-center">Nivelar</span>
-            <button class="btn small" data-lq-continue="E" title="Spawn connected segment flush on East (+X) edge">+ East</button>
+            <button class="btn small" data-lq-continue="E" title="Criar segmento conectado rente à borda Leste (+X)">+ Leste</button>
             <span></span>
-            <button class="btn small" data-lq-continue="S" title="Spawn connected segment flush on South (+Z) edge">+ South</button>
+            <button class="btn small" data-lq-continue="S" title="Criar segmento conectado rente à borda Sul (+Z)">+ Sul</button>
             <span></span>
           </div>
 
           <div class="grid-2" style="margin-top:8px">
-            <button class="btn small" data-lq-action="match-neighbor" ${canMatchNeighbor ? '' : 'disabled'} title="Snap this surface's level to an adjacent touching liquid">Igualar ao vizinho</button>
+            <button class="btn small" data-lq-action="match-neighbor" ${canMatchNeighbor ? '' : 'disabled'} title="Igualar o nível desta superfície ao líquido vizinho encostado">Igualar ao vizinho</button>
             <button class="btn small" data-lq-action="duplicate">Duplicar</button>
           </div>
           <button class="btn small danger" style="width:100%;margin-top:6px" data-lq-action="delete-selected">Excluir superfície selecionada</button>
@@ -3213,8 +3200,8 @@ export class EditorUI {
           : `
         <div class="section">
           <div class="hint-box">
-            <strong>Draw mode:</strong> Drag on the map to place a flat liquid rectangle, or start near an existing liquid's edge to snap flush &amp; inherit its level.<br/><br/>
-            <strong>Select / Resize:</strong> Drag edge <strong>◇</strong> handles to resize, or <strong>Shift+Drag</strong> any edge to pull out a connected continuation!
+            <strong>Modo Desenhar:</strong> arraste no mapa para criar um retângulo plano de líquido, ou comece perto de uma borda existente para encaixar e herdar o nível.<br/><br/>
+            <strong>Selecionar e ajustar:</strong> arraste as alças <strong>◇</strong> para redimensionar ou use <strong>Shift+Arraste</strong> em qualquer borda para estender um segmento conectado.
           </div>
         </div>
       `
@@ -3232,7 +3219,7 @@ export class EditorUI {
             ${([0.25, 0.5, 1] as const)
               .map(
                 (step) =>
-                  `<button class="btn small ${Math.abs(lt.snapStep - step) < 0.01 ? 'active' : ''}" data-lq-step="${step}">${step} tile</button>`
+                  `<button class="btn small ${Math.abs(lt.snapStep - step) < 0.01 ? 'active' : ''}" data-lq-step="${step}">${step} cél.</button>`
               )
               .join('')}
           </div>
@@ -3240,7 +3227,7 @@ export class EditorUI {
       </div>
 
       <div class="section">
-        <div class="section-title">Surfaces on ${c.activeLayer === 'interior' ? 'Interior' : 'Surface'} (${layerSurfaces.length})</div>
+        <div class="section-title">Superfícies em ${c.activeLayer === 'interior' ? 'Interior' : 'Superfície'} (${layerSurfaces.length})</div>
         ${
           layerSurfaces.length === 0
             ? `<div class="hint-box">Nenhum líquido nesta camada.</div>`
@@ -3253,8 +3240,8 @@ export class EditorUI {
                     return `
                       <div class="liquid-list-row ${isSel ? 'active' : isLinked ? 'linked' : ''}" data-lq-pick="${s.id}">
                         <span class="swatch-dot" style="background:${hexCss(s.colorHex ?? p.hex)}"></span>
-                        <span class="liquid-list-label">${p.name} · ${s.width}×${s.length} · ${s.levelFeet >= 0 ? '+' : ''}${s.levelFeet.toFixed(1)}ft</span>
-                        <button class="btn small danger liquid-list-del" data-lq-del="${s.id}" title="Delete surface">×</button>
+                        <span class="liquid-list-label">${p.name} · ${s.width}×${s.length} · ${s.levelFeet >= 0 ? '+' : ''}${s.levelFeet.toFixed(1)} ft</span>
+                        <button class="btn small danger liquid-list-del" data-lq-del="${s.id}" title="Excluir superfície">×</button>
                       </div>
                     `;
                   })
@@ -3355,7 +3342,7 @@ export class EditorUI {
     const contSpan = this.inspectorEl.querySelector<HTMLInputElement>('#lq-cont-span');
     contSpan?.addEventListener('input', () => {
       lt.continueSpan = Number(contSpan.value);
-      this.updateSliderReadout(contSpan, `${lt.continueSpan} tiles (${lt.continueSpan * 5} ft)`);
+      this.updateSliderReadout(contSpan, `${lt.continueSpan} células (${lt.continueSpan * 5} ft)`);
     });
 
     this.inspectorEl.querySelectorAll<HTMLElement>('[data-lq-pick]').forEach((row) => {

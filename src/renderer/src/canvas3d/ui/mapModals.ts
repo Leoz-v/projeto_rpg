@@ -199,9 +199,9 @@ export class MapModalsController {
         clearDirty: !this.isVttCampaignMode,
       });
       this.onRefreshUI();
-      this.showToast(`Saved "${saved.name}" → ${saved.locationLabel}`);
+      this.showToast(`Mapa "${saved.name}" salvo → ${saved.locationLabel}`);
     } catch (err) {
-      this.showToast(`Direct save failed (${String(err)}). Choose a new location.`, true);
+      this.showToast(`Falha ao salvar diretamente (${String(err)}). Escolha um novo local.`, true);
       this.openSaveAsMap();
     } finally {
       this.isSaving = false;
@@ -245,7 +245,7 @@ export class MapModalsController {
         <div class="modal-body">
           <div class="field">
             <div class="field-row"><span>Nome do mapa</span></div>
-            <input type="text" id="nm-name" value="${escapeHtml(d.name)}" placeholder="e.g. Goblin Ambush Bridge" />
+            <input type="text" id="nm-name" value="${escapeHtml(d.name)}" placeholder="ex.: Ponte da Emboscada" />
           </div>
 
           <div class="field">
@@ -380,11 +380,11 @@ export class MapModalsController {
       createBtn.onclick = async () => {
         if (!(await this.confirmDiscardUnsaved('Criar novo mapa'))) return;
         createBtn.disabled = true;
-        createBtn.textContent = 'Creating...';
+        createBtn.textContent = 'Criando…';
         try {
           const finalW = wEl ? clampMapDimension(Number(wEl.value)) : d.width;
           const finalL = lEl ? clampMapDimension(Number(lEl.value)) : d.length;
-          const finalName = nameEl?.value.trim() || 'Untitled Map';
+          const finalName = nameEl?.value.trim() || 'Mapa sem nome';
           await this.controller.createNewMap(
             {
               ...d,
@@ -397,12 +397,12 @@ export class MapModalsController {
           this.close();
           this.onRefreshUI();
           this.showToast(
-            `Created "${finalName}" (${finalW}×${finalL} · ${finalW * TILE_SIZE_FEET}×${finalL * TILE_SIZE_FEET} ft)`
+            `Mapa "${finalName}" criado (${finalW}×${finalL} · ${finalW * TILE_SIZE_FEET}×${finalL * TILE_SIZE_FEET} ft)`
           );
         } catch (err) {
-          this.showToast(`Failed to create map: ${String(err)}`, true);
+          this.showToast(`Falha ao criar mapa: ${String(err)}`, true);
           createBtn.disabled = false;
-          createBtn.textContent = `Create Map (${d.width}×${d.length})`;
+          createBtn.textContent = `Criar mapa (${d.width}×${d.length})`;
         }
       };
     }
@@ -410,7 +410,7 @@ export class MapModalsController {
 
   private async renderSaveMapModal(initialName: string): Promise<void> {
     const c = this.controller;
-    let currentName = initialName.trim() || 'Untitled Map';
+    let currentName = initialName.trim() || 'Mapa sem nome';
     const existing = await listSavedMaps();
     if (this.activeModal !== 'save') return;
 
@@ -421,11 +421,11 @@ export class MapModalsController {
     const renderBody = (): void => {
       const slug = sanitizeMapId(currentName);
       this.modalHost.innerHTML = `
-        <div class="modal-card" role="dialog" aria-modal="true" aria-label="${hasExistingTarget ? 'Save Map As' : 'Save Map'}">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-label="${hasExistingTarget ? 'Salvar mapa como' : 'Salvar mapa'}">
           <div class="modal-header">
             <div>
-              <h3>${hasExistingTarget ? 'Save Map As' : 'Save Map'}</h3>
-              <p class="modal-sub">Save to local workspace <code>maps/</code> folder or to a standalone <code>.vttmap.json</code> file.</p>
+              <h3>${hasExistingTarget ? 'Salvar mapa como' : 'Salvar mapa'}</h3>
+              <p class="modal-sub">Salve na pasta local <code>maps/</code> ou em um arquivo <code>.vttmap.json</code>.</p>
             </div>
             <button class="btn small" id="sm-close">✕</button>
           </div>
@@ -433,34 +433,34 @@ export class MapModalsController {
           <div class="modal-body">
             ${
               hasExistingTarget
-                ? `<div class="hint-box">Current target: <strong>${escapeHtml(currentTargetLabel)}</strong> (use <strong>Ctrl+S</strong> to save in-place)</div>`
+                ? `<div class="hint-box">Destino atual: <strong>${escapeHtml(currentTargetLabel)}</strong> (use <strong>Ctrl+S</strong> para salvar no mesmo local)</div>`
                 : ''
             }
 
             <div class="field">
               <div class="field-row">
                 <span>Nome do mapa</span>
-                <strong>${c.grid.width}×${c.grid.length} (${c.grid.width * 5}×${c.grid.length * 5} ft) · ${c.assets.placedAssets.length} props</strong>
+                <strong>${c.grid.width}×${c.grid.length} (${c.grid.width * 5}×${c.grid.length * 5} ft) · ${c.assets.placedAssets.length} objetos</strong>
               </div>
-              <input type="text" id="sm-name" value="${escapeHtml(currentName)}" placeholder="Enter map name..." />
+              <input type="text" id="sm-name" value="${escapeHtml(currentName)}" placeholder="Digite o nome do mapa…" />
             </div>
 
             <div class="hint-box">
-              Workspace target: <strong id="sm-slug">maps/${escapeHtml(slug)}.vttmap.json</strong>
+              Destino local: <strong id="sm-slug">maps/${escapeHtml(slug)}.vttmap.json</strong>
             </div>
 
             ${
               existing.length > 0
                 ? `
               <div class="field">
-                <div class="field-row"><span>Overwrite Existing Saved Map</span><span>${existing.length}</span></div>
+                <div class="field-row"><span>Sobrescrever mapa salvo</span><span>${existing.length}</span></div>
                 <div class="saved-map-list compact">
                   ${existing
                     .map(
                       (m) => `
                     <button class="saved-map-pick" data-pick-name="${escapeHtml(m.name)}">
                       <span>${escapeHtml(m.name)}</span>
-                      <span class="saved-meta">${m.width}×${m.length} · ${m.propCount} props</span>
+                      <span class="saved-meta">${m.width}×${m.length} · ${m.propCount} objetos</span>
                     </button>`
                     )
                     .join('')}
@@ -471,10 +471,10 @@ export class MapModalsController {
           </div>
 
           <div class="modal-footer">
-            <button class="btn" id="sm-download" title="${canPickSaveFile ? 'Choose a .vttmap.json file on disk (future Ctrl+S saves directly to it)' : 'Download standalone .vttmap.json file'}">${canPickSaveFile ? 'Save to File...' : 'Download File'}</button>
+            <button class="btn" id="sm-download" title="${canPickSaveFile ? 'Escolha um arquivo .vttmap.json no disco (Ctrl+S salvará nele)' : 'Baixar arquivo .vttmap.json'}">${canPickSaveFile ? 'Salvar em arquivo…' : 'Baixar arquivo'}</button>
             <div class="modal-footer-right">
               <button class="btn" id="sm-cancel">Cancelar</button>
-              <button class="btn primary" id="sm-save">Save to Workspace</button>
+              <button class="btn primary" id="sm-save">Salvar na pasta</button>
             </div>
           </div>
         </div>
@@ -514,7 +514,7 @@ export class MapModalsController {
 
       if (downloadBtn) {
         downloadBtn.onclick = async () => {
-          const cleanName = nameInput?.value.trim() || 'Untitled Map';
+          const cleanName = nameInput?.value.trim() || 'Mapa sem nome';
           const doc = c.buildMapDocument(cleanName);
           if (canPickSaveFile) {
             downloadBtn.disabled = true;
@@ -538,9 +538,9 @@ export class MapModalsController {
               });
               this.close();
               this.onRefreshUI();
-              this.showToast(`Saved "${doc.name}" → ${savedFile.fileName}`);
+              this.showToast(`Mapa "${doc.name}" salvo → ${savedFile.fileName}`);
             } catch (err) {
-              this.showToast(`Failed to save file: ${String(err)}`, true);
+              this.showToast(`Falha ao salvar arquivo: ${String(err)}`, true);
               downloadBtn.disabled = false;
             }
           } else {
@@ -553,16 +553,16 @@ export class MapModalsController {
             });
             this.close();
             this.onRefreshUI();
-            this.showToast(`Downloaded ${doc.id}.vttmap.json`);
+            this.showToast(`Arquivo ${doc.id}.vttmap.json baixado`);
           }
         };
       }
 
       if (saveBtn) {
         saveBtn.onclick = async () => {
-          const cleanName = nameInput?.value.trim() || 'Untitled Map';
+          const cleanName = nameInput?.value.trim() || 'Mapa sem nome';
           saveBtn.disabled = true;
-          saveBtn.textContent = 'Saving...';
+          saveBtn.textContent = 'Salvando…';
           try {
             const doc = c.buildMapDocument(cleanName);
             const saved = await saveMapToStorage(doc);
@@ -581,12 +581,12 @@ export class MapModalsController {
             this.close();
             this.onRefreshUI();
             this.showToast(
-              `Saved "${saved.name}" (${saved.width}×${saved.length}) → ${saved.storage === 'disk' ? `maps/${saved.id}.vttmap.json` : 'browser storage'}`
+              `Mapa "${saved.name}" salvo (${saved.width}×${saved.length}) → ${saved.storage === 'disk' ? `maps/${saved.id}.vttmap.json` : 'armazenamento local'}`
             );
           } catch (err) {
-            this.showToast(`Failed to save map: ${String(err)}`, true);
+            this.showToast(`Falha ao salvar mapa: ${String(err)}`, true);
             saveBtn.disabled = false;
-            saveBtn.textContent = 'Save to Workspace';
+            saveBtn.textContent = 'Salvar na pasta';
           }
         };
       }
@@ -597,16 +597,16 @@ export class MapModalsController {
 
   private async renderLoadMapModal(): Promise<void> {
     this.modalHost.innerHTML = `
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Load Map">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Abrir mapa">
         <div class="modal-header">
           <div>
-            <h3>Load Map</h3>
-            <p class="modal-sub">Open a saved map from <code>maps/</code> or import a <code>.vttmap.json</code> file.</p>
+            <h3>Abrir mapa</h3>
+            <p class="modal-sub">Abra um mapa salvo em <code>maps/</code> ou importe um arquivo <code>.vttmap.json</code>.</p>
           </div>
           <button class="btn small" id="lm-close">✕</button>
         </div>
         <div class="modal-body">
-          <div class="hint-box">Loading saved maps...</div>
+          <div class="hint-box">Carregando mapas salvos…</div>
         </div>
       </div>
     `;
@@ -615,11 +615,11 @@ export class MapModalsController {
     if (this.activeModal !== 'load') return;
 
     this.modalHost.innerHTML = `
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Load Map">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Abrir mapa">
         <div class="modal-header">
           <div>
-            <h3>Load Map</h3>
-            <p class="modal-sub">Open a saved map from <code>maps/</code> or import a <code>.vttmap.json</code> file.</p>
+            <h3>Abrir mapa</h3>
+            <p class="modal-sub">Abra um mapa salvo em <code>maps/</code> ou importe um arquivo <code>.vttmap.json</code>.</p>
           </div>
           <button class="btn small" id="lm-close">✕</button>
         </div>
@@ -628,7 +628,7 @@ export class MapModalsController {
           <div class="saved-map-list">
             ${
               maps.length === 0
-                ? `<div class="hint-box">No saved maps found in <strong>maps/</strong> yet. Click <strong>Save</strong> to store your current map, or import a <code>.vttmap.json</code> file below.</div>`
+                ? `<div class="hint-box">Nenhum mapa salvo encontrado em <strong>maps/</strong>. Clique em <strong>Salvar</strong> para gravar o mapa atual ou importe um arquivo <code>.vttmap.json</code> abaixo.</div>`
                 : maps
                     .map(
                       (m) => `
@@ -636,15 +636,15 @@ export class MapModalsController {
                     <div class="saved-map-info">
                       <div class="saved-map-title">
                         <strong>${escapeHtml(m.name)}</strong>
-                        <span class="cat-badge">${m.storage}</span>
+                        <span class="cat-badge">${m.storage === 'disk' ? 'disco' : 'local'}</span>
                       </div>
                       <div class="saved-meta">
-                        ${m.width}×${m.length} tiles (${m.width * 5}×${m.length * 5} ft) · ${m.propCount} props · ${formatTimestamp(m.updatedAt)}
+                        ${m.width}×${m.length} células (${m.width * 5}×${m.length * 5} ft) · ${m.propCount} objetos · ${formatTimestamp(m.updatedAt)}
                       </div>
                     </div>
                     <div class="saved-map-actions">
-                      <button class="btn small primary" data-load-id="${escapeHtml(m.id)}">Load</button>
-                      <button class="btn small danger" data-del-id="${escapeHtml(m.id)}" title="Delete saved map">Del</button>
+                      <button class="btn small primary" data-load-id="${escapeHtml(m.id)}">Abrir</button>
+                      <button class="btn small danger" data-del-id="${escapeHtml(m.id)}" title="Excluir mapa salvo">Excluir</button>
                     </div>
                   </div>`
                     )
@@ -655,8 +655,8 @@ export class MapModalsController {
         </div>
 
         <div class="modal-footer">
-          <button class="btn" id="lm-import">Open .vttmap.json File...</button>
-          <button class="btn" id="lm-cancel">Close</button>
+          <button class="btn" id="lm-import">Abrir arquivo .vttmap.json…</button>
+          <button class="btn" id="lm-cancel">Fechar</button>
         </div>
       </div>
     `;

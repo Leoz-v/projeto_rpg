@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spaceSquares } from 'rules-engine/space';
 import {
   type LightPreset,
@@ -129,6 +129,228 @@ function DebouncedColorInput({
   );
 }
 
+function clampNumber(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function LightInlineEditor({
+  mapId,
+  light,
+  onClose,
+  onError,
+}: {
+  mapId: string;
+  light: MapLightSource;
+  onClose: () => void;
+  onError: (message: string | null) => void;
+}) {
+  const [name, setName] = useState(light.name);
+  const [brightFeet, setBrightFeet] = useState(light.brightFeet);
+  const [dimFeet, setDimFeet] = useState(light.dimFeet);
+  const [darknessFeet, setDarknessFeet] = useState(light.darknessFeet);
+  const [elevationFeet, setElevationFeet] = useState(light.elevationFeet);
+  const [angleDeg, setAngleDeg] = useState(light.angleDeg);
+  const [directionDeg, setDirectionDeg] = useState(light.directionDeg);
+  const [flicker, setFlicker] = useState(light.flicker);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = (event: SyntheticEvent): void => {
+    event.preventDefault();
+    const cleanName = name.trim().slice(0, 100);
+    if (cleanName.length === 0) {
+      onError('Informe um nome para a fonte de luz');
+      return;
+    }
+
+    const nextBright = Math.round(clampNumber(brightFeet, 0, 300, light.brightFeet));
+    const nextDim = Math.round(clampNumber(dimFeet, 0, 300, light.dimFeet));
+    const nextDarkness = Math.round(clampNumber(darknessFeet, 0, 300, light.darknessFeet));
+    const nextElevation = clampNumber(elevationFeet, -20, 100, light.elevationFeet);
+    const nextAngle = clampNumber(angleDeg, 5, 360, light.angleDeg);
+    const nextDirection = clampNumber(directionDeg, -360, 360, light.directionDeg);
+
+    const patch: {
+      name?: string;
+      brightFeet?: number;
+      dimFeet?: number;
+      darknessFeet?: number;
+      elevationFeet?: number;
+      angleDeg?: number;
+      directionDeg?: number;
+      flicker?: boolean;
+    } = {};
+
+    if (cleanName !== light.name) patch.name = cleanName;
+    if (nextElevation !== light.elevationFeet) patch.elevationFeet = nextElevation;
+    if (light.kind === 'darkness') {
+      if (nextDarkness !== light.darknessFeet) patch.darknessFeet = nextDarkness;
+    } else {
+      if (nextBright !== light.brightFeet) patch.brightFeet = nextBright;
+      if (nextDim !== light.dimFeet) patch.dimFeet = nextDim;
+      if (nextAngle !== light.angleDeg) patch.angleDeg = nextAngle;
+      if (nextDirection !== light.directionDeg) patch.directionDeg = nextDirection;
+      if (flicker !== light.flicker) patch.flicker = flicker;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      onClose();
+      return;
+    }
+
+    setSaving(true);
+    void sendIntent({
+      kind: 'light.update',
+      data: { mapId, lightId: light.id, ...patch },
+    }).then((refused) => {
+      setSaving(false);
+      onError(refused);
+      if (refused === null) onClose();
+    });
+  };
+
+  return (
+    <form className="lighting-inline-editor" onSubmit={handleSubmit}>
+      <div className="fog-popover-row">
+        <label className="fog-hud-vision">
+          Nome
+          <input
+            type="text"
+            aria-label="Editar nome da luz"
+            value={name}
+            maxLength={100}
+            required
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
+            style={{ width: '112px' }}
+          />
+        </label>
+        {light.kind === 'darkness' ? (
+          <label className="fog-hud-vision" title="Raio de escuridão (ft)">
+            Escuridão
+            <input
+              type="number"
+              aria-label="Raio de escuridão em pés"
+              min={0}
+              max={300}
+              step={5}
+              value={darknessFeet}
+              onChange={(e) => {
+                setDarknessFeet(Number(e.target.value));
+              }}
+              style={{ width: '54px' }}
+            />
+          </label>
+        ) : (
+          <>
+            <label className="fog-hud-vision" title="Raio de luz clara (ft)">
+              Clara
+              <input
+                type="number"
+                aria-label="Raio de luz clara em pés"
+                min={0}
+                max={300}
+                step={5}
+                value={brightFeet}
+                onChange={(e) => {
+                  setBrightFeet(Number(e.target.value));
+                }}
+                style={{ width: '52px' }}
+              />
+            </label>
+            <label className="fog-hud-vision" title="Raio de penumbra (ft)">
+              Pen.
+              <input
+                type="number"
+                aria-label="Raio de penumbra em pés"
+                min={0}
+                max={300}
+                step={5}
+                value={dimFeet}
+                onChange={(e) => {
+                  setDimFeet(Number(e.target.value));
+                }}
+                style={{ width: '52px' }}
+              />
+            </label>
+          </>
+        )}
+      </div>
+
+      <div className="fog-popover-row">
+        <label className="fog-hud-vision" title="Altura da fonte em relação ao piso (ft)">
+          Elev. (ft)
+          <input
+            type="number"
+            aria-label="Elevação da luz em pés"
+            min={-20}
+            max={100}
+            step={1}
+            value={elevationFeet}
+            onChange={(e) => {
+              setElevationFeet(Number(e.target.value));
+            }}
+            style={{ width: '54px' }}
+          />
+        </label>
+        {light.kind === 'light' && (
+          <>
+            <label className="fog-hud-vision" title="Ângulo do feixe (360° = radial; < 360° = cone)">
+              Cone (°)
+              <input
+                type="number"
+                aria-label="Ângulo do cone em graus"
+                min={5}
+                max={360}
+                step={5}
+                value={angleDeg}
+                onChange={(e) => {
+                  setAngleDeg(Number(e.target.value));
+                }}
+                style={{ width: '54px' }}
+              />
+            </label>
+            {angleDeg < 360 && (
+              <label className="fog-hud-vision" title="Direção do cone (graus)">
+                Dir. (°)
+                <input
+                  type="number"
+                  aria-label="Direção do cone em graus"
+                  min={-360}
+                  max={360}
+                  step={15}
+                  value={directionDeg}
+                  onChange={(e) => {
+                    setDirectionDeg(Number(e.target.value));
+                  }}
+                  style={{ width: '54px' }}
+                />
+              </label>
+            )}
+            <label className="fog-hud-vision" title="Oscilação de chama">
+              <input
+                type="checkbox"
+                checked={flicker}
+                onChange={(e) => {
+                  setFlicker(e.target.checked);
+                }}
+              />
+              Chama
+            </label>
+          </>
+        )}
+        <button type="submit" className="active" disabled={saving}>
+          {saving ? 'Salvando…' : 'Salvar'}
+        </button>
+        <button type="button" onClick={onClose} disabled={saving}>
+          Fechar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function LightingHudControls({
   map,
   isGm,
@@ -148,6 +370,7 @@ export function LightingHudControls({
     (isGm || controlsToken(selectedToken, playerId, characters));
 
   const [attachMode, setAttachMode] = useState<'token' | 'point'>(canUseSelectedToken ? 'token' : 'point');
+  const [editingLightId, setEditingLightId] = useState<string | null>(null);
   const [customName, setCustomName] = useState('Luz');
   const [customColor, setCustomColor] = useState('#ff9442');
   const [customBrightFeet, setCustomBrightFeet] = useState(20);
@@ -433,67 +656,98 @@ export function LightingHudControls({
             <span className="ruler-hint">Luzes ativas ({visibleLights.length})</span>
           </div>
           <ul className="lighting-list">
-            {visibleLights.map((l) => (
-              <li key={l.id} className="lighting-item">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  {l.kind === 'light' && (
-                    <DebouncedColorInput
-                      ariaLabel={`Cor de ${l.name}`}
-                      title="Editar cor da luz"
-                      value={l.color}
-                      onCommit={(nextColor) => {
-                        void sendIntent({
-                          kind: 'light.update',
-                          data: { mapId: map.id, lightId: l.id, color: nextColor },
-                        }).then(onError);
-                      }}
-                    />
-                  )}
-                  <span>
-                    {l.name} <small className="hint">({lightRadiusLabel(l)})</small>
-                    {isGm && l.attach.kind === 'point' && (
-                      <small className="hint"> · ({l.attach.x}, {l.attach.y})</small>
-                    )}
-                  </span>
-                </span>
-                <span className="lighting-item-actions">
-                  {isGm && l.attach.kind === 'point' && (
-                    <button
-                      type="button"
-                      title="Escolher nova posição no mapa"
-                      aria-label={`Mover ${l.name}`}
-                      onClick={() => {
-                        onStartPlacement({
-                          label: `Mover ${l.name}`,
-                          place: (attach) => {
+            {visibleLights.map((l) => {
+              const isEditing = editingLightId === l.id;
+              return (
+                <li key={l.id} className={isEditing ? 'lighting-item lighting-item-editing' : 'lighting-item'}>
+                  <div className="lighting-item-main">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      {l.kind === 'light' && (
+                        <DebouncedColorInput
+                          ariaLabel={`Cor de ${l.name}`}
+                          title="Editar cor da luz"
+                          value={l.color}
+                          onCommit={(nextColor) => {
                             void sendIntent({
                               kind: 'light.update',
-                              data: { mapId: map.id, lightId: l.id, attach },
+                              data: { mapId: map.id, lightId: l.id, color: nextColor },
                             }).then(onError);
-                          },
-                        });
+                          }}
+                        />
+                      )}
+                      <span>
+                        {l.name} <small className="hint">({lightRadiusLabel(l)}{l.kind === 'light' && l.angleDeg < 360 ? ` · ${Math.round(l.angleDeg)}°` : ''})</small>
+                        {isGm && l.attach.kind === 'point' && (
+                          <small className="hint"> · ({l.attach.x}, {l.attach.y})</small>
+                        )}
+                      </span>
+                    </span>
+                    <span className="lighting-item-actions">
+                      <button
+                        type="button"
+                        className={isEditing ? 'active' : ''}
+                        aria-expanded={isEditing}
+                        aria-label={`Editar ${l.name}`}
+                        title="Editar nome, raios, elevação, cone e chama"
+                        onClick={() => {
+                          setEditingLightId(isEditing ? null : l.id);
+                        }}
+                      >
+                        Editar
+                      </button>
+                      {isGm && l.attach.kind === 'point' && (
+                        <button
+                          type="button"
+                          title="Escolher nova posição no mapa"
+                          aria-label={`Mover ${l.name}`}
+                          onClick={() => {
+                            onStartPlacement({
+                              label: `Mover ${l.name}`,
+                              place: (attach) => {
+                                void sendIntent({
+                                  kind: 'light.update',
+                                  data: { mapId: map.id, lightId: l.id, attach },
+                                }).then(onError);
+                              },
+                            });
+                          }}
+                        >
+                          Mover
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={l.enabled ? 'active' : ''}
+                        onClick={() => void sendIntent({ kind: 'light.toggle', data: { mapId: map.id, lightId: l.id } }).then(onError)}
+                      >
+                        {l.enabled ? 'Acesa' : 'Apagada'}
+                      </button>
+                      <button
+                        type="button"
+                        title="Remover fonte de luz"
+                        onClick={() => {
+                          if (isEditing) setEditingLightId(null);
+                          void sendIntent({ kind: 'light.remove', data: { mapId: map.id, lightId: l.id } }).then(onError);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  </div>
+                  {isEditing && (
+                    <LightInlineEditor
+                      key={`${l.id}:${l.name}:${l.brightFeet}:${l.dimFeet}:${l.darknessFeet}:${l.elevationFeet}:${l.angleDeg}:${l.directionDeg}:${String(l.flicker)}`}
+                      mapId={map.id}
+                      light={l}
+                      onClose={() => {
+                        setEditingLightId(null);
                       }}
-                    >
-                      Mover
-                    </button>
+                      onError={onError}
+                    />
                   )}
-                  <button
-                    type="button"
-                    className={l.enabled ? 'active' : ''}
-                    onClick={() => void sendIntent({ kind: 'light.toggle', data: { mapId: map.id, lightId: l.id } }).then(onError)}
-                  >
-                    {l.enabled ? 'Acesa' : 'Apagada'}
-                  </button>
-                  <button
-                    type="button"
-                    title="Remover fonte de luz"
-                    onClick={() => void sendIntent({ kind: 'light.remove', data: { mapId: map.id, lightId: l.id } }).then(onError)}
-                  >
-                    ×
-                  </button>
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

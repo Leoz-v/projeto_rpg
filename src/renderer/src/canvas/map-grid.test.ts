@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backgroundWorldSize, cellPxBounds, clampCellPx, defaultCellPx, gridDimensionsForImage, recommendedCellSizes } from './map-grid';
+import { backgroundWorldRect, backgroundWorldSize, cellPxBounds, clampCellPx, defaultCellPx, gridDimensionsForImage, recommendedCellSizes } from './map-grid';
 
 describe('map grid calculations', () => {
   it('computes exact common divisors within map cell limits', () => {
@@ -60,5 +60,26 @@ describe('map grid calculations', () => {
       width: 3000,
       height: 2000,
     });
+  });
+
+  it('computes dimensions and world rect accurately with X/Y pixel grid offsets', () => {
+    // 1415×710 com 70 px/célula e offset (-15, -10) recorta borda e alinha exato em 20×10 células.
+    expect(gridDimensionsForImage({ width: 1415, height: 710 }, 70, { x: -15, y: -10 })).toEqual({
+      width: 20,
+      height: 10,
+      exact: true,
+      remainderX: 0,
+      remainderY: 0,
+    });
+
+    // Offset positivo desloca a imagem para a direita/baixo em unidades de mundo.
+    const rect = backgroundWorldRect(
+      { width: 21, height: 11, cellPx: 70, gridOffsetX: 35, gridOffsetY: -14 },
+      { width: 1400, height: 700 },
+    );
+    expect(rect.x).toBeCloseTo(50);
+    expect(rect.y).toBeCloseTo(-20);
+    expect(rect.width).toBeCloseTo(2000);
+    expect(rect.height).toBeCloseTo(1000);
   });
 });

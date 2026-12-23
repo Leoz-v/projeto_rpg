@@ -62,13 +62,21 @@ export function clampCellPx(cellPx: number, bounds: CellPxBounds): number {
   return Math.min(bounds.max, Math.max(bounds.min, rounded));
 }
 
-/** Dimensões em células para a imagem com células de `cellPx` pixels. */
-export function gridDimensionsForImage(image: ImageSize, cellPx: number): GridDimensions {
+/** Dimensões em células para a imagem com células de `cellPx` pixels e deslocamento opcional `(x, y)` em pixels. */
+export function gridDimensionsForImage(
+  image: ImageSize,
+  cellPx: number,
+  offset?: { readonly x?: number; readonly y?: number },
+): GridDimensions {
   const px = Math.max(1, Math.round(cellPx));
-  const width = Math.ceil(image.width / px);
-  const height = Math.ceil(image.height / px);
-  const remainderX = image.width % px;
-  const remainderY = image.height % px;
+  const ox = Math.round(offset?.x ?? 0);
+  const oy = Math.round(offset?.y ?? 0);
+  const spanX = Math.max(1, image.width + ox);
+  const spanY = Math.max(1, image.height + oy);
+  const width = Math.max(1, Math.min(MAX_MAP_CELLS, Math.ceil(spanX / px)));
+  const height = Math.max(1, Math.min(MAX_MAP_CELLS, Math.ceil(spanY / px)));
+  const remainderX = spanX % px;
+  const remainderY = spanY % px;
   return { width, height, exact: remainderX === 0 && remainderY === 0, remainderX, remainderY };
 }
 
@@ -107,6 +115,11 @@ export function defaultCellPx(image: ImageSize): number {
   return clampCellPx(DEFAULT_TARGET_CELL_PX, cellPxBounds(image));
 }
 
+export interface BackgroundWorldRect extends ImageSize {
+  x: number;
+  y: number;
+}
+
 /** Tamanho da imagem de fundo em unidades do mundo lógico (`cellPx` preserva a escala real sem esticar). */
 export function backgroundWorldSize(map: Pick<GameMap, 'width' | 'height' | 'cellPx'>, image: ImageSize): ImageSize {
   if (map.cellPx !== null) {
@@ -119,4 +132,20 @@ export function backgroundWorldSize(map: Pick<GameMap, 'width' | 'height' | 'cel
     width: map.width * WORLD_UNITS_PER_CELL,
     height: map.height * WORLD_UNITS_PER_CELL,
   };
+}
+
+/** Posição e tamanho da imagem de fundo em unidades do mundo lógico, aplicando `gridOffsetX`/`gridOffsetY` quando calibrada. */
+export function backgroundWorldRect(
+  map: Pick<GameMap, 'width' | 'height' | 'cellPx' | 'gridOffsetX' | 'gridOffsetY'>,
+  image: ImageSize,
+): BackgroundWorldRect {
+  const size = backgroundWorldSize(map, image);
+  if (map.cellPx !== null) {
+    return {
+      x: ((map.gridOffsetX ?? 0) / map.cellPx) * WORLD_UNITS_PER_CELL,
+      y: ((map.gridOffsetY ?? 0) / map.cellPx) * WORLD_UNITS_PER_CELL,
+      ...size,
+    };
+  }
+  return { x: 0, y: 0, ...size };
 }

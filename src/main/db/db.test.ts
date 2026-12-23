@@ -239,16 +239,17 @@ describe('CampaignDb', () => {
   it('preserves compendium descriptors from the early branch migration when updating to main', () => {
     const path = join(tempDir(), 'early-studio.db');
     const legacy = openDatabase(path);
-    const last = CAMPAIGN_DB_MIGRATIONS.at(-1);
-    if (!last) throw new Error('migration missing');
-    migrate(legacy, [...CAMPAIGN_DB_MIGRATIONS.slice(0, -2), last]);
+    const compendiumIndex = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('compendium_packages_json'));
+    const compendiumMigration = CAMPAIGN_DB_MIGRATIONS[compendiumIndex];
+    if (!compendiumMigration || compendiumIndex < 1) throw new Error('migration missing');
+    migrate(legacy, [...CAMPAIGN_DB_MIGRATIONS.slice(0, compendiumIndex - 1), compendiumMigration]);
     const id = randomUUID();
     const packages = [{ revision:'a'.repeat(64), namespace:'module:fixture', title:'Fixture', version:'1', records:1, bytes:100, shards:['b'.repeat(64)] }];
     legacy.prepare('INSERT INTO campaign (id, name, created_at, compendium_packages_json) VALUES (?, ?, ?, ?)').run(id,'Early Studio',0,JSON.stringify(packages));
     legacy.close();
     const migrated = CampaignDb.open(path);
     try {
-      expect(migrated.migration).toMatchObject({from:CAMPAIGN_DB_SCHEMA_VERSION-1,to:CAMPAIGN_DB_SCHEMA_VERSION,backup:path+'.bak'});
+      expect(migrated.migration).toMatchObject({from:compendiumIndex,to:CAMPAIGN_DB_SCHEMA_VERSION,backup:path+'.bak'});
       expect(migrated.load().compendiumPackages).toEqual(packages);
       expect(migrated.load().mapEffects).toBeUndefined();
     } finally { migrated.close(); }
@@ -929,7 +930,7 @@ describe('CampaignDb', () => {
     const with3d = randomUUID();
     const sha = 'a'.repeat(64);
     const sha3d = 'b'.repeat(64);
-    const calibratedMap = { id: withGrid, name: 'Calibrado', width: 30, height: 20, background: sha, cellPx: 70, scene3d: null, fog: defaultMapFog(30, 20), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [] };
+    const calibratedMap = { id: withGrid, name: 'Calibrado', width: 30, height: 20, background: sha, cellPx: 70, gridOffsetX: -14, gridOffsetY: 9, scene3d: null, fog: defaultMapFog(30, 20), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [] };
     const map3d = {
       id: with3d,
       name: 'Masmorra 3D',

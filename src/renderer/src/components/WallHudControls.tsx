@@ -1,19 +1,32 @@
-import { type GameMap, wallIsDoor } from '../../../shared/protocol';
+import { type GameMap, type WallKind, wallIsDoor } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import type { WallTool } from './lighting-hud-helpers';
 
 /**
- * Barra flutuante para desenhar paredes, portas, janelas e barreiras no mapa 2D (exclusiva do mestre).
+ * Barra flutuante para desenhar e editar paredes, portas, janelas e barreiras no mapa 2D (exclusiva do mestre).
  */
 
 interface Props {
   map: GameMap;
   wallTool: WallTool;
   wallHeightFeet: number | undefined;
+  convertWallKind: WallKind;
   onWallHeightFeet: (height: number | undefined) => void;
+  onConvertWallKind: (kind: WallKind) => void;
   onWallTool: (tool: WallTool) => void;
   onError: (message: string | null) => void;
 }
+
+const WALL_KIND_OPTIONS: readonly { kind: WallKind; label: string }[] = [
+  { kind: 'wall', label: 'Parede sólida' },
+  { kind: 'terrain_wall', label: 'Parede de terreno' },
+  { kind: 'invisible_wall', label: 'Parede invisível' },
+  { kind: 'ethereal_wall', label: 'Parede etérea' },
+  { kind: 'window', label: 'Janela' },
+  { kind: 'one_way', label: 'Mão única' },
+  { kind: 'door', label: 'Porta' },
+  { kind: 'secret_door', label: 'Porta secreta' },
+];
 
 const WALL_TOOLS: readonly { id: Exclude<WallTool, 'none'>; label: string; title: string }[] = [
   { id: 'wall', label: 'Parede', title: 'Parede sólida (bloqueia movimento, luz e visão)' },
@@ -24,19 +37,44 @@ const WALL_TOOLS: readonly { id: Exclude<WallTool, 'none'>; label: string; title
   { id: 'one_way', label: 'Mão única', title: 'Parede direcional (permite ver/passar pelo lado da seta; bloqueia pelo outro)' },
   { id: 'door', label: 'Porta', title: 'Porta clicável (bloqueia quando fechada; jogadores próximos podem abrir)' },
   { id: 'secret_door', label: 'Secreta', title: 'Porta secreta (parece parede comum aos jogadores até o mestre abrir)' },
+  { id: 'convert', label: 'Alterar tipo', title: 'Escolha o novo tipo e clique em um segmento existente para convertê-lo' },
+  { id: 'flip', label: 'Inverter seta', title: 'Clique em uma parede de mão única existente para inverter sua direção' },
   { id: 'height', label: 'Editar altura', title: 'Defina a altura em pés e clique numa parede sólida ou de terreno' },
   { id: 'erase', label: 'Apagar', title: 'Clicar em um segmento existente para removê-lo' },
 ];
 
-export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFeet, onWallTool, onError }: Props) {
+export function WallHudControls({
+  map,
+  wallTool,
+  wallHeightFeet,
+  convertWallKind,
+  onWallHeightFeet,
+  onConvertWallKind,
+  onWallTool,
+  onError,
+}: Props) {
   const doors = map.walls.filter((w) => wallIsDoor(w));
   const wallCount = map.walls.filter((w) => !wallIsDoor(w)).length;
+  const oneWayCount = map.walls.filter((w) => w.kind === 'one_way').length;
   const manualCount = map.walls.filter((w) => w.source === 'manual').length;
   const anyClosedDoor = doors.some((d) => !d.open);
 
   const toggleAllDoors = (): void => {
     void sendIntent({ kind: 'door.set_all', data: { mapId: map.id, open: anyClosedDoor } }).then(onError);
   };
+
+  const hintText =
+    wallTool === 'convert'
+      ? 'Clique em qualquer segmento no mapa para alterar o tipo sem apagar nem redesenhar; Esc sai.'
+      : wallTool === 'flip'
+        ? oneWayCount > 0
+          ? `Clique em uma parede de mão única no mapa (${oneWayCount} ${oneWayCount === 1 ? 'disponível' : 'disponíveis'}) para inverter a seta; Esc sai.`
+          : 'Nenhuma parede de mão única neste mapa ainda. Desenhe uma ou converta uma parede existente.'
+        : wallTool === 'height'
+          ? 'Informe a altura em pés acima (0 remove) e clique numa parede sólida ou de terreno; Esc sai.'
+          : wallTool === 'erase'
+            ? 'Clique em qualquer segmento existente no mapa para apagá-lo; Esc sai.'
+            : 'Arraste para traçar livremente (ímã nos cantos/pontas; segure Shift para soltar o ímã); clique em portas; Esc sai.';
 
   return (
     <div className="fog-popover wall-popover" role="group" aria-label="Controles de paredes e portas">
@@ -59,6 +97,25 @@ export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFee
           ))}
         </div>
       </div>
+
+      {wallTool === 'convert' && (
+        <label className="fog-popover-row">
+          Novo tipo ao clicar
+          <select
+            aria-label="Novo tipo de parede"
+            value={convertWallKind}
+            onChange={(event) => {
+              onConvertWallKind(event.target.value as WallKind);
+            }}
+          >
+            {WALL_KIND_OPTIONS.map((opt) => (
+              <option key={opt.kind} value={opt.kind}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {(wallTool === 'wall' || wallTool === 'terrain_wall' || wallTool === 'height') && (
         <label className="fog-popover-row">
@@ -116,7 +173,7 @@ export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFee
       </div>
 
       <p className="hint" style={{ margin: 0, fontSize: '0.74rem' }}>
-        Arraste para traçar livremente (ímã nos cantos/pontas; segure Shift para soltar o ímã); clique em portas; Esc sai.
+        {hintText}
       </p>
     </div>
   );

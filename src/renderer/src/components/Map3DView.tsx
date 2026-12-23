@@ -207,6 +207,8 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const sceneHash = map.scene3d;
   const bgHash = map.background;
   const cellPx = map.cellPx;
+  const gridOffsetX = map.gridOffsetX ?? 0;
+  const gridOffsetY = map.gridOffsetY ?? 0;
   const mapWidth = map.width;
   const mapHeight = map.height;
   const mapNameRef = useRef(map.name);
@@ -267,7 +269,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       }
 
       const metrics = compute2dMapPlaneMetrics(
-        { width: mapWidth, height: mapHeight, cellPx },
+        { width: mapWidth, height: mapHeight, cellPx, gridOffsetX, gridOffsetY },
         bgImage ? { width: bgImage.naturalWidth, height: bgImage.naturalHeight } : null,
       );
 
@@ -755,7 +757,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       latest.current.onStage(null);
       active?.destroy();
     };
-  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, hudEvents, draftOnly, attempt]);
+  }, [map.id, sceneHash, bgHash, cellPx, gridOffsetX, gridOffsetY, mapWidth, mapHeight, hudEvents, draftOnly, attempt]);
 
   const { state, info } = view;
   const globalPlacement=useAreaPlacement();

@@ -242,7 +242,12 @@ export function createMap(ctx: SessionContext, data: IntentData<'map.create'>): 
   ctx.requireAsset(data.background);
   ctx.requireAsset(data.scene3d);
   if (data.cellPx !== undefined && data.background === undefined) throw violation('Tamanho de célula em pixels exige imagem de fundo');
-  if (data.scene3d !== undefined && (data.background !== undefined || data.cellPx !== undefined)) {
+  const offsetX = data.gridOffsetX ?? 0;
+  const offsetY = data.gridOffsetY ?? 0;
+  if ((offsetX !== 0 || offsetY !== 0) && data.cellPx === undefined) {
+    throw violation('Deslocamento do grid exige imagem de fundo calibrada');
+  }
+  if (data.scene3d !== undefined && (data.background !== undefined || data.cellPx !== undefined || offsetX !== 0 || offsetY !== 0)) {
     throw violation('Mapa 3D não usa imagem de fundo 2D');
   }
   const sceneDoc = readScene3dJson(ctx, data.scene3d);
@@ -253,6 +258,8 @@ export function createMap(ctx: SessionContext, data: IntentData<'map.create'>): 
     height: data.height,
     background: data.background ?? null,
     cellPx: data.cellPx ?? null,
+    ...(offsetX !== 0 ? { gridOffsetX: offsetX } : {}),
+    ...(offsetY !== 0 ? { gridOffsetY: offsetY } : {}),
     scene3d: data.scene3d ?? null,
     fog: defaultMapFog(data.width, data.height),
     walls: extractBakedWalls(ctx, sceneDoc),
@@ -273,9 +280,27 @@ function sameMapLighting(a: MapLightingConfig, b: MapLightingConfig): boolean {
 
 export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): PatchOp[] {
   const map = ctx.map(data.mapId);
+  const nextBackground = data.background !== undefined ? data.background : map.background;
+  const nextScene3d = data.scene3d !== undefined ? data.scene3d : map.scene3d;
   if (data.scene3d !== undefined) {
-    if (map.background !== null) throw violation('Não é possível definir cena 3D em um mapa 2D com imagem de fundo');
+    if (nextBackground !== null) throw violation('Não é possível definir cena 3D em um mapa 2D com imagem de fundo');
     ctx.requireAsset(data.scene3d);
+  }
+  if (data.background !== undefined && data.background !== null) {
+    if (nextScene3d !== null) throw violation('Mapa 3D não usa imagem de fundo 2D');
+    ctx.requireAsset(data.background);
+  }
+  const nextCellPx = data.cellPx !== undefined ? data.cellPx : nextBackground === null ? null : map.cellPx;
+  if (nextCellPx !== null && nextBackground === null) {
+    throw violation('Tamanho de célula em pixels exige imagem de fundo');
+  }
+  if (nextScene3d !== null && (nextCellPx !== null || (data.gridOffsetX !== undefined && data.gridOffsetX !== 0) || (data.gridOffsetY !== undefined && data.gridOffsetY !== 0))) {
+    throw violation('Mapa 3D não usa imagem de fundo 2D');
+  }
+  const nextOffsetX = nextCellPx === null ? 0 : (data.gridOffsetX ?? map.gridOffsetX ?? 0);
+  const nextOffsetY = nextCellPx === null ? 0 : (data.gridOffsetY ?? map.gridOffsetY ?? 0);
+  if (((data.gridOffsetX !== undefined && data.gridOffsetX !== 0) || (data.gridOffsetY !== undefined && data.gridOffsetY !== 0)) && nextCellPx === null) {
+    throw violation('Deslocamento do grid exige imagem de fundo calibrada');
   }
   const nextWidth = data.width ?? map.width;
   const nextHeight = data.height ?? map.height;
@@ -298,6 +323,22 @@ export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): 
   if (data.name !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'name'), value: data.name });
   if (data.width !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'width'), value: data.width });
   if (data.height !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'height'), value: data.height });
+  if (nextBackground !== map.background) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'background'), value: nextBackground });
+  if (nextCellPx !== map.cellPx) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'cellPx'), value: nextCellPx });
+  if (nextOffsetX !== (map.gridOffsetX ?? 0)) {
+    if (nextOffsetX === 0) {
+      ops.push({ op: 'remove', path: toPointer('maps', map.id, 'gridOffsetX') });
+    } else {
+      ops.push({ op: map.gridOffsetX === undefined ? 'add' : 'replace', path: toPointer('maps', map.id, 'gridOffsetX'), value: nextOffsetX });
+    }
+  }
+  if (nextOffsetY !== (map.gridOffsetY ?? 0)) {
+    if (nextOffsetY === 0) {
+      ops.push({ op: 'remove', path: toPointer('maps', map.id, 'gridOffsetY') });
+    } else {
+      ops.push({ op: map.gridOffsetY === undefined ? 'add' : 'replace', path: toPointer('maps', map.id, 'gridOffsetY'), value: nextOffsetY });
+    }
+  }
   if (data.scene3d !== undefined) ops.push({ op: 'replace', path: toPointer('maps', map.id, 'scene3d'), value: data.scene3d });
   if (resized) {
     const fresh = defaultMapFog(nextWidth, nextHeight);
@@ -316,6 +357,12 @@ export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): 
     const keptTraps = map.traps.filter((trap) => trap.x + trap.size <= nextWidth && trap.y + trap.size <= nextHeight);
     if (keptTraps.length !== map.traps.length) {
       ops.push({ op: 'replace', path: toPointer('maps', map.id, 'traps'), value: keptTraps });
+    }
+    if (data.scene3d === undefined) {
+      const keptWalls = map.walls.filter((w) => w.x1 <= nextWidth && w.x2 <= nextWidth && w.y1 <= nextHeight && w.y2 <= nextHeight);
+      if (keptWalls.length !== map.walls.length) {
+        ops.push({ op: 'replace', path: toPointer('maps', map.id, 'walls'), value: keptWalls });
+      }
     }
     for (const template of Object.values(ctx.current.templates)) {
       if (template.mapId !== map.id) continue;
