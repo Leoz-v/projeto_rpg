@@ -7,14 +7,25 @@
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vtt-asset: vtt-3d:; connect-src 'self' data: blob: vtt-asset: vtt-3d:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>VTT</title>
-    <!-- Antes do CSS e do código da tela: o fundo de `tokens.css` e o aviso de abertura. -->
+    <!-- Antes do CSS e do código da tela: o fundo de `tokens.css` e o aviso de abertura (nota 0318). -->
     <style>
       html { background: #101217; color: #f5f0e6; font-family: system-ui, sans-serif; }
-      .startup { display: grid; place-items: center; height: 100vh; }
+      #opening { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 18px; background: #101217; color: #f5f0e6; font-family: system-ui, sans-serif; text-align: center; }
+      #opening[hidden] { display: none; }
+      #opening svg { width: 64px; height: 64px; color: #edbe7e; }
+      .opening-label { margin: 0; max-width: 26rem; font-size: 1.1rem; }
+      .opening-bar { width: min(280px, 70vw); height: 6px; border-radius: 3px; overflow: hidden; background: #282d37; }
+      .opening-fill { height: 100%; background: #edbe7e; transform: scaleX(0); transform-origin: left; will-change: transform; }
+      .opening-failed .opening-bar { display: none; }
     </style>
   </head>
   <body>
-    <div id="root"><main class="startup" aria-busy="true" role="status">Abrindo…</main></div>
+    <div id="root"></div>
+    <div id="opening">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M12 1 22 6.5v11L12 23 2 17.5v-11Z M2 6.5h20L12 23Z M2 17.5h20L12 1Z" /></svg>
+      <p class="opening-label" role="status">Abrindo…</p>
+      <div class="opening-bar" role="progressbar" aria-label="Progresso da abertura" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="opening-fill"></div></div>
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

@@ -21,4 +21,20 @@ it('keeps the SRD compendium out of the renderer bundle', { timeout: 60_000 }, a
   expect(modules.length).toBeGreaterThan(100);
   const data = modules.flatMap((id) => /\/srd\/data\/([^/?]+)/.exec(id)?.[1] ?? []);
   expect(data.filter((name) => !ALLOWED.includes(name))).toEqual([]);
+
+  // A mesa fica fora do que a tela inicial espera (nota 0318): segue os imports estáticos da abertura.
+  const chunks = new Map(outputs.flatMap((o) => (o.type === 'chunk' ? [[o.fileName, o] as const] : [])));
+  const opening = new Set<string>();
+  const visit = (name: string): void => {
+    const chunk = chunks.get(name);
+    if (!chunk || opening.has(name)) return;
+    opening.add(name);
+    chunk.imports.forEach(visit);
+  };
+  for (const chunk of chunks.values()) {
+    if (chunk.isEntry || Object.keys(chunk.modules).some((id) => id.replaceAll('\\', '/').endsWith('/src/app-root.tsx'))) visit(chunk.fileName);
+  }
+  const first = [...opening].flatMap((name) => Object.keys(chunks.get(name)?.modules ?? {})).map((id) => id.replaceAll('\\', '/'));
+  expect(first.some((id) => id.endsWith('/components/Lobby.tsx'))).toBe(true);
+  expect(first.filter((id) => /\/components\/(TableScreen|MapView|TidySheetHost|IntegratedDice)\.tsx$|\/node_modules\/(pixi\.js|@pixi|three)\//.test(id))).toEqual([]);
 });
