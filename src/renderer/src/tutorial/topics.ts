@@ -232,12 +232,12 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
   },
   {
     id: 'gm-homebrew',
-    title: 'Conteúdo próprio',
-    summary: 'Criar magias, itens, monstros e efeitos',
+    title: 'Conteúdo próprio e importação',
+    summary: 'Criar homebrew, efeitos e importar pacotes',
     icon: 'feather-pointed',
     places: GM,
     steps: [
-      { title: 'Homebrew', text: 'Em Homebrew você cria o conteúdo da sua campanha e os efeitos visuais e sonoros. O que for publicado aparece para os jogadores.', target: '.compendium-switch', needs: { tool: 'catalog' } },
+      { title: 'Homebrew e Importar', text: 'Use Homebrew para abrir a janela de criação, catálogo, publicação em lote e Estúdio de efeitos. Use Importar para abrir a janela de pacotes do Compendium Studio, livros ativos e arquivos JSON.', target: '.compendium-gm-bar', needs: { tool: 'catalog' } },
     ],
   },
   {

@@ -44,23 +44,71 @@ function frameAt(point: { x: number; y: number }): HTMLElement | null {
   return document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-compendium-frame]') ?? null;
 }
 
-export function CompendiumResultRow({ entry, summary, children }: { entry: CompendiumEntry; summary: ReactNode; children: ReactNode }) {
-  const draggable = entry.category === 'items' || entry.category === 'spells';
+export function CompendiumResultRow({
+  entry,
+  canDragToMap = false,
+  onOpenDetail,
+  onContextMenu,
+  onMapDragStart,
+  onMapDragEnd,
+  children,
+}: {
+  entry: CompendiumEntry;
+  canDragToMap?: boolean;
+  onOpenDetail: (entry: CompendiumEntry) => void;
+  onContextMenu: (event: React.MouseEvent, entry: CompendiumEntry) => void;
+  onMapDragStart?: (event: React.DragEvent, entry: CompendiumEntry) => void;
+  onMapDragEnd?: () => void;
+  children: ReactNode;
+}) {
+  const sheetDraggable = entry.category === 'items' || entry.category === 'spells';
+  const mapDraggable = Boolean(canDragToMap && entry.creatureSize);
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({
-    id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry }, disabled: !draggable,
+    id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry }, disabled: !sheetDraggable,
   });
-  return <li className="compendium-result-row" ref={setNodeRef} data-compendium-draggable={draggable || undefined}
-    data-compendium-dragging={isDragging || undefined}>
-    <details className="compendium-entry">
-      <summary ref={setActivatorNodeRef} {...listeners}
-        aria-describedby={draggable ? attributes['aria-describedby'] : undefined}
-        aria-keyshortcuts={draggable ? 'D' : undefined}
-        title={draggable ? 'Arraste para uma ficha aberta; clique para ver detalhes.' : undefined}>
-        {summary}
-      </summary>
-      {children}
-    </details>
-  </li>;
+
+  const hint = sheetDraggable
+    ? 'Arraste para uma ficha aberta; clique duas vezes ou use o botão direito para abrir a ficha.'
+    : mapDraggable
+      ? 'Arraste para o mapa; clique duas vezes ou use o botão direito para abrir a ficha.'
+      : 'Clique duas vezes ou use o botão direito para abrir a ficha.';
+
+  return (
+    <li
+      className="compendium-result-row"
+      ref={setNodeRef}
+      data-compendium-draggable={(sheetDraggable || mapDraggable) || undefined}
+      data-compendium-dragging={isDragging || undefined}
+    >
+      <div
+        ref={setActivatorNodeRef}
+        {...(sheetDraggable ? listeners : undefined)}
+        role="button"
+        tabIndex={0}
+        draggable={mapDraggable || undefined}
+        className="compendium-sheet-card"
+        data-category={entry.category}
+        aria-describedby={sheetDraggable ? attributes['aria-describedby'] : undefined}
+        aria-keyshortcuts={sheetDraggable ? 'D' : undefined}
+        title={hint}
+        onDoubleClick={() => { onOpenDetail(entry); }}
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onOpenDetail(entry);
+          }
+        }}
+        onContextMenu={event => {
+          event.preventDefault();
+          onContextMenu(event, entry);
+        }}
+        onDragStart={mapDraggable ? (event => { onMapDragStart?.(event, entry); }) : undefined}
+        onDragEnd={mapDraggable ? onMapDragEnd : undefined}
+      >
+        {children}
+      </div>
+    </li>
+  );
 }
 
 export function useCompendiumDropTarget(id: string, recipient: CompendiumRecipient | undefined, minimized: boolean) {

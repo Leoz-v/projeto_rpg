@@ -1,17 +1,29 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { VttApi } from '../src/shared/ipc';
-import { publishedContent } from '../src/shared/protocol';
+import { CONTENT_KIND_LABEL, publishedContent, type ContentKind } from '../src/shared/protocol';
 import { confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
+
+async function createHomebrewDraft(gm: Parameters<typeof openTool>[0], kind: ContentKind, name: string, fromLabel?: string) {
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await win.getByRole('button', { name: 'Criar novo', exact: true }).click();
+  await win.getByRole('group', { name: 'Tipo de conteúdo' }).getByRole('button', { name: CONTENT_KIND_LABEL[kind], exact: true }).click();
+  const creator = win.getByRole('region', { name: 'Criar conteúdo homebrew' });
+  await creator.getByLabel('Nome', { exact: true }).fill(name);
+  if (fromLabel) {
+    await creator.getByLabel('Começar de').selectOption({ label: fromLabel });
+  }
+  await creator.getByRole('button', { name: 'Criar rascunho' }).click();
+  await win.getByRole('button', { name: 'Catálogo', exact: true }).click();
+}
 
 /** Ferramenta de criação (notas 0231 e 0234): uma espécie copiada do SRD, editada, publicada e usada pelo jogador. */
 test('GM creates a species from the SRD, edits it in the generated form and publishes it', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Espécies' });
-  await section.getByLabel('Nome', { exact: true }).fill('Anão da montanha');
-  await section.getByLabel('Começar de').selectOption({ label: 'Dwarf' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'species', 'Anão da montanha', 'Dwarf');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const section = win.getByRole('region', { name: 'Espécies', exact: true });
   await section.getByRole('button', { name: 'Editar: Anão da montanha' }).click();
 
   const sheet = gm.page.getByRole('dialog', { name: 'Anão da montanha', exact: true });
@@ -46,10 +58,9 @@ test('GM creates a species from the SRD, edits it in the generated form and publ
 test('GM copies an SRD background, changes an ability option and the player can pick it', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Antecedentes' });
-  await section.getByLabel('Nome', { exact: true }).fill('Escriba');
-  await section.getByLabel('Começar de').selectOption({ label: 'Acolyte' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'background', 'Escriba', 'Acolyte');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const section = win.getByRole('region', { name: 'Antecedentes', exact: true });
   await section.getByRole('button', { name: 'Editar: Escriba' }).click();
 
   const sheet = gm.page.getByRole('dialog', { name: 'Escriba', exact: true });
@@ -73,10 +84,9 @@ test('GM copies an SRD background, changes an ability option and the player can 
 test('GM copies an SRD class, edits the hit die and prepared spells and the player can pick it (note 0237)', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Classes', exact: true });
-  await section.getByLabel('Nome', { exact: true }).fill('Arcanista');
-  await section.getByLabel('Começar de').selectOption({ label: 'Wizard' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'class', 'Arcanista', 'Wizard');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const section = win.getByRole('region', { name: 'Classes', exact: true });
   await section.getByRole('button', { name: 'Editar: Arcanista' }).click();
 
   const sheet = gm.page.getByRole('dialog', { name: 'Arcanista', exact: true });
@@ -105,9 +115,9 @@ test('GM copies an SRD class, edits the hit die and prepared spells and the play
 test('GM makes a subclass for a homebrew class, picking the class by name (note 0238)', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const classes = gm.page.getByRole('region', { name: 'Classes', exact: true });
-  await classes.getByLabel('Nome', { exact: true }).fill('Guerreiro');
-  await classes.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'class', 'Guerreiro');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const classes = win.getByRole('region', { name: 'Classes', exact: true });
   await classes.getByRole('button', { name: 'Editar: Guerreiro' }).click();
   const classSheet = gm.page.getByRole('dialog', { name: 'Guerreiro', exact: true });
   await classSheet.getByRole('region', { name: 'Editar classe' }).getByRole('button', { name: 'Publicar' }).click();
@@ -115,10 +125,8 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Guerreiro']);
   await classSheet.getByRole('button', { name: 'Fechar ficha' }).click();
 
-  const section = gm.page.getByRole('region', { name: 'Subclasses' });
-  await section.getByLabel('Nome', { exact: true }).fill('Bruto');
-  await section.getByLabel('Começar de').selectOption({ label: 'Champion' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'subclass', 'Bruto', 'Champion');
+  const section = win.getByRole('region', { name: 'Subclasses', exact: true });
   await section.getByRole('button', { name: 'Editar: Bruto' }).click();
   const sheet = gm.page.getByRole('dialog', { name: 'Bruto', exact: true });
   const editor = sheet.getByRole('region', { name: 'Editar subclasse' });
@@ -137,10 +145,9 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
 test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Magias', exact: true });
-  await section.getByLabel('Nome', { exact: true }).fill('Explosão');
-  await section.getByLabel('Começar de').selectOption({ label: 'Fireball' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'spell', 'Explosão', 'Fireball');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const section = win.getByRole('region', { name: 'Magias', exact: true });
   await section.getByRole('button', { name: 'Editar: Explosão' }).click();
 
   const sheet = gm.page.getByRole('dialog', { name: 'Explosão', exact: true });
@@ -171,10 +178,9 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
 test('GM copies an SRD creature, sees the stat block preview and publishes it (note 0240)', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Criaturas', exact: true });
-  await section.getByLabel('Nome', { exact: true }).fill('Goblin chefe');
-  await section.getByLabel('Começar de').selectOption({ label: 'Goblin Warrior' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'creature', 'Goblin chefe', 'Goblin Warrior');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const section = win.getByRole('region', { name: 'Criaturas', exact: true });
   await section.getByRole('button', { name: 'Editar: Goblin chefe' }).click();
 
   // A ficha de NPC do Tidy abre na aba "Editar"; o bloco é a prévia montada pelo Host.
@@ -195,10 +201,9 @@ test('GM copies an SRD creature, sees the stat block preview and publishes it (n
 test('GM copies an SRD trap, edits its trigger and the trap panel lists it once published (note 0243)', async ({ table: { gm } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Armadilhas', exact: true });
-  await section.getByLabel('Nome', { exact: true }).fill('Fosso de lanças');
-  await section.getByLabel('Começar de').selectOption({ label: 'Spiked Pit' });
-  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'trap', 'Fosso de lanças', 'Spiked Pit');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const section = win.getByRole('region', { name: 'Armadilhas', exact: true });
   await section.getByRole('button', { name: 'Editar: Fosso de lanças' }).click();
 
   const sheet = gm.page.getByRole('dialog', { name: 'Fosso de lanças', exact: true });
@@ -225,15 +230,17 @@ test('GM exports homebrew to a file and imports it back, replacing and adding en
   }, file);
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const spells = gm.page.getByRole('region', { name: 'Magias', exact: true });
-  await spells.getByLabel('Nome', { exact: true }).fill('Bola azul');
-  await spells.getByLabel('Começar de').selectOption({ label: 'Fireball' });
-  await spells.getByRole('button', { name: 'Criar rascunho' }).click();
+  await createHomebrewDraft(gm, 'spell', 'Bola azul', 'Fireball');
+  const homebrewWin = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  const spells = homebrewWin.getByRole('region', { name: 'Magias', exact: true });
   await expect(spells.getByRole('button', { name: 'Editar: Bola azul' })).toBeVisible();
 
-  const transfer = gm.page.getByRole('region', { name: 'Exportar e importar' });
-  await transfer.getByRole('button', { name: 'Exportar 1 entrada' }).click();
-  await expect(transfer.getByText('1 entrada exportada.')).toBeVisible();
+  await homebrewWin.getByRole('button', { name: 'Importar…' }).click();
+  const importWin = gm.page.getByRole('dialog', { name: 'Importar e pacotes', exact: true });
+  await importWin.getByRole('button', { name: 'Exportar JSON', exact: true }).click();
+  const exporter = importWin.getByRole('region', { name: 'Exportar homebrew JSON' });
+  await exporter.getByRole('button', { name: 'Exportar 1 entrada' }).click();
+  await expect(exporter.getByText('1 entrada exportada.')).toBeVisible();
   const exported = JSON.parse(await readFile(file, 'utf8')) as { format: string; entries: { kind: string; definition: { id: string; name: string } }[] };
   expect(exported).toMatchObject({ format: 'vtt-homebrew', entries: [{ kind: 'spell', definition: { name: 'Bola azul' } }] });
 
@@ -249,14 +256,16 @@ test('GM exports homebrew to a file and imports it back, replacing and adding en
   exported.entries.push({ ...first, definition: { ...first.definition, id: 'homebrew_bola_verde', name: 'Bola verde' } });
   await writeFile(file, JSON.stringify(exported), 'utf8');
 
-  await transfer.getByRole('button', { name: 'Escolher arquivo…' }).click();
-  const existing = transfer.getByLabel('Magia: Bola azul');
+  await importWin.getByRole('button', { name: 'Importar JSON', exact: true }).click();
+  const importer = importWin.getByRole('region', { name: 'Importar homebrew JSON' });
+  await importer.getByRole('button', { name: 'Escolher arquivo…' }).click();
+  const existing = importer.getByLabel('Magia: Bola azul');
   await expect(existing).toHaveValue('skip');
-  await expect(transfer.getByText('Já existe na campanha (rascunho)')).toBeVisible();
-  await expect(transfer.getByLabel('Magia: Bola verde')).toHaveValue('create');
+  await expect(importer.getByText('Já existe na campanha (rascunho)')).toBeVisible();
+  await expect(importer.getByLabel('Magia: Bola verde')).toHaveValue('create');
   await existing.selectOption({ label: 'Substituir a da campanha' });
-  await transfer.getByRole('button', { name: 'Importar 2 entradas' }).click();
-  await expect(transfer.getByText('2 entradas importadas.')).toBeVisible();
+  await importer.getByRole('button', { name: 'Importar 2 entradas' }).click();
+  await expect(importer.getByText('2 entradas importadas.')).toBeVisible();
 
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})
     .map(r => [r.definition.name, r.status, r.revision]).sort()).toEqual([['Bola azul', 'draft', 3], ['Bola verde', 'draft', 1]]);
@@ -291,7 +300,8 @@ test('GM edits the rules of a published item and the player copy adjusts (note 0
 
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  await gm.page.getByRole('region', { name: 'Itens homebrew' }).getByRole('button', { name: 'Editar regras: Anel da casa' }).click();
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Anel da casa' }).click();
   const editor = gm.page.getByRole('dialog', { name: 'Anel da casa', exact: true }).getByRole('region', { name: 'Editar item' });
   await editor.getByRole('button', { name: 'Remover Sintonização' }).click();
   await editor.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });

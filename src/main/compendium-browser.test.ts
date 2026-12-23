@@ -108,4 +108,28 @@ describe('browseCompendium', () => {
     expect(page.packCounts['campaign-origins']).toBeUndefined();
     expect(page.packCounts.spells).toBe(srd.spells.length);
   });
+
+  it('applies contextual spell, creature and item filters and sorting', () => {
+    const spells = browseCompendium(srd, undefined, {
+      ...all, category: 'spells', spellLevel: 3, spellSchool: 'evocation', spellClass: 'wizard',
+    });
+    expect(spells.entries.some(entry => entry.id === 'fireball')).toBe(true);
+    expect(spells.entries.every(entry => entry.spellLevel === 3)).toBe(true);
+
+    const rituals = browseCompendium(srd, undefined, { ...all, category: 'spells', spellRitual: true, sort: 'level_asc' });
+    expect(rituals.total).toBeGreaterThan(0);
+    expect(rituals.entries[0]?.spellLevel).toBeLessThanOrEqual(rituals.entries.at(-1)?.spellLevel ?? 9);
+
+    const creatures = browseCompendium(srd, undefined, {
+      ...all, category: 'creatures', creatureType: 'dragon', crBucket: '17+', sort: 'cr_desc',
+    });
+    expect(creatures.total).toBeGreaterThan(0);
+    expect((creatures.entries[0]?.cr ?? 0)).toBeGreaterThanOrEqual(17);
+
+    const magicAttuned = browseCompendium(srd, undefined, {
+      ...all, category: 'items', itemKind: 'magic_item', itemAttunement: true,
+    });
+    expect(magicAttuned.total).toBeGreaterThan(0);
+    expect(magicAttuned.entries.every(entry => entry.facts.includes('Requer sintonização'))).toBe(true);
+  });
 });
