@@ -1,5 +1,5 @@
 import { ActiveStudioPackageSchema } from './studio-packages';
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { EffectUseSchema, MapEffectDataSchema } from '../map-effect';
@@ -672,6 +672,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       counter: z.strictObject({ entryId: UuidSchema }).optional(),
       /** Reação a uma entrada (Shield; nota 0141): o `attack_roll` que acertou quem conjura, ou o `spell_damage` da magia que ela anula. */
       trigger: z.strictObject({ entryId: UuidSchema }).optional(),
+      intercept: z.strictObject({ proposalId: UuidSchema, damageType: InterceptionElementSchema }).optional(),
     }),
   }),
   /**

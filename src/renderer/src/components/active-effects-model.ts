@@ -97,6 +97,7 @@ const TIMED_DESCRIPTION: Record<TimedEffect['kind'], string> = {
   defended: 'Ataques subsequentes da fonte têm penalidade até o fim do turno.',
   enfeebled: 'Desvantagem na próxima jogada de ataque.',
   suppressed: 'A ilusão para até o início do próximo turno: os ataques contra a criatura não têm Desvantagem.',
+  stored_element: 'Dano adicional no primeiro acerto corpo a corpo do próximo turno. Expira no fim desse turno.',
 };
 
 /**
@@ -262,7 +263,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
     const name =
       effect.kind === 'resistance'
         ? `Resistência a ${effect.damageType ? DAMAGE_LABEL[effect.damageType] : 'dano'}`
-        : TIMED_LABEL[effect.kind];
+        : effect.stored ? 'Carga elemental · +' + effect.stored.dice + ' de ' + DAMAGE_LABEL[effect.stored.type] : TIMED_LABEL[effect.kind];
     temporary.push({
       id: `timed:${effect.id}`,
       name,

@@ -64,6 +64,7 @@ import { requireCombatTargets } from './combat-targets';
 import { npcArmorCastBlocked } from './token-block';
 import { teleportToken } from './teleportation';
 import { retaliationTarget } from './damage-events';
+import { prepareInterception, storedElements } from './elemental-interception';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -102,6 +103,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
   const profile = spellReactionProfile(spell);
+  const interception = prepareInterception(ctx, playerId, role, character, spell, data);
   if (spell.reaction && profile?.kind === 'counterspell' && !data.counter) throw violation('Escolha a magia a interromper');
   const counter = data.counter ? characterCounter(ctx, character, spell, data.counter.entryId) : undefined;
   // Reação a uma entrada (Shield; nota 0141): confere antes de gastar o espaço.
@@ -250,6 +252,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // O Sanctuary de quem conjura acaba (nota 0141).
   const casterToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));
+  if (interception) return ctx.inSequence([...castOps, ...(manualReaction?.ops ?? [])], [() => interception(castLevel)]);
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
   if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);
   if (retaliation) return ctx.inSequence([...castOps, ...retaliation.budget.ops, ctx.appendChat({
@@ -1191,6 +1194,7 @@ function spellAttack(
   const { reroll } = options;
   const attackerToken = user.tokenOn(target.mapId);
   // A defesa contra o alcance do ataque de magia, que não é com arma (nota 0116).
+  const stored = storedElements(ctx, attackerToken, part.attackKind, options.spent);
   const defender = withDefenseAgainst(ctx, target, targetOf(ctx, target), part.attackKind, false);
   const rolled = options.first ? withBonusOnce(damage, part.bonusOnce) : damage;
   const around = attackCircumstances(ctx, attackerToken, target, reroll ? new Set(options.spent) : options.spent, { kind: 'spell', range: part.attackKind });
@@ -1213,7 +1217,7 @@ function spellAttack(
         ctx,
         damagePenaltyOf(ctx, attackerToken, { weapon: false }),
         (critical, hit, natural) => {
-          const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])];
+          const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, [...extra.damage, ...stored], critical) : [])];
           // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.
           return { groups: hit && 'characterId' in user.link ? [...groups, ...natural20Groups(ctx, user.link.characterId, natural, groups)] : groups, bonus: 0 };
         },
@@ -1232,6 +1236,7 @@ function spellAttack(
   // Mirror Image (nota 0141): o acerto pode ir para uma duplicata (sem a metade do erro).
   const mirror = result.hit ? mirrorImage(ctx, playerId, attackerToken, target) : undefined;
   if (mirror?.diverted) result = { roll: result.roll, hit: false, critical: false };
+  if (result.hit) for (const charge of stored) options.spent.add(charge.id);
   // No acerto, as condições entram direto (nota 0058).
   const entryId = ctx.deps.newId();
   let conditionNotes: string[] = [];
@@ -1369,8 +1374,11 @@ export function seekSpellAttack(ctx: SessionContext, playerId: string, role: Rol
     damageRng: over.max ? maximumDiceRng(ctx.deps.rng) : ctx.deps.rng,
     notes: over.note !== undefined ? [over.note] : [],
   };
-  const done = spellAttack(ctx, playerId, shared, target, { first: first?.id === of.id, spent: new Set(), reroll: { of, notes } });
-  return [done.entry, ...done.proposals, ...done.imposed];
+  const spent = new Set<string>();
+  const done = spellAttack(ctx, playerId, shared, target, { first: first?.id === of.id, spent, reroll: { of, notes } });
+  const combat = ctx.current.combat;
+  const consume = combat && spent.size ? [ctx.replaceCombat({ ...combat, effects: combat.effects.filter(e => !spent.has(e.id)) })] : [];
+  return [done.entry, ...done.proposals, ...consume, ...done.imposed];
 }
 
 /**

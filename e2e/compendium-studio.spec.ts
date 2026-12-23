@@ -1,11 +1,12 @@
-import { join, resolve } from 'node:path';
-import { cp, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { elementalPackage } from '../src/shared/fixtures/studio-elements';
 import { ContentPayloadSchema } from '../src/shared/protocol/content';
 import { StudioCatalogSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioReportSchema } from '../src/shared/compendium-studio';
 import { CharacterSchema } from 'rules-engine/schemas';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { confirm, expect, joinTable, openTool, test } from './support/app';
+import { type Person, confirm, expect, joinTable, openTool, test } from './support/app';
 import { createMap, placeMonster, stateOf, tokenOf } from './support/map';
 
 test('GM previews and installs the nested package from a Studio export directory', async ({ hostedTable: { gm } }) => {
@@ -588,6 +589,20 @@ test('GM updates a character class revision and both clients derive the new shee
     .toMatchObject({ ok: true, value: { sheet: { complete: true, hpMax: { total: expectedHp } } } });
 });
 
+async function send(client: Person, intent: Intent) {
+  const outcome = await client.page.evaluate(i => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);
+  expect(outcome).toMatchObject({ ok: true, value: { status: 'applied' } });
+}
+
+async function createCaster(player: Person) {
+  await send(player, { kind: 'character.create', data: { name: 'Caster' } });
+  const characterId = Object.values((await stateOf(player)).characters).find(c => c.name === 'Caster')?.id;
+  if (!characterId) throw new Error('Missing player wizard');
+  const fixture = CharacterSchema.parse((JSON.parse(await readFile(resolve('packages/rules-engine/tests/fixtures/elf-wizard-7.json'), 'utf8')) as { character: unknown }).character);
+  await send(player, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+  return characterId;
+}
+
 test('GM activates compiled Studio spells and players receive the native catalog', async ({ table: { gm, player } }) => {
   const manifest = resolve('src/main/compendium-studio/fixtures/v2-combat/manifest.json');
   await gm.app.evaluate(({ dialog }, path) => {
@@ -615,17 +630,9 @@ test('GM activates compiled Studio spells and players receive the native catalog
   expect(catalog.value.map(spell => spell.name)).toEqual(expect.arrayContaining(['Tidal Ring', 'Signal Bolt', 'Measured Spark']));
   const spellId = catalog.value.find(spell => spell.name === 'Tidal Ring')?.id;
   if (!spellId) throw new Error('Missing imported sphere');
-  const send = async (client: typeof gm, intent: Intent) => {
-    const outcome = await client.page.evaluate(i => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);
-    expect(outcome).toMatchObject({ ok: true, value: { status: 'applied' } });
-  };
   await createMap(gm, 'Studio spells');
   const mapId = (await stateOf(gm)).activeMapId ?? '';
-  await send(player, { kind: 'character.create', data: { name: 'Caster' } });
-  const characterId = Object.values((await stateOf(player)).characters).find(c => c.name === 'Caster')?.id;
-  if (!characterId) throw new Error('Missing player wizard');
-  const fixture = CharacterSchema.parse((JSON.parse(await readFile(resolve('packages/rules-engine/tests/fixtures/elf-wizard-7.json'), 'utf8')) as { character: unknown }).character);
-  await send(player, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+  const characterId = await createCaster(player);
   await send(gm, { kind: 'adjustment.add', data: { characterId, name: 'Tidal Ring', effects: [
     { type: 'grant_spell', spellId, ability: 'int', uses: 'slot' },
   ] } });
@@ -646,4 +653,51 @@ test('GM activates compiled Studio spells and players receive the native catalog
   expect(resolved.chat.filter(e => e.kind === 'save_roll')).toMatchObject([{ ability: 'dex' }]);
   expect(resolved.characters[characterId]?.spellSlotsSpent.byLevel['3']).toBe(1);
   expect(Object.keys(resolved.templates)).toHaveLength(0);
+});
+
+test('player intercepts one element of a Studio spell before the GM applies damage', async ({ table: { gm, player } }) => {
+  const root = test.info().outputPath('elements');
+  for (const [path, value] of Object.entries(elementalPackage())) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), JSON.stringify(value));
+  }
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, join(root, 'manifest.json'));
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: 'Escolher pacote…' }).click();
+  await expect(studio.getByText('2 compiladas · 0 nativas · 0 manuais')).toBeVisible();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await gm.page.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm, 'Ativar');
+  await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
+  const catalog = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
+  if (!catalog.ok) throw new Error('Missing player spell catalog');
+  const flash = catalog.value.find(s => s.name === 'Signal Flash')?.id;
+  const coil = catalog.value.find(s => s.name === 'Signal Coil')?.id;
+  if (!flash || !coil) throw new Error('Missing spells');
+  await createMap(gm, 'Elements');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const characterId = await createCaster(player);
+  await send(gm, { kind: 'adjustment.add', data: { characterId, name: 'Elements', effects: [
+    { type: 'grant_spell', spellId: flash, ability: 'int', uses: 'slot' },
+    { type: 'grant_spell', spellId: coil, ability: 'int', uses: 'slot' },
+  ] } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Caster', characterId, position: { x: 200, y: 300 }, size: 'medium' } });
+  const tokenId = (await tokenOf(gm, 'Caster'))?.id ?? '';
+  await send(gm, { kind: 'combat.start', data: { tokenIds: [tokenId] } });
+  await expect.poll(async () => (await stateOf(player)).combat?.round).toBe(1);
+  await send(player, { kind: 'spell.cast', data: { characterId, spellId: flash, using: { slot: { level: 1 } },
+    effects: [{ part: 0, targetTokenIds: [tokenId] }] } });
+  const pending = Object.values((await stateOf(gm)).proposals)[0];
+  if (!pending) throw new Error('Missing proposal');
+  const fire = pending.parts.find(p => p.type === 'fire')?.amount ?? 0;
+  expect(fire).toBeGreaterThan(0);
+  await player.page.getByRole('button', { name: 'Signal Coil · Fogo · 2º', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).proposals[pending.id]?.amount).toBe(pending.amount - Math.ceil(fire / 2));
+  await expect.poll(async () => (await stateOf(player)).combat?.effects.find(e => e.kind === 'stored_element')?.stored).toEqual({ type: 'fire', dice: '2d6' });
+  await send(gm, { kind: 'damage.apply', data: { proposalId: pending.id } });
+  await expect.poll(async () => (await stateOf(player)).proposals[pending.id]).toBeUndefined();
 });

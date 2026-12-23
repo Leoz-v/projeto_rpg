@@ -126,6 +126,7 @@ export const TIMED_LABEL = {
   defended: 'Multiattack Defense',
   enfeebled: 'Ray of Enfeeblement',
   suppressed: 'Cloak of Displacement (parado)',
+  stored_element: 'Carga elemental',
 } as const;
 
 /** As maestrias das armas, pelo nome do SRD. */

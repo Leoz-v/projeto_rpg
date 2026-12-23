@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type Creature, loadSrdCompendium } from 'rules-engine';
-import { CharacterSchema } from 'rules-engine/schemas';
+import { CharacterSchema, SpellSchema, type Spell } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { compileStudioSpell } from '../compendium-studio/automation';
+import { elementalProgram } from '../../shared/fixtures/studio-elements';
 import { guardProgram } from '../compendium-studio/fixtures/reactions';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -39,12 +40,12 @@ const creature = (id: string) => (id === 'guardian' ? guardian : compendium.crea
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table(guardBonus?: number) {
+function table(guardBonus?: number, extra: Spell[] = []) {
   const base = compendium.spells.find(s => s.id === 'shield');
   const guard = base && guardBonus ? compileStudioSpell({ ...base, name: 'Aegis', id: 'homebrew_cst_guard',
     castingTime: '1 reaction', duration: '1 round', resolution: [], range: 'Self' },
   'guard', guardProgram('guard', 'Aegis', ['magic_missile'], guardBonus), {}).spell : undefined;
-  const content = guard ? { ...compendium, spells: [...compendium.spells, guard] } : compendium;
+  const content = { ...compendium, spells: [...compendium.spells, ...extra, ...(guard ? [guard] : [])] };
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
@@ -93,6 +94,109 @@ function table(guardBonus?: number) {
   const valid = () => SessionStateSchema.safeParse(session.state).success;
   return { session, queue, elara, mage, token, character, last, ac, goblinAttack, cast, effect, valid };
 }
+
+function elementalTable() {
+  const base = { id: 'homebrew_cst_coil', name: 'Coil', level: 1, school: 'abjuration', range: 'Self',
+    castingTime: '1 reaction', duration: '1 round', components: { verbal: true, somatic: false }, description: 'Coil.' };
+  const coil = compileStudioSpell(SpellSchema.parse(base), 'coil', elementalProgram('coil', base.name), {}).spell;
+  const action = { ...base, castingTime: '1 action', duration: 'Instantaneous', range: '60 ft' };
+  const flash = SpellSchema.parse({ ...action, id: 'homebrew_cst_flash', name: 'Flash',
+    resolution: [{ kind: 'damage', damage: [{ type: 'fire', dice: '1d6' }, { type: 'cold', dice: '1d4' }] }] });
+  const pair = SpellSchema.parse({ ...action, id: 'homebrew_cst_pair', name: 'Pair',
+    resolution: [{ kind: 'attack', attackKind: 'melee', count: { base: 2 }, damage: [{ type: 'force', dice: '1d4' }] }] });
+  const t = table(undefined, [coil, flash, pair]);
+  function grant(characterId: string, spell: Spell) {
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId, name: spell.name, effects: [{ type: 'grant_spell', spellId: spell.id, ability: 'int', uses: 'slot' }],
+    } }))).toBe(true);
+  }
+  grant(t.elara, coil);
+  grant(t.elara, pair);
+  grant(t.mage, flash);
+  const caster = t.token('Elara');
+  const goblin = t.token('Goblin');
+  t.queue.push(20, 1, 1);
+  expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [caster, goblin, t.token('Mago')] } }))).toBe(true);
+  const next = () => t.session.handle(GM.playerId, { kind: 'combat.next', data: {} });
+  const strike = (roll: number) => {
+    t.queue.push(roll);
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { characterId: t.elara, instanceId: 'unarmed' },
+      targetTokenId: goblin, visibility: 'public' } }))).toBe(true);
+    return t.last('attack_roll')?.damage?.groups.find(g => g.type === 'fire');
+  };
+  const incoming = () => {
+    expect(applied(t.cast(BIA, t.mage, flash.id, { slot: { level: 1 } }))).toBe(true);
+    t.queue.push(5, 3);
+    expect(applied(t.effect(BIA, [caster]))).toBe(true);
+    return Object.values(t.session.state.proposals).at(-1)?.id ?? '';
+  };
+  const react = (proposalId: string, damageType: 'fire' | 'acid' = 'fire') =>
+    t.cast(ANA, t.elara, coil.id, { slot: { level: 2 } }, { intercept: { proposalId, damageType } });
+  return { ...t, incoming, react, next, strike, pair, goblin };
+}
+
+describe('HostSession: Studio elemental interception', () => {
+  it('rejects old damage after restarting combat without consuming a slot or reaction', () => {
+    const t = elementalTable();
+    const id = t.incoming();
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.end', data: {} }))).toBe(true);
+    expect(applied(t.react(id))).toBe(false);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.token('Elara')] } }))).toBe(true);
+    expect(applied(t.react(id))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['2']).toBeUndefined();
+    expect(t.session.state.combat?.usedReactions ?? []).toEqual([]);
+  });
+
+  it('checks before spending, protects through turn start and applies the charge once on a melee critical', () => {
+    const t = elementalTable();
+    const id = t.incoming();
+    expect(t.session.state.proposals[id]?.amount).toBe(8);
+    expect(applied(t.react(id, 'acid'))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['2']).toBeUndefined();
+    expect(applied(t.react(id))).toBe(true);
+    expect(t.session.state.proposals[id]?.amount).toBe(5);
+    expect(t.last('damage_reaction')).toMatchObject({ before: 8, after: 5, damageType: 'fire' });
+    expect(applied(t.react(id))).toBe(false);
+    const second = t.incoming();
+    expect(t.session.state.proposals[second]?.amount).toBe(5);
+    expect(applied(t.react(second))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['2']).toBe(1);
+    expect(t.valid()).toBe(true);
+    expect(t.strike(20)).toBeUndefined();
+    for (let i = 0; i < 3; i++) t.next();
+    expect(t.session.state.combat?.effects.map(e => e.kind)).toEqual(['stored_element']);
+    expect(applied(t.cast(ANA, t.elara, 'fire_bolt', 'free'))).toBe(true);
+    t.queue.push(20, 20);
+    expect(applied(t.effect(ANA, [t.token('Mago')]))).toBe(true);
+    expect(t.last('attack_roll')?.hit).toBe(true);
+    expect(t.last('attack_roll')?.damage?.groups).toHaveLength(1);
+    expect(t.session.state.combat?.effects.map(e => e.kind)).toEqual(['stored_element']);
+    expect(t.strike(1)).toBeUndefined();
+    expect(t.strike(20)?.rolls).toHaveLength(4);
+    expect(t.strike(20)).toBeUndefined();
+    expect(t.valid()).toBe(true);
+  });
+
+  it('expires unused at the end of the next turn', () => {
+    const t = elementalTable();
+    expect(applied(t.react(t.incoming()))).toBe(true);
+    for (let i = 0; i < 4; i++) t.next();
+    expect(t.session.state.combat?.effects).toEqual([]);
+  });
+
+  it('shares one charge across repeated melee spell hits', () => {
+    const t = elementalTable();
+    expect(applied(t.react(t.incoming()))).toBe(true);
+    for (let i = 0; i < 3; i++) t.next();
+    expect(applied(t.cast(ANA, t.elara, t.pair.id, { slot: { level: 1 } }))).toBe(true);
+    t.queue.push(18, 1, 1, 1, 18, 1);
+    expect(applied(t.effect(ANA, [t.goblin, t.goblin]))).toBe(true);
+    const hits = t.session.state.chat.filter(e => e.kind === 'attack_roll' && e.hit);
+    expect(hits).toHaveLength(2);
+    expect(hits.flatMap(e => e.kind === 'attack_roll' ? e.damage?.groups.filter(g => g.type === 'fire') ?? [] : [])).toHaveLength(1);
+    expect(t.valid()).toBe(true);
+  });
+});
 
 describe('HostSession: Shield as a reaction (note 0141)', () => {
   it.each([2, 5])('rechecks a Studio defense (+%i), protects later casts and expires on the next turn', bonus => {

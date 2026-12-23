@@ -146,7 +146,7 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
     return fallback('Custo, alvo, dados ou capacidades incompatíveis com a conjuração nativa.');
   }
   const next = candidate.data;
-  if ((spell.resolution.length && !isDeepStrictEqual(next.resolution, spell.resolution)) ||
+  if ((spell.resolution.length && !(reaction && 'interception' in reaction) && !isDeepStrictEqual(next.resolution, spell.resolution)) ||
       (spell.area && !isDeepStrictEqual(next.area, spell.area)) ||
       (spell.reaction && !isDeepStrictEqual(next.reaction, spell.reaction)) ||
       (spell.cantripUpgrade && next.cantripUpgrade !== spell.cantripUpgrade)) {
@@ -157,6 +157,11 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
 
 export function studioSpellMechanics(spell: Spell): string[] {
   const lines: string[] = [];
+  if (spell.reaction?.kind === 'damage_interception') {
+    lines.push('Reação em combate · resistência a um tipo do dano pendente até o início do próximo turno',
+      spell.reaction.damageTypes.map(type => DAMAGE_NAME[type]).join(' / '),
+      'Primeiro acerto corpo a corpo no próximo turno · +' + spell.reaction.die + ' por círculo do mesmo tipo de dano');
+  }
   if (spell.reaction?.kind === 'counterspell') {
     lines.push('Interrompe uma conjuração visível a até 60 ft · salvaguarda de CON · na falha, devolve o espaço da magia anulada');
   }

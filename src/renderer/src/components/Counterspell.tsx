@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
+import { availableUses } from 'rules-engine/resources';
 import { spellReactionProfile, type SpellReactionProfile } from 'rules-engine/schemas';
 import type { ChatEntry, SessionState, SpellSlotRef } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -29,6 +30,27 @@ export interface SlotCaster {
   profile: SpellReactionProfile;
   /** Os espaços que dão para a magia (do círculo dela ou maior), com algum disponível. */
   slots: { slot: SpellSlotRef; label: string }[];
+  free?: boolean;
+}
+
+export function slotCastersFor(result: Awaited<ReturnType<typeof window.vtt.characterSheet>>, id: string, name: string,
+  spent: Parameters<typeof availableSpellSlots>[1], kind: SpellReactionProfile['kind'], resources?: Record<string, number>): SlotCaster[] {
+  const sheet = result.ok ? result.value.sheet : null;
+  if (!result.ok || !sheet || !sheet.spellcasting.canCast) return [];
+  const pools = availableSpellSlots(sheet.spellcasting, spent);
+  return sheet.spellcasting.castable.flatMap((castable): SlotCaster[] => {
+    const definition = result.value.spellDetails?.[castable.spellId]?.definition;
+    const profile = definition && spellReactionProfile(definition);
+    if (!definition || !profile || profile.kind !== kind) return [];
+    const use = castable.free;
+    const free = resources !== undefined && (use === 'at_will' || (typeof use === 'object' &&
+      sheet.resources.some(r => r.id === use.resourceId && availableUses(r.max, resources, r.id) > 0)));
+    const slots = !castable.slots ? [] : [
+      ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, label: `${p.level}º` })),
+      ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, label: `Pacto (${pools.pact.level}º)` }] : []),
+    ];
+    return slots.length || free ? [{ characterId: id, name, spellId: castable.spellId, spellName: definition.name, profile, slots, free }] : [];
+  });
 }
 
 /**
@@ -46,19 +68,7 @@ export function useSlotCasters(state: SessionState, viewer: Viewer, kind: SpellR
     void Promise.all(
       list.map(async ([id, name, spent]): Promise<SlotCaster[]> => {
         const result = await window.vtt.characterSheet(id);
-        const sheet = result.ok ? result.value.sheet : null;
-        if (!result.ok || !sheet || !sheet.spellcasting.canCast) return [];
-        const pools = availableSpellSlots(sheet.spellcasting, spent);
-        return sheet.spellcasting.castable.flatMap((castable): SlotCaster[] => {
-          const definition = result.value.spellDetails?.[castable.spellId]?.definition;
-          const profile = definition && spellReactionProfile(definition);
-          if (!castable.slots || !definition || !profile || profile.kind !== kind) return [];
-          const slots = [
-            ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, label: `${p.level}º` })),
-            ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, label: `Pacto (${pools.pact.level}º)` }] : []),
-          ];
-          return slots.length ? [{ characterId: id, name, spellId: castable.spellId, spellName: definition.name, profile, slots }] : [];
-        });
+        return slotCastersFor(result, id, name, spent, kind);
       }),
     ).then((all) => {
       if (alive) setFound(all.flat());

@@ -11,6 +11,7 @@ import { campaignCompendium } from '../campaign-compendium';
 import { StudioLibrary } from '../db/studio-library';
 import { HostSession } from '../session/executor';
 import { compileStudioSpell } from './automation';
+import { elementalProgram } from '../../shared/fixtures/studio-elements';
 import { guardProgram, interruptProgram } from './fixtures/reactions';
 import { readStudioPackage } from './reader';
 
@@ -27,6 +28,29 @@ const program = {
 };
 
 describe('Studio spell compilation', () => {
+  it('only replaces a matching manual resistance with the complete interception program', () => {
+    const spell = { ...bare, castingTime: '1 reaction', range: 'Self', duration: '1 round' };
+    const p = elementalProgram('signal', spell.name);
+    const types = p.trigger.damageTypes;
+    const buff = { kind: 'buff', count: { base: 1 }, label: 'Choose', effectsEnd: 'caster_turn_start',
+      options: types.map(damageType => ({ label: damageType, effects: [{ type: 'resistance', damageType }] })) };
+    const legacy = SpellSchema.parse({ ...spell, resolution: [buff] });
+    const compiled = compileStudioSpell(legacy, 'signal', p, {});
+    expect(compiled.review.mode).toBe('compiled');
+    expect(compiled.spell.resolution).toEqual([]);
+    expect(compiled.spell.reaction).toEqual({ kind: 'damage_interception', damageTypes: types, die: '1d6' });
+    expect(compileStudioSpell(spell, 'signal', p, {}).spell).toEqual(compiled.spell);
+    const [grant, recalculate, rider] = p.steps;
+    for (const change of [
+      { steps: [grant, rider] }, { steps: [grant, { ...recalculate, respectOtherDefenses: false }, rider] },
+      { steps: [grant, recalculate, { ...rider, uses: 2 }] },
+      { steps: [grant, recalculate, { ...rider, effect: { ...rider.effect, perSlot: '1d8' } }] },
+      { trigger: { ...p.trigger, damageTypes: ['fire'] } }, { cost: { ...p.cost, reaction: 0 } },
+    ]) expect(compileStudioSpell(legacy, 'signal', { ...p, ...change }, {}).spell).toEqual(legacy);
+    const different = SpellSchema.parse({ ...spell, resolution: [{ ...buff, options: buff.options.slice(1) }] });
+    expect(compileStudioSpell(different, 'signal', p, {}).spell).toEqual(different);
+  });
+
   it('requires the complete defensive program, matching targets, duration and payment', () => {
     const spell = { ...bare, castingTime: '1 reaction', range: 'Self', duration: '1 round' };
     const guard = guardProgram('guard', spell.name, ['bolt', 'world_bolt']);

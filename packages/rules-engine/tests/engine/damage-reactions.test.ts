@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyDamage } from '../../src/engine/damage';
-import { applyDamageReaction, type DamagePart, damagePartsOf, damageReactionProblem, resistibleTypes } from '../../src/engine/damage-reactions';
+import { applyDamageReaction, type DamagePart, damagePartsOf, damageReactionProblem, interceptDamage, interceptionChoices, resistibleTypes } from '../../src/engine/damage-reactions';
 import { EffectSchema } from '../../src/schemas/effect';
 import { loadSrdCompendium } from '../../src/srd';
 import { derive } from './helpers';
@@ -10,6 +10,23 @@ import { derive } from './helpers';
 const rng = (values: number[]) => ({ roll: (sides: number) => Math.min(sides, values.shift() ?? 1) });
 const part = (type: DamagePart['type'], amount: number, extra: Partial<DamagePart> = {}): DamagePart => ({ type, amount, resisted: false, vulnerable: false, ...extra });
 const NO_DEFENSES = { resistances: [], vulnerabilities: [], damageImmunities: [], damageReductions: [], conditionImmunities: [] };
+
+describe('elemental interception', () => {
+  const profile = { kind: 'damage_interception' as const, damageTypes: ['fire' as const, 'cold' as const], die: '1d6' as const };
+  it('preserves previous reductions, already resisted parts and the adjustment to the final amount', () => {
+    const parts = [part('fire', 10, { incoming: 9, vulnerable: true }), part('fire', 3, { resisted: true }),
+      part('cold', 0, { resisted: true }), part('force', 4)];
+    expect(interceptionChoices(profile, parts)).toEqual(['fire']);
+    const result = interceptDamage(profile, { parts, amount: 16 }, 'fire', 9);
+    expect(result?.parts.map(p => p.amount)).toEqual([4, 3, 0, 4]);
+    expect(result?.amount).toBe(10);
+    expect(result?.dice).toBe('9d6');
+    expect(interceptDamage(profile, { parts, amount: 16 }, 'cold', 1)).toBeUndefined();
+    expect(interceptDamage(profile, { parts, amount: 16 }, 'fire', 10)).toBeUndefined();
+    expect(interceptDamage(profile, { parts, amount: 0 }, 'fire', 1)).toBeUndefined();
+    expect(parts[0]?.amount).toBe(10);
+  });
+});
 
 describe('schema', () => {
   it('reads the three kinds of reduction', () => {

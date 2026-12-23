@@ -1,5 +1,5 @@
 import { ActiveStudioPackagesSchema } from './studio-packages';
-import { SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
@@ -30,7 +30,7 @@ export const DetectionFilterKindSchema = z.enum([
 ]);
 
 /** Os efeitos temporários do combate (notas 0042, 0083, 0088, 0105 e 0142). */
-export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled', 'suppressed']);
+export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'stored_element', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled', 'suppressed']);
 export type TimedEffectKind = z.infer<typeof TimedEffectKindSchema>;
 
 /** `SessionState` (docs/network-protocol.md, seção 5). */
@@ -1992,7 +1992,11 @@ export const TimedEffectSchema = z
     targetTokenId: UuidSchema,
     until: TurnExpirySchema,
     damageType: DamageTypeSchema.optional(),
+    stored: z.strictObject({ type: InterceptionElementSchema, dice: z.string().regex(/^[1-9]d(?:4|6|8|10|12)$/) }).optional(),
   })
+  .refine(e => e.kind === 'stored_element'
+    ? e.stored !== undefined && e.until.at === 'turn_end' && e.until.tokenId === e.sourceTokenId && e.sourceTokenId === e.targetTokenId
+    : e.stored === undefined, { message: 'Carga elemental inválida' })
   .refine((e) => (e.kind === 'resistance') === (e.damageType !== undefined), { message: 'damageType só (e sempre) na Resistência' });
 export type TimedEffect = z.infer<typeof TimedEffectSchema>;
 

@@ -316,6 +316,14 @@ export const SpellAnimationSchema = z.strictObject({
 });
 export type SpellAnimation = z.infer<typeof SpellAnimationSchema>;
 
+export const InterceptionElementSchema = z.enum(['acid', 'cold', 'fire', 'lightning', 'thunder']);
+export const InterceptionDieSchema = z.enum(['1d4', '1d6', '1d8', '1d10', '1d12']);
+export const InterceptionElementsSchema = z.array(InterceptionElementSchema).min(1).max(5)
+  .refine(types => new Set(types).size === types.length);
+const InterceptionSchema = z.strictObject({
+  kind: z.literal('damage_interception'), damageTypes: InterceptionElementsSchema, die: InterceptionDieSchema,
+});
+
 export const SpellSchema = z
   .strictObject({
     id: IdSchema,
@@ -343,7 +351,11 @@ export const SpellSchema = z
      */
     cantripUpgrade: z.enum(['damage', 'count']).optional(),
     /** Interrupção declarativa de conjuração (regras 2024). Não executa scripts. */
-    reaction: z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('counterspell') }), z.strictObject({ kind: z.literal('damage_retaliation'), rangeFeet: z.int().min(1).max(120) })]).optional(),
+    reaction: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('counterspell') }),
+      z.strictObject({ kind: z.literal('damage_retaliation'), rangeFeet: z.int().min(1).max(120) }),
+      InterceptionSchema,
+    ]).optional(),
     /** Partes da resolução, na ordem do texto; vazia nas magias só de texto. */
     resolution: z.array(SpellPartSchema).default([]),
     /** A área de efeito (nota 0098), para o gabarito no mapa. */
@@ -358,6 +370,11 @@ export const SpellSchema = z
   .superRefine((spell, ctx) => {
     if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
       ctx.addIssue({ code: 'custom', message: 'Counterspell requer conjuração de reação instantânea de 3º círculo, sem partes adicionais' });
+    }
+    if (spell.reaction?.kind === 'damage_interception' && (!isReactionCastingTime(spell.castingTime) ||
+        spell.level !== 1 || spell.range !== 'Self' || spell.duration !== '1 round' || spell.concentration ||
+        spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
+      ctx.addIssue({ code: 'custom', message: 'Interceptação requer reação pessoal de 1º círculo por uma rodada, sem partes adicionais' });
     }
     if (spell.reaction?.kind === 'damage_retaliation') {
       const [part] = spell.resolution;
@@ -393,14 +410,14 @@ export function isReactionCastingTime(value: string): boolean {
   return /^(?:1\s+)?reaction\b/i.test(value.trim());
 }
 
-export type SpellReactionProfile = { kind: 'counterspell' } | { kind: 'shield'; negates: readonly string[] } | { kind: 'damage_retaliation'; rangeFeet: number };
+export type SpellReactionProfile = NonNullable<Spell['reaction']> | { kind: 'shield'; negates: readonly string[] };
 
 /** Catalog capabilities, never inferred from a spell's display name. Canonical
  * Counterspell remains compatible with older SRD packs. */
 export function spellReactionProfile(spell: Pick<Spell, 'id' | 'castingTime' | 'reaction' | 'resolution'>): SpellReactionProfile | undefined {
   if (!isReactionCastingTime(spell.castingTime)) return undefined;
   if (spell.id === 'counterspell' || spell.reaction?.kind === 'counterspell') return { kind: 'counterspell' };
-  if (spell.reaction?.kind === 'damage_retaliation') return spell.reaction;
+  if (spell.reaction) return spell.reaction;
   if (spell.id === 'hellish_rebuke' && spell.resolution.length === 1 && spell.resolution[0]?.kind === 'save') return { kind: 'damage_retaliation', rangeFeet: 60 };
   const defense = spell.resolution.find(p => p.kind === 'buff' && p.reaction?.recheckAttack === true);
   return defense?.kind === 'buff' && defense.reaction ? { kind: 'shield', negates: defense.reaction.negates } : undefined;
