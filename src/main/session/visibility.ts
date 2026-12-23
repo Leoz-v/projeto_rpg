@@ -155,6 +155,8 @@ export function redactEntry(
   sourceById?: (id: string) => ChatEntry | undefined,
 ): ChatEntry {
   let entry = viewer.role === 'gm' ? original : withoutConcealed(original);
+  // O que o mestre prepara não chega nem como aviso: a entrada só ocupa o lugar no log.
+  if (entry.kind === 'encounter_generated' && viewer.role !== 'gm') return { kind: 'hidden_roll', id: entry.id, at: entry.at, authorId: entry.authorId, silent: true };
   if (entry.kind === 'roll' && entry.tableOutcome && viewer.role !== 'gm') {
     entry = { ...entry };
     delete entry.tableOutcome;
@@ -1134,6 +1136,7 @@ export function viewOf(
   const content = publishedCatalog(state.content);
   if (content) publicState.content = content; else delete publicState.content;
   delete publicState.rollTables;
+  delete publicState.monsterEnvironments;
   return {
     ...publicState,
     ...(tray ? { pendingTrayRolls: tray } : {}),
@@ -1352,6 +1355,7 @@ export function opsFor(
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
     if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
     if (op.path === '/mapEffects') return [];
+    if (op.path === '/monsterEnvironments' || op.path.startsWith('/monsterEnvironments/')) return [];
     if (op.path === '/rollTables' || op.path.startsWith('/rollTables/')) return [];
     if (op.path === '/content' || op.path.startsWith('/content/')) return contentOps(op, state, prevState);
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.

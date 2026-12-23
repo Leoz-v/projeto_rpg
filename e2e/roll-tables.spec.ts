@@ -100,3 +100,39 @@ test('a rolled table becomes a hidden group on the map', async ({ table: { gm, p
   expect((await stateOf(player)).tokens).toEqual({});
   await gm.page.screenshot({ path: info.outputPath('map.png') });
 });
+
+test('the GM draws an encounter from the XP budget and changes where a creature lives', async ({ table: { gm, player } }, info) => {
+  await createMap(gm, 'Gelo');
+  await openTool(gm, 'Encontros');
+  const panel = gm.page.getByRole('region', { name: 'Cálculo de encontro' });
+  await panel.getByRole('button', { name: 'Encontro', exact: true }).click();
+  const form = panel.getByRole('form', { name: 'Sortear encontro' });
+
+  await form.getByRole('button', { name: 'Ambientes das criaturas…' }).click();
+  const places = gm.page.getByRole('dialog', { name: 'Ambientes das criaturas' });
+  await expect(places.getByRole('status')).toHaveText('330 criaturas');
+  await places.getByLabel('Buscar criatura').fill('ochre');
+  await places.getByRole('button', { name: 'Mudar ambientes de Ochre Jelly' }).click();
+  await places.getByRole('checkbox', { name: 'Ártico' }).check();
+  await expect(places.getByText('mudada', { exact: true })).toBeVisible();
+  await gm.page.screenshot({ path: info.outputPath('environments.png') });
+  await places.getByRole('button', { name: 'Fechar' }).click();
+
+  await form.getByLabel('Nível do grupo').fill('3');
+  await form.getByLabel('Ambiente').selectOption({ label: 'Ártico' });
+  await form.getByLabel('Tipo de criatura').selectOption({ label: 'Limo' });
+  await gm.page.screenshot({ path: info.outputPath('generator.png') });
+  await form.getByRole('button', { name: 'Sortear encontro' }).click();
+  const composer = gm.page.getByRole('dialog', { name: 'Preparar encontro' });
+  await expect(composer.getByLabel('Quantos Ochre Jelly')).toHaveValue('2');
+  await expect(composer.getByText('900 XP · dificuldade Moderada')).toBeVisible();
+  await composer.getByRole('button', { name: 'Sortear de novo' }).click();
+  await expect(gm.page.locator('.chat').getByText('Encontro sorteado')).toHaveCount(2);
+  await gm.page.screenshot({ path: info.outputPath('generated.png') });
+  await composer.getByRole('button', { name: 'Colocar 2 criaturas no mapa' }).click();
+  await expect.poll(async () => Object.keys((await stateOf(gm)).tokens).length).toBe(2);
+  const seen = await stateOf(player);
+  expect(seen.tokens).toEqual({});
+  expect(JSON.stringify(seen)).not.toContain('Ochre');
+  await expect(player.page.locator('.chat').getByText('rolagem secreta')).toHaveCount(0);
+});

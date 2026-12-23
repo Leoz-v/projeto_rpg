@@ -1,3 +1,5 @@
+import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
+import type { MonsterEnvironmentRow } from '../shared/roll-tables';
 import { SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
@@ -25,6 +27,11 @@ export function searchMonsters(creatures: readonly Creature[], query: string, li
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.c.name.localeCompare(b.c.name, 'en'))
     .slice(0, limit)
     .map(({ c }) => ({ id: c.id, name: c.name, size: c.size[0] ?? 'medium', cr: c.cr, xp: c.xp, ...(c.lairXp !== undefined ? { lairXp: c.lairXp } : {}) }));
+}
+
+/** Todas as criaturas, em ordem alfabética, com o ambiente que o app sugere (nota 0327). */
+export function monsterEnvironments(creatures: readonly Creature[]): MonsterEnvironmentRow[] {
+  return creatures.map(({ id, name, cr }) => ({ id, name, cr, suggested: SUGGESTED_ENVIRONMENTS.get(id) ?? [] })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact'];

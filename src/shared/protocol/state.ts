@@ -1,8 +1,8 @@
 import { ActiveStudioPackagesSchema } from './studio-packages';
-import { InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
-import { RollTablesSchema } from '../roll-tables';
+import { MonsterEnvironmentsSchema, RollTablesSchema } from '../roll-tables';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_TABLE_CREATURES, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
@@ -374,6 +374,20 @@ export type SummonOffer = z.infer<typeof SummonOfferSchema>;
 /** Maestrias com ação de seguimento (`mastery.use`, nota 0038). */
 export const MasteryActionSchema = z.enum(['cleave', 'graze', 'topple']);
 export type MasteryActionKind = z.infer<typeof MasteryActionSchema>;
+
+/** O pedido de `encounter.generate` (nota 0327): o grupo pelos personagens da mesa ou, antes de eles existirem, por quantidade e nível. */
+export const EncounterRequestSchema = z.strictObject({
+  party: z.union([
+    z.strictObject({ characterIds: z.array(UuidSchema).min(1).max(20) }),
+    z.strictObject({ count: z.int().min(1).max(20), level: z.int().min(1).max(20) }),
+  ]),
+  difficulty: z.enum(['low', 'moderate', 'high']),
+  environment: EnvironmentSchema.optional(),
+  creatureType: CreatureTypeSchema.optional(),
+  minCr: z.number().min(0).max(30).optional(),
+  maxCr: z.number().min(0).max(30).optional(),
+}).refine(({ minCr, maxCr }) => minCr === undefined || maxCr === undefined || minCr <= maxCr, 'O ND mínimo passa do máximo');
+export type EncounterRequest = z.infer<typeof EncounterRequestSchema>;
 
 const ChatFreeRollDieSchema = z.strictObject({ sides: z.int().positive(), value: z.int().positive(),
   custom: CustomRollFaceSchema.optional(), worldStyle: DiceStyleSchema.optional() });
@@ -1374,6 +1388,16 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     progress: z.strictObject({ done: z.int().nonnegative(), total: z.int().positive() }).optional(),
     notes: LogList,
   }),
+  /** Um encontro sorteado pelo Host dentro do orçamento de XP (nota 0327). Só o mestre recebe. */
+  z.strictObject({
+    kind: z.literal('encounter_generated'),
+    ...entryBase,
+    request: EncounterRequestSchema,
+    xp: z.int().positive(),
+    /** Coube na dificuldade pedida; `false` quando as criaturas do filtro não alcançam. */
+    onTarget: z.boolean(),
+    creatures: z.array(z.strictObject({ monsterId: IdSchema, name: NameSchema, count: z.int().min(1).max(MAX_COMBATANTS) })).min(1).max(3),
+  }),
   /** Uma bugiganga rolada (nota 0131): o d100 e o item que entrou no inventário. */
   z.strictObject({
     kind: z.literal('trinket_rolled'),
@@ -2297,6 +2321,8 @@ export const SessionStateSchema = z.strictObject({
   mapEffects: MapEffectsSchema.optional(),
   /** Tabelas aleatórias do mestre (nota 0324). Os jogadores não as recebem. */
   rollTables: RollTablesSchema.optional(),
+  /** Os ambientes que o mestre mudou, por criatura (nota 0327); as outras seguem a sugestão. Os jogadores não recebem. */
+  monsterEnvironments: MonsterEnvironmentsSchema.optional(),
   compendiumPackages: ActiveStudioPackagesSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),

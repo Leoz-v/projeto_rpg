@@ -30,6 +30,7 @@ export const campaignColumns = {
   encounters: ['encounters_json', (state: SessionState) => JSON.stringify(state.encounters ?? {})],
   mapEffects: ['map_effects_json', (state: SessionState) => JSON.stringify(state.mapEffects ?? null)],
   rollTables: ['roll_tables_json', (state: SessionState) => JSON.stringify(state.rollTables ?? null)],
+  monsterEnvironments: ['monster_environments_json', (state: SessionState) => JSON.stringify(state.monsterEnvironments ?? null)],
   bankedInspiration: ['banked_inspiration_json', (state: SessionState) => JSON.stringify(state.bankedInspiration ?? null)],
 } as const;
 

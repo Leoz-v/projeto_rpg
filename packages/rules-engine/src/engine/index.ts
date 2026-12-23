@@ -5,6 +5,8 @@ export { deriveSheet, evaluatePredicate, type PredicateContext, type RollContext
 export { applyDamage, damageNotes, type AppliedDamage, type DamageInstance, type DamageResult, type DamageStep } from './damage';
 export { type DiceRoll, type ScoredDie, InvalidCampaignDice, maximumDiceRng, MAX_RNG, type Rng, type RollDiceOptions, rollDice, seededRng } from './dice';
 export { diceBounds, MAX_RANDOM_TABLE_DEPTH, MAX_RANDOM_TABLE_ROLLS, randomTableCoverage, type RandomTableRange, type RolledRandomTable, type RolledTableResult, rolledCreatures, rollRandomTable } from './random-tables';
+export { CREATURES_PER_CHARACTER, defaultMaxCr, type EncounterCandidate, type GeneratedEncounter, generateEncounter } from './encounter-generator';
+export { SUGGESTED_ENVIRONMENTS } from './monster-environments';
 export { type D20RollInput, type D20RollResult, type D20Step, rollD20 } from './d20';
 export { cellDistanceFeet, distanceFeet, FEET_PER_SQUARE, type Footprint, type GridCell, sizeAtMost, SPACE_FEET, spaceSquares } from './space';
 export { isConsumed, itemSaveApplies, itemSaveDc, itemUse, itemUseDamages, itemUseOptions, usedItemName } from './item-use';

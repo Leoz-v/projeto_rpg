@@ -36,7 +36,7 @@ import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { browseCompendium } from './compendium-browser';
 import { campaignCompendium, contentTemplate, contentTemplates } from './campaign-compendium';
-import { effectTargets, monsterActions, monsterBlock, npcDefenseView, presentMonsterBlock, searchItems, searchMonsters, spellCatalog } from './compendium';
+import { effectTargets, monsterActions, monsterBlock, monsterEnvironments, npcDefenseView, presentMonsterBlock, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { identityPublicKey } from './identity';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
@@ -739,6 +739,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
   handle(IpcChannel.exportRollTables, (payload) => exportRollTables(table, parse(z.array(UuidSchema).min(1).max(MAX_ROLL_TABLES), payload)));
   handle(IpcChannel.importRollTables, () => importRollTables(table));
+  handle(IpcChannel.monsterEnvironments, () => monsterEnvironments(getCompendium().creatures));
   handle(IpcChannel.previewStudioPackage, payload =>
     previewStudioPackage(table, parse(z.union([z.literal('directory'), StudioReviewSchema]).optional(), payload)));
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });

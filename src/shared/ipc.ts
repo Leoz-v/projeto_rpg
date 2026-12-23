@@ -1,6 +1,6 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
-import type { RollTableFile } from './roll-tables';
+import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
@@ -78,6 +78,7 @@ export const IpcChannel = {
   importHomebrew: 'content:import-homebrew',
   exportRollTables: 'roll-tables:export',
   importRollTables: 'roll-tables:import',
+  monsterEnvironments: 'compendium:monster-environments',
   previewStudioPackage: 'content:preview-studio-package',
   cancelStudioPreview: 'content:cancel-studio-preview',
   importStudioPackage: 'content:import-studio-package',
@@ -599,6 +600,8 @@ export interface VttApi {
   exportRollTables(ids: readonly string[]): Promise<IpcResult<number | null>>;
   /** Lê e valida um arquivo de tabelas, sem alterar a campanha; `null` se cancelou. */
   importRollTables(): Promise<IpcResult<RollTableFile | null>>;
+  /** Todas as criaturas da campanha com o ambiente sugerido pelo app (nota 0327). */
+  monsterEnvironments(): Promise<IpcResult<MonsterEnvironmentRow[]>>;
   previewStudioPackage(mode?: 'directory' | StudioReview): Promise<IpcResult<StudioPreview | null>>;
   cancelStudioPreview(): Promise<IpcResult<null>>;
   importStudioPackage(id: string): Promise<IpcResult<StudioImportResult>>;

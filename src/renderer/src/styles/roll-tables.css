@@ -58,3 +58,10 @@
 .encounter-source p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .encounter-source button { flex: none; }
 .encounter-composer .item-actions > .roll-table-count { width: 5rem; }
+
+/* Sorteio por orçamento e ambientes das criaturas (nota 0327). */
+.encounter-generator { padding: 0.6rem 0; border-block: 1px solid var(--border); }
+.encounter-generator select, .encounter-generator input { width: 100%; min-width: 0; }
+.roll-table-rows > li.monster-environment { display: block; }
+.monster-environment-head { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.monster-environment-head .tag { margin-left: 6px; }
