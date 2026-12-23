@@ -277,7 +277,9 @@ export class EditorUI {
       inspectorEl: rootEl.querySelector('.inspector') as HTMLElement,
       statusLeftEl: rootEl.querySelector('.status-left') as HTMLElement,
       statusRightEl: rootEl.querySelector('.status-right') as HTMLElement,
-      mapModals: new MapModalsController(rootEl, controller, () => { ui.render(); }),
+      mapModals: new MapModalsController(rootEl, controller, () => { ui.render(); }, {
+        isVttCampaignMode: Boolean(vttBridge),
+      }),
       vttBridge: vttBridge ?? null,
       vttSaving: false,
       assetSearch: '',
@@ -553,6 +555,12 @@ export class EditorUI {
     this.renderTopbar();
     this.renderInspector();
     this.renderRightStatus();
+  }
+
+  private updateSliderReadout(input: HTMLInputElement, text: string): void {
+    const container = input.closest('.field, .control-row');
+    const readout = container?.querySelector<HTMLElement>('.field-row > strong, .control-label > .val');
+    if (readout) readout.textContent = text;
   }
 
   private renderTopbar(): void {
@@ -1030,24 +1038,33 @@ export class EditorUI {
       };
     });
 
-    const bindRange = (id: string, onVal: (n: number) => void): void => {
+    const bindRange = (id: string, onVal: (n: number) => void, format: (n: number) => string): void => {
       const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
       if (!el) return;
       el.oninput = () => {
-        onVal(Number(el.value));
-        this.renderInspector();
+        const val = Number(el.value);
+        onVal(val);
+        this.updateSliderReadout(el, format(val));
       };
     };
 
-    bindRange('sc-radius', (n) => (s.radius = n));
-    bindRange('sc-strength', (n) => (s.strength = n));
-    bindRange('sc-terrace-step', (n) => (s.terraceStep = n));
-    bindRange('sc-terrace-trans', (n) => (s.terraceTransitionPercent = n));
-    bindRange('sc-plateau', (n) => (s.plateauInnerPercent = n));
-    bindRange('sc-feature-h', (n) => (s.featureHeight = n));
-    bindRange('sc-crest', (n) => (s.ridgeCrestPercent = n));
-    bindRange('sc-noise-amp', (n) => (s.noiseAmplitude = n));
-    bindRange('sc-max-slope', (n) => (s.maxSlope = n));
+    bindRange('sc-radius', (n) => (s.radius = n), (n) => `${n} células (${n * 5} ft)`);
+    bindRange('sc-strength', (n) => (s.strength = n), (n) => `${Math.round(n * 100)}%`);
+    bindRange(
+      'sc-terrace-step',
+      (n) => (s.terraceStep = n),
+      (n) => `${heightUnitsToFeet(n).toFixed(1)} ft (${n} u)`
+    );
+    bindRange('sc-terrace-trans', (n) => (s.terraceTransitionPercent = n), (n) => `${n}%`);
+    bindRange('sc-plateau', (n) => (s.plateauInnerPercent = n), (n) => `${n}%`);
+    bindRange('sc-feature-h', (n) => (s.featureHeight = n), (n) => `${heightUnitsToFeet(n).toFixed(1)} ft`);
+    bindRange('sc-crest', (n) => (s.ridgeCrestPercent = n), (n) => `${n}%`);
+    bindRange('sc-noise-amp', (n) => (s.noiseAmplitude = n), (n) => `${heightUnitsToFeet(n).toFixed(1)} ft`);
+    bindRange(
+      'sc-max-slope',
+      (n) => (s.maxSlope = n),
+      (n) => (n === 0 ? 'Livre' : `${heightUnitsToFeet(n).toFixed(1)} ft/célula`)
+    );
 
     const maskSel = this.inspectorEl.querySelector<HTMLSelectElement>('#sc-mask-mode');
     if (maskSel) {
@@ -1174,7 +1191,10 @@ export class EditorUI {
     if (rInput) {
       rInput.oninput = () => {
         p.radius = Number(rInput.value);
-        this.renderInspector();
+        this.updateSliderReadout(
+          rInput,
+          `${p.radius} (${p.radius === 0 ? '1 tile' : `${(p.radius * 2 + 1) * 5} ft`})`
+        );
       };
     }
     const autoCb = this.inspectorEl.querySelector<HTMLInputElement>('#pt-autotile');
@@ -1331,7 +1351,7 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">
           <span>Camada interna</span>
-          <span>${c.activeLayer === 'interior' ? 'Active' : `-${c.interiorDepthFeet} ft`}</span>
+          <span id="cl-int-depth-badge">${c.activeLayer === 'interior' ? 'Active' : `-${c.interiorDepthFeet} ft`}</span>
         </div>
         <div class="grid-2">
           <button class="btn small ${c.activeLayer === 'surface' ? 'active' : ''}" data-clayer="surface">Superfície</button>
@@ -1355,7 +1375,16 @@ export class EditorUI {
     });
     const depthEl = this.inspectorEl.querySelector<HTMLInputElement>('#cl-int-depth');
     if (depthEl) {
-      depthEl.oninput = () => { c.setInteriorDepthFeet(Number(depthEl.value)); };
+      depthEl.oninput = () => {
+        const wasDirty = c.isDirty;
+        c.setInteriorDepthFeet(Number(depthEl.value), false);
+        this.updateSliderReadout(depthEl, `-${c.interiorDepthFeet} ft`);
+        const badge = this.inspectorEl.querySelector<HTMLElement>('#cl-int-depth-badge');
+        if (badge && c.activeLayer !== 'interior') {
+          badge.textContent = `-${c.interiorDepthFeet} ft`;
+        }
+        if (!wasDirty && c.isDirty) this.renderTopbar();
+      };
     }
 
     // Cliff Brush bindings
@@ -1375,14 +1404,14 @@ export class EditorUI {
     if (rEl) {
       rEl.oninput = () => {
         cl.radius = Number(rEl.value);
-        this.renderInspector();
+        this.updateSliderReadout(rEl, `${cl.radius} tiles`);
       };
     }
     const tEl = this.inspectorEl.querySelector<HTMLInputElement>('#cl-thresh');
     if (tEl) {
       tEl.oninput = () => {
         cl.slopeThreshold = Number(tEl.value);
-        this.renderInspector();
+        this.updateSliderReadout(tEl, `${heightUnitsToFeet(cl.slopeThreshold).toFixed(1)} ft/tile`);
       };
     }
 
@@ -1403,7 +1432,10 @@ export class EditorUI {
     if (hlRad) {
       hlRad.oninput = () => {
         hb.radius = Number(hlRad.value);
-        this.renderInspector();
+        this.updateSliderReadout(
+          hlRad,
+          `${hb.radius} (${hb.radius === 0 ? '1 tile' : `${(hb.radius * 2 + 1) * 5} ft`})`
+        );
       };
     }
     const hlRestore = this.inspectorEl.querySelector<HTMLButtonElement>('#hl-restore-all');
@@ -1428,21 +1460,21 @@ export class EditorUI {
     if (shRad) {
       shRad.oninput = () => {
         sb.radius = Number(shRad.value);
-        this.renderInspector();
+        this.updateSliderReadout(shRad, `${sb.radius} tiles`);
       };
     }
     const shStr = this.inspectorEl.querySelector<HTMLInputElement>('#sh-str');
     if (shStr) {
       shStr.oninput = () => {
         sb.strength = Number(shStr.value);
-        this.renderInspector();
+        this.updateSliderReadout(shStr, `${Math.round(sb.strength * 100)}%`);
       };
     }
     const shMax = this.inspectorEl.querySelector<HTMLInputElement>('#sh-max');
     if (shMax) {
       shMax.oninput = () => {
         sb.maxDarkness = Number(shMax.value);
-        this.renderInspector();
+        this.updateSliderReadout(shMax, `${Math.round(sb.maxDarkness * 100)}%`);
       };
     }
     const shClear = this.inspectorEl.querySelector<HTMLButtonElement>('#sh-clear-all');
@@ -2062,7 +2094,11 @@ export class EditorUI {
     if (woffEl) {
       woffEl.oninput = () => {
         a.wallOffsetFeet = Number(woffEl.value);
-        this.renderInspector();
+        this.controller.refreshAssetPreview();
+        this.updateSliderReadout(
+          woffEl,
+          `${a.wallOffsetFeet >= 0 ? '+' : ''}${a.wallOffsetFeet.toFixed(1)} ft`
+        );
       };
     }
     const toggleTransformBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-toggle-transform');
@@ -2141,7 +2177,7 @@ export class EditorUI {
     if (scalePolicySel) {
       scalePolicySel.onchange = () => {
         a.scalePolicy = scalePolicySel.value as AssetScalePolicy;
-        this.controller.applyAssetTransformChange();
+        this.controller.applyAssetTransformChange({ scalePolicy: a.scalePolicy });
       };
     }
 
@@ -2151,7 +2187,7 @@ export class EditorUI {
         a.scaleX = v;
         a.scaleY = v;
         a.scaleZ = v;
-        this.controller.applyAssetTransformChange();
+        this.controller.applyAssetTransformChange({ scaleX: v, scaleY: v, scaleZ: v });
         this.renderInspector();
       };
     });
@@ -2163,33 +2199,61 @@ export class EditorUI {
         if (a.uniformScale) {
           a.scaleY = a.scaleX;
           a.scaleZ = a.scaleX;
-          this.controller.applyAssetTransformChange();
+          this.controller.applyAssetTransformChange({
+            scaleX: a.scaleX,
+            scaleY: a.scaleX,
+            scaleZ: a.scaleX,
+          });
         }
         this.renderInspector();
       };
     }
 
-    const bindAssetRange = (id: string, fn: (n: number) => void): void => {
+    const bindAssetRange = (
+      id: string,
+      fn: (n: number) => Parameters<ToolController['applyAssetTransformChange']>[0],
+      format: (n: number) => string
+    ): void => {
       const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
       if (!el) return;
       el.oninput = () => {
-        fn(Number(el.value));
-        this.controller.applyAssetTransformChange();
-        this.renderInspector();
+        const wasDirty = this.controller.isDirty;
+        const val = Number(el.value);
+        const patch = fn(val);
+        this.controller.applyAssetTransformChange(patch);
+        this.updateSliderReadout(el, format(val));
+        if (!wasDirty && this.controller.isDirty) this.renderTopbar();
       };
     };
 
-    bindAssetRange('as-scale-u', (n) => {
-      a.scaleX = n;
-      a.scaleY = n;
-      a.scaleZ = n;
-    });
-    bindAssetRange('as-scale-x', (n) => (a.scaleX = n));
-    bindAssetRange('as-scale-y', (n) => (a.scaleY = n));
-    bindAssetRange('as-scale-z', (n) => (a.scaleZ = n));
-    bindAssetRange('as-rot-slider', (n) => (a.rotationDegrees = n));
-    bindAssetRange('as-rot-x-slider', (n) => (a.rotationXDegrees = n));
-    bindAssetRange('as-rot-z-slider', (n) => (a.rotationZDegrees = n));
+    bindAssetRange(
+      'as-scale-u',
+      (n) => {
+        a.scaleX = n;
+        a.scaleY = n;
+        a.scaleZ = n;
+        return { scaleX: n, scaleY: n, scaleZ: n };
+      },
+      (n) => `${n.toFixed(2)}×`
+    );
+    bindAssetRange('as-scale-x', (n) => ((a.scaleX = n), { scaleX: n }), (n) => `${n.toFixed(2)}×`);
+    bindAssetRange('as-scale-y', (n) => ((a.scaleY = n), { scaleY: n }), (n) => `${n.toFixed(2)}×`);
+    bindAssetRange('as-scale-z', (n) => ((a.scaleZ = n), { scaleZ: n }), (n) => `${n.toFixed(2)}×`);
+    bindAssetRange(
+      'as-rot-slider',
+      (n) => ((a.rotationDegrees = n), { rotationDegrees: n }),
+      (n) => `${Math.round(n)}°`
+    );
+    bindAssetRange(
+      'as-rot-x-slider',
+      (n) => ((a.rotationXDegrees = n), { rotationXDegrees: n }),
+      (n) => `${Math.round(n)}°`
+    );
+    bindAssetRange(
+      'as-rot-z-slider',
+      (n) => ((a.rotationZDegrees = n), { rotationZDegrees: n }),
+      (n) => `${Math.round(n)}°`
+    );
 
     const flipXBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-flip-x');
     if (flipXBtn) {
@@ -2209,8 +2273,11 @@ export class EditorUI {
     const yoffEl = this.inspectorEl.querySelector<HTMLInputElement>('#as-yoff');
     if (yoffEl) {
       yoffEl.oninput = () => {
-        this.controller.setAssetElevationFeet(Number(yoffEl.value));
-        this.renderInspector();
+        const wasDirty = this.controller.isDirty;
+        const val = Number(yoffEl.value);
+        this.controller.setAssetElevationFeet(val);
+        this.updateSliderReadout(yoffEl, `${val >= 0 ? '+' : ''}${val.toFixed(1)} ft`);
+        if (!wasDirty && this.controller.isDirty) this.renderTopbar();
       };
     }
 
@@ -2291,11 +2358,26 @@ export class EditorUI {
     const clearBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-clear');
     if (clearBtn) {
       clearBtn.onclick = () => {
-        mgr.clearAll(this.controller.activeLayer);
-        this.controller.isDirty = true;
-        this.controller.selectPlacedProp(null);
-        this.controller.syncDynamicLights();
-        this.render();
+        const layer = this.controller.activeLayer;
+        const count = mgr.getPlacedForLayer(layer).length;
+        if (count === 0) return;
+        const targetLabel = layer === 'surface' ? 'Superfície' : 'Interior';
+        confirmThen(
+          {
+            title: `Limpar objetos da camada ${targetLabel}?`,
+            detail: `Isso removerá permanentemente ${count} ${count === 1 ? 'objeto 3D' : 'objetos 3D'} da camada ${targetLabel}. Esta ação não pode ser desfeita.`,
+            action: 'Limpar camada',
+            danger: true,
+          },
+          () => {
+            mgr.clearAll(layer);
+            this.controller.isDirty = true;
+            this.controller.selectPlacedProp(null);
+            this.controller.syncDynamicLights();
+            this.controller.scene.fitSunShadows();
+            this.render();
+          }
+        );
       };
     }
     const packSel = this.inspectorEl.querySelector<HTMLSelectElement>('#as-pack');
@@ -2737,31 +2819,54 @@ export class EditorUI {
       };
     });
 
-    const bindCustomLightNum = (id: string, apply: (val: number) => void): void => {
+    const bindCustomLightNum = (
+      id: string,
+      apply: (val: number) => void,
+      format: (val: number) => string
+    ): void => {
       const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
       if (!el) return;
       el.oninput = () => {
-        apply(Number(el.value));
-        this.renderInspector();
+        const wasDirty = c.isDirty;
+        const val = Number(el.value);
+        apply(val);
+        this.updateSliderReadout(el, format(val));
+        if (!wasDirty && c.isDirty) this.renderTopbar();
       };
     };
 
-    bindCustomLightNum('lt-cl-int', (n) => {
-      lt.intensity = n;
-      if (selectedLight) c.updateCustomLightById(selectedLight.id, { intensity: n }, false);
-    });
-    bindCustomLightNum('lt-cl-bright', (n) => {
-      lt.brightFeet = n;
-      if (selectedLight) c.updateCustomLightById(selectedLight.id, { brightFeet: n }, false);
-    });
-    bindCustomLightNum('lt-cl-dim', (n) => {
-      lt.dimFeet = n;
-      if (selectedLight) c.updateCustomLightById(selectedLight.id, { dimFeet: n }, false);
-    });
-    bindCustomLightNum('lt-cl-elev', (n) => {
-      lt.elevationFeet = n;
-      if (selectedLight) c.updateCustomLightById(selectedLight.id, { elevationFeet: n }, false);
-    });
+    bindCustomLightNum(
+      'lt-cl-int',
+      (n) => {
+        lt.intensity = n;
+        if (selectedLight) c.updateCustomLightById(selectedLight.id, { intensity: n }, false);
+      },
+      (n) => n.toFixed(0)
+    );
+    bindCustomLightNum(
+      'lt-cl-bright',
+      (n) => {
+        lt.brightFeet = n;
+        if (selectedLight) c.updateCustomLightById(selectedLight.id, { brightFeet: n }, false);
+      },
+      () => `${lt.brightFeet} / ${lt.dimFeet} ft`
+    );
+    bindCustomLightNum(
+      'lt-cl-dim',
+      (n) => {
+        lt.dimFeet = n;
+        if (selectedLight) c.updateCustomLightById(selectedLight.id, { dimFeet: n }, false);
+      },
+      () => `${lt.brightFeet} / ${lt.dimFeet} ft`
+    );
+    bindCustomLightNum(
+      'lt-cl-elev',
+      (n) => {
+        lt.elevationFeet = n;
+        if (selectedLight) c.updateCustomLightById(selectedLight.id, { elevationFeet: n }, false);
+      },
+      (n) => `${n.toFixed(1)} ft`
+    );
 
     const clFlickerEl = this.inspectorEl.querySelector<HTMLInputElement>('#lt-cl-flicker');
     if (clFlickerEl) {
@@ -2859,14 +2964,19 @@ export class EditorUI {
       };
     }
 
-    const bindNum = (id: string, fn: (n: number) => void): void => {
+    const bindNum = (id: string, fn: (n: number) => void, format: (n: number) => string): void => {
       const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
       if (!el) return;
       el.oninput = () => {
-        fn(Number(el.value));
+        const wasDirty = this.controller.isDirty;
+        const prevPreset = lm.settings.preset;
+        const val = Number(el.value);
+        fn(val);
         this.controller.isDirty = true;
-        this.renderTopbar();
-        this.renderInspector();
+        this.updateSliderReadout(el, format(val));
+        if (!wasDirty || lm.settings.preset !== prevPreset) {
+          this.renderTopbar();
+        }
       };
     };
 
@@ -2891,12 +3001,16 @@ export class EditorUI {
       };
     };
 
-    bindNum('lt-az', (n) => { lm.patchSettings({ sunAzimuthDeg: n }); });
-    bindNum('lt-el', (n) => { lm.patchSettings({ sunElevationDeg: n }); });
-    bindNum('lt-sun-int', (n) => { lm.patchSettings({ sunIntensity: n }); });
-    bindNum('lt-amb', (n) => { lm.patchSettings({ ambientIntensity: n }); });
-    bindNum('lt-pl-int', (n) => { lm.patchSettings({ pointLightIntensity: n }); });
-    bindNum('lt-pl-rng', (n) => { lm.patchSettings({ pointLightRangeScale: n }); });
+    bindNum('lt-az', (n) => { lm.patchSettings({ sunAzimuthDeg: n }); }, (n) => `${Math.round(n)}°`);
+    bindNum('lt-el', (n) => { lm.patchSettings({ sunElevationDeg: n }); }, (n) => `${Math.round(n)}°`);
+    bindNum('lt-sun-int', (n) => { lm.patchSettings({ sunIntensity: n }); }, (n) => n.toFixed(2));
+    bindNum('lt-amb', (n) => { lm.patchSettings({ ambientIntensity: n }); }, (n) => n.toFixed(2));
+    bindNum('lt-pl-int', (n) => { lm.patchSettings({ pointLightIntensity: n }); }, (n) => `${n.toFixed(2)}×`);
+    bindNum(
+      'lt-pl-rng',
+      (n) => { lm.patchSettings({ pointLightRangeScale: n }); },
+      (n) => `${n.toFixed(2)}× (~${Math.round((9.5 * n * 5) / 1.5)} ft torch)`
+    );
 
     bindBool('lt-shadows', (b) => { lm.patchSettings({ shadowsEnabled: b }); });
     bindBool('lt-pl-en', (b) => { lm.patchSettings({ pointLightsEnabled: b }); });
@@ -3179,13 +3293,27 @@ export class EditorUI {
     });
 
     const levelRange = this.inspectorEl.querySelector<HTMLInputElement>('#lq-level-range');
-    levelRange?.addEventListener('input', () => { c.setLiquidLevelFeet(Number(levelRange.value)); });
-
     const levelNum = this.inspectorEl.querySelector<HTMLInputElement>('#lq-level-num');
+    levelRange?.addEventListener('input', () => {
+      const wasDirty = c.isDirty;
+      c.setLiquidLevelFeet(Number(levelRange.value), false);
+      const nextLevel = c.liquidTool.levelFeet;
+      this.updateSliderReadout(levelRange, `${nextLevel >= 0 ? '+' : ''}${nextLevel.toFixed(2)} ft`);
+      if (levelNum) levelNum.value = String(nextLevel);
+      if (!wasDirty && c.isDirty) this.renderTopbar();
+    });
+
     levelNum?.addEventListener('change', () => { c.setLiquidLevelFeet(Number(levelNum.value)); });
 
     const opacityRange = this.inspectorEl.querySelector<HTMLInputElement>('#lq-opacity');
-    opacityRange?.addEventListener('input', () => { c.setLiquidOpacity(Number(opacityRange.value)); });
+    opacityRange?.addEventListener('input', () => {
+      const wasDirty = c.isDirty;
+      const val = Number(opacityRange.value);
+      c.setLiquidOpacity(val, false);
+      const nextOpacity = c.liquidTool.opacity ?? val;
+      this.updateSliderReadout(opacityRange, `${Math.round(nextOpacity * 100)}%`);
+      if (!wasDirty && c.isDirty) this.renderTopbar();
+    });
 
     const bindRectInput = (id: string, key: 'x' | 'z' | 'width' | 'length'): void => {
       const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
@@ -3216,7 +3344,7 @@ export class EditorUI {
     const contSpan = this.inspectorEl.querySelector<HTMLInputElement>('#lq-cont-span');
     contSpan?.addEventListener('input', () => {
       lt.continueSpan = Number(contSpan.value);
-      this.renderInspector();
+      this.updateSliderReadout(contSpan, `${lt.continueSpan} tiles (${lt.continueSpan * 5} ft)`);
     });
 
     this.inspectorEl.querySelectorAll<HTMLElement>('[data-lq-pick]').forEach((row) => {
