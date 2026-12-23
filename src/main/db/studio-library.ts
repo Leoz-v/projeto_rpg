@@ -34,8 +34,68 @@ const PackageRow = z.object({
 const CollectionList = z.array(z.object({ id: z.string(), title: z.string(), count: z.number() }));
 const RecordRow = z.object({
   id: z.string(), name: z.string(), collection: z.string(), source_pack: z.string(), status: StudioLibraryStatusSchema,
-  dependency_count: z.number(), requires_external: z.number(),
+  metadata: z.string(), dependency_count: z.number(), requires_external: z.number(),
 });
+const RecordArtMetadata = z.object({
+  image: z.string().optional(),
+  token: z.string().optional(),
+  tokenVariants: z.array(z.string()).optional(),
+});
+
+const ITEM_KIND_PT: Record<string, string> = {
+  weapon: 'Arma', armor: 'Armadura ou escudo', gear: 'Equipamento', tool: 'Ferramenta', magic_item: 'Item mágico',
+};
+const RARITY_PT: Record<string, string> = {
+  common: 'Comum', uncommon: 'Incomum', rare: 'Raro', very_rare: 'Muito raro', legendary: 'Lendário', artifact: 'Artefato',
+};
+const SCHOOL_PT: Record<string, string> = {
+  abjuration: 'Abjuração', conjuration: 'Conjuração', divination: 'Adivinhação', enchantment: 'Encantamento',
+  evocation: 'Evocação', illusion: 'Ilusão', necromancy: 'Necromancia', transmutation: 'Transmutação',
+};
+
+function payloadFacts(payload: ContentPayload): string[] {
+  switch (payload.kind) {
+    case 'creature': {
+      const c = payload.definition;
+      return [`ND ${c.cr}`, `CA ${c.ac}`, `PV ${c.hp.average}`, `${c.xp.toLocaleString('pt-BR')} XP`];
+    }
+    case 'spell': {
+      const s = payload.definition;
+      const facts = [
+        s.level === 0 ? 'Truque' : `${s.level}º círculo`,
+        SCHOOL_PT[s.school] ?? s.school,
+        s.castingTime,
+        s.range,
+        s.duration,
+      ];
+      if (s.concentration) facts.push('Concentração');
+      if (s.ritual) facts.push('Ritual');
+      return facts;
+    }
+    case 'item': {
+      const i = payload.definition;
+      const facts = [ITEM_KIND_PT[i.kind] ?? i.kind];
+      if (i.kind === 'weapon') facts.push(i.damage.dice);
+      if (i.kind === 'magic_item') {
+        if (i.rarity) facts.push(RARITY_PT[i.rarity] ?? i.rarity);
+        if (i.attunement) facts.push('Requer sintonização');
+      }
+      if (i.weight !== undefined) facts.push(`${i.weight.toLocaleString('pt-BR')} lb`);
+      return facts;
+    }
+    case 'class': return [`Dado de Vida: d${payload.definition.hitDie}`];
+    case 'species': return [`Deslocamento: ${payload.definition.speed} ft`];
+    case 'trap': return [`Níveis ${payload.definition.levels}`, payload.definition.severity];
+    case 'feat': return [payload.definition.category];
+    default: return [];
+  }
+}
+
+function readableRefText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value.trim() || undefined;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return undefined;
+}
 const PlanRow = z.object({ status: StudioLibraryStatusSchema, payload: z.string().nullable(), dependencies: z.string(), requires_external: z.number() });
 
 function searchKey(value: string): string {
@@ -151,11 +211,27 @@ export class StudioLibrary {
     if (query.folder) params.push(query.folder);
     const total = z.object({ total: z.number() }).parse(this.db.prepare('SELECT count(*) AS total FROM studio_records WHERE ' + filter).get(...params)).total;
     const page = Math.min(query.page, Math.max(0, Math.ceil(total / STUDIO_LIBRARY_PAGE_SIZE) - 1));
-    const entries = this.db.prepare('SELECT id,name,collection,source_pack,status,dependency_count,requires_external FROM studio_records WHERE ' + filter +
+    const readyAsset = this.db.prepare("SELECT sha256 FROM studio_assets WHERE revision=? AND path=? AND status='ready'");
+    const resolveHash = (path: unknown): string | undefined => {
+      const file = StudioAssetPathSchema.safeParse(path);
+      if (!file.success) return undefined;
+      const match = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(readyAsset.get(query.revision, file.data));
+      return match.success ? match.data.sha256 : undefined;
+    };
+    const entries = this.db.prepare('SELECT id,name,collection,source_pack,status,metadata,dependency_count,requires_external FROM studio_records WHERE ' + filter +
       ' ORDER BY normalized_name, id LIMIT ? OFFSET ?').all(...params, STUDIO_LIBRARY_PAGE_SIZE, page * STUDIO_LIBRARY_PAGE_SIZE)
       .map(raw => {
         const row = RecordRow.parse(raw);
-        return { id: row.id, name: row.name, collection: row.collection, sourcePack: row.source_pack, status: row.status, dependencyCount: row.dependency_count, ...(row.requires_external ? { requiresExternalPackage: true } : {}) };
+        const art = RecordArtMetadata.safeParse(JSON.parse(row.metadata));
+        const image = art.success ? resolveHash(art.data.image) : undefined;
+        const token = art.success ? (resolveHash(art.data.token) ?? art.data.tokenVariants?.map(resolveHash).find(v => v !== undefined)) : undefined;
+        return {
+          id: row.id, name: row.name, collection: row.collection, sourcePack: row.source_pack, status: row.status,
+          dependencyCount: row.dependency_count,
+          ...(row.requires_external ? { requiresExternalPackage: true } : {}),
+          ...(image ? { image } : {}),
+          ...(token ? { token } : {}),
+        };
       });
     const folderTrail = query.folder ? this.folderTrail(query.revision, query.folder) : undefined;
     return { total, page, entries, ...(folderTrail ? {folderTrail} : {}) };
@@ -181,17 +257,17 @@ export class StudioLibrary {
   }
 
   detail(query: StudioLibraryDetailQuery): StudioLibraryDetail {
-    const raw = this.db.prepare('SELECT id,name,collection,source_id,source_pack,metadata,reference,payload,automation FROM studio_records WHERE revision=? AND id=?')
+    const raw = this.db.prepare('SELECT id,name,collection,status,source_id,source_pack,metadata,reference,payload,automation FROM studio_records WHERE revision=? AND id=?')
       .get(query.revision, query.id);
     const row = z.object({
-      id: z.string(), name: z.string(), collection: z.string(), source_id: z.string(), source_pack: z.string(), metadata: z.string(),
+      id: z.string(), name: z.string(), collection: z.string(), status: StudioLibraryStatusSchema, source_id: z.string(), source_pack: z.string(), metadata: z.string(),
       reference: z.string().nullable(), payload: z.string().nullable(), automation: z.string().nullable(),
     }).parse(raw);
     const metadata = z.object({ spellReview: StudioSpellReviewSchema.optional(), folder: z.string().optional(), image: z.string().optional(), token: z.string().optional(), tokenVariants: z.array(z.string()).optional(), links: z.record(z.string(), z.string()) }).parse(JSON.parse(row.metadata));
     const result: StudioLibraryDetail = {
-      id: row.id, name: row.name, sourceId: row.source_id, sourcePack: row.source_pack,
+      id: row.id, name: row.name, collection: row.collection, status: row.status, sourceId: row.source_id, sourcePack: row.source_pack,
       ...(metadata.folder ? { folder: metadata.folder } : {}),
-      hasAutomation: row.automation !== null, sections: [], links: [],
+      hasAutomation: row.automation !== null, facts: [], sections: [], links: [],
     };
     const readyAsset = this.db.prepare("SELECT sha256 FROM studio_assets WHERE revision=? AND path=? AND status='ready'");
     const hash = (path: unknown): string | undefined => {
@@ -222,16 +298,49 @@ export class StudioLibrary {
     // Texto inerte; o renderer nunca injeta HTML, flags ou macros de origem.
     if (row.payload) {
       const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
+      result.payload = payload;
+      result.facts.push(...payloadFacts(payload));
       if (payload.kind === 'spell') {
         result.spellRules = metadata.spellReview ?? nativeSpellReview(payload.definition,
           result.hasAutomation ? 'Revisão anterior ao compilador. Reinstale o pacote para avaliar o programa.' : undefined);
         result.mechanics = studioSpellMechanics(payload.definition);
       }
       if ('description' in payload.definition) section('Descrição', payload.definition.description);
+      if (payload.kind === 'creature') {
+        for (const trait of payload.definition.traits) section(trait.name, trait.description);
+        for (const action of payload.definition.actions) section(action.name, action.description);
+      }
     }
     if (row.reference) {
       const ref = z.record(z.string(), z.unknown()).parse(JSON.parse(row.reference));
+      const refType = readableRefText(ref.type) ?? readableRefText(ref.kind) ?? readableRefText(ref.subtype);
+      if (refType) result.facts.push(refType);
+      const refCr = readableRefText(ref.cr);
+      if (refCr) result.facts.push(`ND ${refCr}`);
+      const refAc = readableRefText(ref.ac);
+      if (refAc) result.facts.push(`CA ${refAc}`);
+      const refHp = readableRefText(ref.hp);
+      if (refHp) result.facts.push(`PV ${refHp}`);
+      const refRarity = readableRefText(ref.rarity);
+      if (refRarity) result.facts.push(RARITY_PT[refRarity] ?? refRarity);
+      const refLevel = readableRefText(ref.level);
+      if (refLevel) result.facts.push(`Nível ${refLevel}`);
       section('Descrição', ref.description);
+      section('Resumo', ref.summary ?? ref.subtitle);
+      section('Texto', ref.text ?? ref.content);
+      if (Array.isArray(ref.notes)) {
+        const lines = ref.notes.map(readableRefText).filter((line): line is string => Boolean(line));
+        if (lines.length) section('Anotações', lines.join('\n'));
+      } else if (typeof ref.notes === 'string') {
+        section('Anotações', ref.notes);
+      }
+      const namedBlocks = (key: string) => {
+        const list = z.array(z.object({ name: z.string().optional(), title: z.string().optional(), description: z.unknown().optional(), text: z.unknown().optional() })).safeParse(ref[key]);
+        if (list.success) for (const item of list.data) section(item.name ?? item.title ?? key, item.description ?? item.text);
+      };
+      namedBlocks('traits');
+      namedBlocks('actions');
+      namedBlocks('entries');
       if (row.collection === 'features') {
         result.referenceNote = 'Característica de referência. Os benefícios incorporados a outras regras não são concedidos novamente.';
       } else if (row.collection === 'references') {
@@ -253,6 +362,14 @@ export class StudioLibrary {
       }
       const inventory = z.array(z.object({ name: z.string(), type: z.string().optional() })).safeParse(ref.inventory);
       if (inventory.success) section('Inventário de origem', inventory.data.slice(0, 100).map(item => item.name).join('\n'));
+      if (result.sections.length === 0) {
+        const skipped = new Set(['id', 'name', 'image', 'img', 'token', 'folder', 'links', 'pages', 'results', 'inventory', 'type', 'kind', 'subtype', 'cr', 'ac', 'hp', 'rarity', 'level']);
+        const pairs = Object.entries(ref)
+          .filter(([key, value]) => !skipped.has(key) && readableRefText(value) !== undefined)
+          .slice(0, 16)
+          .map(([key, value]) => `${key}: ${readableRefText(value)}`);
+        if (pairs.length > 0) section('Propriedades', pairs.join('\n'));
+      }
     }
     const lookup = this.db.prepare('SELECT name FROM studio_records WHERE revision=? AND id=?');
     for (const target of Object.values(metadata.links)) include(target);

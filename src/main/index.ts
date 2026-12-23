@@ -557,8 +557,15 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     );
     const lookup = lookupArtwork();
     return { ...page, entries: page.entries.map(entry => {
-      const image = entry.contentKind ? artworkUrl(lookup(entry.contentKind, entry.id)) : undefined;
-      return image ? { ...entry, image } : entry;
+      const art = entry.contentKind ? lookup(entry.contentKind, entry.id) : undefined;
+      const image = artworkUrl(art);
+      const tokenHash = art?.token ?? art?.variants?.[0];
+      const tokenImage = tokenHash ? 'vtt-asset://' + tokenHash : undefined;
+      return {
+        ...entry,
+        ...(image ? { image } : {}),
+        ...(tokenImage ? { tokenImage } : {}),
+      };
     }) };
   });
   handle(IpcChannel.searchMonsters, (payload) => decorateMonsters(searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)), lookupArtwork()));

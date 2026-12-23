@@ -38,7 +38,9 @@ test('the GM imports a sound, saves an effect, links a spell, and the players se
 
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  await gm.page.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
+  const homebrew = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await homebrew.getByRole('button', { name: 'Efeitos', exact: true }).click();
+  await homebrew.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
   const studio = gm.page.getByRole('dialog', { name: 'Estúdio de efeitos' });
   const importSound = studio.getByRole('button', { name: 'Importar som' });
 

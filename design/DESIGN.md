@@ -12,7 +12,7 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | Encontros | Preparar o encontro, abrir a ficha de encontro, iniciar combate | Mestre |
 | Combate | Acompanhar a ordem sob o mapa e passar a vez. A engrenagem permite ao mestre editar a iniciativa, incluir ou remover participantes e encerrar o combate | Ambos, durante o combate |
 | Jornada | Descanso, passagem de tempo e viagem | Mestre |
-| Compêndio | Navegar por pacotes do SRD e da campanha ou buscar na biblioteca; Homebrew mantém rascunhos e publicação | Ambos (edição só para o mestre) |
+| Compêndio | Biblioteca na barra lateral com busca, ordenação, filtros contextuais, cartões com token/arte, arraste direto para fichas/mapa e abertura da ficha por duplo clique ou botão direito; janelas dedicadas de Homebrew e Importar (Compendium Studio, pacotes locais e JSON) | Ambos (Homebrew e Importar só para o mestre) |
 | Opções | Temas e regras das fichas e janelas de Dados 3D, Carrossel de combate e VTT (efeitos, mira, tela e janela, Sobre) | Ambos |
 | Tela cheia | Botão no cabeçalho ou F11; as preferências de inicialização, escala, posição e menu ficam em Opções → VTT → Tela e janela | Ambos |
 | Sessão | Consultar participantes e pedidos de rolagem. O anfitrião pode copiar o endereço e exportar a campanha com pacotes ativos | Ambos |

@@ -50,6 +50,10 @@ const paths = {
   'target-clear': 'M12 4a8 8 0 1 0 8 8M12 1v6M1 12h6m5 5v6M16 4l6 6m-6 0 6-6',
   'map-edit': 'M2 5 9 2l6 3 7-3v5M2 5v17l7-3 6 3 7-3v-5M9 2v17M15 5v3m-2 9 2-5 5-5 3 3-5 5-5 2Z',
   'grip-vertical': 'M9 5v.5m6-.5v.5M9 12v.5m6-.5v.5M9 19v.5m6-.5v.5',
+  search: 'M11 4a7 7 0 1 0 .01 14A7 7 0 0 0 11 4m5 12 4.5 4.5',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 19h16',
+  upload: 'M12 15V3m-5 5 5-5 5 5M4 19h16',
+  folder: 'M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
 } as const;
 
 export function Icon({ name, className = '' }: { name: keyof typeof paths; className?: string }) {

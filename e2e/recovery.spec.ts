@@ -11,12 +11,15 @@ test('a fresh host profile restores active Studio rules and artwork without inst
     dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: paths.file });
   }, { manifest, file });
   await openTool(gm, 'Compêndio');
-  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await gm.page.getByRole('button', { name: 'Importar', exact: true }).click();
+  const importWin = gm.page.getByRole('dialog', { name: 'Importar e pacotes', exact: true });
+  const studio = importWin.getByRole('region', { name: 'Compendium Studio', exact: true });
   await studio.getByRole('button', { name: /Escolher pacote/ }).click();
   await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
-  await gm.page.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await studio.getByRole('button', { name: /Abrir em Pacotes/ }).click();
+  await importWin.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
+  await importWin.getByRole('button', { name: 'Fechar', exact: true }).click();
   await openTool(gm, 'Sessão');
   await gm.page.getByRole('button', { name: 'Exportar campanha com pacotes ativos' }).click();
   await expect(gm.page.getByText(/Cópia com pacotes ativos exportada/)).toBeVisible();
