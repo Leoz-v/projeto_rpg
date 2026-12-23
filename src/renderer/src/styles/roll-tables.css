@@ -65,3 +65,9 @@
 .roll-table-rows > li.monster-environment { display: block; }
 .monster-environment-head { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
 .monster-environment-head .tag { margin-left: 6px; }
+
+/* Do sorteio ao saque (nota 0328). */
+.treasure-coins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.treasure-coins legend { padding: 0 6px; }
+.encounter-composer form.stack ul { display: grid; gap: 4px; max-height: 12rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.encounter-composer form.stack li button { width: 100%; text-align: left; color: var(--text); background: transparent; border: 1px solid var(--border); font-weight: 400; }
