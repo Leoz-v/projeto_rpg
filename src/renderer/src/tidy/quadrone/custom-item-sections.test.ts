@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {applyCustomSections,assignedSection} from './features/custom-item-sections';
+import {applyCustomSections,assignedSection,renameCustomSection} from './features/custom-item-sections';
 import {sectionDomain} from './features/table-layout';
 describe('custom item sections',()=>{
   const a = {id:'a',origin:'1'}, b = {id:'b',origin:'1'}, c = {id:'c',origin:'2'};
@@ -15,6 +15,8 @@ describe('custom item sections',()=>{
     expect(sectionDomain('custom:attack:Poções')).toBe('attack');
     expect(sectionDomain('custom:spell:Poções')).toBe('spell');
     expect(sectionDomain('custom:inventory:Poções')).toBe('inventory');
+    expect(sectionDomain('custom:member:Guardas')).toBe('member');
+    expect(renameCustomSection({'member:a':'Guardas','item:a':'Guardas'},'custom:member:Guardas','Patrulha')).toEqual({'member:a':'Patrulha','item:a':'Guardas'});
   });
 });
 import { spellPreparationClass, type SpellbookRow } from './spellbook';

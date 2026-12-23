@@ -56,7 +56,8 @@ export function GroupStatisticsSidebar({ members, emphasizedId, theme, onRoll, e
       <ul className="skill-list unlist use-ability-list" data-tidy-sheet-part="skills-list">
         {skillOrder.map(key => {
           const entries = visible.map(member => ({ id: member.id, name: member.name, image: member.image, ...groupSkillValue(member, key) }));
-          if (!groupSkillVisible(entries, expanded) && !(encounter && ['perception','insight','investigation'].includes(key) && entries.some(entry => entry.passive !== undefined))) return null;
+          // Tidy's encounter allowlist is Insight and Perception when collapsed.
+          if (encounter ? !expanded && key !== 'insight' && key !== 'perception' : !groupSkillVisible(entries, expanded)) return null;
           const individual = emphasized && groupSkillValue(emphasized, key);
           const range = groupExtremes(entries.map(entry => entry.total));
           const ability = specific ? individual?.ability : entries.find(entry => entry.ability !== undefined)?.ability;

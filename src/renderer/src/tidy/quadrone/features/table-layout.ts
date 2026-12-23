@@ -2,7 +2,7 @@ import { useTidySettingsStore } from '../settings/store';
 import { scopedStorageKey } from '../persistence-scope';
 import { useDocumentState } from './sections-and-columns';
 
-export type TableDomain = 'attack' | 'inventory' | 'spell' | 'feature' | 'container';
+export type TableDomain = 'attack' | 'inventory' | 'spell' | 'feature' | 'container' | 'member';
 export interface LayoutList { order: string[]; hidden: string[] }
 export interface TableLayout {
   sections: LayoutList;
@@ -12,7 +12,7 @@ export interface TableLayout {
 export interface LayoutEntry { key: string; label: string }
 export const emptyList = (): LayoutList => ({ order: [], hidden: [] });
 export const emptyTableLayout = (): TableLayout => ({ sections: emptyList(), columns: {}, actions: {} });
-const domains: readonly TableDomain[] = ['attack', 'inventory', 'spell', 'feature', 'container'];
+const domains: readonly TableDomain[] = ['attack', 'inventory', 'spell', 'feature', 'container', 'member'];
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -50,6 +50,7 @@ export function actionPartition(keys: readonly string[], list: LayoutList | unde
   return orderedEntries(keys.map(key => ({key})), list, true).map(entry => entry.key);
 }
 export function sectionDomain(key: string): TableDomain {
+  if (key.startsWith('member:') || key.startsWith('custom:member:')) return 'member';
   if (key.startsWith('custom:attack:')) return 'attack';
   if (key.startsWith('custom:spell:')) return 'spell';
   if (key.startsWith('custom:feature:')) return 'feature';
@@ -59,11 +60,12 @@ export function sectionDomain(key: string): TableDomain {
   if (key.startsWith('containers:') || key.startsWith('container-items:')) return 'container';
   return 'inventory';
 }
-export const DOMAIN_LABELS: Record<TableDomain, string> = {attack:'Ataques',inventory:'Inventário',spell:'Magias',feature:'Características',container:'Recipientes'};
+export const DOMAIN_LABELS: Record<TableDomain, string> = {attack:'Ataques',inventory:'Inventário',spell:'Magias',feature:'Características',container:'Recipientes',member:'Criaturas'};
 export const COLUMN_OPTIONS: Record<TableDomain, LayoutEntry[]> = {
   attack: [{key:'roll',label:'Acerto'},{key:'formula',label:'Dano'},{key:'range',label:'Alcance'}],
   inventory: [{key:'quantity',label:'Quantidade'},{key:'weight',label:'Peso'},{key:'uses',label:'Usos'}],
   container: [{key:'quantity',label:'Quantidade'},{key:'weight',label:'Peso'}],
+  member: [{key:'quantity',label:'Quantidade'},{key:'cr',label:'ND'},{key:'vitals',label:'CA / PV'},{key:'xp',label:'XP'},{key:'qtyFormulaColumn',label:'Fórmula'}],
   spell: [{key:'components',label:'Componentes'},{key:'school',label:'Escola'},{key:'castingTime',label:'Tempo'},{key:'target',label:'Alvo'},{key:'range',label:'Alcance'},{key:'roll',label:'Rolagem'}],
   feature: [{key:'roll',label:'Acerto / CD'},{key:'uses',label:'Usos'},{key:'damage',label:'Dano'},{key:'range',label:'Alcance'},{key:'activation',label:'Ativação / Tempo'},{key:'recovery',label:'Recuperação'},{key:'cost',label:'Custo'}],
 };

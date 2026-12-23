@@ -38,7 +38,6 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
   };
   const draft = stored?.value ?? baseline;
   useEffect(() => { onDirty(stored !== null); }, [stored, onDirty]);
-  useEffect(() => () => { onDirty(false); }, [onDirty]);
   const change = (next: EncounterPlanDraft) => { setStored(old => ({ revision: old?.revision ?? encounter.revision, value: next })); setError(''); };
   const update = (key: string, patch: Partial<DraftMember>) => { change({ ...draft, members: draft.members.map(m => m.key === key ? { ...m, ...patch } : m) }); };
   const updateEvent = (index: number, patch: Partial<EventData>) => { change({ ...draft, events: draft.events.map((event, i) => i === index ? {...event,...patch} : event) }); };

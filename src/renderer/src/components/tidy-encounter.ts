@@ -1,4 +1,4 @@
-import type { MonsterBlockView, TableView } from '../../../shared/ipc';
+import { npcBlockKey, type MonsterBlockView, type NpcDefenseView, type TableView } from '../../../shared/ipc';
 import type { TidyEncounterMember, TidyEncounterSheetData, TidyGroupMember, TidyGroupTrait } from '../tidy';
 import { currentHitPoints } from 'rules-engine/hit-points';
 import type { EncounterBlueprint } from '../../../shared/protocol';
@@ -13,12 +13,12 @@ export type EncounterData = Omit<TidyEncounterSheetData, 'members'> & {
   supportsTreasure: false;
 };
 
-function blockStatistics(id: string, name: string, image: string | null, block: MonsterBlockView): TidyGroupMember {
+function blockStatistics(id: string, name: string, image: string | null, block: MonsterBlockView, effective?:NpcDefenseView): TidyGroupMember {
   const creature = block.creature;
   const trait = (label: string): TidyGroupTrait => ({ key: label, label });
-  const speeds = npcMovementPills(creature.speed).map(pill => ({ key: pill.key ?? pill.label, label: pill.label, ...(typeof pill.value === 'number' ? { value: pill.value } : {}), ...(pill.units ? { units: pill.units } : {}) }));
-  const defenses = block.defenses;
-  const senses = (defenses?.senseEntries ?? []).map(entry => ({ key: entry.sense, label: senseLabel(entry.sense), value: entry.feet, units: 'ft' }));
+  const speeds = npcMovementPills(effective?.speed??creature.speed).map(pill => ({ key: pill.key ?? pill.label, label: pill.label, ...(typeof pill.value === 'number' ? { value: pill.value } : {}), ...(pill.units ? { units: pill.units } : {}) }));
+  const defenses = effective??block.defenses;
+  const senses = (effective?.senseEntries ?? block.defenses?.senseEntries ?? []).map(entry => ({ key: entry.sense, label: senseLabel(entry.sense), value: entry.feet, units: 'ft' }));
   const specials = [
     ...(defenses?.resistances ?? []).map(label => 'Resistência: ' + label),
     ...(defenses?.immunities ?? []).map(label => 'Imunidade: ' + label),
@@ -72,7 +72,7 @@ export function encounterTokenIds(view: TableView, mapId: string): string[] {
 }
 
 export function buildEncounterData(view: TableView, mapId: string,
-  blocks: ReadonlyMap<string, MonsterBlockView>, maxima: Readonly<Record<string, number>>, roster?: readonly string[], armorClasses: Readonly<Record<string, number>> = {},
+  blocks: ReadonlyMap<string, MonsterBlockView>, maxima: Readonly<Record<string, number>>, roster?: readonly string[], armorClasses: Readonly<Record<string, number>> = {}, npcViews:Readonly<Record<string,NpcDefenseView>>={},
 ): EncounterData {
   const { state } = view;
   const combat = state.combat;
@@ -83,7 +83,10 @@ export function buildEncounterData(view: TableView, mapId: string,
     if (!token) return [];
     const character = token.characterId === null ? undefined : state.characters[token.characterId];
     const monsterId = token.form?.monsterId ?? token.monsterId;
-    const resolved = monsterId === null ? undefined : blocks.get(monsterId);
+    const effective=npcViews[token.id];
+    const activeBlock=effective?.resolved?.key===npcBlockKey(token)?effective.resolved.block:undefined;
+    const published=monsterId===null?undefined:blocks.get(monsterId);
+    const resolved=activeBlock??published;
     const block = resolved?.creature;
     const hpMax = character && Object.hasOwn(maxima, character.id) ? maxima[character.id] : token.hp?.max;
     const hpState = character ? character.hp : token.hp;
@@ -93,9 +96,9 @@ export function buildEncounterData(view: TableView, mapId: string,
     return [{
       id: token.id, tokenId: token.id, name: token.name, image, quantity: 1,
       ...(block && !character ? { subtitle: SIZE_LABEL[token.size] + ' · ' + npcCreatureTypeLabel(block), creatureType: npcCreatureTypeLabel({ ...block, tags: [] }) } : { subtitle: character ? 'Personagem' : SIZE_LABEL[token.size] }),
-      ...(resolved && !character ? { statistics: blockStatistics(token.id, token.name, image, resolved) } : {}),
+      ...(resolved && !character ? { statistics: blockStatistics(token.id, token.name, image, resolved,effective) } : {}),
       cr: block?.cr ?? 0, crKnown: block !== undefined && !character,
-      xp: earnsXp ? block?.xp ?? 0 : 0, xpKnown: !earnsXp || block !== undefined,
+      xp: earnsXp ? published?.creature.xp ?? block?.xp ?? 0 : 0, xpKnown: !earnsXp || block !== undefined,
       initiative: initiative.get(id) ?? null, current: id === currentId,
       ...(hpMax !== undefined && hpState ? { hp: { value: currentHitPoints(hpMax, hpState), max: hpMax }, hpTooltip: 'PV: ' + String(currentHitPoints(hpMax,hpState)) + '/' + String(hpMax) + ' · Temporários: ' + String(hpState.temp) } : {}),
       ...(token.monsterId ? { monsterId: token.monsterId } : {}), ...(block ? { hpFormula: block.hp.formula } : {}),

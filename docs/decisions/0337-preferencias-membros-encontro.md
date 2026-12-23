@@ -1,0 +1,5 @@
+# 0337 - Preferências e estatísticas dos membros do encontro
+
+A inspeção do Tidy Quadrone (18edc48e4a9d521dcb1123c5457391da7da21bdd) confirmou que a tabela de membros usa SheetPins, colunas e ações configuráveis, seções personalizadas e resumo de ND/quantidade quando colunas não cabem. O React reutiliza a infraestrutura de tabela do inventário, com domínio próprio de membros, identidade local por token ou linha/monstro planejado, busca, ordenação, pins e arrastar para seções. Preferências locais não alteram a ordem do combate, quantidade, composição ou XP. A fórmula de quantidade publicada ganha coluna própria. CA/PV efetivos e seus detalhes continuam disponíveis. A barra de estatísticas aproveita a resposta existente e autorizada de npcDefenses, incluindo forma ativa, sentidos, deslocamento e defesas; modelos ainda usam o bloco publicado. Não são efetuadas rolagens no renderer. Rascunho do plano não se torna limpo ao ocultar a aba; troca de variante/encontro continua explícita.
+
+Sem mudança de protocolo ou banco. Alternativa descartada: nova tabela paralela ou copiar flags do Foundry.

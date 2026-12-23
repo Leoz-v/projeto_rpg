@@ -3,12 +3,13 @@ import { type ReactNode, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { buildEncounterMemberContextMenu } from '../context-menu/builders';
-import { currentMenuRow, rowMenuKeyboard } from '../context-menu/secondary-row-menu';
+import { currentMenuRow } from '../context-menu/secondary-row-menu';
 import type { TidyEncounterSheetData } from '../host-api';
 import { useTidyTheme } from '../theme/engine';
 import type { TidyTheme } from '../types';
 import { SheetWindow } from './SheetWindow';
 import { SecondaryActorPortrait } from './SecondaryActorPortrait';
+import { EncounterMembersTable } from './EncounterMembersTable';
 import { GroupStatisticsSidebar } from './GroupStatisticsSidebar';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { TidyTabs } from '../components/TidyTabs';
@@ -54,12 +55,6 @@ export interface TidyEncounterSheetProps {
 }
 
 
-function formatCr(cr: number): string {
-  if (cr === 0.125) return '1/8';
-  if (cr === 0.25) return '1/4';
-  if (cr === 0.5) return '1/2';
-  return String(cr);
-}
 
 /**
  * React port of `Tidy5eEncounterSheetQuadrone` (`EncounterSheet.svelte`).
@@ -213,83 +208,8 @@ function EncounterSheetInstance({
                   {navigationPanel && <div className="encounter-navigation-panel">{navigationPanel}</div>}
                   {encounter.budget && <EncounterBudgetBar budget={encounter.budget} difficulty={encounter.difficulty ?? ""} />}
                   {isGm && managementPanel != null && <div className="encounter-edit-content" hidden={!unlocked}>{managementPanel}</div>}
-                  {(!unlocked || !encounter.planned) && <section className="tidy-table encounter-member-table">
-                    <header className="tidy-table-header-row theme-dark">
-                      <div className="tidy-table-header-cell header-label-cell primary">
-                        <h3>Criaturas</h3>
-                      </div>
-                      <div className="tidy-table-header-cell secondary-quantity-column" data-tidy-column-key="quantity">
-                        Qtd
-                      </div>
-                      <div className="tidy-table-header-cell encounter-cr-column" data-tidy-column-key="cr">
-                        ND
-                      </div>
-                      <div className="tidy-table-header-cell encounter-vitals-column" data-tidy-column-key="vitals">
-                        CA / PV
-                      </div>
-                      <div className="tidy-table-header-cell encounter-xp-column" data-tidy-column-key="xp">
-                        XP
-                      </div>
-                      {memberActions && <div className="tidy-table-header-cell encounter-row-actions">Ações</div>}
-                    </header>
-                    <div className="item-table-body">
-                      {encounter.members.length === 0 ? (
-                        <div className="empty-state-container" style={{ padding: '1rem' }}>
-                          <span className="color-text-lighter">Nenhuma criatura neste encontro.</span>
-                        </div>
-                      ) : (
-                        encounter.members.map((m) => {
-                          const actions = memberActions?.(m);
-                          return <div
-                            key={m.id}
-                            className="tidy-table-row secondary-member-row"
-                            data-member-id={m.id} data-context-menu="encounter-member" tabIndex={menusEnabled?0:undefined}
-                            onMouseEnter={() => setEmphasized(m.id)} onMouseLeave={() => setEmphasized(undefined)}
-                            onFocus={() => setEmphasized(m.id)} onBlur={() => setEmphasized(undefined)}
-                            onContextMenu={event=>{if(!m.planned || memberActions)memberMenu(m,event);}} onKeyDown={event=>{if(!m.planned || memberActions)rowMenuKeyboard(event,anchor=>memberMenu(m,anchor));}}
-                          >
-                            <div className="tidy-table-cell primary item-label secondary-member-name-cell">
-                              <SecondaryActorPortrait image={m.image} name={m.name} icon="fas fa-user" />
-                              <div className="item-name flexcol flex1">
-                              {(actions?.open || (onOpenMember && !m.planned)) ? (
-                                <button
-                                  type="button"
-                                  className="unbutton cell-name font-label-medium color-text-default"
-                                  onClick={() => {
-                                    if (actions?.open) actions.open(); else onOpenMember?.(m.id);
-                                  }}
-                                >
-                                  {m.name}
-                                </button>
-                              ) : (
-                                <span className="cell-name font-label-medium color-text-default">{m.name}</span>
-                              )}
-                              {m.subtitle && <span className="cell-context color-text-gold font-label-medium">{m.subtitle}</span>}
-                              </div>
-                            </div>
-                            <span className="tidy-table-cell secondary-quantity-column font-data-medium" data-tidy-column-key="quantity" title={m.quantityFormula}>
-                              ×{m.minQuantity !== undefined && m.minQuantity !== m.quantity ? m.minQuantity + "–" : ""}{m.quantity}
-                            </span>
-                            <span className="tidy-table-cell encounter-cr-column font-data-medium color-text-gold" data-tidy-column-key="cr">
-                              {m.crKnown === false ? '—' : formatCr(m.cr)}
-                            </span>
-                            <span className="tidy-table-cell encounter-vitals-column font-default-small color-text-lighter" data-tidy-column-key="vitals" title={[m.hpFormula, m.hpTooltip].filter(Boolean).join(' · ')}>
-                              <span>{m.ac ?? '—'} / {m.hpSummary ?? (m.hp ? String(m.hp.value) + '/' + String(m.hp.max) : '—')}</span>
-                              {!m.planned && m.hp && <span className="encounter-row-hp-meter" role="meter" aria-label={'PV de ' + m.name} aria-valuemin={0} aria-valuemax={m.hp.max} aria-valuenow={m.hp.value}><b style={{width:String(100 * Math.max(0,Math.min(1,m.hp.value / Math.max(1,m.hp.max)))) + '%'}} /></span>}
-                            </span>
-                            <span className="tidy-table-cell encounter-xp-column font-data-small color-text-lighter" data-tidy-column-key="xp">
-                              {m.xpKnown === false ? '—' : `${m.xp * m.quantity} XP`}
-                            </span>
-                            {memberActions && <div className="tidy-table-cell encounter-row-actions">
-                              {actions?.rollHp && <button type="button" className="button button-borderless" title="Rolar PV máximos" aria-label={'Rolar PV de ' + m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6" /></button>}
-                              {actions?.remove && <button type="button" className="button button-borderless" title="Retirar do encontro" aria-label={'Retirar ' + m.name + ' do encontro'} onClick={actions.remove}><i className="fas fa-trash" /></button>}
-                              {menusEnabled && actions && Object.values(actions).some(Boolean) && <button type="button" className="button button-borderless" title="Mais ações" aria-label={'Mais ações de ' + m.name} onClick={event => { memberMenu(m,event); }}><i className="fas fa-ellipsis-v" /></button>}
-                            </div>}
-                          </div>;
-                        })
-                      )}
-                    </div>
-                  </section>}
+                  {(!unlocked || !encounter.planned) && <EncounterMembersTable encounter={encounter} isGm={isGm} menusEnabled={menusEnabled}
+                    memberActions={memberActions} onOpenMember={onOpenMember} onEmphasized={setEmphasized} onMenu={memberMenu}/>}
                 </div></div>
               </div>
             </TidyPersistentTab>

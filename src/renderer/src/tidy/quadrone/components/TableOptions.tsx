@@ -11,9 +11,10 @@ const ACTION_OPTIONS: Record<TableDomain, LayoutEntry[]> = {
   feature: FEATURE_ROW_ACTIONS.map(({key}) => ({key,label:key === 'menu' ? 'Menu da característica' : ACTION_LABELS[key] ?? key})),
   spell: SPELL_ROW_ACTIONS.map(({key}) => ({key,label:ACTION_LABELS[key] ?? key})),
   container: [],
+  member: [{key:'section',label:'Escolher seção'},{key:'pin',label:'Fixar'},{key:'rollHp',label:'Rolar PV'},{key:'remove',label:'Retirar do encontro'},{key:'menu',label:'Menu da criatura'}],
 };
 const TAB_DOMAINS: Record<string, TableDomain[]> = {
-  actions:['attack','inventory','spell','feature'], inventory:['inventory','container'], 'npc-inventory':['inventory'], 'group-inventory':['container'], 'encounter-inventory':['inventory'], features:['feature'], spellbook:['spell'], 'npc-spellbook':['spell'], statblock:['feature','spell'],
+  actions:['attack','inventory','spell','feature'], inventory:['inventory','container'], 'npc-inventory':['inventory'], 'group-inventory':['container'], 'encounter-inventory':['inventory'], 'encounter-members':['member'], features:['feature'], spellbook:['spell'], 'npc-spellbook':['spell'], statblock:['feature','spell'],
 };
 /** Native SortableListbox hierarchy, with keyboard/button and drag reordering.
  * Visibility is a local presentation preference, never document permissions. */

@@ -171,7 +171,7 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
   const latest=useRef({controls,sectionKey,forceOpen,panelActive,menusEnabled,commandSource});
   latest.current={controls,sectionKey,forceOpen,panelActive,menusEnabled,commandSource};
   useEffect(()=>{if(!panelActive||!menusEnabled||!controls.canConfigure)setRenameTheme(null);},[panelActive,menusEnabled,controls.canConfigure]);
-  const customTitle=/^custom:(?:inventory|spell|feature|attack):(.+)$/.exec(sectionKey)?.[1];
+  const customTitle=/^custom:(?:inventory|spell|feature|attack|member):(.+)$/.exec(sectionKey)?.[1];
   const assignmentDrop=useSectionAssignmentDrop(controls,sectionKey,controls.canConfigure && !!customTitle&&!controls.layout.sections.hidden.includes(sectionKey));
   const current=()=>latest.current.panelActive && latest.current.menusEnabled && latest.current.sectionKey===sectionKey && !latest.current.controls.layout.sections.hidden.includes(sectionKey);
   const extensionItems = commandSource && panelActive && menusEnabled && !controls.layout.sections.hidden.includes(sectionKey)

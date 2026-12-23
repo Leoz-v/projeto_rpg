@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TidyEncounterSheet, type TidyEncounterMember } from '../tidy';
 import type { EncounterMemberActions } from '../tidy/quadrone/sheets/TidyEncounterSheet';
-import type { MonsterBlockView, TableView } from '../../../shared/ipc';
+import type { MonsterBlockView, NpcDefenseView, TableView } from '../../../shared/ipc';
 import { EncounterCombatPanel } from './EncounterCombatPanel';
 import { EncounterPlanPanel } from './EncounterPlanPanel';
 import { EncounterTreasureTab, type TreasureDrawer } from './EncounterTreasureTab';
@@ -22,6 +22,8 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   const [unlocked, setUnlocked] = useState(false);
   const [modelDirty,setDirty] = useState(false);
   const [planDirty,setPlanDirty] = useState(false);
+  // Starting live combat elsewhere replaces the planning panel rather than hiding it.
+  if(planDirty && view.state.combat) setPlanDirty(false);
   const [treasureDirty,setTreasureDirty] = useState(false);
   const [descriptionDraft,setDescriptionDraft] = useState<EncounterDescriptionDraft|null>(null);
   const [treasureDrawer,setTreasureDrawer] = useState<TreasureDrawer>(null);
@@ -53,26 +55,29 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   const catalogRevision = JSON.stringify([view.state.compendiumPackages?.map(pkg => pkg.revision), Object.values(view.state.content ?? {}).map(record => [record.id, record.revision, record.status])]);
   const [blocks, setBlocks] = useState<ReadonlyMap<string, MonsterBlockView>>(new Map());
   const [maxima, setMaxima] = useState<Record<string, number>>({});
-  const [armorClasses, setArmorClasses] = useState<Record<string, number>>({});
+  const [defenseViews, setDefenseViews] = useState<{key:string; catalog:string; armorClasses:Record<string,number>; npcs:Record<string,NpcDefenseView>}>();
   const defenseKey = JSON.stringify(ids.flatMap(id => {
     const token = view.state.tokens[id];
     if (!token) return [];
     return [{ id, character: token.characterId ? view.state.characters[token.characterId] : null, characterId: token.characterId,
-      monster: token.monsterId, form: token.form, shift: token.shift, inventory: token.npcInventory, effects: token.spellEffects, conditions: token.conditions }];
+      monster: token.monsterId, form: token.form, shift: token.shift, size:token.size, dead:token.dead, underwater:token.underwater, visionFeet:token.visionFeet, visionMode:token.visionMode, visionStatuses:token.visionStatuses, inventory: token.npcInventory, effects: token.spellEffects, conditions: token.conditions }];
   }));
   useEffect(() => {
     let active = true;
     const subjects = JSON.parse(defenseKey) as { id: string; characterId: string | null; monster: string | null }[];
-    void Promise.allSettled(subjects.map(async subject => {
+    void Promise.allSettled(subjects.map(async (subject):Promise<{id:string;ac:number;npc?:NpcDefenseView}|null> => {
       if (subject.characterId) {
         const r = await window.vtt.characterSheet(subject.characterId);
-        return r.ok && r.value.sheet ? [subject.id, r.value.sheet.ac.total] as const : null;
+        return r.ok && r.value.sheet ? {id:subject.id,ac:r.value.sheet.ac.total} : null;
       }
       if (!subject.monster) return null;
       const r = await window.vtt.npcDefenses(subject.id);
-      return r.ok && r.value ? [subject.id, r.value.ac] as const : null;
+      return r.ok && r.value ? {id:subject.id,ac:r.value.ac,npc:r.value} : null;
     })).then(results => {
-      if (active) setArmorClasses(Object.fromEntries(results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])));
+      if (active) {
+        const rows=results.flatMap(result=>result.status==='fulfilled'&&result.value?[result.value]:[]);
+        setDefenseViews({key:defenseKey,catalog:catalogRevision,armorClasses:Object.fromEntries(rows.map(row=>[row.id,row.ac])),npcs:Object.fromEntries(rows.flatMap(row=>row.npc?[[row.id,row.npc]]:[]))});
+      }
     });
     return () => { active = false; };
   }, [defenseKey, catalogRevision]);
@@ -100,8 +105,9 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
     }, () => { if (alive) setMaxima({}); });
     return () => { alive = false; };
   }, [view.rev]);
-  const live = buildEncounterData(view, mapId, blocks, maxima, saved?.tokenIds, armorClasses);
-  const combatMembers = buildEncounterData(view, mapId, blocks, maxima, undefined, armorClasses).members;
+  const effective=defenseViews?.key===defenseKey&&defenseViews.catalog===catalogRevision?defenseViews:undefined;
+  const live = buildEncounterData(view, mapId, blocks, maxima, saved?.tokenIds, effective?.armorClasses, effective?.npcs);
+  const combatMembers = buildEncounterData(view, mapId, blocks, maxima, undefined, effective?.armorClasses, effective?.npcs).members;
   const members = planned ? plannedEncounterMembers(selectedVariant, blocks) : live.members;
   const xp = members.reduce((n, m) => n + (m.xpKnown ? m.xp * m.quantity : 0), 0);
   const minimumXp = members.reduce((n, m) => n + (m.xpKnown ? m.xp * (m.minQuantity ?? m.quantity) : 0), 0);
