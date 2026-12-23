@@ -5,7 +5,7 @@ import { MapEffectsSchema } from '../map-effect';
 import { MonsterEnvironmentsSchema, RollTablesSchema } from '../roll-tables';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
-import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_TABLE_CREATURES, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
+import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_COINS, MAX_TABLE_CREATURES, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, MapGridOffsetPxSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
@@ -375,12 +375,28 @@ export type SummonOffer = z.infer<typeof SummonOfferSchema>;
 export const MasteryActionSchema = z.enum(['cleave', 'graze', 'topple']);
 export type MasteryActionKind = z.infer<typeof MasteryActionSchema>;
 
-/** O pedido de `encounter.generate` (nota 0327): o grupo pelos personagens da mesa ou, antes de eles existirem, por quantidade e nível. */
+/** O grupo de um sorteio (nota 0327): os personagens da mesa ou, antes de eles existirem, a quantidade e o nível. */
+export const PartyRequestSchema = z.union([
+  z.strictObject({ characterIds: z.array(UuidSchema).min(1).max(20) }),
+  z.strictObject({ count: z.int().min(1).max(20), level: z.int().min(1).max(20) }),
+]);
+export type PartyRequest = z.infer<typeof PartyRequestSchema>;
+
+/** Um item pronto para um inventário e as moedas de um tesouro (nota 0328). */
+export const TreasureItemSchema = z.strictObject({
+  itemId: IdSchema, variantId: IdSchema.optional(), baseItemId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: z.int().min(1).max(MAX_ITEM_QUANTITY),
+});
+export type TreasureItem = z.infer<typeof TreasureItemSchema>;
+const CoinAmountSchema = z.int().min(0).max(MAX_COINS);
+export const TreasureCoinsSchema = z.strictObject({ cp: CoinAmountSchema, sp: CoinAmountSchema, ep: CoinAmountSchema, gp: CoinAmountSchema, pp: CoinAmountSchema });
+export type TreasureCoins = z.infer<typeof TreasureCoinsSchema>;
+export const MAX_TREASURE_ITEMS = 50;
+export const TreasureRequestSchema = z.strictObject({ party: PartyRequestSchema, size: z.enum(['pocket', 'small', 'large']) });
+export type TreasureRequest = z.infer<typeof TreasureRequestSchema>;
+
+/** O pedido de `encounter.generate` (nota 0327). */
 export const EncounterRequestSchema = z.strictObject({
-  party: z.union([
-    z.strictObject({ characterIds: z.array(UuidSchema).min(1).max(20) }),
-    z.strictObject({ count: z.int().min(1).max(20), level: z.int().min(1).max(20) }),
-  ]),
+  party: PartyRequestSchema,
   difficulty: z.enum(['low', 'moderate', 'high']),
   environment: EnvironmentSchema.optional(),
   creatureType: CreatureTypeSchema.optional(),
@@ -406,6 +422,8 @@ const ChatFreeRollSchema = z.strictObject({
     /** De qual tabela da campanha veio e as criaturas que dão um encontro (nota 0326). Só o mestre recebe. */
     tableOutcome: z.strictObject({
       tableId: UuidSchema, creatures: z.array(z.strictObject({ monsterId: IdSchema, count: z.int().min(1).max(1_000_000) })).max(MAX_TABLE_CREATURES),
+      /** Os itens prontos e as moedas (nota 0328); ausentes nas rolagens antigas. */
+      items: z.array(TreasureItemSchema).max(MAX_TREASURE_ITEMS).optional(), coins: TreasureCoinsSchema.optional(),
     }).optional(),
     trayPresented: z.literal(true).optional(),
     revealWith: UuidSchema.optional(),
@@ -1397,6 +1415,14 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Coube na dificuldade pedida; `false` quando as criaturas do filtro não alcançam. */
     onTarget: z.boolean(),
     creatures: z.array(z.strictObject({ monsterId: IdSchema, name: NameSchema, count: z.int().min(1).max(MAX_COMBATANTS) })).min(1).max(3),
+  }),
+  /** Um tesouro sorteado pelo Host conforme o nível do grupo (nota 0328). Só o mestre recebe. */
+  z.strictObject({
+    kind: z.literal('treasure_generated'),
+    ...entryBase,
+    request: TreasureRequestSchema,
+    coins: TreasureCoinsSchema,
+    items: z.array(TreasureItemSchema.extend({ name: z.string().min(1).max(300) })).max(MAX_TREASURE_ITEMS),
   }),
   /** Uma bugiganga rolada (nota 0131): o d100 e o item que entrou no inventário. */
   z.strictObject({

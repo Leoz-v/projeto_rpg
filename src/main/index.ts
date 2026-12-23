@@ -6,7 +6,7 @@ import { basename, extname, join, resolve } from 'node:path';
 import { release } from 'node:os';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
+import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION, itemRefName } from 'rules-engine';
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
@@ -877,13 +877,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const compendium = getCompendium();
     const items = new Map(compendium.items.map((i) => [i.id, i]));
     const spells = new Map(compendium.spells.map((s) => [s.id, s.name]));
-    return entries.map((entry) => {
-      const item = items.get(entry.itemId);
-      const variant = item?.kind === 'magic_item' ? item.variants.find((v) => v.id === entry.variantId) : undefined;
-      const base = entry.baseItemId === undefined ? undefined : items.get(entry.baseItemId)?.name ?? entry.baseItemId;
-      const spell = entry.spellId === undefined ? undefined : spells.get(entry.spellId) ?? entry.spellId;
-      return [variant?.name ?? item?.name ?? entry.itemId, base, spell].filter(Boolean).join(' · ');
-    });
+    return entries.map((entry) => itemRefName({ itemId: entry.itemId, variantId: entry.variantId, baseItemId: entry.baseItemId, spellId: entry.spellId }, (id) => items.get(id), (id) => spells.get(id)));
   });
   handle(IpcChannel.groupSheetSnapshot, (payload) => {
     const id = parse(UuidSchema, payload);

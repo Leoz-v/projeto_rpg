@@ -37,6 +37,8 @@ import { AfflictionPanel } from './Afflictions';
 import { EncounterPanel } from './Encounters';
 import { RollTables } from './roll-tables/RollTables';
 import { EncounterComposer } from './roll-tables/EncounterComposer';
+import { TreasureComposer } from './roll-tables/TreasureComposer';
+import { TreasurePanel } from './roll-tables/TreasurePanel';
 import { TravelPanel } from './Travel';
 import { crLabel } from './sheet-labels';
 import { nextTokenName } from '../../../shared/token-name';
@@ -1066,6 +1068,7 @@ export function GmPanel({
   return (
     <>
       <EncounterComposer view={view} stage={stage} />
+      <TreasureComposer view={view} />
       {error && (
         <p className="error" role="alert">
           {error}
@@ -1093,6 +1096,9 @@ export function GmPanel({
         )}
         <SidebarSection id="encounter" title="Encontro" ariaLabel="Cálculo de encontro" className="panel" defaultOpen={false}>
           <EncounterPanel state={view.state} />
+        </SidebarSection>
+        <SidebarSection id="treasure" title="Tesouro" className="panel" defaultOpen={false}>
+          <TreasurePanel state={view.state} />
         </SidebarSection>
         <SidebarSection id="roll-tables" title="Tabelas aleatórias" className="panel" defaultOpen={false}>
           <RollTables view={view} />

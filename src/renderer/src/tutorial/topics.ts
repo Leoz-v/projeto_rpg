@@ -185,7 +185,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     steps: [
       { title: 'Iniciar o combate', text: 'Com os tokens no mapa, escolha quem participa e inicie o combate. Aqui você também calcula a dificuldade e guarda encontros prontos.', target: '#table-panel', needs: { tool: 'encounters' } },
       { title: 'Sortear um encontro', text: 'Em Encontro, escolha dificuldade e ambiente e sorteie um grupo na medida dos personagens. Você revisa antes de colocar os tokens no mapa.', target: '#table-panel [aria-label="Cálculo de encontro"]', needs: { tool: 'encounters' } },
-      { title: 'Usar tabelas aleatórias', text: 'Em Tabelas aleatórias, comece de uma tabela pronta, cole a de um livro seu ou monte a sua. O resultado sai no chat e, se tiver criaturas, o botão Preparar encontro as leva para o mapa.', target: '#table-panel [aria-label="Tabelas aleatórias"]', needs: { tool: 'encounters' } },
+      { title: 'Usar tabelas aleatórias', text: 'Em Tabelas aleatórias, comece de uma tabela pronta, cole a de um livro seu ou monte a sua. O resultado sai no chat e, se tiver criaturas, o botão Preparar encontro as leva para o mapa. Itens e moedas vão para o saque por Guardar tesouro.', target: '#table-panel [aria-label="Tabelas aleatórias"]', needs: { tool: 'encounters' } },
       { title: 'Conduzir os turnos', text: 'A ordem dos turnos aparece em uma faixa junto ao mapa. Role as iniciativas, comece a rodada e passe a vez por ali. A engrenagem edita os participantes.', target: '.battle-dock', missing: 'A faixa aparece quando o combate começa.' },
     ],
   },

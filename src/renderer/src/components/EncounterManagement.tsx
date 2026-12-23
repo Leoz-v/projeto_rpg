@@ -1,8 +1,9 @@
 import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
-import type { ItemSummary, TableView } from '../../../shared/ipc';
-import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, type Intent, type SavedEncounter } from '../../../shared/protocol';
+import type { TableView } from '../../../shared/ipc';
+import { MAX_COINS, MAX_COMBATANTS, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
+import { ItemPicker } from './ItemPicker';
 import { COINS, splitEncounterCoins } from '../../../shared/encounter-coins';
 import { EncounterBlueprintEditor } from './EncounterBlueprintEditor';
 
@@ -117,25 +118,6 @@ function RosterEditor({ selected, tokens, combat, action, onDirty }: { selected:
 
 export function EncounterLoot({ encounter, view, action }: { encounter: SavedEncounter; view: TableView; action: Action }) {
   const { busy, error, run } = action;
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<{ query: string; items: ItemSummary[] }>({ query: '', items: [] });
-  const [selectedItem, selectItem] = useState<ItemSummary | null>(null);
-  const [variantId, setVariant] = useState('');
-  const [baseId, setBase] = useState('');
-  const [spellId, setSpell] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [searchError, setSearchError] = useState<string | null>(null);
-  useEffect(() => {
-    if (query.trim().length < 2 || selectedItem) return;
-    let alive = true;
-    const timer = setTimeout(() => { void window.vtt.searchItems(query).then((r) => {
-      if (!alive) return;
-      setResults({ query, items: r.ok ? r.value.filter((i) => !i.service) : [] });
-      setSearchError(r.ok ? null : r.error.message);
-    }, (failure: unknown) => { if (alive) setSearchError(String(failure)); }); }, 150);
-    return () => { alive = false; clearTimeout(timer); };
-  }, [query, selectedItem]);
-  const spells = selectedItem?.variants.find((v) => v.id === variantId)?.spells ?? [];
   const [moneyDraft, setMoneyDraft] = useState<{ revision: number; currency: SavedEncounter['inventory']['currency'] } | null>(null);
   const money = moneyDraft?.currency ?? encounter.inventory.currency;
   const moneyConflict = moneyDraft !== null && moneyDraft.revision !== encounter.revision;
@@ -154,24 +136,9 @@ export function EncounterLoot({ encounter, view, action }: { encounter: SavedEnc
   return <section className="stack">
     <h3>Administrar saque (mestre)</h3>
     {error && <p role="alert" className="error">{error}</p>}
-    <p className="hint">O estoque não é carga de um personagem. O mestre cadastra e distribui o saque; não há geração automática.</p>
+    <p className="hint">O estoque não é carga de um personagem. O mestre cadastra e distribui o saque; os tesouros sorteados também chegam aqui.</p>
     <ul>{encounter.inventory.items.map((i) => <li key={i.instanceId}>{label(i)} × {i.quantity} <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Remover esta entrada de saque?', action: 'Remover', danger: true }, () => void run({ kind: 'encounter.loot.remove', data: { ...base(encounter), instanceId: i.instanceId } })); }}>Remover</button></li>)}</ul>
-    <form className="stack" onSubmit={(e) => {
-      e.preventDefault(); if (!selectedItem || busy || !number(quantity, 1, MAX_ITEM_QUANTITY)) return;
-      void run({ kind: 'encounter.loot.add', data: { ...base(encounter), itemId: selectedItem.id, quantity: Number(quantity), ...(variantId ? { variantId } : {}), ...(baseId ? { baseItemId: baseId } : {}), ...(spellId ? { spellId } : {}) } }).then((ok) => { if (ok) { selectItem(null); setQuery(''); } });
-    }}>
-      <label>Buscar no compêndio<input value={query} onChange={(e) => { setQuery(e.target.value); selectItem(null); }} /></label>
-      {searchError && <p role="alert">{searchError}</p>}
-      {!selectedItem && results.query === query && query.trim().length >= 2 && <ul>{results.items.map((i) => <li key={i.id}><button type="button" onClick={() => { selectItem(i); setVariant(i.variants[0]?.id ?? ''); setBase(i.bases[0]?.id ?? ''); setSpell(i.variants[0]?.spells?.[0]?.id ?? ''); setQuantity('1'); }}>{i.name}</button></li>)}</ul>}
-      {selectedItem && <>
-        <strong>{selectedItem.name}</strong>
-        {selectedItem.variants.length > 0 && <label>Variante<select value={variantId} onChange={(e) => { setVariant(e.target.value); setSpell(selectedItem.variants.find((v) => v.id === e.target.value)?.spells?.[0]?.id ?? ''); }}>{selectedItem.variants.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>}
-        {selectedItem.bases.length > 0 && <label>Item base<select value={baseId} onChange={(e) => { setBase(e.target.value); }}>{selectedItem.bases.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
-        {spells.length > 0 && <label>Magia<select value={spellId} onChange={(e) => { setSpell(e.target.value); }}>{spells.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
-        <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={(e) => { setQuantity(e.target.value); }} /></label>
-        <button type="submit" disabled={busy || !number(quantity, 1, MAX_ITEM_QUANTITY)}>Cadastrar saque</button>
-      </>}
-    </form>
+    <ItemPicker label="Buscar no compêndio" action="Cadastrar saque" busy={busy} onAdd={(item) => run({ kind: 'encounter.loot.add', data: { ...base(encounter), ...item } })} />
     <form className="row" onSubmit={(e) => { e.preventDefault(); if (!moneyDraft || moneyConflict || busy || !Object.values(money).every((n) => Number.isSafeInteger(n) && n >= 0 && n <= MAX_COINS)) return;
       void run({ kind: 'encounter.loot.currency', data: { encounterId: encounter.id, expectedRevision: moneyDraft.revision, currency: money } }).then((ok) => { if (ok) setMoneyDraft(null); });
     }}>

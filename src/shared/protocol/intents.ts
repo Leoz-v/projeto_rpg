@@ -15,7 +15,7 @@ import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominatio
 import { InlineRollRequestSchema } from './inline-rolls';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
-import { EncounterRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { EncounterRequestSchema, MAX_TREASURE_ITEMS, TreasureCoinsSchema, TreasureItemSchema, TreasureRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -752,6 +752,13 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.blueprint.save'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), blueprint: EncounterBlueprintSchema }) }),
   /** O Host sorteia um grupo dentro do orçamento de XP e o escreve no chat do mestre (nota 0327). */
   z.strictObject({ kind: z.literal('encounter.generate'), data: EncounterRequestSchema }),
+  /** O Host sorteia moedas e itens conforme o nível do grupo e os escreve no chat do mestre (nota 0328). */
+  z.strictObject({ kind: z.literal('treasure.generate'), data: TreasureRequestSchema }),
+  /** Põe o tesouro revisado no saque de um encontro ou no inventário de um personagem, tudo ou nada. */
+  z.strictObject({ kind: z.literal('treasure.give'), data: z.strictObject({
+    target: z.union([z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }), z.strictObject({ characterId: UuidSchema })]),
+    coins: TreasureCoinsSchema, items: z.array(TreasureItemSchema).max(MAX_TREASURE_ITEMS),
+  }).refine(({ coins, items }) => items.length > 0 || Object.values(coins).some((amount) => amount > 0), 'Tesouro vazio') }),
   /** `null` volta à sugestão do app. */
   z.strictObject({ kind: z.literal('monster_environments.set'), data: z.strictObject({ monsterId: IdSchema, environments: MonsterEnvironmentListSchema.nullable() }) }),
   /** Põe um grupo no mapa em volta de `origin` e o salva como encontro (nota 0326). O Host acha as células livres. */

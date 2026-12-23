@@ -156,7 +156,7 @@ export function redactEntry(
 ): ChatEntry {
   let entry = viewer.role === 'gm' ? original : withoutConcealed(original);
   // O que o mestre prepara não chega nem como aviso: a entrada só ocupa o lugar no log.
-  if (entry.kind === 'encounter_generated' && viewer.role !== 'gm') return { kind: 'hidden_roll', id: entry.id, at: entry.at, authorId: entry.authorId, silent: true };
+  if ((entry.kind === 'encounter_generated' || entry.kind === 'treasure_generated') && viewer.role !== 'gm') return { kind: 'hidden_roll', id: entry.id, at: entry.at, authorId: entry.authorId, silent: true };
   if (entry.kind === 'roll' && entry.tableOutcome && viewer.role !== 'gm') {
     entry = { ...entry };
     delete entry.tableOutcome;
