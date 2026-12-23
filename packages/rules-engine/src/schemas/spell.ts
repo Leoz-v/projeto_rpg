@@ -355,6 +355,7 @@ export const SpellSchema = z
       z.strictObject({ kind: z.literal('counterspell') }),
       z.strictObject({ kind: z.literal('damage_retaliation'), rangeFeet: z.int().min(1).max(120) }),
       InterceptionSchema,
+      z.strictObject({ kind: z.literal('successful_roll_interrupt') }),
     ]).optional(),
     /** Partes da resolução, na ordem do texto; vazia nas magias só de texto. */
     resolution: z.array(SpellPartSchema).default([]),
@@ -368,6 +369,11 @@ export const SpellSchema = z
     shape: ShapeSchema.optional(),
   })
   .superRefine((spell, ctx) => {
+    if (spell.reaction?.kind === 'successful_roll_interrupt' && (!isReactionCastingTime(spell.castingTime) ||
+        spell.level !== 1 || spell.range !== '60 ft' || spell.duration !== 'Instantaneous' || spell.concentration ||
+        spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape || spell.cantripUpgrade)) {
+      ctx.addIssue({ code: 'custom', message: 'Interrupção de sucesso requer reação instantânea de 1º círculo a 60 ft, sem partes adicionais' });
+    }
     if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
       ctx.addIssue({ code: 'custom', message: 'Counterspell requer conjuração de reação instantânea de 3º círculo, sem partes adicionais' });
     }

@@ -157,6 +157,10 @@ export function compileStudioSpell(spell: Spell, exportId: string, raw: unknown,
 
 export function studioSpellMechanics(spell: Spell): string[] {
   const lines: string[] = [];
+  if (spell.reaction?.kind === 'successful_roll_interrupt') {
+    lines.push('Reação a um sucesso visível a até 60 ft · rola outro d20 e mantém o menor',
+      'Outra criatura à vista pode receber Vantagem no próximo ataque, teste ou salvaguarda em até 10 rodadas');
+  }
   if (spell.reaction?.kind === 'damage_interception') {
     lines.push('Reação em combate · resistência a um tipo do dano pendente até o início do próximo turno',
       spell.reaction.damageTypes.map(type => DAMAGE_NAME[type]).join(' / '),

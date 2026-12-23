@@ -1,3 +1,4 @@
+import { singleTest } from './roll-advantage';
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { abilityCheckD20, d20StepNotes, rollD20, scrollOf, scrollReading } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, toPointer } from '../../shared/protocol';
@@ -33,7 +34,8 @@ export function readScroll(ctx: SessionContext, playerId: string, role: Role, da
   if (spell.level > 0) ops.push(...ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale'));
 
   if (reading.checkDc !== undefined) {
-    const d20 = abilityCheckD20(sheet, reading.ability);
+    const { roll: d20, ops: advantageOps } = singleTest(ctx, character, abilityCheckD20(sheet, reading.ability));
+    ops.push(...advantageOps);
     const result = rollD20({ ...d20.input, dc: reading.checkDc }, ctx.deps.rng);
     const success = result.success === true;
     ops.unshift(

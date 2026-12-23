@@ -95,7 +95,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
   const { proposals } = context.state;
   const react = (part: 'roll' | 'damage', targetTokenId?: string) => (
     <>
-      <RollReactionActions entry={entry} part={part} state={context.state} reactors={context.reactors} recent={context.recent.has(entry.id)} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />
+      <RollReactionActions entry={entry} part={part} state={context.state} role={context.viewer.role} reactors={context.reactors} recent={context.recent.has(entry.id)} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />
       {part === 'roll' && <MonsterReactionActions entry={entry} state={context.state} viewer={context.viewer} monsters={context.monsters} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />}
     </>
   );
@@ -130,7 +130,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
         </li>
       );
     case 'npc_d20_roll':
-      return <D20RollBody entry={entry} header={header} />;
+      return <><D20RollBody entry={entry} header={header} />{react('roll')}</>;
     case 'd20_roll':
       return (
         <>

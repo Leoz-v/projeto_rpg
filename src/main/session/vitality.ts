@@ -1,3 +1,4 @@
+import { singleTest } from './roll-advantage';
 import { modifierDiceFields, recordedSheetDiceTerms, type ModifierDice } from './d20-playback';
 import { applyHitPointChange, clampHitPoints, withInstanceMaximum, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
 import { MAX_HIT_POINTS, type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
@@ -346,11 +347,13 @@ export function concentrationSave(
   }
   const dc = concentrationDc(damage);
   // Extended Spell: Vantagem para manter esta Concentração (nota 0109).
-  const roll = sheetD20(sheet, { kind: 'save', ability: 'con' }, concentration.advantage ? { advantage: true } : {}, { concentration: true });
-  if (!roll) return { ops: [], kept: true };
+  const baseRoll = sheetD20(sheet, { kind: 'save', ability: 'con' }, concentration.advantage ? { advantage: true } : {}, { concentration: true });
+  if (!baseRoll) return { ops: [], kept: true };
+  const { roll, ops: advantageOps } = singleTest(ctx, character, baseRoll);
   const result = rollD20({ ...roll.input, dc }, ctx.deps.rng);
   const success = result.success === true;
   const ops: PatchOp[] = [
+    ...advantageOps,
     ctx.appendChat({
       kind: 'concentration_save',
       ...base,

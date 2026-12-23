@@ -10,6 +10,7 @@ import { ManualSheetRolls, type ManualSheetRollIntent } from './manual-sheet-rol
 import { chatRollOps, expireTrayRolls, trayRollOps } from './pending-tray-rolls';
 import { sharedDiceOps } from './shared-dice';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
+import { postChecks } from './roll-advantage';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateNpcPublicBiography, updateCharacter, updateItem } from './characters';
 import { mutatePin } from './pins';
@@ -502,7 +503,7 @@ export class HostSession extends SessionContext {
         this.requireGm(role);
         return cancelRoll(this, intent.data.requestId);
       case 'roll.npc_d20':
-        return [this.appendChat(rollNpcD20(this, playerId, role, intent.data))];
+        return postChecks(this, [rollNpcD20(this, playerId, role, intent.data)]);
       case 'roll.d20': {
         // Salvaguarda contra a Morte de quem está morrendo conta (fora do combate; no combate, o Host rola no início do turno).
         if (intent.data.target.kind === 'death_save') {
@@ -512,7 +513,7 @@ export class HostSession extends SessionContext {
             return rollDeathSave(this, playerId, this.current, character.id);
           }
         }
-        return [this.appendChat(rollFromSheet(this, playerId, role, intent.data))];
+        return postChecks(this, [rollFromSheet(this, playerId, role, intent.data)]);
       }
       case 'death.set': {
         this.requireGm(role);

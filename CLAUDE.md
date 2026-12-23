@@ -233,7 +233,7 @@ Na prévia, o mestre pode vincular identificadores ausentes a regras instaladas.
 
 Em magias do Studio, compile apenas programas completos equivalentes a uma regra nativa (nota 0319). O Host continua responsável pela conjuração, pelos recursos e pelas rolagens. Programas e suplementos brutos permanecem na biblioteca local.
 
-Reações do Studio usam o evento de origem no Host. Valide o conjunto inteiro de capacidades, inclusive o reembolso e a duração. Confira a [matriz de cobertura](docs/compendium-studio.md#cobertura-das-magias) e as notas 0320 e 0322 antes de ampliar os perfis. A interceptação elemental usa a proposta pendente e reserva o dano extra para o próximo turno do conjurador.
+Reações do Studio usam o evento de origem no Host. Valide o conjunto inteiro de capacidades, inclusive o reembolso e a duração. Confira a [matriz de cobertura](docs/compendium-studio.md#cobertura-das-magias) e as notas 0320, 0322 e 0323 antes de ampliar os perfis. A interceptação elemental usa a proposta pendente e reserva o dano extra para o próximo turno do conjurador. A interrupção de um sucesso mantém o menor d20 e só aceita CD declarada pelo mestre em rolagem avulsa.
 
 A cópia `.vttbackup` em Sessão inclui o estado da campanha e os fragmentos e a arte das revisões ativas. O worker confere os vínculos e hashes antes de restaurar uma campanha independente, sem instalar a biblioteca de origem (nota 0305). O JSON de emergência continua disponível separadamente.
 

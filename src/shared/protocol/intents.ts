@@ -673,6 +673,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       /** Reação a uma entrada (Shield; nota 0141): o `attack_roll` que acertou quem conjura, ou o `spell_damage` da magia que ela anula. */
       trigger: z.strictObject({ entryId: UuidSchema }).optional(),
       intercept: z.strictObject({ proposalId: UuidSchema, damageType: InterceptionElementSchema }).optional(),
+      interruptRoll: z.strictObject({
+        entryId: UuidSchema, targetTokenId: UuidSchema.optional(), beneficiaryId: UuidSchema.optional(),
+        checkDc: z.int().min(1).max(40).optional(),
+      }).optional(),
     }),
   }),
   /**

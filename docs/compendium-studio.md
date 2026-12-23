@@ -114,7 +114,7 @@ O compilador aceita uma etapa de ataque mágico, dano direto ou salvaguarda
 com dano integral na falha e metade ou zero no sucesso. Aceita os gabaritos
 nativos nas salvaguardas, progressão por círculo ou nível de truque, teleporte
 pessoal para espaço livre visível e retaliação com salvaguarda contra a
-origem do dano. A nota 0320 acrescenta interrupção e defesa. A nota 0322 cobre a interceptação elemental. Programas com
+origem do dano. A nota 0320 acrescenta interrupção e defesa. A nota 0322 cobre a interceptação elemental. A nota 0323 descreve a nova rolagem de um sucesso. Programas com
 capacidades adicionais ficam de fora por inteiro.
 
 ### Cobertura das magias
@@ -137,7 +137,7 @@ os avisos da entrada para saber o que ainda cabe ao mestre.
 | Defesa contra acerto ou magia vinculada | Sim | Bônus de CA, imunidade a dano direto pelos IDs vinculados e nova conferência do acerto. |
 | Interrupção por círculo ou teste de atributo | Não | O ramo condicional mantém o gasto do espaço. |
 | Interceptação elemental e dano no próximo ataque | Sim | Em combate, escolha o elemento e o espaço ou uso grátis na proposta antes da aplicação. A resistência dura até o início do próximo turno. O primeiro acerto corpo a corpo nesse turno ganha o dano extra. |
-| Nova rolagem de sucesso e vantagem transferida | Não | Exige reabrir o resultado antes das consequências e registrar o próximo uso. |
+| Nova rolagem de sucesso e vantagem transferida | Sim, em combate | No mesmo turno, escolha a reação no acerto ou na salvaguarda bem-sucedida de um alvo. Para testes avulsos, o mestre informa a CD. Uma criatura diferente pode receber Vantagem por até dez rodadas. Veja os limites na [nota 0323](decisions/0323-interrupcao-de-sucesso.md). |
 | Proteção contra queda e retaliação persistente | Não | Exigem acompanhar pouso ou acertos subsequentes por alvo. |
 | Movimento forçado, teleporte com passageiro e deslocamento condicional | Não | Exigem validar trajetos, posições, objetos e escolhas vinculadas. |
 | Cura, PV temporários, PV máximos e sentidos | Não | A regra nativa pode oferecer parte do efeito. Confira restrições de alvo e duração. |

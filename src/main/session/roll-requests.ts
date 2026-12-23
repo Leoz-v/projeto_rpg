@@ -1,4 +1,5 @@
 import type { IntentData, PatchOp, Role, RollRequest } from '../../shared/protocol';
+import { postChecks } from './roll-advantage';
 import { rollFromSheet } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 
@@ -41,7 +42,7 @@ export function answerRoll(ctx: SessionContext, playerId: string, role: Role, re
   const entry = rollFromSheet(ctx, playerId, role, {
     characterId: recipient.characterId, target: request.target, visibility: request.visibility,
   });
-  return [ctx.appendChat(entry), publish({
+  return [...postChecks(ctx, [entry]), publish({
     ...request, recipients: request.recipients.map(r => r === recipient ? { ...r, status: 'rolled' } : r),
   })];
 }

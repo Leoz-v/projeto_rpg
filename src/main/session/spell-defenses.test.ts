@@ -6,6 +6,7 @@ import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.j
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { compileStudioSpell } from '../compendium-studio/automation';
+import { rerollProgram } from '../../shared/fixtures/studio-reroll';
 import { elementalProgram } from '../../shared/fixtures/studio-elements';
 import { guardProgram } from '../compendium-studio/fixtures/reactions';
 import { HostSession, type IntentOutcome } from './executor';
@@ -94,6 +95,155 @@ function table(guardBonus?: number, extra: Spell[] = []) {
   const valid = () => SessionStateSchema.safeParse(session.state).success;
   return { session, queue, elara, mage, token, character, last, ac, goblinAttack, cast, effect, valid };
 }
+
+function rerollTable() {
+  const base = SpellSchema.parse({ id: 'homebrew_cst_shift', name: 'Signal Shift', level: 1, school: 'enchantment', range: '60 ft',
+    castingTime: '1 reaction', duration: 'Instantaneous', components: { verbal: true, somatic: false }, description: 'Shift.' });
+  const shift = compileStudioSpell(base, 'shift', rerollProgram('shift', base.name), {}).spell;
+  const t = table(undefined, [shift]);
+  for (const characterId of [t.elara, t.mage]) expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+    characterId, name: shift.name, effects: [{ type: 'grant_spell', spellId: shift.id, ability: 'int', uses: 'slot' }],
+  } }))).toBe(true);
+  const caster = t.token('Elara');
+  const goblin = t.token('Goblin');
+  const mage = t.token('Mago');
+  expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [caster, goblin, mage] } }))).toBe(true);
+  const react = (entryId: string, extra: Omit<NonNullable<CastData['interruptRoll']>, 'entryId'> = {}, who = ANA) =>
+    t.cast(who, who === BIA ? t.mage : t.elara, shift.id, { slot: { level: 1 } }, { interruptRoll: { entryId, ...extra } });
+  const check = () => {
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'roll.d20', data: {
+      characterId: t.elara, target: { kind: 'skill', skill: 'arcana' }, visibility: 'public',
+    } }))).toBe(true);
+    return t.last('d20_roll');
+  };
+  const saved = () => {
+    t.queue.push(6, 18, 19);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'save.force', data: {
+      source: { custom: { name: 'Spark', ability: 'dex', dc: 12, damage: [{ dice: '1d6', type: 'fire' }], onSuccess: 'half' } },
+      targetTokenIds: [goblin, mage], visibility: 'public',
+    } }))).toBe(true);
+    return t.last('save_roll');
+  };
+  return { ...t, caster, goblin, mageToken: mage, react, check, saved };
+}
+
+describe('HostSession: Studio roll interruption', () => {
+  it('keeps the lower natural d20, withdraws a critical hit and consumes advantage exactly once', () => {
+    const t = rerollTable();
+    t.queue.push(20, 3, 3);
+    const hit = t.goblinAttack();
+    expect(hit?.critical).toBe(true);
+    const id = hit?.id ?? '';
+    expect(applied(t.react(id, { beneficiaryId: t.goblin }))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBeUndefined();
+    t.queue.push(1);
+    expect(applied(t.react(id, { beneficiaryId: t.caster }))).toBe(true);
+    expect(t.last('roll_reaction')).toMatchObject({ value: -19, after: (hit?.modifier ?? 0) + 1, rolled: [1] });
+    expect(t.session.state.proposals[hit?.damage?.proposalId ?? '']).toBeUndefined();
+    expect(applied(t.react(id, {}, BIA))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBe(1);
+    expect(t.valid()).toBe(true);
+    t.queue.push(4, 19);
+    expect(t.check()).toMatchObject({ mode: 'advantage', natural: 19 });
+    expect(t.check()?.mode).toBe('normal');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('keeps the original damage die and flat modifier when a critical becomes a normal hit', () => {
+    const t = rerollTable();
+    t.queue.push(20, 4, 2, 17);
+    const hit = t.goblinAttack();
+    expect(applied(t.react(hit?.id ?? ''))).toBe(true);
+    expect(t.session.state.proposals[hit?.damage?.proposalId ?? '']?.amount).toBe((hit?.damage?.total ?? 0) - 2);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('rechecks one successful save, preserves another and refuses stacking', () => {
+    const t = rerollTable();
+    const id = t.saved()?.id ?? '';
+    t.queue.push(1);
+    expect(applied(t.react(id, { targetTokenId: t.goblin, beneficiaryId: t.caster }))).toBe(true);
+    const damage = (target: string) => Object.values(t.session.state.proposals).find(p => p.targetTokenId === target)?.amount;
+    expect(damage(t.goblin)).toBe(6);
+    expect(damage(t.mageToken)).toBe(3);
+    expect(t.last('roll_reaction')?.target).toMatchObject({ tokenId: t.goblin, before: true, after: false });
+    expect(applied(t.react(id, { targetTokenId: t.mageToken, beneficiaryId: t.caster }, BIA))).toBe(false);
+    t.queue.push(20);
+    expect(applied(t.react(id, { targetTokenId: t.mageToken }, BIA))).toBe(true);
+    expect(t.last('roll_reaction')?.value).toBe(0);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('only accepts a table-declared success from the GM and gives the NPC its next attack with advantage', () => {
+    const t = rerollTable();
+    t.queue.push(14);
+    const check = t.check();
+    const id = check?.id ?? '';
+    expect(applied(t.react(id, { checkDc: 10 }))).toBe(false);
+    expect(applied(t.react(id, { checkDc: 40 }, GM))).toBe(false);
+    t.queue.push(6);
+    expect(applied(t.react(id, { checkDc: 10, beneficiaryId: t.goblin }, GM))).toBe(true);
+    expect(t.last('roll_reaction')).toMatchObject({ before: check?.total, value: -8 });
+    t.queue.push(1, 17);
+    expect(t.goblinAttack()?.mode).toBe('advantage');
+    expect(t.goblinAttack()?.mode).toBe('normal');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('uses the advantage on a forced save and consumes it', () => {
+    const t = rerollTable();
+    t.queue.push(16, 1);
+    const hit = t.goblinAttack();
+    expect(applied(t.react(hit?.id ?? '', { beneficiaryId: t.mageToken }))).toBe(true);
+    const save = t.saved();
+    expect(save?.results.find(r => r.targetTokenId === t.mageToken)?.mode).toBe('advantage');
+    expect(t.session.state.combat?.effects.some(e => e.kind === 'roll_advantage')).toBe(false);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('ends unused advantage after ten rounds', () => {
+    const t = rerollTable();
+    t.queue.push(18, 1);
+    const hit = t.goblinAttack();
+    expect(applied(t.react(hit?.id ?? '', { beneficiaryId: t.caster }))).toBe(true);
+    for (let i = 0; i < 29; i++) t.session.handle(GM.playerId, { kind: 'combat.next', data: {} });
+    expect(t.session.state.combat?.effects.some(e => e.kind === 'roll_advantage')).toBe(true);
+    t.session.handle(GM.playerId, { kind: 'combat.next', data: {} });
+    expect(t.session.state.combat?.effects.some(e => e.kind === 'roll_advantage')).toBe(false);
+  });
+
+  it('requires visibility and range for the source and the chosen beneficiary before spending', () => {
+    const t = rerollTable();
+    t.queue.push(18, 1);
+    const id = t.goblinAttack()?.id ?? '';
+    const hide = (tokenId: string, hidden: boolean) =>
+      t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId, hidden } });
+    expect(applied(hide(t.goblin, true))).toBe(true);
+    expect(applied(t.react(id))).toBe(false);
+    expect(applied(hide(t.goblin, false))).toBe(true);
+    expect(applied(hide(t.mageToken, true))).toBe(true);
+    expect(applied(t.react(id, { beneficiaryId: t.mageToken }))).toBe(false);
+    expect(applied(hide(t.mageToken, false))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'token.move', data: { tokenId: t.mageToken, to: cell(19, 5) } }))).toBe(true);
+    expect(applied(t.react(id, { beneficiaryId: t.mageToken }))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBeUndefined();
+    expect(applied(t.react(id))).toBe(true);
+  });
+
+  it('rejects old, failed or already applied results without spending a spell slot', () => {
+    const t = rerollTable();
+    const miss = t.goblinAttack();
+    expect(applied(t.react(miss?.id ?? ''))).toBe(false);
+    t.queue.push(18, 1);
+    const hit = t.goblinAttack();
+    expect(applied(t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: hit?.damage?.proposalId ?? '' } }))).toBe(true);
+    expect(applied(t.react(hit?.id ?? ''))).toBe(false);
+    const id = t.saved()?.id ?? '';
+    t.session.handle(GM.playerId, { kind: 'combat.next', data: {} });
+    expect(applied(t.react(id, { targetTokenId: t.goblin }))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBeUndefined();
+  });
+});
 
 function elementalTable() {
   const base = { id: 'homebrew_cst_coil', name: 'Coil', level: 1, school: 'abjuration', range: 'Self',

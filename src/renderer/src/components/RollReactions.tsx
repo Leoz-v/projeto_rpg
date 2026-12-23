@@ -3,7 +3,9 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetRollReaction } from 'rules-engine/damage-reactions';
 import { inspirationRollOf } from 'rules-engine/inspiration';
 import { availableUses } from 'rules-engine/resources';
-import type { ChatEntry, Role, SessionState } from '../../../shared/protocol';
+import type { ChatEntry, Role, SessionState, SessionCharacter } from '../../../shared/protocol';
+import { rollWindow, sheetToken } from '../../../shared/roll-interruption';
+import { slotCastersFor, type SlotCaster } from './Counterspell';
 import { sendIntent } from '../store/table';
 
 /**
@@ -24,6 +26,7 @@ export interface RollReactor {
   characterId: string;
   name: string;
   uses: SheetRollReaction[];
+  spells: SlotCaster[];
 }
 
 /** Os personagens que quem olha controla e que têm usos à mão (pela ficha calculada no processo main). */
@@ -31,12 +34,12 @@ export function useRollReactors(state: SessionState, viewer: Viewer): RollReacto
   const [found, setFound] = useState<RollReactor[]>([]);
   const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || c.ownerId === viewer.playerId);
   // A ficha muda com as escolhas, os ajustes e o inventário: qualquer um deles pede a ficha de novo.
-  const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.resourcesSpent, c.steps, c.baseScores, c.adjustments.map((a) => a.id), c.inventory.items.length]));
+  const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.resourcesSpent, c.spellSlotsSpent, c.steps, c.baseScores, c.adjustments.map((a) => a.id), c.inventory.items.length]));
   useEffect(() => {
     let alive = true;
-    const list = JSON.parse(key) as [string, string, Record<string, number>, ...unknown[]][];
+    const list = JSON.parse(key) as [string, string, Record<string, number>, SessionCharacter['spellSlotsSpent'], ...unknown[]][];
     void Promise.all(
-      list.map(async ([id, name, spent]) => {
+      list.map(async ([id, name, spent, slots]) => {
         const result = await window.vtt.characterSheet(id);
         const sheet = result.ok ? result.value.sheet : null;
         const uses = (sheet?.rollReactions ?? []).filter((u) => {
@@ -44,10 +47,11 @@ export function useRollReactors(state: SessionState, viewer: Viewer): RollReacto
           const resource = sheet?.resources.find((r) => r.id === u.resourceId);
           return resource !== undefined && availableUses(resource.max, spent, resource.id) > 0;
         });
-        return { characterId: id, name, uses };
+        const spells = slotCastersFor(result, id, name, slots, 'successful_roll_interrupt', spent);
+        return { characterId: id, name, uses, spells };
       }),
     ).then((all) => {
-      if (alive) setFound(all.filter((r) => r.uses.length > 0));
+      if (alive) setFound(all.filter((r) => r.uses.length > 0 || r.spells.length > 0));
     });
     return () => {
       alive = false;
@@ -97,17 +101,21 @@ export function RollReactionActions({
   reactors,
   recent,
   targetTokenId,
+  role,
 }: {
   entry: ChatEntry;
   part: 'roll' | 'damage';
   state: SessionState;
   reactors: RollReactor[];
+  role: Role;
   recent: boolean;
   /** Na salvaguarda forçada, o alvo (nota 0091). */
   targetTokenId?: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [beneficiary, setBeneficiary] = useState('');
+  const [dc, setDc] = useState('');
   if (reactors.length === 0) return null;
   if (
     state.chat.some(
@@ -120,16 +128,23 @@ export function RollReactionActions({
     return null;
   const save = entry.kind === 'save_roll' && part === 'roll' && targetTokenId !== undefined ? openSave(entry, targetTokenId, state, recent) : undefined;
   const kind = entry.kind === 'save_roll' && part === 'roll' ? (save ? 'save' : undefined) : target(entry, part, state, recent);
-  if (!kind) return null;
+  const check = entry.kind === 'd20_roll' || entry.kind === 'npc_d20_roll';
+  const interrupt = part === 'roll' && reactors.some(r => r.spells.length) &&
+    ((entry.kind === 'save_roll' && save?.success) || (entry.kind === 'attack_roll' &&
+      !state.chat.some(e => e.kind === 'spell_reaction' && e.entryOf === entry.id)) || (check && role === 'gm'))
+    ? rollWindow(state, entry, targetTokenId) : undefined;
+  const spells = interrupt ? reactors.flatMap(r => sheetToken(state, r.characterId) &&
+    !state.combat?.usedReactions?.some(u => u.characterId === r.characterId) ? r.spells : []) : [];
+  if (!kind && !spells.length) return null;
   const fits = (u: SheetRollReaction): boolean => {
-    if (!u.rolls.includes(kind)) return false;
+    if (!kind || !u.rolls.includes(kind)) return false;
     if (u.apply === 'subtract' && part === 'roll' && entry.kind === 'attack_roll' && !entry.hit) return false;
     // Countercharm: só na falha contra um efeito que impõe Enfeitiçado ou Amedrontado.
     if (u.apply === 'reroll') return save !== undefined && !save.success && entry.kind === 'save_roll' && entry.conditions.some((c) => u.against?.includes(c) ?? true);
     return true;
   };
   const options = reactors.flatMap((r) => r.uses.filter(fits).map((u) => ({ reactor: r, use: u })));
-  if (options.length === 0) return null;
+  if (!options.length && !spells.length) return null;
   const send = (characterId: string, featureId: string, sign?: 'bonus' | 'penalty'): void => {
     setBusy(true);
     void sendIntent({ kind: 'roll.react', data: { characterId, featureId, entryId: entry.id, part, ...(sign ? { sign } : {}), ...(targetTokenId !== undefined ? { targetTokenId } : {}) } }).then((refused) => {
@@ -140,6 +155,36 @@ export function RollReactionActions({
   const label = (name: string, who: string): string => (reactors.length > 1 ? `${name} (${who})` : name);
   return (
     <div className="proposal">
+      {interrupt && spells.length > 0 && <>
+        {check && <label>CD do teste
+          <input type="number" min={1} max={40} value={dc} onChange={e => { setDc(e.target.value); }} />
+        </label>}
+        <select aria-label="Quem recebe Vantagem" value={beneficiary} onChange={e => { setBeneficiary(e.target.value); }}>
+          <option value="">Sem transferir Vantagem</option>
+          {state.combat?.combatants.map(c => {
+            const token = state.tokens[c.tokenId];
+            if (!token || token.id === interrupt.actorId || token.hidden || (!token.characterId && !token.monsterId) ||
+                state.combat?.effects.some(e => e.kind === 'roll_advantage' && e.targetTokenId === token.id)) return null;
+            return <option key={token.id} value={token.id}>{token.name}</option>;
+          })}
+        </select>
+        {spells.map(s => (
+          <div key={s.characterId + s.spellId}>
+            <span>{s.spellName} · {s.name} · manter o menor d20 </span>
+            {[...s.slots, ...(s.free ? [{ slot: undefined, label: 'Grátis' }] : [])].map(({ slot, label }) => (
+              <button key={label} className="secondary small" type="button" aria-label={s.spellName + ' · ' + s.name + ' · ' + label}
+                disabled={busy || (check && (!Number.isInteger(Number(dc)) || Number(dc) < 1 || Number(dc) > Math.min(interrupt.total, 40)))}
+                onClick={() => {
+                  setBusy(true);
+                  void sendIntent({ kind: 'spell.cast', data: { characterId: s.characterId, spellId: s.spellId,
+                    using: slot ? { slot } : 'free', interruptRoll: { entryId: entry.id, ...(targetTokenId ? { targetTokenId } : {}),
+                      ...(beneficiary ? { beneficiaryId: beneficiary } : {}), ...(check ? { checkDc: Number(dc) } : {}) } } })
+                    .then(refused => { setBusy(false); setError(refused); });
+                }}>{label}</button>
+            ))}
+          </div>
+        ))}
+      </>}
       {options.map(({ reactor, use }) =>
         use.apply === 'reroll' ? (
           <button key={`${reactor.characterId}-${use.id}`} type="button" className="secondary small" title={use.note} disabled={busy} onClick={() => { send(reactor.characterId, use.id); }}>

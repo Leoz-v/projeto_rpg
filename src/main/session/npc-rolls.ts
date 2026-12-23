@@ -3,6 +3,7 @@ import { abilityModifier, creatureD20, d20StepNotes, rollD20, monsterSkillBreakd
 import type { ChatEntry, IntentData, Role, Token, NpcRollTarget } from '../../shared/protocol';
 import type { NpcRollPreview } from '../../shared/ipc';
 import { notAllowed, violation, type SessionContext } from './context';
+import { transferredAdvantage } from './roll-advantage';
 import { saveOf } from './attacks';
 import { monsterTraitRoll } from './monster-traits';
 import { tokenEquipmentRollEffects } from './token-block';
@@ -80,11 +81,11 @@ export function npcRollPreviews(ctx: SessionContext, token: Token): NpcRollPrevi
 }
 
 /** Actual execution remains host-authoritative and uses the host RNG. */
-export function rollNpcD20(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.npc_d20'>): ChatEntry {
+export function rollNpcD20(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.npc_d20'>): Extract<ChatEntry, { kind: 'npc_d20_roll' }> {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
   const { target } = data;
-  const roll = resolveNpcD20(ctx, token, target, { advantage: data.advantage, disadvantage: data.disadvantage });
+  const roll = transferredAdvantage(ctx, token.id, resolveNpcD20(ctx, token, target, { advantage: data.advantage, disadvantage: data.disadvantage }));
   const result = rollD20(roll.input, ctx.deps.rng);
   const automatic = automaticNotes(roll);
   return {

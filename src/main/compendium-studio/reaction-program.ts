@@ -82,7 +82,25 @@ const Intercept = Reaction.extend({
     kind: 'damage_interception' as const, damageTypes: p.trigger.damageTypes, die: p.steps[2].effect.dice,
   } }));
 
-export const ReactionProgram = z.union([Guard, Interrupt, Intercept]);
+const rolls = z.tuple([z.literal('attack'), z.literal('check'), z.literal('save')]);
+const visibleCreature = { kind: z.literal('creature'), rangeFeet: z.literal(60), requiresSight: z.literal(true) };
+const RollInterrupt = Reaction.extend({
+  capabilities: z.array(z.enum(['successful_roll_interrupt', 'lower_d20_reroll', 'one_use_advantage']))
+    .length(3).refine(names => new Set(names).size === 3),
+  trigger: z.strictObject({ event: z.literal('roll_resolved'), outcome: z.literal('success'), rolls,
+    actor: z.strictObject(visibleCreature), stage: z.literal('before_consequences') }),
+  steps: z.tuple([
+    z.strictObject({ op: z.literal('reroll_d20'), target: z.literal('event.roll'), dice: z.literal('1d20'),
+      keep: z.literal('lower'), preserveOtherModifiers: z.literal(true), recheckOutcome: z.literal(true) }),
+    z.strictObject({ op: z.literal('grant_roll_advantage'), rolls, uses: z.literal(1),
+      target: z.strictObject({ ...visibleCreature, choose: z.literal(1), optional: z.literal(true),
+        differentFrom: z.literal('event.actor'), allowCaster: z.literal(true) }),
+      expires: z.strictObject({ seconds: z.literal(60) }),
+      stacking: z.strictObject({ mode: z.literal('nonstacking'), key: z.literal('silvery_barbs') }) }),
+  ]),
+});
+
+export const ReactionProgram = z.union([Guard, Interrupt, Intercept, RollInterrupt]);
 
 // A projeção antiga do Studio permite escolher uma resistência à mão.
 // Substitua somente essa projeção exata, sem criar um segundo botão de efeito.
@@ -105,11 +123,15 @@ export function projectReaction(spell: Spell, program: z.infer<typeof ReactionPr
     return { ...spell, reaction: program.interception, resolution: [] };
   }
   const [first, immunity] = program.steps;
+  if (first.op === 'reroll_d20') {
+    if (spell.resolution.length) return;
+    return { ...spell, reaction: { kind: 'successful_roll_interrupt' } };
+  }
   if (first.op === 'saving_throw') {
     if (spell.range !== '60 ft' || spell.resolution.length) return;
     return { ...spell, reaction: { kind: 'counterspell' } };
   }
-  if (!immunity || spell.reaction || spell.duration !== '1 round' || spell.range !== 'Self') return;
+  if (!immunity || immunity.op !== 'grant_spell_damage_immunity' || spell.reaction || spell.duration !== '1 round' || spell.range !== 'Self') return;
   return { ...spell, resolution: [{
     kind: 'buff', count: { base: 1 }, effects: [{ type: 'flat_bonus', target: 'ac', value: first.value }],
     effectsEnd: 'caster_turn_start', reaction: { recheckAttack: true, negates: immunity.spell.ids },

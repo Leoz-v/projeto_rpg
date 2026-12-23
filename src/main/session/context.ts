@@ -199,6 +199,11 @@ export class SessionContext {
   }
 
   appendChat(entry: ChatEntry): PatchOp {
+    const combat = this.current.combat;
+    if (combat && !combat.preparing && (entry.kind === 'attack_roll' || entry.kind === 'save_roll' ||
+      entry.kind === 'd20_roll' || entry.kind === 'npc_d20_roll')) {
+      entry = { ...entry, rollTurn: { round: combat.round, turn: combat.turn } };
+    }
     // Capture the finish when the Host resolves the roll, not from mutable preferences on arrival.
     if (entry.kind === 'd20_roll' || entry.kind === 'damage_roll') {
       entry = { ...entry, ...this.actorLook(this.current.characters[entry.characterId]) };

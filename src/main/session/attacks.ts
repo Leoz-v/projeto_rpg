@@ -10,6 +10,8 @@ import { damageSourceFor } from './damage-events';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type SharedDieFlick, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
+import { singleTest, transferredAdvantage } from './roll-advantage';
+import { sheetToken } from '../../shared/roll-interruption';
 import { storedElements } from './elemental-interception';
 import { damageEndsConditions } from './conditions';
 import { ConditionLedger, imposeFromAction } from './spell-effects';
@@ -54,7 +56,8 @@ export function prepareSheetD20(ctx: SessionContext, playerId: string, role: Rol
 export function rollFromSheet(
   ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.d20'>,
 ): Extract<ChatEntry, { kind: 'd20_roll' }> {
-  const { character, sheet, roll } = prepareSheetD20(ctx, playerId, role, data);
+  const { character, sheet, roll: base } = prepareSheetD20(ctx, playerId, role, data);
+  const roll = data.target.kind === 'death_save' ? base : transferredAdvantage(ctx, sheetToken(ctx.current, character.id)?.id, base);
   const result = rollD20(roll.input, ctx.deps.rng);
   const { target } = data;
   const attack = target.kind === 'attack' ? sheet.attacks.find((a) => a.instanceId === target.instanceId) : undefined;
@@ -245,6 +248,9 @@ export function attackCircumstances(
       } else if (effect.kind === 'studied' && effect.sourceTokenId === attackerToken.id && effect.targetTokenId === target.id) {
         // Studied Attacks: errou antes, o próximo contra ele tem Vantagem (nota 0105).
         result.advantage.push('Studied Attacks');
+        result.used.add(effect.id);
+      } else if (effect.kind === 'roll_advantage' && effect.targetTokenId === attackerToken.id) {
+        result.advantage.push('Vantagem transferida');
         result.used.add(effect.id);
       } else if (effect.kind === 'steady' && effect.sourceTokenId === attackerToken.id) {
         // Steady Aim: o próximo ataque de quem usou, contra qualquer alvo.
@@ -679,6 +685,8 @@ function rollAttack(
   const missed = !rolled.critical && (rolled.fumble || rolled.total < defender.ac);
   if (!resume && inspirable && missed && data.visibility === 'public' && !target.hidden && canInspire(inspirable.character, inspirable.sheet, 'attack', rolled)) {
     return [
+      ...(ctx.current.combat && ctx.current.combat.effects.some(e => e.kind === 'roll_advantage' && used.has(e.id))
+        ? [ctx.replaceCombat({ ...ctx.current.combat, effects: ctx.current.combat.effects.filter(e => e.kind !== 'roll_advantage' || !used.has(e.id)) })] : []),
       pendingAttack(ctx, {
         authorId: playerId,
         role,
@@ -938,11 +946,12 @@ export function useMastery(ctx: SessionContext, playerId: string, role: Role, da
 
   // Topple: salvaguarda de Constituição contra Caído, sem dano.
   const dc = toppleDc(abilityModifier, sheet.proficiencyBonus);
-  const save = saveOf(ctx, target, 'con', { condition: 'prone' });
+  const { roll: save, ops: advantageOps } = singleTest(ctx, target, saveOf(ctx, target, 'con', { condition: 'prone' }));
   const result = resolveSave({ d20: save.input, dc, damage: [], onSuccess: 'none', defenses: save.defenses }, ctx.deps.rng);
   const immune = save.defenses.conditionImmunities.some((c) => c.condition === 'prone');
   const conditionNotes = result.success ? [] : [immune ? `Imune a ${CONDITION_NAME.prone}` : `Na falha: ${CONDITION_NAME.prone}`];
   return [
+    ...advantageOps,
     ctx.appendChat({
       kind: 'save_roll',
       ...ctx.entryBase(playerId),
@@ -1166,7 +1175,7 @@ export function rollSaves(
     // Staggering Blow: Desvantagem na próxima salvaguarda do alvo (nota 0105).
     const staggering = combat?.effects.find((e) => e.kind === 'staggering' && e.targetTokenId === target.id && !consumed.has(e.id));
     if (staggering) consumed.add(staggering.id);
-    const sheetSave = saveOf(ctx, target, effect.ability, against, options.declared);
+    const sheetSave = transferredAdvantage(ctx, target.id, saveOf(ctx, target, effect.ability, against, options.declared), consumed);
     const forced = [
       ...(staggering ? [`Staggering Blow (${ctx.current.tokens[staggering.sourceTokenId]?.name ?? 'Token removido'})`] : []),
       ...(options.heightened === target.id ? ['Heightened Spell'] : []),

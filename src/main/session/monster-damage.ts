@@ -1,3 +1,4 @@
+import { singleTest } from './roll-advantage';
 import {
   absorbedHealing,
   applyDamage,
@@ -116,7 +117,7 @@ export function damageMonster(
     if (check && 'blocked' in check) notes.push(check.blocked);
     else if (check) {
       const save = zeroHpSave(ctx, playerId, token, check, hit.visibility);
-      saveOps.push(save.op);
+      saveOps.push(...save.ops);
       if (save.success) hp = { ...hp, damage: max - 1 };
     }
   }
@@ -155,8 +156,8 @@ export function damageMonster(
 }
 
 /** A salvaguarda do Undead Fortitude, no chat com a falha `zeroHp` (uma reação que a vire derruba ou levanta o monstro). */
-function zeroHpSave(ctx: SessionContext, playerId: string, token: Token, check: Extract<ZeroHpSaveCheck, { dc: number }>, visibility: Visibility): { op: PatchOp; success: boolean } {
-  const save = saveOf(ctx, token, check.ability, undefined);
+function zeroHpSave(ctx: SessionContext, playerId: string, token: Token, check: Extract<ZeroHpSaveCheck, { dc: number }>, visibility: Visibility): { ops: PatchOp[]; success: boolean } {
+  const { roll: save, ops } = singleTest(ctx, token, saveOf(ctx, token, check.ability, undefined));
   // A CD do registro vai até 40; acima disso, nenhum bloco do SRD salva.
   const dc = Math.min(40, check.dc);
   const roll = rollD20({ ...save.input, dc }, ctx.deps.rng);
@@ -189,7 +190,7 @@ function zeroHpSave(ctx: SessionContext, playerId: string, token: Token, check: 
       },
     ],
   };
-  return { op: ctx.appendChat(entry), success };
+  return { ops: [...ops, ctx.appendChat(entry)], success };
 }
 
 /**
