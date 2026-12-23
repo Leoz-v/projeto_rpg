@@ -600,6 +600,8 @@ test('NPC effects edit declarations separately from live conditions and reject p
 });
 
 test('NPC statblock play menus, pins and custom sections persist through edit mode', async ({ table: { gm, player } }, testInfo) => {
+  // Muitos passos: numa máquina lenta da CI, o teste inteiro passa dos 90 s padrão.
+  test.setTimeout(180_000);
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena NPC');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin', owner: 'Ana' });
