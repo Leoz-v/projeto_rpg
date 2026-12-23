@@ -448,11 +448,16 @@ test('GM confirms live item reconciliation and both clients retain the same inve
   const itemId = search.value[0].id;
   expect(await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Ana migration' } })))
     .toMatchObject({ ok: true, value: { status: 'applied' } });
-  const characterId = Object.values((await stateOf(player)).characters).find(character => character.name === 'Ana migration')?.id;
+  // A resposta do Host pode chegar antes do estado novo: espera a tela do jogador recebê-lo.
+  const findCharacter = async () => Object.values((await stateOf(player)).characters).find(character => character.name === 'Ana migration')?.id;
+  await expect.poll(findCharacter).toBeDefined();
+  const characterId = await findCharacter();
   if (!characterId) throw new Error('Missing character');
   expect(await player.page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'inventory.add', data }), { characterId, itemId }))
     .toMatchObject({ ok: true, value: { status: 'applied' } });
-  const copy = (await stateOf(player)).characters[characterId]?.inventory.items.find(row => row.itemId === itemId);
+  const findCopy = async () => (await stateOf(player)).characters[characterId]?.inventory.items.find(row => row.itemId === itemId);
+  await expect.poll(findCopy).toBeDefined();
+  const copy = await findCopy();
   if (!copy) throw new Error('Missing inventory instance');
   expect(await player.page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'inventory.update', data }),
     { characterId, instanceId: copy.instanceId, attuned: true, equipped: true })).toMatchObject({ ok: true, value: { status: 'applied' } });
