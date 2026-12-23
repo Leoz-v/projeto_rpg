@@ -21,3 +21,15 @@ describe('local tab layout partitions', () => {
 it('preserves unavailable layout IDs when the supplied order changes', () => {
   expect(mergeLayoutOrder(['b','a'], ['a','missing','b','missing'])).toEqual(['b','a','missing']);
 });
+
+
+it('keeps encounter combat preferences separate from creature and inventory layouts',()=>{
+  const combat={order:['initiative','cr'],hidden:['quantity']};
+  const layout=parseTableLayout({sections:{order:['combat:live','combat:events'],hidden:[]},columns:{combat,member:{order:['vitals'],hidden:[]}},actions:{combat:{order:['remove','roll'],hidden:['remove']}}});
+  expect(layout.columns.combat).toEqual(combat);
+  expect(layout.columns.member).toEqual({order:['vitals'],hidden:[]});
+  expect(sectionDomain('combat:live')).toBe('combat');
+  expect(sectionDomain('combat:events')).toBe('combat');
+  expect(sectionDomain('member:creatures')).toBe('member');
+  expect(actionPartition(['roll','visibility','remove'],layout.actions.combat)).toEqual(['remove','roll','visibility']);
+});

@@ -5,6 +5,7 @@ import { EventForm } from './DockEvents';
 import type { useEncounterAction } from './EncounterManagement';
 import { SecondaryActorPortrait } from '../tidy/quadrone/sheets/SecondaryActorPortrait';
 import type { TidyEncounterMember } from '../tidy';
+import { EncounterCombatTables, combatMemberColumns, combatRowAction, type CombatTableSection } from './EncounterCombatTables';
 
 type Variant = EncounterBlueprint['variants'][number];
 type DraftMember = EncounterPlanDraft['members'][number];
@@ -19,11 +20,11 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
   const plan = variant ? variant.combatPlan : encounter.combatPlan;
   const rows = variant ? variant.enemies.flatMap((group, row) => group.positions.map((_, slot) => ({
     key: String(row) + ':' + String(slot), name: (plannedMembers[row]?.name ?? group.monsterId) + ' ' + String(slot + 1),
-    image: plannedMembers[row]?.image, active: slot < (variant.rolledQuantities?.[row] ?? group.positions.length),
+    image: plannedMembers[row]?.image, stats:plannedMembers[row], active: slot < (variant.rolledQuantities?.[row] ?? group.positions.length),
   }))) : encounter.tokenIds.flatMap(key => {
     const token = view.state.tokens[key];
     if (!token || token.mapId !== encounter.mapId) return [];
-    return [{ key, name: token.name, image: members.find(m => m.tokenId === key)?.image ?? (token.image ? 'vtt-asset://' + token.image : null), active: !token.dead }];
+    return [{ key, name: token.name, image: members.find(m => m.tokenId === key)?.image ?? (token.image ? 'vtt-asset://' + token.image : null), stats:members.find(m=>m.tokenId===key), active: !token.dead }];
   });
   const [stored, setStored] = useState<{ revision: number; value: EncounterPlanDraft } | null>(null);
   const [error, setError] = useState('');
@@ -56,6 +57,34 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
   };
   const prepare = (preRoll: boolean) => { void action.run({ kind: 'encounter.plan.prepare', data: { encounterId: encounter.id, expectedRevision: encounter.revision, preRoll } }); };
   const btn = (label: string, fn: () => void, inactive = false) => <button type="button" className="button" disabled={disabled || inactive} onClick={fn}>{label}</button>;
+  const sections:CombatTableSection[]=[{
+    key:'combat:roster',title:variant?'Criaturas planejadas':'Combatentes',className:'encounter-plan-table',columns:['cr','quantity','include','surprised','hidden','initiative'],
+    empty:<p className="hint">Ponha tokens no mapa para iniciar um combate.</p>,
+    rows:rows.flatMap(row=>{
+      const member=draft.members.find(m=>m.key===row.key);
+      if(!member)return [];
+      const saved=plan?.members.find(m=>m.key===row.key);
+      const previous=saved?.surprised===member.surprised?saved.initiative:undefined;
+      const value=member.manualInitiative!==undefined?member.manualInitiative:previous?.total;
+      return [{id:row.key,name:row.name,className:!member.include||!row.active?'encounter-excluded':'',
+        primary:<div className="secondary-member-name-cell"><SecondaryActorPortrait image={row.image} name={row.name} icon="fas fa-user"/>
+          <div className="item-name flexcol flex1">{variant?<span className="cell-name">{row.name}</span>:<button className="unbutton cell-name" type="button" onClick={()=>{onOpenMember(row.key);}}>{row.name}</button>}{!row.active&&<span className="cell-context">Fora da quantidade atual</span>}</div></div>,
+        cells:{...combatMemberColumns(row.stats),
+          include:<input type="checkbox" checked={member.include} aria-label={'Incluir '+row.name} disabled={disabled} onChange={e=>{update(row.key,{include:e.target.checked});}}/>,
+          surprised:<input type="checkbox" checked={member.surprised} aria-label={'Surpresa de '+row.name} disabled={disabled||!member.include} onChange={e=>{update(row.key,{surprised:e.target.checked});}}/>,
+          hidden:<input type="checkbox" checked={member.hidden} aria-label={'Ocultar '+row.name+' no carrossel'} disabled={disabled||!member.include} onChange={e=>{update(row.key,{hidden:e.target.checked});}}/>,
+          initiative:<div className="encounter-plan-initiative"><input type="number" aria-label={'Iniciativa de '+row.name} min={MIN_INITIATIVE} max={MAX_INITIATIVE} value={value!=null&&!Number.isNaN(value)?value:''} placeholder="—" disabled={disabled||!member.include} onChange={e=>{update(row.key,{manualInitiative:e.target.value===''?null:e.target.valueAsNumber});}}/>
+            <small>{member.manualInitiative!=null?'Manual':previous&&member.manualInitiative!==null?(previous.source==='roll'?'Host':'Manual'):'Pendente'}</small></div>
+        }}];
+    })}];
+  if(draft.events.length)sections.push({key:'combat:events',title:'Eventos planejados',className:'encounter-draft-events',columns:['initiative','duration','hidden'],actionWidth:3.5,
+    rows:draft.events.map((event,index)=>({id:String(index),name:event.name,
+      primary:<input aria-label={'Nome do evento '+String(index+1)} value={event.name} maxLength={100} disabled={disabled} onChange={e=>{updateEvent(index,{name:e.target.value});}}/>,
+      cells:{
+        initiative:<input type="number" aria-label={'Iniciativa do evento '+String(index+1)} min={MIN_INITIATIVE} max={MAX_INITIATIVE} value={Number.isNaN(event.initiative)?'':event.initiative} disabled={disabled} onChange={e=>{updateEvent(index,{initiative:e.target.valueAsNumber});}}/>,
+        duration:<input type="number" aria-label={'Duração do evento '+String(index+1)} min={0} max={100} value={Number.isNaN(event.duration)?'':event.duration} disabled={disabled} onChange={e=>{updateEvent(index,{duration:e.target.valueAsNumber});}}/>,
+        hidden:<input type="checkbox" aria-label={'Ocultar evento '+String(index+1)} checked={event.hidden} disabled={disabled} onChange={e=>{updateEvent(index,{hidden:e.target.checked});}}/>,
+      },actions:{removeEvent:combatRowAction('trash','Remover evento planejado '+String(index+1),()=>{change({...draft,events:draft.events.filter((_,i)=>i!==index)});},disabled,undefined,true)}}))});
   return <div className="encounter-combat-layout encounter-saved-plan">
     <aside className="sidebar expanded flexcol encounter-combat-sidebar">
       <section className="combat-sidebar-section">
@@ -89,35 +118,7 @@ export function EncounterPlanPanel({ view, encounter, variant, members, plannedM
       {overLimit && <p role="alert">Limite de {MAX_COMBATANTS} combatentes atingido.</p>}
     </aside>
     <div className="tab-right-column"><div className="tab-content">
-      <section className="tidy-table encounter-plan-table">
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell primary"><h3>{variant ? 'Criaturas planejadas' : 'Combatentes'}</h3></div><div className="tidy-table-header-cell">Incl.</div><div className="tidy-table-header-cell">Surp.</div><div className="tidy-table-header-cell">Ocult.</div><div className="tidy-table-header-cell">Ini.</div></header>
-        {!rows.length && <p className="hint">Ponha tokens no mapa para iniciar um combate.</p>}
-        {!!rows.length && <div className="encounter-combat-buttons">{btn('Incluir todos',() => {change({...draft,members:draft.members.map(m=>({...m,include:true}))});})}{btn('Excluir todos',() => {change({...draft,members:draft.members.map(m=>({...m,include:false}))});})}</div>}
-        {rows.map(row => {
-          const member = draft.members.find(m=>m.key===row.key);
-          if (!member) return null;
-          const saved = plan?.members.find(m=>m.key===row.key);
-          const previous = saved?.surprised === member.surprised ? saved.initiative : undefined;
-          const value = member.manualInitiative !== undefined ? member.manualInitiative : previous?.total;
-          return <div className={'tidy-table-row'+(!member.include || !row.active ? ' encounter-excluded' : '')} key={row.key}>
-            <div className="tidy-table-cell primary item-label secondary-member-name-cell"><SecondaryActorPortrait image={row.image} name={row.name} icon="fas fa-user" /><div className="item-name flexcol flex1">{variant ? <span className="cell-name">{row.name}</span> : <button className="unbutton cell-name" type="button" onClick={()=>{onOpenMember(row.key);}}>{row.name}</button>}{!row.active && <span className="cell-context">Fora da quantidade atual</span>}</div></div>
-            <div className="tidy-table-cell"><input type="checkbox" checked={member.include} aria-label={'Incluir '+row.name} disabled={disabled} onChange={e=>{update(row.key,{include:e.target.checked});}} /></div>
-            <div className="tidy-table-cell"><input type="checkbox" checked={member.surprised} aria-label={'Surpresa de '+row.name} disabled={disabled || !member.include} onChange={e=>{update(row.key,{surprised:e.target.checked});}} /></div>
-            <div className="tidy-table-cell"><input type="checkbox" checked={member.hidden} aria-label={'Ocultar '+row.name+' no carrossel'} disabled={disabled || !member.include} onChange={e=>{update(row.key,{hidden:e.target.checked});}} /></div>
-            <div className="tidy-table-cell encounter-plan-initiative"><input type="number" aria-label={'Iniciativa de '+row.name} min={MIN_INITIATIVE} max={MAX_INITIATIVE} value={value != null && !Number.isNaN(value) ? value : ''} placeholder="—" disabled={disabled || !member.include} onChange={e=>{update(row.key,{manualInitiative:e.target.value === '' ? null : e.target.valueAsNumber});}} /><small>{member.manualInitiative != null ? 'Manual' : previous && member.manualInitiative !== null ? (previous.source === 'roll' ? 'Host' : 'Manual') : 'Pendente'}</small></div>
-          </div>;
-        })}
-      </section>
-      {!!draft.events.length && <section className="tidy-table encounter-draft-events">
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell primary"><h3>Eventos planejados</h3></div><div className="tidy-table-header-cell">Ini.</div><div className="tidy-table-header-cell">Rod.</div><div className="tidy-table-header-cell">Ocultar</div><div className="tidy-table-header-cell" /></header>
-        {draft.events.map((event,index)=><div className="tidy-table-row" key={index}>
-          <div className="tidy-table-cell primary"><input aria-label={'Nome do evento '+String(index+1)} value={event.name} maxLength={100} disabled={disabled} onChange={e=>{updateEvent(index,{name:e.target.value});}} /></div>
-          <div className="tidy-table-cell"><input type="number" aria-label={'Iniciativa do evento '+String(index+1)} min={MIN_INITIATIVE} max={MAX_INITIATIVE} value={Number.isNaN(event.initiative)?'':event.initiative} disabled={disabled} onChange={e=>{updateEvent(index,{initiative:e.target.valueAsNumber});}} /></div>
-          <div className="tidy-table-cell"><input type="number" aria-label={'Duração do evento '+String(index+1)} min={0} max={100} value={Number.isNaN(event.duration)?'':event.duration} disabled={disabled} onChange={e=>{updateEvent(index,{duration:e.target.valueAsNumber});}} /></div>
-          <div className="tidy-table-cell"><input type="checkbox" aria-label={'Ocultar evento '+String(index+1)} checked={event.hidden} disabled={disabled} onChange={e=>{updateEvent(index,{hidden:e.target.checked});}} /></div>
-          <div className="tidy-table-cell"><button className="button button-borderless" type="button" aria-label={'Remover evento planejado '+String(index+1)} disabled={disabled} onClick={()=>{change({...draft,events:draft.events.filter((_,i)=>i!==index)});}}><i className="fas fa-trash"/></button></div>
-        </div>)}
-      </section>}
+      <EncounterCombatTables documentId={encounter.id} sections={sections} toolbar={rows.length?<div className="encounter-combat-buttons">{btn('Incluir todos',()=>{change({...draft,members:draft.members.map(m=>({...m,include:true}))});})}{btn('Excluir todos',()=>{change({...draft,members:draft.members.map(m=>({...m,include:false}))});})}</div>:undefined}/>
     </div></div>
   </div>;
 }

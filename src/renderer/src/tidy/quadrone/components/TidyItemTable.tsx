@@ -116,8 +116,8 @@ export function matchesItem(search: string, ...values: string[]): boolean {
   return !query || values.some(value => value.toLocaleLowerCase('pt-BR').includes(query));
 }
 
-export function ItemsActionBar({ controls, sectionKeys, configSections, children, placeholder = 'Buscar…', disableCollapse = false, configTab }: {
-  controls: ItemTableControls; sectionKeys: readonly string[]; configSections?: readonly LayoutEntry[]; children?: ReactNode; placeholder?: string; disableCollapse?: boolean; configTab?: string;
+export function ItemsActionBar({ controls, sectionKeys, configSections, children, placeholder = 'Buscar…', disableCollapse = false, disableSort = false, configTab }: {
+  controls: ItemTableControls; sectionKeys: readonly string[]; configSections?: readonly LayoutEntry[]; children?: ReactNode; placeholder?: string; disableCollapse?: boolean; disableSort?: boolean; configTab?: string;
 }) {
   const [configOpen, setConfigOpen] = useState(false);
   if (configOpen && !controls.canConfigure) setConfigOpen(false);
@@ -139,10 +139,10 @@ export function ItemsActionBar({ controls, sectionKeys, configSections, children
     </search>
     {children}
     {controls.canConfigure && Object.keys(controls.customSections.assignments).length>0&&<span className="button button-tertiary" title="Arraste o controle de seção para restaurar a seção original" data-tidy-section-reset-drop="" {...resetDrop.handlers} style={resetDrop.over?{outline:'2px dashed currentColor'}:undefined}><i className="fa-solid fa-folder-tree" aria-hidden="true"/> Seção original</span>}
-    <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={controls.sort === 'name' ? 'Restaurar ordem original' : 'Ordenar por nome'}
+    {!disableSort&&<TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={controls.sort === 'name' ? 'Restaurar ordem original' : 'Ordenar por nome'}
       title={controls.sort === 'name' ? 'Restaurar ordem original' : 'Ordenar por nome'} onClick={() => controls.setSort(value => value === 'name' ? 'original' : 'name')}>
       <i className={`fas ${controls.sort === 'name' ? 'fa-arrow-down-a-z' : 'fa-arrow-down-1-9'}`} aria-hidden="true" />
-    </TooltipButton>
+    </TooltipButton>}
     {controls.canConfigure && configSections && <TooltipButton type="button" className="button button-icon-only" aria-label="Configurar aba" title="Configurar aba" onClick={() => setConfigOpen(true)}><i className="fas fa-gear" /></TooltipButton>}
     {controls.canConfigure && configOpen && configSections && typeof document !== 'undefined' && createPortal(<TableOptions tab={configTab ?? controls.tab} sections={configSections} layout={controls.layout} onSave={value => controls.updateLayout(() => value)} onClose={() => setConfigOpen(false)} />, document.body)}
   </section>;

@@ -1,0 +1,7 @@
+# 0339 - Configuração das tabelas de combate do encontro
+
+O EncounterCombatTab da Quadrone (registro encounterCombatant e partições de colunas/ações) usa tabelas responsivas e configurações locais. O VTT passa a usar TidyItemTable, ItemsActionBar e TableOptions nas fases de planejamento, preparação e combate ativo, incluindo os eventos planejados e os tokens ainda fora do combate.
+
+O domínio de apresentação combate é separado de criaturas e inventário e tem o mesmo escopo de campanha/jogador/encontro nas fases. O mestre pode buscar, recolher, ocultar ou reordenar seções funcionais, dispor colunas e reordenar ações. O mesmo descritor de ação alimenta botões e menu contextual, que consulta novamente a linha vigente antes de executar. ND, quantidade e iniciativa usam os dados fornecidos pelo Host; colunas que não cabem têm resumo compacto. Controles ocultados explicitamente continuam acessíveis em Controles ocultos, sem duplicar a ação. A busca mantém o turno atual visível; a ordem de combate nunca é reordenada pelo cliente, mesmo quando a preferência de ordenação por nome estiver ativa no planejamento. A máscara de iniciativa dos dados permanece aplicada.
+
+Nenhuma alteração de protocolo, banco, plano ou combate por configurar a apresentação. Não se adicionam agrupamentos arbitrários que mudariam a leitura da ordem autoritativa; as quatro seções funcionais são configuráveis. Alternativa descartada: manter grids de largura fixa ou criar uma segunda store de preferências.

@@ -8,6 +8,7 @@ import { CombatSettings, EventForm } from './DockEvents';
 import { type useEncounterAction } from './EncounterManagement';
 import { SecondaryActorPortrait } from '../tidy/quadrone/sheets/SecondaryActorPortrait';
 import type { TidyEncounterMember } from '../tidy';
+import { EncounterCombatTables, combatMemberColumns, combatRowAction, type CombatTableSection } from './EncounterCombatTables';
 
 type Action = ReturnType<typeof useEncounterAction>;
 type EventData = IntentData<'combat.add_event'>;
@@ -40,8 +41,8 @@ function InitiativeField({ entry, name, action }: { entry: Combatant; name: stri
 }
 
 /** Native Quadrone combat table. The combat carousel remains on the map. */
-export function EncounterCombatPanel({ view, mapId, candidateTokenIds, members, action, onOpenMember, onPlaceMembers }: {
-  view: TableView; mapId: string; candidateTokenIds?: readonly string[] | undefined;
+export function EncounterCombatPanel({ view, mapId, documentId, candidateTokenIds, members, action, onOpenMember, onPlaceMembers }: {
+  view: TableView; mapId: string; documentId:string; candidateTokenIds?: readonly string[] | undefined;
   members: readonly TidyEncounterMember[]; action: Action;
   onOpenMember: (id: string) => void; onPlaceMembers: () => void;
 }) {
@@ -94,16 +95,58 @@ export function EncounterCombatPanel({ view, mapId, candidateTokenIds, members, 
   const flag = (entry: Combatant, key: 'hidden' | 'defeated') => { send({ kind: 'combat.flag', data: { tokenId: entry.tokenId, flag: key, value: !entry[key] } }); };
   const button = (icon: string, label: string, run: () => void, disabled = false, pressed?: boolean) =>
     <button type="button" className="button button-borderless" title={label} aria-label={label} aria-pressed={pressed} disabled={action.busy || disabled} onClick={run}><i className={'fas fa-' + icon} aria-hidden /></button>;
+  const rowAction=(icon:string,label:string,run:()=>void,disabled=false,pressed?:boolean,danger=false)=>combatRowAction(icon,label,run,action.busy||disabled,pressed,danger);
   const member = (id: string) => members.find(m => m.tokenId === id);
   const memberName = (id: string, fallback: string, image?: string) => {
     const m = member(id), token = state.tokens[id];
-    return <div className="tidy-table-cell primary item-label secondary-member-name-cell">
+    return <div className="secondary-member-name-cell">
       <SecondaryActorPortrait image={m?.image ?? (image ? 'vtt-asset://' + image : token?.image ? 'vtt-asset://' + token.image : null)} name={m?.name ?? fallback} icon={token ? 'fas fa-user' : 'fas fa-circle-dashed'} />
       <div className="item-name flexcol flex1">{token ? <button type="button" className="unbutton cell-name" onClick={() => { onOpenMember(id); }}>{token.name}</button> : <span className="cell-name">{fallback}</span>}
         {token?.hidden && <span className="cell-context color-text-lighter">Oculto no mapa</span>}{m?.subtitle && <span className="cell-context color-text-gold">{m.subtitle}</span>}
       </div>
     </div>;
   };
+  const sections:CombatTableSection[]=[];
+  if(!combat){
+    sections.push({key:'combat:roster',title:'Combatentes',className:'encounter-combat-table',columns:['cr','quantity','include','surprised','hidden'],
+      empty:<p className="hint">Ponha tokens no mapa para iniciar um combate.</p>,
+      rows:choices.map(token=>({id:token.id,name:token.name,primary:memberName(token.id,token.name),className:excluded.has(token.id)?'encounter-excluded':'',
+        cells:{...combatMemberColumns(member(token.id)),
+          include:<input type="checkbox" aria-label={'Incluir '+token.name} checked={!excluded.has(token.id)} disabled={action.busy||!gm} onChange={e=>{setExcluded(old=>toggled(old,token.id,!e.target.checked));}}/>,
+          surprised:<input type="checkbox" aria-label={'Surpresa de '+token.name} checked={surprised.has(token.id)} disabled={action.busy||!gm||excluded.has(token.id)} onChange={e=>{setSurprised(old=>toggled(old,token.id,e.target.checked));}}/>,
+          hidden:<input type="checkbox" aria-label={'Ocultar '+token.name+' no carrossel'} checked={concealed.has(token.id)} disabled={action.busy||!gm||excluded.has(token.id)} onChange={e=>{setConcealed(old=>toggled(old,token.id,e.target.checked));}}/>,
+        }}))});
+    if(draftEvents.length)sections.push({key:'combat:events',title:'Eventos planejados',className:'encounter-draft-events',columns:['initiative','duration','hidden'],actionWidth:3.5,
+      rows:draftEvents.map((event,index)=>({id:String(event.key),name:event.name,
+        primary:<div className="flexrow"><i className="fas fa-circle-dashed"/><input aria-label={'Nome do evento '+String(index+1)} value={event.name} disabled={action.busy} maxLength={100} onChange={e=>{updateDraft(event.key,{name:e.target.value});}}/></div>,
+        cells:{
+          initiative:<input type="number" aria-label={'Iniciativa do evento '+String(index+1)} min={MIN_INITIATIVE} max={MAX_INITIATIVE} disabled={action.busy} value={Number.isNaN(event.initiative)?'':event.initiative} onChange={e=>{updateDraft(event.key,{initiative:e.target.valueAsNumber});}}/>,
+          duration:<input type="number" aria-label={'Duração do evento '+String(index+1)} min={0} max={100} disabled={action.busy} value={Number.isNaN(event.duration)?'':event.duration} onChange={e=>{updateDraft(event.key,{duration:e.target.valueAsNumber});}}/>,
+          hidden:<input type="checkbox" aria-label={'Ocultar evento '+String(index+1)} checked={event.hidden} disabled={action.busy} onChange={e=>{updateDraft(event.key,{hidden:e.target.checked});}}/>,
+        },actions:{removeEvent:rowAction('trash','Remover evento planejado '+String(index+1),()=>{setDraftEvents(old=>old.filter(e=>e.key!==event.key));},false,undefined,true)}}))});
+  }else{
+    sections.push({key:'combat:live',title:combat.preparing?'Preparação de iniciativa':'Ordem de combate',className:'encounter-combat-live',columns:['cr','quantity','initiative'],actionWidth:gm?6.5:0,
+      rows:rows.map(entry=>{
+        const token=state.tokens[entry.tokenId];
+        const name=entry.event?.name??token?.name??'Fora da visão';
+        const active=!combat.preparing&&!combat.hiddenTurn&&mask?.showCurrent!==false&&combat.combatants[combat.turn]?.tokenId===entry.tokenId;
+        const rolling=mask?.tokens.has(entry.tokenId)===true;
+        return {id:entry.tokenId,name,combatantId:entry.tokenId,current:active,className:(active?'current-turn ':'')+(entry.defeated?'encounter-excluded':''),
+          primary:entry.event?<div className="secondary-member-name-cell"><SecondaryActorPortrait image={entry.event.image?'vtt-asset://'+entry.event.image:null} name={name} icon="fas fa-circle-dashed"/>
+            <div className="item-name flexcol flex1"><span className="cell-name">{name}</span><span className="cell-context color-text-gold">{entry.event.expires?String(entry.event.expires-combat.round)+' rodada(s)':'Evento permanente'}{active?' · Turno atual':''}</span></div></div>:memberName(entry.tokenId,name),
+          cells:{...(!entry.event&&token?combatMemberColumns(member(entry.tokenId)):{}),
+            initiative:rolling?<span aria-label={'Iniciativa de '+name+' em andamento'}><i className="fas fa-hourglass-half"/></span>:gm&&entry.initiative!==null?<InitiativeField entry={entry} name={name} action={action}/>:<span>{entry.pendingRoll?'—':entry.initiative??'—'}</span>},
+          actions:{
+            roll:gm&&entry.pendingRoll&&!entry.event&&!entry.follows&&rowAction('dice-d20','Rolar iniciativa de '+name,()=>{send({kind:'combat.roll',data:{tokenId:entry.tokenId}});},rolling),
+            visibility:gm&&rowAction(entry.hidden?'eye-slash':'eye',(entry.hidden?'Revelar ':'Ocultar ')+name+' no carrossel',()=>{flag(entry,'hidden');},false,!!entry.hidden),
+            defeated:gm&&!entry.event&&rowAction('skull',(entry.defeated?'Recuperar ':'Marcar como derrotado ')+name,()=>{flag(entry,'defeated');},false,!!entry.defeated),
+            remove:gm&&rowAction('xmark','Tirar '+name+' do combate',()=>{remove(entry.tokenId,name);},rolling,undefined,true),
+          }};
+      })});
+    if(gm&&outside.length)sections.push({key:'combat:outside',title:'Fora do combate',className:'encounter-combat-outside',columns:['cr','quantity'],actionWidth:3,
+      rows:outside.map(token=>({id:token.id,name:token.name,primary:memberName(token.id,token.name),cells:combatMemberColumns(member(token.id)),
+        actions:{add:rowAction('plus','Incluir '+token.name+' no combate',()=>{send({kind:'combat.add',data:{tokenIds:[token.id]}});},full)}}))});
+  }
   return <div className="encounter-combat-layout">
     <aside className="sidebar expanded flexcol encounter-combat-sidebar">
       <section className="combat-sidebar-section">
@@ -138,50 +181,8 @@ export function EncounterCombatPanel({ view, mapId, candidateTokenIds, members, 
       {overLimit && !combat && <p role="alert">Limite de {MAX_COMBATANTS} combatentes atingido.</p>}
     </aside>
     <div className="tab-right-column"><div className="tab-content">
-      {!combat && <section className="tidy-table encounter-combat-table">
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell primary"><h3>Combatentes</h3><span>{selectedIds.length}/{choices.length}</span></div><div className="tidy-table-header-cell">Incluir</div><div className="tidy-table-header-cell">Surpresa</div><div className="tidy-table-header-cell">Ocultar</div></header>
-        {!choices.length && <p className="hint">Ponha tokens no mapa para iniciar um combate.</p>}
-        {!!choices.length && gm && <div className="encounter-combat-buttons"><button type="button" className="button button-small" onClick={() => { setExcluded(new Set()); }}>Incluir todos</button><button type="button" className="button button-small" onClick={() => { setExcluded(new Set(choices.map(t => t.id))); }}>Excluir todos</button></div>}
-        {choices.map(token => <div key={token.id} className={'tidy-table-row' + (excluded.has(token.id) ? ' encounter-excluded' : '')}>
-          {memberName(token.id,token.name)}
-          <div className="tidy-table-cell"><input type="checkbox" aria-label={'Incluir ' + token.name} checked={!excluded.has(token.id)} disabled={action.busy || !gm} onChange={e => { setExcluded(old => toggled(old,token.id,!e.target.checked)); }} /></div>
-          <div className="tidy-table-cell"><input type="checkbox" aria-label={'Surpresa de ' + token.name} checked={surprised.has(token.id)} disabled={action.busy || !gm || excluded.has(token.id)} onChange={e => { setSurprised(old => toggled(old,token.id,e.target.checked)); }} /></div>
-          <div className="tidy-table-cell"><input type="checkbox" aria-label={'Ocultar ' + token.name + ' no carrossel'} checked={concealed.has(token.id)} disabled={action.busy || !gm || excluded.has(token.id)} onChange={e => { setConcealed(old => toggled(old,token.id,e.target.checked)); }} /></div>
-        </div>)}
-      </section>}
-      {!combat && draftEvents.length > 0 && <section className="tidy-table encounter-draft-events">
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell primary"><h3>Eventos planejados</h3></div><div className="tidy-table-header-cell">Ini.</div><div className="tidy-table-header-cell">Rod.</div><div className="tidy-table-header-cell">Ocultar</div><div className="tidy-table-header-cell" /></header>
-        {draftEvents.map((event,index) => <div className="tidy-table-row" key={event.key}>
-          <div className="tidy-table-cell primary"><i className="fas fa-circle-dashed" /><input aria-label={'Nome do evento ' + String(index + 1)} value={event.name} disabled={action.busy} maxLength={100} onChange={e => {updateDraft(event.key,{name:e.target.value});}} /></div>
-          <div className="tidy-table-cell"><input type="number" aria-label={'Iniciativa do evento ' + String(index + 1)} min={MIN_INITIATIVE} max={MAX_INITIATIVE} disabled={action.busy} value={Number.isNaN(event.initiative) ? '' : event.initiative} onChange={e => {updateDraft(event.key,{initiative:e.target.valueAsNumber});}} /></div>
-          <div className="tidy-table-cell"><input type="number" aria-label={'Duração do evento ' + String(index + 1)} min={0} max={100} disabled={action.busy} value={Number.isNaN(event.duration) ? '' : event.duration} onChange={e => {updateDraft(event.key,{duration:e.target.valueAsNumber});}} /></div>
-          <div className="tidy-table-cell"><input type="checkbox" aria-label={'Ocultar evento ' + String(index + 1)} checked={event.hidden} disabled={action.busy} onChange={e => {updateDraft(event.key,{hidden:e.target.checked});}} /></div>
-          <div className="tidy-table-cell">{button('trash','Remover evento planejado ' + String(index + 1),() => {setDraftEvents(old=>old.filter(e=>e.key!==event.key));})}</div>
-        </div>)}
-      </section>}
-      {combat && <section className="tidy-table encounter-combat-live">
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell primary"><h3>{combat.preparing ? 'Preparação de iniciativa' : 'Ordem de combate'}</h3><span>{rows.length}</span></div><div className="tidy-table-header-cell">Iniciativa</div><div className="tidy-table-header-cell">Ações</div></header>
-        {rows.map(entry => {
-          const token = state.tokens[entry.tokenId];
-          const name = entry.event?.name ?? token?.name ?? 'Fora da visão';
-          const active = !combat.preparing && !combat.hiddenTurn && mask?.showCurrent !== false && combat.combatants[combat.turn]?.tokenId === entry.tokenId;
-          const rolling = mask?.tokens.has(entry.tokenId) === true;
-          return <div className={'tidy-table-row' + (active ? ' current-turn' : '') + (entry.defeated ? ' encounter-excluded' : '')} key={entry.tokenId} data-combatant-id={entry.tokenId} aria-current={active ? 'step' : undefined}>
-            {entry.event ? <div className="tidy-table-cell primary item-label secondary-member-name-cell"><SecondaryActorPortrait image={entry.event.image ? 'vtt-asset://' + entry.event.image : null} name={name} icon="fas fa-circle-dashed" /><div className="item-name flexcol flex1"><span className="cell-name">{name}</span><span className="cell-context color-text-gold">{entry.event.expires ? String(entry.event.expires - combat.round) + ' rodada(s)' : 'Evento permanente'}{active ? ' · Turno atual' : ''}</span></div></div> : memberName(entry.tokenId,name)}
-            <div className="tidy-table-cell">{rolling ? <span aria-label={'Iniciativa de ' + name + ' em andamento'}><i className="fas fa-hourglass-half"/></span> : gm && entry.initiative !== null ? <InitiativeField entry={entry} name={name} action={action} /> : <span>{entry.pendingRoll ? '—' : entry.initiative ?? '—'}</span>}</div>
-            <div className="tidy-table-cell encounter-combat-buttons">
-              {gm && entry.pendingRoll && !entry.event && !entry.follows && button('dice-d20','Rolar iniciativa de ' + name,() => {send({kind:'combat.roll',data:{tokenId:entry.tokenId}});},rolling)}
-              {gm && button(entry.hidden ? 'eye-slash':'eye',(entry.hidden ? 'Revelar ':'Ocultar ') + name + ' no carrossel',() => {flag(entry,'hidden');},false,!!entry.hidden)}
-              {gm && !entry.event && button('skull',(entry.defeated ? 'Recuperar ':'Marcar como derrotado ') + name,() => {flag(entry,'defeated');},false,!!entry.defeated)}
-              {gm && button('xmark','Tirar ' + name + ' do combate',() => {remove(entry.tokenId,name);},rolling)}
-            </div>
-          </div>;
-        })}
-      </section>}
-      {gm && combat && outside.length > 0 && <section className="tidy-table encounter-combat-outside">
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell primary"><h3>Fora do combate</h3></div><div className="tidy-table-header-cell">Incluir</div></header>
-        {outside.map(token => <div className="tidy-table-row" key={token.id}>{memberName(token.id,token.name)}<div className="tidy-table-cell">{button('plus','Incluir ' + token.name + ' no combate',() => {send({kind:'combat.add',data:{tokenIds:[token.id]}});},full)}</div></div>)}
-      </section>}
+      <EncounterCombatTables documentId={documentId} sections={sections} live={!!combat} canConfigure={gm}
+        toolbar={!combat&&!!choices.length&&gm?<div className="encounter-combat-buttons"><button type="button" className="button button-small" onClick={()=>{setExcluded(new Set());}}>Incluir todos</button><button type="button" className="button button-small" onClick={()=>{setExcluded(new Set(choices.map(t=>t.id)));}}>Excluir todos</button></div>:undefined}/>
     </div></div>
   </div>;
 }
