@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { chat, confirm, expect, openTool, test } from './support/app';
-import { canvas, createMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
+import { canvas, createMap, createSceneMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
 async function expectInsideMap(card: Locator) {
   await expect(card).toBeVisible();
@@ -291,7 +291,7 @@ test('damage to 0 HP marks the monster dead for everyone, and healing clears it'
 test('map tools follow their toolbar buttons and stay within both map views', async ({ table: { gm, player } }) => {
   const { page } = gm;
   await page.setViewportSize({ width: 1600, height: 900 });
-  await createMap(gm, 'Oficina');
+  await createSceneMap(gm, 'Oficina');
   const toolbar = page.locator('.map').getByRole('toolbar');
   const tool = (name: string) => toolbar.getByRole('button', { name, exact: true });
   const panels = page.locator('.map-tool-panel');
@@ -380,6 +380,14 @@ test('the map retains its token and targets when switching between 2D and 3D', a
   await viewer.getByRole('button', { name: '3D', exact: true }).click();
   await expect(viewer.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(gm.page.locator('.map canvas').first()).toBeVisible();
+  const flatToolbar = gm.page.getByRole('toolbar', { name: 'Controles da câmera 3D' });
+  await expect(flatToolbar.getByRole('button', { name: 'Régua', exact: true })).toHaveCount(0);
+  await targets.click();
+  await expect(targets).toHaveAttribute('aria-expanded', 'true');
+  await gm.page.keyboard.press('r');
+  await expect(targets).toHaveAttribute('aria-expanded', 'true');
+  await expect(flatToolbar.getByRole('button', { name: 'Régua', exact: true })).toHaveCount(0);
+  await targets.click();
   await gm.page.getByRole('button', { name: 'Topo', exact: true }).click();
   await expect(targets).toBeVisible();
   await gm.page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Perspectiva', exact: true }).click();
