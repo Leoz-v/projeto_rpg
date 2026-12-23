@@ -135,7 +135,7 @@ export function leaveCombat(ctx: SessionContext, playerId: string, tokenId: stri
   const index = combat ? combat.combatants.findIndex((c) => c.tokenId === tokenId) : -1;
   if (!combat || index < 0) return [];
   const position = turnAfterRemoval(combat, index, combat.combatants.length);
-  if (!position || !combat.combatants.some(c => !c.event && c.tokenId !== tokenId)) {
+  if (!position || !combat.combatants.some(c => (!c.event || c.placeholder) && c.tokenId !== tokenId)) {
     if (combat.preparing) return [ctx.replaceCombat(null)];
     const all = expire(ctx, combat, () => true, playerId);
     return [...all.ops, ctx.replaceCombat(null), ctx.appendChat({ kind: 'combat_event', ...ctx.entryBase(playerId), event: 'ended', round: combat.round })];

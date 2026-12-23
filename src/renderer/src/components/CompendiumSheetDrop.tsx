@@ -7,7 +7,7 @@ import { MAX_ADJUSTMENTS, MAX_ITEM_QUANTITY, type Intent } from '../../../shared
 import { canOpenFullCharacter, canOpenFullNpc } from './tidy-actor-access';
 import { ABILITY_LABEL } from './sheet-labels';
 
-export type CompendiumRecipient = { kind: 'character' | 'npc'; id: string };
+export type CompendiumRecipient = { kind: 'character' | 'npc' | 'encounter'; id: string };
 type Drop = { entry: CompendiumEntry; recipient: CompendiumRecipient; node: HTMLElement };
 type Selection = { item: ItemSummary } | { spell: SpellCatalogEntry };
 
@@ -19,6 +19,10 @@ export function recipientName(view: TableView, recipient: CompendiumRecipient, c
     if (category === 'spells' && (view.info.role !== 'gm' || character.adjustments.length >= MAX_ADJUSTMENTS)) return undefined;
     return character.name;
   }
+  if (recipient.kind === 'encounter') {
+    const encounter = view.state.encounters?.[recipient.id];
+    return view.info.role === 'gm' && category === 'items' && encounter && encounter.mapId === view.state.activeMapId ? encounter.name : undefined;
+  }
   const token = view.state.tokens[recipient.id];
   if (!token || category !== 'items' || !canOpenFullNpc(view, token) || token.characterId !== null ||
     token.summon !== null || token.form || token.shift || view.state.combat) return undefined;
@@ -28,7 +32,7 @@ export function recipientName(view: TableView, recipient: CompendiumRecipient, c
 function frameRecipient(node: HTMLElement): CompendiumRecipient | undefined {
   const kind = node.dataset.compendiumRecipientKind;
   const id = node.dataset.compendiumRecipientId;
-  return (kind === 'character' || kind === 'npc') && id ? { kind, id } : undefined;
+  return (kind === 'character' || kind === 'npc' || kind === 'encounter') && id ? { kind, id } : undefined;
 }
 
 function liveTarget(node: HTMLElement, recipient: CompendiumRecipient): boolean {
@@ -70,7 +74,7 @@ export function CompendiumResultRow({
   const hint = sheetDraggable
     ? 'Arraste para uma ficha aberta; clique duas vezes ou use o botão direito para abrir a ficha.'
     : mapDraggable
-      ? 'Arraste para o mapa; clique duas vezes ou use o botão direito para abrir a ficha.'
+      ? 'Arraste para o mapa ou uma ficha de encontro salva; clique duas vezes ou use o botão direito para abrir a ficha.'
       : 'Clique duas vezes ou use o botão direito para abrir a ficha.';
 
   return (
@@ -172,10 +176,11 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) return;
       const fields = { itemId: item.id, quantity,
         ...(variant ? { variantId: variant } : {}),
-        ...(base && (recipient.kind === 'npc' || item.bases.length > 1) ? { baseItemId: base } : {}),
+        ...(base && (recipient.kind !== 'character' || item.bases.length > 1) ? { baseItemId: base } : {}),
         ...(spellId ? { spellId } : {}) };
       intent = recipient.kind === 'character'
         ? { kind: 'inventory.add', data: { characterId: recipient.id, ...fields } }
+        : recipient.kind === 'encounter' ? { kind: 'encounter.loot.add', data: { encounterId: recipient.id, expectedRevision: view.state.encounters?.[recipient.id]?.revision ?? 0, ...fields } }
         : { kind: 'npc.inventory', data: { tokenId: recipient.id, expectedRevision: view.state.tokens[recipient.id]?.npcInventory?.revision ?? 0,
           action: { kind: 'add', ...fields } } };
     } else if (spell && ability && recipient.kind === 'character') {

@@ -582,13 +582,21 @@ export class HostSession extends SessionContext {
         return mutateBastion(this, playerId, role, intent);
       case 'encounter.create':
       case 'encounter.update':
+      case 'encounter.description':
       case 'encounter.remove':
+      case 'encounter.portrait':
+      case 'encounter.blueprint.roll_hp':
+      case 'encounter.blueprint.roll_quantities':
+      case 'encounter.plan.save':
+      case 'encounter.plan.placeholders':
+      case 'encounter.plan.prepare':
       case 'encounter.blueprint.save':
       case 'encounter.reveal':
       case 'encounter.deploy':
       case 'encounter.instantiate':
       case 'encounter.start':
       case 'encounter.loot.add':
+      case 'encounter.loot.update':
       case 'encounter.loot.remove':
       case 'encounter.loot.currency':
       case 'encounter.transfer':
@@ -695,7 +703,7 @@ export class HostSession extends SessionContext {
         return useMastery(this, playerId, role, intent.data);
       case 'combat.prepare':
         this.requireGm(role);
-        return prepareCombat(this, intent.data);
+        return prepareCombat(this, playerId, intent.data);
       case 'combat.begin':
         this.requireGm(role);
         return beginCombat(this, playerId);

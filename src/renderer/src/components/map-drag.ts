@@ -25,6 +25,8 @@ export type MapDragPayload =
       monsterId: string;
       name: string;
       size: Size;
+      /** Somente o arraste de uma entrada real do Compêndio autoriza o destino de composição. */
+      source?: 'compendium';
       /** Nome personalizado já preenchido no formulário; se ausente, numera a partir de `name`. */
       customName?: string;
       hpMax?: number;
@@ -81,6 +83,7 @@ export function parseMapDragPayload(raw: string): MapDragPayload | null {
       monsterId: obj['monsterId'],
       name: obj['name'],
       size: obj['size'],
+      ...(obj['source'] === 'compendium' ? {source:'compendium'} : {}),
     };
     if (typeof obj['customName'] === 'string' && obj['customName'].trim() !== '') result.customName = obj['customName'].trim();
     if (typeof obj['hpMax'] === 'number' && Number.isInteger(obj['hpMax']) && obj['hpMax'] >= 1) result.hpMax = obj['hpMax'];
@@ -118,6 +121,24 @@ export function startMapDrag(dataTransfer: DataTransfer, payload: MapDragPayload
   dataTransfer.effectAllowed = 'copy';
   dataTransfer.setData(MAP_DRAG_MIME, serializeMapDragPayload(payload));
   dataTransfer.setData('text/plain', mapDragLabel(payload));
+}
+
+export type CompendiumCreatureDrag = Extract<MapDragPayload,{kind:'monster'}> & {source:'compendium'};
+
+/** The encounter accepts only this renderer's active Compendium drag, never
+ * external serialized data or a custom/character/token preset dragged to the map. */
+export function activeCompendiumCreatureDrag(dataTransfer:DataTransfer|null):CompendiumCreatureDrag|null {
+  const active=getActiveMapDrag();
+  return active?.kind==='monster' && active.source==='compendium' && dataTransfer?.types.includes(MAP_DRAG_MIME)
+    ? {...active,source:'compendium'} : null;
+}
+
+export function consumeCompendiumCreatureDrag(dataTransfer:DataTransfer|null):CompendiumCreatureDrag|null {
+  const active=activeCompendiumCreatureDrag(dataTransfer);
+  const payload=dataTransfer?parseMapDragPayload(dataTransfer.getData(MAP_DRAG_MIME)):null;
+  if(!active||payload?.kind!=='monster'||payload.source!=='compendium'||payload.monsterId!==active.monsterId||payload.size!==active.size||payload.name!==active.name)return null;
+  clearActiveMapDrag();
+  return active;
 }
 
 export function hasMapDrag(dataTransfer: DataTransfer | null): boolean {

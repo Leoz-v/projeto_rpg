@@ -1,0 +1,7 @@
+# 0338 - Arrastar criaturas do Compêndio para encontros
+
+O Tidy permite incluir documentos NPC ao arrastá-los à ficha de encontro. O VTT reutiliza o arraste nativo de criaturas do Compêndio, com origem local explícita e consumo único do payload; arrastar ao mapa continua criando tokens como antes. Somente um encontro salvo do mapa ativo, fora de combate, pode receber o arraste do mestre. No modo de jogo a confirmação informa variante, quantidade e posições relativas editáveis, e usa a revisão capturada ao arrastar para enviar encounter.blueprint.save. No modo de edição, o arraste sobre o editor acrescenta uma criatura à variante atual do rascunho, sem sobrescrever trabalho não salvo. O botão Salvar modelo continua necessário.
+
+A alocação de posições é a mesma da busca de criaturas; quantidades explícitas não alteram grupos de fórmula, intervalo de quantidade ou equipamento personalizado. A alteração só afeta a composição, não cria tokens nem modifica estoque. Corrigida preservação das quantidades pré-roladas pelo Host nas variantes cuja composição não mudou, inclusive quando não havia plano de combate nem PV preparados. Valores enviados pelo cliente continuam descartados; uma composição alterada invalida apenas os resultados daquela variante.
+
+Sem mudança de protocolo ou banco. Alternativa descartada: criar outro sistema de drag-and-drop ou despachar a criação de token ao soltar na ficha.

@@ -27,7 +27,7 @@ export function applyCustomSections<T>(sections: readonly ItemSection<T>[], doma
 
 /** Rename all local assignments in the custom section's domain, including filtered-out rows. */
 export function renameCustomSection(assignments: Readonly<Record<string,string>>, sectionKey: string, name: string | null): Record<string,string> {
-  const match=/^custom:(inventory|spell|feature|attack):(.+)$/.exec(sectionKey);
+  const match=/^custom:(inventory|spell|feature|attack|member):(.+)$/.exec(sectionKey);
   if(!match)return {...assignments};
   const prefix=match[1]==='inventory'?'item:':match[1]+':';
   const current=match[2];

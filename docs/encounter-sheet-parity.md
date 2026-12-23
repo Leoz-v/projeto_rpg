@@ -1,0 +1,22 @@
+# Auditoria de paridade da ficha de encontro
+
+Referência primária: Tidy 5e Quadrone, commit 18edc48e4a9d521dcb1123c5457391da7da21bdd. Referência de implementação: fichas React nativas do VTT (personagem, NPC e grupo). O objetivo é equivalência funcional no VTT, não reproduzir documentos e flags do Foundry.
+
+| Referência Tidy | Implementação VTT | Observações |
+|---|---|---|
+| EncounterSheet.svelte, cabeçalho e recompensa | TidyEncounterSheet / TidyEncounterSheetHost | Retrato próprio, contagem, ND/XP, orçamento por grupo e atalho que abre distribuição real de saque. XP de personagem não existe no sistema atual, portanto não há concessão automática nem níveis derivados de XP. |
+| EncounterMembersTab.svelte, MemberNameColumn e registry/features/columns.ts | EncounterMembersTable / EncounterBlueprintEditor | Busca, pins, seções, colunas, ordenação de ações, fórmula, quantidade, CA/PV e XP; ND/quantidade no nome se a tabela estreitar. Mutação da composição no Modo Edição, com revisão do Host. Arraste nativo de criatura do Compêndio para a composição salva, com variante, quantidade e posições; no Modo Edição acrescenta ao rascunho atual. |
+| MembersTabSidebar e EncounterSkills | GroupStatisticsSidebar / tidy-encounter | Idiomas, deslocamento, sentidos, especiais, maiores perícias e ênfase do membro. Percepção/Intuição no modo recolhido, todos os valores conhecidos ao expandir; dados de forma/defesas efetivos do Host para tokens, bloco publicado para modelos. Valores passivos não fornecidos permanecem desconhecidos. |
+| EncounterCombatTab.svelte | EncounterPlanPanel / EncounterCombatPanel | Pré-rolagem privada por posição, surpresa, visibilidade, inclusão, iniciativa manual, ações de covil/eventos sem token, preparação e início do combate autoritativo. Planos reutilizáveis persistem por variante; posições são remapeadas ao instanciar. Colunas e ações responsivas e configuráveis, seções, busca e ordenação no planejamento; combate ativo mantém ordem do Host. Marcadores de criaturas individuais ou em lote vinculam posições da variante aos tokens futuros e são substituídos sem duplicar iniciativas. |
+| EncounterInventoryTab.svelte | EncounterTreasureTab | Itens reais de compêndio, metadados, busca, categorias, pins, colunas, seções, quantidade, moedas e transferências; não cria portadores fictícios. |
+| EncounterDescriptionTab.svelte | EncounterDescriptionTab | Resumo e descrição privados separados, copia/edição, ênfase segura, prévia, revisão e persistência. Não importa ProseMirror, UUID links ou documentos Foundry. |
+
+## Equivalentes nativos e limites da paridade
+
+- **Edição da narrativa:** a ficha de encontro já reutiliza `DescriptionControls`, `EnrichedNpcDescription` e `plainNpcDescription`, os controles e a apresentação de texto seguro da biografia de NPC. Resumo e descrição têm edição, negrito/itálico, prévia, cópia e salvamento por revisão do Host. É o equivalente nativo das fichas do VTT, em React e TypeScript.
+- **Referências de documentos:** a biblioteca do Compêndio Studio navega entre referências indexadas e permite retornar à entrada anterior; descrições de itens têm referências ao glossário. São fluxos específicos de dados estruturados, não um formato de links para documentos dentro de narrativas livres. As biografias e os diários nativos também não interpretam `@UUID` do Foundry. O editor rico ProseMirror, HTML arbitrário e extensões de documentos Foundry ficam fora deste PR; não se introduz um novo editor nem um novo formato de links.
+- **XP e progressão:** o equivalente nativo é o orçamento de XP, a dificuldade do encontro e a progressão pelas escolhas de nível/classe do personagem. O campo `xp` pertence à definição da criatura e ao cálculo de encontros; não existe saldo de XP do personagem nem fluxo nativo de concessão de XP (decisões 0156, 0170 e 0336). Não se acrescenta outra regra de progressão, controle de nível ou distribuição fictícia de XP. A distribuição de tesouro usa o estoque e as transferências autoritativas já existentes.
+
+Os controles da ficha usam os tooltips nativos do Quadrone: cabeçalho (ações, dificuldade e orçamento de XP), colunas e CA/PV dos membros, planejamento e ações de combate, edição da composição e tesouro. Os mesmos portais tratam foco, temas, Escape e descarte ao mudar de aba. Nenhuma alteração de dados ou protocolo é necessária.
+
+Decisões 0330–0340 registram a implementação. Nenhuma preferência de layout altera os dados ou turnos autoritativos.

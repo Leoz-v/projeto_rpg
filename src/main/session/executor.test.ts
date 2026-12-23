@@ -1627,6 +1627,41 @@ describe('HostSession: combat and initiative', () => {
     expect(a.session.state.combat?.combatants[2]?.spent?.bonus).toBeUndefined();
   });
 
+  it('atomically pre-rolls placed members with tracker-only concealment and tokenless events', () => {
+    const a = arena([10, 4, 15, 9, 3]);
+    const gm = GM.playerId;
+    const prepare: Intent = { kind: 'combat.prepare', data: { tokenIds: [a.thorin, a.goblin1], surprisedTokenIds: [a.goblin1], hiddenTokenIds: [a.goblin1], preRoll: true,
+      events: [{ name: 'Covil', initiative: 20, hidden: true, duration: 2 }, { name: 'Névoa', initiative: 10, hidden: false, duration: 0 }] } };
+    expect(rejection(a.session.handle(ANA.playerId, prepare))).toBe('not_allowed');
+    const initial = a.session.state;
+    const rev = a.session.rev;
+    expect(rejection(a.session.handle(gm, { ...prepare, data: { ...prepare.data, events: [{ name: 'Imagem inválida', initiative: 20, hidden: false, duration: 0, image: 'f'.repeat(64) }] } }))).toBe('rule_violation');
+    expect(a.session.state).toEqual(initial);
+    expect(a.session.rev).toBe(rev);
+    expect(IntentSchema.safeParse({ ...prepare, data: { ...prepare.data, hiddenTokenIds: [a.goblin1, a.goblin1] } }).success).toBe(false);
+    const appliedResult = a.session.handle(gm, prepare);
+    expect(applied(appliedResult)).toBe(true);
+    expect(a.session.rev).toBe(rev + 1);
+    const combat = a.session.state.combat;
+    expect(combat?.preparing).toBe(true);
+    expect(combat?.combatants).toHaveLength(4);
+    expect(combat?.combatants.find(c => c.tokenId === a.goblin1)).toMatchObject({ hidden: true, pendingRoll: false, surprised: true });
+    expect(combat?.combatants.find(c => c.event?.name === 'Covil')?.event).toMatchObject({ duration: 2, expires: 3 });
+    expect(combat?.combatants.filter(c => c.event).every(c => a.session.state.tokens[c.tokenId] === undefined)).toBe(true);
+    expect(a.session.state.tokens[a.goblin1]?.hidden).toBe(false);
+    const roll = a.session.state.chat.at(-1);
+    if (roll?.kind !== 'initiative_roll') throw new Error('Missing pre-roll chat');
+    expect(roll.results.find(r => r.tokenId === a.goblin1)?.mode).toBe('disadvantage');
+    const playerCombat = a.session.viewFor(ANA.playerId).combat;
+    expect(playerCombat?.combatants.map(c => c.event?.name ?? c.tokenId)).not.toContain('Covil');
+    expect(playerCombat?.combatants.map(c => c.tokenId)).not.toContain(a.goblin1);
+    expect(playerCombat?.combatants.some(c => c.event?.name === 'Névoa')).toBe(true);
+    expect(rejection(next(a))).toBe('rule_violation');
+    expect(applied(a.session.handle(gm, { kind: 'combat.begin', data: {} }))).toBe(true);
+    expect(a.session.state.combat?.preparing).toBe(false);
+    expect(SessionStateSchema.safeParse(a.session.state).success).toBe(true);
+  });
+
   it('prepares without firing turn triggers, protects flags and can automatically begin', () => {
     const a = arena([10, 4, 15]);
     const gm = GM.playerId;
@@ -4452,6 +4487,61 @@ describe('HostSession: NPC published homebrew passive effects', () => {
   });
 });
 
+describe('Encounter summary and description', () => {
+  it('edits private narrative only, rejects stale or unauthorized writes and copies it to instantiated encounters', () => {
+    const session=setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7});
+    const {mapId}=withMap(session);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'Antigo',mapId,tokenIds:[]}}))).toBe(true);
+    const source=Object.values(session.state.encounters??{})[0];
+    if(!source)throw new Error('No encounter');
+    expect(source.summary).toBeUndefined();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    const blueprint={variants:[{name:'Normal',loot:[],enemies:[{monsterId:'goblin_warrior',min:1,positions:[{x:0,y:0}],equipment:[]}]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    const prior=session.state.encounters?.[source.id];
+    const intent:Intent={kind:'encounter.description',data:{encounterId:source.id,expectedRevision:2,summary:'**Emboscada**',description:'Segredo do mestre'}};
+    expect(rejection(session.handle(ANA.playerId,intent))).toBe('not_allowed');
+    expect(applied(run(intent))).toBe(true);
+    expect(session.state.encounters?.[source.id]).toEqual({...prior,revision:3,summary:'**Emboscada**',description:'Segredo do mestre'});
+    expect(rejection(run(intent))).toBe('rule_violation');
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    expect(applied(run({kind:'encounter.update',data:{encounterId:source.id,expectedRevision:3,name:'Guardas',description:'Segredo do mestre',mapId,tokenIds:[]}}))).toBe(true);
+    expect(session.state.encounters?.[source.id]?.summary).toBe('**Emboscada**');
+    expect(applied(run({kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:4,mapId,variant:'Normal',origin:{x:0,y:200}}}))).toBe(true);
+    const placed=Object.values(session.state.encounters??{}).find(e=>e.id!==source.id);
+    expect(placed).toMatchObject({summary:'**Emboscada**',description:'Segredo do mestre'});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('Encounter treasure entry quantity', () => {
+  it('changes only the existing stock instance, rejects stale and player requests, and preserves magic identity', () => {
+    const session = setup({item:id=>compendium.items.find(item=>item.id===id),itemProblems:()=>[]});
+    const {mapId}=withMap(session);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Tesouro',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const encounter=Object.values(session.state.encounters??{})[0];
+    if(!encounter)throw new Error('No encounter');
+    expect(applied(run({kind:'encounter.loot.add',data:{encounterId:encounter.id,expectedRevision:1,itemId:'weapon_plus',baseItemId:'longsword',variantId:'plus_1',quantity:1}}))).toBe(true);
+    const item=session.state.encounters?.[encounter.id]?.inventory.items[0];
+    if(!item)throw new Error('No item');
+    const update:Intent={kind:'encounter.loot.update',data:{encounterId:encounter.id,expectedRevision:2,instanceId:item.instanceId,expectedQuantity:1,quantity:3}};
+    expect(rejection(session.handle(ANA.playerId,update))).toBe('not_allowed');
+    expect(rejection(run({...update,data:{...update.data,expectedQuantity:2}}))).toBe('rule_violation');
+    expect(applied(run(update))).toBe(true);
+    expect(session.state.encounters?.[encounter.id]?.inventory.items[0]).toEqual({...item,quantity:3});
+    expect(rejection(run(update))).toBe('rule_violation');
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    const chargedId='wand_of_magic_missiles';
+    expect(applied(run({kind:'encounter.loot.add',data:{encounterId:encounter.id,expectedRevision:3,itemId:chargedId,quantity:1}}))).toBe(true);
+    const stock=session.state.encounters?.[encounter.id]?.inventory.items.find(e=>e.itemId===chargedId);
+    if(!stock)throw new Error('No charged item');
+    expect(rejection(run({kind:'encounter.loot.update',data:{encounterId:encounter.id,expectedRevision:4,instanceId:stock.instanceId,expectedQuantity:1,quantity:2}}))).toBe('rule_violation');
+  });
+});
+
 describe('Encounter coin splitting', () => {
   function prepare(currency = { cp: 5, sp: 2, ep: 1, gp: 11, pp: 8 }) {
     const session = setup();
@@ -4531,7 +4621,216 @@ describe('Encounter coin splitting', () => {
   });
 });
 
+describe('Linked encounter placeholders', () => {
+  it('reserves individual slots idempotently, hides private links and materializes in place during an active combat',()=>{
+    const session=setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7,rng:{roll:sides=>Math.min(2,sides)}});
+    const {mapId}=withMap(session);
+    const prior=structuredClone(session.state.tokens);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const source=Object.values(session.state.encounters??{})[0];
+    if(!source)throw new Error('Missing saved encounter');
+    const blueprint={variants:[{name:'Normal',enemies:[{monsterId:'goblin_warrior',min:2,positions:[{x:0,y:0},{x:100,y:0}],equipment:[]}],loot:[]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    expect(applied(run({kind:'encounter.plan.save',data:{encounterId:source.id,expectedRevision:2,variant:'Normal',members:[{key:'0:0',include:true,surprised:false,hidden:false,manualInitiative:18},{key:'0:1',include:true,surprised:true,hidden:true,manualInitiative:12}],events:[]}}))).toBe(true);
+    const reserve:Intent={kind:'encounter.plan.placeholders',data:{encounterId:source.id,expectedRevision:3,variant:'Normal',memberKeys:['0:0']}};
+    expect(rejection(session.handle(ANA.playerId,reserve))).toBe('not_allowed');
+    const playerBeforeReserve=session.viewFor(ANA.playerId);
+    const reserved=run(reserve);
+    expect(applied(reserved)).toBe(true);
+    if(!reserved.change)throw new Error('Missing reservation patch');
+    const reservePatch=session.patchFor(reserved.change,ANA.playerId);
+    expect(JSON.stringify(reservePatch.ops)).not.toContain('placeholder');
+    expect(applyPatch(playerBeforeReserve,reservePatch.ops)).toEqual(session.viewFor(ANA.playerId));
+    expect(session.state.combat?.combatants).toHaveLength(1);
+    expect(rejection(run(reserve))).toBe('rule_violation');
+    expect(applied(run({kind:'encounter.plan.placeholders',data:{encounterId:source.id,expectedRevision:3,variant:'Normal'}}))).toBe(true);
+    expect(session.state.combat?.combatants).toHaveLength(2);
+    expect(session.state.tokens).toEqual(prior);
+    const markers=session.state.combat?.combatants;
+    const visible=markers?.find(c=>c.placeholder?.slot===0);
+    const hidden=markers?.find(c=>c.placeholder?.slot===1);
+    if(!visible||!hidden)throw new Error('Missing markers');
+    expect(visible).toMatchObject({initiative:18,placeholder:{encounterId:source.id,variant:'Normal',row:0,slot:0},event:{name:'Goblin Warrior 1'}});
+    expect(hidden).toMatchObject({initiative:12,hidden:true,surprised:true});
+    const player=session.viewFor(ANA.playerId).combat?.combatants;
+    expect(player).toHaveLength(1);
+    expect(player?.[0]?.placeholder).toBeUndefined();
+    expect(player?.[0]?.initiative).toBeNull();
+    expect(rejection(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:3,blueprint}}))).toBe('rule_violation');
+    expect(rejection(run({kind:'encounter.remove',data:{encounterId:source.id,expectedRevision:3}}))).toBe('rule_violation');
+    expect(applied(run({kind:'combat.remove',data:{tokenId:hidden.tokenId}}))).toBe(true);
+    expect(session.state.combat?.combatants).toHaveLength(1);
+    expect(applied(run({kind:'encounter.plan.placeholders',data:{encounterId:source.id,expectedRevision:3,variant:'Normal'}}))).toBe(true);
+    expect(applied(run({kind:'combat.set_initiative',data:{tokenId:visible.tokenId,initiative:20}}))).toBe(true);
+    expect(applied(run({kind:'combat.begin',data:{}}))).toBe(true);
+    const before=structuredClone(session.state.combat);
+    expect(before?.combatants[before.turn]?.tokenId).toBe(visible.tokenId);
+    const place:Intent={kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:3,variant:'Normal',mapId,origin:{x:0,y:0}}};
+    expect(rejection(run(place))).toBe('rule_violation');
+    expect(session.state.tokens).toEqual(prior);
+    expect(session.state.combat).toEqual(before);
+    const playerBeforePlacement=session.viewFor(ANA.playerId);
+    const placed=run({...place,data:{...place.data,origin:{x:0,y:200}}});
+    expect(applied(placed)).toBe(true);
+    if(!placed.change)throw new Error('Missing placement patch');
+    expect(applyPatch(playerBeforePlacement,session.patchFor(placed.change,ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+    const instance=Object.values(session.state.encounters??{}).find(e=>e.id!==source.id);
+    if(!instance)throw new Error('No materialized instance');
+    expect(instance.tokenIds).toHaveLength(2);
+    const after=session.state.combat;
+    expect(after?.combatants.map(c=>c.tokenId)).toEqual(before?.combatants.map(c=>instance.tokenIds[c.placeholder?.slot??-1]));
+    expect(after?.combatants.map(c=>[c.initiative,c.modifier,c.hidden,c.surprised])).toEqual(before?.combatants.map(c=>[c.initiative,c.modifier,c.hidden,c.surprised]));
+    expect(after?.combatants.every(c=>!c.event&&!c.placeholder)).toBe(true);
+    expect(after?.round).toBe(before?.round);
+    expect(after?.turn).toBe(before?.turn);
+    expect(instance.combatPlan?.members.find(m=>m.key===instance.tokenIds[0])?.initiative?.total).toBe(20);
+    expect(rejection(run({...place,data:{...place.data,origin:{x:0,y:400}}}))).toBe('rule_violation');
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
 describe('Reusable encounter blueprints', () => {
+  it('rolls and stores independent HP before placement and applies them without modifying the published block', () => {
+    let face = 2;
+    const session = setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7,rng:{roll:sides=>Math.min(face,sides)}});
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Missing encounter');
+    const blueprint = {variants:[{name:'Normal',loot:[],enemies:[{monsterId:'goblin_warrior',min:2,positions:[{x:0,y:0},{x:100,y:0}],equipment:[]}]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    const intent:Intent={kind:'encounter.blueprint.roll_hp',data:{encounterId:source.id,expectedRevision:2,variant:'Normal',row:0,mode:'roll'}};
+    expect(rejection(session.handle(ANA.playerId,intent))).toBe('not_allowed');
+    const tokens = structuredClone(session.state.tokens);
+    expect(applied(run(intent))).toBe(true);
+    const prepared = session.state.encounters?.[source.id]?.blueprint?.variants[0]?.preparedHp;
+    expect(prepared).toHaveLength(2);
+    expect(session.state.tokens).toEqual(tokens);
+    expect(session.state.chat.slice(-2).every(row=>row.kind==='roll'&&row.visibility==='gm')).toBe(true);
+    expect(session.viewFor(ANA.playerId).chat.slice(-2).every(row=>row.kind==='hidden_roll')).toBe(true);
+    face=6;
+    expect(applied(run({kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:3,variant:'Normal',mapId,origin:{x:0,y:200}}}))).toBe(true);
+    const placed=Object.values(session.state.encounters??{}).find(e=>e.id!==source.id);
+    expect(placed?.tokenIds.map(id=>session.state.tokens[id]?.hp?.max)).toEqual(prepared?.map(h=>h.max));
+    expect(session.state.encounters?.[source.id]?.blueprint?.variants[0]?.preparedHp).toEqual(prepared);
+    expect(rejection(run(intent))).toBe('rule_violation');
+    expect(applied(run({...intent,data:{...intent.data,expectedRevision:3,mode:'average'}}))).toBe(true);
+    expect(session.state.encounters?.[source.id]?.blueprint?.variants[0]?.preparedHp).toBeUndefined();
+    expect(placed?.tokenIds.map(id=>session.state.tokens[id]?.hp?.max)).toEqual(prepared?.map(h=>h.max));
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('persists private per-slot initiative plans and remaps them to independent placed tokens', () => {
+    let face = 2, rolls = 0;
+    const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, rng: { roll: sides => { rolls++; return Math.min(face, sides); } } });
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Missing encounter');
+    const blueprint = { variants: [{ name:'Normal', loot:[], enemies:[{monsterId:'goblin_warrior', min:1, quantityFormula:'1d3', positions:[{x:0,y:0},{x:100,y:0},{x:200,y:0}],equipment:[]}] }] };
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    const priorTokens = structuredClone(session.state.tokens);
+    const plan: Intent = { kind:'encounter.plan.save', data:{ encounterId:source.id,expectedRevision:2,variant:'Normal',preRoll:true,
+      members:[{key:'0:0',include:true,surprised:true,hidden:false},{key:'0:1',include:true,surprised:false,hidden:true,manualInitiative:15},{key:'0:2',include:false,surprised:false,hidden:false}],
+      events:[{name:'Segredo',initiative:20,duration:2,hidden:true,image:KNOWN_IMAGE}] } };
+    expect(rejection(session.handle(ANA.playerId,plan))).toBe('not_allowed');
+    expect(rejection(run({...plan,data:{...plan.data,members:[{key:'8:0',include:true,surprised:false,hidden:false}]}}))).toBe('rule_violation');
+    expect(applied(run(plan))).toBe(true);
+    const saved = session.state.encounters?.[source.id]?.blueprint?.variants[0];
+    expect(saved?.rolledQuantities).toEqual([2]);
+    expect(saved?.combatPlan?.members[0]?.initiative?.source).toBe('roll');
+    expect(saved?.combatPlan?.members[1]?.initiative).toMatchObject({total:15,source:'manual'});
+    expect(saved?.combatPlan?.members[2]?.initiative).toBeUndefined();
+    expect(session.state.tokens).toEqual(priorTokens);
+    expect(session.state.combat).toBeNull();
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    const snapshot = structuredClone(saved?.combatPlan);
+    face = 3;
+    expect(applied(run({kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:3,mapId,variant:'Normal',origin:{x:0,y:200}}}))).toBe(true);
+    const placed = Object.values(session.state.encounters ?? {}).find(e=>e.id!==source.id);
+    if (!placed || !snapshot) throw new Error('Missing instance or source plan');
+    expect(placed.tokenIds).toHaveLength(2);
+    expect(placed.combatPlan?.events).toEqual(snapshot.events);
+    expect(placed.combatPlan?.members.map(m=>m.key)).toEqual(placed.tokenIds);
+    expect(placed.combatPlan?.members.map(m=>m.initiative)).toEqual(snapshot.members.slice(0,2).map(m=>m.initiative));
+    const before = rolls;
+    expect(applied(run({kind:'encounter.plan.prepare',data:{encounterId:placed.id,expectedRevision:1,preRoll:true}}))).toBe(true);
+    expect(rolls).toBe(before);
+    expect(session.state.combat?.preparing).toBe(true);
+    expect(session.state.combat?.combatants).toHaveLength(3);
+    expect(session.state.combat?.combatants.find(c=>c.tokenId===placed.tokenIds[1])).toMatchObject({initiative:15,hidden:true,pendingRoll:false});
+    expect(session.state.combat?.combatants.find(c=>c.event?.name==='Segredo')).toMatchObject({initiative:20,hidden:true});
+    expect(session.state.encounters?.[source.id]?.blueprint?.variants[0]?.combatPlan).toEqual(snapshot);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    expect(applied(run({kind:'combat.end',data:{}}))).toBe(true);
+    expect(applied(run({kind:'encounter.blueprint.roll_quantities',data:{encounterId:source.id,expectedRevision:3,variant:'Normal'}}))).toBe(true);
+    const rerolled = session.state.encounters?.[source.id]?.blueprint?.variants[0];
+    expect(rerolled?.combatPlan?.members[0]?.initiative).toBeUndefined();
+    expect(rerolled?.combatPlan?.members[1]?.initiative?.source).toBe('manual');
+    expect(rerolled?.combatPlan?.events).toEqual(snapshot.events);
+  });
+
+  it('retains quantity-only pre-rolls in untouched variants but clears them when the composition changes', () => {
+    const session=setup({monsterExists:id=>id==='goblin_warrior',monsterHpMax:()=>7,rng:{roll:sides=>Math.min(2,sides)}});
+    const {mapId}=withMap(session);
+    const priorTokens=structuredClone(session.state.tokens);
+    const run=(intent:Intent)=>session.handle(GM.playerId,intent);
+    expect(applied(run({kind:'encounter.create',data:{name:'Patrulha',description:'',mapId,tokenIds:[]}}))).toBe(true);
+    const source=Object.values(session.state.encounters??{})[0];
+    if(!source)throw new Error('Missing encounter');
+    const enemy={monsterId:'goblin_warrior',min:1,quantityFormula:'1d4',positions:Array.from({length:4},(_,i)=>({x:i*100,y:0})),equipment:[]};
+    const blueprint={variants:[{name:'Normal',enemies:[enemy],loot:[]},{name:'Difícil',enemies:[enemy],loot:[]}]};
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:1,blueprint}}))).toBe(true);
+    for(const [index,variant] of blueprint.variants.entries())expect(applied(run({kind:'encounter.blueprint.roll_quantities',data:{encounterId:source.id,expectedRevision:2+index,variant:variant.name}}))).toBe(true);
+    expect(applied(run({kind:'encounter.blueprint.save',data:{encounterId:source.id,expectedRevision:4,blueprint:{variants:blueprint.variants.map(v=>v.name==='Difícil'?{...v,enemies:[...v.enemies,{monsterId:'goblin_warrior',min:1,positions:[{x:800,y:0}],equipment:[]}]}:v)}}}))).toBe(true);
+    const revised=session.state.encounters?.[source.id]?.blueprint;
+    expect(revised?.variants[0]?.rolledQuantities).toEqual([2]);
+    expect(revised?.variants[1]?.rolledQuantities).toBeUndefined();
+    expect(session.state.tokens).toEqual(priorTokens);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('pre-rolls quantities privately, preserves them during placement, and inherits independent artwork', () => {
+    let face = 2;
+    const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, rng: { roll: sides => Math.min(face, sides) } });
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({ kind: 'encounter.create', data: { name: 'Patrulha', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Expected saved encounter');
+    const current = () => session.state.encounters?.[source.id];
+    const blueprint = { variants: [{ name: 'Normal', enemies: [{ monsterId: 'goblin_warrior', min: 1, quantityFormula: '1d4', positions: Array.from({length: 4}, (_, i) => ({ x: 100 * i, y: 0 })), equipment: [] }], loot: [] }] };
+    expect(applied(run({kind: 'encounter.blueprint.save', data: {encounterId: source.id, expectedRevision: 1, blueprint}}))).toBe(true);
+    const roll: Intent = {kind: 'encounter.blueprint.roll_quantities', data: {encounterId: source.id, expectedRevision: 2, variant: 'Normal'}};
+    expect(rejection(session.handle(ANA.playerId, roll))).toBe('not_allowed');
+    expect(applied(run(roll))).toBe(true);
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
+    expect(rejection(run(roll))).toBe('rule_violation');
+    const portrait: Intent = {kind: 'encounter.portrait', data: {encounterId: source.id, expectedRevision: 3, image: KNOWN_IMAGE}};
+    expect(rejection(session.handle(ANA.playerId, portrait))).toBe('not_allowed');
+    expect(rejection(run({...portrait, data: {...portrait.data, image: 'f'.repeat(64)}}))).toBe('rule_violation');
+    expect(applied(run(portrait))).toBe(true);
+    expect(session.viewFor(ANA.playerId).encounters).toEqual({});
+    face = 4;
+    expect(applied(run({kind: 'encounter.instantiate', data: {encounterId: source.id, expectedRevision: 4, mapId, variant: 'Normal', origin: {x: 0, y: 200}}}))).toBe(true);
+    const instance = Object.values(session.state.encounters ?? {}).find(e => e.id !== source.id);
+    expect(instance?.tokenIds).toHaveLength(2);
+    expect(instance?.image).toBe(KNOWN_IMAGE);
+    expect(instance?.tokenIds.every(id => session.state.tokens[id]?.image !== KNOWN_IMAGE)).toBe(true);
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
+    const forged = {variants: [{...blueprint.variants[0], name: 'Normal', enemies: blueprint.variants[0]?.enemies ?? [], loot: [], rolledQuantities: [4]}]};
+    expect(applied(run({kind: 'encounter.blueprint.save', data: {encounterId: source.id, expectedRevision: 4, blueprint: forged}}))).toBe(true);
+    // Never trust forged rolls: an unchanged composition retains the Host's actual result.
+    expect(current()?.blueprint?.variants[0]?.rolledQuantities).toEqual([2]);
+    expect(current()?.image).toBe(KNOWN_IMAGE);
+    expect(applied(run({kind: 'encounter.portrait', data: {encounterId: source.id, expectedRevision: 5, image: null}}))).toBe(true);
+    expect(current()?.image).toBeNull();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('deploys independent fresh rosters and loot, rejects occupied positions and player edits', () => {
     const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], rng: { roll: sides => sides } });
     const { mapId } = withMap(session);

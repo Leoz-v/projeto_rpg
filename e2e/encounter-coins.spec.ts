@@ -1,5 +1,5 @@
 import type { VttApi } from '../src/shared/ipc';
-import type { SessionState } from '../src/shared/protocol';
+import type { Intent, SessionState } from '../src/shared/protocol';
 import { chat, expect, lobbyForm, openTool, test } from './support/app';
 import { createMap, stateOf } from './support/map';
 
@@ -20,6 +20,7 @@ test('the GM previews and splits saved encounter coins from the treasure tab', a
   await page.getByRole('button', { name: 'Criar', exact: true }).click();
   await page.getByRole('combobox', { name: 'Encontro', exact: true }).selectOption({ label: 'Patrulha' });
   await page.getByRole('tab', { name: 'Tesouro' }).click();
+  await page.locator('.encounter-treasure-tab').getByRole('button',{name:'Distribuir saque',exact:true}).click();
   const split = page.getByRole('group', { name: 'Dividir moedas do saque' });
   await page.getByRole('spinbutton', { name: 'GP', exact: true }).fill('11');
   await page.getByRole('spinbutton', { name: 'SP', exact: true }).fill('4');
@@ -51,4 +52,123 @@ test('the GM previews and splits saved encounter coins from the treasure tab', a
   const restored = await stateOf(back);
   expect(Object.values(restored.encounters ?? {})[0]).toEqual(after);
   expect(balances(restored)).toEqual(expected);
+});
+
+test('treasure is a single categorized inventory with references, pins, quantity updates and row transfers', async ({hostedTable:{gm}}) => {
+  const {page}=gm;
+  await createMap(gm,'Tesouro');
+  const request=async(intent:Intent)=>{
+    const result=await page.evaluate(i=>(window as unknown as {vtt:VttApi}).vtt.sendIntent(i),intent);
+    expect(result).toMatchObject({ok:true,value:{status:'applied'}});
+  };
+  await request({kind:'character.create',data:{name:'Lia'}});
+  const mapId=(await stateOf(gm)).activeMapId;
+  if(!mapId)throw new Error('No map');
+  await request({kind:'encounter.create',data:{name:'Saque',description:'',mapId,tokenIds:[]}});
+  const source=async()=>Object.values((await stateOf(gm)).encounters??{})[0];
+  const encounter=await source();
+  if(!encounter)throw new Error('No encounter');
+  await request({kind:'encounter.loot.add',data:{encounterId:encounter.id,expectedRevision:1,itemId:'rope',quantity:3}});
+  await request({kind:'encounter.loot.add',data:{encounterId:encounter.id,expectedRevision:2,itemId:'weapon_plus',baseItemId:'longsword',variantId:'plus_1',quantity:1}});
+  await openTool(gm,'Encontros');
+  await page.getByRole('button',{name:'Ficha de encontro'}).click();
+  const sheet=page.locator('.tidy5e-sheet.encounter');
+  await sheet.getByRole('combobox',{name:'Encontro',exact:true}).selectOption({label:'Saque'});
+  await sheet.getByRole('tab',{name:'Tesouro'}).click();
+  const tab=sheet.locator('.encounter-treasure-tab');
+  await expect(tab.getByRole('heading',{name:'Armas',exact:true})).toBeVisible();
+  await expect(tab.getByRole('heading',{name:'Equipamentos',exact:true})).toBeVisible();
+  await expect(tab.locator('[data-tidy-item-type]')).toHaveCount(2);
+  await tab.getByLabel('Buscar no tesouro').fill('rope');
+  await expect(tab.locator('[data-tidy-item-type]')).toHaveCount(1);
+  const row=tab.locator('[data-tidy-item-type]').first();
+  await row.getByRole('button',{name:'Abrir ficha: Rope'}).click();
+  const detail=page.getByRole('dialog',{name:'Rope',exact:true});
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button',{name:'Fechar ficha'}).click();
+  await row.getByRole('button',{name:'Fixar Rope'}).click();
+  await expect(tab.getByLabel('Itens fixados')).toContainText('Rope');
+  await row.getByRole('button',{name:'Opções de Rope'}).click();
+  await page.getByRole('menuitem',{name:'Editar quantidade'}).click();
+  await tab.getByLabel('Quantidade de Rope').fill('5');
+  await tab.getByRole('button',{name:'Salvar quantidade'}).click();
+  await expect.poll(async()=>(await source())?.inventory.items.find(i=>i.itemId==='rope')?.quantity).toBe(5);
+  await row.getByRole('button',{name:'Transferir Rope'}).click();
+  await tab.getByRole('combobox',{name:'Personagem',exact:true}).selectOption({label:'Lia'});
+  await tab.getByRole('button',{name:'Transferir item'}).click();
+  await expect.poll(async()=>(await source())?.inventory.items.find(i=>i.itemId==='rope')?.quantity).toBe(4);
+  expect(Object.values((await stateOf(gm)).characters)[0]?.inventory.items.some(i=>i.itemId==='rope'&&i.quantity===1)).toBe(true);
+});
+
+test('GM drops compendium items directly onto the selected encounter treasure tab', async ({hostedTable:{gm}})=>{
+  const {page}=gm;
+  await page.setViewportSize({width:1600,height:900});
+  await createMap(gm,'Saque');
+  await openTool(gm,'Encontros');
+  await page.getByRole('button',{name:'Ficha de encontro'}).click();
+  const sheet=page.locator('.tidy5e-sheet.encounter');
+  await sheet.getByLabel('Novo encontro',{exact:true}).fill('Arca');
+  await sheet.getByRole('button',{name:'Criar',exact:true}).click();
+  await sheet.getByRole('combobox',{name:'Encontro',exact:true}).selectOption({label:'Arca'});
+  await sheet.getByRole('tab',{name:'Tesouro'}).click();
+  const target=sheet.locator('[data-compendium-recipient-kind="encounter"]');
+  const handle=page.locator('[id="compendium-target:encounter:'+String((await stateOf(gm)).activeMapId)+'"] .sheet-handle > span');
+  const rect=await handle.boundingBox();
+  if(!rect)throw new Error('No sheet handle');
+  await page.mouse.move(rect.x+10,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x+350,rect.y+rect.height/2,{steps:12});await page.mouse.up();
+  await openTool(gm,'Compêndio');
+  const library=page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByLabel('Buscar no compêndio').fill('longsword');
+  await library.getByLabel('Categoria').selectOption('items');
+  const card=library.locator('.compendium-sheet-card').filter({has:page.getByText('Longsword',{exact:true})});
+  await expect(card).toBeVisible();
+  const from=await card.boundingBox(),to=await target.boundingBox();
+  if(!from||!to)throw new Error('Drag endpoint unavailable');
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:20});await page.mouse.up();
+  const modal=page.getByRole('dialog',{name:'Adicionar do compêndio'});
+  await expect(modal.getByRole('button',{name:'Adicionar item'})).toBeEnabled();
+  await modal.getByRole('button',{name:'Adicionar item'}).click();
+  await expect.poll(async()=>Object.values((await stateOf(gm)).encounters??{})[0]?.inventory.items.some(i=>i.itemId==='longsword')).toBe(true);
+});
+
+
+test('the GM edits separate private narratives, retains drafts across tabs and opens rewards from the header',async({table:{gm,player},open})=>{
+  await createMap(gm,'Narrativa');
+  const state=()=>stateOf(gm);
+  const mapId=(await state()).activeMapId;
+  if(!mapId)throw new Error('Missing map');
+  const request=async(intent:Intent)=>{
+    const result=await gm.page.evaluate(i=>(window as unknown as {vtt:VttApi}).vtt.sendIntent(i),intent);
+    expect(result).toMatchObject({ok:true,value:{status:'applied'}});
+  };
+  await request({kind:'encounter.create',data:{name:'Patrulha',description:'Texto antigo',mapId,tokenIds:[]}});
+  await openTool(gm,'Encontros');
+  const {page}=gm;
+  await page.getByRole('button',{name:'Ficha de encontro'}).click();
+  const sheet=page.locator('.tidy5e-sheet.encounter');
+  await page.getByRole('combobox',{name:'Encontro',exact:true}).selectOption({label:'Patrulha'});
+  await sheet.getByRole('tab',{name:'Descrição'}).click();
+  await expect(sheet.getByText('Texto antigo',{exact:true})).toBeVisible();
+  await sheet.getByRole('button',{name:'Editar: Resumo',exact:true}).click();
+  await sheet.getByRole('textbox',{name:'Resumo',exact:true}).fill('**Emboscada**');
+  await sheet.getByRole('tab',{name:/Criaturas/}).click();
+  await sheet.getByRole('tab',{name:'Descrição'}).click();
+  await expect(sheet.getByRole('textbox',{name:'Resumo',exact:true})).toHaveValue('**Emboscada**');
+  await sheet.getByRole('button',{name:'Salvar resumo'}).click();
+  await expect(sheet.locator('.summary-editor-container strong')).toHaveText('Emboscada');
+  await sheet.getByRole('button',{name:'Editar: Descrição',exact:true}).click();
+  await sheet.getByRole('textbox',{name:'Descrição',exact:true}).fill('Segredo <script>literal</script>');
+  await sheet.getByRole('button',{name:'Salvar descrição'}).click();
+  await expect(sheet.locator('.description-editor-container .editor')).toHaveText('Segredo <script>literal</script>');
+  expect(await sheet.locator('.description-editor-container script').count()).toBe(0);
+  await sheet.locator('.encounter-header-actions').getByRole('button',{name:'Distribuir saque'}).click();
+  await expect(sheet.getByRole('group',{name:'Dividir moedas do saque'})).toBeVisible();
+  const saved=Object.values((await state()).encounters??{})[0];
+  expect(saved).toMatchObject({summary:'**Emboscada**',description:'Segredo <script>literal</script>'});
+  expect((await stateOf(player)).encounters).toEqual({});
+  await gm.app.close();
+  const back=await open('Mestre');
+  await lobbyForm(back,'Hospedar mesa').getByRole('button',{name:'Hospedar'}).click();
+  await expect(chat(back)).toBeVisible();
+  expect(Object.values((await stateOf(back)).encounters??{})[0]).toEqual(saved);
 });

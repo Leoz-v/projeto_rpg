@@ -1,4 +1,5 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
 import {globalEmptySectionNames,knownGlobalSectionNames} from '../features/custom-item-sections';
 import {useDragCancellation} from '../features/use-drag-cancellation';
 import {staysInDropTarget} from '../features/drag-lifecycle';
@@ -27,6 +28,7 @@ import { buildSectionExtensionItems, characterSectionContext } from '../extensio
 export interface ItemColumn {
   key: string;
   label: ReactNode;
+  tooltip?: string;
   widthRems: number;
   priority: number;
 }
@@ -116,8 +118,8 @@ export function matchesItem(search: string, ...values: string[]): boolean {
   return !query || values.some(value => value.toLocaleLowerCase('pt-BR').includes(query));
 }
 
-export function ItemsActionBar({ controls, sectionKeys, configSections, children, placeholder = 'Buscar…', disableCollapse = false, configTab }: {
-  controls: ItemTableControls; sectionKeys: readonly string[]; configSections?: readonly LayoutEntry[]; children?: ReactNode; placeholder?: string; disableCollapse?: boolean; configTab?: string;
+export function ItemsActionBar({ controls, sectionKeys, configSections, children, placeholder = 'Buscar…', disableCollapse = false, disableSort = false, configTab }: {
+  controls: ItemTableControls; sectionKeys: readonly string[]; configSections?: readonly LayoutEntry[]; children?: ReactNode; placeholder?: string; disableCollapse?: boolean; disableSort?: boolean; configTab?: string;
 }) {
   const [configOpen, setConfigOpen] = useState(false);
   if (configOpen && !controls.canConfigure) setConfigOpen(false);
@@ -139,10 +141,10 @@ export function ItemsActionBar({ controls, sectionKeys, configSections, children
     </search>
     {children}
     {controls.canConfigure && Object.keys(controls.customSections.assignments).length>0&&<span className="button button-tertiary" title="Arraste o controle de seção para restaurar a seção original" data-tidy-section-reset-drop="" {...resetDrop.handlers} style={resetDrop.over?{outline:'2px dashed currentColor'}:undefined}><i className="fa-solid fa-folder-tree" aria-hidden="true"/> Seção original</span>}
-    <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={controls.sort === 'name' ? 'Restaurar ordem original' : 'Ordenar por nome'}
+    {!disableSort&&<TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={controls.sort === 'name' ? 'Restaurar ordem original' : 'Ordenar por nome'}
       title={controls.sort === 'name' ? 'Restaurar ordem original' : 'Ordenar por nome'} onClick={() => controls.setSort(value => value === 'name' ? 'original' : 'name')}>
       <i className={`fas ${controls.sort === 'name' ? 'fa-arrow-down-a-z' : 'fa-arrow-down-1-9'}`} aria-hidden="true" />
-    </TooltipButton>
+    </TooltipButton>}
     {controls.canConfigure && configSections && <TooltipButton type="button" className="button button-icon-only" aria-label="Configurar aba" title="Configurar aba" onClick={() => setConfigOpen(true)}><i className="fas fa-gear" /></TooltipButton>}
     {controls.canConfigure && configOpen && configSections && typeof document !== 'undefined' && createPortal(<TableOptions tab={configTab ?? controls.tab} sections={configSections} layout={controls.layout} onSave={value => controls.updateLayout(() => value)} onClose={() => setConfigOpen(false)} />, document.body)}
   </section>;
@@ -171,7 +173,7 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
   const latest=useRef({controls,sectionKey,forceOpen,panelActive,menusEnabled,commandSource});
   latest.current={controls,sectionKey,forceOpen,panelActive,menusEnabled,commandSource};
   useEffect(()=>{if(!panelActive||!menusEnabled||!controls.canConfigure)setRenameTheme(null);},[panelActive,menusEnabled,controls.canConfigure]);
-  const customTitle=/^custom:(?:inventory|spell|feature|attack):(.+)$/.exec(sectionKey)?.[1];
+  const customTitle=/^custom:(?:inventory|spell|feature|attack|member):(.+)$/.exec(sectionKey)?.[1];
   const assignmentDrop=useSectionAssignmentDrop(controls,sectionKey,controls.canConfigure && !!customTitle&&!controls.layout.sections.hidden.includes(sectionKey));
   const current=()=>latest.current.panelActive && latest.current.menusEnabled && latest.current.sectionKey===sectionKey && !latest.current.controls.layout.sections.hidden.includes(sectionKey);
   const extensionItems = commandSource && panelActive && menusEnabled && !controls.layout.sections.hidden.includes(sectionKey)
@@ -199,7 +201,9 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
         {headerEnd}
         {menusEnabled && panelActive && (controls.canConfigure && (!forceOpen || customTitle) || extensionItems.length > 0) && <TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only" aria-label="Opções da seção" onClick={menu}><i className="fa-solid fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}
       </div>
-      {visible.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
+      {visible.map(column => column.tooltip ? <TidyTooltip key={column.key} content={column.tooltip} accessibleDescription={column.tooltip}
+        renderTrigger={trigger => <div {...trigger} tabIndex={0} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>}/>
+        : <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
       {actionWidthRems > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidthRems)}>{headerActions}</div>}
     </header>
     {open && <div className="item-table-body">{rows.length ? rows.map((row, index) => renderRow(row, visible, index)) : empty}</div>}

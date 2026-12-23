@@ -2070,3 +2070,66 @@
 .tidy5e-sheet.application.quadrone.npc .actor-vitals-container .death-saves-overlay .death-tray-reset {
   inset-block: .375rem auto;
 }
+
+/* Encounter actors use the same sibling-column model as group sheets. The
+ * React bridge defaults generic retained tabs/cells to a vertical flow. */
+.tidy5e-sheet.application.quadrone.actor.encounter .tidy-tab.members:not([hidden]) {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .tidy-tab.members > .sidebar {
+  min-height: 0;
+  overflow-y: auto;
+  align-self: stretch;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .tidy-tab.members > .tab-right-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .secondary-member-name-cell {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .secondary-member-name-cell .secondary-actor-image {
+  width: 3.2rem;
+  height: 3.2rem;
+}
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-vitals-container { order: 0; }
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-details-container { order: 1; }
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .difficulty-block { order: 2; }
+
+.tidy5e-sheet.quadrone.encounter .encounter-formula-row { display: flex; align-items: end; flex-wrap: wrap; gap: .4rem; padding: .25rem .5rem; }
+.tidy5e-sheet.quadrone.encounter .encounter-formula-row label { flex: 1; min-width: 7rem; }
+.tidy5e-sheet.quadrone.encounter .encounter-formula-row [role="alert"] { flex-basis: 100%; color: var(--t5e-color-text-gold, #d9b16c); }
+.tidy5e-sheet.quadrone.encounter .encounter-portrait-button { position: relative; padding: 0; display: block; }
+.tidy5e-sheet.quadrone.encounter .encounter-portrait-button > i { position: absolute; right: .3rem; bottom: .3rem; padding: .3rem; border-radius: 50%; background: #242424; color: #edc47c; }
+
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-content { min-width: 0; width: 100%; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout { display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr); gap: .5rem; width: 100%; align-items: start; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout > .sidebar { width: auto; min-width: 0; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout > .tab-right-column { min-width: 0; width: 100%; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-sidebar .combat-sidebar-section { display: flex; flex-direction: column; gap: .35rem; padding: .4rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-sidebar .dock-event, .tidy5e-sheet.application.quadrone.encounter .encounter-combat-sidebar .dock-settings { display: flex; flex-direction: column; gap: .3rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-sidebar .dock-event input { max-width: 100%; min-width: 0; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; justify-content: center; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout .tidy-table-cell input { min-width: 0; max-width: 100%; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout .encounter-excluded { opacity: .55; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-combat-layout .current-turn { outline: 1px solid var(--t5e-color-text-gold, #d9b16c); outline-offset: -1px; }
+
+.tidy5e-sheet.application.quadrone.encounter .encounter-plan-initiative { display: flex; flex-direction: column; gap: .15rem; }
+
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-primary { min-width:0; flex-direction:column; align-items:stretch; gap:.2rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-primary > .secondary-member-name-cell { display:flex; flex-direction:row; align-items:center; min-width:0; gap:.25rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-compact { display:flex; flex-wrap:wrap; gap:.25rem .4rem; align-items:center; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-compact-field { display:flex; align-items:center; gap:.15rem; white-space:nowrap; font-size:.72rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-compact-field input[type=number] { width:3.2rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-extra { font-size:.75rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-row-actions { flex-wrap:wrap; gap:.1rem; justify-content:center; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-column { min-width:0; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-configurable-combat .encounter-combat-column input[type=number] { width:100%; }

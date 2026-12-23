@@ -34,6 +34,7 @@ import { runStudioBackup, runStudioInstall, runStudioPreview, runStudioPrepare }
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
+import { encounterInventorySnapshot } from './encounter-inventory';
 import { browseCompendium } from './compendium-browser';
 import { campaignCompendium, contentTemplate, contentTemplates } from './campaign-compendium';
 import { effectTargets, monsterActions, monsterBlock, monsterEnvironments, npcDefenseView, presentMonsterBlock, searchItems, searchMonsters, spellCatalog } from './compendium';
@@ -878,6 +879,14 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const items = new Map(compendium.items.map((i) => [i.id, i]));
     const spells = new Map(compendium.spells.map((s) => [s.id, s.name]));
     return entries.map((entry) => itemRefName({ itemId: entry.itemId, variantId: entry.variantId, baseItemId: entry.baseItemId, spellId: entry.spellId }, (id) => items.get(id), (id) => spells.get(id)));
+  });
+  handle(IpcChannel.encounterInventorySnapshot, (payload) => {
+    const id = parse(UuidSchema, payload);
+    const view = table.view();
+    if (!view || view.info.role !== 'gm' || !view.state.encounters?.[id]) throw new TableError('Encontro não encontrado');
+    const result = encounterInventorySnapshot(view, id, getCompendium(view.state), lookupArtwork());
+    if (!result) throw new TableError('Encontro não encontrado');
+    return result;
   });
   handle(IpcChannel.groupSheetSnapshot, (payload) => {
     const id = parse(UuidSchema, payload);

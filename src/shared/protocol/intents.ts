@@ -15,7 +15,7 @@ import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominatio
 import { InlineRollRequestSchema } from './inline-rolls';
 import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
-import { EncounterRequestSchema, MAX_TREASURE_ITEMS, TreasureCoinsSchema, TreasureItemSchema, TreasureRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { EncounterRequestSchema, MAX_TREASURE_ITEMS, TreasureCoinsSchema, TreasureItemSchema, TreasureRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, EncounterCombatEventSchema, EncounterPlanDraftSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -78,6 +78,13 @@ const CombatJoinSchema = z
     surprisedTokenIds: z.array(UuidSchema).max(MAX_COMBATANTS).optional(),
   })
   .refine((d) => (d.surprisedTokenIds ?? []).every((id) => d.tokenIds.includes(id)), { message: 'surpreso fora da lista de tokens' });
+const CombatPrepareSchema = CombatJoinSchema.safeExtend({
+  preRoll: z.boolean().optional(),
+  hiddenTokenIds: z.array(UuidSchema).max(MAX_COMBATANTS).optional(),
+  events: z.array(EncounterCombatEventSchema).max(MAX_COMBATANTS).optional(),
+}).refine(d => d.tokenIds.length + (d.events?.length ?? 0) <= MAX_COMBATANTS &&
+  new Set(d.hiddenTokenIds ?? []).size === (d.hiddenTokenIds?.length ?? 0) &&
+  (d.hiddenTokenIds ?? []).every(id => d.tokenIds.includes(id)), 'Combatentes demais ou ocultos fora da lista');
 export const EncounterRecipientsSchema = z.array(UuidSchema).min(1).max(MAX_COMBATANTS)
   .refine(ids => new Set(ids).size === ids.length, 'destinatário repetido');
 const CoinsSchema = z.int().min(0).max(MAX_COINS);
@@ -748,7 +755,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }) }),
   z.strictObject({ kind: z.literal('encounter.create'), data: EncounterDetailsSchema }),
   z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.description'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), summary: z.string().max(1000), description: z.string().max(4000) }) }),
   z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.portrait'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), image: Sha256Schema.nullable() }) }),
+  z.strictObject({ kind: z.literal('encounter.blueprint.roll_hp'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema, row: z.int().min(0).max(MAX_COMBATANTS - 1), mode: z.enum(['roll','average']) }) }),
+  z.strictObject({ kind: z.literal('encounter.blueprint.roll_quantities'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema }) }),
+  z.strictObject({ kind: z.literal('encounter.plan.save'), data: EncounterPlanDraftSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema.optional(), preRoll: z.boolean().optional() }) }),
+  z.strictObject({ kind: z.literal('encounter.plan.placeholders'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), variant: NameSchema, memberKeys: z.array(z.string().regex(/^\d{1,2}:\d{1,2}$/)).min(1).max(MAX_COMBATANTS).refine(keys=>new Set(keys).size===keys.length).optional() }) }),
+  z.strictObject({ kind: z.literal('encounter.plan.prepare'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), preRoll: z.boolean().optional() }) }),
   z.strictObject({ kind: z.literal('encounter.blueprint.save'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), blueprint: EncounterBlueprintSchema }) }),
   /** O Host sorteia um grupo dentro do orçamento de XP e o escreve no chat do mestre (nota 0327). */
   z.strictObject({ kind: z.literal('encounter.generate'), data: EncounterRequestSchema }),
@@ -772,6 +786,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.reveal'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.start'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.loot.add'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.update'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema, expectedQuantity: QuantitySchema, quantity: QuantitySchema }) }),
   z.strictObject({ kind: z.literal('encounter.loot.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema }) }),
   z.strictObject({ kind: z.literal('encounter.loot.currency'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }) }),
   z.strictObject({ kind: z.literal('encounter.transfer'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
@@ -823,15 +838,13 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('monster.concentration_check'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional(), dc: z.int().min(10).max(30), mode: z.enum(['normal', 'advantage', 'disadvantage']).optional() }) }),
   z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema.optional(), castingId: UuidSchema.optional() }).refine(d => d.castingId === undefined || d.spellId !== undefined, { message: 'castingId requires spellId' })]) }),
   z.strictObject({ kind: z.literal('death.set'), data: z.strictObject({ characterId: UuidSchema, deathSaves: DeathSavesSchema }) }),
-  z.strictObject({ kind: z.literal('combat.prepare'), data: CombatJoinSchema }),
+  z.strictObject({ kind: z.literal('combat.prepare'), data: CombatPrepareSchema }),
   z.strictObject({ kind: z.literal('combat.begin'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('combat.options'), data: CombatOptionsSchema }),
   z.strictObject({ kind: z.literal('combat.mark'), data: z.strictObject({ tokenId: UuidSchema, resource: z.enum(['action', 'bonus', 'reaction']), spent: z.boolean() }) }),
   z.strictObject({ kind: z.literal('combat.flag'), data: z.strictObject({ tokenId: UuidSchema, flag: z.enum(['hidden', 'defeated']), value: z.boolean() }) }),
   z.strictObject({ kind: z.literal('combat.ping'), data: z.strictObject({ tokenId: UuidSchema }) }),
-  z.strictObject({ kind: z.literal('combat.add_event'), data: z.strictObject({
-    name: NameSchema, initiative: InitiativeSchema, duration: z.int().min(0).max(100), hidden: z.boolean(), image: Sha256Schema.optional(),
-  }) }),
+  z.strictObject({ kind: z.literal('combat.add_event'), data: EncounterCombatEventSchema }),
   z.strictObject({ kind: z.literal('combat.start'), data: CombatJoinSchema }),
   z.strictObject({ kind: z.literal('combat.add'), data: CombatJoinSchema }),
   z.strictObject({ kind: z.literal('combat.remove'), data: z.strictObject({ tokenId: UuidSchema }) }),

@@ -2,11 +2,11 @@ import { assignedSection } from './custom-item-sections';
 import { validDragIdentity } from './drag-and-drop';
 
 export const SECTION_ASSIGNMENT_MIME='application/x-tidy5e-section-assignment';
-export type SectionAssignmentDomain='inventory'|'attack'|'spell'|'feature';
+export type SectionAssignmentDomain='inventory'|'attack'|'spell'|'feature'|'member';
 export function assignmentDomain(id:string):SectionAssignmentDomain|undefined {
   const prefix=id.split(':',1)[0];
   if(prefix==='item')return 'inventory';
-  if(prefix==='attack'||prefix==='spell'||prefix==='feature')return prefix;
+  if(prefix==='attack'||prefix==='spell'||prefix==='feature'||prefix==='member')return prefix;
   return undefined;
 }
 export interface SectionAssignmentDrag {

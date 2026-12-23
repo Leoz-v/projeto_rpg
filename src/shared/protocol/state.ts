@@ -13,6 +13,7 @@ import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-en
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { MapFogSchema, VisionFeetSchema } from './fog';
 import { ContentCatalogSchema } from './content';
+import { encounterQuantityBounds } from '../encounter-quantities';
 
 export const SelectableVisionModeSchema = z.enum(SELECTABLE_VISION_MODE_IDS);
 export const ToggleableVisionStatusSchema = z.enum(TOGGLEABLE_VISION_STATUSES);
@@ -2030,7 +2031,14 @@ export const CombatOptionsSchema = z.strictObject({
   shareParty: z.boolean().optional(),
 });
 
+export const EncounterPlaceholderLinkSchema = z.strictObject({
+  encounterId: UuidSchema, variant: NameSchema, row: z.int().min(0).max(MAX_COMBATANTS-1),
+  slot: z.int().min(0).max(MAX_COMBATANTS-1), monsterId: IdSchema,
+});
+export type EncounterPlaceholderLink = z.infer<typeof EncounterPlaceholderLinkSchema>;
 export const CombatantSchema = z.strictObject({
+  /** Private Host link for a tokenless initiative position reserved by a saved template. */
+  placeholder: EncounterPlaceholderLinkSchema.optional(),
   hidden: z.boolean().optional(),
   defeated: z.boolean().optional(),
   surprised: z.boolean().optional(),
@@ -2044,7 +2052,7 @@ export const CombatantSchema = z.strictObject({
   modifier: z.int().nullable(),
   /** Age logo depois deste combatente, na mesma iniciativa (a criatura invocada; nota 0119). */
   follows: UuidSchema.optional(),
-});
+}).refine(c => !c.placeholder || (!!c.event && c.event.expires === undefined && c.event.duration === undefined && !c.pendingRoll && !c.follows && c.initiative !== null && c.modifier !== null), "Marcador de criatura inválido");
 export type Combatant = z.infer<typeof CombatantSchema>;
 
 /** Efeito temporário de uma maestria, preso ao próximo turno do atacante (nota 0042). */
@@ -2187,22 +2195,57 @@ export const VehicleRecordSchema = VehicleDetailsSchema.extend({
 export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
 
 export const MAX_SAVED_ENCOUNTERS = 40;
+export const EncounterCombatEventSchema = z.strictObject({
+  name: NameSchema, initiative: InitiativeSchema, duration: z.int().min(0).max(100), hidden: z.boolean(), image: Sha256Schema.optional(),
+});
+const EncounterPlanMemberBaseSchema = z.strictObject({
+  key: z.string().min(1).max(36), include: z.boolean(), surprised: z.boolean(), hidden: z.boolean(),
+});
+const EncounterPlanInitiativeSchema = z.strictObject({ total: InitiativeSchema, modifier: z.int(), source: z.enum(['roll', 'manual']) });
+const EncounterPlanMemberSchema = EncounterPlanMemberBaseSchema.extend({ initiative: EncounterPlanInitiativeSchema.optional() });
+export const EncounterCombatPlanSchema = z.strictObject({
+  members: z.array(EncounterPlanMemberSchema).max(MAX_COMBATANTS).refine(rows => new Set(rows.map(row => row.key)).size === rows.length, 'Membro repetido'),
+  events: z.array(EncounterCombatEventSchema).max(MAX_COMBATANTS),
+});
+export const EncounterPlanDraftSchema = z.strictObject({
+  members: z.array(EncounterPlanMemberBaseSchema.extend({ manualInitiative: InitiativeSchema.nullable().optional() })).max(MAX_COMBATANTS).refine(rows => new Set(rows.map(row => row.key)).size === rows.length, 'Membro repetido'),
+  events: z.array(EncounterCombatEventSchema).max(MAX_COMBATANTS),
+});
+export type EncounterCombatPlan = z.infer<typeof EncounterCombatPlanSchema>;
+export type EncounterPlanDraft = z.infer<typeof EncounterPlanDraftSchema>;
 const BlueprintItemSchema = z.strictObject({
   itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(),
   quantity: z.int().min(1).max(MAX_ITEM_QUANTITY),
 });
 const BlueprintEnemySchema = z.strictObject({
   monsterId: IdSchema, min: z.int().min(0).max(MAX_COMBATANTS),
+  quantityFormula: z.string().max(100).optional(),
   // Each possible creature has a relative position in world units.
   positions: z.array(PointSchema).min(1).max(MAX_COMBATANTS),
   equipment: z.array(BlueprintItemSchema.extend({ equipped: z.boolean().optional() })).max(20),
-}).refine(row => row.min <= row.positions.length, 'Quantidade mínima maior que a máxima');
+}).refine(row => row.min <= row.positions.length, 'Quantidade mínima maior que a máxima')
+  .refine(row => {
+    if (row.quantityFormula === undefined) return true;
+    const bounds = encounterQuantityBounds(row.quantityFormula);
+    return bounds?.formula === row.quantityFormula && bounds.min === row.min && bounds.max === row.positions.length;
+  }, 'Fórmula incompatível com os limites das quantidades');
 const BlueprintVariantSchema = z.strictObject({
   name: NameSchema,
   enemies: z.array(BlueprintEnemySchema).min(1).max(MAX_COMBATANTS),
+  rolledQuantities: z.array(z.int().min(0).max(MAX_COMBATANTS)).max(MAX_COMBATANTS).optional(),
+  preparedHp: z.array(z.strictObject({ row: z.int().min(0).max(MAX_COMBATANTS - 1), slot: z.int().min(0).max(MAX_COMBATANTS - 1),
+    max: z.int().min(1).max(MAX_HIT_POINTS) })).max(MAX_COMBATANTS)
+    .refine(rows => new Set(rows.map(r => String(r.row) + ':' + String(r.slot))).size === rows.length, 'PV de posição repetida').optional(),
+  combatPlan: EncounterCombatPlanSchema.optional(),
   loot: z.array(BlueprintItemSchema.extend({ chance: z.int().min(0).max(100) })).max(50),
 }).refine(v => v.enemies.reduce((n, row) => n + row.positions.length, 0) <= MAX_COMBATANTS &&
-  v.enemies.some(row => row.min > 0), 'Composição vazia ou acima do limite de combatentes');
+  v.enemies.some(row => row.min > 0), 'Composição vazia ou acima do limite de combatentes')
+  .refine(v => v.rolledQuantities === undefined || (v.rolledQuantities.length === v.enemies.length &&
+    v.rolledQuantities.every((count, i) => count >= (v.enemies[i]?.min ?? MAX_COMBATANTS + 1) && count <= (v.enemies[i]?.positions.length ?? -1))), 'Pré-rolagem incompatível com a composição')
+  .refine(v => v.combatPlan === undefined || v.combatPlan.members.every(m =>
+    v.enemies.some((row, i) => row.positions.some((_, j) => m.key === String(i) + ':' + String(j)))), 'Membro do plano fora da composição')
+  .refine(v => v.preparedHp === undefined || v.preparedHp.every(h =>
+    h.slot < (v.rolledQuantities?.[h.row] ?? v.enemies[h.row]?.positions.length ?? 0)), 'PV preparados fora da composição');
 export const EncounterBlueprintSchema = z.strictObject({
   variants: z.array(BlueprintVariantSchema).min(1).max(6)
     .refine(rows => new Set(rows.map(row => row.name)).size === rows.length, 'Variante repetida'),
@@ -2215,8 +2258,12 @@ export const EncounterDetailsSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, 'token repetido'),
 });
 export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
+  /** Resumo privado, separado da descrição completa; ausente em encontros antigos. */
+  summary: z.string().max(1000).optional(),
   id: UuidSchema, revision: z.int().positive(),
   blueprint: EncounterBlueprintSchema.optional(),
+  combatPlan: EncounterCombatPlanSchema.optional(),
+  image: Sha256Schema.nullable().optional(),
   inventory: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
     inventory.items.length <= 500 && inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact)),
 });
