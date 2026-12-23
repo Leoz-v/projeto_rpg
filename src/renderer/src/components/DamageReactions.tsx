@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { SheetDamageReaction } from 'rules-engine/damage-reactions';
-import { damageReactionProblem, resistibleTypes } from 'rules-engine/damage-reactions';
+import { damageReactionProblem, interceptionChoices, resistibleTypes } from 'rules-engine/damage-reactions';
 import { availableUses } from 'rules-engine/resources';
-import type { DamageProposal, Role, SessionState } from '../../../shared/protocol';
+import type { DamageProposal, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
+import { slotCastersFor, type SlotCaster } from './Counterspell';
 import { sendIntent } from '../store/table';
 import { DAMAGE_LABEL } from './sheet-labels';
 
@@ -24,7 +25,13 @@ interface MeleeWeapon {
 }
 
 /** As reações da ficha (calculada no processo main) com usos do recurso à mão, e as armas corpo a corpo. */
-function useDamageReactions(characterId: string | undefined, spent: string): { reactions: SheetDamageReaction[]; melee: MeleeWeapon[] } {
+function useDamageReactions(character?: SessionCharacter) {
+  const characterId = character?.id;
+  const name = character?.name ?? '';
+  const spent = JSON.stringify(character?.resourcesSpent ?? {});
+  const slots = JSON.stringify(character?.spellSlotsSpent ?? {});
+  const build = JSON.stringify([character?.steps, character?.adjustments.map(a => a.id)]);
+  const [spells, setSpells] = useState<SlotCaster[]>([]);
   const [found, setFound] = useState<SheetDamageReaction[]>([]);
   const [melee, setMelee] = useState<MeleeWeapon[]>([]);
   useEffect(() => {
@@ -34,6 +41,7 @@ function useDamageReactions(characterId: string | undefined, spent: string): { r
       if (!alive || !result.ok) return;
       const sheet = result.value.sheet;
       const spentNow = JSON.parse(spent) as Record<string, number>;
+      setSpells(slotCastersFor(result, characterId, name, JSON.parse(slots) as SessionCharacter['spellSlotsSpent'], 'damage_interception', spentNow));
       setMelee((sheet?.attacks ?? []).filter((a) => a.kind === 'melee').map((a) => ({ instanceId: a.instanceId, name: a.name })));
       setFound(
         (sheet?.damageReactions ?? []).filter((r) => {
@@ -46,8 +54,8 @@ function useDamageReactions(characterId: string | undefined, spent: string): { r
     return () => {
       alive = false;
     };
-  }, [characterId, spent]);
-  return characterId === undefined ? { reactions: [], melee: [] } : { reactions: found, melee };
+  }, [characterId, spent, name, slots, build]);
+  return { reactions: found, melee, spells };
 }
 
 export function DamageReactionActions({ proposal, state, viewer }: { proposal: DamageProposal; state: SessionState; viewer: Viewer }) {
@@ -58,14 +66,22 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
   const characterId = state.tokens[proposal.targetTokenId]?.characterId ?? undefined;
   const character = characterId !== undefined ? state.characters[characterId] : undefined;
   const controls = character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
-  const { reactions, melee } = useDamageReactions(controls ? characterId : undefined, JSON.stringify(character?.resourcesSpent ?? {}));
+  const { reactions, melee, spells } = useDamageReactions(controls && !proposal.reaction ? character : undefined);
   if (!character || !controls) return null;
   if (proposal.reaction) return <p className="hint">{proposal.reaction.name} usada neste dano.</p>;
-  const source = state.chat.find((e) => e.id === proposal.entryId);
+  const sourceIndex = state.chat.findIndex(e => e.id === proposal.entryId);
+  const source = state.chat[sourceIndex];
   const attack = source?.kind === 'attack_roll' ? { attackRange: source.range, weaponAttack: source.spellOf === undefined } : {};
   const context = { attackHit: source?.kind === 'attack_roll' && source.hit, parts: proposal.parts, amount: proposal.amount, ...attack };
   const usable = reactions.filter((r) => damageReactionProblem(r, context) === undefined);
-  if (usable.length === 0) return null;
+  const intercepts = spells.length > 0 && !state.combat?.preparing &&
+    sourceIndex > state.chat.findLastIndex(e => e.kind === 'combat_event' && e.event === 'started') &&
+    proposal.amount > 0 && source && source.kind !== 'hidden_roll' &&
+    state.combat?.combatants.some(c => c.tokenId === proposal.targetTokenId)
+    ? spells.flatMap(s => s.characterId === character.id && s.profile.kind === 'damage_interception'
+      ? interceptionChoices(s.profile, proposal.parts).map(damageType => ({ ...s, damageType })) : [])
+    : [];
+  if (!usable.length && !intercepts.length) return null;
   const fighting = state.combat?.combatants.some((c) => state.tokens[c.tokenId]?.characterId === character.id) === true;
   const used = fighting && (state.combat?.usedReactions ?? []).some((r) => r.characterId === character.id);
   const types = resistibleTypes(proposal.parts);
@@ -81,6 +97,24 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
   return (
     <div className="proposal">
       {used && <p className="hint">{character.name} já usou a Reação nesta rodada.</p>}
+      {intercepts.map(({ spellId, spellName, damageType, slots, free }) => (
+        <div key={spellId + damageType}>
+          <span>{spellName} · {DAMAGE_LABEL[damageType]} </span>
+          {[...slots, ...(free ? [{ slot: undefined, label: 'Grátis' }] : [])].map(({ slot, label }) => (
+            <button key={label} type="button" className="secondary small" disabled={busy || used}
+              aria-label={spellName + ' · ' + DAMAGE_LABEL[damageType] + ' · ' + label}
+              title="Resistência até o início do próximo turno e dano extra no primeiro acerto corpo a corpo desse turno"
+              onClick={() => {
+                setBusy(true);
+                void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId,
+                  using: slot ? { slot } : 'free', intercept: { proposalId: proposal.id, damageType } } }).then(refused => {
+                  setBusy(false);
+                  setError(refused);
+                });
+              }}>{label}</button>
+          ))}
+        </div>
+      ))}
       {usable.some((r) => r.strikeBack?.kind === 'attack') && melee.length > 1 && (
         <select aria-label="Arma do revide" value={weapon} onChange={(e) => { setWeapon(e.target.value); }}>
           {melee.map((m) => (

@@ -1,15 +1,16 @@
 import { z } from 'zod';
 
-/** Compartilhado com o conversor do Studio. Árvore Git de
- * packages/rules-engine/src/schemas em b880b614. */
-export const STUDIO_TARGET_SCHEMA = 'projeto-rpg/schemas@f1d177e062030fc60a72dbf3d5c3271e6cfb858d';
+/** A revisão de entrada original continua válida. Interceptação é uma
+ * extensão aditiva do motor que o leitor compila a partir do programa v1. */
+export const STUDIO_TARGET_SCHEMA = 'projeto-rpg/schemas@05223b79d153c99d038a06279670f8b2bef59348';
+const ORIGINAL_TARGET = 'projeto-rpg/schemas@f1d177e062030fc60a72dbf3d5c3271e6cfb858d';
 export const STUDIO_CONTRACT_VERSION = 1;
 export const STUDIO_RULESET = 'dnd5e-2024';
 export const STUDIO_FORMAT_VERSION = 2;
 
 export const StudioContractSchema = z.strictObject({
   version: z.literal(STUDIO_CONTRACT_VERSION),
-  targetSchema: z.literal(STUDIO_TARGET_SCHEMA),
+  targetSchema: z.literal([STUDIO_TARGET_SCHEMA, ORIGINAL_TARGET]),
   namespace: z.string().min(1).max(600),
 });
 

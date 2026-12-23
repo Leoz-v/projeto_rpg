@@ -1,6 +1,7 @@
 import type { Condition, DamageType } from '../schemas/common';
 import type { BonusValue, DamageReaction, RollReaction } from '../schemas/effect';
 import type { AppliedDamage } from './damage';
+import type { SpellReactionProfile } from '../schemas/spell';
 import { type DiceRoll, type Rng, rollDice } from './dice';
 import { DAMAGE_NAME } from './names';
 import type { SourceLabel } from './types';
@@ -111,6 +112,29 @@ export function resistibleTypes(parts: readonly DamagePart[]): DamageType[] {
   return [...new Set(parts.filter((p) => p.amount > 0 && !p.resisted).map((p) => p.type))];
 }
 
+type Interception = Extract<SpellReactionProfile, { kind: 'damage_interception' }>;
+
+/** As reduções já foram roladas. Reverta só a vulnerabilidade, aplique
+ * a resistência uma vez e refaça a vulnerabilidade depois do arredondamento. */
+function withResistance(part: DamagePart, type: DamageType): number {
+  if (part.type !== type || part.resisted) return part.amount;
+  return part.vulnerable ? Math.floor(part.amount / 4) * 2 : Math.floor(part.amount / 2);
+}
+
+export function interceptionChoices(profile: Interception, parts: readonly DamagePart[]) {
+  return profile.damageTypes.filter(type => parts.some(part => part.type === type && part.amount > 0));
+}
+
+export function interceptDamage(profile: Interception, proposal: { amount: number; parts: readonly DamagePart[] },
+  type: Interception['damageTypes'][number], slotLevel: number) {
+  if (proposal.amount <= 0 || !interceptionChoices(profile, proposal.parts).includes(type) ||
+      !Number.isInteger(slotLevel) || slotLevel < 1 || slotLevel > 9) return undefined;
+  const parts = proposal.parts.map(part => part.type === type
+    ? { ...part, amount: withResistance(part, type), resisted: true } : part);
+  const reduction = proposal.parts.reduce((sum, part) => sum + part.amount - withResistance(part, type), 0);
+  return { parts, amount: Math.max(0, proposal.amount - reduction), dice: String(slotLevel) + profile.die.slice(1) };
+}
+
 export interface DamageReactionResult {
   before: number;
   after: number;
@@ -148,10 +172,7 @@ export function applyDamageReaction(amount: number, parts: readonly DamagePart[]
   const type = damageType ?? (options.length === 1 ? options[0] : undefined);
   if (type === undefined) throw new Error(options.length === 0 ? 'O alvo já resiste a todo o dano desta proposta' : 'Escolha o tipo de dano da Resistência');
   if (!options.includes(type)) throw new Error(`Resistência a ${DAMAGE_NAME[type]} não muda este dano`);
-  const resisted = parts.reduce((sum, p) => {
-    if (p.type !== type || p.resisted) return sum + p.amount;
-    return sum + (p.vulnerable ? Math.floor(p.amount / 2 / 2) * 2 : Math.floor(p.amount / 2));
-  }, 0);
+  const resisted = parts.reduce((sum, p) => sum + withResistance(p, type), 0);
   // A proposta pode ter outro total que a soma das partes (o mestre ajusta ao aplicar); o corte é o das partes.
   const after = Math.max(0, amount - (parts.reduce((sum, p) => sum + p.amount, 0) - resisted));
   return { before: amount, after, damageType: type, notes: [`Resistência a ${DAMAGE_NAME[type]}: ${amount} → ${after}`] };

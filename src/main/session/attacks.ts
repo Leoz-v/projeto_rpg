@@ -10,6 +10,7 @@ import { damageSourceFor } from './damage-events';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type SharedDieFlick, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
+import { storedElements } from './elemental-interception';
 import { damageEndsConditions } from './conditions';
 import { ConditionLedger, imposeFromAction } from './spell-effects';
 import { addPendingSave } from './legendary';
@@ -638,6 +639,7 @@ function rollAttack(
     if (wet.miss !== undefined) around.miss.push(wet.miss);
   }
   const used = around.used;
+  const stored = storedElements(ctx, attackerToken, incoming?.range ?? weaponUnderwater.kind, used);
   // Dano extra de quem conjurou contra este alvo (Hex, Hunter's Mark; nota 0063).
   const extra = targetDamageOf(ctx, 'characterId' in data.attacker ? { characterId: data.attacker.characterId } : { tokenId: data.attacker.tokenId }, attackerToken, target);
   const baseDamage = rollDamage;
@@ -649,7 +651,7 @@ function rollAttack(
     if (riders) onHitRiders = ridersOnHit(riders.riders, riders.chosen, { target: riderTarget, natural, used: riders.used });
     // Sem os dados trocados pelas opções (Cunning Strike; nota 0085); trocados todos, o dano extra não rola.
     const riderDamage = onHitRiders.applied.flatMap((a) => (a.dice === '0' ? [] : [{ dice: a.dice, type: a.type, source: a.rider.name }]));
-    const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)];
+    const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage, ...(hit ? stored : [])], critical)];
     return { ...rolled, groups: hit && 'characterId' in data.attacker ? [...groups, ...natural20Groups(ctx, data.attacker.characterId, natural, groups)] : groups };
   };
   // Ray of Enfeeblement (nota 0142): −1d8 no dano dos ataques de quem falhou; Reduce (nota 0143): −1d4, mínimo 1.
@@ -707,6 +709,7 @@ function rollAttack(
   // Mirror Image (nota 0141): o acerto pode ir para uma duplicata.
   const mirror = result.hit ? mirrorImage(ctx, playerId, attackerToken, target) : undefined;
   if (mirror?.diverted) result = { roll: result.roll, hit: false, critical: false };
+  if (result.hit) for (const charge of stored) used.add(charge.id);
   const autoCriticalNote = [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`)];
   const sneakWarning =
     onHitRiders.applied.some((a) => a.rider.sneak) &&

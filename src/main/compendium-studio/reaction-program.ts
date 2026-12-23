@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { IdSchema, isReactionCastingTime, type Spell } from 'rules-engine/schemas';
+import { IdSchema, InterceptionDieSchema, InterceptionElementsSchema, isReactionCastingTime, SpellPartSchema, type Spell } from 'rules-engine/schemas';
 
 export const ProgramHeader = z.strictObject({
   version: z.literal(1), spellId: z.string().min(1).max(200),
@@ -52,11 +52,58 @@ const Guard = Reaction.extend({
   ]),
 }).refine(p => isDeepStrictEqual(p.trigger.any[1].spell, p.steps[1].spell));
 
-export const ReactionProgram = z.union([Guard, Interrupt]);
+const element = z.strictObject({ ref: z.literal('element') });
+const next = z.literal('next');
+const Intercept = Reaction.extend({
+  capabilities: z.array(z.enum(['damage_interception', 'timed_effect', 'attack_rider']))
+    .length(3).refine(names => new Set(names).size === 3),
+  trigger: z.strictObject({ event: z.literal('damage_pending'), target: self,
+    stage: z.literal('before_apply'), damageTypes: InterceptionElementsSchema, positiveDamage: z.literal(true) }),
+  bindings: z.strictObject({ element: z.strictObject({
+    from: z.literal('event.damageTypes'), choose: z.literal(1), allowed: InterceptionElementsSchema,
+  }) }),
+  steps: z.tuple([
+    z.strictObject({ op: z.literal('grant_resistance'), target: self, damageType: element,
+      expires, stacking: z.literal('normal_resistance') }),
+    z.strictObject({ op: z.literal('recalculate_damage'), target: z.literal('event.damage'), damageType: element,
+      from: z.literal('pre_defense_components'), respectOtherDefenses: z.literal(true) }),
+    z.strictObject({ op: z.literal('schedule_rider'), target: self, uses: z.literal(1),
+      trigger: z.strictObject({ event: z.literal('attack_hit'), actor: self, attackRange: z.literal('melee'),
+        turn: z.strictObject({ actor: self, occurrence: next }) }),
+      expires: z.strictObject({ event: z.literal('turn_end'), actor: self, occurrence: next }),
+      effect: z.strictObject({ op: z.literal('add_attack_damage'), target: z.literal('event.target'),
+        damageType: element, dice: InterceptionDieSchema, perSlot: InterceptionDieSchema,
+        critical: z.literal('normal_attack_rules') }),
+    }),
+  ]),
+}).refine(p => isDeepStrictEqual(p.trigger.damageTypes, p.bindings.element.allowed) &&
+  p.steps[2].effect.dice === p.steps[2].effect.perSlot)
+  .transform(p => ({ ...p, interception: {
+    kind: 'damage_interception' as const, damageTypes: p.trigger.damageTypes, die: p.steps[2].effect.dice,
+  } }));
+
+export const ReactionProgram = z.union([Guard, Interrupt, Intercept]);
+
+// A projeção antiga do Studio permite escolher uma resistência à mão.
+// Substitua somente essa projeção exata, sem criar um segundo botão de efeito.
+function matchesResistanceOptions(spell: Spell, types: string[]): boolean {
+  if (!spell.resolution.length) return true;
+  const [part] = spell.resolution;
+  if (spell.resolution.length !== 1 || part?.kind !== 'buff' || part.options.length !== types.length) return false;
+  const expected = SpellPartSchema.safeParse({
+    kind: 'buff', ...(part.label ? { label: part.label } : {}), count: { base: 1 }, effectsEnd: 'caster_turn_start',
+    options: types.map((damageType, index) => ({ label: part.options[index]?.label, effects: [{ type: 'resistance', damageType }] })),
+  });
+  return expected.success && isDeepStrictEqual(expected.data, part);
+}
 
 export function projectReaction(spell: Spell, program: z.infer<typeof ReactionProgram>): unknown {
   if (!isReactionCastingTime(spell.castingTime) || spell.concentration || spell.ritual || spell.area ||
       spell.cantripUpgrade || spell.summon || spell.shape) return;
+  if ('interception' in program) {
+    if (!matchesResistanceOptions(spell, program.interception.damageTypes)) return;
+    return { ...spell, reaction: program.interception, resolution: [] };
+  }
   const [first, immunity] = program.steps;
   if (first.op === 'saving_throw') {
     if (spell.range !== '60 ft' || spell.resolution.length) return;
