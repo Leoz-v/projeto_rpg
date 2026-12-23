@@ -697,7 +697,7 @@ export class HostSession extends SessionContext {
         return useMastery(this, playerId, role, intent.data);
       case 'combat.prepare':
         this.requireGm(role);
-        return prepareCombat(this, intent.data);
+        return prepareCombat(this, playerId, intent.data);
       case 'combat.begin':
         this.requireGm(role);
         return beginCombat(this, playerId);

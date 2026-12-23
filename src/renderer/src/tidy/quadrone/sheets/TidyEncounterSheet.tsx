@@ -30,7 +30,7 @@ export interface TidyEncounterSheetProps {
   sidebarPanel?: ReactNode;
   navigationPanel?: ReactNode;
   /** Host-authoritative combat controls, including selection and surprise. */
-  combatPanel?: ReactNode;
+  combatPanel?: ReactNode | ((onPlaceMembers: () => void) => ReactNode);
   /** Host-owned saved encounter editor and treasure controls. */
   managementPanel?: ReactNode;
   lootPanel?: ReactNode;
@@ -262,7 +262,7 @@ function EncounterSheetInstance({
 
             <TidyPersistentTab active={tabSelection.isTabActive('combat')} available={tabSelection.isTabAvailable('combat')}>
               <div {...tabPanelAttributes('combat', tabSelection.isTabActive('combat'), 'tidy-tab combat')}>
-                <div className="tab-content">
+                {combatPanel ? <div className="encounter-combat-content">{typeof combatPanel === 'function' ? combatPanel(() => { tabSelection.selectTab('members'); onPlaceMembers?.(); }) : combatPanel}</div> : <div className="tab-content">
                   <section className="tidy-table">
                     <header className="tidy-table-header-row theme-dark">
                       <div className="tidy-table-header-cell header-label-cell primary">
@@ -286,8 +286,7 @@ function EncounterSheetInstance({
                         ))}
                     </div>
                   </section>
-                  {combatPanel && <div className="tidy5e-embedded-panel">{combatPanel}</div>}
-                </div>
+                </div>}
               </div>
             </TidyPersistentTab>
 

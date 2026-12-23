@@ -1627,6 +1627,41 @@ describe('HostSession: combat and initiative', () => {
     expect(a.session.state.combat?.combatants[2]?.spent?.bonus).toBeUndefined();
   });
 
+  it('atomically pre-rolls placed members with tracker-only concealment and tokenless events', () => {
+    const a = arena([10, 4, 15, 9, 3]);
+    const gm = GM.playerId;
+    const prepare: Intent = { kind: 'combat.prepare', data: { tokenIds: [a.thorin, a.goblin1], surprisedTokenIds: [a.goblin1], hiddenTokenIds: [a.goblin1], preRoll: true,
+      events: [{ name: 'Covil', initiative: 20, hidden: true, duration: 2 }, { name: 'Névoa', initiative: 10, hidden: false, duration: 0 }] } };
+    expect(rejection(a.session.handle(ANA.playerId, prepare))).toBe('not_allowed');
+    const initial = a.session.state;
+    const rev = a.session.rev;
+    expect(rejection(a.session.handle(gm, { ...prepare, data: { ...prepare.data, events: [{ name: 'Imagem inválida', initiative: 20, hidden: false, duration: 0, image: 'f'.repeat(64) }] } }))).toBe('rule_violation');
+    expect(a.session.state).toEqual(initial);
+    expect(a.session.rev).toBe(rev);
+    expect(IntentSchema.safeParse({ ...prepare, data: { ...prepare.data, hiddenTokenIds: [a.goblin1, a.goblin1] } }).success).toBe(false);
+    const appliedResult = a.session.handle(gm, prepare);
+    expect(applied(appliedResult)).toBe(true);
+    expect(a.session.rev).toBe(rev + 1);
+    const combat = a.session.state.combat;
+    expect(combat?.preparing).toBe(true);
+    expect(combat?.combatants).toHaveLength(4);
+    expect(combat?.combatants.find(c => c.tokenId === a.goblin1)).toMatchObject({ hidden: true, pendingRoll: false, surprised: true });
+    expect(combat?.combatants.find(c => c.event?.name === 'Covil')?.event).toMatchObject({ duration: 2, expires: 3 });
+    expect(combat?.combatants.filter(c => c.event).every(c => a.session.state.tokens[c.tokenId] === undefined)).toBe(true);
+    expect(a.session.state.tokens[a.goblin1]?.hidden).toBe(false);
+    const roll = a.session.state.chat.at(-1);
+    if (roll?.kind !== 'initiative_roll') throw new Error('Missing pre-roll chat');
+    expect(roll.results.find(r => r.tokenId === a.goblin1)?.mode).toBe('disadvantage');
+    const playerCombat = a.session.viewFor(ANA.playerId).combat;
+    expect(playerCombat?.combatants.map(c => c.event?.name ?? c.tokenId)).not.toContain('Covil');
+    expect(playerCombat?.combatants.map(c => c.tokenId)).not.toContain(a.goblin1);
+    expect(playerCombat?.combatants.some(c => c.event?.name === 'Névoa')).toBe(true);
+    expect(rejection(next(a))).toBe('rule_violation');
+    expect(applied(a.session.handle(gm, { kind: 'combat.begin', data: {} }))).toBe(true);
+    expect(a.session.state.combat?.preparing).toBe(false);
+    expect(SessionStateSchema.safeParse(a.session.state).success).toBe(true);
+  });
+
   it('prepares without firing turn triggers, protects flags and can automatically begin', () => {
     const a = arena([10, 4, 15]);
     const gm = GM.playerId;

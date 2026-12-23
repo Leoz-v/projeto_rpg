@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TidyEncounterSheet } from '../tidy';
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
-import { CombatTracker } from './CombatTracker';
+import { EncounterCombatPanel } from './EncounterCombatPanel';
 import { buildEncounterData, encounterTokenIds, plannedEncounterMembers } from './tidy-encounter';
 import { EncounterManagement, EncounterEditPanel, EncounterLoot, useEncounterAction } from './EncounterManagement';
 import { useInventoryLabels } from './inventory-labels';
@@ -65,7 +65,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     return () => { alive = false; };
   }, [view.rev]);
   const live = buildEncounterData(view, mapId, blocks, maxima, saved?.tokenIds);
-  const combatMembers = view.state.combat ? buildEncounterData(view, mapId, blocks, maxima).members : live.members;
+  const combatMembers = buildEncounterData(view, mapId, blocks, maxima).members;
   const members = planned ? plannedEncounterMembers(selectedVariant, blocks) : live.members;
   const xp = members.reduce((n, m) => n + (m.xpKnown ? m.xp * m.quantity : 0), 0);
   const minimumXp = members.reduce((n, m) => n + (m.xpKnown ? m.xp * (m.minQuantity ?? m.quantity) : 0), 0);
@@ -119,7 +119,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     onRemovePortrait={saved?.image && unlocked && !dirty && !action.busy ? () => { void action.run({ kind: 'encounter.portrait', data: { encounterId: saved.id, expectedRevision: saved.revision, image: null } }); } : undefined}
     portraitError={portraitError} {...(onStartCombat ? { onStartCombat } : {})}
     sidebarPanel={sidebar} navigationPanel={<EncounterManagement view={view} mapId={mapId} selected={saved} select={select} action={action} unlocked={unlocked} onEdit={() => { setUnlocked(true); }} placementOpen={placementOpen} setPlacementOpen={setPlacementOpen} preferredVariant={selectedVariant?.name} dirty={dirty} />} managementPanel={saved ? <EncounterEditPanel key={saved.id} view={view} selected={saved} action={action} onDirty={setDirty} /> : undefined}
-    combatPanel={<CombatTracker key={saved?.id ?? mapId} view={view} onSelect={onOpenMember} candidateTokenIds={saved?.tokenIds} />}
+    combatPanel={place => <EncounterCombatPanel key={saved?.id ?? mapId} view={view} mapId={mapId} candidateTokenIds={saved?.tokenIds} members={[...live.members, ...combatMembers]} action={action} onOpenMember={onOpenMember} onPlaceMembers={place} />}
     lootPanel={saved ? <EncounterLoot key={saved.id} encounter={saved} view={view} action={action} /> : undefined}
     onOpenMember={onOpenMember} onClose={onClose} />;
 }

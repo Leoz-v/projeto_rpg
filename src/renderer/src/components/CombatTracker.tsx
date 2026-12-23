@@ -146,7 +146,7 @@ function InitiativeInput({ tokenId, value, name }: { tokenId: string; value: num
 const noInitiativeMask = () => null;
 const noInitiativeSubscription = () => () => {};
 
-export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () => void; candidateTokenIds?: readonly string[] | undefined }) {
+export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () => void }) {
   const { view, onOpenCarouselSettings } = props;
   const diceReveal = useContext(DiceChatRevealContext);
   const initiativeMask = useSyncExternalStore(diceReveal?.subscribe ?? noInitiativeSubscription, diceReveal?.initiativeSnapshot ?? noInitiativeMask);
@@ -154,7 +154,7 @@ export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () =
   const combat = state.combat;
   const gm = info.role === 'gm';
   const { send, error, busy } = useSend();
-  const mapTokens = Object.values(state.tokens).filter(t => t.mapId === state.activeMapId && (combat || !props.candidateTokenIds || props.candidateTokenIds.includes(t.id)));
+  const mapTokens = Object.values(state.tokens).filter(t => t.mapId === state.activeMapId);
   const preferences = useDockPreferences();
   const { prefs } = preferences;
   const vertical = ['left', 'right', 'column'].includes(prefs.position);
