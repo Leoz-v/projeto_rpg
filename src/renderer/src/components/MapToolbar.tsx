@@ -9,6 +9,7 @@ import type { useMapToolPanel } from './useMapToolPanel';
 interface Props {
   tools: ReturnType<typeof useMapToolPanel>;
   isGm: boolean;
+  showRuler?: boolean;
   lightIcons?: { visible: boolean; toggle: () => void } | undefined;
   targetCount: number;
   onClearTargets: () => void;
@@ -30,14 +31,14 @@ const cameras = [
   ['top_down', 'Topo', 'camera-top'],
 ] as const;
 
-export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerModeChange, onEdit, onEscape, camera, lightIcons }: Props) {
+export function MapToolbar({ tools, isGm, showRuler = true, targetCount, onClearTargets, onViewerModeChange, onEdit, onEscape, camera, lightIcons }: Props) {
   const { active, toggle, button } = tools;
   const mode = camera ? '3d' : '2d';
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!allowsMapShortcut(event)) return;
-      if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (showRuler && event.code === 'KeyR' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault();
         if (!event.repeat) toggle('ruler');
       } else if (event.key === 'Escape') {
@@ -47,7 +48,7 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
     };
     window.addEventListener('keydown', onKeyDown);
     return () => { window.removeEventListener('keydown', onKeyDown); };
-  }, [active, toggle, onEscape]);
+  }, [active, toggle, onEscape, showRuler]);
 
   return (
     <Toolbar orientation="vertical" className="map3d-hud" aria-label={camera ? 'Controles da câmera 3D' : 'Ferramentas do mapa'}>
@@ -78,9 +79,11 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
           <Icon name="target-clear" />
         </button>
       )}
-      <button type="button" {...button('ruler')} aria-label="Régua" aria-keyshortcuts="R" title="Medir distância ou área de impacto (R)">
-        <Icon name="ruler" />
-      </button>
+      {showRuler && (
+        <button type="button" {...button('ruler')} aria-label="Régua" aria-keyshortcuts="R" title="Medir distância ou área de impacto (R)">
+          <Icon name="ruler" />
+        </button>
+      )}
       {!camera && (
         <button type="button" {...button('route')} aria-label="Planejar rota" title="Planejar rota do token selecionado">
           <Icon name="map-pin" />

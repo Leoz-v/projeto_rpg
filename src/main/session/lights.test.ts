@@ -284,4 +284,128 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
       x: firstTorch.x + offset.x, y: firstTorch.y + offset.y, elevationFeet: firstTorch.elevationFeet + offset.elevationFeet,
     });
   });
+
+  it('updates map.lighting on 3D preset edits and preserves valid torch overrides on map.update / Reextrair 3D', () => {
+    const SHA_V1 = 'a'.repeat(64);
+    const SHA_V2 = 'b'.repeat(64);
+    const docV1 = {
+      settings: { lighting: { preset: 'daylight' } },
+      terrain: { width: 16, length: 16, heights: new Array<number>(17 * 17).fill(0), holes: new Array<number>(16 * 16).fill(0) },
+      props: [
+        { key: 'greyvein.standing_torch', tileX: 3, tileZ: 3, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+        { key: 'greyvein.standing_torch', tileX: 6, tileZ: 6, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+      ],
+    };
+    const docV2 = {
+      settings: { lighting: { preset: 'dungeon' } },
+      terrain: { width: 16, length: 16, heights: new Array<number>(17 * 17).fill(0), holes: new Array<number>(16 * 16).fill(0) },
+      props: [
+        { key: 'greyvein.standing_torch', tileX: 3, tileZ: 3, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+      ],
+    };
+    const assets: Record<string, unknown> = { [SHA_V1]: docV1, [SHA_V2]: docV2 };
+    const session = new HostSession(CAMPAIGN, GM, {
+      rng: seededRng(1),
+      now: () => 1763769600000,
+      newId: randomUUID,
+      monsterExists: () => false,
+      pruneSteps: (steps) => steps,
+      itemProblems: () => [],
+      characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+      monsterHpMax: () => undefined,
+      creature: () => undefined,
+      item: () => undefined,
+      spell: (id) => compendium.spells.find((s) => s.id === id),
+      assetExists: (sha) => sha in assets,
+      readAsset: (sha) => (sha in assets ? Buffer.from(JSON.stringify(assets[sha]), 'utf8') : undefined),
+    });
+
+    expect(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Ruínas', width: 16, height: 16, scene3d: SHA_V1 } }).result.status).toBe('applied');
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    expect(session.state.maps[mapId]?.lighting).toEqual({ environment: 'exterior', timeOfDay: 'day', ambientOverride: null });
+
+    const [torch0, torch1] = extractPropLightsFrom3dMapDocument(docV1);
+    if (!torch0 || !torch1) throw new Error('Expected two torches');
+
+    expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: torch0.id, state: 'off' } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: torch1.id, state: 'off' } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'map_prop_light.update', data: { mapId, propLightId: torch0.id, settings: { color: '#44aaff' } } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'map_prop_light.update', data: { mapId, propLightId: torch1.id, settings: { color: '#ff44aa' } } }).result.status).toBe('applied');
+
+    // Re-extracting 3D walls with the same scene3d must keep lighting and all torch overrides/settings
+    expect(session.handle(GM.playerId, { kind: 'lighting.config', data: { mapId, timeOfDay: 'twilight' } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'map.update', data: { mapId, scene3d: SHA_V1 } }).result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.lighting).toEqual({ environment: 'exterior', timeOfDay: 'twilight', ambientOverride: null });
+    expect(session.state.maps[mapId]?.propLightOverrides).toEqual({ [torch0.id]: 'off', [torch1.id]: 'off' });
+    expect(session.state.maps[mapId]?.propLightSettings?.[torch0.id]?.color).toBe('#44aaff');
+    expect(session.state.maps[mapId]?.propLightSettings?.[torch1.id]?.color).toBe('#ff44aa');
+
+    // Updating to docV2 (preset changed to dungeon, torch1 removed): lighting updates, torch0 survives, torch1 is pruned
+    expect(session.handle(GM.playerId, { kind: 'map.update', data: { mapId, scene3d: SHA_V2 } }).result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.lighting).toEqual({ environment: 'interior', timeOfDay: 'night', ambientOverride: null });
+    expect(session.state.maps[mapId]?.propLightOverrides).toEqual({ [torch0.id]: 'off' });
+    expect(session.state.maps[mapId]?.propLightSettings?.[torch0.id]?.color).toBe('#44aaff');
+    expect(session.state.maps[mapId]?.propLightSettings?.[torch1.id]).toBeUndefined();
+  });
+
+  it('validates tokens and clips point lights, traps, and area templates when shrinking a map', () => {
+    const session = setup();
+    expect(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 20, height: 20 } }).result.status).toBe('applied');
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+
+    // Place a token inside the shrunk bounds and another outside
+    expect(session.handle(GM.playerId, {
+      kind: 'token.create',
+      data: { mapId, name: 'Inside', position: { x: 2 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, size: 'medium', ownerIds: [ANA.playerId] },
+    }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, {
+      kind: 'token.create',
+      data: { mapId, name: 'Outside', position: { x: 15 * WORLD_UNITS_PER_CELL, y: 15 * WORLD_UNITS_PER_CELL }, size: 'medium', ownerIds: [BRUNO.playerId] },
+    }).result.status).toBe('applied');
+    const outsideTokenId = Object.values(session.state.tokens).find((t) => t.name === 'Outside')?.id ?? '';
+
+    // Shrinking while a token is out of bounds must be rejected
+    const shrinkRejected = session.handle(GM.playerId, { kind: 'map.update', data: { mapId, width: 10, height: 10 } });
+    expect(shrinkRejected.result.status).toBe('rejected');
+
+    // Move the outside token inside, then add point lights, traps, and area templates both inside and outside 10x10
+    expect(session.handle(GM.playerId, {
+      kind: 'token.move',
+      data: { tokenId: outsideTokenId, to: { x: 5 * WORLD_UNITS_PER_CELL, y: 5 * WORLD_UNITS_PER_CELL } },
+    }).result.status).toBe('applied');
+
+    expect(session.handle(GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: { name: 'InLight', kind: 'light', attach: { kind: 'point', x: 4, y: 4 } } },
+    }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: { name: 'OutLight', kind: 'light', attach: { kind: 'point', x: 14, y: 14 } } },
+    }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: { name: 'CarriedLight', kind: 'light', attach: { kind: 'token', tokenId: outsideTokenId } } },
+    }).result.status).toBe('applied');
+
+    const trapId = compendium.traps[0]?.id;
+    if (!trapId) throw new Error('Expected at least one trap in compendium');
+    expect(session.handle(GM.playerId, { kind: 'trap.place', data: { mapId, trapId, tier: 0, x: 3, y: 3 } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'trap.place', data: { mapId, trapId, tier: 0, x: 14, y: 14 } }).result.status).toBe('applied');
+
+    expect(session.handle(GM.playerId, {
+      kind: 'template.place',
+      data: { mapId, area: { shape: 'sphere', radius: 10 }, at: { x: 4, y: 4 }, label: 'InZone' },
+    }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, {
+      kind: 'template.place',
+      data: { mapId, area: { shape: 'sphere', radius: 10 }, at: { x: 15, y: 15 }, label: 'OutZone' },
+    }).result.status).toBe('applied');
+
+    // Now shrinking to 10x10 succeeds and removes out-of-bounds point lights, traps, and templates
+    expect(session.handle(GM.playerId, { kind: 'map.update', data: { mapId, width: 10, height: 10 } }).result.status).toBe('applied');
+    const shrunk = session.state.maps[mapId];
+    expect(shrunk?.lights.map((l) => l.name)).toEqual(['InLight', 'CarriedLight']);
+    expect(shrunk?.traps.map((t) => [t.x, t.y])).toEqual([[3, 3]]);
+    expect(Object.values(session.state.templates).map((t) => t.label)).toEqual(['InZone']);
+  });
 });

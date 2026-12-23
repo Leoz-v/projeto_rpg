@@ -4,6 +4,7 @@
  * (workspace list + `.vttmap.json` file import).
  */
 
+import { confirmAction } from '../../store/confirm';
 import {
   MAP_SIZE_PRESETS,
   MAX_MAP_TILES,
@@ -61,6 +62,7 @@ export class MapModalsController {
   private readonly modalHost: HTMLElement;
   private readonly toastEl: HTMLElement;
   private readonly onRefreshUI: () => void;
+  private readonly isVttCampaignMode: boolean;
 
   private toastTimer: number | null = null;
   private activeModal: 'new' | 'save' | 'load' | null = null;
@@ -79,9 +81,15 @@ export class MapModalsController {
     includeStarterProps: true,
   };
 
-  constructor(rootEl: HTMLElement, controller: ToolController, onRefreshUI: () => void) {
+  constructor(
+    rootEl: HTMLElement,
+    controller: ToolController,
+    onRefreshUI: () => void,
+    options?: { isVttCampaignMode?: boolean }
+  ) {
     this.controller = controller;
     this.onRefreshUI = onRefreshUI;
+    this.isVttCampaignMode = options?.isVttCampaignMode === true;
 
     this.modalHost = document.createElement('div');
     this.modalHost.className = 'modal-backdrop hidden';
@@ -139,6 +147,16 @@ export class MapModalsController {
     this.modalHost.innerHTML = '';
   }
 
+  private async confirmDiscardUnsaved(actionLabel: string): Promise<boolean> {
+    if (!this.controller.isDirty) return true;
+    return confirmAction({
+      title: 'Descartar alterações não salvas?',
+      detail: 'O mapa atual tem alterações não salvas que serão substituídas.',
+      action: actionLabel,
+      danger: true,
+    });
+  }
+
   openNewMap(): void {
     this.activeModal = 'new';
     this.draft = {
@@ -178,6 +196,7 @@ export class MapModalsController {
         name: saved.name,
         createdAt: doc.createdAt,
         saveTarget: saved.saveTarget,
+        clearDirty: !this.isVttCampaignMode,
       });
       this.onRefreshUI();
       this.showToast(`Saved "${saved.name}" → ${saved.locationLabel}`);
@@ -345,7 +364,10 @@ export class MapModalsController {
     if (elevEl) {
       elevEl.oninput = () => {
         d.baseElevationFeet = Number(elevEl.value);
-        this.renderNewMapModal();
+        const readout = elevEl.closest('.field')?.querySelector<HTMLElement>('.field-row > strong');
+        if (readout) {
+          readout.textContent = `${d.baseElevationFeet >= 0 ? '+' : ''}${d.baseElevationFeet} ft`;
+        }
       };
     }
 
@@ -356,18 +378,22 @@ export class MapModalsController {
     if (cancelBtn) cancelBtn.onclick = () => { this.close(); };
     if (createBtn) {
       createBtn.onclick = async () => {
+        if (!(await this.confirmDiscardUnsaved('Criar novo mapa'))) return;
         createBtn.disabled = true;
         createBtn.textContent = 'Creating...';
         try {
           const finalW = wEl ? clampMapDimension(Number(wEl.value)) : d.width;
           const finalL = lEl ? clampMapDimension(Number(lEl.value)) : d.length;
           const finalName = nameEl?.value.trim() || 'Untitled Map';
-          await this.controller.createNewMap({
-            ...d,
-            name: finalName,
-            width: finalW,
-            length: finalL,
-          });
+          await this.controller.createNewMap(
+            {
+              ...d,
+              name: finalName,
+              width: finalW,
+              length: finalL,
+            },
+            { markDirty: this.isVttCampaignMode }
+          );
           this.close();
           this.onRefreshUI();
           this.showToast(
@@ -508,6 +534,7 @@ export class MapModalsController {
                 name: doc.name,
                 createdAt: doc.createdAt,
                 saveTarget: nextTarget,
+                clearDirty: !this.isVttCampaignMode,
               });
               this.close();
               this.onRefreshUI();
@@ -518,7 +545,12 @@ export class MapModalsController {
             }
           } else {
             exportMapToDownload(doc);
-            c.markSaved({ id: doc.id, name: doc.name, createdAt: doc.createdAt });
+            c.markSaved({
+              id: doc.id,
+              name: doc.name,
+              createdAt: doc.createdAt,
+              clearDirty: !this.isVttCampaignMode,
+            });
             this.close();
             this.onRefreshUI();
             this.showToast(`Downloaded ${doc.id}.vttmap.json`);
@@ -544,6 +576,7 @@ export class MapModalsController {
               name: saved.name,
               createdAt: doc.createdAt,
               saveTarget: nextTarget,
+              clearDirty: !this.isVttCampaignMode,
             });
             this.close();
             this.onRefreshUI();
@@ -642,12 +675,17 @@ export class MapModalsController {
           try {
             const opened = await openMapFromFilePicker();
             if (!opened) return;
+            if (!(await this.confirmDiscardUnsaved('Importar mapa'))) return;
             const target: MapSaveTarget = {
               kind: 'file_handle',
               handle: opened.handle,
               fileName: opened.fileName,
             };
-            const { loadedProps, missingProps } = await this.controller.loadMapDocument(opened.doc, target);
+            const { loadedProps, missingProps } = await this.controller.loadMapDocument(
+              opened.doc,
+              target,
+              { markDirty: this.isVttCampaignMode }
+            );
             this.close();
             this.onRefreshUI();
             const missNote = missingProps.length > 0 ? ` (${missingProps.length} missing assets skipped)` : '';
@@ -666,7 +704,15 @@ export class MapModalsController {
         if (!file) return;
         try {
           const doc = await importMapFromFile(file);
-          const { loadedProps, missingProps } = await this.controller.loadMapDocument(doc, null);
+          if (!(await this.confirmDiscardUnsaved('Importar mapa'))) {
+            fileInput.value = '';
+            return;
+          }
+          const { loadedProps, missingProps } = await this.controller.loadMapDocument(
+            doc,
+            null,
+            { markDirty: this.isVttCampaignMode }
+          );
           this.close();
           this.onRefreshUI();
           const missNote = missingProps.length > 0 ? ` (${missingProps.length} missing assets skipped)` : '';
@@ -683,6 +729,7 @@ export class MapModalsController {
       btn.onclick = async () => {
         const id = btn.dataset.loadId;
         if (!id) return;
+        if (!(await this.confirmDiscardUnsaved('Carregar mapa'))) return;
         btn.disabled = true;
         btn.textContent = '...';
         try {
@@ -692,7 +739,11 @@ export class MapModalsController {
             id: loaded.id,
             storage: loaded.storage,
           };
-          const { loadedProps, missingProps } = await this.controller.loadMapDocument(loaded.doc, target);
+          const { loadedProps, missingProps } = await this.controller.loadMapDocument(
+            loaded.doc,
+            target,
+            { markDirty: this.isVttCampaignMode }
+          );
           this.close();
           this.onRefreshUI();
           const missNote = missingProps.length > 0 ? ` (${missingProps.length} missing assets skipped)` : '';

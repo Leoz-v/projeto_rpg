@@ -432,7 +432,7 @@ export class ToolController {
   }
 
   /** Adjusts vertical separation (in feet) of the subterranean Interior layer below Surface. */
-  setInteriorDepthFeet(depthFeet: number): void {
+  setInteriorDepthFeet(depthFeet: number, notify = true): void {
     const clamped = Math.max(5, Math.min(40, Math.round(depthFeet)));
     if (clamped === this.interiorDepthFeet) return;
     const prevOffset = this.activeLayerOffsetY;
@@ -444,18 +444,22 @@ export class ToolController {
     }
     this.syncDynamicLights();
     this.isDirty = true;
-    this.onStateChange?.();
+    if (notify) this.onStateChange?.();
   }
 
   /** Switches active editing & viewing layer between intact Surface terrain and subterranean Interior terrain. */
   setActiveLayer(layer: MapLayerId): void {
     if (this.activeLayer === layer) return;
+    this.finishActiveTerrainStroke(false);
     const prevOffset = this.activeLayerOffsetY;
     this.activeLayer = layer;
     const nextOffset = this.activeLayerOffsetY;
 
     this.assetTool.selectedPlacedId = null;
     this.assetTool.selectedPlacedIds = [];
+    this.draggingPlacedProp = false;
+    this.dragActivated = false;
+    this.dragStartClient = null;
     this.dragAnchorId = null;
     this.dragPendingCollapseId = null;
     this.dragInitialSnapshots = [];
@@ -683,6 +687,7 @@ export class ToolController {
       lights: this.lighting.serializeCustomLights(),
       shadingMode: this.surfaceRenderer.currentShadingMode,
       showGrid: this.surfaceRenderer.gridVisible,
+      roofCutaway: this.assets.roofCutawayManual,
       lighting: this.lighting.settings,
     });
   }
@@ -692,12 +697,13 @@ export class ToolController {
     name: string;
     createdAt?: string;
     saveTarget?: MapSaveTarget | null;
+    clearDirty?: boolean;
   }): void {
     this.mapId = meta.id;
     this.mapName = meta.name;
     if (meta.createdAt) this.mapCreatedAt = meta.createdAt;
     if (meta.saveTarget !== undefined) this.saveTarget = meta.saveTarget;
-    this.isDirty = false;
+    if (meta.clearDirty !== false) this.isDirty = false;
     this.onStateChange?.();
   }
 
@@ -744,7 +750,7 @@ export class ToolController {
   }
 
   /** Creates a brand new map of any supported width x length and swaps both Surface & Interior layers live. */
-  createNewMap(options: CreateMapOptions): Promise<void> {
+  createNewMap(options: CreateMapOptions, opts?: { markDirty?: boolean }): Promise<void> {
     const width = clampMapDimension(options.width);
     const length = clampMapDimension(options.length);
     const nextSurface = createGridFromTemplate(options);
@@ -763,13 +769,14 @@ export class ToolController {
     this.mapId = sanitizeMapId(cleanName);
     this.mapCreatedAt = now;
     this.saveTarget = null;
-    this.isDirty = false;
+    this.isDirty = opts?.markDirty === true;
 
     this.surfaceRenderer.setGrid(nextSurface);
     this.interiorRenderer.setGrid(nextInterior);
     this.liquids.setTerrainGrids(nextSurface, nextInterior);
     this.liquids.clear();
     this.assets.setActiveLayer('surface');
+    this.assets.setRoofCutaway(false);
     this.assets.setGrids(nextSurface, nextInterior);
     this.applyInteriorDepth();
     this.syncLayerVisibility();
@@ -789,7 +796,8 @@ export class ToolController {
   /** Loads a validated VttMapDocument (Surface + Interior layers) live into the viewport. */
   async loadMapDocument(
     doc: VttMapDocument,
-    saveTarget: MapSaveTarget | null = null
+    saveTarget: MapSaveTarget | null = null,
+    opts?: { markDirty?: boolean }
   ): Promise<{ loadedProps: number; missingProps: string[] }> {
     const nextSurface = gridFromMapDocument(doc);
     const nextInterior = interiorGridFromMapDocument(doc);
@@ -804,7 +812,7 @@ export class ToolController {
     this.mapName = doc.name;
     this.mapCreatedAt = doc.createdAt;
     this.saveTarget = saveTarget;
-    this.isDirty = false;
+    this.isDirty = opts?.markDirty === true;
 
     this.surfaceRenderer.setGrid(nextSurface);
     this.interiorRenderer.setGrid(nextInterior);
@@ -813,6 +821,7 @@ export class ToolController {
     this.setShadingMode(doc.settings.shadingMode);
     this.setGridVisible(doc.settings.showGrid);
     this.assets.setActiveLayer('surface');
+    this.assets.setRoofCutaway(doc.settings.roofCutaway ?? false);
     this.assets.setGrids(nextSurface, nextInterior);
     this.applyInteriorDepth();
     this.syncLayerVisibility();
@@ -828,6 +837,7 @@ export class ToolController {
   }
 
   setActiveTool(tool: ActiveToolId): void {
+    this.finishActiveTerrainStroke(false);
     this.activeTool = tool;
     this.scene.setLeftButtonOrbitMode(
       tool === 'ORBIT' || (tool === 'LIGHT' && this.lightTool.subMode === 'environment'),
@@ -841,6 +851,12 @@ export class ToolController {
       this.assets.hideGhostPreview();
       this.hoveredGizmoAxis = null;
       this.gizmoDrag = null;
+      this.draggingPlacedProp = false;
+      this.dragActivated = false;
+      this.dragStartClient = null;
+      this.dragAnchorId = null;
+      this.dragPendingCollapseId = null;
+      this.dragInitialSnapshots = [];
       this.marqueeSelection = null;
       this.scene.setSelectionBox(null);
       this.scene.app.canvas.style.cursor = '';
@@ -1119,7 +1135,7 @@ export class ToolController {
   /** Toggles horizontal mirror (`flipX`) on the selected prop(s) or ghost preview. */
   toggleAssetFlipX(): void {
     this.assetTool.flipX = !this.assetTool.flipX;
-    this.applyAssetTransformChange();
+    this.applyAssetTransformChange({ flipX: this.assetTool.flipX });
     this.onStateChange?.();
   }
 
@@ -1193,16 +1209,36 @@ export class ToolController {
       return;
     }
 
-    this.applyAssetTransformChange();
+    if (axis === 'x') {
+      this.applyAssetTransformChange({ rotationXDegrees: this.assetTool.rotationXDegrees });
+    } else if (axis === 'y') {
+      this.applyAssetTransformChange({ rotationDegrees: this.assetTool.rotationDegrees });
+    } else {
+      this.applyAssetTransformChange({ rotationZDegrees: this.assetTool.rotationZDegrees });
+    }
     this.onStateChange?.();
   }
 
   /** Resets rotation on a single axis (`x`, `y`, `z`) or all axes when omitted. */
   resetAssetRotation(axis?: RotationAxis): void {
-    if (!axis || axis === 'x') this.assetTool.rotationXDegrees = 0;
-    if (!axis || axis === 'y') this.assetTool.rotationDegrees = 0;
-    if (!axis || axis === 'z') this.assetTool.rotationZDegrees = 0;
-    this.applyAssetTransformChange();
+    const patch: Partial<{
+      rotationDegrees: number;
+      rotationXDegrees: number;
+      rotationZDegrees: number;
+    }> = {};
+    if (!axis || axis === 'x') {
+      this.assetTool.rotationXDegrees = 0;
+      patch.rotationXDegrees = 0;
+    }
+    if (!axis || axis === 'y') {
+      this.assetTool.rotationDegrees = 0;
+      patch.rotationDegrees = 0;
+    }
+    if (!axis || axis === 'z') {
+      this.assetTool.rotationZDegrees = 0;
+      patch.rotationZDegrees = 0;
+    }
+    this.applyAssetTransformChange(patch);
     this.onStateChange?.();
   }
 
@@ -1241,22 +1277,34 @@ export class ToolController {
     this.updatePreview(this.lastHoverHit, this.lastHoverRay);
   }
 
-  /** Applies rotation/flip/scale/policy sliders/buttons to all selected placed props (preserving their stacked elevation) & refreshes ghost preview. */
-  applyAssetTransformChange(): void {
+  /** Applies a partial transform patch (or all fields when omitted) to all selected placed props (preserving their stacked elevation) & refreshes ghost preview. */
+  applyAssetTransformChange(
+    patch?: Partial<{
+      rotationDegrees: number;
+      rotationXDegrees: number;
+      rotationZDegrees: number;
+      flipX: boolean;
+      scalePolicy: AssetScalePolicy;
+      scaleX: number;
+      scaleY: number;
+      scaleZ: number;
+    }>
+  ): void {
     const a = this.assetTool;
+    const resolvedPatch = patch ?? {
+      rotationDegrees: a.rotationDegrees,
+      rotationXDegrees: a.rotationXDegrees,
+      rotationZDegrees: a.rotationZDegrees,
+      flipX: a.flipX,
+      scalePolicy: a.scalePolicy,
+      scaleX: a.scaleX,
+      scaleY: a.scaleY,
+      scaleZ: a.scaleZ,
+    };
     const selected = this.getSelectedPlacedProps();
     if (selected.length > 0) {
       for (const p of selected) {
-        this.assets.updatePlacedTransform(p.id, {
-          rotationDegrees: a.rotationDegrees,
-          rotationXDegrees: a.rotationXDegrees,
-          rotationZDegrees: a.rotationZDegrees,
-          flipX: a.flipX,
-          scalePolicy: a.scalePolicy,
-          scaleX: a.scaleX,
-          scaleY: a.scaleY,
-          scaleZ: a.scaleZ,
-        });
+        this.assets.updatePlacedTransform(p.id, resolvedPatch);
       }
       this.isDirty = true;
       this.refreshSelectionRing();
@@ -1296,6 +1344,7 @@ export class ToolController {
   undo(): void {
     const tx = this.history.undo(this.grid);
     if (tx) {
+      this.isDirty = true;
       this.renderer.syncDirtyChunks();
       this.syncLayerVisibility();
       this.liquids.refreshDepths(this.activeLayer);
@@ -1310,12 +1359,54 @@ export class ToolController {
   redo(): void {
     const tx = this.history.redo(this.grid);
     if (tx) {
+      this.isDirty = true;
       this.renderer.syncDirtyChunks();
       this.syncLayerVisibility();
       this.liquids.refreshDepths(this.activeLayer);
       this.assets.reseatAllOnTerrain(this.activeLayer);
       this.syncDynamicLights();
       this.refreshSelectionRing();
+      this.onStateChange?.();
+    }
+  }
+
+  private finishActiveTerrainStroke(notify: boolean): void {
+    if (this.measureStart) {
+      this.measureStart = null;
+      this.renderer.setRulerLine(null, null);
+      this.scene.setRulerLabel(null, '');
+    }
+    this.isLeftDragging = false;
+    this.gradeStart = null;
+    this.lastPaintTile = null;
+    if (!this.strokeRecorder) return;
+
+    const tx = this.strokeRecorder.commit(this.grid);
+    this.history.push(tx);
+    this.strokeRecorder = null;
+    if (
+      tx.heights.length > 0 ||
+      tx.tiles.length > 0 ||
+      tx.holes.length > 0 ||
+      tx.shades.length > 0
+    ) {
+      this.isDirty = true;
+    }
+    if (tx.heights.length > 0) {
+      this.assets.reseatAllOnTerrain(this.activeLayer);
+      this.refreshSelectionRing();
+      this.scene.fitSunShadows();
+    }
+    if (tx.holes.length > 0) {
+      this.syncLayerVisibility();
+    }
+    if (tx.heights.length > 0 || tx.holes.length > 0) {
+      this.liquids.refreshDepths(this.activeLayer);
+    }
+    if (tx.heights.length > 0 || tx.tiles.length > 0 || tx.holes.length > 0) {
+      this.syncDynamicLights();
+    }
+    if (notify) {
       this.onStateChange?.();
     }
   }
@@ -1860,37 +1951,7 @@ export class ToolController {
         }
       }
       if (!this.isLeftDragging) return;
-      this.isLeftDragging = false;
-      this.gradeStart = null;
-      this.lastPaintTile = null;
-      if (this.strokeRecorder) {
-        const tx = this.strokeRecorder.commit(this.grid);
-        this.history.push(tx);
-        this.strokeRecorder = null;
-        if (
-          tx.heights.length > 0 ||
-          tx.tiles.length > 0 ||
-          tx.holes.length > 0 ||
-          tx.shades.length > 0
-        ) {
-          this.isDirty = true;
-        }
-        if (tx.heights.length > 0) {
-          this.assets.reseatAllOnTerrain(this.activeLayer);
-          this.refreshSelectionRing();
-          this.scene.fitSunShadows();
-        }
-        if (tx.holes.length > 0) {
-          this.syncLayerVisibility();
-        }
-        if (tx.heights.length > 0 || tx.holes.length > 0) {
-          this.liquids.refreshDepths(this.activeLayer);
-        }
-        if (tx.heights.length > 0 || tx.tiles.length > 0 || tx.holes.length > 0) {
-          this.syncDynamicLights();
-        }
-        this.onStateChange?.();
-      }
+      this.finishActiveTerrainStroke(true);
     };
 
     window.addEventListener('pointerup', endStroke, { signal });
@@ -2044,7 +2105,7 @@ export class ToolController {
     a.scaleX = Math.max(0.2, Math.min(5, Number((a.scaleX * factor).toFixed(2))));
     a.scaleY = Math.max(0.2, Math.min(5, Number((a.scaleY * factor).toFixed(2))));
     a.scaleZ = Math.max(0.2, Math.min(5, Number((a.scaleZ * factor).toFixed(2))));
-    this.applyAssetTransformChange();
+    this.applyAssetTransformChange({ scaleX: a.scaleX, scaleY: a.scaleY, scaleZ: a.scaleZ });
     this.onStateChange?.();
   }
 
@@ -2792,7 +2853,7 @@ export class ToolController {
     this.onStateChange?.();
   }
 
-  setLiquidLevelFeet(levelFeet: number): void {
+  setLiquidLevelFeet(levelFeet: number, notify = true): void {
     const clamped = clampLiquidLevelFeet(levelFeet);
     this.liquidTool.levelFeet = clamped;
     const targets = this.getTargetLiquidIdsForEdit();
@@ -2803,14 +2864,14 @@ export class ToolController {
       this.isDirty = true;
     }
     this.refreshLiquidOverlay();
-    this.onStateChange?.();
+    if (notify) this.onStateChange?.();
   }
 
   nudgeLiquidLevel(deltaFeet: number): void {
     this.setLiquidLevelFeet(this.liquidTool.levelFeet + deltaFeet);
   }
 
-  setLiquidOpacity(opacity: number | null): void {
+  setLiquidOpacity(opacity: number | null, notify = true): void {
     const nextOpacity = opacity === null ? null : clampLiquidOpacity(opacity);
     this.liquidTool.opacity = nextOpacity;
     const targets = this.getTargetLiquidIdsForEdit();
@@ -2820,7 +2881,7 @@ export class ToolController {
       }
       this.isDirty = true;
     }
-    this.onStateChange?.();
+    if (notify) this.onStateChange?.();
   }
 
   updateSelectedLiquidRect(patch: Partial<LiquidRect>): void {

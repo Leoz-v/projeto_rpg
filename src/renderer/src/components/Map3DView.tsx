@@ -765,9 +765,14 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const tools = useMapToolPanel(fogTool, onFogTool, next => {
     if (next === 'pins') cancelAreaPlacement();
   });
-  const { active, panelProps } = tools;
-  const rulerActive = active === 'ruler';
+  const { active, toggle, panelProps } = tools;
+  const hasRuler = map.scene3d !== null;
+  const rulerActive = active === 'ruler' && hasRuler;
   const lightingHudOpen = active === 'lighting';
+
+  useEffect(() => {
+    if (!hasRuler && active === 'ruler') toggle('ruler');
+  }, [hasRuler, active, toggle]);
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !picking ? primarySelectedId : null);
@@ -818,7 +823,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
     const activeFog = isGm && fogTool !== 'none' && !picking;
-    const activeRuler = rulerActive && !activeFog && !picking;
+    const activeRuler = rulerActive && viewer.ruler3d !== null && !activeFog && !picking;
     viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog && !picking);
     viewer.ruler3d?.setActive(activeRuler);
     if (activeFog) {
@@ -990,6 +995,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         onEscape={() => { cancelAreaPlacement(); hudEvents.onCloseHud(); }}
         tools={tools}
         isGm={isGm}
+        showRuler={hasRuler}
         lightIcons={toggleGmLightIcons ? { visible: showGmLightIcons, toggle: toggleGmLightIcons } : undefined}
         targetCount={targetedIds.length}
         onClearTargets={onClearTargets}
