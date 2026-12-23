@@ -29,19 +29,24 @@ function presentItem(item: Item, source: CompendiumEntry['source']): CompendiumE
 type Lists = Pick<Compendium, 'items' | 'species' | 'backgrounds' | 'feats' | 'classes' | 'subclasses' | 'spells' | 'creatures' | 'traps' | 'hazards' | 'afflictions'>;
 
 /** Apresenta as listas do compêndio; o conteúdo da campanha vai para os pacotes da campanha (nota 0232). */
-function presentLists(lists: Lists, source: CompendiumEntry['source'], classNames: ReadonlyMap<string, string>): CompendiumEntry[] {
+function presentLists(lists: Lists, source: CompendiumEntry['source'], classNames: ReadonlyMap<string, string>,
+  revisionOf?: (definition: object) => string | undefined): CompendiumEntry[] {
   const campaign = source === 'campaign';
   const base = { source } as const;
   const character = { ...base, category: 'character' } as const;
   const rules = { ...base, category: 'rules', pack: campaign ? 'campaign-hazards' : 'hazards' } as const;
   const origins: CompendiumPackId = campaign ? 'campaign-origins' : 'origins';
   const progression: CompendiumPackId = campaign ? 'campaign-progression' : 'progression';
-  const present = (entry: { id: string; name: string; description?: string }, kind: string, facts: string[] = []): Pick<CompendiumEntry, 'id' | 'name' | 'description' | 'kind' | 'facts'> => ({
-    id: entry.id, name: entry.name, kind, facts,
+  const origin = (definition: object) => {
+    const studioRevision = revisionOf?.(definition);
+    return studioRevision ? { studioRevision } : {};
+  };
+  const present = (entry: { id: string; name: string; description?: string }, kind: string, facts: string[] = []) => ({
+    id: entry.id, name: entry.name, kind, facts, ...origin(entry),
     ...(entry.description ? { description: entry.description } : {}),
   });
   return [
-    ...lists.items.map(item => presentItem(item, source)),
+    ...lists.items.map(item => ({ ...presentItem(item, source), ...origin(item) })),
     ...lists.spells.map(spell => ({
       ...base, contentKind: 'spell' as const, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
       ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
@@ -73,7 +78,8 @@ const srdIndex = new WeakMap<Compendium, IndexedEntry[]>();
 const campaignIndex = new WeakMap<Compendium, IndexedEntry[]>();
 
 /** Apenas conteúdo publicado entra no índice da campanha. Rascunhos nunca chegam a esta consulta. */
-export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery, packages: readonly ContentPayload[] = []): CompendiumPage {
+export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery,
+  packages: readonly ContentPayload[] = [], revisionOf?: (definition: object) => string | undefined): CompendiumPage {
   let official = srdIndex.get(srd);
   if (!official) {
     official = presentLists(srd, 'srd', new Map(srd.classes.map(entry => [entry.id, entry.name]))).map(index);
@@ -96,17 +102,20 @@ export function browseCompendium(srd: Compendium, catalog: ContentCatalog | unde
       hazards: campaign.hazards.slice(srd.hazards.length),
       afflictions: campaign.afflictions.slice(srd.afflictions.length),
     };
-    custom = presentLists(lists, 'campaign', new Map(campaign.classes.map(entry => [entry.id, entry.name]))).map(index);
+    custom = presentLists(lists, 'campaign', new Map(campaign.classes.map(entry => [entry.id, entry.name])), revisionOf).map(index);
     campaignIndex.set(campaign, custom);
   }
   const entries = [...official, ...custom];
   const packCounts: Partial<Record<CompendiumPackId, number>> = {};
   for (const { entry: { pack } } of entries) packCounts[pack] = (packCounts[pack] ?? 0) + 1;
-  const source = options.source === 'srd' ? official : options.source === 'campaign' ? custom : entries;
+  const source = options.source === 'srd' ? official : options.source === 'all' ? entries : custom;
   const query = searchKey(options.query).trim();
   const terms = query.split(/\s+/).filter(Boolean);
   const results = source
     .filter(({ entry, searchable }) => (!options.pack || entry.pack === options.pack)
+      && (options.source !== 'studio' || (entry.studioRevision !== undefined &&
+        (!options.studioRevision || entry.studioRevision === options.studioRevision)))
+      && (options.source !== 'homebrew' || !entry.studioRevision)
       && (options.category === 'all' || entry.category === options.category) && terms.every(term => searchable.includes(term)))
     .sort((a, b) => Number(b.name.startsWith(query)) - Number(a.name.startsWith(query))
       || collator.compare(a.entry.name, b.entry.name) || a.entry.category.localeCompare(b.entry.category) || a.entry.id.localeCompare(b.entry.id));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadSrdCompendium } from 'rules-engine';
 import { COMPENDIUM_PAGE_SIZE, CompendiumQuerySchema, type CompendiumQuery } from '../shared/compendium-browser';
-import { ContentCatalogSchema } from '../shared/protocol';
+import { ContentCatalogSchema, ContentPayloadSchema } from '../shared/protocol';
 import { browseCompendium } from './compendium-browser';
 
 const srd = loadSrdCompendium();
@@ -12,6 +12,30 @@ const publication = (name: string, revision: number) => ContentCatalogSchema.par
 });
 
 describe('browseCompendium', () => {
+  it('filters active revisions before paging and attributes an override to its published source', () => {
+    const catalog = publication('Frasco editado', 1);
+    const first = 'a'.repeat(64);
+    const second = 'b'.repeat(64);
+    const entries = Array.from({ length: 31 }, (_, i) => ContentPayloadSchema.parse({
+      kind: 'item', definition: { id: i === 0 ? 'homebrew_flask' : 'homebrew_book_' + String(i), name: 'Frasco ' + String(i), kind: 'gear' },
+    }));
+    const revisions = new WeakMap<object, string>();
+    entries.forEach((entry, i) => { revisions.set(entry.definition, i < 28 ? first : second); });
+    const browse = (query: CompendiumQuery) => browseCompendium(srd, catalog, query, entries, def => revisions.get(def));
+    expect(browse({ ...all, source: 'homebrew' }).entries).toMatchObject([{ name: 'Frasco editado' }]);
+    expect(browse({ ...all, source: 'campaign' }).total).toBe(31);
+    const books = { ...all, source: 'studio', category: 'items', query: 'frasco' } as const;
+    expect(browse(books).total).toBe(30);
+    const page = browse({ ...books, studioRevision: first, page: 1 });
+    expect(page.total).toBe(27);
+    expect(page.entries).toHaveLength(3);
+    expect(page.entries.every(entry => entry.studioRevision === first)).toBe(true);
+    expect(browse({ ...books, studioRevision: second }).total).toBe(3);
+    expect(browse({ ...books, studioRevision: 'c'.repeat(64) }).total).toBe(0);
+    expect(CompendiumQuerySchema.safeParse({ ...all, studioRevision: first }).success).toBe(false);
+    expect(CompendiumQuerySchema.safeParse({ ...books, studioRevision: 'bad' }).success).toBe(false);
+  });
+
   it('combines accent-insensitive queries, source and category', () => {
     const published = publication('Frasco do Dragão', 1);
     const query = { ...all, query: 'DRAGAO frasco', category: 'items', source: 'campaign' } as const;
