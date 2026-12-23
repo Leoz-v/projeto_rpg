@@ -288,7 +288,7 @@ test('damage to 0 HP marks the monster dead for everyone, and healing clears it'
   await expect(hud.locator('.hp-summary strong')).toHaveText('3');
 });
 
-async function checkMapToolPanels(page: Page, mode: '2D' | '3D') {
+function mapToolPanelControls(page: Page) {
   const toolbar = page.locator('.map').getByRole('toolbar');
   const tool = (name: string) => toolbar.getByRole('button', { name, exact: true });
   const panels = page.locator('.map-tool-panel');
@@ -308,6 +308,11 @@ async function checkMapToolPanels(page: Page, mode: '2D' | '3D') {
         box.bottom <= map.bottom - 11;
     })).toBe(true);
   };
+  return { toolbar, tool, panels, checkPanel };
+}
+
+async function checkMapToolPanels(page: Page, mode: '2D' | '3D') {
+  const { toolbar, tool, panels, checkPanel } = mapToolPanelControls(page);
   await expect(page.getByRole('region', { name: `Mapa ${mode}: Oficina` })).toBeVisible();
   await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
   await expect(tool('Alvos')).toHaveText('');
@@ -335,6 +340,14 @@ async function checkMapToolPanels(page: Page, mode: '2D' | '3D') {
   }
   await tool('Névoa').click();
   await checkPanel('Névoa');
+  await tool('Luz').click();
+  await checkPanel('Luz');
+  await tool('Luz').click();
+  await expect(panels).toHaveCount(0);
+}
+
+async function checkMapToolPanelResize(page: Page, mode: '2D' | '3D') {
+  const { toolbar, tool, panels, checkPanel } = mapToolPanelControls(page);
   await tool('Luz').click();
   await checkPanel('Luz');
   await page.setViewportSize({ width: 1100, height: 620 });
@@ -365,6 +378,7 @@ test('2D map tools follow their toolbar buttons and stay within the map', async 
   await expect(playerTools).toBeVisible();
   await expect(playerTools.getByRole('button', { name: /Paredes|Névoa/ })).toHaveCount(0);
   await checkMapToolPanels(page, '2D');
+  await checkMapToolPanelResize(page, '2D');
 });
 
 test('3D map tools follow their toolbar buttons and stay within the map', async ({ hostedTable: { gm } }) => {
@@ -373,6 +387,15 @@ test('3D map tools follow their toolbar buttons and stay within the map', async 
   // A geometria dos painéis é local; não abrir outro renderizador 3D no jogador.
   await createSceneMap(gm, 'Oficina', '3D');
   await checkMapToolPanels(page, '3D');
+});
+
+// Redimensionamento e scroll sao um cenario separado: na CI, o WebGL por
+// software pode consumir quase todo o limite de tempo durante as interacoes.
+test('3D map tool panels follow viewport resizing and toolbar scrolling', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createSceneMap(gm, 'Oficina', '3D');
+  await checkMapToolPanelResize(page, '3D');
 });
 
 test('the map retains its token and targets when switching between 2D and 3D', async ({ hostedTable: { gm } }) => {

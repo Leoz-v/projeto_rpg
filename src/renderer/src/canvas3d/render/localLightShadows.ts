@@ -35,9 +35,13 @@ interface LocalShadowCandidate {
   readonly nativeSpot?: boolean;
 }
 
+/** Maximum local light slots in the 32-light shader budget (1 slot reserved for sun). */
+export const MAX_LOCAL_LIGHT_SLOTS = 31;
+
 export function selectLocalShadowSources(sources: readonly LocalShadowCandidate[]): number[] {
-  // Count the hidden point conservatively as a slot; keep headroom for the sun.
-  let extraLightSlots = Math.max(0, 31 - sources.length);
+  // Allocate light slots to shadow-casting candidates first so non-shadowed lights
+  // (such as lava clusters or weaker torches) cannot starve radial shadow casters.
+  let remainingLightSlots = MAX_LOCAL_LIGHT_SLOTS;
   let shadowMaps = MAX_LOCAL_SHADOW_MAPS;
   const selected: number[] = [];
   const candidates = sources
@@ -47,11 +51,10 @@ export function selectLocalShadowSources(sources: readonly LocalShadowCandidate[
       || b.source.baseIntensity - a.source.baseIntensity || b.source.baseRange - a.source.baseRange || a.index - b.index);
   for (const { source, index } of candidates) {
     const cost = source.nativeSpot ? 1 : LOCAL_RADIAL_SHADOW_DIRECTIONS.length;
-    const extra = source.nativeSpot ? 0 : cost;
-    if (shadowMaps < cost || extraLightSlots < extra) continue;
+    if (shadowMaps < cost || remainingLightSlots < cost) continue;
     selected.push(index);
     shadowMaps -= cost;
-    extraLightSlots -= extra;
+    remainingLightSlots -= cost;
   }
   return selected;
 }

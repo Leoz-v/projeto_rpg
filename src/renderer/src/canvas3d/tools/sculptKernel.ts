@@ -329,10 +329,30 @@ export function vertexMatchesMask(
       return true;
     case 'HEIGHT':
       return originalHeight >= settings.maskMinHeight && originalHeight <= settings.maskMaxHeight;
-    case 'UNDERLAY':
-      return grid.inTileBounds(vx, vz) && grid.getUnderlay(vx, vz) === settings.maskMaterialId;
-    case 'OVERLAY':
-      return grid.inTileBounds(vx, vz) && grid.getTile(vx, vz).overlayId === settings.maskMaterialId;
+    case 'UNDERLAY': {
+      for (let dz = -1; dz <= 0; dz++) {
+        for (let dx = -1; dx <= 0; dx++) {
+          const tx = vx + dx;
+          const tz = vz + dz;
+          if (grid.inTileBounds(tx, tz) && grid.getUnderlay(tx, tz) === settings.maskMaterialId) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+    case 'OVERLAY': {
+      for (let dz = -1; dz <= 0; dz++) {
+        for (let dx = -1; dx <= 0; dx++) {
+          const tx = vx + dx;
+          const tz = vz + dz;
+          if (grid.inTileBounds(tx, tz) && grid.getTile(tx, tz).overlayId === settings.maskMaterialId) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
   }
 }
 

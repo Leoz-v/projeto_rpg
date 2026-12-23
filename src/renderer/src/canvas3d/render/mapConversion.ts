@@ -235,20 +235,56 @@ export function createFlat2dGridOverlay(widthTiles: number, lengthTiles: number)
   return { mesh, geometry, material };
 }
 
+/** Limite LRU do cache de capturas 2D (cada canvas 4096×4096 pode consumir ~64 MB). */
+export const MAX_TOP_DOWN_CACHE_ENTRIES = 8;
+
 /** Cache em memória por hash SHA-256 do documento 3D (conteúdo imutável). */
 const topDownCache = new Map<string, Promise<Rendered3dTopDown>>();
+
+function releaseTopDownCanvas(entry: Promise<Rendered3dTopDown>): void {
+  void entry.then(
+    (rendered) => {
+      rendered.canvas.width = 0;
+      rendered.canvas.height = 0;
+    },
+    () => undefined,
+  );
+}
+
+/** Limpa o cache de renderizações 3D→2D e libera os buffers dos canvases. */
+export function clearTopDownCache(): void {
+  for (const entry of topDownCache.values()) {
+    releaseTopDownCanvas(entry);
+  }
+  topDownCache.clear();
+}
 
 /**
  * Renderiza um mapa 3D (`scene3d`) a partir da câmera ortográfica de topo
  * (`top-down`) em um `<canvas>` 2D com dimensão e resolução por tile exatas.
- * Reutiliza o cache por SHA-256 para trocas instantâneas entre 2D e 3D.
+ * Reutiliza o cache LRU por SHA-256 para trocas instantâneas entre 2D e 3D.
  */
 export function render3dMapTo2dCanvas(sceneHash: string, mapName: string): Promise<Rendered3dTopDown> {
   const cached = topDownCache.get(sceneHash);
-  if (cached) return cached;
+  if (cached) {
+    // Atualiza ordem LRU
+    topDownCache.delete(sceneHash);
+    topDownCache.set(sceneHash, cached);
+    return cached;
+  }
+
+  while (topDownCache.size >= MAX_TOP_DOWN_CACHE_ENTRIES) {
+    const oldestKey = topDownCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const evicted = topDownCache.get(oldestKey);
+    topDownCache.delete(oldestKey);
+    if (evicted) releaseTopDownCanvas(evicted);
+  }
 
   const job = render3dMapTo2dCanvasUncached(sceneHash, mapName).catch((err: unknown) => {
-    topDownCache.delete(sceneHash);
+    if (topDownCache.get(sceneHash) === job) {
+      topDownCache.delete(sceneHash);
+    }
     throw err;
   });
   topDownCache.set(sceneHash, job);
@@ -278,6 +314,10 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
     preserveDrawingBuffer: true,
   });
 
+  let surfaceRenderer: TerrainRenderer | null = null;
+  let interiorRenderer: TerrainRenderer | null = null;
+  let liquids: LiquidRenderer | null = null;
+  let lighting: LightingManager | null = null;
   let assets: AssetManager | null = null;
   try {
     const view = new View3D({
@@ -324,9 +364,9 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
     sun.lookAt({ x: spec.cameraX, y: 0, z: spec.cameraZ });
     view.root.addChild(sun);
 
-    const surfaceRenderer = new TerrainRenderer(surfaceGrid, terrainRoot, overlayRoot);
-    const interiorRenderer = new TerrainRenderer(interiorGrid, interiorTerrainRoot, overlayRoot);
-    const liquids = new LiquidRenderer(liquidRoot, interiorLiquidRoot, overlayRoot, surfaceGrid, interiorGrid);
+    surfaceRenderer = new TerrainRenderer(surfaceGrid, terrainRoot, overlayRoot);
+    interiorRenderer = new TerrainRenderer(interiorGrid, interiorTerrainRoot, overlayRoot);
+    liquids = new LiquidRenderer(liquidRoot, interiorLiquidRoot, overlayRoot, surfaceGrid, interiorGrid);
     assets = new AssetManager(surfaceGrid, propsRoot, interiorGrid, interiorPropsRoot);
 
     const interiorDepthFeet = doc.settings.interiorDepthFeet ?? DEFAULT_INTERIOR_DEPTH_FEET;
@@ -370,11 +410,14 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
         sun.fitShadowBounds();
       },
     };
-    const lighting = new LightingManager(lightingHost, lightsRoot);
+    lighting = new LightingManager(lightingHost, lightsRoot);
+    const activeSurfaceRenderer = surfaceRenderer;
+    const activeInteriorRenderer = interiorRenderer;
+    const activeLiquids = liquids;
     lighting.onMoodTintChange = (tintHex) => {
-      surfaceRenderer.setUnlitMoodTint(tintHex);
-      interiorRenderer.setUnlitMoodTint(tintHex);
-      liquids.setUnlitMoodTint(tintHex);
+      activeSurfaceRenderer.setUnlitMoodTint(tintHex);
+      activeInteriorRenderer.setUnlitMoodTint(tintHex);
+      activeLiquids.setUnlitMoodTint(tintHex);
     };
     lighting.setMapBounds(surfaceGrid.width, surfaceGrid.length);
     if (doc.settings.lighting) {
@@ -423,6 +466,10 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
       },
     };
   } finally {
+    lighting?.destroy();
+    liquids?.destroy();
+    surfaceRenderer?.destroy();
+    interiorRenderer?.destroy();
     assets?.destroy();
     app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true });
   }

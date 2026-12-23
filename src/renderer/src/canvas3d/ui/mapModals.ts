@@ -67,6 +67,8 @@ export class MapModalsController {
   private toastTimer: number | null = null;
   private activeModal: 'new' | 'save' | 'load' | null = null;
   private isSaving = false;
+  private readonly onBackdropClick: (e: MouseEvent) => void;
+  private readonly onKeyDown: (e: KeyboardEvent) => void;
 
   // Draft state for New Map modal
   private draft: CreateMapOptions = {
@@ -97,15 +99,33 @@ export class MapModalsController {
     this.toastEl.className = 'studio-toast hidden';
     rootEl.appendChild(this.toastEl);
 
-    this.modalHost.addEventListener('click', (e) => {
+    this.onBackdropClick = (e: MouseEvent): void => {
       if (e.target === this.modalHost) this.close();
-    });
-
-    window.addEventListener('keydown', (e) => {
+    };
+    this.onKeyDown = (e: KeyboardEvent): void => {
       if (e.code === 'Escape' && this.activeModal !== null) {
         this.close();
       }
-    });
+    };
+
+    this.modalHost.addEventListener('click', this.onBackdropClick);
+    window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  get isOpen(): boolean {
+    return this.activeModal !== null;
+  }
+
+  destroy(): void {
+    window.removeEventListener('keydown', this.onKeyDown);
+    this.modalHost.removeEventListener('click', this.onBackdropClick);
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.close();
+    this.modalHost.remove();
+    this.toastEl.remove();
   }
 
   showToast(message: string, isError = false): void {

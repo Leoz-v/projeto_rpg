@@ -85,6 +85,7 @@ export function computePlacedWorldBounds(
     readonly scaleZ: number;
     readonly yOffsetFeet: number;
     readonly localMinY: number;
+    readonly localCenterZ?: number;
     readonly localSizeX: number;
     readonly localSizeY: number;
     readonly localSizeZ: number;
@@ -107,9 +108,10 @@ export function computePlacedWorldBounds(
   const centerRelY = keepAuthoredY
     ? (prop.localMinY + prop.localSizeY * 0.5) * sy
     : prop.localSizeY * 0.5 * sy;
+  const centerRelZ = isWallDecorEntry(prop.entry) ? (prop.localCenterZ ?? 0) * sz : 0;
 
   const q = buildPropRotationQuaternion(rotX, rotY, rotZ);
-  const centerOffset = rotateVec3ByQuat({ x: 0, y: centerRelY, z: 0 }, q);
+  const centerOffset = rotateVec3ByQuat({ x: 0, y: centerRelY, z: centerRelZ }, q);
   const half = computeRotatedAabbHalfExtents(
     prop.localSizeX,
     prop.localSizeY,

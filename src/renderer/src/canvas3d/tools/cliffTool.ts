@@ -75,7 +75,7 @@ export function applyCliffBrush(grid: TerrainGrid, centerTx: number, centerTz: n
         const tz = centerTz + dz;
         if (!grid.inTileBounds(tx, tz)) continue;
         const oId = grid.getTile(tx, tz).overlayId;
-        if (oId === 109 || oId === 110 || oId === 111 || oId === 120 || oId === settings.materialId) {
+        if (oId === 104 || oId === 109 || oId === 110 || oId === 111 || oId === 120 || oId === settings.materialId) {
           seeds.push({ tx, tz });
         }
       }

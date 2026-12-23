@@ -34,7 +34,16 @@ export function escapeHtml(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function sanitizeHexColor(value: string | undefined, fallback = '#ffffff'): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
+  }
+  return fallback;
 }
 
 export function tokenizeSearchQuery(search: string): string[] {

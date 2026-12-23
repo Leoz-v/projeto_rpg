@@ -318,6 +318,7 @@ export class ToolController {
   onSaveShortcut?: () => void;
   private readonly eventAbort = new AbortController();
   onSaveAsShortcut?: () => void;
+  isModalOpen?: () => boolean;
   onLoadShortcut?: () => void;
 
   private isLeftDragging = false;
@@ -1957,8 +1958,17 @@ export class ToolController {
     window.addEventListener('pointercancel', endStroke, { signal });
 
     window.addEventListener('keydown', (e) => {
+      if (this.isModalOpen?.() || document.querySelector('.modal-backdrop:not(.hidden)') !== null) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
@@ -1998,6 +2008,9 @@ export class ToolController {
         }
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
       if (e.code === 'Escape' && this.activeTool === 'ASSET' && this.assetTool.selectedPlacedIds.length > 0) {
         this.selectPlacedProp(null);
         return;
@@ -2014,15 +2027,15 @@ export class ToolController {
           const step = e.shiftKey ? 15 : 90;
           this.rotateAssetAxis('y', step);
         }
-      } else if (e.code === 'KeyF' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+      } else if (e.code === 'KeyF' && this.activeTool === 'ASSET') {
         this.toggleAssetFlipX();
-      } else if (e.code === 'KeyX' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+      } else if (e.code === 'KeyX' && this.activeTool === 'ASSET') {
         const step = e.shiftKey ? 15 : 90;
         this.rotateAssetAxis('x', step);
-      } else if (e.code === 'KeyZ' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+      } else if (e.code === 'KeyZ' && this.activeTool === 'ASSET') {
         const step = e.shiftKey ? 15 : 90;
         this.rotateAssetAxis('z', step);
-      } else if (e.code === 'KeyG' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+      } else if (e.code === 'KeyG' && this.activeTool === 'ASSET') {
         this.setShowRotationGizmo(!this.assetTool.showRotationGizmo);
       } else if (e.code === 'BracketLeft' || e.code === 'Minus') {
         if (this.activeTool === 'LIQUID') {

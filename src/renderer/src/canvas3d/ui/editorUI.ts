@@ -4,7 +4,7 @@
 
 import { confirmThen } from '../../store/confirm';
 import type { Asset3dCatalogStatus } from '../../../../shared/ipc';
-import { heightUnitsToFeet } from '../terrain/constants';
+import { heightUnitsToFeet, MAX_HEIGHT_UNITS, MIN_HEIGHT_UNITS } from '../terrain/constants';
 import {
   LIQUID_PRESETS,
   findAdjacentNeighbor,
@@ -34,6 +34,7 @@ import {
   getCategoryShortLabel,
   getCycledAsset,
   pushRecentAssetKey,
+  sanitizeHexColor,
   type AssetCategoryFilter,
   type AssetRoleFilter,
 } from './assetBrowserHelpers';
@@ -237,6 +238,7 @@ export class EditorUI {
     };
     this.controller.onSaveAsShortcut = () => { this.mapModals.openSaveAsMap(); };
     this.controller.onLoadShortcut = () => { this.mapModals.openLoadMap(); };
+    this.controller.isModalOpen = () => this.mapModals.isOpen;
     this.bindGlobalShortcuts();
 
     this.render();
@@ -314,6 +316,7 @@ export class EditorUI {
     };
     controller.onSaveAsShortcut = () => { ui.mapModals.openSaveAsMap(); };
     controller.onLoadShortcut = () => { ui.mapModals.openLoadMap(); };
+    controller.isModalOpen = () => ui.mapModals.isOpen;
     ui.bindGlobalShortcuts();
     if (vttBridge) ui.bindAssetCatalogStatus();
     ui.render();
@@ -353,11 +356,13 @@ export class EditorUI {
     this.thumbObserver = null;
     this.thumbnailRenderer?.destroy();
     this.thumbnailRenderer = null;
+    this.mapModals.destroy();
     this.controller.onStateChange = undefined;
     this.controller.onHoverChange = undefined;
     this.controller.onSaveShortcut = undefined;
     this.controller.onSaveAsShortcut = undefined;
     this.controller.onLoadShortcut = undefined;
+    this.controller.isModalOpen = undefined;
   }
 
   private bindGlobalShortcuts(): void {
@@ -367,9 +372,16 @@ export class EditorUI {
     window.addEventListener(
       'keydown',
       (e) => {
+        if (this.mapModals.isOpen) return;
         if (this.controller.activeTool !== 'ASSET') return;
         const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
           return;
         }
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -615,8 +627,8 @@ export class EditorUI {
     const shading: TerrainShadingMode = c.renderer.currentShadingMode;
     const camMode: CameraViewMode = c.scene.viewMode;
     const lightPresetLabel = LIGHTING_PRESET_LABELS[c.lighting.settings.preset];
-    const safeMapName = c.mapName.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const saveTargetLabel = describeSaveTarget(c.saveTarget).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const safeMapName = escapeHtml(c.mapName);
+    const saveTargetLabel = escapeHtml(describeSaveTarget(c.saveTarget));
     const saveBtnTitle = c.saveTarget
       ? `Save directly to ${saveTargetLabel} (Ctrl+S)`
       : 'Save map to maps/ or file (Ctrl+S)';
@@ -641,7 +653,7 @@ export class EditorUI {
                    <button class="btn small" data-action="load-map" title="Importar arquivo .vttmap.json para o editor (Ctrl+O)">Importar…</button>
                    <button class="btn small" data-action="save-as-map" title="Exportar arquivo .vttmap.json no disco (Ctrl+Shift+S)">Exportar…</button>
                    <span class="topbar-divider"></span>
-                   <button class="btn small vtt-campaign-btn" data-action="vtt-save" ${this.vttSaving ? 'disabled' : ''} title="Salvar mapa 3D na lista de mapas da mesa (Ctrl+S)">${this.vttSaving ? 'Salvando…' : this.vttBridge.saveLabel}</button>
+                   <button class="btn small vtt-campaign-btn" data-action="vtt-save" ${this.vttSaving ? 'disabled' : ''} title="Salvar mapa 3D na lista de mapas da mesa (Ctrl+S)">${this.vttSaving ? 'Salvando…' : escapeHtml(this.vttBridge.saveLabel)}</button>
                    <button class="btn small vtt-close-btn" data-action="vtt-close" title="Fechar o editor 3D e voltar para a mesa">Voltar</button>`
                 : `<button class="btn small" data-action="new-map" title="Create a new map with custom size & template">Novo</button>
                    <button class="btn small ${c.isDirty ? 'primary' : ''}" data-action="save-map" title="${saveBtnTitle}">Salvar</button>
@@ -995,13 +1007,22 @@ export class EditorUI {
           </select>
         </div>
         ${
-          s.maskMode === 'UNDERLAY' || s.maskMode === 'OVERLAY'
-            ? `<select id="sc-mask-mat">
-                ${(s.maskMode === 'UNDERLAY' ? underlays : overlays)
-                  .map((m) => `<option value="${m.id}" ${s.maskMaterialId === m.id ? 'selected' : ''}>${m.name}</option>`)
-                  .join('')}
-              </select>`
-            : ''
+          s.maskMode === 'HEIGHT'
+            ? `<div class="field">
+                <div class="field-row"><span>Altura mínima</span><strong>${heightUnitsToFeet(s.maskMinHeight).toFixed(1)} ft</strong></div>
+                <input type="range" id="sc-mask-min-h" min="${MIN_HEIGHT_UNITS}" max="${MAX_HEIGHT_UNITS}" step="32" value="${s.maskMinHeight}" />
+              </div>
+              <div class="field">
+                <div class="field-row"><span>Altura máxima</span><strong>${heightUnitsToFeet(s.maskMaxHeight).toFixed(1)} ft</strong></div>
+                <input type="range" id="sc-mask-max-h" min="${MIN_HEIGHT_UNITS}" max="${MAX_HEIGHT_UNITS}" step="32" value="${s.maskMaxHeight}" />
+              </div>`
+            : s.maskMode === 'UNDERLAY' || s.maskMode === 'OVERLAY'
+              ? `<select id="sc-mask-mat">
+                  ${(s.maskMode === 'UNDERLAY' ? underlays : overlays)
+                    .map((m) => `<option value="${m.id}" ${s.maskMaterialId === m.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`)
+                    .join('')}
+                </select>`
+              : ''
         }
         <div class="hint-box">
           Segure <strong>Shift</strong> para inverter a elevação.
@@ -1038,12 +1059,12 @@ export class EditorUI {
       };
     });
 
-    const bindRange = (id: string, onVal: (n: number) => void, format: (n: number) => string): void => {
+    const bindRange = (id: string, onVal: (n: number) => number, format: (n: number) => string): void => {
       const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
       if (!el) return;
       el.oninput = () => {
-        const val = Number(el.value);
-        onVal(val);
+        const val = onVal(Number(el.value));
+        el.value = String(val);
         this.updateSliderReadout(el, format(val));
       };
     };
@@ -1065,6 +1086,8 @@ export class EditorUI {
       (n) => (s.maxSlope = n),
       (n) => (n === 0 ? 'Livre' : `${heightUnitsToFeet(n).toFixed(1)} ft/célula`)
     );
+    bindRange('sc-mask-min-h', (n) => (s.maskMinHeight = Math.min(n, s.maskMaxHeight)), (n) => heightUnitsToFeet(n).toFixed(1) + ' ft');
+    bindRange('sc-mask-max-h', (n) => (s.maskMaxHeight = Math.max(n, s.maskMinHeight)), (n) => heightUnitsToFeet(n).toFixed(1) + ' ft');
 
     const maskSel = this.inspectorEl.querySelector<HTMLSelectElement>('#sc-mask-mode');
     if (maskSel) {
@@ -1606,7 +1629,7 @@ export class EditorUI {
             ${multiSummary}
           </div>
           <div class="grid-2">
-            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${selectedProps.length} selected props with '${a.selectedAsset?.name ?? ''}'">
+            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${selectedProps.length} selected props with '${escapeHtml(a.selectedAsset?.name ?? '')}'">
               Replace Selected (${selectedProps.length})
             </button>
             <button class="btn small" id="as-select-all" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Select all placed props on ${layerLabel} (Ctrl+A)">
@@ -1636,7 +1659,7 @@ export class EditorUI {
             <span>(${selectedProp.tileX.toFixed(1)}, ${selectedProp.tileZ.toFixed(1)})</span>
           </div>
           <div class="field-row">
-            <strong>${selectedProp.entry.name}</strong>
+            <strong>${escapeHtml(selectedProp.entry.name)}</strong>
             <span class="cat-badge">${selectedProp.entry.nominalWidthTiles}×${selectedProp.entry.nominalLengthTiles} (${selectedProp.entry.nominalWidthTiles * 5}×${selectedProp.entry.nominalLengthTiles * 5} ft)</span>
           </div>
           ${
@@ -1652,7 +1675,7 @@ export class EditorUI {
             (() => {
               const lightProfile = classifyPropLightSource(selectedProp.entry);
               if (!lightProfile) return '';
-              const currentColor = selectedProp.lightColor ?? hexCss(lightProfile.color);
+              const currentColor = sanitizeHexColor(selectedProp.lightColor, hexCss(lightProfile.color));
               return `
             <div class="color-row">
               <span>Cor da luz</span>
@@ -1668,10 +1691,10 @@ export class EditorUI {
             })()
           }
           <div class="grid-2">
-            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap this prop in-place with '${a.selectedAsset?.name ?? ''}'">
+            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap this prop in-place with '${escapeHtml(a.selectedAsset?.name ?? '')}'">
               Replace w/ Pick
             </button>
-            <button class="btn small" id="as-replace-all" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${sameTypeCount} '${selectedProp.entry.name}' props on the map">
+            <button class="btn small" id="as-replace-all" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${sameTypeCount} '${escapeHtml(selectedProp.entry.name)}' props on the map">
               Replace All (${sameTypeCount})
             </button>
           </div>
@@ -2565,9 +2588,6 @@ export class EditorUI {
       { label: 'Crimson', hex: '#ff3d4e' },
     ];
 
-    const safeAttr = (str: string): string =>
-      str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-
     this.inspectorEl.innerHTML = `
       <div class="section">
         <div class="section-title">
@@ -2583,11 +2603,11 @@ export class EditorUI {
 
         <div class="field" style="margin-top:8px">
           <div class="field-row"><span>${selectedLight ? 'Selected Light Name' : 'New Light Name'}</span></div>
-          <input type="text" id="lt-cl-name" value="${safeAttr(selectedLight ? selectedLight.name : lt.name)}" maxlength="80" />
+          <input type="text" id="lt-cl-name" value="${escapeHtml(selectedLight ? selectedLight.name : lt.name)}" maxlength="80" />
         </div>
         <div class="color-row">
           <span>${selectedLight ? 'Selected Light Color' : 'New Light Color'}</span>
-          <input type="color" id="lt-cl-col" value="${selectedLight ? selectedLight.color : lt.color}" />
+          <input type="color" id="lt-cl-col" value="${sanitizeHexColor(selectedLight ? selectedLight.color : lt.color, '#ff9442')}" />
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px">
           ${lightSwatches
@@ -2636,9 +2656,9 @@ export class EditorUI {
                   .map(
                     (cl) => `
                   <div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;background:${cl.id === lt.selectedLightId ? 'rgba(99,102,241,0.22)' : 'rgba(255,255,255,0.04)'};border:1px solid ${cl.id === lt.selectedLightId ? 'rgba(129,140,248,0.6)' : 'rgba(255,255,255,0.08)'}">
-                    <input type="color" data-lcol="${cl.id}" value="${cl.color}" title="Edit light color" style="width:24px;height:22px;padding:0;border:none;background:none;cursor:pointer" />
-                    <button type="button" class="btn small" data-lsel="${cl.id}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Select (${cl.tileX.toFixed(1)}, ${cl.tileZ.toFixed(1)})">${safeAttr(cl.name)} <span style="opacity:0.65">${cl.brightFeet}/${cl.dimFeet}ft</span></button>
-                    <button type="button" class="btn small danger" data-ldel="${cl.id}" title="Delete light">×</button>
+                    <input type="color" data-lcol="${escapeHtml(cl.id)}" value="${sanitizeHexColor(cl.color, '#ff9442')}" title="Edit light color" style="width:24px;height:22px;padding:0;border:none;background:none;cursor:pointer" />
+                    <button type="button" class="btn small" data-lsel="${escapeHtml(cl.id)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Select (${cl.tileX.toFixed(1)}, ${cl.tileZ.toFixed(1)})">${escapeHtml(cl.name)} <span style="opacity:0.65">${cl.brightFeet}/${cl.dimFeet}ft</span></button>
+                    <button type="button" class="btn small danger" data-ldel="${escapeHtml(cl.id)}" title="Delete light">×</button>
                   </div>`,
                   )
                   .join('')}
@@ -2696,12 +2716,12 @@ export class EditorUI {
                 <div style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto">
                   ${layerLightProps
                     .map(({ placed, profile }) => {
-                      const col = placed.lightColor ?? hexCss(profile.color);
+                      const col = sanitizeHexColor(placed.lightColor, hexCss(profile.color));
                       return `
                     <div style="display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:rgba(255,255,255,0.04)">
-                      <input type="color" data-pcol="${placed.id}" value="${col}" title="Edit prop light color" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer" />
-                      <span style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${safeAttr(placed.entry.name)} <span style="opacity:0.6">(${placed.tileX.toFixed(0)}, ${placed.tileZ.toFixed(0)})</span></span>
-                      ${placed.lightColor ? `<button type="button" class="btn small" data-presetcol="${placed.id}" title="Restaurar a cor padrão">↺</button>` : ''}
+                      <input type="color" data-pcol="${escapeHtml(placed.id)}" value="${col}" title="Edit prop light color" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer" />
+                      <span style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(placed.entry.name)} <span style="opacity:0.6">(${placed.tileX.toFixed(0)}, ${placed.tileZ.toFixed(0)})</span></span>
+                      ${placed.lightColor ? `<button type="button" class="btn small" data-presetcol="${escapeHtml(placed.id)}" title="Restaurar a cor padrão">↺</button>` : ''}
                     </div>`;
                     })
                     .join('')}
@@ -2729,7 +2749,7 @@ export class EditorUI {
         </div>
         <div class="color-row">
           <span>Cor do sol e da lua</span>
-          <input type="color" id="lt-sun-col" value="${s.sunColor}" />
+          <input type="color" id="lt-sun-col" value="${sanitizeHexColor(s.sunColor, '#fff5e4')}" />
         </div>
         <label class="checkbox-row">
           <input type="checkbox" id="lt-shadows" ${s.shadowsEnabled ? 'checked' : ''} />
@@ -2745,15 +2765,15 @@ export class EditorUI {
         </div>
         <div class="color-row">
           <span>Hemisfério celeste</span>
-          <input type="color" id="lt-sky-col" value="${s.skyColor}" />
+          <input type="color" id="lt-sky-col" value="${sanitizeHexColor(s.skyColor, '#c2d8f0')}" />
         </div>
         <div class="color-row">
           <span>Reflexo do solo</span>
-          <input type="color" id="lt-gnd-col" value="${s.groundColor}" />
+          <input type="color" id="lt-gnd-col" value="${sanitizeHexColor(s.groundColor, '#524839')}" />
         </div>
         <div class="color-row">
           <span>Fundo do céu</span>
-          <input type="color" id="lt-bg-col" value="${s.backdropColor}" />
+          <input type="color" id="lt-bg-col" value="${sanitizeHexColor(s.backdropColor, '#8ea9c4')}" />
         </div>
         <label class="checkbox-row">
           <input type="checkbox" id="lt-fog-en" ${s.fogEnabled ? 'checked' : ''} />
@@ -2761,7 +2781,7 @@ export class EditorUI {
         </label>
         <div class="color-row">
           <span>Cor da névoa</span>
-          <input type="color" id="lt-fog-col" value="${s.fogColor}" />
+          <input type="color" id="lt-fog-col" value="${sanitizeHexColor(s.fogColor, '#99b2c9')}" />
         </div>
       </div>
     `;

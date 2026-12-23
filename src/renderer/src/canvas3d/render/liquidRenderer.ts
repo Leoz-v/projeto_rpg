@@ -891,6 +891,19 @@ export class LiquidRenderer {
     }
   }
 
+  /** Rebuilds and re-uploads all liquid meshes and vision masks after WebGL context loss. */
+  handleContextRestored(): void {
+    for (const rec of this.records.values()) {
+      const oldGeo = rec.mesh.geometry;
+      rec.mesh.geometry = this.buildLiquidQuadGeometry(rec.surface);
+      oldGeo.destroy(true);
+      rec.mesh.invalidate();
+      this.applyRecordVisionMask(rec);
+    }
+    this.overlayLinesMesh?.invalidate();
+    this.previewQuadMesh?.invalidate();
+  }
+
   private applyRecordVisionMask(rec: LiquidMeshRecord): void {
     const mask = this.visionMaskByLayer[rec.surface.layer];
     if (mask) {
