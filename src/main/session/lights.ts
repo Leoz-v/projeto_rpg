@@ -233,6 +233,44 @@ export function setMapPropLight(ctx: SessionContext, playerId: string, role: Rol
   return [{ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: next }];
 }
 
+/** Liga ou apaga em lote as fontes de luz embutidas do mapa 3D (exclusivo do mestre; nota 0321). */
+export function setAllMapPropLights(ctx: SessionContext, data: IntentData<'map_prop_light.set_all'>): PatchOp[] {
+  const map = ctx.map(data.mapId);
+  const uniqueIds = Array.from(new Set(data.propLightIds));
+  const next: PropLightOverrides = { ...map.propLightOverrides };
+  let changed = false;
+
+  if (data.state === 'on') {
+    const clearSet = new Set(uniqueIds);
+    const entries = Object.entries(map.propLightOverrides);
+    const kept = entries.filter(([k]) => !clearSet.has(k));
+    if (kept.length === entries.length) return [];
+    const nextOverrides = Object.fromEntries(kept);
+    return [
+      { op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: nextOverrides },
+      ...recordExploredOps(ctx, { ...map, propLightOverrides: nextOverrides }, Object.values(ctx.current.tokens)),
+    ];
+  }
+
+  let additions = 0;
+  for (const id of uniqueIds) {
+    const cur = next[id];
+    if (cur === 'off' || cur === 'removed') continue;
+    if (!(id in next)) additions++;
+  }
+  if (Object.keys(next).length + additions > MAX_PROP_LIGHT_OVERRIDES) {
+    throw violation(`Limite de ${MAX_PROP_LIGHT_OVERRIDES} overrides de luz por mapa atingido`);
+  }
+  for (const id of uniqueIds) {
+    const cur = next[id];
+    if (cur === 'off' || cur === 'removed') continue;
+    next[id] = 'off';
+    changed = true;
+  }
+  if (!changed) return [];
+  return [{ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: next }];
+}
+
 /** Ajusta uma fonte embutida sem alterar o documento 3D imutável. */
 export function updateMapPropLight(ctx: SessionContext, role: Role, data: IntentData<'map_prop_light.update'>): PatchOp[] {
   if (role !== 'gm') throw notAllowed('Só o mestre pode editar a fonte de luz do mapa');

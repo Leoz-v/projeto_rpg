@@ -316,4 +316,46 @@ describe('HostSession: walls, doors, and token movement collision', () => {
     expect(onRead).toHaveBeenCalledTimes(1);
     expect(onRead).toHaveBeenCalledWith(SCENE_3D_SHA);
   });
+
+  it('batches opening and closing all doors in a single door.set_all intent (GM-only)', () => {
+    const session = setup();
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Castelo', width: 10, height: 10 } });
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+
+    session.handle(GM.playerId, {
+      kind: 'wall.add',
+      data: {
+        mapId,
+        walls: [
+          { x1: 2, y1: 0, x2: 2, y2: 3, kind: 'wall' },
+          { x1: 2, y1: 3, x2: 2, y2: 4, kind: 'door', open: false, locked: false },
+          { x1: 5, y1: 3, x2: 5, y2: 4, kind: 'secret_door', open: false, locked: true },
+        ],
+      },
+    });
+
+    const playerBlocked = session.handle(ANA.playerId, { kind: 'door.set_all', data: { mapId, open: true } });
+    expect(playerBlocked.result.status).toBe('rejected');
+    if (playerBlocked.result.status === 'rejected') expect(playerBlocked.result.code).toBe('not_allowed');
+
+    const beforeView = session.viewFor(ANA.playerId);
+    const opened = session.handle(GM.playerId, { kind: 'door.set_all', data: { mapId, open: true } });
+    expect(opened.result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.walls.map((w) => [w.kind, w.open])).toEqual([
+      ['wall', false],
+      ['door', true],
+      ['secret_door', true],
+    ]);
+    if (opened.change) {
+      expect(applyPatch(beforeView, session.patchFor(opened.change, ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+    }
+
+    const closed = session.handle(GM.playerId, { kind: 'door.set_all', data: { mapId, open: false } });
+    expect(closed.result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.walls.map((w) => [w.kind, w.open])).toEqual([
+      ['wall', false],
+      ['door', false],
+      ['secret_door', false],
+    ]);
+  });
 });

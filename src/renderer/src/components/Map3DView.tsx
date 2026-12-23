@@ -209,7 +209,10 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const cellPx = map.cellPx;
   const mapWidth = map.width;
   const mapHeight = map.height;
-  const mapName = map.name;
+  const mapNameRef = useRef(map.name);
+  useLayoutEffect(() => {
+    mapNameRef.current = map.name;
+  }, [map.name]);
 
   useEffect(() => {
     const element = hostRef.current;
@@ -444,7 +447,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         throw new Error(`Não foi possível carregar o mapa 3D (HTTP ${response.status})`);
       }
       const raw: unknown = await response.json();
-      const doc = parseMapDocument(raw, mapName);
+      const doc = parseMapDocument(raw, mapNameRef.current);
       if (isCancelled()) return;
       setStage('montando o terreno');
 
@@ -734,7 +737,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       latest.current.onStage(null);
       active?.destroy();
     };
-  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents,draftOnly,attempt]);
+  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, hudEvents, draftOnly, attempt]);
 
   const { state, info } = view;
   const globalPlacement=useAreaPlacement();

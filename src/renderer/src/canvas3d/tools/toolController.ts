@@ -64,9 +64,15 @@ import type {
   AssetScalePolicy,
   AssetTransformOptions,
   PlacedAsset,
+  PlacedPropSnapshot,
   WorldLabAssetEntry,
 } from '../render/assetManager';
-import type { LightingManager } from '../render/lightingSystem';
+import type {
+  CustomPointLight,
+  LightingManager,
+  LightingPresetId,
+  LightingSettings,
+} from '../render/lightingSystem';
 import type { LiquidRenderer } from '../render/liquidRenderer';
 import { computeSnappedFootprint, getRotatedFootprint } from '../render/modelScalePolicy';
 import {
@@ -88,10 +94,15 @@ import {
 } from '../render/wallDecoration';
 import type { SceneManager } from '../render/sceneManager';
 import type { BrushMarker, TerrainRenderer } from '../render/terrainRenderer';
-import { autoPaintOverlaySeeds, paintManualOverlay } from './autoTiler';
+import { autoPaintOverlaySeeds, paintManualOverlay, resolveAllAutoSeeds as resolveAllAutoSeedsOnGrid } from './autoTiler';
 import { applyCliffBrush, createDefaultCliffSettings, type CliffSettings } from './cliffTool';
-import type { TerrainHistory} from './history';
-import { TerrainStrokeRecorder } from './history';
+import {
+  EditorHistory,
+  TerrainStrokeRecorder,
+  createTerrainTransactionCommand,
+  isTerrainTransactionEmpty,
+  type TerrainTransaction,
+} from './history';
 import {
   computeGroupDragUpdates,
   computeGroupYawRotationUpdates,
@@ -221,8 +232,7 @@ export class ToolController {
   readonly liquids: LiquidRenderer;
   readonly assets: AssetManager;
   readonly lighting: LightingManager;
-  readonly surfaceHistory: TerrainHistory;
-  readonly interiorHistory: TerrainHistory;
+  readonly editorHistory: EditorHistory;
 
   activeLayer: MapLayerId = 'surface';
   interiorDepthFeet = DEFAULT_INTERIOR_DEPTH_FEET;
@@ -232,7 +242,6 @@ export class ToolController {
   mapName = 'Starter Encounter';
   mapCreatedAt = new Date().toISOString();
   saveTarget: MapSaveTarget | null = null;
-  isDirty = false;
 
   activeTool: ActiveToolId = 'SCULPT';
   readonly sculpt: SculptSettings = createDefaultSculptSettings();
@@ -312,6 +321,7 @@ export class ToolController {
   };
 
   private draggingCustomLight = false;
+  private dragCustomLightBefore: CustomPointLight | null = null;
 
   onHoverChange?: (telemetry: HoverTelemetry) => void;
   onStateChange?: () => void;
@@ -327,6 +337,7 @@ export class ToolController {
   private dragAnchorId: string | null = null;
   private dragPendingCollapseId: string | null = null;
   private dragInitialSnapshots: PropPositionSnapshot[] = [];
+  private dragBeforePropSnapshots: PlacedPropSnapshot[] = [];
   private marqueeSelection: {
     startCanvasX: number;
     startCanvasY: number;
@@ -345,9 +356,11 @@ export class ToolController {
     currentAngleRad: number;
     startAxisDegrees: number;
     snapshots: PropRotationSnapshot[];
+    beforePropSnapshots: PlacedPropSnapshot[];
   } | null = null;
   private strokeRecorder: TerrainStrokeRecorder | null = null;
   private gradeStart: { vx: number; vz: number } | null = null;
+  private gradeDirtyBounds: { minX: number; maxX: number; minZ: number; maxZ: number } | null = null;
   private measureStart: { x: number; y: number; z: number; tx: number; tz: number; hUnits: number } | null = null;
   private lastHoverHit: TerrainPickHit | null = null;
   private lastHoverRay: Ray3 | null = null;
@@ -362,8 +375,8 @@ export class ToolController {
     snapLines: LiquidSnapLine[];
   } | null = null;
   private liquidDragAction:
-    | { kind: 'move'; id: string; startTileX: number; startTileZ: number; origX: number; origZ: number }
-    | { kind: 'resize'; id: string; side: LiquidEdgeSide; origRect: LiquidRect }
+    | { kind: 'move'; id: string; startTileX: number; startTileZ: number; origX: number; origZ: number; beforeSurface: LiquidSurface }
+    | { kind: 'resize'; id: string; side: LiquidEdgeSide; origRect: LiquidRect; beforeSurface: LiquidSurface | null }
     | null = null;
   private hoveredLiquidEdge: LiquidEdgeSide | null = null;
   private activeLiquidSnapLines: LiquidSnapLine[] = [];
@@ -378,8 +391,7 @@ export class ToolController {
     liquids: LiquidRenderer,
     assets: AssetManager,
     lighting: LightingManager,
-    surfaceHistory: TerrainHistory,
-    interiorHistory: TerrainHistory
+    editorHistory: EditorHistory = new EditorHistory()
   ) {
     this.surfaceGrid = surfaceGrid;
     this.interiorGrid = interiorGrid;
@@ -390,8 +402,7 @@ export class ToolController {
     this.assets = assets;
     this.lighting = lighting;
     this.lighting.setEditorGizmosEnabled(true);
-    this.surfaceHistory = surfaceHistory;
-    this.interiorHistory = interiorHistory;
+    this.editorHistory = editorHistory;
 
     this.applyInteriorDepth();
     this.syncLayerVisibility();
@@ -408,9 +419,316 @@ export class ToolController {
     return this.activeLayer === 'interior' ? this.interiorRenderer : this.surfaceRenderer;
   }
 
-  /** Active Undo/Redo history stack for the currently selected layer. */
-  get history(): TerrainHistory {
-    return this.activeLayer === 'interior' ? this.interiorHistory : this.surfaceHistory;
+  /** Unified Undo/Redo command history stack for the entire editor session. */
+  get history(): EditorHistory {
+    return this.editorHistory;
+  }
+
+  /** True whenever the active revision differs from the last saved revision. */
+  get isDirty(): boolean {
+    return this.editorHistory.isDirty;
+  }
+
+  set isDirty(dirty: boolean) {
+    if (dirty) {
+      this.editorHistory.markDirtyUnrecorded();
+    } else {
+      this.editorHistory.markSaved();
+    }
+  }
+
+  private pushTerrainHistory(layer: MapLayerId, tx: TerrainTransaction): void {
+    if (isTerrainTransactionEmpty(tx)) return;
+    const targetGrid = layer === 'interior' ? this.interiorGrid : this.surfaceGrid;
+    const targetRenderer = layer === 'interior' ? this.interiorRenderer : this.surfaceRenderer;
+    this.editorHistory.push(
+      createTerrainTransactionCommand(targetGrid, tx, () => {
+        targetRenderer.syncDirtyChunks();
+        this.syncLayerVisibility();
+        this.liquids.refreshDepths(layer);
+        this.assets.reseatAllOnTerrain(layer);
+        this.syncDynamicLights();
+        this.scene.fitSunShadows();
+        this.refreshSelectionRing();
+        this.onStateChange?.();
+      })
+    );
+  }
+
+  private snapshotPropsByIds(ids: readonly string[]): PlacedPropSnapshot[] {
+    const out: PlacedPropSnapshot[] = [];
+    for (const id of ids) {
+      const snap = this.assets.snapshotPlaced(id);
+      if (snap) out.push(snap);
+    }
+    return out;
+  }
+
+  private async applyPropsSnapshotTransition(
+    from: readonly PlacedPropSnapshot[],
+    to: readonly PlacedPropSnapshot[]
+  ): Promise<void> {
+    const toIds = new Set(to.map((s) => s.id));
+    for (const oldSnap of from) {
+      if (!toIds.has(oldSnap.id)) {
+        this.assets.removeById(oldSnap.id);
+      }
+    }
+    for (const nextSnap of to) {
+      await this.assets.restorePlacedSnapshot(nextSnap);
+    }
+    const validLayerIds = new Set(this.assets.getPlacedForLayer(this.activeLayer).map((p) => p.id));
+    const surviving = this.assetTool.selectedPlacedIds.filter((id) => validLayerIds.has(id));
+    this.assetTool.selectedPlacedIds = surviving;
+    this.assetTool.selectedPlacedId =
+      this.assetTool.selectedPlacedId && surviving.includes(this.assetTool.selectedPlacedId)
+        ? this.assetTool.selectedPlacedId
+        : surviving[surviving.length - 1] ?? null;
+    this.refreshSelectionRing();
+    this.syncDynamicLights();
+    this.scene.fitSunShadows();
+    this.onStateChange?.();
+  }
+
+  private recordPropsCommand(
+    label: string,
+    before: readonly PlacedPropSnapshot[],
+    after: readonly PlacedPropSnapshot[],
+    mergeKey?: string
+  ): void {
+    const beforeCopy = before.map((s) => ({ ...s }));
+    const afterCopy = after.map((s) => ({ ...s }));
+    this.editorHistory.push({
+      label,
+      ...(mergeKey !== undefined ? { mergeKey } : {}),
+      undo: () => this.applyPropsSnapshotTransition(afterCopy, beforeCopy),
+      redo: () => this.applyPropsSnapshotTransition(beforeCopy, afterCopy),
+    });
+  }
+
+  private applyLiquidsSnapshotTransition(
+    from: readonly LiquidSurface[],
+    to: readonly LiquidSurface[]
+  ): void {
+    const toIds = new Set(to.map((s) => s.id));
+    for (const oldS of from) {
+      if (!toIds.has(oldS.id)) {
+        this.liquids.removeSurface(oldS.id);
+      }
+    }
+    for (const nextS of to) {
+      if (this.liquids.getById(nextS.id)) {
+        this.liquids.updateSurface(nextS.id, { ...nextS });
+      } else {
+        this.liquids.addSurface({ ...nextS });
+      }
+    }
+    if (this.liquidTool.selectedLiquidId && !this.liquids.getById(this.liquidTool.selectedLiquidId)) {
+      this.liquidTool.selectedLiquidId = null;
+    }
+    const sel = this.getSelectedLiquid();
+    if (sel) {
+      this.liquidTool.preset = sel.preset;
+      this.liquidTool.levelFeet = sel.levelFeet;
+      this.liquidTool.opacity = sel.opacity ?? null;
+    }
+    this.refreshLiquidOverlay();
+    this.onStateChange?.();
+  }
+
+  private recordLiquidsCommand(
+    label: string,
+    before: readonly LiquidSurface[],
+    after: readonly LiquidSurface[],
+    mergeKey?: string
+  ): void {
+    const beforeCopy = before.map((s) => ({ ...s }));
+    const afterCopy = after.map((s) => ({ ...s }));
+    this.editorHistory.push({
+      label,
+      ...(mergeKey !== undefined ? { mergeKey } : {}),
+      undo: () => {
+        this.applyLiquidsSnapshotTransition(afterCopy, beforeCopy);
+      },
+      redo: () => {
+        this.applyLiquidsSnapshotTransition(beforeCopy, afterCopy);
+      },
+    });
+  }
+
+  private applyCustomLightTransition(
+    from: CustomPointLight | null,
+    to: CustomPointLight | null
+  ): void {
+    if (!to && from) {
+      this.lighting.removeCustomLight(from.id);
+      if (this.lightTool.selectedLightId === from.id) {
+        this.lightTool.selectedLightId = null;
+        this.lighting.setSelectedCustomLightId(null);
+      }
+    } else if (to) {
+      if (this.lighting.getCustomLightById(to.id)) {
+        this.lighting.updateCustomLight(to.id, { ...to });
+      } else {
+        this.lighting.addCustomLight({ ...to });
+      }
+      if (this.lightTool.selectedLightId === to.id) {
+        this.lightTool.name = to.name;
+        this.lightTool.color = to.color;
+        this.lightTool.intensity = to.intensity;
+        this.lightTool.brightFeet = to.brightFeet;
+        this.lightTool.dimFeet = to.dimFeet;
+        this.lightTool.elevationFeet = to.elevationFeet;
+        this.lightTool.flicker = to.flicker;
+      }
+    }
+    this.syncDynamicLights();
+    this.onStateChange?.();
+  }
+
+  private recordCustomLightCommand(
+    label: string,
+    before: CustomPointLight | null,
+    after: CustomPointLight | null,
+    mergeKey?: string
+  ): void {
+    const beforeCopy = before ? { ...before } : null;
+    const afterCopy = after ? { ...after } : null;
+    this.editorHistory.push({
+      label,
+      ...(mergeKey !== undefined ? { mergeKey } : {}),
+      undo: () => {
+        this.applyCustomLightTransition(afterCopy, beforeCopy);
+      },
+      redo: () => {
+        this.applyCustomLightTransition(beforeCopy, afterCopy);
+      },
+    });
+  }
+
+  private applyInteriorDepthValue(depthFeet: number): void {
+    const prevOffset = this.activeLayerOffsetY;
+    this.interiorDepthFeet = depthFeet;
+    this.applyInteriorDepth();
+    const nextOffset = this.activeLayerOffsetY;
+    if (this.activeLayer === 'interior') {
+      this.scene.shiftCameraElevation(nextOffset - prevOffset);
+    }
+    this.syncDynamicLights();
+    this.onStateChange?.();
+  }
+
+  /** Adjusts vertical separation (in feet) of the subterranean Interior layer below Surface. */
+  setInteriorDepthFeet(depthFeet: number): void {
+    const clamped = Math.max(5, Math.min(40, Math.round(depthFeet)));
+    if (clamped === this.interiorDepthFeet) return;
+    const before = this.interiorDepthFeet;
+    this.applyInteriorDepthValue(clamped);
+    this.editorHistory.push({
+      label: 'Adjust Interior Depth',
+      mergeKey: 'interiorDepthFeet',
+      undo: () => {
+        this.applyInteriorDepthValue(before);
+      },
+      redo: () => {
+        this.applyInteriorDepthValue(clamped);
+      },
+    });
+  }
+
+  /** Applies an environment lighting preset as an undoable command. */
+  applyLightingPreset(preset: Exclude<LightingPresetId, 'custom'>): void {
+    const before: LightingSettings = { ...this.lighting.settings };
+    this.lighting.applyPreset(preset);
+    const after: LightingSettings = { ...this.lighting.settings };
+    this.editorHistory.push({
+      label: `Lighting Preset: ${preset}`,
+      undo: () => {
+        this.lighting.loadSettings(before);
+        this.onStateChange?.();
+      },
+      redo: () => {
+        this.lighting.loadSettings(after);
+        this.onStateChange?.();
+      },
+    });
+    this.onStateChange?.();
+  }
+
+  /** Patches environment lighting settings as an undoable (coalesced) command. */
+  patchLightingSettings(patch: Partial<LightingSettings>, mergeKey = 'lighting:env', notify = true): void {
+    const before: LightingSettings = { ...this.lighting.settings };
+    this.lighting.patchSettings(patch);
+    const after: LightingSettings = { ...this.lighting.settings };
+    this.editorHistory.push({
+      label: 'Adjust Environment Lighting',
+      mergeKey,
+      undo: () => {
+        this.lighting.loadSettings(before);
+        this.onStateChange?.();
+      },
+      redo: () => {
+        this.lighting.loadSettings(after);
+        this.onStateChange?.();
+      },
+    });
+    if (notify) this.onStateChange?.();
+  }
+
+  /** Recomputes all auto-tile overlay shapes on the active layer as an undoable command. */
+  resolveAllAutoSeeds(): void {
+    const layer = this.activeLayer;
+    const rec = new TerrainStrokeRecorder(this.grid, 'Resolve All Auto-Tile Shapes');
+    resolveAllAutoSeedsOnGrid(this.grid);
+    const tx = rec.commit(this.grid);
+    this.pushTerrainHistory(layer, tx);
+    this.renderer.syncDirtyChunks();
+    this.onStateChange?.();
+  }
+
+  /** Toggles cave void backing on a placed prop as an undoable command. */
+  setPlacedCaveVoid(propId: string, enabled: boolean): void {
+    const before = this.assets.snapshotPlaced(propId);
+    if (!before || before.caveVoidEnabled === enabled) return;
+    this.assets.setPlacedCaveVoid(propId, enabled);
+    const after = this.assets.snapshotPlaced(propId);
+    if (after) {
+      this.recordPropsCommand('Toggle Cave Void', [before], [after]);
+    }
+    this.onStateChange?.();
+  }
+
+  /** Removes the most recently placed prop on the active layer as an undoable command. */
+  removeLastPlacedPropOnActiveLayer(): PlacedAsset | null {
+    const layerProps = this.assets.getPlacedForLayer(this.activeLayer);
+    const last = layerProps[layerProps.length - 1];
+    if (!last) return null;
+    const snap = this.assets.snapshotPlaced(last.id);
+    const removed = this.assets.removeById(last.id);
+    if (!removed || !snap) return null;
+    if (this.assetTool.selectedPlacedIds.includes(removed.id)) {
+      this.setSelectedPlacedProps(this.assetTool.selectedPlacedIds.filter((id) => id !== removed.id));
+    }
+    this.recordPropsCommand('Remove Last Prop', [snap], []);
+    this.refreshSelectionRing();
+    this.syncDynamicLights();
+    this.scene.fitSunShadows();
+    this.onStateChange?.();
+    return removed;
+  }
+
+  /** Clears all placed props on the active layer as a single undoable command. */
+  clearAllPlacedPropsOnActiveLayer(): number {
+    const layerProps = this.assets.getPlacedForLayer(this.activeLayer);
+    if (layerProps.length === 0) return 0;
+    const snapshots = this.snapshotPropsByIds(layerProps.map((p) => p.id));
+    this.assets.clearAll(this.activeLayer);
+    this.recordPropsCommand('Clear Layer Props', snapshots, []);
+    this.selectPlacedProp(null);
+    this.syncDynamicLights();
+    this.scene.fitSunShadows();
+    this.onStateChange?.();
+    return snapshots.length;
   }
 
   /** World-space Y offset (meters) of the Interior layer below Surface y = 0. */
@@ -428,22 +746,6 @@ export class ToolController {
     this.scene.setInteriorOffsetY(offsetY);
     this.assets.setInteriorOffsetY(offsetY);
     this.scene.overlayRoot.position.y = this.activeLayerOffsetY;
-  }
-
-  /** Adjusts vertical separation (in feet) of the subterranean Interior layer below Surface. */
-  setInteriorDepthFeet(depthFeet: number): void {
-    const clamped = Math.max(5, Math.min(40, Math.round(depthFeet)));
-    if (clamped === this.interiorDepthFeet) return;
-    const prevOffset = this.activeLayerOffsetY;
-    this.interiorDepthFeet = clamped;
-    this.applyInteriorDepth();
-    const nextOffset = this.activeLayerOffsetY;
-    if (this.activeLayer === 'interior') {
-      this.scene.shiftCameraElevation(nextOffset - prevOffset);
-    }
-    this.syncDynamicLights();
-    this.isDirty = true;
-    this.onStateChange?.();
   }
 
   /** Switches active editing & viewing layer between intact Surface terrain and subterranean Interior terrain. */
@@ -606,7 +908,7 @@ export class ToolController {
     });
     this.lightTool.selectedLightId = created.id;
     this.lighting.setSelectedCustomLightId(created.id);
-    this.isDirty = true;
+    this.recordCustomLightCommand('Add Point Light', null, created);
     this.syncDynamicLights();
     this.onStateChange?.();
   }
@@ -626,6 +928,9 @@ export class ToolController {
     }>,
     notify = true,
   ): void {
+    const existing = this.lighting.getCustomLightById(id);
+    if (!existing) return;
+    const before: CustomPointLight = { ...existing };
     const updated = this.lighting.updateCustomLight(id, patch);
     if (!updated) return;
     if (this.lightTool.selectedLightId === id) {
@@ -637,26 +942,34 @@ export class ToolController {
       this.lightTool.elevationFeet = updated.elevationFeet;
       this.lightTool.flicker = updated.flicker;
     }
-    this.isDirty = true;
+    this.recordCustomLightCommand('Update Point Light', before, updated, `light:update:${id}`);
     this.syncDynamicLights();
     if (notify) this.onStateChange?.();
   }
 
   deleteCustomLight(id: string): void {
+    const existing = this.lighting.getCustomLightById(id);
+    if (!existing) return;
+    const before: CustomPointLight = { ...existing };
     if (!this.lighting.removeCustomLight(id)) return;
     if (this.lightTool.selectedLightId === id) {
       this.lightTool.selectedLightId = null;
       this.lighting.setSelectedCustomLightId(null);
     }
-    this.isDirty = true;
+    this.recordCustomLightCommand('Delete Point Light', before, null);
     this.syncDynamicLights();
     this.onStateChange?.();
   }
 
   setPlacedPropLightColor(propId: string, color: string | undefined, notify = true): void {
+    const before = this.assets.snapshotPlaced(propId);
+    if (!before) return;
     const updated = this.assets.setPlacedLightColor(propId, color);
     if (!updated) return;
-    this.isDirty = true;
+    const after = this.assets.snapshotPlaced(propId);
+    if (after) {
+      this.recordPropsCommand('Change Prop Light Color', [before], [after], `prop:lightColor:${propId}`);
+    }
     this.syncDynamicLights();
     if (notify) this.onStateChange?.();
   }
@@ -708,6 +1021,7 @@ export class ToolController {
     this.dragStartClient = null;
     this.strokeRecorder = null;
     this.gradeStart = null;
+    this.gradeDirtyBounds = null;
     this.measureStart = null;
     this.lastHoverHit = null;
     this.assetTool.selectedPlacedId = null;
@@ -715,10 +1029,12 @@ export class ToolController {
     this.dragAnchorId = null;
     this.dragPendingCollapseId = null;
     this.dragInitialSnapshots = [];
+    this.dragBeforePropSnapshots = [];
     this.marqueeSelection = null;
     this.scene.setSelectionBox(null);
     this.lightTool.selectedLightId = null;
     this.draggingCustomLight = false;
+    this.dragCustomLightBefore = null;
     this.lighting.setSelectedCustomLightId(null);
     this.liquidTool.selectedLiquidId = null;
     this.liquidTool.pickingTerrainLevel = false;
@@ -728,8 +1044,7 @@ export class ToolController {
     this.activeLiquidSnapLines = [];
     this.liquidPreviewRect = null;
     this.liquids.setOverlayState(null);
-    this.surfaceHistory.clear();
-    this.interiorHistory.clear();
+    this.editorHistory.clear();
     this.surfaceRenderer.setRulerLine(null, null);
     this.surfaceRenderer.setSelectionRing(null);
     this.surfaceRenderer.setRotationGizmo(null);
@@ -888,20 +1203,21 @@ export class ToolController {
 
   restoreAllHoles(): void {
     if (this.grid.countHoles() === 0) return;
+    const layer = this.activeLayer;
     const rec = new TerrainStrokeRecorder(this.grid, 'Restore All Cutout Holes');
     for (let tz = 0; tz < this.grid.length; tz++) {
       for (let tx = 0; tx < this.grid.width; tx++) {
         this.grid.setHole(tx, tz, false);
       }
     }
-    this.history.push(rec.commit(this.grid));
+    this.pushTerrainHistory(layer, rec.commit(this.grid));
     this.renderer.syncDirtyChunks();
     this.syncLayerVisibility();
-    this.isDirty = true;
     this.onStateChange?.();
   }
 
   clearAllVertexShadows(): void {
+    const layer = this.activeLayer;
     const rec = new TerrainStrokeRecorder(this.grid, 'Clear All Vertex Shadow/AO');
     let changed = false;
     for (let vz = 0; vz <= this.grid.length; vz++) {
@@ -910,9 +1226,8 @@ export class ToolController {
       }
     }
     if (!changed) return;
-    this.history.push(rec.commit(this.grid));
+    this.pushTerrainHistory(layer, rec.commit(this.grid));
     this.renderer.syncDirtyChunks();
-    this.isDirty = true;
     this.onStateChange?.();
   }
 
@@ -1006,6 +1321,7 @@ export class ToolController {
   deleteSelectedPlacedProps(): number {
     const ids = [...this.assetTool.selectedPlacedIds];
     if (ids.length === 0) return 0;
+    const before = this.snapshotPropsByIds(ids);
     let removedCount = 0;
     for (const id of ids) {
       if (this.assets.removeById(id)) {
@@ -1017,7 +1333,7 @@ export class ToolController {
     this.hoveredGizmoAxis = null;
     this.gizmoDrag = null;
     if (removedCount > 0) {
-      this.isDirty = true;
+      this.recordPropsCommand('Delete Prop(s)', before, []);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1036,7 +1352,8 @@ export class ToolController {
       if (copy) copies.push(copy);
     }
     if (copies.length > 0) {
-      this.isDirty = true;
+      const after = this.snapshotPropsByIds(copies.map((c) => c.id));
+      this.recordPropsCommand('Duplicate Prop(s)', [], after);
       this.setSelectedPlacedProps(copies.map((c) => c.id));
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1130,10 +1447,13 @@ export class ToolController {
     this.assetTool.decoration = decoration;
     const selected = this.getSelectedPlacedProps();
     if (selected.length > 0) {
+      const ids = selected.map((p) => p.id);
+      const before = this.snapshotPropsByIds(ids);
       for (const p of selected) {
         this.assets.setPropDecoration(p.id, decoration);
       }
-      this.isDirty = true;
+      const after = this.snapshotPropsByIds(ids);
+      this.recordPropsCommand('Toggle Prop Decoration', before, after);
     }
     this.onStateChange?.();
   }
@@ -1150,6 +1470,8 @@ export class ToolController {
 
     const selected = this.getSelectedPlacedProps();
     if (selected.length > 1) {
+      const ids = selected.map((p) => p.id);
+      const before = this.snapshotPropsByIds(ids);
       if (axis === 'y') {
         const snapshots: PropRotationSnapshot[] = selected.map((p) => ({
           id: p.id,
@@ -1186,7 +1508,8 @@ export class ToolController {
           });
         }
       }
-      this.isDirty = true;
+      const after = this.snapshotPropsByIds(ids);
+      this.recordPropsCommand('Rotate Props', before, after, `prop:rotate:${axis}`);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1230,10 +1553,13 @@ export class ToolController {
     const a = this.assetTool;
     const selected = this.getSelectedPlacedProps();
     if (selected.length > 0) {
+      const ids = selected.map((p) => p.id);
+      const before = this.snapshotPropsByIds(ids);
       for (const p of selected) {
         this.assets.updatePlacedTransform(p.id, { yOffsetFeet });
       }
-      this.isDirty = true;
+      const after = this.snapshotPropsByIds(ids);
+      this.recordPropsCommand('Adjust Prop Elevation', before, after, `prop:elev:${ids.join(',')}`);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1248,6 +1574,8 @@ export class ToolController {
     const a = this.assetTool;
     const selected = this.getSelectedPlacedProps();
     if (selected.length > 0) {
+      const ids = selected.map((p) => p.id);
+      const before = this.snapshotPropsByIds(ids);
       for (const p of selected) {
         this.assets.updatePlacedTransform(p.id, {
           rotationDegrees: a.rotationDegrees,
@@ -1260,7 +1588,8 @@ export class ToolController {
           scaleZ: a.scaleZ,
         });
       }
-      this.isDirty = true;
+      const after = this.snapshotPropsByIds(ids);
+      this.recordPropsCommand('Transform Prop(s)', before, after, `prop:transform:${ids.join(',')}`);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1273,10 +1602,12 @@ export class ToolController {
     const selected = this.getSelectedPlacedProps();
     if (selected.length === 0 || !selectedAsset) return;
     const ids = selected.map((p) => p.id);
+    const before = this.snapshotPropsByIds(ids);
     for (const id of ids) {
       await this.assets.replacePlacedAsset(id, selectedAsset, preserveScaleOnReplace);
     }
-    this.isDirty = true;
+    const after = this.snapshotPropsByIds(ids);
+    this.recordPropsCommand('Replace Prop(s)', before, after);
     this.setSelectedPlacedProps(ids, this.assetTool.selectedPlacedId);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
@@ -1287,39 +1618,27 @@ export class ToolController {
     const { selectedPlacedId, selectedAsset, preserveScaleOnReplace } = this.assetTool;
     const current = this.assets.getById(selectedPlacedId);
     if (!current || !selectedAsset) return;
+    const targetIds = this.assets.placedAssets
+      .filter((p) => p.entry.key === current.entry.key)
+      .map((p) => p.id);
+    const before = this.snapshotPropsByIds(targetIds);
     await this.assets.replaceAllOfKey(current.entry.key, selectedAsset, preserveScaleOnReplace);
-    this.isDirty = true;
+    const after = this.snapshotPropsByIds(targetIds);
+    this.recordPropsCommand('Replace All Matching Props', before, after);
     this.setSelectedPlacedProps(this.assetTool.selectedPlacedIds, selectedPlacedId);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
     this.onStateChange?.();
   }
 
-  undo(): void {
-    const tx = this.history.undo(this.grid);
-    if (tx) {
-      this.renderer.syncDirtyChunks();
-      this.syncLayerVisibility();
-      this.liquids.refreshDepths(this.activeLayer);
-      this.assets.reseatAllOnTerrain(this.activeLayer);
-      this.syncDynamicLights();
-      this.scene.fitSunShadows();
-      this.refreshSelectionRing();
-      this.onStateChange?.();
-    }
+  async undo(): Promise<boolean> {
+    const cmd = await this.editorHistory.undo();
+    return cmd !== null;
   }
 
-  redo(): void {
-    const tx = this.history.redo(this.grid);
-    if (tx) {
-      this.renderer.syncDirtyChunks();
-      this.syncLayerVisibility();
-      this.liquids.refreshDepths(this.activeLayer);
-      this.assets.reseatAllOnTerrain(this.activeLayer);
-      this.syncDynamicLights();
-      this.refreshSelectionRing();
-      this.onStateChange?.();
-    }
+  async redo(): Promise<boolean> {
+    const cmd = await this.editorHistory.redo();
+    return cmd !== null;
   }
 
   selectCatalogAsset(entry: WorldLabAssetEntry | null): void {
@@ -1581,7 +1900,6 @@ export class ToolController {
             this.assetTool.rotationZDegrees = nextDeg;
             this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationZDegrees: nextDeg });
           }
-          this.isDirty = true;
           this.refreshSelectionRing();
           this.onStateChange?.();
         }
@@ -1732,6 +2050,7 @@ export class ToolController {
         if (picked) {
           this.selectCustomLight(picked.id);
           this.draggingCustomLight = true;
+          this.dragCustomLightBefore = { ...picked };
         } else {
           this.selectCustomLight(null);
         }
@@ -1773,6 +2092,7 @@ export class ToolController {
         this.strokeRecorder = new TerrainStrokeRecorder(this.grid, `Sculpt: ${this.sculpt.mode}`);
         if (this.sculpt.mode === 'GRADE') {
           this.gradeStart = { vx: hit.vertexX, vz: hit.vertexZ };
+          this.gradeDirtyBounds = null;
         } else {
           this.stampSculpt(hit, e.shiftKey);
         }
@@ -1805,13 +2125,36 @@ export class ToolController {
       }
       if (this.draggingCustomLight) {
         this.draggingCustomLight = false;
-        this.isDirty = true;
+        const before = this.dragCustomLightBefore;
+        this.dragCustomLightBefore = null;
+        if (before) {
+          const after = this.lighting.getCustomLightById(before.id);
+          if (after && (after.tileX !== before.tileX || after.tileZ !== before.tileZ)) {
+            this.recordCustomLightCommand('Move Point Light', before, after);
+          }
+        }
         this.syncDynamicLights();
         this.onStateChange?.();
       }
       if (this.gizmoDrag) {
+        const drag = this.gizmoDrag;
         this.gizmoDrag = null;
         canvas.style.cursor = this.hoveredGizmoAxis ? 'grab' : '';
+        const after = this.snapshotPropsByIds(drag.beforePropSnapshots.map((s) => s.id));
+        const changed = drag.beforePropSnapshots.some((b, idx) => {
+          const a = after[idx];
+          return (
+            a !== undefined &&
+            (a.rotationDegrees !== b.rotationDegrees ||
+              a.rotationXDegrees !== b.rotationXDegrees ||
+              a.rotationZDegrees !== b.rotationZDegrees ||
+              a.tileX !== b.tileX ||
+              a.tileZ !== b.tileZ)
+          );
+        });
+        if (changed) {
+          this.recordPropsCommand('Rotate Prop(s)', drag.beforePropSnapshots, after);
+        }
         this.refreshSelectionRing();
         this.syncDynamicLights();
         this.scene.fitSunShadows();
@@ -1846,14 +2189,17 @@ export class ToolController {
       if (this.draggingPlacedProp) {
         const moved = this.dragActivated;
         const collapseId = this.dragPendingCollapseId;
+        const beforeSnaps = this.dragBeforePropSnapshots;
         this.draggingPlacedProp = false;
         this.dragActivated = false;
         this.dragStartClient = null;
         this.dragAnchorId = null;
         this.dragPendingCollapseId = null;
         this.dragInitialSnapshots = [];
+        this.dragBeforePropSnapshots = [];
         if (moved) {
-          this.isDirty = true;
+          const afterSnaps = this.snapshotPropsByIds(beforeSnaps.map((s) => s.id));
+          this.recordPropsCommand('Move Prop(s)', beforeSnaps, afterSnaps);
           this.syncDynamicLights();
           this.scene.fitSunShadows();
           this.onStateChange?.();
@@ -1864,19 +2210,13 @@ export class ToolController {
       if (!this.isLeftDragging) return;
       this.isLeftDragging = false;
       this.gradeStart = null;
+      this.gradeDirtyBounds = null;
       this.lastPaintTile = null;
       if (this.strokeRecorder) {
+        const layer = this.activeLayer;
         const tx = this.strokeRecorder.commit(this.grid);
-        this.history.push(tx);
+        this.pushTerrainHistory(layer, tx);
         this.strokeRecorder = null;
-        if (
-          tx.heights.length > 0 ||
-          tx.tiles.length > 0 ||
-          tx.holes.length > 0 ||
-          tx.shades.length > 0
-        ) {
-          this.isDirty = true;
-        }
         if (tx.heights.length > 0) {
           this.assets.reseatAllOnTerrain(this.activeLayer);
           this.refreshSelectionRing();
@@ -1919,13 +2259,13 @@ export class ToolController {
       }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         e.preventDefault();
-        if (e.shiftKey) this.redo();
-        else this.undo();
+        if (e.shiftKey) void this.redo();
+        else void this.undo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
         e.preventDefault();
-        this.redo();
+        void this.redo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA' && this.activeTool === 'ASSET') {
@@ -2014,17 +2354,20 @@ export class ToolController {
     const a = this.assetTool;
     const selected = this.getSelectedPlacedProps();
     if (selected.length > 1) {
+      const ids = selected.map((p) => p.id);
+      const before = this.snapshotPropsByIds(ids);
       for (const p of selected) {
         const sx = Math.max(0.2, Math.min(5, Number((p.scaleX * factor).toFixed(2))));
         const sy = Math.max(0.2, Math.min(5, Number((p.scaleY * factor).toFixed(2))));
         const sz = Math.max(0.2, Math.min(5, Number((p.scaleZ * factor).toFixed(2))));
         this.assets.updatePlacedTransform(p.id, { scaleX: sx, scaleY: sy, scaleZ: sz });
       }
+      const after = this.snapshotPropsByIds(ids);
+      this.recordPropsCommand('Scale Props', before, after, `prop:scale:${ids.join(',')}`);
       const primary = this.assets.getById(a.selectedPlacedId) ?? selected[selected.length - 1]!;
       a.scaleX = primary.scaleX;
       a.scaleY = primary.scaleY;
       a.scaleZ = primary.scaleZ;
-      this.isDirty = true;
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -2096,8 +2439,23 @@ export class ToolController {
 
     if (this.activeTool === 'SCULPT') {
       if (this.sculpt.mode === 'GRADE' && this.gradeStart && this.strokeRecorder) {
-        this.grid.heights.set(this.strokeRecorder.initialHeights);
-        this.grid.markAllDirty();
+        const initHeights = this.strokeRecorder.initialHeights;
+        if (this.gradeDirtyBounds) {
+          const { minX, maxX, minZ, maxZ } = this.gradeDirtyBounds;
+          for (let vz = minZ; vz <= maxZ; vz++) {
+            for (let vx = minX; vx <= maxX; vx++) {
+              const orig = initHeights[this.grid.vertexIndex(vx, vz)] ?? 0;
+              this.grid.setHeight(vx, vz, orig);
+            }
+          }
+        }
+        const radius = Math.max(1, this.sculpt.radius);
+        this.gradeDirtyBounds = {
+          minX: Math.max(0, Math.min(this.gradeStart.vx, hit.vertexX) - radius),
+          maxX: Math.min(this.grid.width, Math.max(this.gradeStart.vx, hit.vertexX) + radius),
+          minZ: Math.max(0, Math.min(this.gradeStart.vz, hit.vertexZ) - radius),
+          maxZ: Math.min(this.grid.length, Math.max(this.gradeStart.vz, hit.vertexZ) + radius),
+        };
         applyGradeStroke(
           this.grid,
           this.gradeStart.vx,
@@ -2105,7 +2463,7 @@ export class ToolController {
           hit.vertexX,
           hit.vertexZ,
           this.sculpt,
-          this.strokeRecorder.initialHeights
+          initHeights
         );
         this.renderer.syncDirtyChunks();
       } else {
@@ -2309,19 +2667,23 @@ export class ToolController {
       tileZ: p.tileZ,
       yOffsetFeet: p.yOffsetFeet,
     }));
+    this.dragBeforePropSnapshots = this.snapshotPropsByIds(selected.map((p) => p.id));
   }
 
   private handleAssetPointerDown(hit: TerrainPickHit | null, ray: Ray3, e: PointerEvent): void {
     // Alt+Click always deletes picked/nearest placed prop (raycast picks top stacked prop first!)
     if (e.altKey) {
       const target = this.assets.pickPlacedByRay(ray) ?? (hit ? this.assets.findNearest(hit.tileFloatX, hit.tileFloatZ, 1.5) : null);
+      const before = target ? this.assets.snapshotPlaced(target.id) : null;
       const removed = target ? this.assets.removeById(target.id) : null;
       if (removed) {
+        if (before) {
+          this.recordPropsCommand('Delete Prop', [before], []);
+        }
         if (this.assetTool.selectedPlacedIds.includes(removed.id)) {
           const remaining = this.assetTool.selectedPlacedIds.filter((id) => id !== removed.id);
           this.setSelectedPlacedProps(remaining);
         }
-        this.isDirty = true;
         this.refreshSelectionRing();
         this.syncDynamicLights();
         this.scene.fitSunShadows();
@@ -2345,6 +2707,7 @@ export class ToolController {
         rotationXDegrees: p.rotationXDegrees,
         rotationZDegrees: p.rotationZDegrees,
       }));
+      const beforePropSnapshots = this.snapshotPropsByIds(selected.map((p) => p.id));
       const worldCenter: Vec3 = {
         x: activeAnchor.x,
         y: activeAnchor.y + this.activeLayerOffsetY,
@@ -2370,6 +2733,7 @@ export class ToolController {
         currentAngleRad: gizmoPick.angleRad,
         startAxisDegrees,
         snapshots,
+        beforePropSnapshots,
       };
       this.hoveredGizmoAxis = gizmoPick.axis;
       this.scene.app.canvas.style.cursor = 'grabbing';
@@ -2427,10 +2791,14 @@ export class ToolController {
         (hit ? this.assets.findNearest(hit.tileFloatX, hit.tileFloatZ, 1.6) : null);
       const replacement = this.assetTool.selectedAsset;
       if (target && replacement) {
+        const before = this.assets.snapshotPlaced(target.id);
         void this.assets
           .replacePlacedAsset(target.id, replacement, this.assetTool.preserveScaleOnReplace)
           .then(() => {
-            this.isDirty = true;
+            const after = this.assets.snapshotPlaced(target.id);
+            if (before && after) {
+              this.recordPropsCommand('Replace Prop', [before], [after]);
+            }
             this.selectPlacedProp(target.id);
             this.syncDynamicLights();
             this.scene.fitSunShadows();
@@ -2457,9 +2825,12 @@ export class ToolController {
           yOffsetFeet: stackHit.yOffsetFeet + this.assetTool.yOffsetFeet,
         })
         .then((placed) => {
+          const after = this.assets.snapshotPlaced(placed.id);
+          if (after) {
+            this.recordPropsCommand(`Place ${entry.name}`, [], [after]);
+          }
           this.assetTool.selectedPlacedId = placed.id;
           this.assetTool.selectedPlacedIds = [placed.id];
-          this.isDirty = true;
           this.refreshSelectionRing();
           this.syncDynamicLights();
           this.scene.fitSunShadows();
@@ -2490,9 +2861,12 @@ export class ToolController {
           : {}),
       })
       .then((placed) => {
+        const after = this.assets.snapshotPlaced(placed.id);
+        if (after) {
+          this.recordPropsCommand(`Place ${entry.name}`, [], [after]);
+        }
         this.assetTool.selectedPlacedId = placed.id;
         this.assetTool.selectedPlacedIds = [placed.id];
-        this.isDirty = true;
         this.refreshSelectionRing();
         this.syncDynamicLights();
         this.scene.fitSunShadows();
@@ -2773,10 +3147,12 @@ export class ToolController {
     this.liquidTool.opacity = null;
     const targets = this.getTargetLiquidIdsForEdit();
     if (targets.length > 0) {
+      const before = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
       for (const id of targets) {
         this.liquids.updateSurface(id, { preset, opacity: undefined });
       }
-      this.isDirty = true;
+      const after = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
+      this.recordLiquidsCommand('Change Liquid Type', before, after);
     }
     this.refreshLiquidOverlay();
     this.onStateChange?.();
@@ -2787,10 +3163,12 @@ export class ToolController {
     this.liquidTool.levelFeet = clamped;
     const targets = this.getTargetLiquidIdsForEdit();
     if (targets.length > 0) {
+      const before = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
       for (const id of targets) {
         this.liquids.updateSurface(id, { levelFeet: clamped });
       }
-      this.isDirty = true;
+      const after = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
+      this.recordLiquidsCommand('Adjust Liquid Level', before, after, `liquid:level:${targets.join(',')}`);
     }
     this.refreshLiquidOverlay();
     this.onStateChange?.();
@@ -2805,10 +3183,12 @@ export class ToolController {
     this.liquidTool.opacity = nextOpacity;
     const targets = this.getTargetLiquidIdsForEdit();
     if (targets.length > 0) {
+      const before = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
       for (const id of targets) {
         this.liquids.updateSurface(id, { opacity: nextOpacity ?? undefined });
       }
-      this.isDirty = true;
+      const after = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
+      this.recordLiquidsCommand('Adjust Liquid Opacity', before, after, `liquid:opacity:${targets.join(',')}`);
     }
     this.onStateChange?.();
   }
@@ -2816,6 +3196,7 @@ export class ToolController {
   updateSelectedLiquidRect(patch: Partial<LiquidRect>): void {
     const sel = this.getSelectedLiquid();
     if (!sel) return;
+    const before = { ...sel };
     const clamped = clampLiquidRectToMap(
       {
         x: patch.x ?? sel.x,
@@ -2826,8 +3207,10 @@ export class ToolController {
       this.grid.width,
       this.grid.length
     );
-    this.liquids.updateSurface(sel.id, clamped);
-    this.isDirty = true;
+    const updated = this.liquids.updateSurface(sel.id, clamped);
+    if (updated) {
+      this.recordLiquidsCommand('Resize Liquid', [before], [{ ...updated }], `liquid:rect:${sel.id}`);
+    }
     this.refreshLiquidOverlay();
     this.onStateChange?.();
   }
@@ -2853,15 +3236,19 @@ export class ToolController {
       levelFeet: this.liquidTool.levelFeet,
       ...(this.liquidTool.opacity !== null ? { opacity: this.liquidTool.opacity } : {}),
     });
+    this.recordLiquidsCommand('Add Liquid Surface', [], [{ ...created }]);
     this.liquidTool.selectedLiquidId = created.id;
     this.liquidTool.subMode = 'edit';
-    this.isDirty = true;
     this.refreshLiquidOverlay();
     this.onStateChange?.();
     return created;
   }
 
-  continueSelectedLiquid(side: LiquidEdgeSide, extensionTiles = this.liquidTool.continueSpan): LiquidSurface | null {
+  continueSelectedLiquid(
+    side: LiquidEdgeSide,
+    extensionTiles = this.liquidTool.continueSpan,
+    recordHistory = true
+  ): LiquidSurface | null {
     const sel = this.getSelectedLiquid();
     if (!sel) return null;
     const next = createContinuedLiquid(
@@ -2874,10 +3261,12 @@ export class ToolController {
     );
     if (!next) return null;
     const added = this.liquids.addSurface(next);
+    if (recordHistory) {
+      this.recordLiquidsCommand('Continue Liquid Surface', [], [{ ...added }]);
+    }
     this.liquidTool.selectedLiquidId = added.id;
     this.liquidTool.levelFeet = added.levelFeet;
     this.liquidTool.preset = added.preset;
-    this.isDirty = true;
     this.refreshLiquidOverlay();
     this.onStateChange?.();
     return added;
@@ -2904,8 +3293,8 @@ export class ToolController {
       ...offsetRect,
       id: this.liquids.allocateId(),
     });
+    this.recordLiquidsCommand('Duplicate Liquid Surface', [], [{ ...created }]);
     this.liquidTool.selectedLiquidId = created.id;
-    this.isDirty = true;
     this.refreshLiquidOverlay();
     this.onStateChange?.();
     return created;
@@ -2917,11 +3306,14 @@ export class ToolController {
   }
 
   deleteLiquidById(id: string): void {
+    const existing = this.liquids.getById(id);
+    if (!existing) return;
+    const before = { ...existing };
     if (!this.liquids.removeSurface(id)) return;
     if (this.liquidTool.selectedLiquidId === id) {
       this.liquidTool.selectedLiquidId = null;
     }
-    this.isDirty = true;
+    this.recordLiquidsCommand('Delete Liquid Surface', [before], []);
     this.refreshLiquidOverlay();
     this.onStateChange?.();
   }
@@ -3003,13 +3395,14 @@ export class ToolController {
         if (edge) {
           if (e.shiftKey) {
             // Shift+drag an edge handle to pull out a new flush-connected segment!
-            const continued = this.continueSelectedLiquid(edge, MIN_LIQUID_SIZE_TILES);
+            const continued = this.continueSelectedLiquid(edge, MIN_LIQUID_SIZE_TILES, false);
             if (continued) {
               this.liquidDragAction = {
                 kind: 'resize',
                 id: continued.id,
                 side: edge,
                 origRect: { x: continued.x, z: continued.z, width: continued.width, length: continued.length },
+                beforeSurface: null,
               };
             }
             return;
@@ -3019,6 +3412,7 @@ export class ToolController {
             id: sel.id,
             side: edge,
             origRect: { x: sel.x, z: sel.z, width: sel.width, length: sel.length },
+            beforeSurface: { ...sel },
           };
           return;
         }
@@ -3033,6 +3427,7 @@ export class ToolController {
           startTileZ: picked.tileZ,
           origX: picked.surface.x,
           origZ: picked.surface.z,
+          beforeSurface: { ...picked.surface },
         };
       } else {
         this.selectLiquid(null);
@@ -3151,7 +3546,6 @@ export class ToolController {
         const clamped = clampLiquidRectToMap(nextRect, this.grid.width, this.grid.length);
         this.liquids.updateSurface(target.id, clamped);
         this.activeLiquidSnapLines = snapLines;
-        this.isDirty = true;
         this.refreshLiquidOverlay();
         return;
       }
@@ -3204,7 +3598,6 @@ export class ToolController {
           length: roundCoord(length),
         });
         this.activeLiquidSnapLines = snapLines;
-        this.isDirty = true;
         this.refreshLiquidOverlay();
         return;
       }
@@ -3312,16 +3705,35 @@ export class ToolController {
         levelFeet: start.levelFeet,
         ...(this.liquidTool.opacity !== null ? { opacity: this.liquidTool.opacity } : {}),
       });
+      this.recordLiquidsCommand('Draw Liquid Surface', [], [{ ...created }]);
       this.liquidTool.selectedLiquidId = created.id;
-      this.isDirty = true;
       this.refreshLiquidOverlay();
       this.onStateChange?.();
       return;
     }
 
     if (this.liquidDragAction) {
+      const action = this.liquidDragAction;
       this.liquidDragAction = null;
       this.activeLiquidSnapLines = [];
+      const current = this.liquids.getById(action.id);
+      if (current) {
+        const before = action.beforeSurface;
+        if (!before) {
+          this.recordLiquidsCommand('Continue Liquid Surface', [], [{ ...current }]);
+        } else if (
+          before.x !== current.x ||
+          before.z !== current.z ||
+          before.width !== current.width ||
+          before.length !== current.length
+        ) {
+          this.recordLiquidsCommand(
+            action.kind === 'move' ? 'Move Liquid Surface' : 'Resize Liquid Surface',
+            [before],
+            [{ ...current }]
+          );
+        }
+      }
       this.refreshLiquidOverlay();
       this.onStateChange?.();
     }

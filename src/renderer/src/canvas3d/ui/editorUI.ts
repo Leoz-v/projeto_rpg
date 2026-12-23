@@ -48,7 +48,6 @@ import { classifyAmbientAnimation } from '../render/objectAnimator';
 import type { CameraViewMode } from '../render/sceneManager';
 import type { TerrainShadingMode } from '../render/terrainRenderer';
 import { isWallDecorEntry, type WallDecorMode, type WallEdgeAlign } from '../render/wallDecoration';
-import { resolveAllAutoSeeds } from '../tools/autoTiler';
 import type { TerrainCliffMode } from '../tools/cliffTool';
 import {
   SCULPT_PRESETS,
@@ -162,6 +161,8 @@ export class EditorUI {
   private assetFoldersBusy = false;
   private assetCatalogStatus: Asset3dCatalogStatus = { phase: 'idle' };
   private unsubscribeAssetCatalog: (() => void) | null = null;
+  private lastStatusLeftKey = '';
+  private lastStatusRightKey = '';
 
   private bindAssetCatalogStatus(): void {
     let eventReceived = false;
@@ -300,6 +301,8 @@ export class EditorUI {
       assetFoldersBusy: false,
       assetCatalogStatus: { phase: 'idle' },
       unsubscribeAssetCatalog: null,
+      lastStatusLeftKey: '',
+      lastStatusRightKey: '',
     });
     controller.onStateChange = () => { ui.render(); };
     controller.onHoverChange = (telemetry) => { ui.renderStatus(telemetry); };
@@ -721,8 +724,8 @@ export class EditorUI {
       });
     };
 
-    bind('undo', () => { c.undo(); });
-    bind('redo', () => { c.redo(); });
+    bind('undo', () => { void c.undo(); });
+    bind('redo', () => { void c.redo(); });
     bind('toggle-grid', () => {
       c.setGridVisible(!c.renderer.gridVisible);
     });
@@ -737,9 +740,7 @@ export class EditorUI {
       const cur = c.lighting.settings.preset;
       const idx = cur === 'custom' ? -1 : LIGHTING_PRESET_ORDER.indexOf(cur);
       const next = LIGHTING_PRESET_ORDER[(idx + 1) % LIGHTING_PRESET_ORDER.length]!;
-      c.lighting.applyPreset(next);
-      c.isDirty = true;
-      this.render();
+      c.applyLightingPreset(next);
     });
     bind('toggle-shading', () => {
       const next: TerrainShadingMode =
@@ -1187,9 +1188,7 @@ export class EditorUI {
     const resolveAllBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#pt-resolve-all');
     if (resolveAllBtn) {
       resolveAllBtn.onclick = () => {
-        resolveAllAutoSeeds(this.controller.grid);
-        this.controller.renderer.syncDirtyChunks();
-        this.render();
+        this.controller.resolveAllAutoSeeds();
       };
     }
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-shape-id]').forEach((btn) => {
@@ -1995,9 +1994,7 @@ export class EditorUI {
     const selVoidCb = this.inspectorEl.querySelector<HTMLInputElement>('#as-sel-void');
     if (selVoidCb && selectedProp) {
       selVoidCb.onchange = () => {
-        mgr.setPlacedCaveVoid(selectedProp.id, selVoidCb.checked);
-        this.controller.isDirty = true;
-        this.renderInspector();
+        this.controller.setPlacedCaveVoid(selectedProp.id, selVoidCb.checked);
       };
     }
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-snap]').forEach((btn) => {
@@ -2278,24 +2275,13 @@ export class EditorUI {
     const undoBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-undo');
     if (undoBtn) {
       undoBtn.onclick = () => {
-        const removed = mgr.removeLast(this.controller.activeLayer);
-        if (removed && a.selectedPlacedIds.includes(removed.id)) {
-          this.controller.setSelectedPlacedProps(a.selectedPlacedIds.filter((id) => id !== removed.id));
-        }
-        this.controller.isDirty = true;
-        this.controller.syncDynamicLights();
-        this.controller.scene.fitSunShadows();
-        this.render();
+        this.controller.removeLastPlacedPropOnActiveLayer();
       };
     }
     const clearBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-clear');
     if (clearBtn) {
       clearBtn.onclick = () => {
-        mgr.clearAll(this.controller.activeLayer);
-        this.controller.isDirty = true;
-        this.controller.selectPlacedProp(null);
-        this.controller.syncDynamicLights();
-        this.render();
+        this.controller.clearAllPlacedPropsOnActiveLayer();
       };
     }
     const packSel = this.inspectorEl.querySelector<HTMLSelectElement>('#as-pack');
@@ -2845,9 +2831,7 @@ export class EditorUI {
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-lpreset]').forEach((btn) => {
       btn.onclick = () => {
         const id = btn.dataset.lpreset as Exclude<LightingPresetId, 'custom'>;
-        lm.applyPreset(id);
-        this.controller.isDirty = true;
-        this.render();
+        this.controller.applyLightingPreset(id);
       };
     });
 
@@ -2864,7 +2848,6 @@ export class EditorUI {
       if (!el) return;
       el.oninput = () => {
         fn(Number(el.value));
-        this.controller.isDirty = true;
         this.renderTopbar();
         this.renderInspector();
       };
@@ -2875,7 +2858,6 @@ export class EditorUI {
       if (!el) return;
       el.onchange = () => {
         fn(el.checked);
-        this.controller.isDirty = true;
         this.renderTopbar();
         this.renderInspector();
       };
@@ -2886,63 +2868,73 @@ export class EditorUI {
       if (!el) return;
       el.oninput = () => {
         fn(el.value);
-        this.controller.isDirty = true;
         this.renderTopbar();
       };
     };
 
-    bindNum('lt-az', (n) => { lm.patchSettings({ sunAzimuthDeg: n }); });
-    bindNum('lt-el', (n) => { lm.patchSettings({ sunElevationDeg: n }); });
-    bindNum('lt-sun-int', (n) => { lm.patchSettings({ sunIntensity: n }); });
-    bindNum('lt-amb', (n) => { lm.patchSettings({ ambientIntensity: n }); });
-    bindNum('lt-pl-int', (n) => { lm.patchSettings({ pointLightIntensity: n }); });
-    bindNum('lt-pl-rng', (n) => { lm.patchSettings({ pointLightRangeScale: n }); });
+    bindNum('lt-az', (n) => { c.patchLightingSettings({ sunAzimuthDeg: n }, 'lighting:sunAzimuthDeg', false); });
+    bindNum('lt-el', (n) => { c.patchLightingSettings({ sunElevationDeg: n }, 'lighting:sunElevationDeg', false); });
+    bindNum('lt-sun-int', (n) => { c.patchLightingSettings({ sunIntensity: n }, 'lighting:sunIntensity', false); });
+    bindNum('lt-amb', (n) => { c.patchLightingSettings({ ambientIntensity: n }, 'lighting:ambientIntensity', false); });
+    bindNum('lt-pl-int', (n) => { c.patchLightingSettings({ pointLightIntensity: n }, 'lighting:pointLightIntensity', false); });
+    bindNum('lt-pl-rng', (n) => { c.patchLightingSettings({ pointLightRangeScale: n }, 'lighting:pointLightRangeScale', false); });
 
-    bindBool('lt-shadows', (b) => { lm.patchSettings({ shadowsEnabled: b }); });
-    bindBool('lt-pl-en', (b) => { lm.patchSettings({ pointLightsEnabled: b }); });
-    bindBool('lt-lava-en', (b) => { lm.patchSettings({ lavaGlowEnabled: b }); });
-    bindBool('lt-fog-en', (b) => { lm.patchSettings({ fogEnabled: b }); });
+    bindBool('lt-shadows', (b) => { c.patchLightingSettings({ shadowsEnabled: b }, 'lighting:shadowsEnabled', false); });
+    bindBool('lt-pl-en', (b) => { c.patchLightingSettings({ pointLightsEnabled: b }, 'lighting:pointLightsEnabled', false); });
+    bindBool('lt-lava-en', (b) => { c.patchLightingSettings({ lavaGlowEnabled: b }, 'lighting:lavaGlowEnabled', false); });
+    bindBool('lt-fog-en', (b) => { c.patchLightingSettings({ fogEnabled: b }, 'lighting:fogEnabled', false); });
 
-    bindColor('lt-sun-col', (hex) => { lm.patchSettings({ sunColor: hex }); });
-    bindColor('lt-sky-col', (hex) => { lm.patchSettings({ skyColor: hex }); });
-    bindColor('lt-gnd-col', (hex) => { lm.patchSettings({ groundColor: hex }); });
-    bindColor('lt-bg-col', (hex) => { lm.patchSettings({ backdropColor: hex }); });
-    bindColor('lt-fog-col', (hex) => { lm.patchSettings({ fogColor: hex }); });
+    bindColor('lt-sun-col', (hex) => { c.patchLightingSettings({ sunColor: hex }, 'lighting:sunColor', false); });
+    bindColor('lt-sky-col', (hex) => { c.patchLightingSettings({ skyColor: hex }, 'lighting:skyColor', false); });
+    bindColor('lt-gnd-col', (hex) => { c.patchLightingSettings({ groundColor: hex }, 'lighting:groundColor', false); });
+    bindColor('lt-bg-col', (hex) => { c.patchLightingSettings({ backdropColor: hex }, 'lighting:backdropColor', false); });
+    bindColor('lt-fog-col', (hex) => { c.patchLightingSettings({ fogColor: hex }, 'lighting:fogColor', false); });
   }
 
   private renderStatus(telemetry: HoverTelemetry): void {
-    if (!telemetry.hit) {
-      this.statusLeftEl.innerHTML = `<span>Passe o mouse sobre o terreno · <strong>1 célula = 5 ft (1,5 m)</strong></span>`;
-    } else {
-      const uName = getMaterial(telemetry.underlayId).name;
-      const oName = telemetry.overlayId > 0 ? getMaterial(telemetry.overlayId).name : 'None';
-      const shapeName =
-        telemetry.overlayId > 0
-          ? `${OVERLAY_SHAPE_NAMES[telemetry.overlayShape] ?? `#${telemetry.overlayShape}`} ${telemetry.overlayRotation * 90}°`
-          : '';
-      const metaTag = describeAutoMeta(telemetry.autoMetadata);
-      const holeBadge = telemetry.isHole ? ` <span class="status-val" style="color:#ff7855">[CUTOUT]</span>` : '';
-      const aoBadge =
-        telemetry.vertexShade > 0.01
-          ? `<span>Shadow/AO <span class="status-val">${Math.round(telemetry.vertexShade * 100)}%</span></span>`
-          : '';
-      this.statusLeftEl.innerHTML = `
-        <span>Tile <span class="status-val">(${telemetry.hit.tileX}, ${telemetry.hit.tileZ})</span>${holeBadge}</span>
-        <span>Vertex <span class="status-val">(${telemetry.hit.vertexX}, ${telemetry.hit.vertexZ})</span></span>
-        <span>Elev <span class="status-val">${telemetry.elevationFeet.toFixed(1)} ft / ${telemetry.elevationMeters.toFixed(2)} m</span></span>
-        <span>Underlay <span class="status-val">${uName}</span></span>
-        <span>Overlay <span class="status-val">${oName}${shapeName ? ` (${shapeName})` : ''}${metaTag ? ` [${metaTag}]` : ''}</span></span>
-        ${aoBadge}
-      `;
+    const leftKey = telemetry.hit
+      ? `${telemetry.hit.tileX},${telemetry.hit.tileZ},${telemetry.hit.vertexX},${telemetry.hit.vertexZ}|${telemetry.elevationFeet.toFixed(1)}|${telemetry.underlayId}|${telemetry.overlayId}|${telemetry.overlayShape}|${telemetry.overlayRotation}|${telemetry.autoMetadata}|${telemetry.isHole ? 1 : 0}|${Math.round(telemetry.vertexShade * 100)}`
+      : 'none';
+
+    if (leftKey !== this.lastStatusLeftKey) {
+      this.lastStatusLeftKey = leftKey;
+      if (!telemetry.hit) {
+        this.statusLeftEl.innerHTML = `<span>Passe o mouse sobre o terreno · <strong>1 célula = 5 ft (1,5 m)</strong></span>`;
+      } else {
+        const uName = getMaterial(telemetry.underlayId).name;
+        const oName = telemetry.overlayId > 0 ? getMaterial(telemetry.overlayId).name : 'None';
+        const shapeName =
+          telemetry.overlayId > 0
+            ? `${OVERLAY_SHAPE_NAMES[telemetry.overlayShape] ?? `#${telemetry.overlayShape}`} ${telemetry.overlayRotation * 90}°`
+            : '';
+        const metaTag = describeAutoMeta(telemetry.autoMetadata);
+        const holeBadge = telemetry.isHole ? ` <span class="status-val" style="color:#ff7855">[CUTOUT]</span>` : '';
+        const aoBadge =
+          telemetry.vertexShade > 0.01
+            ? `<span>Shadow/AO <span class="status-val">${Math.round(telemetry.vertexShade * 100)}%</span></span>`
+            : '';
+        this.statusLeftEl.innerHTML = `
+          <span>Tile <span class="status-val">(${telemetry.hit.tileX}, ${telemetry.hit.tileZ})</span>${holeBadge}</span>
+          <span>Vertex <span class="status-val">(${telemetry.hit.vertexX}, ${telemetry.hit.vertexZ})</span></span>
+          <span>Elev <span class="status-val">${telemetry.elevationFeet.toFixed(1)} ft / ${telemetry.elevationMeters.toFixed(2)} m</span></span>
+          <span>Underlay <span class="status-val">${uName}</span></span>
+          <span>Overlay <span class="status-val">${oName}${shapeName ? ` (${shapeName})` : ''}${metaTag ? ` [${metaTag}]` : ''}</span></span>
+          ${aoBadge}
+        `;
+      }
     }
     this.renderRightStatus();
   }
 
   private renderRightStatus(): void {
     const c = this.controller;
-    const layerLabel = c.activeLayer === 'interior' ? `Interior (-${c.interiorDepthFeet} ft)` : 'Superfície';
     const layerProps = c.assets.getPlacedForLayer(c.activeLayer).length;
     const layerLiquids = c.liquids.getForLayer(c.activeLayer).length;
+    const rightKey = `${c.activeLayer}|${c.interiorDepthFeet}|${c.grid.width}x${c.grid.length}|${c.renderer.triangleCount}|${layerLiquids}/${c.liquids.count}|${layerProps}/${c.assets.placedAssets.length}`;
+    if (rightKey === this.lastStatusRightKey) return;
+    this.lastStatusRightKey = rightKey;
+
+    const layerLabel = c.activeLayer === 'interior' ? `Interior (-${c.interiorDepthFeet} ft)` : 'Superfície';
     const liquidBadge =
       c.liquids.count > 0
         ? `<span>Liquids <span class="status-val">${layerLiquids} / ${c.liquids.count}</span></span>`

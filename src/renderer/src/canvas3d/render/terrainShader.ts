@@ -15,12 +15,33 @@
  *       a = quantizeFlag (1 = snap land to RS2 6/3/7-bit HSL16 palette with Lost-City highlight saturation roll-off)
  */
 
-import type { ShaderBit } from '@pixi/3d';
+import type { BaseMaterial3D, ShaderBit } from '@pixi/3d';
+import { CHUNK_SIZE, TILE_SIZE_METERS } from '../terrain/constants';
+
+export const TERRAIN_GRID_DEFAULT_ALPHA = 0.28;
+
+export function applyTerrainGridUniforms(
+  mat: BaseMaterial3D,
+  visible: boolean,
+  alpha = TERRAIN_GRID_DEFAULT_ALPHA
+): void {
+  const dataRecord = mat.data as unknown as Record<string, unknown>;
+  if ('uGridParams' in dataRecord) {
+    dataRecord['uGridParams'] = [visible ? alpha : 0, TILE_SIZE_METERS, CHUNK_SIZE, 0];
+    mat.update();
+  }
+}
 
 export const worldlabTerrainBit: ShaderBit = {
   name: 'worldlabTerrainSurface',
   attributes: {
     aColor1: 'float32x4',
+  },
+  bindings: {
+    material: {
+      /** (gridAlpha [0 = off], tileSizeMeters [1.5], majorIntervalTiles [8], unused) */
+      uGridParams: 'vec4<f32>',
+    },
   },
   interStage: {
     vSurfaceMeta: 'vec4<f32>',
@@ -206,6 +227,28 @@ vec3 wlQuantizeHsl16(vec3 srgb) {
     srgb = wlQuantizeHsl16(srgb);
   }
 
+  float gridAlpha = material.uGridParams.x;
+  if (gridAlpha > 0.001) {
+    float tileMeters = max(0.01, material.uGridParams.y);
+    float majorInterval = max(1.0, material.uGridParams.z);
+    vec2 gCoord = wp / tileMeters;
+    vec2 gFw = max(fwidth(gCoord), vec2(0.0001));
+    vec2 gDist = abs(fract(gCoord - 0.5) - 0.5) / gFw;
+    float minorLine = 1.0 - min(min(gDist.x, gDist.y), 1.0);
+    float minorFade = 1.0 - smoothstep(0.18, 0.45, max(gFw.x, gFw.y));
+
+    vec2 mCoord = gCoord / majorInterval;
+    vec2 mFw = max(fwidth(mCoord), vec2(0.0001));
+    vec2 mDist = abs(fract(mCoord - 0.5) - 0.5) / mFw;
+    float majorLine = 1.0 - min(min(mDist.x, mDist.y), 1.0);
+    float majorFade = 1.0 - smoothstep(0.18, 0.45, max(mFw.x, mFw.y));
+
+    float minorFactor = clamp(minorLine * minorFade * gridAlpha, 0.0, 1.0);
+    float majorFactor = clamp(majorLine * majorFade * min(1.0, gridAlpha * 1.35), 0.0, 1.0);
+    srgb = mix(srgb, vec3(0.05, 0.07, 0.08), minorFactor);
+    srgb = mix(srgb, vec3(0.22, 0.30, 0.36), majorFactor);
+  }
+
   albedo = wlSrgbToLinear(srgb);
 }`,
     },
@@ -380,6 +423,28 @@ fn wlQuantizeHsl16(srgb: vec3<f32>) -> vec3<f32> {
 
   if (doQuantize > 0.5 && !skipQuantize) {
     srgb = wlQuantizeHsl16(srgb);
+  }
+
+  let gridAlpha = material.uGridParams.x;
+  if (gridAlpha > 0.001) {
+    let tileMeters = max(0.01, material.uGridParams.y);
+    let majorInterval = max(1.0, material.uGridParams.z);
+    let gCoord = wp / tileMeters;
+    let gFw = max(fwidth(gCoord), vec2<f32>(0.0001));
+    let gDist = abs(fract(gCoord - vec2<f32>(0.5)) - vec2<f32>(0.5)) / gFw;
+    let minorLine = 1.0 - min(min(gDist.x, gDist.y), 1.0);
+    let minorFade = 1.0 - smoothstep(0.18, 0.45, max(gFw.x, gFw.y));
+
+    let mCoord = gCoord / majorInterval;
+    let mFw = max(fwidth(mCoord), vec2<f32>(0.0001));
+    let mDist = abs(fract(mCoord - vec2<f32>(0.5)) - vec2<f32>(0.5)) / mFw;
+    let majorLine = 1.0 - min(min(mDist.x, mDist.y), 1.0);
+    let majorFade = 1.0 - smoothstep(0.18, 0.45, max(mFw.x, mFw.y));
+
+    let minorFactor = clamp(minorLine * minorFade * gridAlpha, 0.0, 1.0);
+    let majorFactor = clamp(majorLine * majorFade * min(1.0, gridAlpha * 1.35), 0.0, 1.0);
+    srgb = mix(srgb, vec3<f32>(0.05, 0.07, 0.08), minorFactor);
+    srgb = mix(srgb, vec3<f32>(0.22, 0.30, 0.36), majorFactor);
   }
 
   albedo = wlSrgbToLinear(srgb);

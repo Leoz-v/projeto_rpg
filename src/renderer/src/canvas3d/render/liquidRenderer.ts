@@ -42,6 +42,7 @@ import {
 } from '../terrain/liquidSurface';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { TerrainShadingMode } from './terrainRenderer';
+import { DynamicLineMesh } from './dynamicLineBuffer';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 
 /**
@@ -662,7 +663,7 @@ export class LiquidRenderer {
   private readonly lineMaterial: FlatMaterial;
   private readonly previewFillMaterial: FlatMaterial;
 
-  private overlayLinesMesh: Mesh3D | null = null;
+  private overlayLines: DynamicLineMesh | null = null;
   private previewQuadMesh: Mesh3D | null = null;
 
   private shadingMode: TerrainShadingMode = 'pbr_shadows';
@@ -1038,7 +1039,7 @@ export class LiquidRenderer {
    */
   setOverlayState(state: LiquidOverlayState | null): void {
     if (!state) {
-      if (this.overlayLinesMesh) this.overlayLinesMesh.visible = false;
+      this.overlayLines?.hide();
       if (this.previewQuadMesh) this.previewQuadMesh.visible = false;
       return;
     }
@@ -1138,14 +1139,14 @@ export class LiquidRenderer {
       const z0 = p.z * TILE_SIZE_METERS;
       const x1 = (p.x + p.width) * TILE_SIZE_METERS;
       const z1 = (p.z + p.length) * TILE_SIZE_METERS;
-      const quadGeo = new Geometry3D({
-        positions: new Float32Array([x0, py - 0.01, z0, x0, py - 0.01, z1, x1, py - 0.01, z1, x1, py - 0.01, z0]),
-        normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
-        indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
-        dynamic: true,
-      });
       this.previewFillMaterial.baseColor = p.colorHex;
       if (!this.previewQuadMesh) {
+        const quadGeo = new Geometry3D({
+          positions: new Float32Array([x0, py - 0.01, z0, x0, py - 0.01, z1, x1, py - 0.01, z1, x1, py - 0.01, z0]),
+          normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+          indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+          dynamic: true,
+        });
         this.previewQuadMesh = new Mesh3D({
           geometry: quadGeo,
           material: this.previewFillMaterial,
@@ -1155,9 +1156,16 @@ export class LiquidRenderer {
         });
         this.overlayRoot.addChild(this.previewQuadMesh);
       } else {
-        const old = this.previewQuadMesh.geometry;
-        this.previewQuadMesh.geometry = quadGeo;
-        old.destroy(true);
+        const posAttr = this.previewQuadMesh.geometry.attributes.aPosition;
+        if (posAttr) {
+          const pos = posAttr.buffer.data as Float32Array;
+          const qy = py - 0.01;
+          pos[0] = x0; pos[1] = qy; pos[2] = z0;
+          pos[3] = x0; pos[4] = qy; pos[5] = z1;
+          pos[6] = x1; pos[7] = qy; pos[8] = z1;
+          pos[9] = x1; pos[10] = qy; pos[11] = z0;
+          posAttr.buffer.update();
+        }
         this.previewQuadMesh.visible = true;
       }
     } else if (this.previewQuadMesh) {
@@ -1180,41 +1188,20 @@ export class LiquidRenderer {
     }
 
     if (positions.length === 0) {
-      if (this.overlayLinesMesh) this.overlayLinesMesh.visible = false;
+      this.overlayLines?.hide();
       return;
     }
 
-    const lineGeo = new Geometry3D({
-      positions: new Float32Array(positions),
-      colors: new Float32Array(colors),
-      topology: 'line-list',
-      dynamic: true,
-    });
-    if (!this.overlayLinesMesh) {
-      this.overlayLinesMesh = new Mesh3D({
-        geometry: lineGeo,
-        material: this.lineMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        label: 'liquid_overlay_lines',
-      });
-      this.overlayRoot.addChild(this.overlayLinesMesh);
-    } else {
-      const old = this.overlayLinesMesh.geometry;
-      this.overlayLinesMesh.geometry = lineGeo;
-      old.destroy(true);
-      this.overlayLinesMesh.visible = true;
+    if (!this.overlayLines) {
+      this.overlayLines = new DynamicLineMesh(this.lineMaterial, this.overlayRoot, 'liquid_overlay_lines', 256);
     }
+    this.overlayLines.update(positions, colors);
   }
 
   destroy(): void {
     this.clear();
-    if (this.overlayLinesMesh) {
-      this.overlayRoot.removeChild(this.overlayLinesMesh);
-      this.overlayLinesMesh.geometry.destroy(true);
-      this.overlayLinesMesh.destroy();
-      this.overlayLinesMesh = null;
-    }
+    this.overlayLines?.destroy();
+    this.overlayLines = null;
     if (this.previewQuadMesh) {
       this.overlayRoot.removeChild(this.previewQuadMesh);
       this.previewQuadMesh.geometry.destroy(true);
