@@ -29,6 +29,7 @@ export const campaignColumns = {
   sheetPreferences: ['sheet_preferences_json', (state: SessionState) => JSON.stringify(state.sheetPreferences ?? {})],
   encounters: ['encounters_json', (state: SessionState) => JSON.stringify(state.encounters ?? {})],
   mapEffects: ['map_effects_json', (state: SessionState) => JSON.stringify(state.mapEffects ?? null)],
+  rollTables: ['roll_tables_json', (state: SessionState) => JSON.stringify(state.rollTables ?? null)],
   bankedInspiration: ['banked_inspiration_json', (state: SessionState) => JSON.stringify(state.bankedInspiration ?? null)],
 } as const;
 

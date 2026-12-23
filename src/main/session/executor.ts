@@ -16,6 +16,7 @@ import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createC
 import { mutatePin } from './pins';
 import { mutateJournal, mutateNpcJournal } from './journal';
 import { studioReferenceOps } from './studio-references';
+import { mutateRollTables } from './roll-tables';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
@@ -134,6 +135,7 @@ export class HostSession extends SessionContext {
       // Sempre presente: os patches do catálogo vão direto a /content/<id> (nota 0232).
       content: restored?.content ?? {},
       ...(restored?.mapEffects === undefined ? {} : { mapEffects: restored.mapEffects }),
+      ...(restored?.rollTables === undefined ? {} : { rollTables: restored.rollTables }),
       ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
@@ -607,6 +609,12 @@ export class HostSession extends SessionContext {
       case 'effect_sound.add':
       case 'effect_sound.remove':
         return mutateMapEffects(this, role, intent);
+      case 'roll_table.create':
+      case 'roll_table.update':
+      case 'roll_table.remove':
+      case 'roll_table.import':
+      case 'roll_table.roll':
+        return mutateRollTables(this, playerId, role, intent);
       case 'faction.create':
       case 'faction.update':
       case 'faction.remove':

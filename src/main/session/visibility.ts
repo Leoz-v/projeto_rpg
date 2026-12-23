@@ -1129,6 +1129,7 @@ export function viewOf(
   if (prompt) publicState.rollRequest = prompt; else delete publicState.rollRequest;
   const content = publishedCatalog(state.content);
   if (content) publicState.content = content; else delete publicState.content;
+  delete publicState.rollTables;
   return {
     ...publicState,
     ...(tray ? { pendingTrayRolls: tray } : {}),
@@ -1347,6 +1348,7 @@ export function opsFor(
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
     if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
     if (op.path === '/mapEffects') return [];
+    if (op.path === '/rollTables' || op.path.startsWith('/rollTables/')) return [];
     if (op.path === '/content' || op.path.startsWith('/content/')) return contentOps(op, state, prevState);
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
