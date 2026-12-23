@@ -1,9 +1,9 @@
-import { Container3D, FlatMaterial, Material3D, Mesh3D } from '@pixi/3d';
+import { Container3D, DirectionalLight, FlatMaterial, Material3D, Mesh3D } from '@pixi/3d';
 import { Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { VOID_OVERLAY_ID } from '../../terrain/materials';
 import { TerrainGrid } from '../../terrain/terrainGrid';
-import { lightStrength3dScale } from '../lightingSystem';
+import { LightingManager, lightStrength3dScale } from '../lightingSystem';
 import { LiquidRenderer } from '../liquidRenderer';
 import { TerrainRenderer } from '../terrainRenderer';
 import { createTokenArtworkMaterial } from '../tokenRenderer3d';
@@ -45,47 +45,64 @@ describe('TerrainGrid overlay dirty tracking', () => {
 });
 
 describe('TerrainRenderer dynamic overlay geometries and cleanup', () => {
-  it('marks frequently rebuilt overlay geometries as dynamic and skips grid/skirt rebuilds on paint-only edits', () => {
+  it('renders the 5ft grid in shader, skips skirt rebuilds on non-border/non-minH edits, and reuses dynamic overlay buffers', () => {
     const grid = new TerrainGrid(16, 16);
     const terrainRoot = new Container3D();
     const overlayRoot = new Container3D();
     const renderer = new TerrainRenderer(grid, terrainRoot, overlayRoot);
 
-    const gridMeshBefore = terrainRoot.children.find((c) => c.label === 'dnd_5ft_grid') as
-      | { geometry: { dynamic: boolean } }
-      | undefined;
+    // 5ft grid is now rendered in worldlabTerrainBit via fwidth(vPosition.xz), not a CPU line-list mesh.
+    expect(terrainRoot.children.find((c) => c.label === 'dnd_5ft_grid')).toBeUndefined();
+
     const skirtMeshBefore = terrainRoot.children.find((c) => c.label === 'diorama_skirt') as
       | { geometry: { dynamic: boolean } }
       | undefined;
-
-    expect(gridMeshBefore?.geometry.dynamic).toBe(true);
     expect(skirtMeshBefore?.geometry.dynamic).toBe(true);
-
-    const gridGeoRef = gridMeshBefore?.geometry;
     const skirtGeoRef = skirtMeshBefore?.geometry;
 
-    // Paint-only edit should rebuild dirty chunks without recreating grid or skirt geometry.
+    // Paint-only edit should rebuild dirty chunks without recreating skirt geometry.
     grid.setUnderlay(2, 2, 3);
     expect(renderer.syncDirtyChunks()).toBeGreaterThan(0);
-    expect(gridMeshBefore?.geometry).toBe(gridGeoRef);
     expect(skirtMeshBefore?.geometry).toBe(skirtGeoRef);
 
-    // Sculpting height should rebuild both grid and skirt geometry.
+    // Raising an interior vertex above minH should NOT rebuild the skirt.
     grid.setHeight(2, 2, 128);
     expect(renderer.syncDirtyChunks()).toBeGreaterThan(0);
-    expect(gridMeshBefore?.geometry).not.toBe(gridGeoRef);
+    expect(skirtMeshBefore?.geometry).toBe(skirtGeoRef);
+
+    // Lowering below global minH or editing a border vertex MUST rebuild the skirt.
+    grid.setHeight(0, 2, 64);
+    expect(renderer.syncDirtyChunks()).toBeGreaterThan(0);
     expect(skirtMeshBefore?.geometry).not.toBe(skirtGeoRef);
 
-    // Brush preview, ruler, and selection ring geometries must stay out of GeometryAtlas (dynamic: true).
+    const skirtGeoAfterBorder = skirtMeshBefore?.geometry;
+    grid.setHeight(4, 4, -128);
+    expect(renderer.syncDirtyChunks()).toBeGreaterThan(0);
+    expect(skirtMeshBefore?.geometry).not.toBe(skirtGeoAfterBorder);
+
+    // Brush preview, ruler, and selection ring must be dynamic AND reuse their Geometry3D across updates.
     renderer.setBrushPreview([{ x: 1, y: 0, z: 1, weight: 1, color: [1, 1, 1] }]);
     renderer.setRulerLine({ x: 0, y: 0, z: 0 }, { x: 3, y: 0, z: 3 });
     renderer.setSelectionRing({ x: 2, y: 0, z: 2, radius: 1 });
 
+    const initialGeos = new Map<string, unknown>();
     for (const label of ['brush_preview', 'dnd_ruler', 'asset_selection_ring']) {
       const mesh = overlayRoot.children.find((c) => c.label === label) as
         | { geometry: { dynamic: boolean } }
         | undefined;
       expect(mesh?.geometry.dynamic).toBe(true);
+      initialGeos.set(label, mesh?.geometry);
+    }
+
+    renderer.setBrushPreview([{ x: 2, y: 0, z: 2, weight: 0.8, color: [0, 1, 1] }]);
+    renderer.setRulerLine({ x: 1, y: 0, z: 1 }, { x: 5, y: 0, z: 4 });
+    renderer.setSelectionRing({ x: 4, y: 0, z: 4, radius: 1.5 });
+
+    for (const label of ['brush_preview', 'dnd_ruler', 'asset_selection_ring']) {
+      const mesh = overlayRoot.children.find((c) => c.label === label) as
+        | { geometry: unknown }
+        | undefined;
+      expect(mesh?.geometry).toBe(initialGeos.get(label));
     }
 
     renderer.destroy();
@@ -95,7 +112,7 @@ describe('TerrainRenderer dynamic overlay geometries and cleanup', () => {
 });
 
 describe('LiquidRenderer dynamic overlays and material disposal', () => {
-  it('marks preview/overlay geometries as dynamic and destroys materials on removeSurface and destroy', () => {
+  it('reuses dynamic preview/overlay geometries across updates and destroys materials on removeSurface and destroy', () => {
     const grid = new TerrainGrid(16, 16);
     const surfaceRoot = new Container3D();
     const interiorRoot = new Container3D();
@@ -122,11 +139,29 @@ describe('LiquidRenderer dynamic overlays and material disposal', () => {
       layerOffsetY: 0,
     });
 
+    const initialGeos = new Map<string, unknown>();
     for (const label of ['liquid_preview_quad', 'liquid_overlay_lines']) {
       const mesh = overlayRoot.children.find((c) => c.label === label) as
         | { geometry: { dynamic: boolean } }
         | undefined;
       expect(mesh?.geometry.dynamic).toBe(true);
+      initialGeos.set(label, mesh?.geometry);
+    }
+
+    liquids.setOverlayState({
+      selected: added,
+      connectedNeighbors: [],
+      hoveredEdge: 'E',
+      previewRect: { x: 3, z: 3, width: 5, length: 4, levelFeet: -0.5, colorHex: 0x35b8e8 },
+      snapLines: [],
+      layerOffsetY: 0,
+    });
+
+    for (const label of ['liquid_preview_quad', 'liquid_overlay_lines']) {
+      const mesh = overlayRoot.children.find((c) => c.label === label) as
+        | { geometry: unknown }
+        | undefined;
+      expect(mesh?.geometry).toBe(initialGeos.get(label));
     }
 
     expect(liquids.removeSurface(added.id)).toBe(true);
@@ -213,5 +248,88 @@ describe('3D light strength', () => {
     flat.destroy();
     pbr.destroy();
     vision.destroy();
+  });
+
+  it('shares a single unit SphereGeometry across light gizmos and darkness spheres', () => {
+    const grid = new TerrainGrid(16, 16);
+    const lightsRoot = new Container3D();
+    const sun = new DirectionalLight({ intensity: 2 });
+    const manager = new LightingManager(
+      {
+        sun,
+        skybox: { applyLightingSettings: () => undefined },
+        setEnvironmentAndAtmosphere: () => undefined,
+        fitSunShadows: () => undefined,
+      },
+      lightsRoot,
+    );
+    manager.setEditorGizmosEnabled(true);
+    const l1 = manager.addCustomLight({
+      name: 'Torch A',
+      layer: 'surface',
+      tileX: 2,
+      tileZ: 2,
+      elevationFeet: 5,
+      color: '#ff9442',
+      intensity: 14,
+      brightFeet: 20,
+      dimFeet: 20,
+      flicker: false,
+    });
+    manager.addCustomLight({
+      name: 'Torch B',
+      layer: 'surface',
+      tileX: 6,
+      tileZ: 6,
+      elevationFeet: 5,
+      color: '#44aaff',
+      intensity: 14,
+      brightFeet: 20,
+      dimFeet: 20,
+      flicker: false,
+    });
+    manager.setSelectedCustomLightId(l1.id);
+
+    manager.syncLightSources(grid, [], 0, {
+      layer: 'surface',
+      runtimeLights: [
+        {
+          id: 'dark_1',
+          source: 'runtime',
+          kind: 'darkness',
+          x: 4,
+          y: 4,
+          layer: 'surface',
+          elevationFeet: 5,
+          brightFeet: 0,
+          dimFeet: 0,
+          darknessFeet: 15,
+          spellLevel: 2,
+          angleDeg: 360,
+          directionDeg: 0,
+          color: '#000000',
+          flicker: false,
+        },
+      ],
+      showDarknessSpheres: true,
+    });
+
+    const sphereMeshes = lightsRoot.children.filter((c): c is Mesh3D => c instanceof Mesh3D);
+    expect(sphereMeshes.length).toBe(4); // 2 bulbs + 1 halo + 1 darkness sphere
+    const sharedGeo = sphereMeshes[0]!.geometry;
+    for (const m of sphereMeshes) {
+      expect(m.geometry).toBe(sharedGeo);
+    }
+
+    // Re-syncing must keep reusing the exact same shared SphereGeometry instance
+    manager.syncLightSources(grid, [], 0, { layer: 'surface' });
+    const sphereMeshes2 = lightsRoot.children.filter((c): c is Mesh3D => c instanceof Mesh3D);
+    expect(sphereMeshes2.length).toBe(3);
+    for (const m of sphereMeshes2) {
+      expect(m.geometry).toBe(sharedGeo);
+    }
+
+    manager.destroy();
+    expect(lightsRoot.children).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spaceSquares } from 'rules-engine/space';
 import {
   type LightPreset,
@@ -63,6 +63,70 @@ function controlsToken(token: Token, playerId: string, characters: SessionState[
 function lightRadiusLabel(light: MapLightSource): string {
   if (light.kind === 'darkness') return `${light.darknessFeet} ft escuridão`;
   return `${light.brightFeet}/${light.dimFeet} ft`;
+}
+
+const COLOR_COMMIT_DEBOUNCE_MS = 180;
+
+function DebouncedColorInput({
+  value,
+  ariaLabel,
+  title,
+  onCommit,
+}: {
+  value: string;
+  ariaLabel: string;
+  title: string;
+  onCommit: (nextColor: string) => void;
+}) {
+  const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<string | null>(null);
+  const onCommitRef = useRef(onCommit);
+  useLayoutEffect(() => {
+    onCommitRef.current = onCommit;
+  });
+
+  const flush = (): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const next = pendingRef.current;
+    pendingRef.current = null;
+    if (next !== null) {
+      onCommitRef.current(next);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      flush();
+    };
+  }, []);
+
+  const displayed = draft !== null && draft.base === value ? draft.value : value;
+
+  return (
+    <input
+      type="color"
+      aria-label={ariaLabel}
+      title={title}
+      value={displayed}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft({ base: value, value: next });
+        pendingRef.current = next;
+        if (timerRef.current !== null) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+          flush();
+        }, COLOR_COMMIT_DEBOUNCE_MS);
+      }}
+      onBlur={() => {
+        flush();
+      }}
+      style={{ width: '22px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}
+    />
+  );
 }
 
 export function LightingHudControls({
@@ -373,18 +437,16 @@ export function LightingHudControls({
               <li key={l.id} className="lighting-item">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   {l.kind === 'light' && (
-                    <input
-                      type="color"
-                      aria-label={`Cor de ${l.name}`}
+                    <DebouncedColorInput
+                      ariaLabel={`Cor de ${l.name}`}
                       title="Editar cor da luz"
                       value={l.color}
-                      onChange={(e) =>
+                      onCommit={(nextColor) => {
                         void sendIntent({
                           kind: 'light.update',
-                          data: { mapId: map.id, lightId: l.id, color: e.target.value },
-                        }).then(onError)
-                      }
-                      style={{ width: '22px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}
+                          data: { mapId: map.id, lightId: l.id, color: nextColor },
+                        }).then(onError);
+                      }}
                     />
                   )}
                   <span>
@@ -445,10 +507,14 @@ export function LightingHudControls({
                 <button
                   type="button"
                   onClick={() => {
-                    for (const p of visiblePropLights) {
-                      if (map.propLightOverrides[p.id] !== 'off' && map.propLightOverrides[p.id] !== 'removed') {
-                        void sendIntent({ kind: 'map_prop_light.set', data: { mapId: map.id, propLightId: p.id, state: 'off' } }).then(onError);
-                      }
+                    const propLightIds = visiblePropLights
+                      .filter((p) => map.propLightOverrides[p.id] !== 'off' && map.propLightOverrides[p.id] !== 'removed')
+                      .map((p) => p.id);
+                    if (propLightIds.length > 0) {
+                      void sendIntent({
+                        kind: 'map_prop_light.set_all',
+                        data: { mapId: map.id, propLightIds, state: 'off' },
+                      }).then(onError);
                     }
                   }}
                 >
@@ -457,10 +523,14 @@ export function LightingHudControls({
                 <button
                   type="button"
                   onClick={() => {
-                    for (const p of visiblePropLights) {
-                      if (map.propLightOverrides[p.id] !== undefined) {
-                        void sendIntent({ kind: 'map_prop_light.set', data: { mapId: map.id, propLightId: p.id, state: 'on' } }).then(onError);
-                      }
+                    const propLightIds = visiblePropLights
+                      .filter((p) => map.propLightOverrides[p.id] !== undefined)
+                      .map((p) => p.id);
+                    if (propLightIds.length > 0) {
+                      void sendIntent({
+                        kind: 'map_prop_light.set_all',
+                        data: { mapId: map.id, propLightIds, state: 'on' },
+                      }).then(onError);
                     }
                   }}
                 >
@@ -477,9 +547,17 @@ export function LightingHudControls({
                 <li key={p.id} className="lighting-item">
                   <span>
                     {isGm && (
-                      <input type="color" aria-label={`Cor de ${p.name}`} title="Editar cor da luz" value={color}
-                        onChange={(e) => void sendIntent({ kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: p.id, settings: { color: e.target.value } } }).then(onError)}
-                        style={{ width: '22px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }} />
+                      <DebouncedColorInput
+                        ariaLabel={`Cor de ${p.name}`}
+                        title="Editar cor da luz"
+                        value={color}
+                        onCommit={(nextColor) => {
+                          void sendIntent({
+                            kind: 'map_prop_light.update',
+                            data: { mapId: map.id, propLightId: p.id, settings: { color: nextColor } },
+                          }).then(onError);
+                        }}
+                      />
                     )}
                     {p.name} <small className="hint">({Math.round(p.x)}, {Math.round(p.y)})</small>
                   </span>

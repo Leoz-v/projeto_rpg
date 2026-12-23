@@ -46,12 +46,16 @@ import {
 import type { TerrainGrid } from './terrainGrid';
 import { blendCornerValues, cornerWeightsForCode, getTileShape, shapedVertexHeight } from './tileSurface';
 
+export type ChunkColorVariant = 'flat' | 'rs2' | 'albedo' | 'interior';
+
 export interface BuiltChunkMesh {
   readonly chunkX: number;
   readonly chunkZ: number;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly uvs: Float32Array;
+  /** Active shading mode color buffer (populated for the requested `colorVariant`, or `albedo` by default). */
+  readonly colors: Float32Array;
   /** Flat-faceted per-triangle WorldLab/RS2 HSL16 shaded vertex colors (linear RGBA). */
   readonly colorsFlat: Float32Array;
   /** Classic corner-lit RS2 Gouraud shaded vertex colors (linear RGBA). */
@@ -66,11 +70,149 @@ export interface BuiltChunkMesh {
   readonly triangleCount: number;
 }
 
+const EMPTY_F32 = new Float32Array(0);
+
 interface BlendedUnderlay {
   r: number;
   g: number;
   b: number;
   variation: ColorVariation;
+}
+
+/**
+ * 2D Summed-Area Table (Integral Image) over soft-blend authored underlays.
+ * Replaces the O(100·N) per-tile 10×10 RGB→HSL sliding window with O(1) queries
+ * (4 prefix-sum lookups per channel) cached per `TerrainGrid.underlayVersion`.
+ */
+const SAT_CHANNELS = 18;
+const materialBlendComponentsCache = new Map<number, readonly [number, number, number, number]>();
+
+function cachedRs2BlendComponents(mat: TerrainMaterialDefinition): readonly [number, number, number, number] {
+  let cached = materialBlendComponentsCache.get(mat.id);
+  if (!cached) {
+    cached = rs2BlendComponents(mat.r, mat.g, mat.b);
+    materialBlendComponentsCache.set(mat.id, cached);
+  }
+  return cached;
+}
+
+export class UnderlayBlendTable {
+  readonly width: number;
+  readonly length: number;
+  private readonly stride: number;
+  private readonly sums: Float64Array;
+
+  constructor(grid: TerrainGrid) {
+    this.width = grid.width;
+    this.length = grid.length;
+    this.stride = grid.width + 1;
+    const sums = new Float64Array((grid.width + 1) * (grid.length + 1) * SAT_CHANNELS);
+    this.sums = sums;
+
+    const rowStride = this.stride * SAT_CHANNELS;
+    for (let tz = 0; tz < grid.length; tz++) {
+      let curOff = (tz + 1) * rowStride + SAT_CHANNELS;
+      let upOff = tz * rowStride + SAT_CHANNELS;
+      let leftOff = (tz + 1) * rowStride;
+      let diagOff = tz * rowStride;
+
+      for (let tx = 0; tx < grid.width; tx++) {
+        const mat = getMaterial(grid.getAuthoredUnderlay(tx, tz));
+        if (isSoftBlend(mat)) {
+          const [c, s, l, lum] = cachedRs2BlendComponents(mat);
+          const cv = mat.colorVariation;
+          sums[curOff] = c + sums[upOff]! + sums[leftOff]! - sums[diagOff]!;
+          sums[curOff + 1] = s + sums[upOff + 1]! + sums[leftOff + 1]! - sums[diagOff + 1]!;
+          sums[curOff + 2] = l + sums[upOff + 2]! + sums[leftOff + 2]! - sums[diagOff + 2]!;
+          sums[curOff + 3] = lum + sums[upOff + 3]! + sums[leftOff + 3]! - sums[diagOff + 3]!;
+          sums[curOff + 4] = 1 + sums[upOff + 4]! + sums[leftOff + 4]! - sums[diagOff + 4]!;
+          sums[curOff + 5] = cv.macroHue + sums[upOff + 5]! + sums[leftOff + 5]! - sums[diagOff + 5]!;
+          sums[curOff + 6] = cv.macroSaturation + sums[upOff + 6]! + sums[leftOff + 6]! - sums[diagOff + 6]!;
+          sums[curOff + 7] = cv.macroLightness + sums[upOff + 7]! + sums[leftOff + 7]! - sums[diagOff + 7]!;
+          sums[curOff + 8] = cv.tileHue + sums[upOff + 8]! + sums[leftOff + 8]! - sums[diagOff + 8]!;
+          sums[curOff + 9] = cv.tileSaturation + sums[upOff + 9]! + sums[leftOff + 9]! - sums[diagOff + 9]!;
+          sums[curOff + 10] = cv.tileLightness + sums[upOff + 10]! + sums[leftOff + 10]! - sums[diagOff + 10]!;
+          sums[curOff + 11] = cv.vertexHue + sums[upOff + 11]! + sums[leftOff + 11]! - sums[diagOff + 11]!;
+          sums[curOff + 12] = cv.vertexSaturation + sums[upOff + 12]! + sums[leftOff + 12]! - sums[diagOff + 12]!;
+          sums[curOff + 13] = cv.vertexLightness + sums[upOff + 13]! + sums[leftOff + 13]! - sums[diagOff + 13]!;
+          sums[curOff + 14] = cv.macroScaleTiles + sums[upOff + 14]! + sums[leftOff + 14]! - sums[diagOff + 14]!;
+          sums[curOff + 15] = cv.hueSteps + sums[upOff + 15]! + sums[leftOff + 15]! - sums[diagOff + 15]!;
+          sums[curOff + 16] = cv.saturationSteps + sums[upOff + 16]! + sums[leftOff + 16]! - sums[diagOff + 16]!;
+          sums[curOff + 17] = cv.lightnessSteps + sums[upOff + 17]! + sums[leftOff + 17]! - sums[diagOff + 17]!;
+        } else {
+          for (let k = 0; k < SAT_CHANNELS; k++) {
+            sums[curOff + k] = sums[upOff + k]! + sums[leftOff + k]! - sums[diagOff + k]!;
+          }
+        }
+        curOff += SAT_CHANNELS;
+        upOff += SAT_CHANNELS;
+        leftOff += SAT_CHANNELS;
+        diagOff += SAT_CHANNELS;
+      }
+    }
+  }
+
+  query(tx: number, tz: number, center: TerrainMaterialDefinition): BlendedUnderlay {
+    const x0 = Math.max(0, tx + RS2_BLEND_MIN_OFFSET);
+    const x1 = Math.min(this.width - 1, tx + RS2_BLEND_MAX_OFFSET);
+    const z0 = Math.max(0, tz + RS2_BLEND_MIN_OFFSET);
+    const z1 = Math.min(this.length - 1, tz + RS2_BLEND_MAX_OFFSET);
+    if (x0 > x1 || z0 > z1) {
+      return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
+    }
+
+    const rowStride = this.stride * SAT_CHANNELS;
+    const br = (z1 + 1) * rowStride + (x1 + 1) * SAT_CHANNELS;
+    const tr = z0 * rowStride + (x1 + 1) * SAT_CHANNELS;
+    const bl = (z1 + 1) * rowStride + x0 * SAT_CHANNELS;
+    const tl = z0 * rowStride + x0 * SAT_CHANNELS;
+    const s = this.sums;
+
+    const magnitude = s[br + 4]! - s[tr + 4]! - s[bl + 4]! + s[tl + 4]!;
+    if (magnitude <= 0) {
+      return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
+    }
+
+    const chroma = s[br]! - s[tr]! - s[bl]! + s[tl]!;
+    const sat = s[br + 1]! - s[tr + 1]! - s[bl + 1]! + s[tl + 1]!;
+    const light = s[br + 2]! - s[tr + 2]! - s[bl + 2]! + s[tl + 2]!;
+    const luminance = s[br + 3]! - s[tr + 3]! - s[bl + 3]! + s[tl + 3]!;
+    const [r, g, b] = rs2BlendColor(chroma, sat, light, luminance, magnitude);
+    const inv = 1 / magnitude;
+
+    return {
+      r,
+      g,
+      b,
+      variation: {
+        macroHue: (s[br + 5]! - s[tr + 5]! - s[bl + 5]! + s[tl + 5]!) * inv,
+        macroSaturation: (s[br + 6]! - s[tr + 6]! - s[bl + 6]! + s[tl + 6]!) * inv,
+        macroLightness: (s[br + 7]! - s[tr + 7]! - s[bl + 7]! + s[tl + 7]!) * inv,
+        tileHue: (s[br + 8]! - s[tr + 8]! - s[bl + 8]! + s[tl + 8]!) * inv,
+        tileSaturation: (s[br + 9]! - s[tr + 9]! - s[bl + 9]! + s[tl + 9]!) * inv,
+        tileLightness: (s[br + 10]! - s[tr + 10]! - s[bl + 10]! + s[tl + 10]!) * inv,
+        vertexHue: (s[br + 11]! - s[tr + 11]! - s[bl + 11]! + s[tl + 11]!) * inv,
+        vertexSaturation: (s[br + 12]! - s[tr + 12]! - s[bl + 12]! + s[tl + 12]!) * inv,
+        vertexLightness: (s[br + 13]! - s[tr + 13]! - s[bl + 13]! + s[tl + 13]!) * inv,
+        macroScaleTiles: (s[br + 14]! - s[tr + 14]! - s[bl + 14]! + s[tl + 14]!) * inv,
+        hueSteps: Math.round((s[br + 15]! - s[tr + 15]! - s[bl + 15]! + s[tl + 15]!) * inv),
+        saturationSteps: Math.round((s[br + 16]! - s[tr + 16]! - s[bl + 16]! + s[tl + 16]!) * inv),
+        lightnessSteps: Math.round((s[br + 17]! - s[tr + 17]! - s[bl + 17]! + s[tl + 17]!) * inv),
+      },
+    };
+  }
+}
+
+const underlayTableCache = new WeakMap<TerrainGrid, { version: number; table: UnderlayBlendTable }>();
+
+export function getUnderlayBlendTable(grid: TerrainGrid): UnderlayBlendTable {
+  const cached = underlayTableCache.get(grid);
+  if (cached && cached.version === grid.underlayVersion) {
+    return cached.table;
+  }
+  const table = new UnderlayBlendTable(grid);
+  underlayTableCache.set(grid, { version: grid.underlayVersion, table });
+  return table;
 }
 
 function computeCornerOcclusion(grid: TerrainGrid, vx: number, vz: number): number {
@@ -148,92 +290,18 @@ function classifyFormPlane(grid: TerrainGrid, tx: number, tz: number): TerrainFo
 
 /**
  * Exact WorldLab 10-tile sliding window RS2 underlay blend (-4..+5 on X and Z),
- * sampled once per tile anchor (matching TerrainMeshBuilder.java lines 408-415).
+ * evaluated in O(1) via the cached 2D summed-area table.
  */
-function computeBlendedUnderlay(grid: TerrainGrid, tx: number, tz: number, centerId: number): BlendedUnderlay {
-  const center = getMaterial(centerId);
+function computeBlendedUnderlay(
+  table: UnderlayBlendTable,
+  tx: number,
+  tz: number,
+  center: TerrainMaterialDefinition
+): BlendedUnderlay {
   if (!isSoftBlend(center)) {
     return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
   }
-
-  let chroma = 0;
-  let sat = 0;
-  let light = 0;
-  let luminance = 0;
-  let magnitude = 0;
-
-  let macroHue = 0;
-  let macroSat = 0;
-  let macroLight = 0;
-  let tileHue = 0;
-  let tileSat = 0;
-  let tileLight = 0;
-  let vertexHue = 0;
-  let vertexSat = 0;
-  let vertexLight = 0;
-  let macroScale = 0;
-  let hueSteps = 0;
-  let satSteps = 0;
-  let lightSteps = 0;
-
-  for (let dx = RS2_BLEND_MIN_OFFSET; dx <= RS2_BLEND_MAX_OFFSET; dx++) {
-    for (let dz = RS2_BLEND_MIN_OFFSET; dz <= RS2_BLEND_MAX_OFFSET; dz++) {
-      const sx = tx + dx;
-      const sz = tz + dz;
-      if (!grid.inTileBounds(sx, sz)) continue;
-      // Use authored underlay for neighborhood blending (matching TerrainMeshBuilder.java line 350)
-      const mat = getMaterial(grid.getAuthoredUnderlay(sx, sz));
-      if (!isSoftBlend(mat)) continue;
-      const [c, s, l, lum] = rs2BlendComponents(mat.r, mat.g, mat.b);
-      chroma += c;
-      sat += s;
-      light += l;
-      luminance += lum;
-
-      const cv = mat.colorVariation;
-      macroHue += cv.macroHue;
-      macroSat += cv.macroSaturation;
-      macroLight += cv.macroLightness;
-      tileHue += cv.tileHue;
-      tileSat += cv.tileSaturation;
-      tileLight += cv.tileLightness;
-      vertexHue += cv.vertexHue;
-      vertexSat += cv.vertexSaturation;
-      vertexLight += cv.vertexLightness;
-      macroScale += cv.macroScaleTiles;
-      hueSteps += cv.hueSteps;
-      satSteps += cv.saturationSteps;
-      lightSteps += cv.lightnessSteps;
-      magnitude++;
-    }
-  }
-
-  if (magnitude === 0) {
-    return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
-  }
-
-  const [r, g, b] = rs2BlendColor(chroma, sat, light, luminance, magnitude);
-  const inv = 1 / magnitude;
-  return {
-    r,
-    g,
-    b,
-    variation: {
-      macroHue: macroHue * inv,
-      macroSaturation: macroSat * inv,
-      macroLightness: macroLight * inv,
-      tileHue: tileHue * inv,
-      tileSaturation: tileSat * inv,
-      tileLightness: tileLight * inv,
-      vertexHue: vertexHue * inv,
-      vertexSaturation: vertexSat * inv,
-      vertexLightness: vertexLight * inv,
-      macroScaleTiles: macroScale * inv,
-      hueSteps: Math.round(hueSteps * inv),
-      saturationSteps: Math.round(satSteps * inv),
-      lightnessSteps: Math.round(lightSteps * inv),
-    },
-  };
+  return table.query(tx, tz, center);
 }
 
 /**
@@ -242,6 +310,7 @@ function computeBlendedUnderlay(grid: TerrainGrid, tx: number, tz: number, cente
  */
 function computeTilePigment(
   grid: TerrainGrid,
+  blendTable: UnderlayBlendTable,
   material: TerrainMaterialDefinition,
   tx: number,
   tz: number,
@@ -249,7 +318,7 @@ function computeTilePigment(
 ): [number, number, number] {
   const plane = classifyFormPlane(grid, tx, tz);
   if (isUnderlayLayer && isSoftBlend(material)) {
-    const blended = computeBlendedUnderlay(grid, tx, tz, material.id);
+    const blended = computeBlendedUnderlay(blendTable, tx, tz, material);
     return computeVertexMaterialColor(
       material,
       blended.r,
@@ -318,12 +387,20 @@ export function buildChunkMesh(
   grid: TerrainGrid,
   chunkX: number,
   chunkZ: number,
-  lighting: TerrainLightingSettings = DEFAULT_LIGHTING
+  lighting: TerrainLightingSettings = DEFAULT_LIGHTING,
+  colorVariant?: ChunkColorVariant
 ): BuiltChunkMesh {
   const startTx = chunkX * CHUNK_SIZE;
   const startTz = chunkZ * CHUNK_SIZE;
   const endTx = Math.min(grid.width, startTx + CHUNK_SIZE);
   const endTz = Math.min(grid.length, startTz + CHUNK_SIZE);
+  const blendTable = getUnderlayBlendTable(grid);
+
+  const buildAll = colorVariant === undefined;
+  const wantFlat = buildAll || colorVariant === 'flat';
+  const wantRs2 = buildAll || colorVariant === 'rs2';
+  const wantAlbedo = buildAll || colorVariant === 'albedo';
+  const wantInterior = buildAll || colorVariant === 'interior';
 
   const positions: number[] = [];
   const normals: number[] = [];
@@ -361,14 +438,14 @@ export function buildChunkMesh(
       const paintAoNW = 1 - grid.getVertexShade(tx, tz + 1) * 0.91;
       const paintAoNE = 1 - grid.getVertexShade(tx + 1, tz + 1) * 0.91;
 
-      const lightSW = computeCornerBrightness(grid, tx, tz, lighting) * occSW;
-      const lightSE = computeCornerBrightness(grid, tx + 1, tz, lighting) * occSE;
-      const lightNW = computeCornerBrightness(grid, tx, tz + 1, lighting) * occNW;
-      const lightNE = computeCornerBrightness(grid, tx + 1, tz + 1, lighting) * occNE;
+      const lightSW = wantRs2 ? computeCornerBrightness(grid, tx, tz, lighting) * occSW : 0;
+      const lightSE = wantRs2 ? computeCornerBrightness(grid, tx + 1, tz, lighting) * occSE : 0;
+      const lightNW = wantRs2 ? computeCornerBrightness(grid, tx, tz + 1, lighting) * occNW : 0;
+      const lightNE = wantRs2 ? computeCornerBrightness(grid, tx + 1, tz + 1, lighting) * occNE : 0;
 
       // WorldLab single-tile HSL16 pigment identity (no blurry 4-corner RGB smearing)
-      const underlayPigment = computeTilePigment(grid, underlayMat, tx, tz, true);
-      const overlayPigment = overlayMat ? computeTilePigment(grid, overlayMat, tx, tz, false) : null;
+      const underlayPigment = computeTilePigment(grid, blendTable, underlayMat, tx, tz, true);
+      const overlayPigment = overlayMat ? computeTilePigment(grid, blendTable, overlayMat, tx, tz, false) : null;
 
       const shape = getTileShape(tile.overlayId, tile.overlayShape, tile.overlayRotation);
 
@@ -491,17 +568,18 @@ export function buildChunkMesh(
           ];
         }
 
-        const flatFaceBright =
-          computeFlatTriangleBrightness(flatNx, flatNy, flatNz, lighting) * avgOcc * facetMult * faceWetShade;
-        const flatRgbRaw = shadePigmentHsl16(facePigment, flatFaceBright, water, lighting);
-        const flatRgb: [number, number, number] = [
-          flatRgbRaw[0] * avgPaintAo,
-          flatRgbRaw[1] * avgPaintAo,
-          flatRgbRaw[2] * avgPaintAo,
-        ];
-        const flatLinR = srgbChannelToLinear(flatRgb[0]);
-        const flatLinG = srgbChannelToLinear(flatRgb[1]);
-        const flatLinB = srgbChannelToLinear(flatRgb[2]);
+        let flatRgbRaw: [number, number, number] = [0, 0, 0];
+        let flatLinR = 0;
+        let flatLinG = 0;
+        let flatLinB = 0;
+        if (wantFlat) {
+          const flatFaceBright =
+            computeFlatTriangleBrightness(flatNx, flatNy, flatNz, lighting) * avgOcc * facetMult * faceWetShade;
+          flatRgbRaw = shadePigmentHsl16(facePigment, flatFaceBright, water, lighting);
+          flatLinR = srgbChannelToLinear(flatRgbRaw[0] * avgPaintAo);
+          flatLinG = srgbChannelToLinear(flatRgbRaw[1] * avgPaintAo);
+          flatLinB = srgbChannelToLinear(flatRgbRaw[2] * avgPaintAo);
+        }
 
         const baseVertex = positions.length / 3;
 
@@ -517,54 +595,62 @@ export function buildChunkMesh(
           uvs.push(tx + spec.u, tz + spec.v);
 
           // 1. Flat-shaded per-triangle WorldLab vertex color (modulated per-vertex when AO is painted for smooth cave threshold falloff)
-          if (Math.abs(cornerPaintAo - avgPaintAo) > 0.002) {
-            colorsFlat.push(
-              srgbChannelToLinear(flatRgbRaw[0] * cornerPaintAo),
-              srgbChannelToLinear(flatRgbRaw[1] * cornerPaintAo),
-              srgbChannelToLinear(flatRgbRaw[2] * cornerPaintAo),
-              1.0
-            );
-          } else {
-            colorsFlat.push(flatLinR, flatLinG, flatLinB, 1.0);
+          if (wantFlat) {
+            if (Math.abs(cornerPaintAo - avgPaintAo) > 0.002) {
+              colorsFlat.push(
+                srgbChannelToLinear(flatRgbRaw[0] * cornerPaintAo),
+                srgbChannelToLinear(flatRgbRaw[1] * cornerPaintAo),
+                srgbChannelToLinear(flatRgbRaw[2] * cornerPaintAo),
+                1.0
+              );
+            } else {
+              colorsFlat.push(flatLinR, flatLinG, flatLinB, 1.0);
+            }
           }
 
           // 2. Classic RS2 corner-lit Gouraud color (one tile hue/sat, lit corners + painted AO)
-          const rawBright = blendCornerValues(
-            weights,
-            lightSW * facetMult,
-            lightSE * facetMult,
-            lightNW * facetMult,
-            lightNE * facetMult
-          );
-          const cornerBright = Math.max(lighting.minBrightness, Math.min(1.16, rawBright * 0.92)) * faceWetShade;
-          const rs2Rgb = shadePigmentHsl16(facePigment, cornerBright, water, lighting);
-          colorsRs2.push(
-            srgbChannelToLinear(rs2Rgb[0] * cornerPaintAo),
-            srgbChannelToLinear(rs2Rgb[1] * cornerPaintAo),
-            srgbChannelToLinear(rs2Rgb[2] * cornerPaintAo),
-            1.0
-          );
+          if (wantRs2) {
+            const rawBright = blendCornerValues(
+              weights,
+              lightSW * facetMult,
+              lightSE * facetMult,
+              lightNW * facetMult,
+              lightNE * facetMult
+            );
+            const cornerBright = Math.max(lighting.minBrightness, Math.min(1.16, rawBright * 0.92)) * faceWetShade;
+            const rs2Rgb = shadePigmentHsl16(facePigment, cornerBright, water, lighting);
+            colorsRs2.push(
+              srgbChannelToLinear(rs2Rgb[0] * cornerPaintAo),
+              srgbChannelToLinear(rs2Rgb[1] * cornerPaintAo),
+              srgbChannelToLinear(rs2Rgb[2] * cornerPaintAo),
+              1.0
+            );
+          }
 
           // 3. Albedo for PBR + real-time shadow mode (preserve subtle AO + facet tint + painted vertex shadow/AO)
-          const pbrMod = (faceted ? 0.85 + 0.15 * facetMult : 1.0) * (0.85 + 0.15 * avgOcc) * cornerPaintAo;
-          colorsAlbedo.push(
-            srgbChannelToLinear(Math.min(1, facePigment[0] * pbrMod)),
-            srgbChannelToLinear(Math.min(1, facePigment[1] * pbrMod)),
-            srgbChannelToLinear(Math.min(1, facePigment[2] * pbrMod)),
-            1.0
-          );
+          if (wantAlbedo) {
+            const pbrMod = (faceted ? 0.85 + 0.15 * facetMult : 1.0) * (0.85 + 0.15 * avgOcc) * cornerPaintAo;
+            colorsAlbedo.push(
+              srgbChannelToLinear(Math.min(1, facePigment[0] * pbrMod)),
+              srgbChannelToLinear(Math.min(1, facePigment[1] * pbrMod)),
+              srgbChannelToLinear(Math.min(1, facePigment[2] * pbrMod)),
+              1.0
+            );
+          }
 
           // Interior relief: no sun dot product or directional rock facet multiplier.
           // Preserve hand-painted recesses and emphasize contact occlusion and slope magnitude.
-          const cornerOcc = blendCornerValues(weights, occSW, occSE, occNW, occNE);
-          const diffuseRelief = 0.58 + 0.42 * Math.max(0, Math.min(1, flatNy));
-          const interiorMod = diffuseRelief * cornerOcc * cornerOcc * faceWetShade * cornerPaintAo;
-          colorsInterior.push(
-            srgbChannelToLinear(Math.min(1, facePigment[0] * interiorMod)),
-            srgbChannelToLinear(Math.min(1, facePigment[1] * interiorMod)),
-            srgbChannelToLinear(Math.min(1, facePigment[2] * interiorMod)),
-            1.0
-          );
+          if (wantInterior) {
+            const cornerOcc = blendCornerValues(weights, occSW, occSE, occNW, occNE);
+            const diffuseRelief = 0.58 + 0.42 * Math.max(0, Math.min(1, flatNy));
+            const interiorMod = diffuseRelief * cornerOcc * cornerOcc * faceWetShade * cornerPaintAo;
+            colorsInterior.push(
+              srgbChannelToLinear(Math.min(1, facePigment[0] * interiorMod)),
+              srgbChannelToLinear(Math.min(1, facePigment[1] * interiorMod)),
+              srgbChannelToLinear(Math.min(1, facePigment[2] * interiorMod)),
+              1.0
+            );
+          }
 
           // 4. Surface metadata for worldlabTerrainBit: [surfacePatternId, grainStrength, grainScale, quantizeHsl16]
           surfaceMeta.push(faceMat.surfacePattern, grainStrength, grainScale, 1.0);
@@ -575,16 +661,30 @@ export function buildChunkMesh(
     }
   }
 
+  const flatArr = wantFlat ? new Float32Array(colorsFlat) : EMPTY_F32;
+  const rs2Arr = wantRs2 ? new Float32Array(colorsRs2) : EMPTY_F32;
+  const albedoArr = wantAlbedo ? new Float32Array(colorsAlbedo) : EMPTY_F32;
+  const interiorArr = wantInterior ? new Float32Array(colorsInterior) : EMPTY_F32;
+  const activeColors =
+    colorVariant === 'flat'
+      ? flatArr
+      : colorVariant === 'rs2'
+        ? rs2Arr
+        : colorVariant === 'interior'
+          ? interiorArr
+          : albedoArr;
+
   return {
     chunkX,
     chunkZ,
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
     uvs: new Float32Array(uvs),
-    colorsFlat: new Float32Array(colorsFlat),
-    colorsRs2: new Float32Array(colorsRs2),
-    colorsAlbedo: new Float32Array(colorsAlbedo),
-    colorsInterior: new Float32Array(colorsInterior),
+    colors: activeColors,
+    colorsFlat: flatArr,
+    colorsRs2: rs2Arr,
+    colorsAlbedo: albedoArr,
+    colorsInterior: interiorArr,
     surfaceMeta: new Float32Array(surfaceMeta),
     indices: new Uint16Array(indices),
     triangleCount: indices.length / 3,
@@ -595,7 +695,10 @@ export function buildChunkMesh(
  * Builds a clean dark-earth tabletop diorama skirt around the 4 outer edges
  * of the map so the 3D battlemap reads as a solid physical diorama block.
  */
-export function buildDioramaSkirt(grid: TerrainGrid): {
+export function buildDioramaSkirt(
+  grid: TerrainGrid,
+  minHeightUnits = grid.getMinHeight()
+): {
   positions: Float32Array;
   normals: Float32Array;
   colors: Float32Array;
@@ -603,11 +706,7 @@ export function buildDioramaSkirt(grid: TerrainGrid): {
 } {
   const w = grid.width;
   const l = grid.length;
-  let minH = 0;
-  for (let i = 0; i < grid.heights.length; i++) {
-    const h = grid.heights[i] ?? 0;
-    if (h < minH) minH = h;
-  }
+  const minH = Math.min(0, minHeightUnits);
   const bottomY = minH * METERS_PER_HEIGHT_UNIT - 2.2;
 
   const positions: number[] = [];

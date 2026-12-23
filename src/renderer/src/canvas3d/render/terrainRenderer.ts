@@ -12,14 +12,19 @@ import {
   Mesh3D,
 } from '@pixi/3d';
 import type { Texture } from 'pixi.js';
-import { CHUNK_SIZE, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
+import { METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
+import { DEFAULT_LIGHTING } from '../terrain/colorVariation';
 import { VOID_OVERLAY_ID } from '../terrain/materials';
-import { buildChunkMesh, buildDioramaSkirt, type BuiltChunkMesh } from '../terrain/meshBuilder';
+import {
+  buildChunkMesh,
+  buildDioramaSkirt,
+  type BuiltChunkMesh,
+  type ChunkColorVariant,
+} from '../terrain/meshBuilder';
 import type { TerrainGrid } from '../terrain/terrainGrid';
-import { getTileShape } from '../terrain/tileSurface';
-import { shapeContainsOverlayPoint } from '../tools/shapeFitter';
-import { worldlabTerrainBit, worldlabTerrainEmissiveBit } from './terrainShader';
+import { applyTerrainGridUniforms, worldlabTerrainBit, worldlabTerrainEmissiveBit } from './terrainShader';
 import { getGizmoRingBasis, type RotationAxis } from './propTransform';
+import { DynamicLineMesh } from './dynamicLineBuffer';
 import { GIZMO_AXES, createGizmoMaterial } from './transformGizmoStyle';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 
@@ -53,20 +58,19 @@ export class TerrainRenderer {
   private readonly rs2Material: FlatMaterial;
   private readonly pbrMaterial: Material3D;
   private readonly skirtMaterial: FlatMaterial;
-  private readonly gridMaterial: FlatMaterial;
   private readonly lineMaterial: FlatMaterial;
   private readonly gizmoLineMaterial: FlatMaterial;
 
   private chunkMeshes: (Mesh3D | null)[];
-  private chunkCache: (BuiltChunkMesh | null)[];
+  private chunkTriangleCounts: Int32Array;
 
   private skirtMesh: Mesh3D | null = null;
-  private gridMesh: Mesh3D | null = null;
-  private holeOverlayMesh: Mesh3D | null = null;
-  private brushPreviewMesh: Mesh3D | null = null;
-  private rulerMesh: Mesh3D | null = null;
-  private selectionRingMesh: Mesh3D | null = null;
-  private rotationGizmoMesh: Mesh3D | null = null;
+  private lastSkirtMinHeight = Number.NaN;
+  private holeOverlayLines: DynamicLineMesh | null = null;
+  private brushPreviewLines: DynamicLineMesh | null = null;
+  private rulerLines: DynamicLineMesh | null = null;
+  private selectionRingLines: DynamicLineMesh | null = null;
+  private rotationGizmoLines: DynamicLineMesh | null = null;
 
   private shadingMode: TerrainShadingMode = 'pbr_shadows';
   private directionalTerrainShading = true;
@@ -103,27 +107,24 @@ export class TerrainRenderer {
       extraBits: [visionLighting3dBit],
     });
 
-    this.gridMaterial = new FlatMaterial({
-      baseColor: 0xffffff,
-      vertexColors: true,
-      alphaMode: 'blend',
-      alpha: 0.28,
-    });
-
     this.lineMaterial = new FlatMaterial({
       baseColor: 0xffffff,
       vertexColors: true,
     });
 
     this.gizmoLineMaterial = createGizmoMaterial(true);
+    this.syncGridShaderUniforms();
 
     const totalChunks = grid.chunksX * grid.chunksZ;
     this.chunkMeshes = new Array<Mesh3D | null>(totalChunks).fill(null);
-    this.chunkCache = new Array<BuiltChunkMesh | null>(totalChunks).fill(null);
+    this.chunkTriangleCounts = new Int32Array(totalChunks);
 
     this.syncDirtyChunks();
-    if (!this.gridMesh) this.rebuildGridOverlay();
-    if (!this.skirtMesh) this.rebuildSkirt();
+    if (!this.skirtMesh) {
+      const minH = this.grid.getMinHeight();
+      this.rebuildSkirt(minH);
+      this.lastSkirtMinHeight = minH;
+    }
   }
 
   get triangleCount(): number {
@@ -151,23 +152,39 @@ export class TerrainRenderer {
     this.refreshCachedChunkMeshes();
   }
 
+  private activeColorVariant(): ChunkColorVariant {
+    if (!this.directionalTerrainShading) return 'interior';
+    if (this.shadingMode === 'worldlab_flat') return 'flat';
+    if (this.shadingMode === 'rs2_gouraud') return 'rs2';
+    return 'albedo';
+  }
+
   private refreshCachedChunkMeshes(): void {
+    const variant = this.activeColorVariant();
+    let tris = 0;
     for (let cz = 0; cz < this.grid.chunksZ; cz++) {
       for (let cx = 0; cx < this.grid.chunksX; cx++) {
         const idx = cz * this.grid.chunksX + cx;
-        const cached = this.chunkCache[idx];
-        if (cached) {
-          this.uploadChunkMesh(idx, cached);
-        }
+        const built = buildChunkMesh(this.grid, cx, cz, DEFAULT_LIGHTING, variant);
+        this.chunkTriangleCounts[idx] = built.triangleCount;
+        tris += built.triangleCount;
+        this.uploadChunkMesh(idx, built);
+        this.grid.clearChunkDirty(cx, cz);
       }
     }
+    this.totalTriangles = tris;
+  }
+
+  private syncGridShaderUniforms(): void {
+    const isGhost = this.ghostAlpha !== null && this.ghostAlpha < 0.99;
+    const effectiveVisible = this.showGrid && !this.gridSuppressed && !isGhost;
+    applyTerrainGridUniforms(this.rs2Material, effectiveVisible);
+    applyTerrainGridUniforms(this.pbrMaterial, effectiveVisible);
   }
 
   setGridVisible(visible: boolean): void {
     this.showGrid = visible;
-    if (this.gridMesh) {
-      this.gridMesh.visible = visible && !this.gridSuppressed && this.ghostAlpha === null;
-    }
+    this.syncGridShaderUniforms();
   }
 
   private visionMask: {
@@ -201,14 +218,19 @@ export class TerrainRenderer {
       mesh.destroy();
       this.chunkMeshes[i] = null;
     }
-    this.chunkCache.fill(null);
+    this.chunkTriangleCounts.fill(0);
     this.totalTriangles = 0;
+    this.lastSkirtMinHeight = Number.NaN;
 
     this.grid.markAllDirty();
     this.syncDirtyChunks();
-    this.rebuildGridOverlay();
+    this.syncGridShaderUniforms();
     this.rebuildHoleOverlay();
-    this.rebuildSkirt();
+    this.holeOverlayLines?.mesh.invalidate();
+    this.brushPreviewLines?.mesh.invalidate();
+    this.rulerLines?.mesh.invalidate();
+    this.selectionRingLines?.mesh.invalidate();
+    this.rotationGizmoLines?.mesh.invalidate();
     if (this.visionMask) {
       const m = this.visionMask;
       applyVisionMaskToMaterial(this.rs2Material, m.texture, m.worldWidthMeters, m.worldLengthMeters, m.enabled, m.isGmOverview);
@@ -220,9 +242,7 @@ export class TerrainRenderer {
   /** Suppresses grid lines on an inactive layer (e.g. Interior peeked through a Surface cutout). */
   setGridSuppressed(suppressed: boolean): void {
     this.gridSuppressed = suppressed;
-    if (this.gridMesh) {
-      this.gridMesh.visible = this.showGrid && !this.gridSuppressed && this.ghostAlpha === null;
-    }
+    this.syncGridShaderUniforms();
   }
 
   /** Renders this terrain layer as a translucent ghost overlay (e.g. Ghost Surface roof while editing Interior). */
@@ -239,9 +259,7 @@ export class TerrainRenderer {
     this.skirtMaterial.alphaMode = mode;
     this.skirtMaterial.alpha = nextAlpha;
 
-    if (this.gridMesh) {
-      this.gridMesh.visible = this.showGrid && !this.gridSuppressed && !isGhost;
-    }
+    this.syncGridShaderUniforms();
   }
 
   /** Shows wireframe X markers over punched cutout tiles while the Cutout/Hole brush is active. */
@@ -269,7 +287,7 @@ export class TerrainRenderer {
     this.grid = nextGrid;
     const totalChunks = nextGrid.chunksX * nextGrid.chunksZ;
     this.chunkMeshes = new Array<Mesh3D | null>(totalChunks).fill(null);
-    this.chunkCache = new Array<BuiltChunkMesh | null>(totalChunks).fill(null);
+    this.chunkTriangleCounts = new Int32Array(totalChunks);
     this.totalTriangles = 0;
 
     this.setBrushPreview([], []);
@@ -277,22 +295,27 @@ export class TerrainRenderer {
     this.setSelectionRing(null);
     this.setRotationGizmo(null);
 
+    this.lastSkirtMinHeight = Number.NaN;
     nextGrid.markAllDirty();
     this.syncDirtyChunks();
-    if (!this.gridMesh) this.rebuildGridOverlay();
-    if (this.showHoleMarkers && !this.holeOverlayMesh) this.rebuildHoleOverlay();
-    if (!this.skirtMesh) this.rebuildSkirt();
+    if (this.showHoleMarkers && !this.holeOverlayLines) this.rebuildHoleOverlay();
+    if (!this.skirtMesh) {
+      const minH = this.grid.getMinHeight();
+      this.rebuildSkirt(minH);
+      this.lastSkirtMinHeight = minH;
+    }
   }
 
-  /** Rebuilds any dirty 8x8 chunks and updates height/cutout-conforming overlays only when needed. */
+  /** Rebuilds any dirty 8x8 chunks and updates skirt/hole overlays only when their dependencies changed. */
   syncDirtyChunks(): number {
+    const variant = this.activeColorVariant();
     let rebuilt = 0;
     for (let cz = 0; cz < this.grid.chunksZ; cz++) {
       for (let cx = 0; cx < this.grid.chunksX; cx++) {
         if (!this.grid.isChunkDirty(cx, cz)) continue;
         const idx = cz * this.grid.chunksX + cx;
-        const built = buildChunkMesh(this.grid, cx, cz);
-        this.chunkCache[idx] = built;
+        const built = buildChunkMesh(this.grid, cx, cz, DEFAULT_LIGHTING, variant);
+        this.chunkTriangleCounts[idx] = built.triangleCount;
         this.uploadChunkMesh(idx, built);
         this.grid.clearChunkDirty(cx, cz);
         rebuilt++;
@@ -301,20 +324,19 @@ export class TerrainRenderer {
 
     if (rebuilt > 0) {
       let tris = 0;
-      for (const c of this.chunkCache) {
-        if (c) tris += c.triangleCount;
+      for (let i = 0; i < this.chunkTriangleCounts.length; i++) {
+        tris += this.chunkTriangleCounts[i]!;
       }
       this.totalTriangles = tris;
       const heightsChanged = this.grid.heightsDirty;
       const cutoutsChanged = this.grid.cutoutsDirty;
-      if (heightsChanged || cutoutsChanged) {
-        this.rebuildGridOverlay();
-        if (this.showHoleMarkers) {
-          this.rebuildHoleOverlay();
-        }
+      if ((heightsChanged || cutoutsChanged) && this.showHoleMarkers) {
+        this.rebuildHoleOverlay();
       }
-      if (heightsChanged) {
-        this.rebuildSkirt();
+      const currentMinH = this.grid.getMinHeight();
+      if (this.grid.skirtDirty || currentMinH !== this.lastSkirtMinHeight || !this.skirtMesh) {
+        this.rebuildSkirt(currentMinH);
+        this.lastSkirtMinHeight = currentMinH;
       }
       this.grid.clearOverlayGeometryDirty();
     }
@@ -330,21 +352,13 @@ export class TerrainRenderer {
       return;
     }
 
-    const colors =
-      !this.directionalTerrainShading
-        ? built.colorsInterior
-        : this.shadingMode === 'worldlab_flat'
-          ? built.colorsFlat
-          : this.shadingMode === 'rs2_gouraud'
-            ? built.colorsRs2
-            : built.colorsAlbedo;
     const material = this.shadingMode === 'pbr_shadows' ? this.pbrMaterial : this.rs2Material;
 
     const geometry = new Geometry3D({
       positions: built.positions,
       normals: built.normals,
       uvs: built.uvs,
-      colors,
+      colors: built.colors,
       colors1: built.surfaceMeta,
       indices: built.indices,
     });
@@ -370,8 +384,8 @@ export class TerrainRenderer {
     }
   }
 
-  private rebuildSkirt(): void {
-    const skirt = buildDioramaSkirt(this.grid);
+  private rebuildSkirt(minHeightUnits = this.grid.getMinHeight()): void {
+    const skirt = buildDioramaSkirt(this.grid, minHeightUnits);
     const geometry = new Geometry3D({
       positions: skirt.positions,
       normals: skirt.normals,
@@ -395,110 +409,10 @@ export class TerrainRenderer {
     }
   }
 
-  /**
-   * Builds a conforming 1.5 m (5 ft) D&D tactical grid line mesh draped over the
-   * vertex heightfield, with slightly brighter major lines every 4 tiles (20 ft).
-   */
-  private rebuildGridOverlay(): void {
-    const w = this.grid.width;
-    const l = this.grid.length;
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const lift = 0.025;
-
-    const pushSegment = (
-      x0: number,
-      y0: number,
-      z0: number,
-      x1: number,
-      y1: number,
-      z1: number,
-      major: boolean
-    ): void => {
-      positions.push(x0, y0 + lift, z0, x1, y1 + lift, z1);
-      // Dark subtle tactical grid lines (brighter accent on 8-tile chunk / 4-tile major lines)
-      const c = major ? 0.22 : 0.05;
-      const g = major ? 0.3 : 0.07;
-      const b = major ? 0.36 : 0.08;
-      colors.push(c, g, b, 1, c, g, b, 1);
-    };
-
-    const isEdgeVoid = (tx: number, tz: number, u: number, v: number): boolean => {
-      if (!this.grid.inTileBounds(tx, tz)) return false;
-      if (this.grid.isHole(tx, tz)) return true;
-      const tile = this.grid.getTile(tx, tz);
-      if (tile.overlayId !== VOID_OVERLAY_ID || tile.overlayShape <= 0) return false;
-      if (tile.overlayShape === 1) return true;
-      const shape = getTileShape(tile.overlayId, tile.overlayShape, tile.overlayRotation);
-      return shapeContainsOverlayPoint(shape, u, v);
-    };
-
-    // Lines along X (constant Z) — skip any edge bordering a hole or fully voided shaped-cutout edge
-    for (let vz = 0; vz <= l; vz++) {
-      const major = vz % CHUNK_SIZE === 0;
-      const z = vz * TILE_SIZE_METERS;
-      for (let vx = 0; vx < w; vx++) {
-        const northVoid = vz < l && isEdgeVoid(vx, vz, 0.5, 0.01);
-        const southVoid = vz > 0 && isEdgeVoid(vx, vz - 1, 0.5, 0.99);
-        if (northVoid || southVoid) continue;
-        const x0 = vx * TILE_SIZE_METERS;
-        const x1 = (vx + 1) * TILE_SIZE_METERS;
-        const y0 = this.grid.getHeight(vx, vz) * METERS_PER_HEIGHT_UNIT;
-        const y1 = this.grid.getHeight(vx + 1, vz) * METERS_PER_HEIGHT_UNIT;
-        pushSegment(x0, y0, z, x1, y1, z, major);
-      }
-    }
-
-    // Lines along Z (constant X) — skip any edge bordering a hole or voided shaped-cutout edge
-    for (let vx = 0; vx <= w; vx++) {
-      const major = vx % CHUNK_SIZE === 0;
-      const x = vx * TILE_SIZE_METERS;
-      for (let vz = 0; vz < l; vz++) {
-        const eastVoid = vx < w && isEdgeVoid(vx, vz, 0.01, 0.5);
-        const westVoid = vx > 0 && isEdgeVoid(vx - 1, vz, 0.99, 0.5);
-        if (eastVoid || westVoid) continue;
-        const z0 = vz * TILE_SIZE_METERS;
-        const z1 = (vz + 1) * TILE_SIZE_METERS;
-        const y0 = this.grid.getHeight(vx, vz) * METERS_PER_HEIGHT_UNIT;
-        const y1 = this.grid.getHeight(vx, vz + 1) * METERS_PER_HEIGHT_UNIT;
-        pushSegment(x, y0, z0, x, y1, z1, major);
-      }
-    }
-
-    if (positions.length === 0) {
-      if (this.gridMesh) this.gridMesh.visible = false;
-      return;
-    }
-
-    const geometry = new Geometry3D({
-      positions: new Float32Array(positions),
-      colors: new Float32Array(colors),
-      topology: 'line-list',
-      dynamic: true,
-    });
-
-    if (this.gridMesh) {
-      const old = this.gridMesh.geometry;
-      this.gridMesh.geometry = geometry;
-      this.gridMesh.visible = this.showGrid && !this.gridSuppressed && this.ghostAlpha === null;
-      old.destroy(true);
-    } else {
-      this.gridMesh = new Mesh3D({
-        geometry,
-        material: this.gridMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        visible: this.showGrid && !this.gridSuppressed && this.ghostAlpha === null,
-        label: 'dnd_5ft_grid',
-      });
-      this.terrainRoot.addChild(this.gridMesh);
-    }
-  }
-
   /** Renders subtle red-orange wireframe X boxes over cutout tiles only while editing cutouts. */
   private rebuildHoleOverlay(): void {
     if (!this.showHoleMarkers) {
-      if (this.holeOverlayMesh) this.holeOverlayMesh.visible = false;
+      this.holeOverlayLines?.hide();
       return;
     }
 
@@ -537,32 +451,14 @@ export class TerrainRenderer {
     }
 
     if (positions.length === 0) {
-      if (this.holeOverlayMesh) this.holeOverlayMesh.visible = false;
+      this.holeOverlayLines?.hide();
       return;
     }
 
-    const geometry = new Geometry3D({
-      positions: new Float32Array(positions),
-      colors: new Float32Array(colors),
-      topology: 'line-list',
-      dynamic: true,
-    });
-
-    if (this.holeOverlayMesh) {
-      const old = this.holeOverlayMesh.geometry;
-      this.holeOverlayMesh.geometry = geometry;
-      this.holeOverlayMesh.visible = true;
-      old.destroy(true);
-    } else {
-      this.holeOverlayMesh = new Mesh3D({
-        geometry,
-        material: this.lineMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        label: 'cutout_hole_markers',
-      });
-      this.terrainRoot.addChild(this.holeOverlayMesh);
+    if (!this.holeOverlayLines) {
+      this.holeOverlayLines = new DynamicLineMesh(this.lineMaterial, this.terrainRoot, 'cutout_hole_markers', 256);
     }
+    this.holeOverlayLines.update(positions, colors);
   }
 
   /**
@@ -588,9 +484,7 @@ export class TerrainRenderer {
     }[] = []
   ): void {
     if (markers.length === 0 && tileOutlines.length === 0 && wallEdges.length === 0 && surfaceBoxes.length === 0) {
-      if (this.brushPreviewMesh) {
-        this.brushPreviewMesh.visible = false;
-      }
+      this.brushPreviewLines?.hide();
       return;
     }
 
@@ -675,28 +569,10 @@ export class TerrainRenderer {
       }
     }
 
-    const geometry = new Geometry3D({
-      positions: new Float32Array(positions),
-      colors: new Float32Array(colors),
-      topology: 'line-list',
-      dynamic: true,
-    });
-
-    if (this.brushPreviewMesh) {
-      const old = this.brushPreviewMesh.geometry;
-      this.brushPreviewMesh.geometry = geometry;
-      this.brushPreviewMesh.visible = true;
-      old.destroy(true);
-    } else {
-      this.brushPreviewMesh = new Mesh3D({
-        geometry,
-        material: this.lineMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        label: 'brush_preview',
-      });
-      this.overlayRoot.addChild(this.brushPreviewMesh);
+    if (!this.brushPreviewLines) {
+      this.brushPreviewLines = new DynamicLineMesh(this.lineMaterial, this.overlayRoot, 'brush_preview', 512);
     }
+    this.brushPreviewLines.update(positions, colors);
   }
 
   /** Renders a 3D D&D measurement ruler line between two world points. */
@@ -710,7 +586,7 @@ export class TerrainRenderer {
   /** Renders a multi-segment 3D measurement polyline (curves/waypoints) with drop ticks. */
   setRulerPath(points: readonly { x: number; y: number; z: number }[] | null): void {
     if (!points || points.length < 2) {
-      if (this.rulerMesh) this.rulerMesh.visible = false;
+      this.rulerLines?.hide();
       return;
     }
 
@@ -737,7 +613,7 @@ export class TerrainRenderer {
       colors.push(r, g, b, 1, r, g, b, 1);
     }
 
-    this.applyRulerGeometry(new Float32Array(positions), new Float32Array(colors));
+    this.applyRulerGeometry(positions, colors);
   }
 
   /** Renders a terrain-hugging 3D impact radius circle + radius line from center to edge. */
@@ -747,7 +623,7 @@ export class TerrainRenderer {
     radiusMeters: number
   ): void {
     if (!center || !edge || radiusMeters <= 0) {
-      if (this.rulerMesh) this.rulerMesh.visible = false;
+      this.rulerLines?.hide();
       return;
     }
 
@@ -785,32 +661,14 @@ export class TerrainRenderer {
       1.0, 0.45, 0.2, 1, 1.0, 0.45, 0.2, 1,
     );
 
-    this.applyRulerGeometry(new Float32Array(positions), new Float32Array(colors));
+    this.applyRulerGeometry(positions, colors);
   }
 
-  private applyRulerGeometry(positions: Float32Array, colors: Float32Array): void {
-    const geometry = new Geometry3D({
-      positions,
-      colors,
-      topology: 'line-list',
-      dynamic: true,
-    });
-
-    if (this.rulerMesh) {
-      const old = this.rulerMesh.geometry;
-      this.rulerMesh.geometry = geometry;
-      this.rulerMesh.visible = true;
-      old.destroy(true);
-    } else {
-      this.rulerMesh = new Mesh3D({
-        geometry,
-        material: this.lineMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        label: 'dnd_ruler',
-      });
-      this.overlayRoot.addChild(this.rulerMesh);
+  private applyRulerGeometry(positions: readonly number[], colors: readonly number[]): void {
+    if (!this.rulerLines) {
+      this.rulerLines = new DynamicLineMesh(this.lineMaterial, this.overlayRoot, 'dnd_ruler', 128);
     }
+    this.rulerLines.update(positions, colors);
   }
 
   /** Renders a crisp golden selection ring around a single selected placed asset. */
@@ -823,7 +681,7 @@ export class TerrainRenderer {
     rings: readonly { x: number; y: number; z: number; radius: number; primary?: boolean }[]
   ): void {
     if (rings.length === 0) {
-      if (this.selectionRingMesh) this.selectionRingMesh.visible = false;
+      this.selectionRingLines?.hide();
       return;
     }
 
@@ -853,34 +711,16 @@ export class TerrainRenderer {
       }
     }
 
-    const geometry = new Geometry3D({
-      positions: new Float32Array(positions),
-      colors: new Float32Array(colors),
-      topology: 'line-list',
-      dynamic: true,
-    });
-
-    if (this.selectionRingMesh) {
-      const old = this.selectionRingMesh.geometry;
-      this.selectionRingMesh.geometry = geometry;
-      this.selectionRingMesh.visible = true;
-      old.destroy(true);
-    } else {
-      this.selectionRingMesh = new Mesh3D({
-        geometry,
-        material: this.lineMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        label: 'asset_selection_ring',
-      });
-      this.overlayRoot.addChild(this.selectionRingMesh);
+    if (!this.selectionRingLines) {
+      this.selectionRingLines = new DynamicLineMesh(this.lineMaterial, this.overlayRoot, 'asset_selection_ring', 256);
     }
+    this.selectionRingLines.update(positions, colors);
   }
 
   /** Renders an interactive 3-axis rotation gizmo (Red X, Green Y, Blue Z) around the selected prop. */
   setRotationGizmo(gizmo: RotationGizmoVisual | null): void {
     if (!gizmo) {
-      if (this.rotationGizmoMesh) this.rotationGizmoMesh.visible = false;
+      this.rotationGizmoLines?.hide();
       return;
     }
 
@@ -977,28 +817,10 @@ export class TerrainRenderer {
       }
     }
 
-    const geometry = new Geometry3D({
-      positions: new Float32Array(positions),
-      colors: new Float32Array(colors),
-      topology: 'line-list',
-      dynamic: true,
-    });
-
-    if (this.rotationGizmoMesh) {
-      const old = this.rotationGizmoMesh.geometry;
-      this.rotationGizmoMesh.geometry = geometry;
-      this.rotationGizmoMesh.visible = true;
-      old.destroy(true);
-    } else {
-      this.rotationGizmoMesh = new Mesh3D({
-        geometry,
-        material: this.gizmoLineMaterial,
-        castShadow: false,
-        receiveShadow: false,
-        label: 'asset_rotation_gizmo',
-      });
-      this.overlayRoot.addChild(this.rotationGizmoMesh);
+    if (!this.rotationGizmoLines) {
+      this.rotationGizmoLines = new DynamicLineMesh(this.gizmoLineMaterial, this.overlayRoot, 'asset_rotation_gizmo', 512);
     }
+    this.rotationGizmoLines.update(positions, colors);
   }
 
   destroy(): void {
@@ -1010,7 +832,7 @@ export class TerrainRenderer {
       mesh.destroy();
       this.chunkMeshes[i] = null;
     }
-    this.chunkCache.fill(null);
+    this.chunkTriangleCounts.fill(0);
 
     const disposeMesh = (mesh: Mesh3D | null, root: Container3D): null => {
       if (!mesh) return null;
@@ -1021,17 +843,20 @@ export class TerrainRenderer {
     };
 
     this.skirtMesh = disposeMesh(this.skirtMesh, this.terrainRoot);
-    this.gridMesh = disposeMesh(this.gridMesh, this.terrainRoot);
-    this.holeOverlayMesh = disposeMesh(this.holeOverlayMesh, this.terrainRoot);
-    this.brushPreviewMesh = disposeMesh(this.brushPreviewMesh, this.overlayRoot);
-    this.rulerMesh = disposeMesh(this.rulerMesh, this.overlayRoot);
-    this.selectionRingMesh = disposeMesh(this.selectionRingMesh, this.overlayRoot);
-    this.rotationGizmoMesh = disposeMesh(this.rotationGizmoMesh, this.overlayRoot);
+    this.holeOverlayLines?.destroy();
+    this.holeOverlayLines = null;
+    this.brushPreviewLines?.destroy();
+    this.brushPreviewLines = null;
+    this.rulerLines?.destroy();
+    this.rulerLines = null;
+    this.selectionRingLines?.destroy();
+    this.selectionRingLines = null;
+    this.rotationGizmoLines?.destroy();
+    this.rotationGizmoLines = null;
 
     this.rs2Material.destroy();
     this.pbrMaterial.destroy();
     this.skirtMaterial.destroy();
-    this.gridMaterial.destroy();
     this.lineMaterial.destroy();
     this.gizmoLineMaterial.destroy();
   }

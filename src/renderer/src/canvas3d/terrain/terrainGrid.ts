@@ -13,6 +13,7 @@ import {
   CHUNK_SIZE,
   DEFAULT_MAP_SIZE,
   MAX_HEIGHT_UNITS,
+  METERS_PER_HEIGHT_UNIT,
   MIN_HEIGHT_UNITS,
   RS2_BLEND_MAX_OFFSET,
   RS2_BLEND_MIN_OFFSET,
@@ -74,10 +75,20 @@ export class TerrainGrid {
 
   /** Per-chunk dirty flags: chunksZ * chunksX */
   readonly dirtyChunks: Uint8Array;
-  /** True when vertex heights changed and height-conforming overlays (grid, skirt, hole markers) need rebuilding. */
+  /** Cached per-chunk vertical bounds (meters) for fast raycast AABB culling. */
+  readonly chunkMinYMeters: Float32Array;
+  readonly chunkMaxYMeters: Float32Array;
+  private readonly chunkBoundsDirty: Uint8Array;
+  /** True when vertex heights changed and height-conforming overlays (hole markers) need rebuilding. */
   heightsDirty = true;
-  /** True when cutout holes or void overlays changed and grid / hole overlays need rebuilding. */
+  /** True when cutout holes or void overlays changed and hole overlays need rebuilding. */
   cutoutsDirty = true;
+  /** True when outer border vertices or global minimum height may have changed and the diorama skirt needs rebuilding. */
+  skirtDirty = true;
+  /** Monotonic version incremented whenever authored underlay values change (for O(1) blend SAT caching). */
+  underlayVersion = 1;
+  private cachedMinHeight = 0;
+  private minHeightStale = false;
 
   constructor(width = DEFAULT_MAP_SIZE, length = DEFAULT_MAP_SIZE) {
     this.width = width;
@@ -97,6 +108,9 @@ export class TerrainGrid {
     this.autoBaseUnderlayIds = new Int16Array(tileCount);
     this.holes = new Uint8Array(tileCount);
     this.dirtyChunks = new Uint8Array(this.chunksX * this.chunksZ);
+    this.chunkMinYMeters = new Float32Array(this.chunksX * this.chunksZ);
+    this.chunkMaxYMeters = new Float32Array(this.chunksX * this.chunksZ);
+    this.chunkBoundsDirty = new Uint8Array(this.chunksX * this.chunksZ).fill(1);
 
     this.underlayIds.fill(DEFAULT_UNDERLAY_ID);
     this.markAllDirty();
@@ -128,11 +142,73 @@ export class TerrainGrid {
     if (!this.inVertexBounds(vx, vz)) return false;
     const clamped = Math.max(MIN_HEIGHT_UNITS, Math.min(MAX_HEIGHT_UNITS, Math.round(value)));
     const idx = this.vertexIndex(vx, vz);
-    if (this.heights[idx] === clamped) return false;
+    const prev = this.heights[idx] ?? 0;
+    if (prev === clamped) return false;
     this.heights[idx] = clamped;
     this.heightsDirty = true;
+    if (vx === 0 || vx === this.width || vz === 0 || vz === this.length) {
+      this.skirtDirty = true;
+    }
+    if (clamped < this.cachedMinHeight) {
+      this.cachedMinHeight = clamped;
+      this.skirtDirty = true;
+    } else if (prev <= this.cachedMinHeight && clamped > prev) {
+      this.minHeightStale = true;
+    }
+    this.markChunkBoundsDirtyForVertex(vx, vz);
     this.markTileRangeDirty(vx - 2, vz - 2, vx + 1, vz + 1);
     return true;
+  }
+
+  private markChunkBoundsDirtyForVertex(vx: number, vz: number): void {
+    const cMinX = Math.max(0, Math.floor(Math.max(0, vx - 1) / CHUNK_SIZE));
+    const cMaxX = Math.min(this.chunksX - 1, Math.floor(Math.min(this.width - 1, vx) / CHUNK_SIZE));
+    const cMinZ = Math.max(0, Math.floor(Math.max(0, vz - 1) / CHUNK_SIZE));
+    const cMaxZ = Math.min(this.chunksZ - 1, Math.floor(Math.min(this.length - 1, vz) / CHUNK_SIZE));
+    for (let cz = cMinZ; cz <= cMaxZ; cz++) {
+      for (let cx = cMinX; cx <= cMaxX; cx++) {
+        this.chunkBoundsDirty[cz * this.chunksX + cx] = 1;
+      }
+    }
+  }
+
+  /** Ensures `chunkMinYMeters[idx]` and `chunkMaxYMeters[idx]` are up to date and returns `idx`. */
+  ensureChunkYBounds(cx: number, cz: number): number {
+    const idx = cz * this.chunksX + cx;
+    if (this.chunkBoundsDirty[idx] === 0) return idx;
+    const startTx = cx * CHUNK_SIZE;
+    const startTz = cz * CHUNK_SIZE;
+    const endTx = Math.min(this.width, startTx + CHUNK_SIZE);
+    const endTz = Math.min(this.length, startTz + CHUNK_SIZE);
+    let minH = Infinity;
+    let maxH = -Infinity;
+    const stride = this.width + 1;
+    for (let vz = startTz; vz <= endTz; vz++) {
+      const rowOff = vz * stride;
+      for (let vx = startTx; vx <= endTx; vx++) {
+        const h = this.heights[rowOff + vx] ?? 0;
+        if (h < minH) minH = h;
+        if (h > maxH) maxH = h;
+      }
+    }
+    this.chunkMinYMeters[idx] = Number.isFinite(minH) ? minH * METERS_PER_HEIGHT_UNIT : 0;
+    this.chunkMaxYMeters[idx] = Number.isFinite(maxH) ? maxH * METERS_PER_HEIGHT_UNIT : 0;
+    this.chunkBoundsDirty[idx] = 0;
+    return idx;
+  }
+
+  /** Returns the minimum vertex height across the grid (capped at <= 0 for diorama skirt floor). */
+  getMinHeight(): number {
+    if (this.minHeightStale) {
+      let minH = 0;
+      for (let i = 0; i < this.heights.length; i++) {
+        const h = this.heights[i] ?? 0;
+        if (h < minH) minH = h;
+      }
+      this.cachedMinHeight = minH;
+      this.minHeightStale = false;
+    }
+    return this.cachedMinHeight;
   }
 
   /** Returns normalized vertex shadow/AO darkening in [0..1] (0 = fully lit, 1 = deepest shadow). */
@@ -233,10 +309,18 @@ export class TerrainGrid {
     if (((this.autoMetadata[idx] ?? 0) & TILE_AUTO_UNDERLAY_OVERRIDE) !== 0) {
       if (this.autoBaseUnderlayIds[idx] === materialId) return false;
       this.autoBaseUnderlayIds[idx] = materialId;
+      this.underlayVersion++;
+      this.markTileRangeDirty(
+        tx - RS2_BLEND_MAX_OFFSET,
+        tz - RS2_BLEND_MAX_OFFSET,
+        tx - RS2_BLEND_MIN_OFFSET,
+        tz - RS2_BLEND_MIN_OFFSET
+      );
       return true;
     }
     if (this.underlayIds[idx] === materialId) return false;
     this.underlayIds[idx] = materialId;
+    this.underlayVersion++;
     this.markTileRangeDirty(
       tx - RS2_BLEND_MAX_OFFSET,
       tz - RS2_BLEND_MAX_OFFSET,
@@ -309,17 +393,27 @@ export class TerrainGrid {
     if (!changed) return false;
 
     const prevOverlay = this.overlayIds[idx] ?? 0;
+    const prevAutoMeta = this.autoMetadata[idx] ?? 0;
+    const prevAutoBase = this.autoBaseUnderlayIds[idx] ?? 0;
+    const authoredUnderlayChanged =
+      underlayChanged ||
+      prevAutoBase !== data.autoBaseUnderlayId ||
+      ((prevAutoMeta ^ data.autoMetadata) & TILE_AUTO_UNDERLAY_OVERRIDE) !== 0;
+
     this.underlayIds[idx] = data.underlayId;
     this.overlayIds[idx] = data.overlayId;
     this.overlayShapes[idx] = nextShape;
     this.overlayRotations[idx] = nextRot;
     this.autoMetadata[idx] = data.autoMetadata;
     this.autoBaseUnderlayIds[idx] = data.autoBaseUnderlayId;
+    if (authoredUnderlayChanged) {
+      this.underlayVersion++;
+    }
     if (prevOverlay === VOID_OVERLAY_ID || data.overlayId === VOID_OVERLAY_ID) {
       this.cutoutsDirty = true;
     }
 
-    if (underlayChanged) {
+    if (authoredUnderlayChanged) {
       this.markTileRangeDirty(
         tx - RS2_BLEND_MAX_OFFSET,
         tz - RS2_BLEND_MAX_OFFSET,
@@ -345,6 +439,7 @@ export class TerrainGrid {
         this.autoBaseUnderlayIds[idx] = 0;
       }
     }
+    this.underlayVersion++;
     this.markAllDirty();
   }
 
@@ -362,13 +457,17 @@ export class TerrainGrid {
 
   markAllDirty(): void {
     this.dirtyChunks.fill(1);
+    this.chunkBoundsDirty.fill(1);
     this.heightsDirty = true;
     this.cutoutsDirty = true;
+    this.skirtDirty = true;
+    this.minHeightStale = true;
   }
 
   clearOverlayGeometryDirty(): void {
     this.heightsDirty = false;
     this.cutoutsDirty = false;
+    this.skirtDirty = false;
   }
 
   clearChunkDirty(cx: number, cz: number): void {
@@ -416,6 +515,7 @@ export class TerrainGrid {
     } else {
       this.vertexShade.fill(0);
     }
+    this.underlayVersion++;
     this.markAllDirty();
   }
 }

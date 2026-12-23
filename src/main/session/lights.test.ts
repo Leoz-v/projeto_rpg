@@ -408,4 +408,54 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     expect(shrunk?.traps.map((t) => [t.x, t.y])).toEqual([[3, 3]]);
     expect(Object.values(session.state.templates).map((t) => t.label)).toEqual(['InZone']);
   });
+
+  it('batches turning all map prop lights off and on in a single map_prop_light.set_all intent (GM-only)', () => {
+    const doc = {
+      settings: { lighting: { preset: 'dungeon' } },
+      terrain: { width: 16, length: 16, heights: new Array<number>(17 * 17).fill(0), holes: new Array<number>(16 * 16).fill(0) },
+      props: [
+        { key: 'greyvein.standing_torch', tileX: 3, tileZ: 3, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+        { key: 'greyvein.standing_torch', tileX: 6, tileZ: 6, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+        { key: 'greyvein.standing_torch', tileX: 9, tileZ: 9, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+      ],
+    };
+    const session = setup(doc);
+    session.handle(GM.playerId, {
+      kind: 'map.create',
+      data: { name: 'Esgoto', width: 16, height: 16, scene3d: SEWER_SHA },
+    });
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    const extracted = extractPropLightsFrom3dMapDocument(doc);
+    const [t0, t1, t2] = extracted;
+    if (!t0 || !t1 || !t2) throw new Error('Expected at least 3 torches in sewer map');
+
+    // Mark t2 as removed so turning all off preserves removed state
+    expect(
+      session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: t2.id, state: 'removed' } }).result.status,
+    ).toBe('applied');
+
+    const denied = session.handle(ANA.playerId, {
+      kind: 'map_prop_light.set_all',
+      data: { mapId, propLightIds: [t0.id, t1.id, t2.id], state: 'off' },
+    });
+    expect(denied.result.status).toBe('rejected');
+
+    const allOff = session.handle(GM.playerId, {
+      kind: 'map_prop_light.set_all',
+      data: { mapId, propLightIds: [t0.id, t1.id, t2.id], state: 'off' },
+    });
+    expect(allOff.result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.propLightOverrides).toEqual({
+      [t0.id]: 'off',
+      [t1.id]: 'off',
+      [t2.id]: 'removed',
+    });
+
+    const allOn = session.handle(GM.playerId, {
+      kind: 'map_prop_light.set_all',
+      data: { mapId, propLightIds: [t0.id, t1.id, t2.id], state: 'on' },
+    });
+    expect(allOn.result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.propLightOverrides).toEqual({});
+  });
 });

@@ -9,7 +9,7 @@ import { SceneManager } from '../canvas3d/render/sceneManager';
 import { TerrainRenderer } from '../canvas3d/render/terrainRenderer';
 import { DEFAULT_MAP_SIZE } from '../canvas3d/terrain/constants';
 import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
-import { TerrainHistory } from '../canvas3d/tools/history';
+import { EditorHistory } from '../canvas3d/tools/history';
 import { ToolController } from '../canvas3d/tools/toolController';
 import { EditorUI } from '../canvas3d/ui/editorUI';
 import { sendIntent } from '../store/table';
@@ -78,8 +78,7 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
       };
       lighting.setMapBounds(surfaceGrid.width, surfaceGrid.length);
 
-      const surfaceHistory = new TerrainHistory();
-      const interiorHistory = new TerrainHistory();
+      const editorHistory = new EditorHistory();
       const controller = new ToolController(
         surfaceGrid,
         interiorGrid,
@@ -89,8 +88,7 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
         liquids,
         assets,
         lighting,
-        surfaceHistory,
-        interiorHistory,
+        editorHistory,
       );
 
       scene.onContextRestored = () => {

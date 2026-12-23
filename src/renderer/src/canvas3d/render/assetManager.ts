@@ -76,11 +76,12 @@ import {
   isRoofCutawayEntry,
   type RoofCutawayMode,
 } from './caveSystem';
-import type { Ray3 } from '../terrain/raycast';
+import { intersectAabb, intersectAabbRange, type Ray3 } from '../terrain/raycast';
 
 export type { AssetCategory, AssetScalePolicy, RoofCutawayMode, WorldLabAssetEntry };
 
 export interface AssetTransformOptions {
+  id?: string;
   layer?: MapLayerId;
   docPropIndex?: number;
   rotationDegrees: number;
@@ -98,6 +99,29 @@ export interface AssetTransformOptions {
   roofLayer?: boolean;
   decoration?: boolean;
   lightColor?: string;
+}
+
+export interface PlacedPropSnapshot {
+  readonly id: string;
+  readonly layer: MapLayerId;
+  readonly entry: WorldLabAssetEntry;
+  readonly tileX: number;
+  readonly tileZ: number;
+  readonly rotationDegrees: number;
+  readonly rotationXDegrees: number;
+  readonly rotationZDegrees: number;
+  readonly flipX: boolean;
+  readonly scalePolicy: AssetScalePolicy;
+  readonly scaleX: number;
+  readonly scaleY: number;
+  readonly scaleZ: number;
+  readonly yOffsetFeet: number;
+  readonly wallDecorMode?: WallDecorMode;
+  readonly wallSide?: 'N' | 'S' | 'E' | 'W' | 'DIAG';
+  readonly caveVoidEnabled: boolean;
+  readonly roofLayer: boolean;
+  readonly decoration: boolean;
+  readonly lightColor?: string;
 }
 
 interface SavedMaterialAlpha {
@@ -146,6 +170,51 @@ export interface PlacedAsset {
   wallSide?: 'N' | 'S' | 'E' | 'W' | 'DIAG';
   animKind: AmbientAnimKind;
   animPhase: number;
+  /** Cached world-space AABB for O(1) raycast and stacking queries; null when invalidated. */
+  worldBounds?: StackablePropBounds | null;
+  /** Internal query deduplication stamp for coarse spatial hash traversal. */
+  _pickStamp?: number;
+}
+
+const PROP_HASH_CELL_TILES = 4;
+const PROP_HASH_CELL_METERS = PROP_HASH_CELL_TILES * TILE_SIZE_METERS;
+const PROP_HASH_STRIDE = 8192;
+const PROP_HASH_BIAS = 4096;
+
+interface PropSpatialGrid {
+  cells: Map<number, PlacedAsset[]>;
+  minCellX: number;
+  maxCellX: number;
+  minCellZ: number;
+  maxCellZ: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+  count: number;
+}
+
+function createEmptyPropSpatialGrid(): PropSpatialGrid {
+  return {
+    cells: new Map(),
+    minCellX: 0,
+    maxCellX: -1,
+    minCellZ: 0,
+    maxCellZ: -1,
+    minX: Infinity,
+    maxX: -Infinity,
+    minY: Infinity,
+    maxY: -Infinity,
+    minZ: Infinity,
+    maxZ: -Infinity,
+    count: 0,
+  };
+}
+
+function propCellKey(cx: number, cz: number): number {
+  return (cz + PROP_HASH_BIAS) * PROP_HASH_STRIDE + (cx + PROP_HASH_BIAS);
 }
 
 interface ModelMetrics {
@@ -183,6 +252,15 @@ export class AssetManager {
   private readonly incompleteTriangleAssets = new Set<string>();
   private readonly walkableSurfaceCache = new Map<MapLayerId, readonly WalkableSurfaceCollider[]>();
   private readonly blockingObstacleCache = new Map<MapLayerId, readonly WalkableSurfaceCollider[]>();
+  private readonly propSpatialGrids: Record<MapLayerId, PropSpatialGrid> = {
+    surface: createEmptyPropSpatialGrid(),
+    interior: createEmptyPropSpatialGrid(),
+  };
+  private readonly propSpatialDirty: Record<MapLayerId, boolean> = {
+    surface: true,
+    interior: true,
+  };
+  private propPickStamp = 0;
 
   private catalog: WorldLabAssetEntry[] = [];
   private catalogRoot = '';
@@ -277,6 +355,7 @@ export class AssetManager {
   setInteriorOffsetY(offsetMeters: number): void {
     this.interiorOffsetY = offsetMeters;
     this.invalidateWalkableSurfaceCache('interior');
+    this.invalidatePropBounds('interior');
   }
 
   private invalidateWalkableSurfaceCache(layer?: MapLayerId): void {
@@ -287,6 +366,92 @@ export class AssetManager {
       this.walkableSurfaceCache.clear();
       this.blockingObstacleCache.clear();
     }
+  }
+
+  private invalidatePropBounds(layer?: MapLayerId): void {
+    for (const p of this.placed) {
+      if (!layer || p.layer === layer) {
+        p.worldBounds = null;
+      }
+    }
+    if (layer) {
+      this.propSpatialDirty[layer] = true;
+    } else {
+      this.propSpatialDirty.surface = true;
+      this.propSpatialDirty.interior = true;
+    }
+  }
+
+  private invalidatePropSpatialHash(layer?: MapLayerId): void {
+    if (layer) {
+      this.propSpatialDirty[layer] = true;
+    } else {
+      this.propSpatialDirty.surface = true;
+      this.propSpatialDirty.interior = true;
+    }
+  }
+
+  private getOrComputePropBounds(p: PlacedAsset): StackablePropBounds {
+    if (p.worldBounds) return p.worldBounds;
+    const grid = this.gridForLayer(p.layer);
+    const offsetY = this.offsetYForLayer(p.layer);
+    const b = computePlacedWorldBounds(grid, p, offsetY);
+    p.worldBounds = b;
+    return b;
+  }
+
+  private ensurePropSpatialGrid(layer: MapLayerId): PropSpatialGrid {
+    const sg = this.propSpatialGrids[layer];
+    if (!this.propSpatialDirty[layer]) return sg;
+
+    sg.cells.clear();
+    sg.minCellX = Infinity;
+    sg.maxCellX = -Infinity;
+    sg.minCellZ = Infinity;
+    sg.maxCellZ = -Infinity;
+    sg.minX = Infinity;
+    sg.maxX = -Infinity;
+    sg.minY = Infinity;
+    sg.maxY = -Infinity;
+    sg.minZ = Infinity;
+    sg.maxZ = -Infinity;
+    sg.count = 0;
+
+    for (const p of this.placed) {
+      if (p.layer !== layer || !p.model.visible) continue;
+      const b = this.getOrComputePropBounds(p);
+      sg.count++;
+      if (b.minX < sg.minX) sg.minX = b.minX;
+      if (b.maxX > sg.maxX) sg.maxX = b.maxX;
+      if (b.minY < sg.minY) sg.minY = b.minY;
+      if (b.maxY > sg.maxY) sg.maxY = b.maxY;
+      if (b.minZ < sg.minZ) sg.minZ = b.minZ;
+      if (b.maxZ > sg.maxZ) sg.maxZ = b.maxZ;
+
+      const cMinX = Math.floor(b.minX / PROP_HASH_CELL_METERS);
+      const cMaxX = Math.floor(b.maxX / PROP_HASH_CELL_METERS);
+      const cMinZ = Math.floor(b.minZ / PROP_HASH_CELL_METERS);
+      const cMaxZ = Math.floor(b.maxZ / PROP_HASH_CELL_METERS);
+      if (cMinX < sg.minCellX) sg.minCellX = cMinX;
+      if (cMaxX > sg.maxCellX) sg.maxCellX = cMaxX;
+      if (cMinZ < sg.minCellZ) sg.minCellZ = cMinZ;
+      if (cMaxZ > sg.maxCellZ) sg.maxCellZ = cMaxZ;
+
+      for (let cz = cMinZ; cz <= cMaxZ; cz++) {
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          const key = propCellKey(cx, cz);
+          let bucket = sg.cells.get(key);
+          if (!bucket) {
+            bucket = [];
+            sg.cells.set(key, bucket);
+          }
+          bucket.push(p);
+        }
+      }
+    }
+
+    this.propSpatialDirty[layer] = false;
+    return sg;
   }
 
   get autoCaveVoidEnabled(): boolean {
@@ -403,7 +568,11 @@ export class AssetManager {
       !hideProp &&
       ((cutRoof && this._roofCutawayMode === 'ghost') || (p.layer === 'surface' && this.surfaceGhosted));
 
+    const prevVisible = p.model.visible;
     p.model.visible = !hideProp;
+    if (prevVisible !== p.model.visible) {
+      this.invalidatePropSpatialHash(p.layer);
+    }
     if (p.caveVoidMesh) {
       p.caveVoidMesh.visible = p.caveVoidEnabled && p.model.visible;
     }
@@ -593,11 +762,12 @@ export class AssetManager {
 
   /** Returns exact world-space bounding boxes of placed props on the active layer for 3D model-on-model stacking. */
   getStackablePropBounds(): StackablePropBounds[] {
-    const grid = this.gridForLayer(this.activeLayer);
-    const offsetY = this.offsetYForLayer(this.activeLayer);
-    return this.placed
-      .filter((p) => p.layer === this.activeLayer && p.model.visible)
-      .map((p) => computePlacedWorldBounds(grid, p, offsetY));
+    const out: StackablePropBounds[] = [];
+    for (const p of this.placed) {
+      if (p.layer !== this.activeLayer || !p.model.visible) continue;
+      out.push(this.getOrComputePropBounds(p));
+    }
+    return out;
   }
 
   private getOrExtractModelLocalTriangles(p: PlacedAsset): Float32Array {
@@ -793,51 +963,77 @@ export class AssetManager {
     return out;
   }
 
-  /** Raycasts directly against placed props on the active layer (picks top stacked props cleanly). */
+  /** Raycasts directly against placed props on the active layer using cached worldBounds + 2D spatial hash DDA. */
   pickPlacedByRay(ray: Ray3): PlacedAsset | null {
-    const grid = this.gridForLayer(this.activeLayer);
-    const offsetY = this.offsetYForLayer(this.activeLayer);
+    const sg = this.ensurePropSpatialGrid(this.activeLayer);
+    if (sg.count === 0) return null;
+
+    const range = intersectAabbRange(ray, sg.minX, sg.minY, sg.minZ, sg.maxX, sg.maxY, sg.maxZ);
+    if (!range) return null;
+
+    const [tStart, tEnd] = range;
+    const stamp = ++this.propPickStamp;
     let best: PlacedAsset | null = null;
     let bestT = Infinity;
-    for (const p of this.placed) {
-      if (p.layer !== this.activeLayer || !p.model.visible) continue;
-      const b = computePlacedWorldBounds(grid, p, offsetY);
-      let tMin = 0;
-      let tMax = Infinity;
-      const axes: readonly [number, number, number, number][] = [
-        [ray.originX, ray.dirX, b.minX, b.maxX],
-        [ray.originY, ray.dirY, b.minY, b.maxY],
-        [ray.originZ, ray.dirZ, b.minZ, b.maxZ],
-      ];
-      let hit = true;
-      for (const [o, d, lo, hi] of axes) {
-        if (Math.abs(d) < 1e-8) {
-          if (o < lo || o > hi) {
-            hit = false;
-            break;
-          }
-          continue;
-        }
-        const inv = 1 / d;
-        let t1 = (lo - o) * inv;
-        let t2 = (hi - o) * inv;
-        if (t1 > t2) {
-          const tmp = t1;
-          t1 = t2;
-          t2 = tmp;
-        }
-        tMin = Math.max(tMin, t1);
-        tMax = Math.min(tMax, t2);
-        if (tMin > tMax) {
-          hit = false;
-          break;
+
+    const testCell = (cx: number, cz: number): void => {
+      const bucket = sg.cells.get(propCellKey(cx, cz));
+      if (!bucket) return;
+      for (let i = 0; i < bucket.length; i++) {
+        const p = bucket[i]!;
+        if (p._pickStamp === stamp) continue;
+        p._pickStamp = stamp;
+        const b = p.worldBounds;
+        if (!b) continue;
+        const t = intersectAabb(ray, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
+        if (t >= 0 && t < bestT) {
+          bestT = t;
+          best = p;
         }
       }
-      if (hit && tMin >= 0 && tMin < bestT) {
-        bestT = tMin;
-        best = p;
+    };
+
+    const startX = ray.originX + ray.dirX * tStart;
+    const startZ = ray.originZ + ray.dirZ * tStart;
+    let cx = Math.max(sg.minCellX, Math.min(sg.maxCellX, Math.floor(startX / PROP_HASH_CELL_METERS)));
+    let cz = Math.max(sg.minCellZ, Math.min(sg.maxCellZ, Math.floor(startZ / PROP_HASH_CELL_METERS)));
+
+    const hasDirX = Math.abs(ray.dirX) > 1e-8;
+    const hasDirZ = Math.abs(ray.dirZ) > 1e-8;
+    if (!hasDirX && !hasDirZ) {
+      testCell(cx, cz);
+      return best;
+    }
+
+    const stepX = hasDirX ? (ray.dirX > 0 ? 1 : -1) : 0;
+    const stepZ = hasDirZ ? (ray.dirZ > 0 ? 1 : -1) : 0;
+    const tDeltaX = hasDirX ? Math.abs(PROP_HASH_CELL_METERS / ray.dirX) : Infinity;
+    const tDeltaZ = hasDirZ ? Math.abs(PROP_HASH_CELL_METERS / ray.dirZ) : Infinity;
+    let tMaxX = hasDirX
+      ? ((stepX > 0 ? (cx + 1) * PROP_HASH_CELL_METERS : cx * PROP_HASH_CELL_METERS) - ray.originX) / ray.dirX
+      : Infinity;
+    let tMaxZ = hasDirZ
+      ? ((stepZ > 0 ? (cz + 1) * PROP_HASH_CELL_METERS : cz * PROP_HASH_CELL_METERS) - ray.originZ) / ray.dirZ
+      : Infinity;
+
+    const maxSteps = (sg.maxCellX - sg.minCellX + 1) + (sg.maxCellZ - sg.minCellZ + 1) + 4;
+    let currentT = tStart;
+    for (let step = 0; step < maxSteps; step++) {
+      if (currentT >= bestT || currentT > tEnd + 1e-4) break;
+      testCell(cx, cz);
+      if (tMaxX < tMaxZ) {
+        currentT = tMaxX;
+        tMaxX += tDeltaX;
+        cx += stepX;
+        if (cx < sg.minCellX || cx > sg.maxCellX) break;
+      } else {
+        currentT = tMaxZ;
+        tMaxZ += tDeltaZ;
+        cz += stepZ;
+        if (cz < sg.minCellZ || cz > sg.maxCellZ) break;
       }
     }
+
     return best;
   }
 
@@ -1169,7 +1365,7 @@ export class AssetManager {
     transform: Partial<AssetTransformOptions> = {}
   ): Promise<PlacedAsset> {
     const source = await this.loadSource(entry);
-    const id = `prop_${this.nextId++}`;
+    const id = transform.id ?? `prop_${this.nextId++}`;
     const hasEmbedded = Object.keys(source.animations).length > 0;
     const model = new Model3D({
       source,
@@ -1251,6 +1447,7 @@ export class AssetManager {
     this.rootForLayer(layer).addChild(model);
     this.placed.push(placed);
     this.invalidateWalkableSurfaceCache(layer);
+    this.invalidatePropSpatialHash(layer);
     return placed;
   }
 
@@ -1311,10 +1508,13 @@ export class AssetManager {
       }
     }
     this.invalidateWalkableSurfaceCache();
+    this.invalidatePropSpatialHash();
   }
 
   private applyPlacedTransform(p: PlacedAsset): void {
     this.invalidateWalkableSurfaceCache(p.layer);
+    p.worldBounds = null;
+    this.invalidatePropSpatialHash(p.layer);
     const layerGrid = this.gridForLayer(p.layer);
     this.syncModelFlipWinding(p.model, p.flatMaterials, p.flipX);
     this.applyModelTransform(
@@ -1389,6 +1589,81 @@ export class AssetManager {
   getById(id: string | null): PlacedAsset | null {
     if (!id) return null;
     return this.placed.find((p) => p.id === id) ?? null;
+  }
+
+  snapshotPlaced(id: string): PlacedPropSnapshot | null {
+    const p = this.getById(id);
+    if (!p) return null;
+    return {
+      id: p.id,
+      layer: p.layer,
+      entry: p.entry,
+      tileX: p.tileX,
+      tileZ: p.tileZ,
+      rotationDegrees: p.rotationDegrees,
+      rotationXDegrees: p.rotationXDegrees,
+      rotationZDegrees: p.rotationZDegrees,
+      flipX: p.flipX,
+      scalePolicy: p.scalePolicy,
+      scaleX: p.scaleX,
+      scaleY: p.scaleY,
+      scaleZ: p.scaleZ,
+      yOffsetFeet: p.yOffsetFeet,
+      ...(p.wallDecorMode !== undefined ? { wallDecorMode: p.wallDecorMode } : {}),
+      ...(p.wallSide !== undefined ? { wallSide: p.wallSide } : {}),
+      caveVoidEnabled: p.caveVoidEnabled,
+      roofLayer: p.roofLayer,
+      decoration: p.decoration,
+      ...(p.lightColor !== undefined ? { lightColor: p.lightColor } : {}),
+    };
+  }
+
+  async restorePlacedSnapshot(snap: PlacedPropSnapshot): Promise<PlacedAsset> {
+    const existing = this.getById(snap.id);
+    if (existing) {
+      if (existing.entry.key !== snap.entry.key) {
+        await this.replacePlacedAsset(snap.id, snap.entry, true);
+      }
+      this.updatePlacedTransform(snap.id, {
+        tileX: snap.tileX,
+        tileZ: snap.tileZ,
+        rotationDegrees: snap.rotationDegrees,
+        rotationXDegrees: snap.rotationXDegrees,
+        rotationZDegrees: snap.rotationZDegrees,
+        flipX: snap.flipX,
+        scalePolicy: snap.scalePolicy,
+        scaleX: snap.scaleX,
+        scaleY: snap.scaleY,
+        scaleZ: snap.scaleZ,
+        yOffsetFeet: snap.yOffsetFeet,
+        ...(snap.wallDecorMode !== undefined ? { wallDecorMode: snap.wallDecorMode } : {}),
+        ...(snap.wallSide !== undefined ? { wallSide: snap.wallSide } : {}),
+      });
+      this.setPlacedCaveVoid(snap.id, snap.caveVoidEnabled);
+      this.setPlacedRoofLayer(snap.id, snap.roofLayer);
+      this.setPropDecoration(snap.id, snap.decoration);
+      this.setPlacedLightColor(snap.id, snap.lightColor);
+      return this.getById(snap.id)!;
+    }
+    return this.placeAsset(snap.entry, snap.tileX, snap.tileZ, {
+      id: snap.id,
+      layer: snap.layer,
+      rotationDegrees: snap.rotationDegrees,
+      rotationXDegrees: snap.rotationXDegrees,
+      rotationZDegrees: snap.rotationZDegrees,
+      flipX: snap.flipX,
+      scalePolicy: snap.scalePolicy,
+      scaleX: snap.scaleX,
+      scaleY: snap.scaleY,
+      scaleZ: snap.scaleZ,
+      yOffsetFeet: snap.yOffsetFeet,
+      ...(snap.wallDecorMode !== undefined ? { wallDecorMode: snap.wallDecorMode } : {}),
+      ...(snap.wallSide !== undefined ? { wallSide: snap.wallSide } : {}),
+      caveVoid: snap.caveVoidEnabled,
+      roofLayer: snap.roofLayer,
+      decoration: snap.decoration,
+      ...(snap.lightColor !== undefined ? { lightColor: snap.lightColor } : {}),
+    });
   }
 
   findNearest(tileX: number, tileZ: number, maxDistTiles = 1.35): PlacedAsset | null {
@@ -1595,10 +1870,10 @@ export class AssetManager {
     rotationDegrees: number;
     rotationZDegrees: number;
   } {
-    const grid = this.gridForLayer(p.layer);
-    const bounds = computePlacedWorldBounds(grid, p, 0);
+    const bounds = this.getOrComputePropBounds(p);
+    const offsetY = this.offsetYForLayer(p.layer);
     const x = (bounds.minX + bounds.maxX) * 0.5;
-    const y = (bounds.minY + bounds.maxY) * 0.5;
+    const y = (bounds.minY + bounds.maxY) * 0.5 - offsetY;
     const z = (bounds.minZ + bounds.maxZ) * 0.5;
     const hx = (bounds.maxX - bounds.minX) * 0.5;
     const hy = (bounds.maxY - bounds.minY) * 0.5;
@@ -1630,6 +1905,7 @@ export class AssetManager {
     if (!removed) return null;
     this.disposePlacedResources(removed);
     this.invalidateWalkableSurfaceCache(removed.layer);
+    this.invalidatePropSpatialHash(removed.layer);
     return removed;
   }
 
@@ -1639,6 +1915,7 @@ export class AssetManager {
       if (!last) return null;
       this.disposePlacedResources(last);
       this.invalidateWalkableSurfaceCache(last.layer);
+      this.invalidatePropSpatialHash(last.layer);
       return last;
     }
     for (let i = this.placed.length - 1; i >= 0; i--) {
@@ -1647,6 +1924,7 @@ export class AssetManager {
         if (removed) {
           this.disposePlacedResources(removed);
           this.invalidateWalkableSurfaceCache(removed.layer);
+          this.invalidatePropSpatialHash(removed.layer);
         }
         return removed ?? null;
       }
@@ -1666,6 +1944,7 @@ export class AssetManager {
       }
       this.placed.length = 0;
       this.invalidateWalkableSurfaceCache();
+      this.invalidatePropSpatialHash();
       return;
     }
     for (let i = this.placed.length - 1; i >= 0; i--) {
@@ -1676,6 +1955,7 @@ export class AssetManager {
       }
     }
     this.invalidateWalkableSurfaceCache(layer);
+    this.invalidatePropSpatialHash(layer);
   }
 
   /** Swaps the underlying Surface & Interior TerrainGrids when creating or loading a map of any size. */

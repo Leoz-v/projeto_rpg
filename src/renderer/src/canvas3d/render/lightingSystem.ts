@@ -392,6 +392,10 @@ export class LightingManager {
   private readonly usedLocalLightKeys = new Set<string>();
   private readonly darknessMeshes: Mesh3D[] = [];
   private readonly gizmoMeshes: Mesh3D[] = [];
+  private readonly ownedGizmoMaterials: FlatMaterial[] = [];
+  private sharedUnitSphereGeo: SphereGeometry | null = null;
+  private sharedDarknessMat: FlatMaterial | null = null;
+  private sharedHaloMat: FlatMaterial | null = null;
   private customLights: CustomPointLight[] = [];
   private nextCustomLightId = 1;
   private editorGizmosEnabled = false;
@@ -643,6 +647,54 @@ export class LightingManager {
     this.onMoodTintChange?.(computeUnlitMoodTintHex(s));
   }
 
+  private getSharedUnitSphere(): SphereGeometry {
+    if (!this.sharedUnitSphereGeo) {
+      this.sharedUnitSphereGeo = new SphereGeometry({ radius: 1, widthSegments: 16, heightSegments: 12 });
+    }
+    return this.sharedUnitSphereGeo;
+  }
+
+  private getSharedDarknessMaterial(): FlatMaterial {
+    if (!this.sharedDarknessMat) {
+      this.sharedDarknessMat = new FlatMaterial({
+        baseColor: 0x0b0716,
+        alphaMode: 'blend',
+        alpha: 0.72,
+        doubleSided: true,
+      });
+    }
+    return this.sharedDarknessMat;
+  }
+
+  private getSharedHaloMaterial(): FlatMaterial {
+    if (!this.sharedHaloMat) {
+      this.sharedHaloMat = new FlatMaterial({
+        baseColor: 0xffffff,
+        alphaMode: 'blend',
+        alpha: 0.28,
+        doubleSided: true,
+      });
+    }
+    return this.sharedHaloMat;
+  }
+
+  private clearSphereOverlays(): void {
+    for (const mesh of this.darknessMeshes) {
+      this.lightsRoot.removeChild(mesh);
+      mesh.destroy();
+    }
+    this.darknessMeshes.length = 0;
+    for (const mesh of this.gizmoMeshes) {
+      this.lightsRoot.removeChild(mesh);
+      mesh.destroy();
+    }
+    this.gizmoMeshes.length = 0;
+    for (const mat of this.ownedGizmoMaterials) {
+      mat.destroy();
+    }
+    this.ownedGizmoMaterials.length = 0;
+  }
+
   /** Rebuilds dynamic PointLight emitters from runtime lights, standalone custom lights, active placed light props, and lava terrain tiles. */
   syncLightSources(
     grid: TerrainGrid,
@@ -658,20 +710,7 @@ export class LightingManager {
   ): void {
     this.managedLights.length = 0;
     this.usedLocalLightKeys.clear();
-    for (const mesh of this.darknessMeshes) {
-      this.lightsRoot.removeChild(mesh);
-      mesh.geometry.destroy(true);
-      mesh.material.destroy();
-      mesh.destroy();
-    }
-    this.darknessMeshes.length = 0;
-    for (const mesh of this.gizmoMeshes) {
-      this.lightsRoot.removeChild(mesh);
-      mesh.geometry.destroy(true);
-      mesh.material.destroy();
-      mesh.destroy();
-    }
-    this.gizmoMeshes.length = 0;
+    this.clearSphereOverlays();
     this.activePropLightCount = 0;
     this.activeLavaLightCount = 0;
     this.activeCustomLightCount = 0;
@@ -689,21 +728,15 @@ export class LightingManager {
       if (src.kind === 'darkness') {
         if (options?.showDarknessSpheres !== false && src.darknessFeet > 0) {
           const radius = Math.max(0.5, src.darknessFeet * METERS_PER_FOOT);
-          const geo = new SphereGeometry({ radius, widthSegments: 20, heightSegments: 14 });
-          const mat = new FlatMaterial({
-            baseColor: 0x0b0716,
-            alphaMode: 'blend',
-            alpha: 0.72,
-            doubleSided: true,
-          });
           const mesh = new Mesh3D({
-            geometry: geo,
-            material: mat,
+            geometry: this.getSharedUnitSphere(),
+            material: this.getSharedDarknessMaterial(),
             castShadow: false,
             receiveShadow: false,
             label: `darkness_zone_${src.id}`,
           });
           mesh.position.set(wx, wy, wz);
+          mesh.scale.set(radius, radius, radius);
           this.lightsRoot.addChild(mesh);
           this.darknessMeshes.push(mesh);
         }
@@ -778,40 +811,37 @@ export class LightingManager {
 
       if (this.editorGizmosEnabled) {
         const isSelected = cl.id === this.selectedCustomLightId;
-        const bulbGeo = new SphereGeometry({ radius: isSelected ? 0.24 : 0.16, widthSegments: 14, heightSegments: 10 });
+        const unitGeo = this.getSharedUnitSphere();
+        const bulbRadius = isSelected ? 0.24 : 0.16;
         const bulbMat = new FlatMaterial({
           baseColor: colorHex,
           alphaMode: 'blend',
           alpha: isSelected ? 0.96 : 0.84,
           doubleSided: true,
         });
+        this.ownedGizmoMaterials.push(bulbMat);
         const bulbMesh = new Mesh3D({
-          geometry: bulbGeo,
+          geometry: unitGeo,
           material: bulbMat,
           castShadow: false,
           receiveShadow: false,
           label: `custom_light_gizmo_${cl.id}`,
         });
         bulbMesh.position.set(wx, wy, wz);
+        bulbMesh.scale.set(bulbRadius, bulbRadius, bulbRadius);
         this.lightsRoot.addChild(bulbMesh);
         this.gizmoMeshes.push(bulbMesh);
 
         if (isSelected) {
-          const haloGeo = new SphereGeometry({ radius: 0.36, widthSegments: 14, heightSegments: 10 });
-          const haloMat = new FlatMaterial({
-            baseColor: 0xffffff,
-            alphaMode: 'blend',
-            alpha: 0.28,
-            doubleSided: true,
-          });
           const haloMesh = new Mesh3D({
-            geometry: haloGeo,
-            material: haloMat,
+            geometry: unitGeo,
+            material: this.getSharedHaloMaterial(),
             castShadow: false,
             receiveShadow: false,
             label: `custom_light_halo_${cl.id}`,
           });
           haloMesh.position.set(wx, wy, wz);
+          haloMesh.scale.set(0.36, 0.36, 0.36);
           this.lightsRoot.addChild(haloMesh);
           this.gizmoMeshes.push(haloMesh);
         }
@@ -1070,20 +1100,13 @@ export class LightingManager {
 
   destroy(): void {
     this.clearManagedLights();
-    for (const mesh of this.darknessMeshes) {
-      this.lightsRoot.removeChild(mesh);
-      mesh.geometry.destroy(true);
-      mesh.material.destroy();
-      mesh.destroy();
-    }
-    this.darknessMeshes.length = 0;
-    for (const mesh of this.gizmoMeshes) {
-      this.lightsRoot.removeChild(mesh);
-      mesh.geometry.destroy(true);
-      mesh.material.destroy();
-      mesh.destroy();
-    }
-    this.gizmoMeshes.length = 0;
+    this.clearSphereOverlays();
+    this.sharedUnitSphereGeo?.destroy(true);
+    this.sharedUnitSphereGeo = null;
+    this.sharedDarknessMat?.destroy();
+    this.sharedDarknessMat = null;
+    this.sharedHaloMat?.destroy();
+    this.sharedHaloMat = null;
     this.activePropLightCount = 0;
     this.activeLavaLightCount = 0;
     this.activeCustomLightCount = 0;

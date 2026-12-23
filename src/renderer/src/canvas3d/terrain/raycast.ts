@@ -85,7 +85,11 @@ function intersectTriangle(
   return t > 0 ? t : -1;
 }
 
-function intersectAabb(
+/**
+ * Slab ray-vs-AABB intersection returning entry distance `tMin >= 0`, or `-1` on miss.
+ * Returning `tMin` enables front-to-back sorting and early ray pruning.
+ */
+export function intersectAabb(
   ray: Ray3,
   minX: number,
   minY: number,
@@ -93,38 +97,89 @@ function intersectAabb(
   maxX: number,
   maxY: number,
   maxZ: number
-): boolean {
+): number {
   let tMin = -Infinity;
   let tMax = Infinity;
 
   if (Math.abs(ray.dirX) > 1e-8) {
-    const tx1 = (minX - ray.originX) / ray.dirX;
-    const tx2 = (maxX - ray.originX) / ray.dirX;
+    const inv = 1 / ray.dirX;
+    const tx1 = (minX - ray.originX) * inv;
+    const tx2 = (maxX - ray.originX) * inv;
     tMin = Math.max(tMin, Math.min(tx1, tx2));
     tMax = Math.min(tMax, Math.max(tx1, tx2));
   } else if (ray.originX < minX || ray.originX > maxX) {
-    return false;
+    return -1;
   }
 
   if (Math.abs(ray.dirY) > 1e-8) {
-    const ty1 = (minY - ray.originY) / ray.dirY;
-    const ty2 = (maxY - ray.originY) / ray.dirY;
+    const inv = 1 / ray.dirY;
+    const ty1 = (minY - ray.originY) * inv;
+    const ty2 = (maxY - ray.originY) * inv;
     tMin = Math.max(tMin, Math.min(ty1, ty2));
     tMax = Math.min(tMax, Math.max(ty1, ty2));
   } else if (ray.originY < minY || ray.originY > maxY) {
-    return false;
+    return -1;
   }
 
   if (Math.abs(ray.dirZ) > 1e-8) {
-    const tz1 = (minZ - ray.originZ) / ray.dirZ;
-    const tz2 = (maxZ - ray.originZ) / ray.dirZ;
+    const inv = 1 / ray.dirZ;
+    const tz1 = (minZ - ray.originZ) * inv;
+    const tz2 = (maxZ - ray.originZ) * inv;
     tMin = Math.max(tMin, Math.min(tz1, tz2));
     tMax = Math.min(tMax, Math.max(tz1, tz2));
   } else if (ray.originZ < minZ || ray.originZ > maxZ) {
-    return false;
+    return -1;
   }
 
-  return tMax >= Math.max(0, tMin);
+  const entry = Math.max(0, tMin);
+  return tMax >= entry ? entry : -1;
+}
+
+/** Slab ray-vs-AABB returning `[tEntry, tExit]` (with `tEntry >= 0`) or `null` on miss. */
+export function intersectAabbRange(
+  ray: Ray3,
+  minX: number,
+  minY: number,
+  minZ: number,
+  maxX: number,
+  maxY: number,
+  maxZ: number
+): readonly [number, number] | null {
+  let tMin = -Infinity;
+  let tMax = Infinity;
+
+  if (Math.abs(ray.dirX) > 1e-8) {
+    const inv = 1 / ray.dirX;
+    const tx1 = (minX - ray.originX) * inv;
+    const tx2 = (maxX - ray.originX) * inv;
+    tMin = Math.max(tMin, Math.min(tx1, tx2));
+    tMax = Math.min(tMax, Math.max(tx1, tx2));
+  } else if (ray.originX < minX || ray.originX > maxX) {
+    return null;
+  }
+
+  if (Math.abs(ray.dirY) > 1e-8) {
+    const inv = 1 / ray.dirY;
+    const ty1 = (minY - ray.originY) * inv;
+    const ty2 = (maxY - ray.originY) * inv;
+    tMin = Math.max(tMin, Math.min(ty1, ty2));
+    tMax = Math.min(tMax, Math.max(ty1, ty2));
+  } else if (ray.originY < minY || ray.originY > maxY) {
+    return null;
+  }
+
+  if (Math.abs(ray.dirZ) > 1e-8) {
+    const inv = 1 / ray.dirZ;
+    const tz1 = (minZ - ray.originZ) * inv;
+    const tz2 = (maxZ - ray.originZ) * inv;
+    tMin = Math.max(tMin, Math.min(tz1, tz2));
+    tMax = Math.min(tMax, Math.max(tz1, tz2));
+  } else if (ray.originZ < minZ || ray.originZ > maxZ) {
+    return null;
+  }
+
+  const entry = Math.max(0, tMin);
+  return tMax >= entry ? [entry, tMax] : null;
 }
 
 export interface TerrainPickOptions {
@@ -132,74 +187,95 @@ export interface TerrainPickOptions {
   includeHoles?: boolean;
 }
 
+interface ChunkCandidate {
+  readonly cx: number;
+  readonly cz: number;
+  readonly tMin: number;
+}
+
 export function pickTerrain(grid: TerrainGrid, ray: Ray3, options: TerrainPickOptions = {}): TerrainPickHit | null {
   const includeHoles = options.includeHoles ?? false;
-  let bestT = Infinity;
+  const candidates: ChunkCandidate[] = [];
 
   for (let cz = 0; cz < grid.chunksZ; cz++) {
+    const startTz = cz * CHUNK_SIZE;
+    const endTz = Math.min(grid.length, startTz + CHUNK_SIZE);
+    const minZ = startTz * TILE_SIZE_METERS;
+    const maxZ = endTz * TILE_SIZE_METERS;
     for (let cx = 0; cx < grid.chunksX; cx++) {
       const startTx = cx * CHUNK_SIZE;
-      const startTz = cz * CHUNK_SIZE;
       const endTx = Math.min(grid.width, startTx + CHUNK_SIZE);
-      const endTz = Math.min(grid.length, startTz + CHUNK_SIZE);
+      const idx = grid.ensureChunkYBounds(cx, cz);
+      const minY = grid.chunkMinYMeters[idx]!;
+      const maxY = grid.chunkMaxYMeters[idx]!;
 
-      let minY = Infinity;
-      let maxY = -Infinity;
-      for (let vz = startTz; vz <= endTz; vz++) {
-        for (let vx = startTx; vx <= endTx; vx++) {
-          const y = grid.getHeight(vx, vz) * METERS_PER_HEIGHT_UNIT;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
+      const tMin = intersectAabb(
+        ray,
+        startTx * TILE_SIZE_METERS,
+        minY - 0.05,
+        minZ,
+        endTx * TILE_SIZE_METERS,
+        maxY + 0.05,
+        maxZ
+      );
+      if (tMin >= 0) {
+        candidates.push({ cx, cz, tMin });
       }
+    }
+  }
 
-      if (
-        !intersectAabb(
-          ray,
-          startTx * TILE_SIZE_METERS,
-          minY - 0.05,
-          startTz * TILE_SIZE_METERS,
-          endTx * TILE_SIZE_METERS,
-          maxY + 0.05,
-          endTz * TILE_SIZE_METERS
-        )
-      ) {
-        continue;
-      }
+  if (candidates.length === 0) {
+    return null;
+  }
 
-      for (let tz = startTz; tz < endTz; tz++) {
-        const z0 = tz * TILE_SIZE_METERS;
-        const z1 = (tz + 1) * TILE_SIZE_METERS;
-        for (let tx = startTx; tx < endTx; tx++) {
-          if (!includeHoles && grid.isHole(tx, tz)) continue;
-          const tile = !includeHoles ? grid.getTile(tx, tz) : null;
-          const isVoidOverlay = tile !== null && tile.overlayId === VOID_OVERLAY_ID && tile.overlayShape > 0;
-          if (isVoidOverlay && tile.overlayShape === 1) continue;
-          const voidShape = isVoidOverlay
-            ? getTileShape(tile.overlayId, tile.overlayShape, tile.overlayRotation)
-            : null;
-          const x0 = tx * TILE_SIZE_METERS;
-          const x1 = (tx + 1) * TILE_SIZE_METERS;
-          const ySW = grid.getHeight(tx, tz) * METERS_PER_HEIGHT_UNIT;
-          const ySE = grid.getHeight(tx + 1, tz) * METERS_PER_HEIGHT_UNIT;
-          const yNW = grid.getHeight(tx, tz + 1) * METERS_PER_HEIGHT_UNIT;
-          const yNE = grid.getHeight(tx + 1, tz + 1) * METERS_PER_HEIGHT_UNIT;
+  // Sort hit chunks front-to-back so occluded chunks behind bestT are skipped immediately.
+  if (candidates.length > 1) {
+    candidates.sort((a, b) => a.tMin - b.tMin);
+  }
 
-          const acceptHit = (t: number): boolean => {
-            if (t <= 0 || t >= bestT) return false;
-            if (voidShape !== null) {
-              const hitU = (ray.originX + ray.dirX * t) / TILE_SIZE_METERS - tx;
-              const hitV = (ray.originZ + ray.dirZ * t) / TILE_SIZE_METERS - tz;
-              if (shapeContainsOverlayPoint(voidShape, hitU, hitV)) return false;
-            }
-            return true;
-          };
+  let bestT = Infinity;
 
-          const t1 = intersectTriangle(ray, x0, ySW, z0, x0, yNW, z1, x1, yNE, z1);
-          if (acceptHit(t1)) bestT = t1;
-          const t2 = intersectTriangle(ray, x0, ySW, z0, x1, yNE, z1, x1, ySE, z0);
-          if (acceptHit(t2)) bestT = t2;
-        }
+  for (let i = 0; i < candidates.length; i++) {
+    const cand = candidates[i]!;
+    if (cand.tMin >= bestT) break;
+
+    const startTx = cand.cx * CHUNK_SIZE;
+    const startTz = cand.cz * CHUNK_SIZE;
+    const endTx = Math.min(grid.width, startTx + CHUNK_SIZE);
+    const endTz = Math.min(grid.length, startTz + CHUNK_SIZE);
+
+    for (let tz = startTz; tz < endTz; tz++) {
+      const z0 = tz * TILE_SIZE_METERS;
+      const z1 = (tz + 1) * TILE_SIZE_METERS;
+      for (let tx = startTx; tx < endTx; tx++) {
+        if (!includeHoles && grid.isHole(tx, tz)) continue;
+        const tile = !includeHoles ? grid.getTile(tx, tz) : null;
+        const isVoidOverlay = tile !== null && tile.overlayId === VOID_OVERLAY_ID && tile.overlayShape > 0;
+        if (isVoidOverlay && tile.overlayShape === 1) continue;
+        const voidShape = isVoidOverlay
+          ? getTileShape(tile.overlayId, tile.overlayShape, tile.overlayRotation)
+          : null;
+        const x0 = tx * TILE_SIZE_METERS;
+        const x1 = (tx + 1) * TILE_SIZE_METERS;
+        const ySW = grid.getHeight(tx, tz) * METERS_PER_HEIGHT_UNIT;
+        const ySE = grid.getHeight(tx + 1, tz) * METERS_PER_HEIGHT_UNIT;
+        const yNW = grid.getHeight(tx, tz + 1) * METERS_PER_HEIGHT_UNIT;
+        const yNE = grid.getHeight(tx + 1, tz + 1) * METERS_PER_HEIGHT_UNIT;
+
+        const acceptHit = (t: number): boolean => {
+          if (t <= 0 || t >= bestT) return false;
+          if (voidShape !== null) {
+            const hitU = (ray.originX + ray.dirX * t) / TILE_SIZE_METERS - tx;
+            const hitV = (ray.originZ + ray.dirZ * t) / TILE_SIZE_METERS - tz;
+            if (shapeContainsOverlayPoint(voidShape, hitU, hitV)) return false;
+          }
+          return true;
+        };
+
+        const t1 = intersectTriangle(ray, x0, ySW, z0, x0, yNW, z1, x1, yNE, z1);
+        if (acceptHit(t1)) bestT = t1;
+        const t2 = intersectTriangle(ray, x0, ySW, z0, x1, yNE, z1, x1, ySE, z0);
+        if (acceptHit(t2)) bestT = t2;
       }
     }
   }
