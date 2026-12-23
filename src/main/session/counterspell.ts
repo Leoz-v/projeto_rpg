@@ -1,6 +1,9 @@
-import { COUNTERSPELL, COUNTERSPELL_ID, counterable, counterRefundsSlot } from 'rules-engine';
-import { spellReactionProfile } from 'rules-engine/schemas';
+import { abilityCheckD20, type DerivedSheet, d20StepNotes, rollD20, COUNTERSPELL, COUNTERSPELL_ID, counterable, counterRefundsSlot, counterspellCheckDc } from 'rules-engine';
+import { type Ability, spellReactionProfile } from 'rules-engine/schemas';
 import { concentrationMatchesCast, type ChatEntry, type PatchOp, type PendingSave, type Token } from '../../shared/protocol';
+import { effectiveCastLevel } from '../../shared/counterspell';
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
+import { transferredAdvantage } from './roll-advantage';
 import { rollSaves } from './attacks';
 import { type SessionContext, violation } from './context';
 import { endTokenConcentration } from './monster-concentration';
@@ -12,10 +15,10 @@ import { reactionSourceVisible } from './visibility';
  * Counterspell (nota 0138): a Reação contra uma magia conjurada, de um
  * personagem (`spell.cast` com `counter`) ou de um monstro (a Protective Magic,
  * por `monster.react`). Vale enquanto nenhuma parte da magia foi usada (a
- * escolha do usuário: sem janela forçada, a mesa combina a pausa). Quem
- * conjurou faz a salvaguarda de Constituição contra a CD de quem anula; na
- * falha, a magia se dissipa: as partes não podem mais ser usadas, o espaço
- * de magia volta e a Concentração nela acaba. Funções do executor da sessão
+ * escolha do usuário: sem janela forçada, a mesa combina a pausa). O perfil por
+ * salvaguarda devolve o espaço se a magia for anulada. O perfil por círculo
+ * (nota 0325) preserva os gastos e só rola contra uma magia de círculo maior.
+ * Ambos encerram a Concentração na magia anulada. Funções do executor da sessão
  * (`HostSession`), sobre o `SessionContext`.
  */
 
@@ -54,18 +57,21 @@ export function requireNotCountered(ctx: SessionContext, entryId: string): void 
 
 /**
  * Confere a magia que vai ser anulada, antes de gastar a Reação: a entrada
- * `spell_cast`, com componentes, sem uso e de outra criatura; quem conjurou
+ * `spell_cast` sem uso e de outra criatura (componentes no perfil por salvaguarda),
  * no mapa, a até 60 ft de quem anula (sem a distância, nota para a mesa).
  */
-export function counterTarget(ctx: SessionContext, entryId: string, by: { token: Token | undefined; characterId?: string | undefined; requiresSight?: boolean }): { entry: CastEntry; caster: Token; notes: string[] } {
+export function counterTarget(ctx: SessionContext, entryId: string, by: { token: Token | undefined; characterId?: string | undefined; requiresSight?: boolean; abilityCheck?: boolean }): { entry: CastEntry; caster: Token; notes: string[] } {
   const entry = ctx.current.chat.find((e): e is CastEntry => e.id === entryId && e.kind === 'spell_cast');
   if (!entry) throw violation('Magia não encontrada no chat');
-  if (entry.spellId === COUNTERSPELL_ID) throw violation('O Counterspell já foi resolvido');
+  if (entry.counter || entry.spellId === COUNTERSPELL_ID) throw violation('O Counterspell já foi resolvido');
   const spell = entry.spellId !== undefined ? ctx.deps.spell(entry.spellId) : undefined;
   if (spell?.reaction?.kind === 'successful_roll_interrupt') throw violation('A nova rolagem já foi resolvida');
   if (spell?.reaction?.kind === 'damage_interception') throw violation('A interceptação já foi resolvida');
   if (spell && spellReactionProfile(spell)?.kind === 'counterspell') throw violation('O Counterspell já foi resolvido');
-  if (spell && !counterable(spell)) throw violation(`${entry.spellName} não tem componentes: não dá para anular`);
+  if (by.abilityCheck && ctx.current.chat.some(e => e.kind === 'spell_cast' && e.characterId === by.characterId && e.counter?.entryId === entryId)) {
+    throw violation('Você já tentou interromper esta conjuração');
+  }
+  if (!by.abilityCheck && spell && !counterable(spell)) throw violation(`${entry.spellName} não tem componentes: não dá para anular`);
   requireNotCountered(ctx, entry.id);
   if (castUsed(ctx, entry)) throw violation(`${entry.spellName} já teve efeito: tarde para o Counterspell`);
   const caster = casterToken(ctx, entry);
@@ -103,35 +109,72 @@ export function counterSave(ctx: SessionContext, playerId: string, target: { ent
   return failed ? [...saves.ops, ...applyCounter(ctx, playerId, counter, saves.entryId)] : saves.ops;
 }
 
+/** Regra por círculo. O teste é de quem interrompe e mantém os custos da
+ * magia original. A baixa da Vantagem usa o combate após o gasto da Reação. */
+export function checkCounter(ctx: SessionContext, playerId: string, target: CastEntry, counterCastId: string,
+  caster: { name: string; token: Token; sheet: DerivedSheet; ability: Ability; level: number }) {
+  const targetLevel = effectiveCastLevel(target);
+  if (targetLevel === undefined) throw violation('O registro não informa o círculo usado na magia alvo');
+  const spent = new Set<string>();
+  const base = { entryId: target.id, targetLevel };
+  function result(): NonNullable<CastEntry['counter']> {
+    const dc = counterspellCheckDc(base.targetLevel, caster.level);
+    if (dc === undefined) return { ...base, kind: 'automatic' };
+    const check = transferredAdvantage(ctx, caster.token.id, abilityCheckD20(caster.sheet, caster.ability), spent);
+    const roll = rollD20({ ...check.input, dc }, ctx.deps.rng);
+    return {
+      ...base, kind: 'ability_check', ability: caster.ability, dc, success: roll.success === true,
+      mode: check.input.mode, dice: roll.dice, natural: roll.natural, modifier: check.input.modifier, total: roll.total,
+      ...recordedSheetDiceTerms(roll, check.input.mode), ...modifierDiceFields(roll.steps),
+      advantage: check.advantage.slice(0, 50), disadvantage: check.disadvantage.slice(0, 50),
+      notes: [...d20StepNotes(roll.steps), ...check.reminders].map(n => n.slice(0, 200)).slice(0, 50),
+    };
+  }
+  const record = result();
+  const resolve = (): PatchOp[] => {
+    const combat = ctx.current.combat;
+    const ops = combat && spent.size ? [ctx.replaceCombat({ ...combat, effects: combat.effects.filter(e => !spent.has(e.id)) })] : [];
+    if (record.kind === 'ability_check' && !record.success) return ops;
+    return ctx.inSequence(ops, [() => finishCounter(ctx, playerId, { entryId: target.id, by: caster.name }, { counterCastId })]);
+  };
+  return { record, resolve };
+}
+
 /**
  * Na falha, a magia se dissipa: a entrada `spell_countered` barra as partes,
  * o espaço de magia volta (só o espaço: usos, cargas e pontos ficam gastos)
  * e a Concentração na magia acaba.
  */
 export function applyCounter(ctx: SessionContext, playerId: string, counter: Counter, saveEntryId: string): PatchOp[] {
+  return finishCounter(ctx, playerId, counter, { saveEntryId });
+}
+
+function finishCounter(ctx: SessionContext, playerId: string, counter: Counter, source: { saveEntryId: string } | { counterCastId: string }): PatchOp[] {
+  const revealWith = 'saveEntryId' in source ? source.saveEntryId : source.counterCastId;
   const entry = ctx.current.chat.find((e): e is CastEntry => e.id === counter.entryId && e.kind === 'spell_cast');
   if (!entry || counterState(ctx, entry.id) === 'countered') return [];
   const ops: PatchOp[] = [];
   const notes: string[] = [];
   const character = entry.characterId !== undefined ? ctx.current.characters[entry.characterId] : undefined;
   const { using } = entry;
-  if (character && typeof using === 'object' && 'slot' in using && counterRefundsSlot(using)) {
+  if ('counterCastId' in source) notes.push('A anulação mantém os custos da magia original.');
+  if ('saveEntryId' in source && character && typeof using === 'object' && 'slot' in using && counterRefundsSlot(using)) {
     // O Host devolve o espaço por quem conjurou; o registro vai na nota, não numa entrada à parte.
     const restored = changeSpellSlot(ctx, playerId, 'gm', { kind: 'spell_slot.restore', data: { characterId: character.id, slot: using.slot } });
     ops.push(...restored.filter((op) => !op.path.startsWith('/chat/')));
     notes.push(using.slot === 'pact' ? 'O Espaço de Pacto não é gasto' : `O espaço de ${using.slot.level}º círculo não é gasto`);
   }
   if (entry.concentration && entry.spellId !== undefined) {
-    if (character && concentrationMatchesCast(character.concentration, entry.spellId, entry.id)) ops.push(...endConcentration(ctx, playerId, character, 'countered', [], saveEntryId));
+    if (character && concentrationMatchesCast(character.concentration, entry.spellId, entry.id)) ops.push(...endConcentration(ctx, playerId, character, 'countered', [], revealWith));
     const token = entry.tokenId !== undefined ? ctx.current.tokens[entry.tokenId] : undefined;
-    if (token && concentrationMatchesCast(token.concentration, entry.spellId, entry.id)) ops.push(...endTokenConcentration(ctx, playerId, token, 'countered', undefined, saveEntryId));
+    if (token && concentrationMatchesCast(token.concentration, entry.spellId, entry.id)) ops.push(...endTokenConcentration(ctx, playerId, token, 'countered', undefined, revealWith));
   }
   return [
     ctx.appendChat({
       kind: 'spell_countered',
       ...ctx.entryBase(playerId),
       entryOf: entry.id,
-      saveEntryId,
+      ...source,
       casterName: entry.characterName,
       spellName: entry.spellName,
       by: counter.by,

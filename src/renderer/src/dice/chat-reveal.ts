@@ -9,7 +9,8 @@ export interface DicePlaybackJob {
 
 function links(entry: ChatEntry): readonly (string | undefined)[] {
   if ('revealWith' in entry && entry.revealWith) return [entry.revealWith];
-  if (entry.kind === 'spell_countered' || entry.kind === 'legendary_resistance') return [entry.saveEntryId];
+  if (entry.kind === 'spell_countered') return [entry.counterCastId ?? entry.saveEntryId];
+  if (entry.kind === 'legendary_resistance') return [entry.saveEntryId];
   return [
     'spellOf' in entry ? entry.spellOf?.entryId : undefined,
     'entryOf' in entry ? entry.entryOf : undefined,

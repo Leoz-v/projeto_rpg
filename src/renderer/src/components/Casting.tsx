@@ -24,7 +24,7 @@ import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
 import { CastSummon } from './Summons';
 import { CastShape } from './Forms';
-import { castCountered, CounterspellActions } from './Counterspell';
+import { castCountered, CounterResult, CounterspellActions } from './Counterspell';
 import { ProposalActions } from './SheetRollEntries';
 import { describeEffect } from './effect-forms';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-labels';
@@ -966,6 +966,7 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
       <p className="hint">
         {entry.castingTime} · {entry.range} · {entry.duration}
       </p>
+      {entry.counter && <CounterResult counter={entry.counter} />}
       {entry.overchannel?.backlash && (
         <p className="roll-result">
           <span className="roll-label">Em {entry.characterName}:</span>

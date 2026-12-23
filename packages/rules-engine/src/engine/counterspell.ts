@@ -16,6 +16,11 @@ export const COUNTERSPELL_ID = 'counterspell';
 
 export const COUNTERSPELL: { readonly ability: Ability; readonly range: number } = { ability: 'con', range: 60 };
 
+/** Perfil por círculo (nota 0325). Sem CD, a interrupção é automática. */
+export function counterspellCheckDc(targetLevel: number, reactionLevel: number): number | undefined {
+  return targetLevel > reactionLevel ? 10 + targetLevel : undefined;
+}
+
 /** A magia pode ser anulada: tem algum componente (Verbal, Somático ou Material). */
 export function counterable(spell: Pick<Spell, 'components'>): boolean {
   const { components } = spell;

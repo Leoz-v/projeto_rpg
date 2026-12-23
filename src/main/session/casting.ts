@@ -51,7 +51,7 @@ import { concentrateToken, endTokenConcentration } from './monster-concentration
 import { spendMonsterUse } from './monsters';
 import { changeResource, latestSpent } from './resources';
 import { changeSpellSlot } from './spell-slots';
-import { counterSave, counterTarget, requireNotCountered } from './counterspell';
+import { checkCounter, counterSave, counterTarget, requireNotCountered } from './counterspell';
 import { applyRevive } from './revival';
 import { applyCure } from './restoration';
 import { recordedDiceTerms, withRecordedDamageTerms } from './damage-playback';
@@ -207,6 +207,9 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // Conjurar uma magia que não seja truque interrompe o descanso (SRD 5.2.1, "Short Rest").
   if (castable.level > 0) ops.push(...ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale'));
 
+  const checked = counter?.checkToken ? checkCounter(ctx, playerId, counter.target.entry, base.id, {
+    name: character.name, token: counter.checkToken, sheet, ability: caster.ability, level: castLevel,
+  }) : undefined;
   const castOps = [
     ctx.appendChat({
       kind: 'spell_cast',
@@ -216,7 +219,8 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       ...(selected ? { classId: selected.classId } : {}),
       characterName: character.name,
       spellName: spell.name.slice(0, 100),
-      level: castable.level,
+      level: castable.level, castLevel,
+      ...(counter ? { counter: checked?.record ?? { kind: 'save' as const, entryId: counter.target.entry.id } } : {}),
       using,
       castingTime: spell.castingTime.slice(0, 100),
       range: spell.range.slice(0, 100),
@@ -257,6 +261,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   if (interruptRoll) return ctx.inSequence([...castOps, ...(manualReaction?.ops ?? [])], [interruptRoll]);
   if (interception) return ctx.inSequence([...castOps, ...(manualReaction?.ops ?? [])], [() => interception(castLevel)]);
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
+  if (counter && checked) return ctx.inSequence([...castOps, ...counter.reaction], [checked.resolve]);
   if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);
   if (retaliation) return ctx.inSequence([...castOps, ...retaliation.budget.ops, ctx.appendChat({
     kind: 'spell_reaction', ...ctx.entryBase(playerId), entryOf: retaliation.entryId,
@@ -382,14 +387,16 @@ function spellTrigger(
  * O Counterspell de um personagem (nota 0138): só a magia Counterspell, com a
  * Reação livre no combate, contra uma magia que ainda não teve efeito.
  */
-function characterCounter(ctx: SessionContext, character: SessionCharacter, spell: Spell, entryId: string): { target: ReturnType<typeof counterTarget>; notes: string[]; reaction: PatchOp[] } {
-  if (spellReactionProfile(spell)?.kind !== 'counterspell') throw violation('Só o Counterspell anula uma magia');
+function characterCounter(ctx: SessionContext, character: SessionCharacter, spell: Spell, entryId: string) {
+  const profile = spellReactionProfile(spell);
+  if (profile?.kind !== 'counterspell') throw violation('Só o Counterspell anula uma magia');
   const { ops: reaction, notes: budgetNotes } = characterReactionBudget(ctx, character);
   const tokens = Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id);
   const token = tokens.find((t) => t.mapId === ctx.current.activeMapId) ?? tokens[0];
-  const target = counterTarget(ctx, entryId, { token, characterId: character.id, requiresSight: spell.reaction?.kind === 'counterspell' });
+  const abilityCheck = profile.method === 'ability_check';
+  const target = counterTarget(ctx, entryId, { token, characterId: character.id, abilityCheck, requiresSight: spell.reaction?.kind === 'counterspell' });
   const notes = [`Contra ${target.entry.spellName} (${target.entry.characterName})`.slice(0, 200), ...target.notes, ...budgetNotes];
-  return { target, notes, reaction };
+  return { target, notes, reaction, checkToken: abilityCheck ? token : undefined };
 }
 
 /**
@@ -620,7 +627,7 @@ function monsterCast(
       spellId: spell.id,
       characterName: token.name,
       spellName: spell.name.slice(0, 100),
-      level: spell.level,
+      level: spell.level, castLevel: level,
       using: source ? { item: source.itemName } : 'free',
       ...(source?.chargeRoll ? { itemChargeRoll: source.chargeRoll } : {}),
       castingTime: spell.castingTime.slice(0, 100),

@@ -11,6 +11,7 @@ import { campaignCompendium } from '../campaign-compendium';
 import { StudioLibrary } from '../db/studio-library';
 import { HostSession } from '../session/executor';
 import { compileStudioSpell } from './automation';
+import { checkProgram } from '../../shared/fixtures/studio-counter';
 import { rerollProgram } from '../../shared/fixtures/studio-reroll';
 import { elementalProgram } from '../../shared/fixtures/studio-elements';
 import { guardProgram, interruptProgram } from './fixtures/reactions';
@@ -87,6 +88,25 @@ describe('Studio spell compilation', () => {
       expect(compileStudioSpell(spell, 'guard', { ...guard, ...variant }, {}).review.mode).toBe('manual');
     }
     expect(compileStudioSpell(compiled.spell, 'guard', guardProgram('guard', spell.name, ['other']), {}).review.mode).toBe('native');
+  });
+
+  it('only compiles the exact level comparison, casting ability, DC and both no-refund branches', () => {
+    const spell = { ...bare, castingTime: '1 reaction', level: 3 };
+    const program = checkProgram('silence', spell.name);
+    const compile = (raw: unknown) => compileStudioSpell(spell, 'silence', raw, {});
+    expect(compile(program).spell.reaction).toEqual({ kind: 'counterspell', method: 'ability_check' });
+    const [branch] = program.steps;
+    const [check] = branch.else;
+    for (const patch of [
+      { condition: { ...branch.condition, operator: 'lt' } },
+      { then: [{ ...branch.then[0], refundSlot: true }] },
+      { else: [{ ...check, actor: 'event.actor' }] },
+      { else: [{ ...check, ability: { ref: 'caster.spellSaveDc' } }] },
+      { else: [{ ...check, dc: { ...check.dc, base: 8 } }] },
+      { else: [{ ...check, onSuccess: [{ ...check.onSuccess[0], refundAction: true }] }] },
+    ]) expect(compile({ ...program, steps: [{ ...branch, ...patch }] }).review.mode).toBe('manual');
+    const existing = compile(interruptProgram('silence', spell.name)).spell;
+    expect(compileStudioSpell(existing, 'silence', program, {}).spell).toEqual(existing);
   });
 
   it('keeps the ability-check and non-refunding interruption variants separate', () => {
