@@ -11,6 +11,7 @@ import { campaignCompendium } from '../campaign-compendium';
 import { StudioLibrary } from '../db/studio-library';
 import { HostSession } from '../session/executor';
 import { compileStudioSpell } from './automation';
+import { guardProgram, interruptProgram } from './fixtures/reactions';
 import { readStudioPackage } from './reader';
 
 const combat = fileURLToPath(new URL('./fixtures/v2-combat/manifest.json', import.meta.url));
@@ -26,6 +27,42 @@ const program = {
 };
 
 describe('Studio spell compilation', () => {
+  it('requires the complete defensive program, matching targets, duration and payment', () => {
+    const spell = { ...bare, castingTime: '1 reaction', range: 'Self', duration: '1 round' };
+    const guard = guardProgram('guard', spell.name, ['bolt', 'world_bolt']);
+    const compiled = compileStudioSpell(spell, 'guard', guard, {});
+    expect(compiled.review.mode).toBe('compiled');
+    expect(compiled.spell.resolution).toMatchObject([{ kind: 'buff', effectsEnd: 'caster_turn_start',
+      effects: [{ target: 'ac', value: 3 }], reaction: { recheckAttack: true, negates: ['bolt', 'world_bolt'] } }]);
+    expect(compileStudioSpell(compiled.spell, 'guard', guard, {}).review.mode).toBe('compiled');
+    const [ac, immunity, recheck] = guard.steps;
+    for (const variant of [
+      { steps: [ac, immunity] }, { steps: [ac, immunity, recheck, recheck] },
+      { steps: [ac, { ...immunity, spell: { name: 'Signal', ids: ['other'] } }, recheck] },
+      { steps: [{ ...ac, expires: { seconds: 60 } }, immunity, recheck] },
+      { steps: [{ ...ac, value: 500 }, immunity, recheck] },
+      { cost: { reaction: 0, spellResource: 'normal_cast' } },
+      { capabilities: ['attack_interrupt', 'timed_effect', 'timed_effect'] },
+    ]) {
+      expect(compileStudioSpell(spell, 'guard', { ...guard, ...variant }, {}).review.mode).toBe('manual');
+    }
+    expect(compileStudioSpell(compiled.spell, 'guard', guardProgram('guard', spell.name, ['other']), {}).review.mode).toBe('native');
+  });
+
+  it('keeps the ability-check and non-refunding interruption variants separate', () => {
+    const spell = { ...bare, castingTime: '1 reaction', level: 3 };
+    const interrupt = interruptProgram('silence', spell.name);
+    const result = compileStudioSpell(spell, 'silence', interrupt, {});
+    expect(result.spell.reaction?.kind).toBe('counterspell');
+    expect(result.review.mode).toBe('compiled');
+    const [step] = interrupt.steps;
+    for (const variant of [
+      { steps: [{ ...step, onFailure: [{ ...step?.onFailure[0], refundSlot: false }] }] },
+      { trigger: { ...interrupt.trigger, actor: { ...interrupt.trigger.actor, requiresSight: false } } },
+      { steps: [{ op: 'branch', then: [], else: [] }], capabilities: ['spell_interrupt', 'conditional_branch', 'spellcasting_ability_check'] },
+    ]) expect(compileStudioSpell(spell, 'silence', { ...interrupt, ...variant }, {}).review.mode).toBe('manual');
+  });
+
   it('compiles a sidecar-only attack and leaves the original spell untouched', () => {
     const { spell, review } = compileStudioSpell(bare, 'signal', program, {});
     expect(review.mode).toBe('compiled');
@@ -86,6 +123,10 @@ describe('Studio spell compilation', () => {
     };
     const result = compileStudioSpell({ ...bare, castingTime: '1 reaction' }, 'signal', reaction, {});
     expect(result.spell.reaction).toEqual({ kind: 'damage_retaliation', rangeFeet: 60 });
+    const native = SpellSchema.parse({ ...result.spell, resolution: [{ ...result.spell.resolution[0],
+      label: 'Rebote', count: { base: 1 } }] });
+    expect(compileStudioSpell(native, 'signal', reaction, {}).review.mode).toBe('compiled');
+    expect(compileStudioSpell({ ...native, range: '30 ft' }, 'signal', reaction, {}).review.mode).toBe('native');
     expect(result.review.mode).toBe('compiled');
     expect(compileStudioSpell(bare, 'signal', reaction, {}).review.mode).toBe('manual');
   });

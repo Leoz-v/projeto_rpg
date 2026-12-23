@@ -114,7 +114,39 @@ O compilador aceita uma etapa de ataque mágico, dano direto ou salvaguarda
 com dano integral na falha e metade ou zero no sucesso. Aceita os gabaritos
 nativos nas salvaguardas, progressão por círculo ou nível de truque, teleporte
 pessoal para espaço livre visível e retaliação com salvaguarda contra a
-origem do dano. Programas com capacidades adicionais ficam de fora por inteiro.
+origem do dano. A nota 0320 acrescenta interrupção e defesa. Programas com
+capacidades adicionais ficam de fora por inteiro.
+
+### Cobertura das magias
+
+Na prévia, abra **Cobertura da automação de magias**. Cada linha mostra quantos
+programas de um mesmo conjunto foram compilados. A lista prioriza conjuntos
+com mais programas ignorados e exibe até 100 conjuntos. Uma regra compilada
+ainda precisa resolver os vínculos para ficar disponível na mesa.
+
+Perfis conferidos no [exportador f3d3f6f](https://github.com/MOTHblank/Compendium-Studio/tree/f3d3f6f/app).
+Quando a coluna de compilação indica **Não**, consulte a regra nativa e
+os avisos da entrada para saber o que ainda cabe ao mestre.
+
+| Programa v1 | Compilação | Limites |
+| --- | --- | --- |
+| Ataque, salvaguarda e dano direto | Sim | Um evento, até quatro parcelas. Área na salvaguarda e progressão por círculo ou truque. |
+| Teleporte pessoal | Sim | Destino visível e desocupado. |
+| Retaliação após dano | Sim | Salvaguarda da fonte visível que causou o dano confirmado. |
+| Interrupção por salvaguarda | Sim | CON, componentes, até 60 ft, antes da resolução. Falha devolve o espaço da magia anulada. |
+| Defesa contra acerto ou magia vinculada | Sim | Bônus de CA, imunidade a dano direto pelos IDs vinculados e nova conferência do acerto. |
+| Interrupção por círculo ou teste de atributo | Não | O ramo condicional mantém o gasto do espaço. |
+| Interceptação elemental e dano no próximo ataque | Não | Exige recalcular o dano anterior às defesas e consumir o bônus uma vez. |
+| Nova rolagem de sucesso e vantagem transferida | Não | Exige reabrir o resultado antes das consequências e registrar o próximo uso. |
+| Proteção contra queda e retaliação persistente | Não | Exigem acompanhar pouso ou acertos subsequentes por alvo. |
+| Movimento forçado, teleporte com passageiro e deslocamento condicional | Não | Exigem validar trajetos, posições, objetos e escolhas vinculadas. |
+| Cura, PV temporários, PV máximos e sentidos | Não | A regra nativa pode oferecer parte do efeito. Confira restrições de alvo e duração. |
+| Transformação, aparência e retorno à vida | Não | Exigem modos, ações concedidas, observadores ou regras de recuperação. |
+
+Para reagir, use o botão na entrada do chat que disparou a reação.
+A defesa remove apenas o dano pendente de quem reagiu. Outros alvos ainda
+podem reagir. Em combate a proteção termina no início do próximo turno de
+quem a conjurou. Fora do combate o mestre controla a duração na ficha.
 
 No exemplo sintético `v2-combat`, **Tidal Ring** usa uma esfera de raio
 10 ft e uma salvaguarda de Destreza. O dano de frio é 2d8 no 1º círculo

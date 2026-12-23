@@ -6,6 +6,7 @@ import { type SessionContext, violation } from './context';
 import { endTokenConcentration } from './monster-concentration';
 import { changeSpellSlot } from './spell-slots';
 import { endConcentration } from './vitality';
+import { reactionSourceVisible } from './visibility';
 
 /**
  * Counterspell (nota 0138): a Reação contra uma magia conjurada, de um
@@ -56,7 +57,7 @@ export function requireNotCountered(ctx: SessionContext, entryId: string): void 
  * `spell_cast`, com componentes, sem uso e de outra criatura; quem conjurou
  * no mapa, a até 60 ft de quem anula (sem a distância, nota para a mesa).
  */
-export function counterTarget(ctx: SessionContext, entryId: string, by: { token: Token | undefined; characterId?: string | undefined }): { entry: CastEntry; caster: Token; notes: string[] } {
+export function counterTarget(ctx: SessionContext, entryId: string, by: { token: Token | undefined; characterId?: string | undefined; requiresSight?: boolean }): { entry: CastEntry; caster: Token; notes: string[] } {
   const entry = ctx.current.chat.find((e): e is CastEntry => e.id === entryId && e.kind === 'spell_cast');
   if (!entry) throw violation('Magia não encontrada no chat');
   if (entry.spellId === COUNTERSPELL_ID) throw violation('O Counterspell já foi resolvido');
@@ -66,11 +67,16 @@ export function counterTarget(ctx: SessionContext, entryId: string, by: { token:
   requireNotCountered(ctx, entry.id);
   if (castUsed(ctx, entry)) throw violation(`${entry.spellName} já teve efeito: tarde para o Counterspell`);
   const caster = casterToken(ctx, entry);
+  if (by.requiresSight && (!caster || !by.token || by.token.mapId !== ctx.current.activeMapId ||
+      !reactionSourceVisible(ctx.current, by.token, caster, ctx.vision))) {
+    throw violation('A origem da conjuração precisa estar visível e ao alcance');
+  }
   if (!caster) throw violation(`${entry.characterName} precisa estar no mapa para a salvaguarda`);
   const self = (by.token !== undefined && by.token.id === caster.id) || (by.characterId !== undefined && entry.characterId === by.characterId);
   if (self) throw violation('Não dá para anular a própria magia');
   const notes: string[] = [];
   const distance = by.token && by.token.mapId === caster.mapId ? ctx.distanceBetween(by.token, caster) : undefined;
+  if (by.requiresSight && distance === undefined) throw violation('Distância da conjuração indisponível');
   if (distance === undefined) notes.push(`Confiram: ${caster.name} a até ${COUNTERSPELL.range} ft, à vista`);
   else if (distance > COUNTERSPELL.range) throw violation(`${caster.name} está a mais de ${COUNTERSPELL.range} ft`);
   return { entry, caster, notes };

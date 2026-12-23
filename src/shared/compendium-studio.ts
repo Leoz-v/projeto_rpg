@@ -132,6 +132,7 @@ export interface StudioPreview {
   dependencies: number;
   automation: number;
   spellRules?: Record<StudioSpellReview['mode'], number> & { unsupported: number };
+  spellCapabilities?: { names: string[]; total: number; compiled: number }[];
   importable: number;
   importLimitExceeded: boolean;
   externalDependencies?: StudioDependencyLock[];

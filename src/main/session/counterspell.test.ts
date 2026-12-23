@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
+import { compileStudioSpell } from '../compendium-studio/automation';
+import { interruptProgram } from '../compendium-studio/fixtures/reactions';
 import { redactEntry } from './visibility';
 import { damageReactionOpen } from './damage-events';
 import { HostSession, type IntentOutcome } from './executor';
@@ -30,7 +32,9 @@ const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 function table(importedCounter = false, grantRebuke = false, reflector?: Creature) {
   const original = compendium.spells.find(s => s.id === 'counterspell');
   const content = importedCounter && original
-    ? { ...compendium, spells: [...compendium.spells, SpellSchema.parse({ ...original, id: 'world_counterspell', reaction: { kind: 'counterspell' }, castingTime: '1 reaction (when casting is observed)' })] }
+    ? { ...compendium, spells: [...compendium.spells, compileStudioSpell(SpellSchema.parse({
+      ...original, id: 'homebrew_cst_mute', name: 'Mute', range: '60 ft', castingTime: '1 reaction (when casting is observed)',
+    }), 'mute', interruptProgram('mute', 'Mute'), {}).spell] }
     : compendium;
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
@@ -53,7 +57,7 @@ function table(importedCounter = false, grantRebuke = false, reflector?: Creatur
   const mapId = Object.keys(session.state.maps)[0] ?? '';
   session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Elara' } });
   const id = Object.keys(session.state.characters)[0] ?? '';
-  const fixture = (importedCounter ? JSON.parse(JSON.stringify(wizard).replaceAll('"counterspell"', '"world_counterspell"')) : wizard) as Fixture;
+  const fixture = (importedCounter ? JSON.parse(JSON.stringify(wizard).replaceAll('"counterspell"', '"homebrew_cst_mute"')) : wizard) as Fixture;
   session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
   if (grantRebuke) session.handle(GM.playerId, { kind: 'adjustment.add', data: { characterId: id, name: 'Rebuke', effects: [{ type: 'grant_spell', spellId: 'hellish_rebuke', ability: 'int', uses: 'slot' }] } });
   session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Elara', position: cell(5, 5), size: 'medium', characterId: id, ownerIds: [ANA.playerId] } });
@@ -77,13 +81,28 @@ function table(importedCounter = false, grantRebuke = false, reflector?: Creatur
 }
 
 describe('HostSession: Counterspell by a character (note 0138)', () => {
+  it('refuses a hidden caster before spending a slot or reaction on a Studio interrupt', () => {
+    const t = table(true);
+    const mage = t.place('Mago', 'mage', 10, 5);
+    const entryId = t.monsterCast(mage, 'fireball').entryId;
+    t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: mage, hidden: true } });
+    const before = t.session.state;
+    expect(applied(t.cast('homebrew_cst_mute', { counter: { entryId } }))).toBe(false);
+    expect(t.session.state).toEqual(before);
+    expect(t.spent3()).toBe(0);
+    t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: mage, hidden: false } });
+    expect(applied(t.cast('homebrew_cst_mute', { counter: { entryId } }))).toBe(true);
+    expect(applied(t.cast('homebrew_cst_mute', { counter: { entryId } }))).toBe(false);
+    expect(t.spent3()).toBe(1);
+  });
+
   it('dispatches an imported 2024 Counterspell by capability and requires a trigger', () => {
     const t = table(true);
     const mage = t.place('Mago', 'mage', 15, 5);
-    expect(reason(t.cast('world_counterspell'))).toBe('Escolha a magia a interromper');
+    expect(reason(t.cast('homebrew_cst_mute'))).toBe('Escolha a magia a interromper');
     expect(t.spent3()).toBe(0);
     const fireball = t.monsterCast(mage, 'fireball').entryId;
-    expect(applied(t.cast('world_counterspell', { counter: { entryId: fireball } }))).toBe(true);
+    expect(applied(t.cast('homebrew_cst_mute', { counter: { entryId: fireball } }))).toBe(true);
     expect(t.last('spell_countered')).toMatchObject({ entryOf: fireball });
     expect(t.spent3()).toBe(1);
     expect(t.valid()).toBe(true);

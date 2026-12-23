@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
+import { compileStudioSpell } from '../compendium-studio/automation';
+import { guardProgram } from '../compendium-studio/fixtures/reactions';
 import { HostSession, type IntentOutcome } from './executor';
 
 /**
@@ -37,7 +39,12 @@ const creature = (id: string) => (id === 'guardian' ? guardian : compendium.crea
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table() {
+function table(guardBonus?: number) {
+  const base = compendium.spells.find(s => s.id === 'shield');
+  const guard = base && guardBonus ? compileStudioSpell({ ...base, name: 'Aegis', id: 'homebrew_cst_guard',
+    castingTime: '1 reaction', duration: '1 round', resolution: [], range: 'Self' },
+  'guard', guardProgram('guard', 'Aegis', ['magic_missile'], guardBonus), {}).spell : undefined;
+  const content = guard ? { ...compendium, spells: [...compendium.spells, guard] } : compendium;
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
@@ -47,11 +54,11 @@ function table() {
     assetExists: () => false,
     pruneSteps: (s) => s,
     itemProblems: () => [],
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    characterSheet: (c) => characterSheet(c, content).sheet ?? undefined,
     monsterHpMax: (id) => creature(id)?.hp.average,
     creature,
     item: (id) => compendium.items.find((x) => x.id === id),
-    spell: (id) => compendium.spells.find((s) => s.id === id),
+    spell: (id) => content.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
   session.connect(BIA);
@@ -66,6 +73,9 @@ function table() {
     return id;
   };
   const elara = create(ANA, 'Elara', 5);
+  if (guard) session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+    characterId: elara, name: guard.name, effects: [{ type: 'grant_spell', spellId: guard.id, ability: 'int', uses: 'slot' }],
+  } });
   const mage = create(BIA, 'Mago', 8);
   const place = (name: string, monsterId: string, x: number) => session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: cell(x, 5), size: 'medium', monsterId } });
   place('Goblin', 'goblin_warrior', 6);
@@ -73,7 +83,7 @@ function table() {
   const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
   const character = (id: string): SessionCharacter => session.state.characters[id] as SessionCharacter;
   const last = <K extends ChatEntry['kind']>(kind: K) => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: K }> => e.kind === kind);
-  const ac = (id: string) => characterSheet(character(id), compendium).sheet?.ac.total ?? 0;
+  const ac = (id: string) => characterSheet(character(id), content).sheet?.ac.total ?? 0;
   const goblinAttack = (target = token('Elara')): Attack | undefined => {
     session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: token('Goblin'), actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
     return last('attack_roll');
@@ -85,6 +95,38 @@ function table() {
 }
 
 describe('HostSession: Shield as a reaction (note 0141)', () => {
+  it.each([2, 5])('rechecks a Studio defense (+%i), protects later casts and expires on the next turn', bonus => {
+    const t = table(bonus);
+    const caster = t.token('Elara');
+    const goblin = t.token('Goblin');
+    const slot = { slot: { level: 1 } };
+    expect(applied(t.cast(ANA, t.elara, 'homebrew_cst_guard', slot))).toBe(false);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBeUndefined();
+    t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [caster, goblin] } });
+    const ac = t.ac(t.elara);
+    t.queue.push(ac - 4);
+    const entryId = t.goblinAttack()?.id ?? '';
+    expect(applied(t.cast(ANA, t.elara, 'homebrew_cst_guard', slot, { trigger: { entryId } }))).toBe(true);
+    expect(t.ac(t.elara)).toBe(ac + bonus);
+    expect(t.last('spell_reaction')?.hit).toEqual({ before: true, after: false });
+    expect(applied(t.effect(ANA, [goblin]))).toBe(false);
+    expect(applied(t.cast(ANA, t.elara, 'homebrew_cst_guard', slot, { trigger: { entryId } }))).toBe(false);
+    const darts = () => {
+      expect(applied(t.cast(BIA, t.mage, 'magic_missile', slot))).toBe(true);
+      expect(applied(t.effect(BIA, [caster, goblin]))).toBe(true);
+      return t.last('spell_damage')?.results;
+    };
+    const protectedHits = darts();
+    expect(protectedHits?.[0]?.total).toBe(0);
+    expect(protectedHits?.[0]?.proposalId).toBeUndefined();
+    expect(protectedHits?.[1]?.proposalId).toBeTruthy();
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBe(1);
+    for (let i = 0; i < 2; i++) t.session.handle(GM.playerId, { kind: 'combat.next', data: {} });
+    expect(t.ac(t.elara)).toBe(ac);
+    expect(darts()?.[0]?.proposalId).toBeTruthy();
+    expect(t.valid()).toBe(true);
+  });
+
   it('+5 AC against the triggering attack: the hit becomes a miss and the proposal goes away', () => {
     const t = table();
     // Goblin: +4 no ataque; o d20 que acerta a CA, mas não a CA + 5.
@@ -126,6 +168,18 @@ describe('HostSession: Shield as a reaction (note 0141)', () => {
     expect(applied(t.cast(ANA, t.elara, 'shield', { slot: { level: 1 } }, { trigger: { entryId: darts?.id ?? '' } }))).toBe(true);
     expect(Object.values(t.session.state.proposals).map((p) => p.targetName)).toEqual(['Goblin']);
     expect(t.last('spell_reaction')?.notes).toEqual(['Magic Missile: sem dano em Elara']);
+  });
+
+  it('allows both victims of a single cast to protect their own pending damage', () => {
+    const t = table(3);
+    t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } });
+    t.effect(BIA, [t.token('Elara'), t.token('Mago'), t.token('Goblin')]);
+    const trigger = { entryId: t.last('spell_damage')?.id ?? '' };
+    expect(applied(t.cast(ANA, t.elara, 'homebrew_cst_guard', { slot: { level: 1 } }, { trigger }))).toBe(true);
+    expect(applied(t.cast(BIA, t.mage, 'shield', { slot: { level: 1 } }, { trigger }))).toBe(true);
+    expect(Object.values(t.session.state.proposals).map(p => p.targetName)).toEqual(['Goblin']);
+    expect(applied(t.cast(ANA, t.elara, 'homebrew_cst_guard', { slot: { level: 1 } }, { trigger }))).toBe(false);
+    expect(t.valid()).toBe(true);
   });
 });
 

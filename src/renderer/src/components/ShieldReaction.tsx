@@ -14,7 +14,8 @@ type Entry = Extract<ChatEntry, { kind: 'attack_roll' | 'spell_damage' }>;
 
 /** Os tokens de personagem atingidos pela entrada, com dano a evitar. */
 function struck(state: SessionState, entry: Entry, negates: readonly string[]): Set<string> {
-  if (state.chat.some((e) => (e.kind === 'spell_reaction' || e.kind === 'monster_reaction' || (e.kind === 'roll_reaction' && e.part === 'roll')) && e.entryOf === entry.id)) return new Set();
+  // Cada alvo de dano direto pode cancelar apenas suas próprias propostas.
+  if (entry.kind === 'attack_roll' && state.chat.some((e) => (e.kind === 'spell_reaction' || e.kind === 'monster_reaction' || (e.kind === 'roll_reaction' && e.part === 'roll')) && e.entryOf === entry.id)) return new Set();
   if (entry.kind === 'attack_roll') return entry.hit && (entry.damage?.proposalId === undefined || entry.damage.proposalId in state.proposals) ? new Set([entry.targetTokenId]) : new Set();
   const cast = state.chat.find((e) => e.id === entry.spellOf.entryId);
   if (cast?.kind !== 'spell_cast' || !cast.effect || !negates.includes(cast.effect.spellId)) return new Set();
