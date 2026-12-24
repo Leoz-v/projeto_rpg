@@ -1,7 +1,7 @@
 import { ChatText } from './ChatText';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { affordableUseCharges } from './activity-resources';
-import type { InventoryLine } from 'rules-engine';
+import type { InventoryLine, InventoryActivityLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { useFollowedChoice, useMarkedTargets } from './marked-targets';
@@ -13,13 +13,14 @@ interface Props {
   character: SessionCharacter;
   line: InventoryLine;
   use: NonNullable<InventoryLine['use']>;
+  activity?: InventoryActivityLine | undefined;
   state: SessionState;
   onDone: () => void;
 }
 
 const SELF = 'self';
 
-export function ItemUseForm({ character, line, use, state, onDone }: Props) {
+export function ItemUseForm({ character, line, use, activity, state, onDone }: Props) {
   // Os outros tokens do mapa na tela; o próprio personagem é "Eu".
   const others = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId !== character.id);
   // Numa área, os alvos marcados no mapa (nota 0310); num alvo só, quem usa: uma poção não vai para o inimigo marcado.
@@ -35,13 +36,13 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   const minCharges = use.charges ?? 1;
   const [charges, setCharges] = useState(minCharges);
   const costOptions = affordableUseCharges(use.charges, use.maxCharges, line.charges?.available ?? 0);
-  const canPay = use.charges === undefined || costOptions.includes(charges);
+  const canPay = !activity?.problem && (use.charges === undefined || costOptions.includes(charges));
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const available = [{ id: SELF, name: `${character.name} (quem usa)` }, ...others];
   // A área no mapa (nota 0102): o gabarito deste item marca os alvos que estão dentro.
-  const template = Object.values(state.templates).find((t) => t.source !== undefined && 'instanceId' in t.source && t.source.characterId === character.id && t.source.instanceId === line.instanceId);
+  const template = Object.values(state.templates).find((t) => t.source !== undefined && 'instanceId' in t.source && t.source.characterId === character.id && t.source.instanceId === line.instanceId && t.source.activityId === activity?.id);
   const ownToken = Object.values(state.tokens).find((t) => t.characterId === character.id && t.mapId === state.activeMapId);
   const templateKey = template ? `${template.id}:${template.targets.join(',')}` : undefined;
   const [seenTemplate, setSeenTemplate] = useState(templateKey);
@@ -60,6 +61,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
       data: {
         characterId: character.id,
         instanceId: line.instanceId,
+        ...(activity ? { activityId: activity.id } : {}),
         self: picked.includes(SELF),
         targetTokenIds: picked.filter((id) => id !== SELF),
         ...(use.options.length > 0 ? { option } : {}),
@@ -77,12 +79,14 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   return (
     <form
       className="item-use stack"
-      aria-label={`Usar ${line.name}`}
+      aria-label={`Usar ${activity?.name ?? line.name}`}
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
+      {activity?.problem && <p role="alert" className="error">{activity.problem}</p>}
+      {activity && activity.quantity > 0 && <p className="hint">Consome {activity.quantity} unidade(s) · Disponíveis: {line.quantity}</p>}
       {use.maxCharges !== undefined && (
         <label>
           Cargas
@@ -135,7 +139,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
                 type="button"
                 className="secondary small"
                 onClick={() => {
-                  if (use.area) startAreaPlacement({ area: use.area, label: line.name, source: { characterId: character.id, instanceId: line.instanceId }, ...(ownToken ? { fromTokenId: ownToken.id } : {}) });
+                  if (use.area) startAreaPlacement({ area: use.area, label: activity?.name ?? line.name, source: { characterId: character.id, instanceId: line.instanceId, ...(activity ? { activityId: activity.id } : {}) }, ...(ownToken ? { fromTokenId: ownToken.id } : {}) });
                 }}
               >
                 {template ? 'Posicionar a área de novo' : 'Área no mapa'}

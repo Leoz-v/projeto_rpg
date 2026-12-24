@@ -6,11 +6,11 @@ const group = (title: string, ...keys: string[]): FieldGroup => ({ title, keys }
 const GROUPS = [
   group('Identificação', 'id', 'name', 'label', 'description', 'note', 'reminder'),
   group('Concessão e escolhas', 'feature', 'featId', 'options', 'grants', 'levels', 'categories', 'from', 'pick', 'group', 'requires', 'limits', 'grantAs', 'prerequisite', 'repeatable'),
-  group('Ativação e alcance', 'activation', 'when', 'on', 'target', 'targets', 'count', 'range', 'rangeFeet', 'reach', 'longRange', 'area', 'duration', 'conditionsEnd', 'at', 'onDamage', 'zone'),
+  group('Ativação e alcance', 'activation', 'time', 'when', 'on', 'target', 'targets', 'count', 'range', 'rangeFeet', 'reach', 'longRange', 'area', 'duration', 'conditionsEnd', 'at', 'onDamage', 'zone'),
   group('Rolagem e salvaguarda', 'attackKind', 'ability', 'dc', 'save', 'check', 'toHit', 'attackBonus', 'saveDc', 'onMiss', 'onSuccess', 'onSuccessNextAttack', 'repeat', 'autoSuccessIfImmune'),
   group('Dano e cura', 'damage', 'healing', 'dice', 'damageType', 'damageTypes', 'type', 'perSlot', 'addModifier', 'temporary', 'split', 'drain'),
   group('Efeitos e condições', 'effect', 'effects', 'upcast', 'onFailEffects', 'onHitConditions', 'onFailConditions', 'endConditions', 'condition', 'conditions', 'conditionChoice', 'breaksConcentration', 'whileCondition', 'stage', 'boost'),
-  group('Recursos e recuperação', 'charges', 'casting', 'spells', 'spellId', 'spellIds', 'uses', 'resource', 'recharge', 'regain', 'regainDice', 'lastCharge', 'consumption', 'consume', 'cost', 'use'),
+  group('Recursos e recuperação', 'charges', 'casting', 'spells', 'spellId', 'spellIds', 'uses', 'resource', 'recharge', 'regain', 'regainDice', 'lastCharge', 'consumption', 'consume', 'quantity', 'cost', 'use'),
   group('Valor e limites', 'amount', 'value', 'bonus', 'max', 'min', 'minLevel', 'maxLevel', 'abilityOptions', 'base', 'size', 'movement', 'speed'),
 ] as const;
 
@@ -170,7 +170,8 @@ export function seedDeclarationIds(value: JsonValue, field: string, createId: ()
   const result=Object.fromEntries(Object.entries(value).map(([key,entry])=>[key,seedDeclarationIds(entry,key,createId)]));
   const localIdentity=value.kind==='choice'||(field==='feature'&&Object.hasOwn(value,'name'))||
     (field==='options'&&Object.hasOwn(value,'name'))||
-    (field==='variants'&&Object.hasOwn(value,'name')&&Object.hasOwn(value,'rarity'));
+    (field==='variants'&&Object.hasOwn(value,'name')&&Object.hasOwn(value,'rarity'))||
+    (field==='activities'&&Object.hasOwn(value,'name')&&Object.hasOwn(value,'use'));
   if(localIdentity&&value.id==='') result.id=createId();
   return result;
 }

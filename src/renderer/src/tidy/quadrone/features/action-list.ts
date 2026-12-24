@@ -26,7 +26,7 @@ export function actionInventory(lines: readonly InventoryLine[], details: Charac
   // The host exposes usable items but not an explicit action-inclusion flag.
   if(!includeUsable)return [];
   return lines.filter(line => {
-    if (line.use == null && line.scroll?.spell == null && line.charges == null && line.spells == null && line.summon == null) return false;
+    if (!line.activities?.length && line.use == null && line.scroll?.spell == null && line.charges == null && line.spells == null && line.summon == null) return false;
     const definition = details?.[line.instanceId]?.definition;
     const consumable = line.scroll != null || (typeof definition === 'object' && definition !== null &&
       'consumable' in definition && definition.consumable === true);

@@ -55,7 +55,7 @@ const FIELDS: Record<string, string> = {
   successes: 'Sucessos para acabar', exhaustionSteps: 'Exaustão por falha', immuneAfter: 'Imune depois', days: 'Dias', at: 'Quando',
   // Itens (nota 0248)
   attunement: 'Sintonização', rarity: 'Raridade', charges: 'Cargas', variants: 'Variantes', casting: 'Conjuração pelo item',
-  consumable: 'Consumível', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
+  consumable: 'Consumível', activities: 'Atividades de uso', time: 'Tempo de ativação', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
   mastery: 'Maestria', ammunition: 'Munição', versatileDice: 'Dano com duas mãos', regain: 'Recuperação',
   regainDice: 'Dados recuperados ao amanhecer', lastCharge: 'Ao gastar a última carga', scroll: 'Pergaminho',
 };
@@ -107,7 +107,7 @@ const VALUES: Record<string, string> = {
   projectile: 'Projétil', missiles: 'Vários projéteis em curva', arrow_shot: 'Flecha', blade: 'Lâmina', impact_only: 'Só o impacto',
   no_animation: 'Sem animação',
   // Ações de criatura
-  text: 'Texto', reaction: 'Reação', action: 'Ação', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
+  text: 'Texto', reaction: 'Reação', action: 'Ação', bonus: 'Ação bônus', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
   // Perigos, maldições e contágios
   hazard: 'Perigo', environment: 'Ambiente', fear: 'Medo', mental_stress: 'Estresse mental', need: 'Necessidade',
   fall: 'Queda', exhaustion: 'Exaustão', ongoing: 'Contínuo', note: 'Aviso', curse: 'Maldição', contagion: 'Contágio',

@@ -51,7 +51,7 @@ function ItemInstanceControls({ character, line, sheet, state, onClose }: { char
         {draft && <button type="button" onClick={() => { setDraft(null); }}>Descartar</button>}
       </form>
       {conflict && <p role="alert">Quantidade alterada por outra ação. Descarte o rascunho para editar o valor atual.</p>}
-      {(line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item') && <label className="check"><input type="checkbox" checked={line.equipped} onChange={(event) => { update({ equipped: event.target.checked }); }} /> Equipado</label>}
+      {(line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item' || line.activities?.some(a => a.activation === 'equipped')) && <label className="check"><input type="checkbox" checked={line.equipped} onChange={(event) => { update({ equipped: event.target.checked }); }} /> Equipado</label>}
       {line.requiresAttunement && <label className="check"><input type="checkbox" checked={line.attuned} onChange={(event) => { update({ attuned: event.target.checked }); }} /> Sintonizado</label>}
       {sheet.pactWeapon && line.kind === 'weapon' && <label className="check"><input type="checkbox" checked={sheet.pactWeapon.instanceId === line.instanceId} onChange={(event) => { update({ pact: event.target.checked }); }} /> Arma do pacto</label>}
       {line.scroll?.spell != null && <button type="button" onClick={() => void run({ kind: 'item.read', data: base })}>Ler pergaminho</button>}
@@ -66,7 +66,7 @@ function ItemInstanceControls({ character, line, sheet, state, onClose }: { char
 type Activity = NonNullable<TidyItemSheetData['activities']>[number];
 
 function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharacterContext; line: InventoryLine; attack: DerivedSheet['attacks'][number] | undefined; activity: Activity }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(activity.id.startsWith('use:'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -82,6 +82,15 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
     finally { pending.current = false; setBusy(false); }
   };
   if (action.kind === 'spell') return <ItemChargesControl character={character} line={line} charges={line.charges} spellId={action.spellId} showChargeAdjustments={false} />;
+  if (action.kind === 'named') {
+    const selected = line.activities?.find(row => row.id === action.activityId);
+    if (!selected) return null;
+    return <div className="stack">
+      {selected.problem && <p className="hint">{selected.problem}</p>}
+      <button type="button" className="button button-small" disabled={!!selected.problem} aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar uso' : 'Usar atividade'}</button>
+      {open && !selected.problem && <ItemUseForm key={selected.id} character={character} line={line} use={selected.use} activity={selected} state={state} onDone={() => { setOpen(false); }} />}
+    </div>;
+  }
   if (action.kind === 'use') return <div className="stack">
     <button type="button" className="button button-small" aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar uso' : 'Usar item'}</button>
     {open && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => { setOpen(false); }} />}

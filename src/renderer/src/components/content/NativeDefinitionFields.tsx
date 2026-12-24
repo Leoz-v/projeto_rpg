@@ -20,7 +20,7 @@ const GROUPS: Partial<Record<ContentKind, readonly Group[]>> = {
   class: [group('Dados da classe', 'details', 'hitDie', 'primaryAbilities', 'primaryAbilityMode'), group('Conjuração', 'details', 'spellcasting'), group('Primeira classe e multiclasse', 'advancement', 'startingGrants', 'multiclassGrants'), LEVELS],
   subclass: [group('Classe de origem', 'details', 'classId'), LEVELS],
   spell: [group('Detalhes da magia', 'details', 'level', 'school', 'classes'), group('Conjuração', 'details', 'castingTime', 'range', 'duration', 'components', 'concentration', 'ritual'), group('Resolução', 'activities', 'resolution', 'reaction', 'cantripUpgrade'), group('Área e apresentação no mapa', 'activities', 'area', 'animation'), group('Invocação e transformação', 'activities', 'summon', 'shape')],
-  item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Propriedades e utilização', 'details', 'category', 'attackKind', 'properties', 'mastery', 'range', 'ammunition', 'damage', 'versatileDice', 'strength', 'ability', 'utilize', 'craft', 'focus', 'contents', 'mount', 'vehicle', 'service', 'trinket', 'base', 'variants'), group('Usos e conjuração', 'activities', 'consumable', 'use', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
+  item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Propriedades e utilização', 'details', 'category', 'attackKind', 'properties', 'mastery', 'range', 'ammunition', 'damage', 'versatileDice', 'strength', 'ability', 'utilize', 'craft', 'focus', 'contents', 'mount', 'vehicle', 'service', 'trinket', 'base', 'variants'), group('Usos e conjuração', 'activities', 'consumable', 'use', 'activities', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
 };
 
 export function supportsNativeDefinition(kind: ContentKind): boolean { return GROUPS[kind] !== undefined; }
@@ -53,7 +53,7 @@ interface Props {
   disabled: boolean; issues: ReadonlyMap<string, string[]>; idPrefix: string; tab: DefinitionTab;
 }
 
-const TABLE_FIELDS = new Set(['grants', 'startingGrants', 'multiclassGrants', 'resolution', 'effects', 'variants']);
+const TABLE_FIELDS = new Set(['grants', 'startingGrants', 'multiclassGrants', 'resolution', 'effects', 'variants', 'activities']);
 function LevelProgression({ node, root, value, change, disabled, issues, idPrefix, preview = false }: {
   node: JsonSchema; root: JsonSchema; value: JsonValue | undefined; change: (value: JsonValue) => void; disabled: boolean;
   issues: ReadonlyMap<string, string[]>; idPrefix: string; preview?: boolean;

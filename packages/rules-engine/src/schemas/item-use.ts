@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, EffectDiceSchema, SizeSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, EffectDiceSchema, IdSchema, SizeSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
@@ -110,3 +110,23 @@ export const ItemUseSchema = z.strictObject({
   maxCharges: z.int().min(2).max(10).optional(),
 });
 export type ItemUse = z.infer<typeof ItemUseSchema>;
+
+/** Uma atividade selecionável de uso, resolvida pelo mesmo motor dos itens.
+ * O tempo é informação da ação; a mesa não automatiza economia de ações aqui. */
+export const ItemActivitySchema = z.strictObject({
+  id: IdSchema,
+  name: TextSchema,
+  activation: z.enum(['carried', 'equipped', 'attuned']).default('carried'),
+  time: z.enum(['action', 'bonus', 'reaction', 'minute', 'hour', 'special']).optional(),
+  quantity: z.int().min(0).max(99).default(0),
+  use: ItemUseSchema,
+}).superRefine((activity, ctx) => {
+  if (activity.quantity > 0 && activity.use.charges !== undefined) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Escolha consumo de unidades ou de cargas' });
+  if (activity.use.maxCharges !== undefined && (activity.use.charges === undefined || activity.use.maxCharges < activity.use.charges)) ctx.addIssue({ code: 'custom', path: ['use','maxCharges'], message: 'Custo máximo exige custo mínimo válido' });
+  if (activity.use.parts.some(part => part.kind === 'permanent' || part.kind === 'buff')) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Efeitos permanentes ou bônus temporários usam os perfis nativos existentes' });
+  if (activity.use.parts.filter(part => part.kind === 'table').length > 1) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Apenas uma tabela por atividade' });
+  if (activity.use.parts.filter(part => part.kind === 'recover_slot').length > 1) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Apenas uma recuperação de espaço por atividade' });
+});
+export type ItemActivity = z.infer<typeof ItemActivitySchema>;
+export const ItemActivitiesSchema = z.array(ItemActivitySchema).max(20)
+  .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, { message: 'Identificador de atividade repetido' });

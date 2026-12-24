@@ -1,12 +1,28 @@
 import type { Ability, CreatureType } from '../schemas/common';
 import type { InventoryEntry } from '../schemas/inventory';
 import type { Item } from '../schemas/item';
-import type { ItemUse, ItemUsePart } from '../schemas/item-use';
+import type { ItemActivity, ItemUse, ItemUsePart } from '../schemas/item-use';
 
 /** Usar um item (nota 0074): o que o item faz, com a CD de quem usa. Quem rola e aplica é o Host. */
 
 /** O uso do item: o da variante (cada Potion of Healing), ou o do próprio item. */
-export function itemUse(item: Item, variantId: InventoryEntry['variantId']): ItemUse | undefined {
+/** Atividades disponíveis na variante concreta; variante declarada substitui a lista. */
+export function itemActivities(item: Item, variantId: InventoryEntry['variantId']): readonly ItemActivity[] {
+  if (item.kind === 'magic_item') return item.variants.find(v => v.id === variantId)?.activities ?? item.activities ?? [];
+  return item.kind === 'gear' ? item.activities ?? [] : [];
+}
+
+export function itemActivityProblem(item: Item, entry: InventoryEntry, activity: ItemActivity): string | undefined {
+  if ((activity.activation === 'attuned' || item.activation === 'attuned') && !entry.attuned) return 'Exige sintonização';
+  if (activity.activation === 'equipped' && !entry.equipped) return 'Exige que o item esteja equipado';
+  if (entry.quantity < activity.quantity) return 'Quantidade insuficiente';
+  if (activity.use.charges !== undefined && (item.kind !== 'magic_item' || !item.charges || Math.max(0, item.charges.max - (entry.chargesSpent ?? 0)) < activity.use.charges)) return 'Cargas insuficientes';
+  return undefined;
+}
+
+/** Sem id, preserva o uso legado; id inválido nunca cai no legado. */
+export function itemUse(item: Item, variantId: InventoryEntry['variantId'], activityId?: string): ItemUse | undefined {
+  if (activityId !== undefined) return itemActivities(item, variantId).find(activity => activity.id === activityId)?.use;
   if (item.kind === 'magic_item') return item.variants.find((v) => v.id === variantId)?.use ?? item.use;
   return item.kind === 'gear' ? item.use : undefined;
 }

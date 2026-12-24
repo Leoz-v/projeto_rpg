@@ -226,7 +226,17 @@ export interface LevelUpOption {
 }
 
 /** Uma entrada do inventário como a ficha mostra. */
+export interface InventoryActivityLine {
+  id: string;
+  name: string;
+  activation: 'carried' | 'equipped' | 'attuned';
+  time?: 'action' | 'bonus' | 'reaction' | 'minute' | 'hour' | 'special' | undefined;
+  quantity: number;
+  problem?: string | undefined;
+  use: NonNullable<InventoryLine['use']>;
+}
 export interface InventoryLine {
+  activities?: InventoryActivityLine[];
   /** Presente apenas na apresentação narrativa não identificada. */
   unidentifiedDescription?: string;
   instanceId: string;

@@ -1,8 +1,8 @@
 import type { InventoryLine, WeaponAttack } from '../host-api';
 
 /** Use the same eligibility in inventory and favorite menus; the Host is authoritative. */
-export function canEquip(line: Pick<InventoryLine, 'kind'>): boolean {
-  return line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item';
+export function canEquip(line: Pick<InventoryLine, 'kind' | 'activities'>): boolean {
+  return line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item' || line.activities?.some(activity => activity.activation === 'equipped') === true;
 }
 
 /** Older host bridges expose charge data as unknown. Never infer a balance

@@ -23,7 +23,7 @@ import { addDice } from './spells';
 import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './feature-uses';
 import { resolveDamageReactions, resolveRollReactions } from './damage-reactions';
 import { resolveSelfInspirations } from './inspiration';
-import { itemUse, itemUseOptions } from './item-use';
+import { itemActivities, itemActivityProblem, itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
 import { deriveInventoryLoad, inventoryUnitWeight, encumbranceSpeedPenalty } from './carrying';
@@ -1000,6 +1000,12 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     const scroll = scrollOf(item, entry.variantId);
     const use = item && r ? itemUse(item, entry.variantId) : undefined;
     const summon = item && r ? itemSummon(item, entry.variantId) : undefined;
+    const named = item && r ? itemActivities(item, entry.variantId).map(activity => ({
+      id: activity.id, name: activity.name, activation: activity.activation, time: activity.time, quantity: activity.quantity,
+      problem: itemActivityProblem(item, entry, activity),
+      use: { targets: activity.use.targets, options: itemUseOptions(activity.use), area: activity.use.area, charges: activity.use.charges, maxCharges: activity.use.maxCharges },
+    })) : [];
+
     const active = r === undefined ? false : r.magic ? magicActive(r.magic, entry) : isItemActive(r.item.activation, entry);
     return {
       instanceId: entry.instanceId,
@@ -1012,6 +1018,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       attuned: entry.attuned,
       requiresAttunement: magicItem?.attunement !== undefined || item?.activation === 'attuned',
       active,
+      ...(named.length ? { activities: named } : {}),
       ...(scroll ? { scroll: scrollLine(entry) } : {}),
       ...(r && charged ? { charges: chargesLine(charged, entry) } : {}),
       // Sem cargas, as magias que custam 0 (nota 0115).

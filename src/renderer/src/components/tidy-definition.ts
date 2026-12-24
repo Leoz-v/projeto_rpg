@@ -1,3 +1,4 @@
+import { definitionActivity } from './item-activity-presentation';
 import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from '../tidy';
 import { z } from 'zod';
@@ -147,7 +148,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const buff = homebrewTimedBuff(item);
   const casting = homebrewChargedCasting(item);
   const combat = homebrewCombat(item);
-  return {
+  const projected: TidyItemSheetData = {
     id: record.id, name: item.name,
     subtype: item.kind === 'weapon' || magic?.category === 'weapon' ? 'weapon' : item.kind === 'tool' ? 'tool'
       : (item.kind === 'gear' || item.kind === 'magic_item') && item.consumable ? 'consumable' : 'equipment',
@@ -212,6 +213,11 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],
   };
+  const named = item.kind === 'gear' || item.kind === 'magic_item' ? [
+    ...(item.activities ?? []).map(activity => definitionActivity(activity)),
+    ...(item.kind === 'magic_item' ? item.variants.flatMap(variant => (variant.activities ?? []).map(activity => definitionActivity(activity, variant))) : []),
+  ] : [];
+  return named.length ? { ...projected, activities: [...(projected.activities ?? []), ...named] } : projected;
 }
 
 function buffActivity(buff: HomebrewTimedBuff): NonNullable<TidyItemSheetData['activities']>[number] {

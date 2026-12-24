@@ -1,4 +1,4 @@
-import { areaDurationSeconds, type Area, footprintInArea, type Footprint, itemUse, placeArea } from 'rules-engine';
+import { areaDurationSeconds, type Area, footprintInArea, type Footprint, itemActivities, itemUse, placeArea } from 'rules-engine';
 import { concentrationMatchesCast, type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 
@@ -113,10 +113,10 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
     const character = ctx.ownCharacter(playerId, role, source.characterId);
     const entry = character.inventory.items.find((i) => i.instanceId === source.instanceId);
     const item = entry ? ctx.deps.item(entry.itemId) : undefined;
-    const area = item && entry ? itemUse(item, entry.variantId)?.area : undefined;
-    if (!item || !area) throw violation('Item sem área de efeito');
+    const area = item && entry ? itemUse(item, entry.variantId, source.activityId)?.area : undefined;
+    if (!item || !entry || !area) throw violation('Item sem área de efeito');
     const caster = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === mapId);
-    return { area, label: item.name, lasting: false, caster };
+    return { area, label: itemActivities(item, entry.variantId).find(a => a.id === source.activityId)?.name ?? item.name, lasting: false, caster };
   }
   if (source) {
     const token = ctx.token(source.tokenId);

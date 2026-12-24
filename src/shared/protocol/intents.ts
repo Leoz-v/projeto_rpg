@@ -479,6 +479,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({
       characterId: UuidSchema,
       instanceId: InstanceIdSchema,
+      activityId: IdSchema.optional(),
       /** Quem usa também é alvo (beber a poção), com ou sem token no mapa. */
       self: z.boolean(),
       targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS),
@@ -741,7 +742,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       mapId: UuidSchema,
       at: z.strictObject({ x: z.number().min(-1).max(1001), y: z.number().min(-1).max(1001) }),
       fromTokenId: UuidSchema.optional(),
-      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
+      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, activityId: IdSchema.optional() }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
       area: AreaSchema.optional(),
       label: LabelSchema.optional(),
     }),

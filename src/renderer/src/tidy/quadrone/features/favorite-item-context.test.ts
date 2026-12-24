@@ -16,6 +16,7 @@ describe('favorite item context', () => {
     expect(canEquip({ kind: 'weapon' })).toBe(true);
     expect(canEquip({ kind: 'magic_item' })).toBe(true);
     expect(canEquip({ kind: 'gear' })).toBe(false);
+    expect(canEquip({ kind: 'gear', activities: [{ id: 'kit', quantity: 1, activation: 'equipped' }] })).toBe(true);
     expect(canEquip({ kind: 'tool' })).toBe(false);
     expect(canEquip({})).toBe(false);
   });

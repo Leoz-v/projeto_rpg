@@ -1,5 +1,5 @@
 import { withRecordedDamageTerms } from './damage-playback';
-import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { modifierDiceFields } from './d20-playback';
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
@@ -99,8 +99,18 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const character = ctx.ownCharacter(playerId, role, data.characterId);
   const { entry, index } = inventoryEntry(ctx, character, data.instanceId);
   const item: Item | undefined = ctx.deps.item(entry.itemId);
-  const use: ItemUse | undefined = item ? itemUse(item, entry.variantId) : undefined;
+  const use: ItemUse | undefined = item ? itemUse(item, entry.variantId, data.activityId) : undefined;
   if (!item || !use) throw violation('Este item não tem um uso que a mesa resolva');
+  const activity = data.activityId === undefined ? undefined : itemActivities(item, entry.variantId).find(row => row.id === data.activityId);
+  if (activity) {
+    const problem = itemActivityProblem(item, entry, activity);
+    if (problem) throw violation(problem);
+  }
+  if (data.templateId !== undefined) {
+    const template = ctx.current.templates[data.templateId];
+    const source = template?.source;
+    if (!use.area || !template || (role !== 'gm' && template.authorId !== playerId) || !source || !('instanceId' in source) || source.characterId !== character.id || source.instanceId !== entry.instanceId || source.activityId !== data.activityId) throw violation('Área não corresponde à atividade');
+  }
 
   const self = data.self ? selfTarget(ctx, character) : undefined;
   const targets = distinctTargets([...(self ? [self.token] : []), ...data.targetTokenIds.map((id) => ctx.token(id))]);
@@ -111,7 +121,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const permanent = use.parts.some((p) => p.kind === 'permanent');
   if (permanent && (!self || targets.length !== 1)) throw violation(`${item.name}: só em quem usa`);
   if (permanent && character.adjustments.length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
-  if (item.id.startsWith('homebrew_') && homebrewAdvancement(item) !== undefined) {
+  if (!activity && item.id.startsWith('homebrew_') && homebrewAdvancement(item) !== undefined) {
     // Jogadores podem adicionar itens do catálogo; ganhos permanentes exigem o mestre.
     ctx.requireGm(role);
     if (!ctx.deps.characterSheet(character)) throw violation('O personagem ainda não tem ficha');
@@ -119,9 +129,9 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
 
   // O perfil homebrew tem expiração obrigatória, nunca um efeito indefinido.
   // Valida alvo, combate e capacidade antes de consumir a unidade.
-  const timed = item.id.startsWith('homebrew_') ? homebrewTimedBuff(item) : undefined;
+  const timed = !activity && item.id.startsWith('homebrew_') ? homebrewTimedBuff(item) : undefined;
   let buffUntil: TurnExpiry | undefined;
-  const weaponOil = item.id.startsWith('homebrew_') ? homebrewWeaponOil(item) : undefined;
+  const weaponOil = !activity && item.id.startsWith('homebrew_') ? homebrewWeaponOil(item) : undefined;
   if (timed || weaponOil !== undefined) {
     if (!self || targets.length !== 1) throw violation('Este efeito temporário só afeta quem usa');
     const combatant = ctx.current.combat?.combatants.find(c => ctx.current.tokens[c.tokenId]?.characterId === character.id);
@@ -129,7 +139,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     buffUntil = untilNextTurn(ctx, timed?.duration === 'Até o fim do próximo turno' ? 'turn_end' : 'turn_start', combatant.tokenId);
     if (character.adjustments.filter(a => a.spell?.spellId !== item.id).length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
   }
-  if (item.id.startsWith('homebrew_') && homebrewSlotRecovery(item) !== undefined && (!self || targets.length !== 1)) {
+  if ((activity && use.parts.some(part => part.kind === 'recover_slot') || (!activity && item.id.startsWith('homebrew_') && homebrewSlotRecovery(item) !== undefined)) && (!self || targets.length !== 1)) {
     throw violation('A recuperação de espaço só afeta quem usa');
   }
   const options = use.parts.flatMap((p) => (p.kind === 'buff' ? p.options : []));
@@ -137,11 +147,15 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   if (options.length > 0 && (data.option === undefined || !options[data.option])) throw violation('Escolha uma das opções do item');
 
   const base = ctx.entryBase(playerId);
-  const name = usedItemName(item, entry.variantId);
+  const name = activity ? usedItemName(item, entry.variantId) + ': ' + activity.name : usedItemName(item, entry.variantId);
   // As cargas do uso: fixas, ou à escolha até `maxCharges` (Ring of the Ram; nota 0117).
   const charges = data.charges ?? use.charges;
   if (data.charges !== undefined && (use.charges === undefined || use.maxCharges === undefined || data.charges < use.charges || data.charges > use.maxCharges)) {
     throw violation(use.maxCharges !== undefined ? `${item.name}: de ${use.charges ?? 1} a ${use.maxCharges} cargas` : `${item.name} não deixa escolher as cargas`);
+  }
+  if (charges !== undefined) {
+    const source = chargedItem(item);
+    if (!source || availableCharges(source.max, entry) < charges) throw violation('Cargas insuficientes');
   }
   const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1, buffUntil };
   // A arma escolhida (Oil of Sharpness; nota 0116): só no uso que age numa arma, conferida antes de gastar.
@@ -156,11 +170,13 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     }
   }
   // O item que dá o efeito para sempre perde a magia: sai do inventário (nota 0147).
-  const consumed = isConsumed(item) || permanent;
+  const quantityCost = activity ? activity.quantity : Number(isConsumed(item) || permanent);
+  const consumed = quantityCost > 0;
+  if (entry.quantity < quantityCost) throw violation('Quantidade insuficiente');
   // A tabela do item (Wand of Wonder; nota 0147): a linha vai na entrada do uso.
   const tablePart = use.parts.find((p) => p.kind === 'table');
   const table = tablePart?.kind === 'table' ? rollItemTable(ctx, tablePart.dice, tablePart.rows) : undefined;
-  const left = consumed ? entry.quantity - 1 : entry.quantity;
+  const left = entry.quantity - quantityCost;
   const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
   const used: ChatEntry = {
     kind: 'item_used',
@@ -177,7 +193,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
   if (charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, charges));
   const first = [ctx.appendChat(used), ...spend];
-  if (timed && use.parts.length > 1) {
+  if ((timed || activity) && use.parts.length > 1) {
     // Cada parte observa o resultado da anterior; se falhar, nada é aplicado.
     return ctx.inSequence(first, use.parts.map((part, i) => () => {
       const current = ctx.current.characters[character.id];

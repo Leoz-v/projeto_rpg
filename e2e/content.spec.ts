@@ -451,3 +451,28 @@ test('native definition edits the actual proficiency category and shows the save
   await expect(publicSheet.locator('dd').filter({hasText:'Arcanismo'})).toBeVisible();
   await expect(publicSheet.getByRole('tab',{name:/^Progressão/})).toHaveCount(0);
 });
+
+test('GM configures the activation and unit consumption of a named activity in the native item editor', async ({ table: { gm, player } }) => {
+  const created = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'content.create', data: { content: { kind: 'item', definition: {
+      id: 'homebrew_medical_kit', name: 'Kit médico', kind: 'gear', activation: 'carried', effects: [], consumable: false, contents: [],
+      activities: [{ id: 'bandage', name: 'Curativo', activation: 'carried', time: 'action', quantity: 1, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } }],
+    } } },
+  }));
+  expect(created).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const hub = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await hub.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Kit médico' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Kit médico', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByRole('tab', { name: /^Atividades/ }).click();
+  const activities = editor.getByRole('region', { name: 'Atividades de uso', exact: true });
+  await activities.getByRole('button', { name: 'Curativo', exact: true }).click();
+  await activities.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
+  await activities.getByLabel('Quantidade', { exact: true }).fill('2');
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { activities: [{ id: 'bandage', activation: 'equipped', quantity: 2 }] } });
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { activities: [{ id: 'bandage', quantity: 2 }] } }]);
+});

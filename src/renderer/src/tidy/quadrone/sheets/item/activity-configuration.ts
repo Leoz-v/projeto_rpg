@@ -8,7 +8,7 @@ export const DISTANCE = { ft: 'ft', mi: 'mi', m: 'm', km: 'km' } as const;
 export const RANGE = { ...DISTANCE, self: 'Pessoal', touch: 'Toque', spec: 'Especial', any: 'Qualquer distância' } as const;
 export const AFFECTS = { self: 'Próprio', ally: 'Aliado', enemy: 'Inimigo', creature: 'Criatura', object: 'Objeto', space: 'Espaço', creatureOrObject: 'Criatura ou objeto', any: 'Qualquer alvo', willing: 'Criatura voluntária' } as const;
 export const AREA = { circle: 'Círculo', cone: 'Cone', cube: 'Cubo', cylinder: 'Cilindro', line: 'Linha', radius: 'Emanação', ring: 'Anel', sphere: 'Esfera', square: 'Quadrado', wall: 'Parede' } as const;
-export const CONSUMPTION = { activityUses: 'Usos da atividade', itemUses: 'Usos do item', material: 'Material', hitDice: 'Dados de vida', spellSlots: 'Espaços de magia', attribute: 'Atributo' } as const;
+export const CONSUMPTION = { activityUses: 'Usos da atividade', itemUses: 'Usos do item', itemQuantity: 'Unidades do item', material: 'Material', hitDice: 'Dados de vida', spellSlots: 'Espaços de magia', attribute: 'Atributo' } as const;
 // Upstream UsesField recovery profiles and ActivitySheet consumption scaling.
 export const RECOVERY_PERIOD = { lr: 'Descanso longo', sr: 'Descanso curto', day: 'Dia', dawn: 'Amanhecer', dusk: 'Anoitecer', initiative: 'Iniciativa', turnStart: 'Início do turno', turnEnd: 'Fim do turno', turn: 'Turno', recharge: 'Recarga (d6)' } as const;
 export const RECOVERY_TYPE = { recoverAll: 'Recuperar tudo', loseAll: 'Perder tudo', formula: 'Fórmula de recuperação' } as const;

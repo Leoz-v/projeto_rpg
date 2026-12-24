@@ -71,6 +71,48 @@ function table(rolls: number[], item: { itemId: string; variantId?: string; quan
 }
 
 describe('HostSession: using items (note 0074)', () => {
+  it('selects a named activity, checks activation and exact resource cost before applying effects', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_field_kit', name: 'Kit', kind: 'gear', activation: 'carried', activities: [
+      { id: 'bandage', name: 'Curativo', activation: 'equipped', time: 'action', quantity: 2, use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'check', name: 'Revisar', activation: 'carried', quantity: 0, use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+    ] });
+    const t = table([3], { itemId: homebrew.id, quantity: 3 }, { homebrew });
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    const run = (activityId: string) => t.session.handle(ANA.playerId, { kind: 'item.use', data: { characterId: t.id, instanceId, activityId, self: true, targetTokenIds: [] } });
+    t.hurt(20);
+    const before = t.character();
+    expect(rejection(run('missing'))).toBe('rule_violation');
+    expect(rejection(run('bandage'))).toBe('rule_violation');
+    expect(t.character()).toEqual(before);
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, equipped: true } }))).toBe(true);
+    expect(applied(run('bandage'))).toBe(true);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.character().hp.damage).toBe(17);
+    expect(rejection(run('bandage'))).toBe('rule_violation');
+    expect(applied(run('check'))).toBe(true);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.character().hp.damage).toBe(14);
+    expect(t.valid()).toBe(true);
+  });
+  it('shares the real charge pool between named activities and rejects cost substitution', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_charge_kit', name: 'Kit', kind: 'magic_item', category: 'wand', rarity: 'uncommon', activation: 'carried', charges: { max: 3 }, activities: [
+      { id: 'heal', name: 'Cura', quantity: 0, use: { charges: 1, maxCharges: 2, parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'restore', name: 'Restauração', quantity: 0, use: { charges: 2, parts: [{ kind: 'heal', dice: '1d4' }] } },
+    ] });
+    const t = table([3], { itemId: homebrew.id }, { homebrew });
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    const run = (activityId: string, charges?: number) => t.session.handle(ANA.playerId, { kind: 'item.use', data: { characterId: t.id, instanceId, activityId, self: true, targetTokenIds: [], ...(charges === undefined ? {} : { charges }) } });
+    t.hurt(20);
+    expect(rejection(run('heal', 3))).toBe('rule_violation');
+    expect(applied(run('heal', 2))).toBe(true);
+    expect(t.character().inventory.items[0]?.chargesSpent).toBe(2);
+    expect(rejection(run('restore'))).toBe('rule_violation');
+    expect(t.character().hp.damage).toBe(17);
+    expect(applied(run('heal'))).toBe(true);
+    expect(t.character().inventory.items[0]?.chargesSpent).toBe(3);
+    expect(rejection(run('heal'))).toBe('rule_violation');
+    expect(t.valid()).toBe(true);
+  });
   it('a Potion of Healing is rolled by the Host, heals and leaves the inventory', () => {
     const t = table([3, 4], { itemId: 'potion_of_healing', variantId: 'healing', quantity: 2 });
     t.hurt(20);

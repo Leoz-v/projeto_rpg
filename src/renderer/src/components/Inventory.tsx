@@ -42,7 +42,7 @@ const RARITY: Record<string, string> = {
 const KIND: Record<ItemSummary['kind'], string> = { weapon: 'arma', armor: 'armadura', tool: 'ferramenta', gear: 'equipamento', magic_item: 'item mágico' };
 
 /** Itens que fazem sentido vestir ou empunhar. */
-const canEquip = (line: InventoryLine): boolean => line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item';
+const canEquip = (line: InventoryLine): boolean => line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item' || line.activities?.some(a => a.activation === 'equipped') === true;
 
 function useItemSearch(query: string): ItemSummary[] {
   const [found, setFound] = useState<{ query: string; results: ItemSummary[] }>({ query: '', results: [] });

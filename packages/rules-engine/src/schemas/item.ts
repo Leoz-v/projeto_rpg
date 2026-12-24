@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AbilitySchema, DamageSchema, DiceSchema, FeetSchema, IdSchema, TextSchema, WeaponMasterySchema, WeaponPropertySchema } from './common';
 import { EffectSchema } from './effect';
-import { ItemUseSchema } from './item-use';
+import { ItemActivitiesSchema, ItemUseSchema } from './item-use';
 import { SummonSchema } from './summon';
 
 /**
@@ -112,6 +112,7 @@ export const GearSchema = z.strictObject({
   consumable: z.boolean().default(false),
   /** O que acontece ao usar (nota 0074). */
   use: ItemUseSchema.optional(),
+  activities: ItemActivitiesSchema.optional(),
   /** Foco de conjuração: arcano (Feiticeiro, Bruxo, Mago), druídico (Druida, Patrulheiro) ou símbolo sagrado (Clérigo, Paladino). */
   focus: z.enum(['arcane', 'druidic', 'holy_symbol']).optional(),
   /** Conteúdo de um pacote (Explorer's Pack etc.), em unidades. */
@@ -137,6 +138,10 @@ export const GearSchema = z.strictObject({
   service: z.strictObject({ per: z.enum(['day', 'mile']).optional() }).optional(),
   /** Bugiganga (nota 0131): a linha da tabela Trinkets, de 1 a 100 (o 00 do d100). */
   trinket: z.int().min(1).max(100).optional(),
+}).superRefine((item, ctx) => {
+  if (item.activities?.some(a => a.use.charges !== undefined)) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Equipamento comum não tem cargas' });
+  if (item.activation !== 'attuned' && item.activities?.some(a => a.activation === 'attuned')) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Atividade exige sintonização, mas o item não a permite' });
+  if (item.service && item.activities?.length) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Serviço não entra no inventário' });
 });
 export type Gear = z.infer<typeof GearSchema>;
 
@@ -180,6 +185,7 @@ export const MagicVariantSchema = z.strictObject({
   effects: z.array(EffectSchema).default([]),
   /** O uso desta variante, no lugar do uso do item. */
   use: ItemUseSchema.optional(),
+  activities: ItemActivitiesSchema.optional(),
   /** Pergaminho de magia (nota 0076): o círculo, a CD e o bônus de ataque. A magia fica na entrada do inventário. */
   scroll: z.strictObject({ level: z.int().min(0).max(9), saveDc: z.int().min(1).max(40), attackBonus: z.int().min(0).max(20) }).optional(),
   /** A invocação desta variante, no lugar da do item (as Figurines of Wondrous Power; nota 0119). */
@@ -238,10 +244,21 @@ export const MagicItemSchema = z
     consumable: z.boolean().default(false),
     /** O que acontece ao usar (nota 0074). */
     use: ItemUseSchema.optional(),
+    activities: ItemActivitiesSchema.optional(),
     /** As criaturas que o item invoca (nota 0119). Num item com cargas, cada invocação gasta uma; num consumível, uma unidade. */
     summon: SummonSchema.optional(),
   })
   .superRefine((m, ctx) => {
+    for (const [index, activity] of (m.activities ?? []).entries()) {
+      if (activity.activation === 'attuned' && !m.attunement) ctx.addIssue({ code: 'custom', path: ['activities',index,'activation'], message: 'Item não permite sintonização' });
+      if (activity.use.charges !== undefined && (!m.charges || (activity.use.maxCharges ?? activity.use.charges) > m.charges.max)) ctx.addIssue({ code: 'custom', path: ['activities',index,'use','charges'], message: 'Custo acima da reserva de cargas do item' });
+    }
+    for (const [variantIndex, variant] of m.variants.entries()) {
+      for (const [index, activity] of (variant.activities ?? []).entries()) {
+        if (activity.activation === 'attuned' && !m.attunement) ctx.addIssue({ code: 'custom', path: ['variants',variantIndex,'activities',index,'activation'], message: 'Item não permite sintonização' });
+        if (activity.use.charges !== undefined && (!m.charges || (activity.use.maxCharges ?? activity.use.charges) > m.charges.max)) ctx.addIssue({ code: 'custom', path: ['variants',variantIndex,'activities',index,'use','charges'], message: 'Custo acima da reserva de cargas do item' });
+      }
+    }
     if ((m.rarity === undefined) === (m.variants.length === 0)) {
       ctx.addIssue({ code: 'custom', path: ['rarity'], message: 'raridade no item ou nas variantes (exatamente um)' });
     }

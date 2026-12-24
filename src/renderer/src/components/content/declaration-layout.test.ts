@@ -139,3 +139,7 @@ it('shows semantic identifiers and resolves native item proficiency names',()=>{
   expect(declarationSummaryEntries({type:'resource',id:'my_resource',name:'Recurso'})).toContainEqual(['id','my_resource']);
   expect(declarationSummaryEntries({kind:'choice',id:'decl_new',count:1})).not.toContainEqual(['id','decl_new']);
 });
+
+it('allocates an identity for new named activity declarations', () => {
+  expect(seedDeclarationIds({ id: '', name: 'Curativo', use: { parts: [] } }, 'activities', () => 'decl_activity')).toMatchObject({ id: 'decl_activity' });
+});
