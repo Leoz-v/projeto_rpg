@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CompendiumEntry } from '../../../../shared/compendium-browser';
 import type { StudioLibraryDetail } from '../../../../shared/compendium-studio';
@@ -7,7 +7,10 @@ import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import { TidyItemSheet, TidyNpcSheet, TidySettingsScope, type TidyItemSheetData } from '../../tidy';
 import { contentEditorOf } from './content-kinds';
 import { useContentRefs } from './ContentWorkspace';
-import type { JsonValue } from './schema-form';
+import { isObject, type JsonValue } from './schema-form';
+import { NativeDefinitionPreview, definitionGroups, definitionShape } from './NativeDefinitionFields';
+import { withReferences } from './references';
+import type { TidyItemSheetProps } from '../../tidy';
 
 export type SheetTarget =
   | { origin: 'compendium'; entry: CompendiumEntry }
@@ -70,7 +73,7 @@ function studioReferenceSheet(detail: StudioLibraryDetail): TidyItemSheetData {
 type LoadedSheet =
   | { kind: 'loading' }
   | { kind: 'npc'; block: MonsterBlockView | null }
-  | { kind: 'item'; data: TidyItemSheetData };
+  | { kind: 'item'; data: TidyItemSheetData; payload?: ContentPayload };
 
 function projectPayload(
   payload: ContentPayload,
@@ -81,6 +84,25 @@ function projectPayload(
   if (!editor?.project) return null;
   const projected = editor.project(payload.definition as unknown as JsonValue, refs);
   return image && !projected.image ? { ...projected, image } : projected;
+}
+
+function nativeReferencePreview(payload: ContentPayload | undefined, refs: ReturnType<typeof useContentRefs>): TidyItemSheetProps['definitionPreview'] {
+  if (!payload) return undefined;
+  const editor = contentEditorOf(payload.kind);
+  if (!editor) return undefined;
+  const draft = payload.definition as unknown as JsonValue;
+  if (!isObject(draft)) return undefined;
+  const root = withReferences(editor.jsonSchema(), refs);
+  const groups = definitionGroups(payload.kind, definitionShape(root, draft));
+  const size = (key: string) => Array.isArray(draft[key]) ? draft[key].length : 0;
+  if (groups.some(group => group.tab === 'advancement')) {
+    const levels = Array.isArray(draft.levels) ? draft.levels.reduce<number>((total,row)=>total+(isObject(row)&&Array.isArray(row.grants)?row.grants.length:0),0) : 0;
+    return { counts: { advancement: levels + size('grants') + size('startingGrants') + size('multiclassGrants') },
+      previews: { advancement: <NativeDefinitionPreview kind={payload.kind} root={root} draft={draft} tab="advancement"/> } };
+  }
+  if (payload.kind === 'spell') return { counts: { activities: size('resolution') + ['reaction','summon','shape'].filter(key=>draft[key]!==undefined).length },
+    previews: { activities: <NativeDefinitionPreview kind="spell" root={root} draft={draft} tab="activities"/> } };
+  return undefined;
 }
 
 /**
@@ -127,7 +149,7 @@ export function CompendiumEntrySheet({
         if (detail.payload) {
           const projected = projectPayload(detail.payload, image, refs);
           if (projected) {
-            if (live) setLoaded({ kind: 'item', data: projected });
+            if (live) setLoaded({ kind: 'item', data: projected, payload: detail.payload });
             return;
           }
         }
@@ -152,7 +174,7 @@ export function CompendiumEntrySheet({
         if (local) {
           const projected = projectPayload(local, entry.image, refs);
           if (projected) {
-            if (live) setLoaded({ kind: 'item', data: projected });
+            if (live) setLoaded({ kind: 'item', data: projected, payload: local });
             return;
           }
         }
@@ -161,7 +183,7 @@ export function CompendiumEntrySheet({
         if (response.ok && response.value) {
           const projected = projectPayload(response.value, entry.image, refs);
           if (projected) {
-            setLoaded({ kind: 'item', data: projected });
+            setLoaded({ kind: 'item', data: projected, payload: response.value });
             return;
           }
         }
@@ -172,6 +194,7 @@ export function CompendiumEntrySheet({
     return () => { live = false; };
   }, [target, view.state.content, refs]);
 
+  const preview = useMemo(() => loaded.kind === 'item' ? nativeReferencePreview(loaded.payload, refs) : undefined, [loaded, refs]);
   if (loaded.kind === 'loading') return null;
 
   return createPortal(
@@ -179,7 +202,7 @@ export function CompendiumEntrySheet({
       {loaded.kind === 'npc' ? (
         <TidyNpcSheet block={loaded.block} isGm={isGm} onClose={onClose} />
       ) : (
-        <TidyItemSheet item={loaded.data} canEdit={false} onClose={onClose} />
+        <TidyItemSheet item={loaded.data} canEdit={false} {...(preview ? { definitionPreview: preview } : {})} onClose={onClose} />
       )}
     </TidySettingsScope>,
     document.body,

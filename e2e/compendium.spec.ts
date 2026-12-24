@@ -31,6 +31,9 @@ test('the player browses the SRD by name, source and category without editing to
   await fireball.dblclick();
   const fireballSheet = player.page.getByRole('dialog', { name: 'Fireball', exact: true });
   await expect(fireballSheet).toBeVisible();
+  await fireballSheet.getByRole('tab', { name: /^Atividades/ }).click();
+  await expect(fireballSheet.getByRole('heading', { name: 'Resolução', exact: true })).toBeVisible();
+  await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
   await library.getByLabel('Categoria').selectOption('creatures');
   await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();

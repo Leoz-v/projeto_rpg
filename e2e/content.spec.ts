@@ -18,7 +18,7 @@ async function createHomebrewDraft(gm: Parameters<typeof openTool>[0], kind: Con
 }
 
 /** Ferramenta de criação (notas 0231 e 0234): uma espécie copiada do SRD, editada, publicada e usada pelo jogador. */
-test('GM creates a species from the SRD, edits it in the generated form and publishes it', async ({ table: { gm, player } }) => {
+test('GM creates a species from the SRD, edits it in the native definition sheet and publishes it', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   await createHomebrewDraft(gm, 'species', 'Anão da montanha', 'Dwarf');
@@ -38,6 +38,11 @@ test('GM creates a species from the SRD, edits it in the generated form and publ
   await expect(editor.getByRole('button', { name: 'Salvar' })).toBeDisabled();
 
   await speed.fill('40');
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
+  await expect(speed).toHaveCount(0);
+  await expect(editor.getByText('40', { exact: true })).toBeVisible();
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await expect(speed).toHaveValue('40');
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { speed: 40 } });
   expect(publishedContent((await stateOf(player)).content)).toEqual([]);
@@ -97,9 +102,10 @@ test('GM copies an SRD class, edits the hit die and prepared spells and the play
   await first.fill('5');
 
   // Os campos de um nível só aparecem com ele aberto: o Bruxo tem centenas de concessões.
-  const levels = editor.getByRole('group', { name: /Concessões por nível/ });
+  await editor.getByRole('tab', { name: /^Progressão/ }).click();
+  const levels = editor.getByRole('region', { name: /Concessões por nível/ });
   await expect(levels.getByLabel('Nível', { exact: true })).toHaveCount(0);
-  await levels.getByText('Nível 1', { exact: true }).click();
+  await levels.getByRole('button', { name: 'Nível 1', exact: true }).click();
   await expect(levels.getByLabel('Nível', { exact: true })).toHaveValue('1');
 
   await editor.getByRole('button', { name: 'Salvar' }).click();
@@ -158,7 +164,8 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await classes.getByLabel('Sorcerer').uncheck();
   await classes.getByLabel('Cleric').check();
   // A aparência no mapa (nota 0278): os rótulos em português e o seletor de cor.
-  await editor.getByLabel('Campo opcional').last().selectOption({ label: 'Animação no mapa' });
+  await editor.getByRole('tab', { name: /^Atividades/ }).click();
+  await editor.getByRole('button', { name: 'Adicionar Animação no mapa', exact: true }).click();
   const animation = editor.getByRole('group', { name: 'Animação no mapa', exact: true });
   await animation.getByLabel('Campo opcional').selectOption({ label: 'Movimento' });
   await animation.getByLabel('Movimento', { exact: true }).selectOption({ label: 'Só o impacto' });
@@ -173,6 +180,44 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
+});
+
+test('GM edits a feat description and a real native grant, then publishes the definition', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await createHomebrewDraft(gm, 'feat', 'Talento de teste');
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await win.getByRole('region', { name: 'Talentos', exact: true }).getByRole('button', { name: 'Editar: Talento de teste' }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Talento de teste', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar talento' });
+  await editor.getByRole('tab', { name: 'Descrição' }).click();
+  await editor.getByLabel('Descrição', { exact: true }).fill('Descrição editada');
+  await editor.getByRole('tab', { name: /^Progressão/ }).click();
+  const grants = editor.getByRole('region', { name: 'Concessões', exact: true });
+  await grants.getByRole('button', { name: 'Adicionar em Concessões' }).click();
+  await grants.getByLabel('Tipo', { exact: true }).first().selectOption({ label: 'Aumento de atributo' });
+  await grants.getByLabel('Atributo', { exact: true }).selectOption({ label: 'Força' });
+  await grants.getByLabel('Quantidade', { exact: true }).fill('1');
+  await grants.getByLabel('Máximo', { exact: true }).fill('20');
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
+    revision: 2, definition: { description: 'Descrição editada', grants: [{ kind: 'ability_increase', ability: 'str', amount: 1, max: 20 }] },
+  });
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Talento de teste']);
+  await openTool(player, 'Compêndio');
+  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
+  await library.getByLabel('Buscar no compêndio').fill('Talento de teste');
+  await library.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Talento de teste', { exact: true }) }).dblclick();
+  const publicSheet = player.page.getByRole('dialog', { name: 'Talento de teste', exact: true });
+  await publicSheet.getByRole('tab', { name: /^Progressão/ }).click();
+  const publicGrants = publicSheet.getByRole('region', { name: 'Concessões', exact: true });
+  await publicGrants.getByRole('button', { name: 'Aumento de atributo', exact: true }).click();
+  await expect(publicGrants.getByText('20', { exact: true })).toBeVisible();
+  await expect(publicGrants.getByRole('button', { name: 'Adicionar em Concessões' })).toHaveCount(0);
+  await expect(publicSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
 });
 
 test('GM copies an SRD creature, sees the stat block preview and publishes it (note 0240)', async ({ table: { gm, player } }) => {
@@ -303,6 +348,7 @@ test('GM edits the rules of a published item and the player copy adjusts (note 0
   const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
   await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Anel da casa' }).click();
   const editor = gm.page.getByRole('dialog', { name: 'Anel da casa', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByRole('tab', { name: /^Efeitos/ }).click();
   await editor.getByRole('button', { name: 'Remover Sintonização' }).click();
   await editor.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
 
@@ -312,4 +358,23 @@ test('GM edits the rules of a published item and the player copy adjusts (note 0
   await expect.poll(async () => (await copy())?.attuned).toBe(false);
   expect(await copy()).toMatchObject({ instanceId, equipped: true });
   expect(publishedContent((await stateOf(player)).content)).toMatchObject([{ revision: 2, definition: { activation: 'equipped' } }]);
+});
+
+
+test('GM edits a draft physical item in the native rules sheet and publishes it', async ({ table: { gm, player } }) => {
+  const created = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'content.create', data: { content: { kind: 'item', definition: { id: 'homebrew_kit', name: 'Kit de teste', kind: 'gear', weight: 1, activation: 'carried', effects: [], consumable: false, contents: [] } } },
+  }));
+  expect(created).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Kit de teste' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Kit de teste', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByLabel('Peso (lb)', { exact: true }).fill('3');
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({revision: 2, definition: { weight: 3 }});
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { id: 'homebrew_kit', weight: 3 } }]);
 });

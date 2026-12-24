@@ -25,7 +25,25 @@ import type { ProjetoRpgTabDefinition } from '../ProjetoRpgTidyApi';
 
 import { definitionDraftStatus, definitionSaveRequest, stageDefinitionPatch, type DefinitionDraft, type TidyItemDefinitionCommit } from './item-definition-save';
 
+/** Host-owned native definition editing. Never reverse-map a derived preview. */
+export interface NativeItemDefinitionEditor {
+  label: string;
+  disabled: boolean;
+  controls: ReactNode;
+  name: string;
+  nameError?: string;
+  counts?: Partial<Record<'activities' | 'advancement' | 'effects', number>>;
+  onNameChange: (name: string) => void;
+  panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
+  /** Truthful native progression/activities summaries for preview mode. */
+  previews?: Partial<Record<'activities' | 'advancement' | 'effects', ReactNode>>;
+  selectedTab?: { id: 'description' | 'details' | 'activities' | 'advancement' | 'effects'; request: number };
+}
+
 export interface TidyItemSheetProps {
+  nativeDefinitionEditor?: NativeItemDefinitionEditor;
+  /** Read-only host declarations (e.g. native class progression), not editor controls. */
+  definitionPreview?: Pick<NativeItemDefinitionEditor, 'previews' | 'counts'>;
   /** Explicit Host-confirmed parent for embedded appearance. */
   themeParent?: EmbeddedThemeParent;
   item: TidyItemSheetData;
@@ -37,7 +55,7 @@ export interface TidyItemSheetProps {
   instancePanel?: ReactNode;
   /** Native progression controls, separate from editable compendium definitions. */
   advancementPanel?: ReactNode;
-  initialTab?: 'description' | 'advancement';
+  initialTab?: 'description' | 'details' | 'advancement';
   rollMarkers?: ReadonlySet<string> | undefined;
   rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
   onUseActivity?: (activityId: string) => void;
@@ -75,7 +93,7 @@ const SUBTYPE_META: Record<TidyItemSubtype, { label: string; icon: string; hasAd
  */
 export function TidyItemSheet(props: TidyItemSheetProps) {
   const { scope } = useTidySettingsStore();
-  const key = JSON.stringify([scope?.campaignId, scope?.playerId, props.item.id, props.item.subtype, props.canEdit ?? false, props.definitionCommit !== undefined]);
+  const key = JSON.stringify([scope?.campaignId, scope?.playerId, props.item.id, props.nativeDefinitionEditor ? "native-definition" : props.item.subtype, props.canEdit ?? false, props.definitionCommit !== undefined]);
   return <TidyContextMenuProvider key={key}>{props.definitionCommit ? <AuthoritativeItemSheet {...props} definitionCommit={props.definitionCommit} /> : <ItemSheetInstance {...props} />}</TidyContextMenuProvider>;
 }
 
@@ -129,7 +147,7 @@ function AuthoritativeItemSheet({ definitionCommit, ...props }: TidyItemSheetPro
 }
 
 function ItemSheetInstance({
-  item,themeParent,
+  item,themeParent, nativeDefinitionEditor, definitionPreview,
   canEdit = false,
   onChange,
   instancePanel,
@@ -146,9 +164,13 @@ function ItemSheetInstance({
   definitionStatusPanel,
 }: TidyItemSheetProps & { definitionStatusPanel?: ReactNode }) {
   useTidyExtensions(api);
-  const [activeTab, setActiveTab] = useState<ItemTabId>(initialTab === 'advancement' && (SUBTYPE_META[item.subtype].hasAdvancement || !!item.advancements?.length || advancementPanel != null) ? 'advancement' : 'description');
+  const [activeTab, setActiveTab] = useState<ItemTabId>(initialTab);
+  const [handledRequest, setHandledRequest] = useState<number | undefined>();
+  const requested = nativeDefinitionEditor?.selectedTab;
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
-  const [editMode, setUnlocked] = useState(false);
+  const [editMode, setUnlocked] = useState(nativeDefinitionEditor !== undefined);
+  if (requested && requested.request !== handledRequest) { setHandledRequest(requested.request); setActiveTab(requested.id); setUnlocked(true); }
+  const nativeUnlocked = !!nativeDefinitionEditor && editMode;
   const [descriptionCopyError,setDescriptionCopyError] = useState<string | null>(null);
   const unlocked = canEdit && onChange !== undefined && editMode;
   const referenceUnlocked = !!referenceEditor && editMode;
@@ -158,9 +180,9 @@ function ItemSheetInstance({
 
   const meta = item.customKind ? { ...SUBTYPE_META[item.subtype], ...item.customKind } : SUBTYPE_META[item.subtype];
   const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
-  const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null);
+  const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null || nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null);
 
-  const sheetCtx = { sheetKind: 'item' as const, item, canEdit, unlocked };
+  const sheetCtx = { sheetKind: 'item' as const, item, canEdit: canEdit || !!nativeDefinitionEditor, unlocked: unlocked || nativeUnlocked };
   const headerControls = api
     .getRegisteredHeaderControls()
     .filter((c) => extensionEnabled(c.id, c.visible, sheetCtx));
@@ -170,11 +192,12 @@ function ItemSheetInstance({
   const builtInTabs: ProjetoRpgTabDefinition[] = [
     { id: 'description', title: 'Descrição', iconClass: 'fas fa-book-open' },
     { id: 'details', title: 'Detalhes', iconClass: 'fas fa-sliders' },
-    { id: 'activities', title: 'Atividades', iconClass: 'fas fa-dice-d20', itemCount: () => item.activities?.length ?? 0 },
-    ...(showAdvancement ? [{ id: 'advancement', title: 'Progressão', iconClass: 'fas fa-arrow-up-right-dots', itemCount: () => item.advancements?.length ?? 0 }] : []),
-    { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt', itemCount: () => item.effects?.length ?? 0 },
+    { id: 'activities', title: 'Atividades', iconClass: 'fas fa-dice-d20', itemCount: () => nativeDefinitionEditor?.counts?.activities ?? definitionPreview?.counts?.activities ?? item.activities?.length ?? 0 },
+    ...(showAdvancement ? [{ id: 'advancement', title: 'Progressão', iconClass: 'fas fa-arrow-up-right-dots', itemCount: () => nativeDefinitionEditor?.counts?.advancement ?? definitionPreview?.counts?.advancement ?? item.advancements?.length ?? 0 }] : []),
+    { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt', itemCount: () => nativeDefinitionEditor?.counts?.effects ?? definitionPreview?.counts?.effects ?? item.effects?.length ?? 0 },
   ];
-  const tabs = useConfiguredTabs([...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))], { documentName: 'Item', type: item.subtype, id: item.id });
+  const configuredTabs = useConfiguredTabs([...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))], { documentName: 'Item', type: item.subtype, id: item.id });
+  const tabs = nativeDefinitionEditor ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']]) : configuredTabs;
   const selectedTab = tabs.some(tab => tab.id === activeTab) ? activeTab : tabs[0]?.id ?? 'description';
   if (activeTab !== selectedTab) setActiveTab(selectedTab);
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
@@ -194,8 +217,8 @@ function ItemSheetInstance({
       onToggleTheme={() => {
         setTheme((t) => (t === 'theme-dark' ? 'theme-light' : 'theme-dark'));
       }}
-      canEdit={canEdit && onChange !== undefined || !!referenceEditor}
-      unlocked={item.reference ? referenceUnlocked : unlocked}
+      canEdit={canEdit && onChange !== undefined || !!referenceEditor || !!nativeDefinitionEditor}
+      unlocked={item.reference ? referenceUnlocked : unlocked || nativeUnlocked}
       editInSidebar={!!item.reference}
       onToggleUnlocked={() => {
         if (editMode) referenceEditor?.onExit();
@@ -238,15 +261,21 @@ function ItemSheetInstance({
         )}
       </aside>
 
-      <main className="item-content">
+      <main className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
         <div className="item-name-wrapper flexrow">
-          {unlocked && onChange ? (
+          {nativeUnlocked && nativeDefinitionEditor ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
+              aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}
+              onChange={e => nativeDefinitionEditor.onNameChange(e.target.value)} />
+          ) : unlocked && onChange ? (
             <input type="text" className="document-name" aria-label="Nome do item"
               value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
           ) : (
             <h1 className="document-name" title={item.name}>{item.name}</h1>
           )}
         </div>
+        {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
         <div className="subtitle">{item.subtitle || meta.label}{item.reference?.source && <span> · {item.reference.source}</span>}</div>
         <div className="item-header-summary">
           {item.price && (
@@ -274,17 +303,18 @@ function ItemSheetInstance({
             cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference} />
         <hr className="golden-fade" />
         {definitionStatusPanel}
+        {nativeDefinitionEditor?.controls}
         <div className="tidy-tab-contents">
             <TidyPersistentTab active={selectedTab === 'description'} available={tabs.some(tab => tab.id === 'description')}>
               <div {...tabPanelAttributes('description', selectedTab === 'description', 'tidy-tab description')}>
                 <div className={`tab-content item-descriptions${item.reference ? ' tidy-item-reference-description' : ''}`}>
                   {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
                   {descriptionCopyError && <p role="alert">{descriptionCopyError}</p>}
-                  <div>
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.description != null ? nativeDefinitionEditor.panels.description : <><div>
                     <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
                         <span className="flex1">Descrição</span>
                         <DescriptionControls label="Descrição" value={item.description ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
-                          onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
+                          onEdit={(canEdit && onChange && !unlocked) || (nativeDefinitionEditor && !nativeUnlocked) ? () => setUnlocked(true) : undefined} />
                       </h4>
                     {unlocked && onChange ? (
                       <textarea
@@ -350,7 +380,7 @@ function ItemSheetInstance({
                         </div>
                       )}
                     </div>
-                  )}
+                  )}</>}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -358,7 +388,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'details'} available={tabs.some(tab => tab.id === 'details')}>
               <div {...tabPanelAttributes('details', selectedTab === 'details', 'tidy-tab details')}>
                 <div className="tab-content">
-                  <ItemSubtypeDetails
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <ItemSubtypeDetails
                     subtype={item.subtype}
                     physicalSummary={item}
                     details={item.details ?? {}}
@@ -371,22 +401,24 @@ function ItemSheetInstance({
                           }
                         : undefined
                     }
-                  />
+                  />}
                 </div>
               </div>
             </TidyPersistentTab>
 
             <TidyPersistentTab active={selectedTab === 'activities'} available={tabs.some(tab => tab.id === 'activities')}>
-              <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
+              {nativeDefinitionEditor?.panels.activities != null || definitionPreview?.previews?.activities != null ? <div {...tabPanelAttributes('activities', selectedTab === 'activities', 'tidy-tab activities')}><div className="tab-content">
+                {nativeUnlocked ? nativeDefinitionEditor?.panels.activities : nativeDefinitionEditor?.previews?.activities ?? definitionPreview?.previews?.activities}
+              </div></div> : <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
                 unlocked={unlocked} theme={theme} onChange={onChange} onUseActivity={onUseActivity}
-                renderActivityControls={renderActivityControls} />
+                renderActivityControls={renderActivityControls} />}
             </TidyPersistentTab>
 
             <TidyPersistentTab active={selectedTab === 'advancement'} available={tabs.some(tab => tab.id === 'advancement')}>
               <div {...tabPanelAttributes('advancement', selectedTab === 'advancement', 'tidy-tab advancement')}>
                 <div className="tab-content">
                   {advancementPanel != null && <div className="tidy5e-embedded-panel">{advancementPanel}</div>}
-                  <ItemAdvancementTab itemId={item.id} subtype={item.subtype} hitDie={item.details?.hitDie} entries={item.advancements ?? []} unlocked={unlocked} theme={theme} onChange={onChange} />
+                  {nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null ? nativeUnlocked ? nativeDefinitionEditor?.panels.advancement : nativeDefinitionEditor?.previews?.advancement ?? definitionPreview?.previews?.advancement : <ItemAdvancementTab itemId={item.id} subtype={item.subtype} hitDie={item.details?.hitDie} entries={item.advancements ?? []} unlocked={unlocked} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -394,7 +426,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'effects'} available={tabs.some(tab => tab.id === 'effects')}>
               <div {...tabPanelAttributes('effects', selectedTab === 'effects', 'tidy-tab effects')}>
                 <div className="tab-content">
-                  <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />
+                  {nativeDefinitionEditor?.panels.effects != null ? nativeUnlocked ? nativeDefinitionEditor.panels.effects : nativeDefinitionEditor.previews?.effects : <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>

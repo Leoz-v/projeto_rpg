@@ -7,10 +7,11 @@ import type { ContentEditorKind } from './content-kinds';
 import { fieldLabel } from './labels';
 import { type ContentRef, type ContentRefs, withReferences } from './references';
 import { SchemaField } from './SchemaForm';
-import { issuesByPath, type JsonSchema, type JsonValue } from './schema-form';
+import { issuesByPath, isObject, type JsonSchema, type JsonValue } from './schema-form';
+import { NativeDefinitionFields, NativeDefinitionPreview, definitionGroups, definitionShape, supportsNativeDefinition, type DefinitionTab } from './NativeDefinitionFields';
 
 /**
- * Formulário gerado do schema na ficha do Tidy (notas 0231 e 0234) e referências
+ * Edição nativa das definições na ficha do Tidy (nota 0341) e referências
  * disponíveis para os campos de seleção de conteúdo.
  */
 
@@ -71,10 +72,11 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
+  const [selectedTab, setSelectedTab] = useState<{ id: DefinitionTab; request: number }>();
   const draft: JsonValue = edit?.value ?? (record.definition as unknown as JsonValue);
   const dirty = edit !== null && JSON.stringify(edit.value) !== JSON.stringify(record.definition);
   const conflict = dirty && edit.base !== record.revision;
-  const change = (value: JsonValue) => { setEdit(current => ({ value, base: current?.base ?? record.revision })); };
+  const change = (value: JsonValue) => { if (!pending.current && !conflict) setEdit(current => ({ value, base: current?.base ?? record.revision })); };
 
   const result = useMemo(() => editor.validate(draft), [editor, draft]);
   const issues = useMemo(() => issuesByPath(result.ok ? [] : result.issues), [result]);
@@ -82,6 +84,11 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   const form: JsonSchema = useMemo(() => withoutId(root), [root]);
   const idPrefix = `content-${record.id}`;
   const published = record.status === 'published';
+  const native = supportsNativeDefinition(record.kind);
+  const object = isObject(draft) ? draft : {};
+  const groups = definitionGroups(record.kind, definitionShape(root, draft));
+  const tabFor = (path: readonly PropertyKey[]): DefinitionTab =>
+    path[0] === 'name' ? 'description' : groups.find(group => group.fields.includes(String(path[0])))?.tab ?? 'details';
 
   async function run(intent: Intent, after?: () => void) {
     if (pending.current) return;
@@ -93,34 +100,42 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   }
 
   async function save() {
-    if (!result.ok || conflict || pending.current) return;
-    if (published && record.kind === 'item') {
-      // As cópias do item na mesa se ajustam à mecânica nova (nota 0248): o mestre vê o que muda antes.
-      const preview = await window.vtt.previewItemEdit({ contentId: record.id, definition: result.payload.definition });
-      if (!preview.ok) { setError(preview.error.message); return; }
-      if (preview.value.problem) { setError(preview.value.problem); return; }
-      const owners = preview.value.owners;
-      const list = owners.length > 0
-        ? `\n\nCópias que mudam:\n${owners.map(o => `• ${o.owner}: ${o.changes.length > 0 ? o.changes.join('; ') : 'ajustadas'}`).join('\n')}`
-        : '\n\nNenhuma cópia na mesa precisa de ajuste.';
-      if (!(await confirmAction({ title: 'Salvar a mudança no item publicado?', detail: `Todos na mesa recebem a versão nova, e as fichas são recalculadas.${list}`, action: 'Salvar' }))) return;
-    } else if (published) {
-      const names = affectedCharacters(view.state, record.definition.id);
-      const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
-      if (!(await confirmAction({ title: 'Salvar a mudança no conteúdo publicado?', detail: `Todos na mesa recebem a versão nova.${who}`, action: 'Salvar' }))) return;
-    }
-    void run({ kind: 'content.update', data: { id: record.id, expectedRevision: edit?.base ?? record.revision, content: result.payload } }, () => { setEdit(null); });
+    if (!result.ok || conflict || pending.current || !dirty) return;
+    // A prévia e a confirmação também pertencem à mesma operação: nenhum
+    // segundo clique ou edição local pode substituir a definição confirmada.
+    pending.current = true; setBusy(true); setError('');
+    try {
+      if (published && record.kind === 'item') {
+        // As cópias do item na mesa se ajustam à mecânica nova (nota 0248): o mestre vê o que muda antes.
+        const preview = await window.vtt.previewItemEdit({ contentId: record.id, definition: result.payload.definition });
+        if (!preview.ok) { setError(preview.error.message); return; }
+        if (preview.value.problem) { setError(preview.value.problem); return; }
+        const owners = preview.value.owners;
+        const list = owners.length > 0
+          ? `\n\nCópias que mudam:\n${owners.map(o => `• ${o.owner}: ${o.changes.length > 0 ? o.changes.join('; ') : 'ajustadas'}`).join('\n')}`
+          : '\n\nNenhuma cópia na mesa precisa de ajuste.';
+        if (!(await confirmAction({ title: 'Salvar a mudança no item publicado?', detail: `Todos na mesa recebem a versão nova, e as fichas são recalculadas.${list}`, action: 'Salvar' }))) return;
+      } else if (published) {
+        const names = affectedCharacters(view.state, record.definition.id);
+        const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
+        if (!(await confirmAction({ title: 'Salvar a mudança no conteúdo publicado?', detail: `Todos na mesa recebem a versão nova.${who}`, action: 'Salvar' }))) return;
+      }
+      const problem = await submit({ kind: 'content.update', data: { id: record.id, expectedRevision: edit.base, content: result.payload } });
+      if (problem) setError(problem); else setEdit(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Falha ao salvar a definição.');
+    } finally { pending.current = false; setBusy(false); }
   }
 
-  const panel = <section className="content-editor stack" aria-label={`Editar ${editor.label.toLowerCase()}`}>
+  const controls = <>
     <div className="content-editor-bar row">
       <strong>{published ? 'No compêndio da campanha' : 'Rascunho'} · revisão {record.revision}{dirty ? ' · alterações não salvas' : ''}</strong>
-      <button type="button" disabled={busy || !dirty || !result.ok || conflict} onClick={() => { void save(); }}>{busy ? 'Salvando…' : 'Salvar'}</button>
-      <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
-      {!published && <button type="button" className="secondary" disabled={busy || dirty || !result.ok}
+      <button type="button" className={native ? "button button-primary" : undefined} disabled={busy || !dirty || !result.ok || conflict} onClick={() => { void save(); }}>{busy ? 'Salvando…' : 'Salvar'}</button>
+      <button type="button" className={native ? "button button-secondary" : "secondary"} disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
+      {!published && <button type="button" className={native ? "button button-secondary" : "secondary"} disabled={busy || dirty || !result.ok}
         title={dirty ? 'Salve antes de publicar' : undefined}
         onClick={() => { confirmThen({ title: 'Publicar esta entrada?', detail: 'Ela entra no compêndio da campanha e fica visível para os jogadores.', action: 'Publicar' }, () => void run({ kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } })); }}>Publicar</button>}
-      {!published && <button type="button" className="secondary danger" disabled={busy}
+      {!published && <button type="button" className={native ? "button button-secondary danger" : "secondary danger"} disabled={busy}
         onClick={() => { confirmThen({ title: 'Excluir este rascunho?', action: 'Excluir', danger: true }, () => void run({ kind: 'content.remove', data: { id: record.id, expectedRevision: record.revision } }, onClose)); }}>Excluir</button>}
     </div>
     {conflict && <p role="alert" className="error">A entrada mudou no Host. Descarte as alterações para editar a versão atual.</p>}
@@ -129,18 +144,43 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
       <p><strong>{result.issues.length === 1 ? '1 problema impede salvar' : `${result.issues.length} problemas impedem salvar`}</strong></p>
       <ul>{result.issues.slice(0, 8).map((issue, i) => {
         const where = issue.path.filter(p => typeof p === 'string').map(p => fieldLabel(p)).join(' › ');
-        return <li key={i}><a href={`#${idPrefix}-${issue.path.join('-') || 'root'}`}>{where ? `${where}: ` : ''}{issue.message}</a></li>;
+        return <li key={i}>{native ? <button type="button" className="link" onClick={() => { setSelectedTab(current => ({ id: tabFor(issue.path), request: (current?.request ?? 0) + 1 })); }}>{where ? `${where}: ` : ''}{issue.message}</button> : <a href={`#${idPrefix}-${issue.path.join('-') || 'root'}`}>{where ? `${where}: ` : ''}{issue.message}</a>}</li>;
       })}</ul>
     </div>}
+  </>;
+  const panel = <section className="content-editor stack" aria-label={`Editar ${editor.label.toLowerCase()}`}>
+    {controls}
     <SchemaField node={form} root={root} value={draft} onChange={change} path={[]} label={editor.label} issues={issues} idPrefix={idPrefix} />
   </section>;
 
   const close = () => {
+    if (pending.current) return;
     if (dirty) confirmThen({ title: 'Descartar as alterações não salvas?', action: 'Descartar', danger: true }, onClose);
     else onClose();
   };
   if (!editor.project) return <CreaturePreviewSheet definition={result.ok ? result.payload.definition : undefined} panel={panel} isGm onClose={close} />;
-  return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel} onClose={close} />;
+  if (!native) return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel} onClose={close} />;
+  const projected = editor.project(result.ok ? draft : record.definition as unknown as JsonValue, refs);
+  const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
+    ...(typeof object.description === 'string' ? { description: object.description } : {}) };
+  const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
+  const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || groups.some(group => group.tab === tab));
+  const fields = {kind: record.kind, root, draft, change, disabled: busy || conflict, issues, idPrefix};
+  const size = (key: string): number => Array.isArray(object[key]) ? object[key].length : 0;
+  const levelGrants = Array.isArray(object.levels) ? object.levels.reduce<number>((total, row) => total + (isObject(row) && Array.isArray(row.grants) ? row.grants.length : 0), 0) : 0;
+  const counts = { advancement: levelGrants + size('grants') + size('startingGrants') + size('multiclassGrants'),
+    activities: size('resolution') + ['reaction', 'use', 'casting', 'summon', 'shape'].filter(key => object[key] !== undefined).length,
+    effects: size('effects') };
+  const nameError = issues.get('name')?.join(' · ');
+  return <TidyItemSheet item={item} initialTab="details" onClose={close} nativeDefinitionEditor={{
+    label: `Editar ${editor.label.toLowerCase()}`, controls: <div className="content-editor native-definition-controls">{controls}</div>,
+    disabled: fields.disabled, name: typeof object.name === 'string' ? object.name : '', counts,
+    ...(nameError ? { nameError } : {}),
+    onNameChange: name => { if (!fields.disabled) change({...object, name}); },
+    panels: Object.fromEntries(activeTabs.map(tab=>[tab,<NativeDefinitionFields {...fields} tab={tab}/>])),
+    previews: Object.fromEntries(activeTabs.filter(tab=>tab !== 'description'&&tab !== 'details').map(tab=>[tab,<NativeDefinitionPreview kind={record.kind} root={root} draft={draft} tab={tab}/>])),
+    ...(selectedTab ? { selectedTab } : {}),
+  }} />;
 }
 
 /** Espera antes de pedir a prévia do bloco: digitar não gera um pedido por tecla. */

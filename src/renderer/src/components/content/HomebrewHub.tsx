@@ -572,7 +572,7 @@ export function HomebrewWindow({
   const itemSheetRecord = itemDraftRecord ?? (selectedItemId ? publishedItemsMap[selectedItemId] : undefined);
   const openContentRecord = openContentId ? view.state.content?.[openContentId] : undefined;
   const openContentEditor = openContentRecord ? contentEditorOf(openContentRecord.kind) : undefined;
-  const isItemRulesEdit = openContentRecord?.kind === 'item' && openContentRecord.status === 'published';
+  const isItemRulesEdit = openContentRecord?.kind === 'item';
   const showContentSheet = Boolean(openContentRecord && openContentEditor && (openContentRecord.kind !== 'item' || isItemRulesEdit));
   const hasOpenSheet = Boolean(itemSheetRecord || showContentSheet);
 
@@ -842,6 +842,7 @@ export function HomebrewWindow({
                                     if (isDraft) {
                                       items.push(
                                         { id: 'detail', label: 'Detalhes (editar ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { setEditPublishedItem(false); setSelectedItemId(record.id); } },
+                                        { id: 'rules', label: 'Editar regras', icon: 'gear', disabled: sheetBusy, onSelect: () => { setOpenContentId(record.id); } },
                                         {
                                           id: 'publish', label: 'Publicar', icon: 'upload', disabled: sheetBusy || !itemPublishValid || atItemPublishLimit,
                                           onSelect: () => {
@@ -940,6 +941,10 @@ export function HomebrewWindow({
                                           }}
                                         >
                                           Editar ficha
+                                        </button>
+                                        <button type="button" className="secondary small" disabled={sheetBusy}
+                                          aria-label={`Editar regras: ${record.definition.name}`} onClick={() => { setOpenContentId(record.id); }}>
+                                          Editar regras
                                         </button>
                                         <button
                                           type="button"
