@@ -1,7 +1,8 @@
 import { CONSUMABLE_SUBTYPES, type ConsumableType } from 'rules-engine/schemas';
 import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../shared/consumable-presentation';
 import { useState } from 'react';
-import { EnrichedNpcDescription } from '../../tidy/quadrone/components/NpcBiography';
+import { SheetProse } from '../../tidy/quadrone/components/SheetProse';
+import { SheetProseEditor } from '../../tidy/quadrone/components/SheetProseEditor';
 import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import type { ContentKind } from '../../../../shared/protocol';
 import { fieldLabel, valueLabel } from './labels';
@@ -122,9 +123,9 @@ function NativeDescription({field='description',value,change,remove,disabled,iss
       <span className="flex1 font-default-small color-text-lighter">{field==='description'?'Texto da descrição':'Texto alternativo para compartilhar no chat'}</span>
       <TooltipButton type="button" className="button button-secondary" title={preview?'Voltar à edição':'Prévia da descrição'} onClick={()=>{setPreview(value=>!value);}}>{preview?'Editar texto':'Prévia'}</TooltipButton>
     </div>
-    {preview ? <div className="editor"><EnrichedNpcDescription value={value}/></div> : <textarea id={id} className="item-description-editor" aria-label={label} rows={field==='description'?9:4}
+    {preview ? <div className="editor"><SheetProse value={value}/></div> : <SheetProseEditor id={id} className="item-description-editor" aria-label={label} rows={field==='description'?9:4}
       value={value} maxLength={maxLength} disabled={disabled} aria-invalid={!!error||undefined} aria-describedby={error?id+'-error':undefined}
-      onChange={event=>{change(event.target.value);}}/>}
+      onValueChange={change}/>}
     {error&&<p className="error schema-error" id={id+'-error'}>{error}</p>}
     {remove&&<button type="button" className="link danger schema-remove-optional" disabled={disabled} aria-label={'Remover '+label} onClick={remove}>Remover</button>}
   </section>;

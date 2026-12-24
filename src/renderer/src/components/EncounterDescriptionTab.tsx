@@ -1,6 +1,7 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import type { SavedEncounter } from '../../../shared/protocol';
 import type { TidyTheme } from '../tidy/quadrone/types';
+import { SheetProseEditor } from '../tidy/quadrone/components/SheetProseEditor';
 import { DescriptionControls } from '../tidy/quadrone/components/DescriptionControls';
 import { EnrichedNpcDescription, plainNpcDescription } from '../tidy/quadrone/components/NpcBiography';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
@@ -34,7 +35,6 @@ export function EncounterDescriptionTab({ encounter, summary, description, theme
 }) {
   const active = useTabPanelActive();
   const id = useId();
-  const input = useRef<HTMLTextAreaElement>(null);
   const [copyError,setCopyError] = useState<string|null>(null);
   const editing = draft?.encounterId === encounter?.id ? draft : null;
   const field = editing && fields.find(f => f.key === editing.field);
@@ -46,16 +46,6 @@ export function EncounterDescriptionTab({ encounter, summary, description, theme
   const start = (key: Field) => {
     if (editable && !editing) setDraft({encounterId:encounter.id,revision:encounter.revision,field:key,summary,description});
   };
-  const format = (marker: string) => {
-    if (!editing || !field || !input.current || !editable || conflict) return;
-    const {selectionStart:start,selectionEnd:end}=input.current;
-    const value=editing[field.key];
-    const next=value.slice(0,start)+marker+value.slice(start,end)+marker+value.slice(end);
-    if (next.length > field.limit) return;
-    change(field.key,next);
-    input.current.focus();
-    requestAnimationFrame(()=>input.current?.setSelectionRange(start+marker.length,end+marker.length));
-  };
   return <div className="tab-right-column encounter-description-tab"><div className="tab-content">
     {copyError && <p role="alert">{copyError}</p>}
     {editing && field ? <article className="flexible-editor-container singleton encounter-description-editor">
@@ -63,13 +53,9 @@ export function EncounterDescriptionTab({ encounter, summary, description, theme
       {conflict && <p role="alert">Encontro alterado. Descarte o rascunho e revise o texto atual.</p>}
       {conflict && <details><summary>Texto atual</summary><EnrichedNpcDescription value={field.key==='summary'?summary:description}/></details>}
       {action.error && <p role="alert">{action.error}</p>}
-      <div className="flexrow" role="toolbar" aria-label="Formatação">
-        <button type="button" className="button button-secondary" disabled={!editable||conflict} onClick={()=>{format('**');}} aria-label="Negrito"><b>B</b></button>
-        <button type="button" className="button button-secondary" disabled={!editable||conflict} onClick={()=>{format('*');}} aria-label="Itálico"><i>I</i></button>
-      </div>
       <label htmlFor={id}>{field.label}</label>
-      <textarea id={id} ref={input} rows={field.key==='summary'?5:12} maxLength={field.limit} value={editing[field.key]}
-        disabled={!editable||conflict} onChange={e=>{change(field.key,e.target.value);}}/>
+      <SheetProseEditor id={id} rows={field.key==='summary'?5:12} maxLength={field.limit} value={editing[field.key]}
+        disabled={!editable||conflict} onValueChange={value=>{change(field.key,value);}}/>
       <p className="font-label-small color-text-lighter">{editing[field.key].length}/{field.limit} caracteres</p>
       <details><summary>Prévia</summary><EnrichedNpcDescription value={editing[field.key]}/></details>
       <div className="flexrow">

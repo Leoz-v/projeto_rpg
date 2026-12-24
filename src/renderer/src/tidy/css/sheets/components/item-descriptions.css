@@ -19,6 +19,8 @@
     li + li { margin-top: 0.2rem; }
   }
 
+  .tidy-prose-editor { gap: 0.25rem; width: 100%; }
+  .tidy-prose-toolbar { flex-wrap: wrap; gap: 0.2rem; }
   .tidy-copy-appearance {
     border-top: 1px solid var(--t5e-color-palette-gold, #a68b53);
     padding-top: 0.5rem;

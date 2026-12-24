@@ -1,6 +1,8 @@
 import { useTabPanelAttributes, useTabPanelActive } from '../components/TidyPersistentTab';
 import { useId, useState } from 'react';
 import { biographyLimit } from '../biography';
+import { SheetProse, plainSheetProse } from '../components/SheetProse';
+import { SheetProseEditor } from '../components/SheetProseEditor';
 import { DescriptionControls } from '../components/DescriptionControls';
 import { GoldHeaderUnderline } from '../components/GoldHeaderUnderline';
 import type { TidyBiographyStub, TidyCharacterContext } from '../types';
@@ -83,14 +85,14 @@ export function BiographyTab({ ctx }: { ctx: TidyCharacterContext }) {
               <span className="flex1">{entry.label}</span>
               {value !== '' && <i className={`fas fa-angle-right fa-fw expand-indicator${isExpanded ? ' expanded' : ''}`} />}
             </button>
-            <DescriptionControls label={entry.label} value={value} theme={ctx.theme} active={panelActive} onError={setCopyError}
+            <DescriptionControls label={entry.label} value={value} plainText={plainSheetProse(value)} theme={ctx.theme} active={panelActive} onError={setCopyError}
               onEdit={canEdit && unlocked && !editor?.busy ? () => { setField(entry.field); } : undefined} />
           </h3>
           <GoldHeaderUnderline />
         </div>
         {isExpanded && (
           <div className="editor">
-            <div data-target={entry.field} className="user-select-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{value}</div>
+            <div data-target={entry.field} className="user-select-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><SheetProse value={value}/></div>
           </div>
         )}
       </article>
@@ -119,8 +121,8 @@ export function BiographyTab({ ctx }: { ctx: TidyCharacterContext }) {
         {copyError && <p role="alert">{copyError}</p>}
         {currentField ? <article className="flexible-editor-container singleton">
           <label htmlFor={idPrefix + '-long'}>{currentField.label}</label>
-          <textarea id={idPrefix + '-long'} rows={12} maxLength={biographyLimit(currentField.field)} disabled={!editing}
-            value={bioStub[currentField.field]} onChange={event => { if (editing) setBioStubField(currentField.field, event.target.value); }} />
+          <SheetProseEditor id={idPrefix + '-long'} rows={12} maxLength={biographyLimit(currentField.field)} disabled={!editing}
+            value={bioStub[currentField.field]} onValueChange={value => { if (editing) setBioStubField(currentField.field, value); }} />
           <button type="button" className="button button-secondary" disabled={editor?.busy} onClick={() => setField(null)}>Voltar à biografia</button>
         </article> : <>
         {isEmpty && !unlocked && canEdit && (

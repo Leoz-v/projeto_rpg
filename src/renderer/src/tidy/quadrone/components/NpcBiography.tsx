@@ -1,3 +1,4 @@
+import { SheetProseEditor } from './SheetProseEditor';
 import { useId, useState } from 'react';
 import { confirmAction } from '../../../store/confirm';
 import type { BiographyField, CharacterBiography, CreatureData } from '../host-api';
@@ -127,8 +128,8 @@ export function NpcBiography({ creature, editor, committed, publicEditor, public
     </div>}
     {currentField ? <article className="flexible-editor-container singleton">
       <label htmlFor={id + '-long'}>{currentField.label}</label>
-      <textarea id={id + '-long'} rows={12} maxLength={biographyLimit(currentField.field)} disabled={!editing}
-        value={currentEditor.values[currentField.field]} onChange={event => { if (editing) currentEditor.change(currentField.field, event.target.value); }} />
+      <SheetProseEditor id={id + '-long'} rows={12} maxLength={biographyLimit(currentField.field)} disabled={!editing}
+        value={currentEditor.values[currentField.field]} onValueChange={value => { if (editing) currentEditor.change(currentField.field, value); }} />
       <div className="flexrow"><button type="button" disabled={busy} onClick={() => setField(null)}>Voltar à biografia</button></div>
     </article> : <>
       <div className="tidy-tab-column flexcol">

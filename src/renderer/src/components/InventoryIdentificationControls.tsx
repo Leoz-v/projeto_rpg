@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { InventoryEntry, ItemAppearance, ItemIdentification } from 'rules-engine';
 import type { InventoryIdentificationHolder } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { SheetProseEditor } from '../tidy/quadrone/components/SheetProseEditor';
 import { SheetProse } from '../tidy/quadrone/components/SheetProse';
 import { useInventoryLabels } from './inventory-labels';
 
@@ -53,6 +54,7 @@ export function IdentificationControls(props: { entry: InventoryEntry; holder: I
 }
 
 function CopyAppearanceControls({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+  const descriptionId = useId();
   const saved = entry.appearance ?? null;
   const [draft, setDraft] = useState<{ expected: ItemAppearance | null; value: ItemAppearance; holder: InventoryIdentificationHolder } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,7 +96,7 @@ function CopyAppearanceControls({ entry, holder, disabled = false }: { entry: In
           {value.artwork && <button type="button" onClick={() => stage({ artwork: undefined })}>Herdar arte</button>}
         </div>
         <label>Nome da cópia<input value={value.name ?? ''} maxLength={100} onChange={event => stage({ name: event.target.value })} placeholder="Nome do compêndio"/></label>
-        <label>Descrição da cópia<textarea value={value.description ?? ''} maxLength={4000} rows={5} onChange={event => stage({ description: event.target.value })} placeholder="Descrição do compêndio"/></label>
+        <div className="stack"><label htmlFor={descriptionId}>Descrição da cópia</label><SheetProseEditor id={descriptionId} value={value.description ?? ''} disabled={busy || conflict || disabled} maxLength={4000} rows={5} onValueChange={description => stage({ description })} placeholder="Descrição do compêndio"/></div>
         <span className="hint">Use **negrito**, *itálico*, # títulos e linhas com - para listas.</span>
         {value.description && <details><summary>Prévia da descrição</summary><SheetProse value={value.description}/></details>}
         <div className="row"><button type="submit" disabled={!draft}>Salvar aparência</button><button type="button" disabled={!draft} onClick={() => setDraft(null)}>Descartar</button>
