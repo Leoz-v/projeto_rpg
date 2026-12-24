@@ -1,7 +1,7 @@
 import { inventoryEntryProblems } from 'rules-engine';
 import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-packages';
 import { isDeepStrictEqual } from 'node:util';
-import { type Compendium, type Grant, type Item, loadSrdCompendium, materialDefinitionAllowed, monsterSpells, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, type Item, loadSrdCompendium, materialDefinitionAllowed, monsterSpells, resolveCreature, spellMaterialDefinitionProblem } from 'rules-engine';
 import {
   contentCatalogProblem, contentDefinitionProblem, MAX_CONTENT_REVISION, toPointer,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
@@ -129,6 +129,10 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
     case 'spell': {
       // As classes da lista e as criaturas invocadas (nota 0239).
       const spell = payload.definition;
+      for (const requirement of spell.materialRequirements ?? []) {
+        const problem = spellMaterialDefinitionProblem(requirement, compendium.items.find(item => item.id === requirement.itemId));
+        if (problem) return problem;
+      }
       const cls = spell.classes.find(id => !compendium.classes.some(known => known.id === id));
       if (cls) return `Classe inexistente: ${cls}`;
       const creature = spell.summon?.options.find(option => resolveCreature(compendium.creatures, [spell, ...compendium.spells], option.monsterId) === undefined);

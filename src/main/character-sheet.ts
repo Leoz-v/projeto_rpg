@@ -1,4 +1,4 @@
-import { type Character, type Compendium, crLabel, deriveSheet, itemActivities, planActivityCosts, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
+import { type Character, type Compendium, crLabel, deriveSheet, itemActivities, planActivityCosts, planSpellMaterials, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
@@ -170,7 +170,11 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   ]);
   const spellDetails: Record<string, SpellPresentation> = {};
   for (const spell of compendium.spells) {
-    if (spellIds.has(spell.id)) spellDetails[spell.id] = presentSpell(spell, true);
+    if (spellIds.has(spell.id)) {
+      const plan = planSpellMaterials(spell.materialRequirements ?? [], record.inventory, id => compendium.items.find(item => item.id === id));
+      spellDetails[spell.id] = { ...presentSpell(spell, true),
+        ...(plan.statuses.length ? { materialSupplies: plan.statuses, ...(plan.problem ? { materialProblem: plan.problem } : {}) } : {}) };
+    }
   }
   for (const id of spellIds) {
     const description = index.details.get(`spell:${id}`);

@@ -22,6 +22,7 @@ export function ItemPresentationSidebar({ item }: { item: TidyItemSheetData }) {
     add('Área', details.area, 'Área de efeito declarada; não define quantos alvos são atingidos.');
     add('Componentes', details.components, [details.materials, 'Componentes verbais, somáticos e materiais declarados.'].filter(Boolean).join(' · '));
     add('Material', details.materials, 'Componente material declarado.');
+    add('Suprimentos', details.materialSupply, 'Componentes físicos exigidos do inventário na conjuração.');
     add('Duração', details.duration, details.concentration ? 'Requer concentração.' : 'Duração declarada da magia.');
     if (details.ritual === true) spellRows.push({ label: 'Ritual', value: 'Sim', hint: 'Pode ser conjurada como ritual.' });
     if (details.concentration === true) spellRows.push({ label: 'Concentração', value: 'Sim', hint: 'Requer manter concentração.' });

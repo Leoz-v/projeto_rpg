@@ -3,7 +3,7 @@ import type { HomebrewImport } from './homebrew-file';
 import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
-import type { CraftPlan, Creature, DerivedSheet, InventoryLine } from 'rules-engine';
+import type { CraftPlan, Creature, DerivedSheet, InventoryLine, SpellMaterialStatus } from 'rules-engine';
 import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, LootType, ConsumableType, ConsumableSubtype, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
@@ -234,8 +234,8 @@ export interface NpcDamageReductionView {
 }
 
 /** Identity of the block inputs, independent of HP and spent resources. */
-export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size'>): string {
-  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size]);
+export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size' | 'npcInventory'>): string {
+  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size, token.npcInventory?.revision]);
 }
 
 export interface NpcResolvedBlock {
@@ -403,6 +403,9 @@ export interface SpellPresentation {
   duration?: string;
   target?: string;
   materials?: string;
+  materialRequirements?: readonly NonNullable<Spell['materialRequirements']>[number][];
+  materialSupplies?: readonly SpellMaterialStatus[];
+  materialProblem?: string;
   componentNote?: string;
   damageTypes?: readonly string[];
   body?: string;

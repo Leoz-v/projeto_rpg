@@ -1,4 +1,4 @@
-import { type Compendium, type InventoryEntry, publishedItemChangeProblem, reconcileInventoryEntry } from 'rules-engine';
+import { type Compendium, type InventoryEntry, publishedItemChangeProblem, reconcileInventoryEntry, spellMaterialDefinitionProblem } from 'rules-engine';
 import type { Inventory, Item } from 'rules-engine/schemas';
 import { type PatchOp, type SessionState, toPointer } from '../../shared/protocol';
 
@@ -56,6 +56,11 @@ export function itemEditImpact(state: SessionState, compendium: Compendium, befo
   const owners: ItemOwnerImpact[] = [];
   const blocked = publishedItemChangeProblem(before, after);
   if (blocked) return { ops, owners, problem: blocked };
+  for (const spell of compendium.spells) for (const requirement of spell.materialRequirements ?? []) {
+    if (requirement.itemId !== after.id) continue;
+    const problem = spellMaterialDefinitionProblem(requirement, after);
+    if (problem) return { ops, owners, problem: spell.name + ': ' + problem };
+  }
   let problem: string | undefined;
 
   /** Confere um dono: se as cópias mudaram, grava e anota o que mudou. */

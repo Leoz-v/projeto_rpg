@@ -1,3 +1,4 @@
+import { materialSupplyText } from './SpellMaterialSupplies';
 import type { MonsterSpellEntry, TidyItemSheetData } from '../host-api';
 import { ABILITY_LABEL, humanizeId, signed } from '../labels';
 import { matchesTiming, type SpellFilterChoices } from '../spellbook';
@@ -60,18 +61,19 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
   ];
   const rows = fields.flatMap(([label, value]) => value ? [{ label, value }] : []);
   const roll = npcSpellRoll(entry);
+  const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
   return {
     id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
     subtitle: [level, meta?.school ? humanizeId(meta.school) : undefined].filter(Boolean).join(' • '),
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
     details: { level: entry.level, school: meta?.school, castingTime: npcSpellTime(entry), range: meta?.range,
-      components: meta?.components, materials: meta?.materials, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
+      components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
       id: entry.spellId + ':' + String(index), name: part.label ?? humanizeId(part.kind), type: part.kind,
       activation: npcSpellTime(entry), ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
     })),
     reference: { conditionReferences: meta?.conditionReferences, defaultSection: level, source: entry.action?.name ?? 'Conjuração NPC',
-      sidebar: [{ title: 'Magia', rows }, ...(roll === '-' ? [] : [{ title: 'Ataque / CD do bloco', rows: [{ value: roll }] }])] },
+      sidebar: [{ title: 'Magia', rows }, ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []), ...(roll === '-' ? [] : [{ title: 'Ataque / CD do bloco', rows: [{ value: roll }] }])] },
   };
 }

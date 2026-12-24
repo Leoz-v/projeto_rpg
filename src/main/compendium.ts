@@ -1,6 +1,6 @@
 import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
 import type { MonsterEnvironmentRow } from '../shared/roll-tables';
-import { materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { planSpellMaterials, materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
 import { consumableTypeOf, lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
@@ -168,6 +168,8 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);
     if (!spell) return [];
+    const exemption = npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note);
+    const materialPlan = planSpellMaterials(exemption ? [] : spell.materialRequirements ?? [], token?.npcInventory?.inventory, id => items.find(item => item.id === id));
     return [
       {
         spellId: s.spellId,
@@ -175,8 +177,8 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
         level: s.level ?? spell.level,
         concentration: spell.concentration && !s.noConcentration,
         structured: spell.resolution.length > 0,
-        presentation: presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier,
-          exemption: npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note) }),
+        presentation: { ...presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier, exemption }),
+          ...(token && materialPlan.statuses.length ? { materialSupplies: materialPlan.statuses, ...(materialPlan.problem ? { materialProblem: materialPlan.problem } : {}) } : {}) },
         effectPreview: {
           parts: resolveSpellParts(spell, { slotLevel: s.level ?? spell.level, characterLevel: 1, modifier: s.modifier }),
           initialParts: initialSpellPartIndices(spell),

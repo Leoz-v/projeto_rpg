@@ -1,3 +1,4 @@
+import { SpellMaterialSupplies } from '../components/SpellMaterialSupplies';
 import { confirmAction } from '../../../store/confirm';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
@@ -528,6 +529,7 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
         }}
         summary={<>
           {metadata?.castingTime && !description?.includes(metadata.castingTime) && <div className="font-label-medium">Tempo: {metadata.castingTime}</div>}
+          <SpellMaterialSupplies rows={metadata?.materialSupplies ?? []} problem={metadata?.materialProblem} />
           {description ?? 'Descrição não disponibilizada pelo Host.'}
         </>}
         afterRow={castOpen && castForm ? <InlineSpellCasting key={key} theme={ctx.theme} spellName={spell.name} onClose={onCloseCastRow}>

@@ -451,6 +451,9 @@ export interface TidySpellPresentation {
   roll?: string;
   duration?: string;
   materials?: string;
+  materialRequirements?: readonly { itemId: string; quantity: number; costGp: number; consumed: boolean }[];
+  materialSupplies?: readonly { itemId: string; label: string; quantity: number; available: number; costGp: number; consumed: boolean }[];
+  materialProblem?: string;
   componentNote?: string;
   damageTypes?: readonly string[];
   body?: string;

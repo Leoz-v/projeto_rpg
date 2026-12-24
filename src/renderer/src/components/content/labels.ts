@@ -27,6 +27,7 @@ const FIELDS: Record<string, string> = {
   lists: 'Listas de magias', maxLevel: 'Nível máximo', classId: 'Classe', school: 'Escola', ritual: 'Ritual',
   group: 'Grupo', requires: 'Exige', boost: 'Reforço', limits: 'Limites', maxCr: 'ND máximo', fly: 'Voo',
   castingTime: 'Tempo de conjuração', components: 'Componentes', verbal: 'Verbal', somatic: 'Somático', material: 'Material',
+  materialRequirements: 'Suprimentos materiais', costGp: 'Valor mínimo do lote (PO)', consumed: 'Consumido ao conjurar',
   duration: 'Duração', concentration: 'Concentração', classes: 'Classes', cantripUpgrade: 'Melhoria do truque',
   reaction: 'Reação', resolution: 'Partes da resolução', parts: 'Partes da atividade', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
   spellIds: 'Magias', rangeFeet: 'Alcance (ft)', length: 'Comprimento (ft)', width: 'Largura (ft)', height: 'Altura (ft)',

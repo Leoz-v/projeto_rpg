@@ -305,6 +305,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
         duration: spell.duration,
         components: components || undefined,
         materials: spell.components?.material,
+        materialSupply: spell.materialRequirements?.map(row => (refs?.items.find(item => item.id === row.itemId)?.name ?? valueLabel(row.itemId)) + ' ×' + String(row.quantity) + (row.costGp ? ' (' + String(row.costGp) + ' PO)' : '') + (row.consumed ? ' · Consumido' : ' · Reutilizável')).join('; '),
         concentration: spell.concentration,
         ritual: spell.ritual,
         area: spellAreaText(spell.area),

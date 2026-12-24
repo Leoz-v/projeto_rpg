@@ -19,7 +19,7 @@ import { transferItem, transferCoins, validateTransferredInventory } from './inv
 const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
 
 /** Conserva aprovações apenas para as instâncias que continuam na raiz. */
-function inventoryValue(previous: Token['npcInventory'], revision: number, inventory: Inventory, ids = previous?.defensiveItemIds ?? [], proficientIds = previous?.weaponProficientIds ?? []): NonNullable<Token['npcInventory']> {
+export function inventoryValue(previous: Token['npcInventory'], revision: number, inventory: Inventory, ids = previous?.defensiveItemIds ?? [], proficientIds = previous?.weaponProficientIds ?? []): NonNullable<Token['npcInventory']> {
   const defensiveItemIds = ids.filter(id => inventory.items.some(entry => entry.instanceId === id));
   const weaponProficientIds = proficientIds.filter(id => inventory.items.some(entry => entry.instanceId === id));
   const selected = previous?.armorLoadout;

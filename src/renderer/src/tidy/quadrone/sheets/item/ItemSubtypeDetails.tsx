@@ -61,6 +61,7 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
     { key: 'duration', label: 'Duração', kind: 'text', placeholder: 'Instantânea' },
     { key: 'components', label: 'Componentes', kind: 'text', placeholder: 'V, S, M' },
     { key: 'materials', label: 'Componente Material', kind: 'text' },
+    { key: 'materialSupply', label: 'Suprimentos', kind: 'text' },
     { key: 'concentration', label: 'Concentração', kind: 'boolean' },
     { key: 'ritual', label: 'Ritual', kind: 'boolean' },
     {
@@ -272,7 +273,7 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
       split: { label: 'Armadura', keys: ['baseAc', 'maxDex', 'strengthReq'] } },
   ],
   spell: [
-    { label: 'Detalhes da magia', keys: ['level', 'school', 'components', 'materials', 'ritual', 'preparationMethod'] },
+    { label: 'Detalhes da magia', keys: ['level', 'school', 'components', 'materials', 'materialSupply', 'ritual', 'preparationMethod'] },
     { label: 'Conjuração', keys: ['castingTime', 'range', 'duration', 'concentration'] },
   ],
   consumable: [

@@ -1,3 +1,4 @@
+import { SpellMaterialSupplies } from '../tidy/quadrone/components/SpellMaterialSupplies';
 import { ChatText } from './ChatText';
 import { waysToCast } from './sheet-availability';
 import { spellStateBlock } from '../../../shared/spell-state';
@@ -85,7 +86,13 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
   const overchannelUse = (character.resourcesSpent[OVERCHANNEL_COUNTER] ?? 0) + 1;
   const backlash = sheet.overchannel && slotLevel !== undefined ? overchannelBacklash(sheet.overchannel, overchannelUse, slotLevel) : undefined;
   // A prévia usa as mesmas funções puras do motor; o Host resolve e valida de novo.
-  const definition = spellDetails?.[spellId]?.definition;
+  const materialStatus = spellDetails?.[spellId];
+  const requiredMaterials = (materialStatus?.materialSupplies ?? []).filter(row => !metamagic.includes('subtle') || row.costGp > 0 || row.consumed);
+  const missingMaterial = requiredMaterials.find(row => row.available < row.quantity);
+  const materialProblem = missingMaterial
+    ? missingMaterial.label + ': material necessário ' + String(missingMaterial.quantity) + ', disponível ' + String(missingMaterial.available)
+    : undefined;
+  const definition = materialStatus?.definition;
   const known = castable.find(c => c.spellId === spellId);
   const previewCaster = chosenClass ? { ability: chosenClass.ability, saveDc: chosenClass.saveDc.total, attack: chosenClass.attack } : caster ?? casters[0];
   const previewLevel = (slotLevel ?? known?.level ?? 0) + (metamagic.includes('twinned') ? 1 : 0);
@@ -109,7 +116,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
   const immediate = !defer && initialParts.length > 0;
   const laterCount = previewParts.length - initialParts.length;
   const cast = (): void => {
-    if (!way || inFlight.current) return;
+    if (!way || inFlight.current || materialProblem) return;
     const effects: SpellEffectDraft[] = [];
     if (immediate) {
       for (const index of initialParts) {
@@ -145,7 +152,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
       setError('Não foi possível conjurar a magia.');
     });
   };
-  const castDisabled = busy || !way || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
+  const castDisabled = busy || !way || !!materialProblem || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
   const castLabel = immediate ? 'Conjurar e resolver' : 'Conjurar';
   return (
     <form className={inDialog ? 'spell-cast-config' : 'cast-form'} onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!castDisabled) cast(); }} aria-busy={busy}>
@@ -185,6 +192,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
         <span><i className="fas fa-hourglass-half" aria-hidden="true" /> {definition.duration}</span>
         {definition.concentration && <span><i className="fas fa-brain" aria-hidden="true" /> Concentração</span>}
       </div>}
+      <SpellMaterialSupplies rows={requiredMaterials} problem={materialProblem} />
       {spellId !== '' &&
         (ways.length > 0 ? (
           <>

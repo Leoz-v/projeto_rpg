@@ -52,7 +52,7 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
     ...(damageTypes.length ? { damageTypes } : {}),
     ...(conditions.length ? { conditionReferences: conditions } : {}),
     ...(target !== undefined ? { target } : {}),
-    ...(material ? { materials: material } : {}),
+    ...(material ? { materials: material, ...(spell.materialRequirements?.length ? { materialRequirements: spell.materialRequirements } : {}) } : {}),
     ...(npc?.exemption ? { componentNote: npc.exemption === 'all' ? 'O bloco dispensa todos os componentes.' : 'O bloco dispensa componentes materiais.' } : {}),
     resolutions: spell.resolution.map(part => ({
       kind: part.kind, label: part.label, ...(part.kind === 'save' ? { saveAbility: part.ability } : {}),
