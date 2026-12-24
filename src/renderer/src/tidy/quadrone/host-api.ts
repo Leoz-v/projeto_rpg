@@ -269,6 +269,7 @@ export interface VisionProfile {
 }
 
 export interface InventoryLine {
+  unidentifiedDescription?: string;
   instanceId: string;
   name: string;
   kind?: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';

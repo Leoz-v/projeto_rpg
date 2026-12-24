@@ -227,6 +227,8 @@ export interface LevelUpOption {
 
 /** Uma entrada do inventário como a ficha mostra. */
 export interface InventoryLine {
+  /** Presente apenas na apresentação narrativa não identificada. */
+  unidentifiedDescription?: string;
   instanceId: string;
   itemId: string;
   /** Nome exibido: variante e item base ("Weapon, +1 (Longsword)"), ou o nome do item. */

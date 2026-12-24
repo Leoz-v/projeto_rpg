@@ -12,6 +12,12 @@ export function toTidyItemSheetData(
   metadata: InventoryItemDetail | undefined,
   attack: DerivedSheet['attacks'][number] | undefined,
 ): TidyItemSheetData {
+  if (line.unidentifiedDescription !== undefined) return {
+    id: JSON.stringify([characterId, line.instanceId]), name: line.name,
+    subtype: line.kind === 'weapon' ? 'weapon' : line.kind === 'tool' ? 'tool' : 'equipment',
+    description: line.unidentifiedDescription, identified: false, quantity: line.quantity,
+    equipped: line.equipped, ...(line.unitWeight === undefined ? {} : { weight: line.unitWeight }),
+  };
   const item = metadata?.definition;
   const base = metadata?.base ?? item;
   const magic = item?.kind === 'magic_item' ? item : undefined;

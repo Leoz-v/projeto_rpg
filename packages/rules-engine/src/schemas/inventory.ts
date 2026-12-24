@@ -9,7 +9,16 @@ import { IdSchema } from './common';
 /** Limite padrão de itens sintonizados; efeitos `attunement_slots` aumentam (validado no motor). */
 export const MAX_ATTUNED_ITEMS = 3;
 
+/** Aparência narrativa escolhida pelo mestre, independente da definição e das regras. */
+export const ItemIdentificationSchema = z.strictObject({
+  identified: z.boolean(),
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(4000),
+});
+export type ItemIdentification = z.infer<typeof ItemIdentificationSchema>;
+
 export const InventoryEntrySchema = z.strictObject({
+  identification: ItemIdentificationSchema.optional(),
   /** Identifica esta cópia do item (duas espadas longas são duas entradas). */
   instanceId: z.string().min(1).max(64),
   itemId: IdSchema,

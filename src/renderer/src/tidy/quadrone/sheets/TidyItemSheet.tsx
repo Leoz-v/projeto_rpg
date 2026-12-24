@@ -282,7 +282,7 @@ function ItemSheetInstance({
           )}
         </div>
         {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
-        <div className="subtitle"><ItemPresentationSubtitle item={item} fallback={meta.label}/>{item.reference?.source && <span> · {item.reference.source}</span>}</div>
+        <div className="subtitle">{item.identified === false && <span className="color-text-gold">Não identificado · </span>}<ItemPresentationSubtitle item={item} fallback={meta.label}/>{item.reference?.source && <span> · {item.reference.source}</span>}</div>
         <div className="item-header-summary">
           <ItemPresentationUses item={item}/>
           {item.price && (

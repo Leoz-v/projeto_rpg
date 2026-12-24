@@ -74,6 +74,35 @@ async function openItemActivities(player: Person, inventory: Locator, rowName: s
   return dialog.getByRole('tabpanel').and(dialog.locator('[data-tab="activities"]'));
 }
 
+test('GM reveals an unidentified inventory instance in the native item sheet', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  const identification = { identified: false, name: 'Anel antigo', description: 'Forjado em metal escuro.' };
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'ring_of_protection', identification } });
+  const instanceId = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'ring_of_protection')?.instanceId;
+  expect(instanceId).toBeDefined();
+  const inventory = await openInventory(player, 'Thorin');
+  const unknown = tidyRow(inventory, 'Anel antigo');
+  await expect(unknown).toBeVisible();
+  await expect(tidyRow(inventory, 'Ring of Protection')).toHaveCount(0);
+  await unknown.locator('button.item-name').click();
+  await unknown.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const playerDialog = player.page.getByRole('dialog', { name: 'Anel antigo', exact: true });
+  await expect(playerDialog).toContainText('Forjado em metal escuro.');
+  await expect(playerDialog).not.toContainText('Ring of Protection');
+  await expect(playerDialog.getByRole('button', { name: 'Salvar identificação' })).toHaveCount(0);
+  const gmInventory = await openInventory(gm, 'Thorin');
+  const known = tidyRow(gmInventory, 'Ring of Protection');
+  await known.locator('button.item-name').click();
+  await known.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const gmDialog = gm.page.getByRole('dialog', { name: 'Ring of Protection', exact: true });
+  await gmDialog.getByLabel('Item identificado', { exact: true }).check();
+  await gmDialog.getByRole('button', { name: 'Salvar identificação', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)?.identification?.identified).toBe(true);
+  await expect(tidyRow(inventory, 'Ring of Protection')).toBeVisible();
+  await expect(player.page.getByRole('dialog', { name: 'Ring of Protection', exact: true })).toBeVisible();
+  expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)).toMatchObject({ itemId: 'ring_of_protection', quantity: 1 });
+});
+
 test('native item attack activity targets a token and the Host resolves the attack', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });

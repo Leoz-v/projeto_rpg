@@ -692,6 +692,22 @@ describe('HostSession: inventory', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
+  it('allows only the GM to change per-instance identification and preserves separate stacks', () => {
+    const { session, id } = withCharacter();
+    const concealed = { identified: false, name: 'Anel estranho', description: 'Uma inscrição antiga.' };
+    expect(rejection(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'rope', identification: concealed } }))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'rope', identification: concealed } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'rope' } }))).toBe(true);
+    expect(items(session, id)).toHaveLength(2);
+    const instanceId = items(session, id)[0]?.instanceId ?? '';
+    const reveal = { characterId: id, instanceId, identification: { ...concealed, identified: true }, expectedIdentification: concealed };
+    expect(rejection(session.handle(ANA.playerId, { kind: 'inventory.update', data: reveal }))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'inventory.update', data: reveal }))).toBe(true);
+    expect(items(session, id)[0]).toMatchObject({ instanceId, itemId: 'rope', identification: reveal.identification });
+    expect(rejection(session.handle(GM.playerId, { kind: 'inventory.update', data: reveal }))).toBe('rule_violation');
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('equips and attunes, and does not stack onto an attuned entry', () => {
     const { session, id } = withCharacter();
     session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'ring_of_protection' } });

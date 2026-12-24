@@ -16,6 +16,13 @@ describe('Tidy inventory item inspection', () => {
     expect(item.description).toContain('indisponíveis');
     expect(item.weight).toBeUndefined();
   });
+  it('uses only the alternate description and does not show hidden mechanics', () => {
+    const item = toTidyItemSheetData('a', { ...line, name: 'Espada antiga', unidentifiedDescription: 'Um punho de prata.' }, undefined, undefined);
+    expect(item).toMatchObject({ name: 'Espada antiga', description: 'Um punho de prata.', identified: false });
+    expect(item.activities).toBeUndefined();
+    expect(item.effects).toBeUndefined();
+    expect(item.rarity).toBeUndefined();
+  });
   it('uses the actual scroll and charges when present', () => {
     const item = toTidyItemSheetData('a', { ...line, kind: 'magic_item', scroll: { spell: 'Shield' }, charges: { max: 5, available: 2, spells: [] } }, undefined, undefined);
     expect(item.subtype).toBe('consumable');

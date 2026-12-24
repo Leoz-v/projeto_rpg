@@ -1,5 +1,5 @@
 import { ActiveStudioPackageSchema } from './studio-packages';
-import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { EffectUseSchema, MapEffectDataSchema } from '../map-effect';
@@ -385,6 +385,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       itemId: IdSchema,
       baseItemId: IdSchema.optional(),
       variantId: IdSchema.optional(),
+      identification: ItemIdentificationSchema.optional(),
       /** A magia, num pergaminho (nota 0076). */
       spellId: IdSchema.optional(),
       quantity: QuantitySchema.optional(),
@@ -411,10 +412,13 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         equipped: z.boolean().optional(),
         attuned: z.boolean().optional(),
         quantity: QuantitySchema.optional(),
+        identification: ItemIdentificationSchema.optional(),
+        expectedIdentification: ItemIdentificationSchema.nullable().optional(),
         /** Vincula a arma ao pacto (`true`, desfazendo o vínculo anterior) ou desfaz (nota 0104). */
         pact: z.boolean().optional(),
       })
-      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined, { message: 'nada para alterar' }),
+      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined || d.identification !== undefined, { message: 'nada para alterar' })
+      .refine(d => (d.identification !== undefined) === (d.expectedIdentification !== undefined), { message: 'Informe a identificação anterior' }),
   }),
   z.strictObject({
     kind: z.literal('feature.use'),

@@ -32,7 +32,7 @@ import { artworkUrl, campaignArtworkLookup, decorateCharacterArtwork, decorateIt
 import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
 import { runStudioBackup, runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
-import { characterSheet, creationOptions } from './character-sheet';
+import { characterSheet, creationOptions, presentItemIdentification } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { encounterInventorySnapshot } from './encounter-inventory';
 import { browseCompendium } from './compendium-browser';
@@ -896,9 +896,11 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return groupSheetSnapshot(view, group, getCompendium(view.state));
   });
   handle(IpcChannel.characterSheet, (payload) => {
-    const record = table.view()?.state.characters[parse(UuidSchema, payload)];
+    const view = table.view();
+    const record = view?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
-    return decorateCharacterArtwork(characterSheet(record, getCompendium()), lookupArtwork());
+    const sheet = characterSheet(record, getCompendium());
+    return decorateCharacterArtwork(view.info.role === 'gm' ? sheet : presentItemIdentification(sheet, record), lookupArtwork());
   });
 }
 

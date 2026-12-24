@@ -197,7 +197,7 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
           });
           const chargePool = favoriteCharges(line.charges);
           const name = line.name + (line.scroll?.spell != null ? ': ' + line.scroll.spell : '');
-          const subtitle = [line.scroll?.problem, line.scroll?.checkDc === undefined ? undefined : 'teste CD ' + line.scroll.checkDc].filter(Boolean).join(' · ');
+          const subtitle = [line.unidentifiedDescription !== undefined ? 'Não identificado' : undefined, line.scroll?.problem, line.scroll?.checkDc === undefined ? undefined : 'teste CD ' + line.scroll.checkDc].filter(Boolean).join(' · ');
           return <TidyItemRow key={line.instanceId} id={line.instanceId} kind={line.kind ?? 'other'} name={name} icon={line.kind ?? 'other'}
             image={ctx.sheetView.inventoryDetails?.[line.instanceId]?.image ?? undefined}
             subtitle={subtitle} equipped={line.equipped} onUse={use} onOpen={inspect} onExpand={toggle} expanded={open}
@@ -219,7 +219,7 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
             state={<>
               {line.equipped && <i className="fa-solid fa-hand-fist equip-icon color-text-lightest item-state-indicator" title="Equipado" role="img" aria-label="Equipado" />}
               {line.requiresAttunement && <i title={line.attuned ? 'Sintonizado' : 'Não sintonizado'} aria-label={line.attuned ? 'Sintonizado' : 'Não sintonizado'} role="img" className={`item-state-indicator ${line.attuned ? 'fas fa-sun color-icon-theme-highlight highlighted' : 'far fa-sun color-text-lightest'}`} />}
-              {line.active === false && <i className="fas fa-circle-minus color-text-lightest item-state-indicator" title="Efeitos do item inativos" role="img" aria-label="Efeitos do item inativos" />}
+              {line.unidentifiedDescription === undefined && line.active === false && <i className="fas fa-circle-minus color-text-lightest item-state-indicator" title="Efeitos do item inativos" role="img" aria-label="Efeitos do item inativos" />}
             </>}
             columns={visible} actionWidthRems={actionWidth} cell={key => key === 'quantity' ? quantity : key === 'uses' ? <span className="inline-uses" title={chargePool ? 'Cargas disponíveis / máximo' : 'Cargas não informadas'}>{chargePool ? chargePool.available + '/' + chargePool.max : '—'}</span> : <span className="font-data-small" title={line.unitWeight === undefined ? 'Peso não informado' : `${formatWeight(line.unitWeight)} lb por unidade`}>{line.totalWeight === undefined ? '—' : formatWeight(line.totalWeight)}</span>}
             actions={<><RowActionsColumn keys={rowKeys(line)} renderers={{

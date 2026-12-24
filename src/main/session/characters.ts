@@ -191,13 +191,14 @@ export function inventoryEntry(ctx: SessionContext, character: SessionCharacter,
  */
 export function addItem(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inventory.add'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
+  if (data.identification !== undefined) ctx.requireGm(role);
   const problems = ctx.deps.itemProblems(data);
   if (problems.length > 0) throw violation(problems[0] ?? 'Item inválido');
   const quantity = data.quantity ?? 1;
   const items = character.inventory.items;
   // Cada item com cargas é uma entrada: duas varinhas não dividem as cargas.
-  const same = chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
-    (e) => e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
+  const same = data.identification !== undefined || chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
+    (e) => e.identification === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
   );
   const existing = items[same];
   if (existing) {
@@ -209,6 +210,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
   const entry: InventoryEntry = {
     instanceId: ctx.deps.newId(),
     itemId: data.itemId,
+    ...(data.identification === undefined ? {} : { identification: data.identification }),
     ...(data.baseItemId !== undefined ? { baseItemId: data.baseItemId } : {}),
     ...(data.variantId !== undefined ? { variantId: data.variantId } : {}),
     ...(data.spellId !== undefined ? { spellId: data.spellId } : {}),
@@ -235,9 +237,14 @@ export function removeItem(ctx: SessionContext, playerId: string, role: Role, da
  */
 export function updateItem(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inventory.update'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
-  const { index } = inventoryEntry(ctx, character, data.instanceId);
+  const { entry, index } = inventoryEntry(ctx, character, data.instanceId);
   const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
   const ops: PatchOp[] = [];
+  if (data.identification !== undefined) {
+    ctx.requireGm(role);
+    if (!isDeepStrictEqual(entry.identification ?? null, data.expectedIdentification)) throw violation('A identificação mudou. Revise antes de salvar.');
+    ops.push({ op: entry.identification ? 'replace' : 'add', path: path + '/identification', value: data.identification });
+  }
   if (data.equipped !== undefined) ops.push({ op: 'replace', path: `${path}/equipped`, value: data.equipped });
   if (data.attuned !== undefined) ops.push({ op: 'replace', path: `${path}/attuned`, value: data.attuned });
   if (data.quantity !== undefined) ops.push({ op: 'replace', path: `${path}/quantity`, value: data.quantity });

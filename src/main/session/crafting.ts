@@ -167,7 +167,7 @@ export function workOnCrafting(ctx: SessionContext, playerId: string, role: Role
   const problems = ctx.deps.itemProblems(made);
   if (problems.length > 0) throw violation(problems[0] ?? 'Item inválido');
   // Um item comum igual na mochila (sem vestir) só ganha quantidade.
-  const same = project.kind === 'item' ? character.inventory.items.findIndex((e) => e.itemId === made.itemId && e.variantId === undefined && e.baseItemId === undefined && !e.equipped && !e.attuned) : -1;
+  const same = project.kind === 'item' ? character.inventory.items.findIndex((e) => e.identification === undefined && e.itemId === made.itemId && e.variantId === undefined && e.baseItemId === undefined && !e.equipped && !e.attuned) : -1;
   const sameEntry = character.inventory.items[same];
   const items = toPointer('characters', character.id, 'inventory', 'items');
   return [

@@ -45,10 +45,12 @@ export function ContainerInspector(props: Props) {
   };
   const back = (): void => { setSelectedId(null); setDraft(null); setDestination(''); };
   const transfer = selected && draft ? containedTransfer(inventory, sourceId, selected.instanceId, destination === '' ? null : destination, draft.expected, draft.text) : undefined;
+  const appearance = selected?.identification?.identified === false ? selected.identification : undefined;
   const item: TidyItemSheetData | undefined = selected && display ? {
     id: JSON.stringify([container.id, selected.instanceId]), name: display.name,
     subtype: display.kind === 'weapon' ? 'weapon' : display.kind === 'tool' ? 'tool' : 'equipment',
-    description: 'Item guardado. Retire para o inventário principal antes de usar, equipar ou sintonizar.',
+    description: appearance?.description ?? 'Item guardado. Retire para o inventário principal antes de usar, equipar ou sintonizar.',
+    ...(appearance ? { identified: false } : {}),
     quantity: selected.quantity,
     equipped: false,
     attunement: 'none',
@@ -63,7 +65,7 @@ export function ContainerInspector(props: Props) {
     }}>
       <label>Destino<select value={destination} onChange={event => { setDestination(event.target.value); }} disabled={busy}>
         <option value="">Inventário principal</option>
-        {children.filter(child => child.shell.instanceId !== sourceId).map(child => <option key={child.shell.instanceId} value={child.shell.instanceId}>{child.shell.itemId.replaceAll('_', ' ')} · {child.shell.instanceId.slice(0, 8)}</option>)}
+        {children.filter(child => child.shell.instanceId !== sourceId).map(child => <option key={child.shell.instanceId} value={child.shell.instanceId}>{child.shell.identification?.identified === false ? child.shell.identification.name : child.shell.itemId.replaceAll('_', ' ')} · {child.shell.instanceId.slice(0, 8)}</option>)}
       </select></label>
       <label>Quantidade<input type="number" min={1} max={selected.quantity} step={1} value={draft.text} disabled={busy} onChange={event => { setDraft({ ...draft, text: event.target.value }); }} /></label>
       {draft.expected !== selected.quantity && <div className="stack"><p role="alert">Quantidade alterada. Revise a pilha atual antes de transferir.</p>

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import type { SessionCharacter } from '../shared/protocol';
-import { characterSheet, creationOptions } from './character-sheet';
+import { characterSheet, creationOptions, presentItemIdentification } from './character-sheet';
 
 const compendium = loadSrdCompendium();
 
@@ -108,6 +108,21 @@ describe('characterSheet inventory', () => {
     expect(result.inventoryDetails?.first?.definition).toMatchObject({ id: 'chain_mail', kind: 'armor' });
     expect(result.inventoryDetails?.second?.definition.id).toBe('chain_mail');
     expect(result.inventoryDetails?.missing).toBeUndefined();
+  });
+
+  it('projects only the unidentified item appearance and keeps the authoritative sheet unchanged', () => {
+    const record = draft({ inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [
+      { instanceId: 'hidden', itemId: 'ring_of_protection', quantity: 1, equipped: false, attuned: false,
+        identification: { identified: false, name: 'Anel estranho', description: 'Metal escuro.' } },
+      { instanceId: 'known', itemId: 'ring_of_protection', quantity: 1, equipped: false, attuned: false },
+    ] } });
+    const full = characterSheet(record, compendium);
+    const visible = presentItemIdentification(full, record);
+    expect(visible.sheet?.inventory[0]).toMatchObject({ name: 'Anel estranho', unidentifiedDescription: 'Metal escuro.', quantity: 1 });
+    expect(visible.inventoryDetails?.hidden).toBeUndefined();
+    expect(visible.inventoryDetails?.known).toBeDefined();
+    expect(full.inventoryDetails?.hidden).toBeDefined();
+    expect(visible.sheet?.ac).toEqual(full.sheet?.ac);
   });
 
   it('uses the character inventory', () => {

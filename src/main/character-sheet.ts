@@ -207,3 +207,38 @@ export function creationOptions(compendium: Compendium): CreationOptions {
     tools: byName(compendium.items.filter((i) => i.kind === 'tool')).map((t) => ({ id: t.id, name: t.name })),
   };
 }
+
+
+/** Apresentação Tidy de itens não identificados. Não altera cálculos, ações
+ * autoritativas ou a definição compartilhada pelo catálogo. Não é uma barreira
+ * de privacidade de rede: o cliente ainda deriva regras a partir do inventário. */
+export function presentItemIdentification(view: CharacterSheetView, record: SessionCharacter): CharacterSheetView {
+  const concealed = new Map([...record.inventory.items, ...(record.inventory.containers ?? []).flatMap(container => [container.shell, ...container.items])].flatMap(entry =>
+    entry.identification?.identified === false ? [[entry.instanceId, entry.identification] as const] : []));
+  if (!view.sheet || !concealed.size) return view;
+  const inventory = view.sheet.inventory.map(line => {
+    const appearance = concealed.get(line.instanceId);
+    if (!appearance) return line;
+    return {
+      instanceId: line.instanceId, itemId: line.itemId, name: appearance.name,
+      unidentifiedDescription: appearance.description, quantity: line.quantity, kind: line.kind,
+      equipped: line.equipped, attuned: line.attuned, requiresAttunement: false, active: line.active,
+      unitWeight: line.unitWeight, totalWeight: line.totalWeight,
+    };
+  });
+  const inventoryDetails = view.inventoryDetails && Object.fromEntries(Object.entries(view.inventoryDetails).filter(([id]) => !concealed.has(id)));
+  const attacks = view.sheet.attacks.map(attack => {
+    const appearance = concealed.get(attack.instanceId);
+    return appearance ? { ...attack, name: appearance.name } : attack;
+  });
+  const containers = view.sheet.containers?.map(container => {
+    const appearance = concealed.get(container.id);
+    return { ...container, ...(appearance ? { name: appearance.name, description: appearance.description } : {}),
+      items: container.items.map(item => {
+        const presentation = concealed.get(item.id);
+        return presentation ? { ...item, name: presentation.name } : item;
+      }),
+    };
+  });
+  return { ...view, sheet: { ...view.sheet, inventory, attacks, ...(containers ? { containers } : {}) }, ...(inventoryDetails ? { inventoryDetails } : {}) };
+}
