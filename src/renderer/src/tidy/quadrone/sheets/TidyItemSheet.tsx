@@ -326,7 +326,6 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'description'} available={tabs.some(tab => tab.id === 'description')}>
               <div {...tabPanelAttributes('description', selectedTab === 'description', 'tidy-tab description')}>
                 <div className={`tab-content item-descriptions${item.reference ? ' tidy-item-reference-description' : ''}`}>
-                  {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
                   {descriptionCopyError && <p role="alert">{descriptionCopyError}</p>}
                   {nativeUnlocked && nativeDefinitionEditor?.panels.description != null ? <><div className="flexrow">
                     <span className="flex1" />
@@ -336,7 +335,7 @@ function ItemSheetInstance({
                     <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
                         <span className="flex1">Descrição</span>
                         {shareDescription && !unlocked && <button type="button" className="button button-borderless button-icon-only" title="Enviar descrição visível ao chat (usa o texto alternativo quando definido)" aria-label="Compartilhar descrição no chat" disabled={sharing || selectedTab !== 'description'} onClick={() => { void share(); }}><i className="fas fa-comment" aria-hidden="true"/></button>}
-                        <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={nativeDefinitionEditor||definitionPreview?plainNpcDescription(item.description??''):undefined} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                        <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={plainNpcDescription(item.description ?? '')} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={(canEdit && onChange && !unlocked) || (nativeDefinitionEditor && !nativeUnlocked) ? () => setUnlocked(true) : undefined} />
                       </h4>
                     {unlocked && onChange ? (
@@ -352,7 +351,7 @@ function ItemSheetInstance({
                       <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
                         {item.reference || rollDescription
                           ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
-                          : item.description?.trim() ? (nativeDefinitionEditor||definitionPreview?<EnrichedNpcDescription value={item.description}/>:item.description) : 'Sem descrição cadastrada.'}
+                          : item.description?.trim() ? <EnrichedNpcDescription value={item.description}/> : 'Sem descrição cadastrada.'}
                       </div>
                     )}
                   </div>
@@ -361,7 +360,7 @@ function ItemSheetInstance({
                     <div>
                       <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
                         <span className="flex1">Descrição Não-Identificada</span>
-                        <DescriptionControls label="Descrição Não-Identificada" value={item.unidentifiedDescription ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                        <DescriptionControls label="Descrição Não-Identificada" value={item.unidentifiedDescription ?? ''} plainText={plainNpcDescription(item.unidentifiedDescription ?? '')} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
                       </h4>
                       {unlocked && onChange ? (
@@ -375,7 +374,7 @@ function ItemSheetInstance({
                         />
                       ) : (
                         <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
-                          {item.unidentifiedDescription}
+                          {item.unidentifiedDescription && <EnrichedNpcDescription value={item.unidentifiedDescription}/>}
                         </div>
                       )}
                     </div>
@@ -385,7 +384,7 @@ function ItemSheetInstance({
                     <div>
                       <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
                         <span className="flex1">Descrição de Chat</span>
-                        <DescriptionControls label="Descrição de Chat" value={item.chatDescription ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                        <DescriptionControls label="Descrição de Chat" value={item.chatDescription ?? ''} plainText={plainNpcDescription(item.chatDescription ?? '')} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
                       </h4>
                       {unlocked && onChange ? (
@@ -399,11 +398,12 @@ function ItemSheetInstance({
                         />
                       ) : (
                         <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
-                          {item.chatDescription}
+                          {item.chatDescription && <EnrichedNpcDescription value={item.chatDescription}/>}
                         </div>
                       )}
                     </div>
                   )}</>}
+                  {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
                 </div>
               </div>
             </TidyPersistentTab>

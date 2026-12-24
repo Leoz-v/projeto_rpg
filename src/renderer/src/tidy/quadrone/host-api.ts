@@ -478,7 +478,7 @@ export interface CharacterSheetView {
   spellDetails?: Readonly<Record<string, TidySpellPresentation>>;
   featureConditionReferences?: Readonly<Record<string, readonly TidyConditionReference[]>>;
   /** Existing optional Host definition projection, used only for presentation. */
-  inventoryDetails?: Readonly<Record<string, { definition: unknown; image?: string }>>;
+  inventoryDetails?: Readonly<Record<string, { definition: unknown; image?: string; copyDescription?: string }>>;
   progressionSources?: readonly TidyProgressionSource[];
 }
 

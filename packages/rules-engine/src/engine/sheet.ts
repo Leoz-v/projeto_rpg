@@ -900,7 +900,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   // Na forma, os ataques são os do bloco, pelo token (nota 0121).
   const attacks = form ? [] : [
     ...entries.flatMap(({ entry, item, magic }) =>
-      entry.equipped && item.kind === 'weapon' ? [attackFor(item, entry.instanceId, magic ? `${magic.name} (${item.name})` : item.name)] : [],
+      entry.equipped && item.kind === 'weapon' ? [attackFor(item, entry.instanceId, entry.appearance?.name ?? (magic ? `${magic.name} (${item.name})` : item.name))] : [],
     ),
     // O Ataque Desarmado de todos (nota 0083): soco, chute, cabeçada.
     attackFor(UNARMED_STRIKE, UNARMED_INSTANCE_ID, UNARMED_STRIKE.name, true),
@@ -1023,7 +1023,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     return {
       instanceId: entry.instanceId,
       itemId: entry.itemId,
-      name: r?.magic ? `${r.magic.name}${base}` : (item?.name ?? entry.itemId),
+      name: entry.appearance?.name ?? (r?.magic ? `${r.magic.name}${base}` : (item?.name ?? entry.itemId)),
       kind: r?.item.kind,
       quantity: entry.quantity,
       ...(unitWeight === undefined ? {} : { unitWeight, totalWeight: unitWeight * entry.quantity }),

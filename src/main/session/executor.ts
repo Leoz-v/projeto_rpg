@@ -22,7 +22,7 @@ import { mutateRollTables } from './roll-tables';
 import { generateEncounterEntry, setMonsterEnvironments } from './encounter-generator';
 import { generateTreasureEntry, giveTreasure } from './treasure';
 import { mutateContainer } from './containers';
-import { setInventoryIdentification } from './inventory-identification';
+import { setInventoryIdentification, setInventoryAppearance } from './inventory-identification';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
 import { mutateVehicle } from './vehicles';
@@ -412,6 +412,8 @@ export class HostSession extends SessionContext {
         return addItem(this, playerId, role, intent.data);
       case 'inventory.remove':
         return removeItem(this, playerId, role, intent.data);
+      case 'inventory.appearance':
+        return setInventoryAppearance(this, role, intent.data);
       case 'inventory.identification':
         return setInventoryIdentification(this, role, intent.data);
       case 'inventory.update':

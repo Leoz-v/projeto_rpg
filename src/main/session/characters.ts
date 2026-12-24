@@ -199,7 +199,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
   const separate = hasActivityUses(ctx.deps.item(data.itemId), data.variantId);
   // Cada item com cargas é uma entrada: duas varinhas não dividem as cargas.
   const same = separate || data.identification !== undefined || chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
-    (e) => e.identification === undefined && e.trainingOverride === undefined && e.toolProficiencyOverride === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
+    (e) => e.identification === undefined && e.appearance === undefined && e.trainingOverride === undefined && e.toolProficiencyOverride === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
   );
   const existing = items[same];
   if (existing) {

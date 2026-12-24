@@ -25,7 +25,7 @@ export function decorateCharacterArtwork(view: CharacterSheetView, lookup: Artwo
     id, spellArtwork(spell, id, lookup, view.names[id]) ?? spell,
   ]));
   const inventoryDetails = view.inventoryDetails && Object.fromEntries(Object.entries(view.inventoryDetails).map(([id, item]) => {
-    const image = artworkUrl(lookup('item', item.definition.id, item.definition.name))
+    const image = item.image ?? artworkUrl(lookup('item', item.definition.id, item.definition.name))
       ?? (item.base ? artworkUrl(lookup('item', item.base.id, item.base.name)) : undefined);
     return [id, image ? { ...item, image } : item];
   }));

@@ -24,6 +24,7 @@ import { ContainerCapacityTooltip } from '../tooltips/QuadroneTooltips';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import type { TidyTheme } from '../types';
 import { SheetWindow } from './SheetWindow';
+import { SheetProse } from '../components/SheetProse';
 import { ItemArtwork } from './item/ItemArtwork';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { useTidySettings, useTidySettingsStore } from '../settings/store';
@@ -366,7 +367,7 @@ function ContainerSheetInstance({
                   </fieldset>
                   <p className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
                     {container.description && container.description.trim() !== ''
-                      ? container.description
+                      ? <SheetProse value={container.description}/>
                       : 'Sem descrição.'}
                   </p>
                 </div>

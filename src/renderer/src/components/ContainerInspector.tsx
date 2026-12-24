@@ -50,10 +50,10 @@ export function ContainerInspector(props: Props) {
   const transfer = selected && draft ? containedTransfer(inventory, sourceId, selected.instanceId, destination === '' ? null : destination, draft.expected, draft.text) : undefined;
   const appearance = selected?.identification?.identified === false ? selected.identification : undefined;
   const item: TidyItemSheetData | undefined = selected && display ? {
-    id: JSON.stringify([container.id, selected.instanceId]), name: display.name,
+    id: JSON.stringify([container.id, selected.instanceId]), name: appearance?.name ?? selected.appearance?.name ?? display.name,
     subtype: display.kind === 'weapon' ? 'weapon' : display.kind === 'tool' ? 'tool' : 'equipment',
-    description: appearance?.description ?? 'Item guardado. Retire para o inventário principal antes de usar, equipar ou sintonizar.',
-    ...(appearance ? { identified: false } : {}),
+    description: appearance?.description ?? selected.appearance?.description ?? 'Item guardado. Retire para o inventário principal antes de usar, equipar ou sintonizar.',
+    ...(appearance ? { identified: false } : selected.appearance?.artwork ? { image: `vtt-asset://${selected.appearance.artwork}` } : {}),
     quantity: selected.quantity,
     equipped: false,
     attunement: 'none',
@@ -68,7 +68,7 @@ export function ContainerInspector(props: Props) {
     }}>
       <label>Destino<select value={destination} onChange={event => { setDestination(event.target.value); }} disabled={busy}>
         <option value="">Inventário principal</option>
-        {children.filter(child => child.shell.instanceId !== sourceId).map(child => <option key={child.shell.instanceId} value={child.shell.instanceId}>{child.shell.identification?.identified === false ? child.shell.identification.name : child.shell.itemId.replaceAll('_', ' ')} · {child.shell.instanceId.slice(0, 8)}</option>)}
+        {children.filter(child => child.shell.instanceId !== sourceId).map(child => <option key={child.shell.instanceId} value={child.shell.instanceId}>{child.shell.identification?.identified === false ? child.shell.identification.name : child.shell.appearance?.name ?? child.shell.itemId.replaceAll('_', ' ')} · {child.shell.instanceId.slice(0, 8)}</option>)}
       </select></label>
       <label>Quantidade<input type="number" min={1} max={selected.quantity} step={1} value={draft.text} disabled={busy} onChange={event => { setDraft({ ...draft, text: event.target.value }); }} /></label>
       {draft.expected !== selected.quantity && <div className="stack"><p role="alert">Quantidade alterada. Revise a pilha atual antes de transferir.</p>
@@ -78,9 +78,18 @@ export function ContainerInspector(props: Props) {
     <button type="button" onClick={back}>Voltar ao recipiente</button>
   </section> : undefined;
   if (!source) return null;
+  const shellConcealed = source.shell.identification?.identified === false && !props.identificationOwner;
+  const displayedContainer = {
+    ...container,
+    ...(shellConcealed ? { name: source.shell.identification!.name, description: source.shell.identification!.description, image: null } : {
+      ...(source.shell.appearance?.name ? { name: source.shell.appearance.name } : {}),
+      ...(source.shell.appearance?.description !== undefined ? { description: source.shell.appearance.description } : {}),
+      ...(source.shell.appearance?.artwork ? { image: `vtt-asset://${source.shell.appearance.artwork}` } : {}),
+    }),
+  };
   const extra = { instancePanel: <>{panel}{selected && props.identificationOwner && <IdentificationControls key={selected.instanceId} entry={selected} holder={props.identificationOwner} disabled={busy}/>}</> };
   return createPortal(<TidySettingsScope scope={scope}>
     {item ? <TidyItemSheet key={item.id} item={item} themeParent={containerThemeReference(container.id)} canEdit={false} onClose={back} {...extra} />
-      : <TidyContainerSheet key={container.id} container={container} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} identificationPanel={props.identificationOwner && <IdentificationControls key={source.shell.instanceId} entry={source.shell} holder={props.identificationOwner} disabled={busy}/>} />}
+      : <TidyContainerSheet key={container.id} container={displayedContainer} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} identificationPanel={props.identificationOwner && <IdentificationControls key={source.shell.instanceId} entry={source.shell} holder={props.identificationOwner} disabled={busy}/>} />}
   </TidySettingsScope>, document.body);
 }

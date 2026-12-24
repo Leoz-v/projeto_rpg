@@ -169,7 +169,7 @@ export function workOnCrafting(ctx: SessionContext, playerId: string, role: Role
   // Um item comum igual na mochila (sem vestir) só ganha quantidade.
   const separate = hasActivityUses(ctx.deps.item(made.itemId), made.variantId);
   if (separate && character.inventory.items.length + (character.inventory.containers ?? []).reduce((sum, container) => sum + 1 + container.items.length, 0) + made.quantity > MAX_INVENTORY_ITEMS) throw violation('Sem espaço para as cópias fabricadas');
-  const same = project.kind === 'item' && !separate ? character.inventory.items.findIndex((e) => e.identification === undefined && e.trainingOverride === undefined && e.toolProficiencyOverride === undefined && e.itemId === made.itemId && e.variantId === undefined && e.baseItemId === undefined && !e.equipped && !e.attuned) : -1;
+  const same = project.kind === 'item' && !separate ? character.inventory.items.findIndex((e) => e.identification === undefined && e.appearance === undefined && e.trainingOverride === undefined && e.toolProficiencyOverride === undefined && e.itemId === made.itemId && e.variantId === undefined && e.baseItemId === undefined && !e.equipped && !e.attuned) : -1;
   const sameEntry = character.inventory.items[same];
   const items = toPointer('characters', character.id, 'inventory', 'items');
   return [

@@ -68,15 +68,17 @@ export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: s
       description: [activityDescription(activity), problem].filter(Boolean).join(' · '),
     });
   }
+  const { chatDescription, ...presentation } = projected ?? {};
   return {
-    ...projected,
+    ...presentation,
     id: JSON.stringify(['npc', tokenId, entry.instanceId]),
     name,
     subtype: projected?.subtype === 'loot' ? 'loot' : capability?.weapon || definition?.kind === 'weapon' ? 'weapon'
       : definition?.kind === 'tool' ? 'tool' : capability?.healing || capability?.restoration || scrollSpell ? 'consumable' : projected?.subtype ?? 'equipment',
-    description: projected?.description ?? 'Instância do inventário do NPC. O Host valida e resolve as ações suportadas. O bloco publicado não é alterado.',
+    description: entry.appearance?.description ?? projected?.description ?? 'Instância do inventário do NPC. O Host valida e resolve as ações suportadas. O bloco publicado não é alterado.',
     quantity: entry.quantity,
-    ...(definition?.image ? { image: definition.image } : {}),
+    ...(entry.appearance?.description === undefined && chatDescription !== undefined ? { chatDescription } : {}),
+    ...(entry.appearance?.artwork ? { image: `vtt-asset://${entry.appearance.artwork}` } : definition?.image ? { image: definition.image } : {}),
     equipped: entry.equipped,
     attunement: entry.attuned ? 'attuned' : definition?.attunement ? 'required' : 'none',
     ...(actual?.weight === undefined ? {} : { weight: actual.weight / (actual.perPurchase ?? 1) }),

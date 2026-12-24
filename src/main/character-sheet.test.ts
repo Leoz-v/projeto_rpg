@@ -125,7 +125,26 @@ describe('characterSheet inventory', () => {
     expect(visible.sheet?.ac).toEqual(full.sheet?.ac);
   });
 
-  it('uses the character inventory', () => {
+  it('keeps appearance independent of the shared item and conceals it before identification', () => {
+    const appearance = { name: 'Espada da alvorada', description: '**Inscrição**', artwork: 'a'.repeat(64) };
+    const record = draft({ inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [
+      { instanceId: 'custom', itemId: 'longsword', quantity: 1, equipped: true, attuned: false, appearance },
+      { instanceId: 'ordinary', itemId: 'longsword', quantity: 1, equipped: false, attuned: false },
+    ] } });
+    const full = characterSheet(record, compendium);
+    expect(full.sheet?.inventory.map(item => item.name)).toEqual(['Espada da alvorada', 'Longsword']);
+    expect(full.sheet?.attacks.find(item => item.instanceId === 'custom')?.name).toBe(appearance.name);
+    expect(full.inventoryDetails?.custom).toMatchObject({ definition: { id: 'longsword', name: 'Longsword' }, image: 'vtt-asset://' + appearance.artwork, copyDescription: appearance.description });
+    expect(full.inventoryDetails?.ordinary?.copyDescription).toBeUndefined();
+    const hidden = structuredClone(record);
+    hidden.inventory.items[0]!.identification = { identified: false, name: 'Lâmina', description: 'Metal' };
+    const projected = presentItemIdentification(characterSheet(hidden, compendium), hidden);
+    expect(projected.sheet?.inventory[0]?.name).toBe('Lâmina');
+    expect(projected.inventoryDetails?.custom).toBeUndefined();
+    expect(projected.sheet?.attacks.find(item => item.instanceId === 'custom')?.name).toBe('Lâmina');
+  });
+
+  it('uses the character inventory' , () => {
     const { sheet } = characterSheet(
       draft({ inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [{ instanceId: 'mail', itemId: 'chain_mail', quantity: 1, equipped: true, attuned: false }] } }),
       compendium,

@@ -1,3 +1,4 @@
+import { sessionAssets } from '../assets/session-assets';
 import { randomUUID } from 'node:crypto';
 import { saveOf } from './attacks';
 import { npcRollPreviews } from './npc-rolls';
@@ -4601,6 +4602,36 @@ describe('Encounter summary and description', () => {
 });
 
 describe('Shared inventory identification', () => {
+  it('validates and persists an identified copy appearance, then retains it through stock transfer', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [],
+      readAsset: sha => sha === KNOWN_IMAGE ? Buffer.from([137,80,78,71,13,10,26,10]) : undefined });
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({ kind: 'character.create', data: { name: 'Hero' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(run({ kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
+    const instanceId = session.state.characters[characterId]?.inventory.items[0]?.instanceId ?? '';
+    const appearance = { name: 'Corda da alvorada', description: '**Linda**', artwork: KNOWN_IMAGE };
+    const intent: Intent = { kind: 'inventory.appearance', data: { holder: {kind:'character',id:characterId}, instanceId, expectedAppearance: null, appearance } };
+    expect(rejection(session.handle(ANA.playerId, intent))).toBe('not_allowed');
+    expect(rejection(run({ ...intent, data: { ...intent.data, appearance: {...appearance, artwork: UNKNOWN_IMAGE} } }))).toBe('rule_violation');
+    expect(applied(run(intent))).toBe(true);
+    expect(rejection(run(intent))).toBe('rule_violation');
+    expect(session.state.characters[characterId]?.inventory.items[0]).toMatchObject({ itemId:'rope', instanceId, appearance });
+    expect(sessionAssets(session.state)).toContain(KNOWN_IMAGE);
+    const concealed = structuredClone(session.state);
+    concealed.characters[characterId]!.inventory.items[0]!.identification = { identified:false, name:'Corda antiga', description:'' };
+    expect(sessionAssets(concealed, false)).not.toContain(KNOWN_IMAGE);
+    expect(applied(run({ kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
+    expect(session.state.characters[characterId]?.inventory.items).toHaveLength(2);
+    expect(applied(run({ kind: 'group.create', data: { name: 'Grupo', description: '', memberIds: [characterId] } }))).toBe(true);
+    const groupId = Object.keys(session.state.groups ?? {})[0] ?? '';
+    expect(applied(run({ kind: 'group.transfer', data: { groupId, characterId, instanceId, quantity: 1, expectedQuantity: 1, expectedRevision: 1, direction: 'deposit' } }))).toBe(true);
+    expect(session.state.groups?.[groupId]?.inventory.items[0]).toMatchObject({ instanceId, appearance });
+    expect(applied(run({ kind: 'inventory.appearance', data: { holder: { kind:'group',id:groupId,revision:2 }, instanceId, expectedAppearance:appearance, appearance:null } }))).toBe(true);
+    expect(session.state.groups?.[groupId]?.inventory.items[0]?.appearance).toBeUndefined();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('preserves the same item through group, vehicle, and encounter stock while protecting revisions', () => {
     const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
     const { mapId } = withMap(session);

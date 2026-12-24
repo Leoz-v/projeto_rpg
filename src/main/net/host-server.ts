@@ -229,7 +229,7 @@ export class HostServer {
     const { session } = this.options;
     if (peer.visibleAssets?.rev !== session.rev) {
       const state = session.snapshotFor(peer.playerId).state;
-      const hashes = sessionAssets(state);
+      const hashes = sessionAssets(state, false);
       for (const hash of this.options.packageAssetHashes?.(state) ?? []) hashes.add(hash);
       peer.visibleAssets = { rev: session.rev, hashes };
     }

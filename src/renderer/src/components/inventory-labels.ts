@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { ItemIdentification } from 'rules-engine/schemas';
+import type { ItemAppearance, ItemIdentification } from 'rules-engine/schemas';
 import type { InventoryLabelRef } from '../../../shared/ipc';
 
 const keyOf = (entry: InventoryLabelRef): string => JSON.stringify([entry.itemId, entry.variantId ?? null, entry.baseItemId ?? null, entry.spellId ?? null]);
 const fallback = (entry: InventoryLabelRef): string => [entry.itemId, entry.variantId, entry.baseItemId, entry.spellId].filter(Boolean).join(' · ').replaceAll('_', ' ');
-type IdentifiableRef = InventoryLabelRef & { identification?: ItemIdentification };
+type IdentifiableRef = InventoryLabelRef & { identification?: ItemIdentification; appearance?: ItemAppearance };
 export function useInventoryLabels(entries: readonly IdentifiableRef[], reveal = false): (entry: IdentifiableRef) => string {
   const refs = [...new Set(entries.map(keyOf))].sort();
   const key = JSON.stringify(refs);
@@ -28,5 +28,5 @@ export function useInventoryLabels(entries: readonly IdentifiableRef[], reveal =
     });
     return () => { alive = false; };
   }, [key]);
-  return (entry) => !reveal && entry.identification?.identified === false ? entry.identification.name : loaded.get(keyOf(entry)) ?? fallback(entry);
+  return (entry) => !reveal && entry.identification?.identified === false ? entry.identification.name : entry.appearance?.name ?? loaded.get(keyOf(entry)) ?? fallback(entry);
 }

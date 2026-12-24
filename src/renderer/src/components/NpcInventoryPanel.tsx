@@ -447,7 +447,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, content, package
     });
     return () => { alive = false; };
   }, [row.entry.itemId, concealed, content, packages]);
-  const item = npcItemSheetData(tokenId, row.entry, row.name, concealed ? undefined : catalog);
+  const item = npcItemSheetData(tokenId, concealed ? { ...row.entry, appearance: undefined } : row.entry, row.name, concealed ? undefined : catalog);
   if (row.entry.identification?.identified === false) item.identified = false;
   if (concealed && row.entry.identification) item.description = row.entry.identification.description;
   type Activity = NonNullable<TidyItemSheetData['activities']>[number];
@@ -772,7 +772,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
             onChooseSection: configure ? () => { if (current()?.configure) setChosenSection(id); } : undefined,
             onDelete: configure ? () => { if (current()?.configure) remove(entry); } : undefined,
           }), theme); } : undefined;
-          return <TidyItemRow key={entry.instanceId} id={entry.instanceId} name={name} kind={kind} icon={kind === 'other' ? 'gear' : kind} image={definition?.image} subtitle={entry.identification?.identified === false ? 'Não identificado' : undefined}
+          return <TidyItemRow key={entry.instanceId} id={entry.instanceId} name={name} kind={kind} icon={kind === 'other' ? 'gear' : kind} image={(!isGm && entry.identification?.identified === false) ? undefined : entry.appearance?.artwork ? `vtt-asset://${entry.appearance.artwork}` : definition?.image} subtitle={entry.identification?.identified === false ? 'Não identificado' : undefined}
             equipped={entry.equipped} expanded={open} onExpand={() => { toggle(entry); }} onOpen={() => { inspect(entry); }} onContextMenu={contextMenu}
             onDragStart={configure && !entry.equipped && !entry.attuned && !entry.pact && containerEntries.length > 0 ? event => {
               if (!current()?.configure) { event.preventDefault(); return; }

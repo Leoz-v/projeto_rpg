@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import type { InventoryEntry, ItemIdentification } from 'rules-engine';
+import type { InventoryEntry, ItemAppearance, ItemIdentification } from 'rules-engine';
 import type { InventoryIdentificationHolder } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { SheetProse } from '../tidy/quadrone/components/SheetProse';
 import { useInventoryLabels } from './inventory-labels';
 
 /** Estado narrativo editável exclusivamente pelo mestre, com conflito explícito. */
-export function IdentificationControls({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+function IdentificationForm({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
   const saved = entry.identification ?? null;
   const [draft, setDraft] = useState<{ expected: ItemIdentification | null; value: ItemIdentification; holder: InventoryIdentificationHolder } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,6 +45,65 @@ export function IdentificationControls({ entry, holder, disabled = false }: { en
     {conflict && <p role="alert">Identificação alterada por outra ação. <button type="button" onClick={() => { setDraft(null); }}>Carregar versão atual</button></p>}
     {error && <p role="alert" className="error">{error}</p>}
   </section>;
+}
+
+/** Same revision-safe editor in all native inventory holders. */
+export function IdentificationControls(props: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+  return <><IdentificationForm {...props}/>{props.entry.identification?.identified !== false && <CopyAppearanceControls {...props}/>}</>;
+}
+
+function CopyAppearanceControls({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+  const saved = entry.appearance ?? null;
+  const [draft, setDraft] = useState<{ expected: ItemAppearance | null; value: ItemAppearance; holder: InventoryIdentificationHolder } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+  const value = draft?.value ?? saved ?? {};
+  const conflict = draft !== null && (JSON.stringify(draft.expected) !== JSON.stringify(saved) || JSON.stringify(draft.holder) !== JSON.stringify(holder));
+  const stage = (change: Partial<ItemAppearance>) => {
+    setDraft(previous => ({ expected: previous ? previous.expected : saved, holder: previous?.holder ?? holder, value: { ...(previous?.value ?? value), ...change } }));
+  };
+  async function chooseArt() {
+    if (pending.current || disabled || conflict) return;
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      const result = await window.vtt.importAsset();
+      if (!result.ok) setError(result.error.message);
+      else if (result.value && result.value.mime.startsWith('image/')) stage({ artwork: result.value.sha256 });
+      else if (result.value) setError('Escolha um arquivo de imagem.');
+    } catch (cause) { setError(String(cause)); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  async function save() {
+    if (!draft || conflict || disabled || pending.current) return;
+    const appearance = { ...(value.name?.trim() ? { name: value.name.trim() } : {}), ...(value.description ? { description: value.description } : {}), ...(value.artwork ? { artwork: value.artwork } : {}) };
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      const problem = await sendIntent({ kind: 'inventory.appearance', data: { holder: draft.holder, instanceId: entry.instanceId, expectedAppearance: draft.expected, appearance: Object.keys(appearance).length ? appearance : null } });
+      setError(problem); if (!problem) setDraft(null);
+    } catch (cause) { setError(String(cause)); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <details className="stack tidy-copy-appearance"><summary>Aparência da cópia</summary>
+    <p className="hint">Personalize esta cópia identificada, sem alterar o catálogo. Campos vazios herdam a definição.</p>
+    <form className="stack" onSubmit={event => { event.preventDefault(); void save(); }}>
+      <fieldset className="stack" disabled={busy || conflict || disabled}>
+        <div className="row">
+          {value.artwork && <img alt="Arte da cópia" src={`vtt-asset://${value.artwork}`} style={{ width: 72, height: 72, objectFit: 'contain' }}/>}
+          <button type="button" onClick={() => { void chooseArt(); }}>Escolher arte da cópia</button>
+          {value.artwork && <button type="button" onClick={() => stage({ artwork: undefined })}>Herdar arte</button>}
+        </div>
+        <label>Nome da cópia<input value={value.name ?? ''} maxLength={100} onChange={event => stage({ name: event.target.value })} placeholder="Nome do compêndio"/></label>
+        <label>Descrição da cópia<textarea value={value.description ?? ''} maxLength={4000} rows={5} onChange={event => stage({ description: event.target.value })} placeholder="Descrição do compêndio"/></label>
+        <span className="hint">Use **negrito**, *itálico*, # títulos e linhas com - para listas.</span>
+        {value.description && <details><summary>Prévia da descrição</summary><SheetProse value={value.description}/></details>}
+        <div className="row"><button type="submit" disabled={!draft}>Salvar aparência</button><button type="button" disabled={!draft} onClick={() => setDraft(null)}>Descartar</button>
+          {saved && <button type="button" onClick={() => setDraft({ expected: saved, holder, value: {} })}>Restaurar definição</button>}</div>
+      </fieldset>
+    </form>
+    {conflict && <p role="alert">A aparência mudou. <button type="button" onClick={() => setDraft(null)}>Carregar versão atual</button></p>}
+    {error && <p role="alert" className="error">{error}</p>}
+  </details>;
 }
 
 export function StockIdentification({ holder, entries, disabled = false }: { holder: InventoryIdentificationHolder; entries: readonly InventoryEntry[]; disabled?: boolean }) {

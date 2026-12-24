@@ -17,11 +17,20 @@ export const ItemIdentificationSchema = z.strictObject({
 });
 export type ItemIdentification = z.infer<typeof ItemIdentificationSchema>;
 
+/** Aparência declarada da cópia identificada, sem modificar a definição. */
+export const ItemAppearanceSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100).optional(),
+  description: z.string().max(4000).optional(),
+  artwork: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).refine(value => Object.keys(value).length > 0, 'Personalização vazia');
+export type ItemAppearance = z.infer<typeof ItemAppearanceSchema>;
+
 export const ToolProficiencyOverrideSchema = z.enum(["none", "half", "proficient", "expertise"]);
 export type ToolProficiencyOverride = z.infer<typeof ToolProficiencyOverrideSchema>;
 
 export const InventoryEntrySchema = z.strictObject({
   identification: ItemIdentificationSchema.optional(),
+  appearance: ItemAppearanceSchema.optional(),
   /** Treinamento excepcional desta entrada de arma/armadura, definido pelo mestre. Ausente: herda da ficha. */
   trainingOverride: z.boolean().optional(),
   /** Nível excepcional de uma ferramenta, ausente para herdar da ficha. */

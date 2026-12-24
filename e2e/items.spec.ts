@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { type Intent, itemDrafts, publishedItems, type SessionState, WORLD_UNITS_PER_CELL } from '../src/shared/protocol';
@@ -103,6 +104,35 @@ test('GM reveals an unidentified inventory instance in the native item sheet', a
   await expect(tidyRow(inventory, 'Ring of Protection')).toBeVisible();
   await expect(player.page.getByRole('dialog', { name: 'Ring of Protection', exact: true })).toBeVisible();
   expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)).toMatchObject({ itemId: 'ring_of_protection', quantity: 1 });
+});
+
+test('GM customizes identified inventory copy artwork and formatted prose', async ({ table: {gm, player} }, info) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(gm,{kind:'inventory.add',data:{characterId:id,itemId:'rope'}});
+  const inventory = await openInventory(gm,'Thorin');
+  const row = tidyRow(inventory,'Rope');
+  await row.locator('button.item-name').click();
+  await row.getByRole('button',{name:'Abrir ficha do item',exact:true}).first().click();
+  const dialog = gm.page.getByRole('dialog',{name:'Rope',exact:true});
+  await dialog.getByText('Aparência da cópia',{exact:true}).click();
+  const file = info.outputPath('copy.png');
+  const png = await gm.app.evaluate(({nativeImage})=>nativeImage.createFromBitmap(Buffer.from([255,0,0,255,0,255,0,255]),{width:2,height:1}).toPNG().toString('base64'));
+  await writeFile(file,Buffer.from(png,'base64'));
+  await gm.app.evaluate(({dialog},path)=>{dialog.showOpenDialog=()=>Promise.resolve({canceled:false,filePaths:[path]});},file);
+  await dialog.getByRole('button',{name:'Escolher arte da cópia'}).click();
+  await dialog.getByLabel('Nome da cópia').fill('Corda ilustrada');
+  await dialog.getByLabel('Descrição da cópia').fill('# História\n**Trançada** à mão.\n- Fibra escura');
+  await dialog.getByRole('button',{name:'Salvar aparência'}).click();
+  await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.artwork).toMatch(/^[0-9a-f]{64}$/);
+  const playerInventory = await openInventory(player,'Thorin');
+  const personalized = tidyRow(playerInventory,'Corda ilustrada');
+  await personalized.locator('button.item-name').click();
+  await personalized.getByRole('button',{name:'Abrir ficha do item',exact:true}).first().click();
+  const playerDialog = player.page.getByRole('dialog',{name:'Corda ilustrada',exact:true});
+  await expect(playerDialog.locator('.tidy-sheet-prose strong')).toHaveText('Trançada');
+  await expect(playerDialog.locator('.tidy-sheet-prose li')).toHaveText('Fibra escura');
+  await expect.poll(async()=>playerDialog.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
+  await expect(playerDialog.getByRole('button',{name:'Salvar aparência'})).toHaveCount(0);
 });
 
 test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {

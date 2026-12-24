@@ -27,25 +27,9 @@ const CHARACTERISTICS: readonly { field: BiographyField; label: string }[] = [
   { field: 'faith', label: 'Fé' },
 ];
 
-/** A small, safe plain-text enrichment: paragraph breaks and Markdown-style
- * emphasis. React escapes all input; Foundry document links and inline rolls
- * remain literal, not executable. */
-/** Strip only the emphasis syntax that the visible NPC renderer recognizes. */
-export function plainNpcDescription(value: string): string {
-  return value.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map(part =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? part.slice(2,-2)
-    : part.startsWith('*') && part.endsWith('*') && part.length > 2 ? part.slice(1,-1) : part).join('');
-}
-export function EnrichedNpcDescription({ value }: { value: string }) {
-  return <div className="user-select-text font-default-longform">
-    {value.split(/\r?\n\s*\r?\n/).map((paragraph, i) => <p key={i} style={{ whiteSpace: 'pre-wrap' }}>
-      {paragraph.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map((part, j) =>
-        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <strong key={j}>{part.slice(2, -2)}</strong>
-        : part.startsWith('*') && part.endsWith('*') && part.length > 2 ? <em key={j}>{part.slice(1, -1)}</em>
-        : part)}
-    </p>)}
-  </div>;
-}
+/** Compatibility names retained for existing consumers; prose is shared across sheets. */
+export { plainSheetProse as plainNpcDescription, SheetProse as EnrichedNpcDescription } from './SheetProse';
+import { plainSheetProse as plainNpcDescription, SheetProse as EnrichedNpcDescription } from './SheetProse';
 
 export function NpcBiography({ creature, editor, committed, publicEditor, publicBiography, canEdit, theme, unlocked, onUnlock, onFinish, definition }: {
   creature: CreatureData;

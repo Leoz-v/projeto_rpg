@@ -185,7 +185,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
   if (ctx.isGm && original?.identification?.identified === false) item.identified = false;
   const rollMarkers = new Set(inventoryDefinitionProse(metadata?.definition, metadata?.base)
     .flatMap(text => text === undefined ? [] : inlineRolls(text).map(action => action.marker)));
-  const rollDescription = ctx.canEdit && metadata && rollMarkers.size ? (marker: string) => sendIntent({
+  const rollDescription = ctx.canEdit && metadata && metadata.copyDescription === undefined && rollMarkers.size ? (marker: string) => sendIntent({
     kind: 'dice.inline_roll',
     data: { characterId: ctx.character.id, source: { kind: 'inventory', instanceId: derived.instanceId, itemId: metadata.definition.id }, marker },
   }) : undefined;

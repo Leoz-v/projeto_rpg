@@ -32,6 +32,16 @@ describe('Tidy inventory item inspection', () => {
     expect(itemSheetChatMessage(data, { identified: false, name: 'Lâmina antiga', description: 'Metal escuro' })).toBe('Item: Lâmina antiga\n\nMetal escuro');
     expect(itemSheetChatMessage({ name: 'Sword', description: 'Public description', chatDescription: ' ' })).toBe('Item: Sword\n\nPublic description');
   });
+  it('projects copy description and image without altering definition or concealed identity', () => {
+    const definition = ItemSchema.parse({ id:'sword', name:'Sword', kind:'gear', description:'Catalog', chatDescription:'Catalog chat' });
+    const metadata = { definition, copyDescription:'**Copy**', image:'vtt-asset://' + 'a'.repeat(64) };
+    const item = toTidyItemSheetData('a', {...line, name:'Copy'}, metadata, undefined);
+    expect(item).toMatchObject({ name:'Copy', description:'**Copy**', image:metadata.image });
+    expect(toTidyItemSheetData('a', {...line, unidentifiedDescription:'Unknown'}, metadata, undefined).image).toBeUndefined();
+    expect(itemSheetChatMessage(item)).toBe('Item: Copy\n\n**Copy**');
+    expect(item.chatDescription).toBeUndefined();
+    expect(definition.description).toBe('Catalog');
+  });
   it('projects owned loot while suppressing the true category and rarity for unidentified copies', () => {
     const definition = ItemSchema.parse({ id: 'gem', name: 'Ágata', kind: 'gear', lootType: 'gem', lootSubtype: 'Lapidada', rarity: 'rare', cost: { amount: 10, coin: 'gp' } });
     const owned = { ...line, itemId: definition.id, name: definition.name, kind: 'gear' as const };

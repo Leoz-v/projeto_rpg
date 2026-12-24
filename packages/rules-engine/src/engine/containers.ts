@@ -47,7 +47,7 @@ export function containerViews(inventory: Inventory, lookup: ItemLookup): Contai
     const items = container.items.map((entry): StoredItemView => {
       const unit = storedUnitWeight(entry, lookup);
       const item = lookup(entry.itemId);
-      return { id: entry.instanceId, name: item?.name ?? entry.itemId, quantity: entry.quantity,
+      return { id: entry.instanceId, name: entry.appearance?.name ?? item?.name ?? entry.itemId, quantity: entry.quantity,
         ...(unit === undefined ? {} : { weight: unit * entry.quantity }), ...(item ? { kind: item.kind } : {}) };
     });
     const ownCoins = Object.values(container.currency).reduce((sum, n) => sum + n, 0) / 50;
@@ -57,13 +57,13 @@ export function containerViews(inventory: Inventory, lookup: ItemLookup): Contai
     const shellWeight = storedUnitWeight(container.shell, lookup);
     const weightlessContents = rule?.weightless ?? false;
     const view: ContainerView = {
-      id, parentId: container.parentId, name: shell?.name ?? container.shell.itemId, items,
+      id, parentId: container.parentId, name: container.shell.appearance?.name ?? shell?.name ?? container.shell.itemId, items,
       currency: container.currency, weightlessContents, contentWeight, unknownItems, coinWeight,
       carriedWeight: (shellWeight ?? 0) + (weightlessContents ? 0 : contentWeight),
       carriedUnknown: Number(shellWeight === undefined) + (weightlessContents ? 0 : unknownItems),
       carriedCoinWeight: weightlessContents ? 0 : coinWeight,
       ...(rule?.maxWeight === undefined ? {} : { capacity: rule.maxWeight }),
-      description: [shell?.description, rule?.note].filter(Boolean).join('\n\n'),
+      description: [container.shell.appearance?.description ?? shell?.description, rule?.note].filter(Boolean).join('\n\n'),
     };
     cache.set(id, view);
     return view;

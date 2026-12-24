@@ -187,7 +187,7 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
       const c = view.state.characters[o.characterId];
       return c ? [{ id: c.id, name: c.name, role: o.role, ...(o.station ? { station: o.station } : {}) }] : [];
     }),
-    cargo: vehicle.cargo.items.map((e) => ({ id: e.instanceId, name: labelItem(e), quantity: e.quantity })),
+    cargo: vehicle.cargo.items.map((e) => ({ id: e.instanceId, name: labelItem(e), quantity: e.quantity, ...((gm || e.identification?.identified !== false) && e.appearance?.artwork ? { image: `vtt-asset://${e.appearance.artwork}` } : {}) })),
   };
   const extra = {
     hiredCrew: vehicle.hiredCrew, supportsEffects: false,

@@ -154,6 +154,7 @@ export interface MonsterSummary {
 /** Um item do compêndio, para o inventário. Item mágico genérico: escolher `variants` e `bases`. */
 export interface GroupInventoryRow {
   id: string;
+  image?: string;
   name: string;
   quantity: number;
   kind?: 'weapon' | 'equipment' | 'tool' | 'consumable' | 'container';
@@ -371,6 +372,7 @@ export interface ImportedAsset {
 /** Definições do compêndio de uma entrada válida do inventário, indexadas por instanceId. */
 export interface InventoryItemDetail {
   image?: string;
+  copyDescription?: string;
   definition: Item;
   base?: Item;
   variantId?: string;

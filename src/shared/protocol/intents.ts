@@ -1,6 +1,6 @@
 import { EquipmentGrantSchema, EquipmentChoiceLockSchema } from 'rules-engine/schemas';
 import { ActiveStudioPackageSchema } from './studio-packages';
-import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, ToolProficiencyOverrideSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, ItemAppearanceSchema, ToolProficiencyOverrideSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { EffectUseSchema, MapEffectDataSchema } from '../map-effect';
@@ -159,6 +159,10 @@ export const InventoryIdentificationHolderSchema = z.discriminatedUnion('kind', 
 export type InventoryIdentificationHolder = z.infer<typeof InventoryIdentificationHolderSchema>;
 
 export const IntentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('inventory.appearance'), data: z.strictObject({
+    holder: InventoryIdentificationHolderSchema, instanceId: InstanceIdSchema,
+    appearance: ItemAppearanceSchema.nullable(), expectedAppearance: ItemAppearanceSchema.nullable(),
+  }) }),
   z.strictObject({ kind: z.literal('inventory.identification'), data: z.strictObject({
     holder: InventoryIdentificationHolderSchema, instanceId: InstanceIdSchema,
     identification: ItemIdentificationSchema, expectedIdentification: ItemIdentificationSchema.nullable(),

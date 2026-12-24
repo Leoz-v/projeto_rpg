@@ -188,6 +188,8 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
     const base = baseId === undefined ? undefined : definitions.get(baseId);
     inventoryDetails.set(line.instanceId, {
       definition,
+      ...(entry.appearance?.artwork ? { image: `vtt-asset://${entry.appearance.artwork}` } : {}),
+      ...(entry.appearance?.description === undefined ? {} : { copyDescription: entry.appearance.description }),
       ...(base === undefined ? {} : { base }),
       ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
     });

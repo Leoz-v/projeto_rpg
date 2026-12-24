@@ -25,7 +25,7 @@ export function materialDefinitionAllowed(item: Item): boolean {
 export function eligibleActivityMaterial(entry: InventoryEntry, sourceId: string): boolean {
   return entry.instanceId !== sourceId && !entry.equipped && !entry.attuned && !entry.pact &&
     entry.chargesSpent === undefined && entry.activityUsesSpent === undefined && entry.variantId === undefined && entry.baseItemId === undefined &&
-    entry.spellId === undefined && entry.trainingOverride === undefined && entry.toolProficiencyOverride === undefined && entry.identification?.identified !== false;
+    entry.spellId === undefined && entry.appearance === undefined && entry.trainingOverride === undefined && entry.toolProficiencyOverride === undefined && entry.identification?.identified !== false;
 }
 
 /** Determinístico: apenas planeja as despesas contra o mesmo estado.
