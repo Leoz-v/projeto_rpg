@@ -180,6 +180,7 @@ export const FEAT_EDITOR: ContentEditorKind = {
       name: text(source.name) ?? 'Talento sem nome',
       subtype: 'feat',
       ...(description ? { description } : {}),
+      ...(feat.chatDescription === undefined ? {} : { chatDescription: feat.chatDescription }),
       details: {
         featType: feat.category ? FEAT_TYPE[feat.category] : undefined,
         prerequisites: prerequisiteText(feat.prerequisite),
@@ -295,6 +296,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
       name: text(source.name) ?? 'Magia sem nome',
       subtype: 'spell',
       ...(description ? { description } : {}),
+      ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
       details: {
         level: spell.level,
         school: spell.school ? SCHOOL_CODE[spell.school] : undefined,

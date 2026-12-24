@@ -187,6 +187,7 @@ it('builds a bounded plain-text spell reference from actual Host data', () => {
   expect(spellChatMessage(row, { castingTime: 'Bonus Action', range: '60 feet' }, 'Restores hit points.')).toBe(
     'Magia: Healing Word\n\n1º círculo · Bonus Action · 60 feet\n\nRestores hit points.',
   );
+  expect(spellChatMessage(row, { chatDescription: 'Short text' }, 'Long text')).toBe('Magia: Healing Word\n\n1º círculo\n\nShort text');
   expect(spellChatMessage({name: 'Unknown', level: undefined}, undefined, undefined)).toBe('Magia: Unknown');
   const large = spellChatMessage(row, undefined, '✨'.repeat(2100));
   expect(large.length).toBe(2000);

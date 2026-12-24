@@ -132,7 +132,8 @@ export function homebrewTool(item: Item): HomebrewTool | undefined {
 export const PublishedItemMetadataPatchSchema = z.strictObject({
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(12000).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined, { message: 'Nada para alterar' });
+  chatDescription: z.string().max(2000).optional(),
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.chatDescription !== undefined, { message: 'Nada para alterar' });
 
 // Somente munição física do SRD, nunca outra definição de campanha.
 export const HomebrewRestoreConditionSchema = z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned']);
@@ -158,6 +159,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
   armorClassBonus: HomebrewArmorBonusSchema.optional(),
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(12000).optional(),
+  chatDescription: z.string().max(2000).optional(),
   details: z.strictObject({
     weaponType: z.enum(['simpleM', 'simpleR', 'martialM', 'martialR']).optional(),
     damage: z.string().max(100).optional(),
@@ -168,7 +170,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     mastery: z.string().max(40).optional(),
     ammunition: HomebrewAmmunitionSchema.optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined || patch.tool !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.chatDescription !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined || patch.tool !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 

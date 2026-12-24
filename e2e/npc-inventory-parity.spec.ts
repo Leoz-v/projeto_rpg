@@ -114,6 +114,7 @@ test('NPC item identification is editable by the GM and revealed live to its own
   const row = sheet.locator('[data-npc-instance-inventory] [data-item-id="' + entry.instanceId + '"]');
   await row.locator('.tidy-table-row-use-button').click();
   const gmItem = gm.page.getByRole('dialog', { name: 'Ring of Protection', exact: true });
+  await expect(gmItem).toContainText('You gain a +1 bonus to Armor Class and saving throws while wearing this ring.');
   await gmItem.getByLabel('Item identificado', { exact: true }).uncheck();
   await gmItem.getByLabel('Nome não identificado', { exact: true }).fill('Anel do vigia');
   await gmItem.getByLabel('Descrição não identificada', { exact: true }).fill('Uma faixa de ferro.');

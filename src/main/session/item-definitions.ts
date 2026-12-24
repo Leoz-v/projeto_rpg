@@ -10,6 +10,7 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
   const metadata = {
     ...(patch.name === undefined ? {} : { name: patch.name }),
     ...(patch.description === undefined ? {} : { description: patch.description }),
+    ...(patch.chatDescription === undefined ? {} : { chatDescription: patch.chatDescription }),
   };
   let candidate: unknown = { ...item, ...metadata };
   if (patch.details !== undefined) {

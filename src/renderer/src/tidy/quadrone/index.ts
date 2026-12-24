@@ -26,6 +26,7 @@ export {
 } from './TidyCharacterSheet';
 export { TidyHeader } from './TidyHeader';
 export { TidySidebar } from './TidySidebar';
+export { itemDescriptionChatMessage, itemSheetChatMessage } from './features/item-description-chat';
 export { ToolCheckDialog } from './components/ToolCheckDialog';
 export { ActionsTab } from './tabs/ActionsTab';
 export { AttributesTab } from './tabs/AttributesTab';

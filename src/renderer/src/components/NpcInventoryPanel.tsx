@@ -1,8 +1,9 @@
 import { confirmThen } from '../store/confirm';
+import { sendIntent } from '../store/table';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
-import { npcItemCapabilities, npcItemSheetData, npcNamedActivityProblem } from './npc-item-activities';
+import { TidyItemSheet, TidySettingsScope, itemSheetChatMessage, type TidyItemSheetData } from '../tidy';
+import { npcItemCapabilities, npcItemSheetData, npcNamedActivityProblem, type NpcItemCatalog } from './npc-item-activities';
 import { useTargetChoice } from './marked-targets';
 import { IdentificationControls } from './InventoryIdentificationControls';
 import { ContainerInspector } from './ContainerInspector';
@@ -414,30 +415,38 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   </section>;
 }
 
-function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }: {
+function NpcItemInspector({ row, run, tokenId, revision, scope, content, packages, error, onClose }: {
   row: Omit<ItemRowProps, 'run'>;
   run: Run;
   tokenId: string;
   revision: number;
   scope: { campaignId: string; playerId: string };
+  content: TableView['state']['content'];
+  packages: TableView['state']['compendiumPackages'];
   error: string | null;
   onClose: () => void;
 }) {
-  const [catalog, setCatalog] = useState<ItemSummary | null | undefined>(undefined);
+  const [catalog, setCatalog] = useState<NpcItemCatalog | null | undefined>(undefined);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const concealed = !row.isGm && row.entry.identification?.identified === false;
   useEffect(() => {
     if (concealed) return;
     let alive = true;
-    void window.vtt.searchItems('id:' + row.entry.itemId).then(result => {
+    const local = Object.values(content ?? {}).find(record => record.status === 'published' && record.kind === 'item' && record.definition.id === row.entry.itemId);
+    const template = local ? Promise.resolve(local) : window.vtt.contentTemplate({ kind: 'item', id: row.entry.itemId }).then(result => result.ok ? result.value : null);
+    void Promise.all([
+      window.vtt.searchItems('id:' + row.entry.itemId), template,
+    ]).then(([result, payload]) => {
       if (!alive) return;
-      setCatalog(result.ok ? result.value.find(item => item.id === row.entry.itemId) ?? null : null);
+      const summary = result.ok ? result.value.find(item => item.id === row.entry.itemId) : undefined;
+      const definition = payload?.kind === 'item' && payload.definition.id === row.entry.itemId ? payload.definition : undefined;
+      setCatalog(summary ? { ...summary, ...(definition ? { definition } : {}) } : null);
       setLookupError(result.ok ? null : result.error.message);
     }, (cause: unknown) => {
       if (alive) { setCatalog(null); setLookupError(String(cause)); }
     });
     return () => { alive = false; };
-  }, [row.entry.itemId, concealed]);
+  }, [row.entry.itemId, concealed, content, packages]);
   const item = npcItemSheetData(tokenId, row.entry, row.name, concealed ? undefined : catalog);
   if (row.entry.identification?.identified === false) item.identified = false;
   if (concealed && row.entry.identification) item.description = row.entry.identification.description;
@@ -450,6 +459,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }
   </div>;
   const extra = {
     ...(concealed ? { supportedTabs: ['description'] as const } : {}),
+    ...((row.canUse || row.isGm) && (concealed || catalog?.definition) ? { shareDescription: () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(item, row.entry.identification) } }) } : {}),
     instancePanel: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,
     renderActivityControls: (activity: Activity) => !concealed && (row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll' || activity.id.startsWith('use:')))) ? controls(activity.id) : null,
   };
@@ -793,7 +803,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
         }} />;
     })}
     {inspected && <NpcItemInspector key={JSON.stringify([token.id, inspected.instanceId, inspected.itemId, inspected.variantId, inspected.baseItemId, inspected.spellId])}
-      row={rowProps(inspected)} run={run} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+      row={rowProps(inspected)} run={run} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} content={view.state.content} packages={view.state.compendiumPackages}
       error={error} onClose={() => { setInspectedId(null); }} />}
     {sectionEntry && configure && <SectionAssignmentPicker controls={controls} id={npcInventoryItemKey(sectionEntry)} name={label(sectionEntry)} initialTheme={theme}
       isAvailable={() => !!currentEntry(sectionEntry)?.configure} onClose={() => { setChosenSection(undefined); }} />}

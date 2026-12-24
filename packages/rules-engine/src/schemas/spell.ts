@@ -344,6 +344,7 @@ export const SpellSchema = z
     /** Classes cuja lista inclui a magia. */
     classes: z.array(IdSchema).default([]),
     description: TextSchema,
+    chatDescription: z.string().max(2000).optional(),
     /**
      * Melhoria do truque nos níveis 5, 11 e 17 do personagem: `damage`
      * multiplica os dados de dano (1d10, 2d10, 3d10, 4d10) e `count`, os

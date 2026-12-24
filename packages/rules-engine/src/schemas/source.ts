@@ -18,6 +18,7 @@ export const FeatureSchema = z.strictObject({
   id: IdSchema,
   name: TextSchema,
   description: TextSchema,
+  chatDescription: z.string().max(2000).optional(),
   effects: z.array(EffectSchema).default([]),
 });
 export type Feature = z.infer<typeof FeatureSchema>;
@@ -287,6 +288,7 @@ export type Background = z.infer<typeof BackgroundSchema>;
 
 export const FeatSchema = z.strictObject({
   ...sourceBase,
+  chatDescription: z.string().max(2000).optional(),
   category: FeatCategorySchema,
   prerequisite: z
     .strictObject({

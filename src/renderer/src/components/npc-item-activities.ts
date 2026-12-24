@@ -2,6 +2,10 @@ import { activityUsesAvailable, npcActivityUnsupported, type InventoryEntry, typ
 import { activityDescription, activityTime } from './item-activity-presentation';
 import type { TidyItemSheetData } from '../tidy';
 import type { ItemSummary } from '../../../shared/ipc';
+import { toTidyDefinition } from './tidy-definition';
+import type { Item } from 'rules-engine/schemas';
+
+export type NpcItemCatalog = ItemSummary & { definition?: Item };
 
 import { independentActivityUses, sharedActivityUses } from './activity-resources';
 type Activity = NonNullable<TidyItemSheetData['activities']>[number];
@@ -37,9 +41,13 @@ export function npcNamedActivityProblem(activity: ItemActivity, entry: Inventory
 }
 
 /** Read-only item-sheet data backed by existing NPC capability metadata. */
-export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: string, catalog: ItemSummary | null | undefined): TidyItemSheetData {
+export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: string, catalog: NpcItemCatalog | null | undefined): TidyItemSheetData {
   const definition = catalog?.id === entry.itemId ? catalog : undefined;
   const { capability, scrollSpell, chargeInfo, named } = npcItemCapabilities(entry, definition);
+  const actual = definition?.definition?.id === entry.itemId ? definition.definition : undefined;
+  const projected = actual ? toTidyDefinition({ id: entry.itemId, revision: 1, definition: actual }) : undefined;
+  const variant = actual?.kind === 'magic_item' ? actual.variants.find(v => v.id === entry.variantId) : undefined;
+  const cost = variant?.cost ?? actual?.cost ?? definition?.cost;
   const activities: Activity[] = [];
   if (capability?.weapon) activities.push({ id: 'attack', name: 'Atacar com arma', type: 'attack' });
   if (capability?.healing) activities.push({ id: 'heal', name: 'Usar em si', type: 'heal' });
@@ -61,17 +69,20 @@ export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: s
     });
   }
   return {
+    ...projected,
     id: JSON.stringify(['npc', tokenId, entry.instanceId]),
     name,
-    subtype: capability?.weapon || definition?.kind === 'weapon' ? 'weapon'
-      : definition?.kind === 'tool' ? 'tool' : capability?.healing || capability?.restoration || scrollSpell ? 'consumable' : 'equipment',
-    description: 'Instância do inventário do NPC. O Host valida e resolve as ações suportadas. O bloco publicado não é alterado.',
+    subtype: projected?.subtype === 'loot' ? 'loot' : capability?.weapon || definition?.kind === 'weapon' ? 'weapon'
+      : definition?.kind === 'tool' ? 'tool' : capability?.healing || capability?.restoration || scrollSpell ? 'consumable' : projected?.subtype ?? 'equipment',
+    description: projected?.description ?? 'Instância do inventário do NPC. O Host valida e resolve as ações suportadas. O bloco publicado não é alterado.',
     quantity: entry.quantity,
     ...(definition?.image ? { image: definition.image } : {}),
     equipped: entry.equipped,
     attunement: entry.attuned ? 'attuned' : definition?.attunement ? 'required' : 'none',
-    ...(definition?.cost === undefined ? {} : { price: { value: definition.cost.amount, denomination: definition.cost.coin } }),
-    details: chargeInfo ? { usesValue: Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)), usesMax: chargeInfo.max, recovery: chargeInfo.regain } : {},
+    ...(actual?.weight === undefined ? {} : { weight: actual.weight / (actual.perPurchase ?? 1) }),
+    ...(variant?.rarity === undefined ? {} : { rarity: variant.rarity }),
+    ...(cost === undefined ? {} : { price: { value: cost.amount, denomination: cost.coin } }),
+    details: { ...projected?.details, ...(chargeInfo ? { usesValue: Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)), usesMax: chargeInfo.max, recovery: chargeInfo.regain } : {}) },
     activities,
   };
 }

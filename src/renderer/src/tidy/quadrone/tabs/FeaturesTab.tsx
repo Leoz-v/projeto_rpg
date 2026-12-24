@@ -160,7 +160,7 @@ export function FeatureTables({ ctx, controls, sections }: { ctx: TidyCharacterC
         if (!now?.ctx.canEdit || pendingChat.current.has(requestKey)) return;
         pendingChat.current.add(requestKey);
         try {
-          const text = itemDescriptionChatMessage(`Característica: ${entry.feature.name}`, entry.source.name, entry.feature.description);
+          const text = itemDescriptionChatMessage(`Característica: ${entry.feature.name}`, entry.source.name, entry.feature.chatDescription?.trim() || entry.feature.description);
           const result = await now.ctx.adapter.dispatch({ kind: 'chat.message', data: { text } });
           if (result && latest.current.scope === scope) latest.current.ctx.setErrorBanner(result);
         } catch (error) {

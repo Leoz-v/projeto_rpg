@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from 'rules-engine';
 import { ItemSchema } from 'rules-engine/schemas';
 import { toTidyItemSheetData } from './tidy-item';
+import { itemSheetChatMessage } from '../tidy';
 
 const line: InventoryLine = {
   instanceId: 'one', itemId: 'sword', name: 'Sword', kind: 'weapon',
@@ -23,6 +24,13 @@ describe('Tidy inventory item inspection', () => {
     expect(item.activities).toBeUndefined();
     expect(item.effects).toBeUndefined();
     expect(item.rarity).toBeUndefined();
+  });
+  it('shares alternate chat prose but never the true identity from a concealed GM view', () => {
+    const definition = ItemSchema.parse({ id: 'sword', name: 'Sword', kind: 'gear', description: 'Private crafting details', chatDescription: 'A brilliant sword' });
+    const data = toTidyItemSheetData('a', { ...line, kind: 'gear' }, { definition }, undefined);
+    expect(itemSheetChatMessage(data)).toBe('Item: Sword\n\nA brilliant sword');
+    expect(itemSheetChatMessage(data, { identified: false, name: 'Lâmina antiga', description: 'Metal escuro' })).toBe('Item: Lâmina antiga\n\nMetal escuro');
+    expect(itemSheetChatMessage({ name: 'Sword', description: 'Public description', chatDescription: ' ' })).toBe('Item: Sword\n\nPublic description');
   });
   it('projects owned loot while suppressing the true category and rarity for unidentified copies', () => {
     const definition = ItemSchema.parse({ id: 'gem', name: 'Ágata', kind: 'gear', lootType: 'gem', lootSubtype: 'Lapidada', rarity: 'rare', cost: { amount: 10, coin: 'gp' } });

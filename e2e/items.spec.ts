@@ -95,6 +95,8 @@ test('GM reveals an unidentified inventory instance in the native item sheet', a
   await known.locator('button.item-name').click();
   await known.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
   const gmDialog = gm.page.getByRole('dialog', { name: 'Ring of Protection', exact: true });
+  await gmDialog.getByRole('button', { name: 'Compartilhar descrição no chat' }).click();
+  await expect.poll(async () => (await stateOf(player)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Anel antigo\n\nForjado em metal escuro.' });
   await gmDialog.getByLabel('Item identificado', { exact: true }).check();
   await gmDialog.getByRole('button', { name: 'Salvar identificação', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)?.identification?.identified).toBe(true);

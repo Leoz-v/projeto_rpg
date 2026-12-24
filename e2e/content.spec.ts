@@ -430,10 +430,15 @@ test('GM publishes a native loot definition and players filter by its category a
   await editor.getByLabel('Subtipo de saque', { exact: true }).fill('Lapidação antiga');
   await editor.getByRole('button', { name: 'Adicionar Raridade', exact: true }).click();
   await editor.getByLabel('Raridade', { exact: true }).selectOption({ label: 'Raro' });
+  await editor.getByRole('tab', { name: 'Descrição', exact: true }).click();
+  await editor.getByRole('button', { name: 'Adicionar Descrição', exact: true }).click();
+  await editor.getByLabel('Descrição', { exact: true }).fill('Texto completo da joia.');
+  await editor.getByRole('button', { name: 'Adicionar Descrição de Chat', exact: true }).click();
+  await editor.getByLabel('Descrição de Chat', { exact: true }).fill('Uma joia de jade.');
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
   await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await confirm(gm, 'Publicar');
-  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { name: 'Jade do Sol', lootType: 'gem', lootSubtype: 'Lapidação antiga', rarity: 'rare' } }]);
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { name: 'Jade do Sol', lootType: 'gem', lootSubtype: 'Lapidação antiga', rarity: 'rare', chatDescription: 'Uma joia de jade.' } }]);
   await openTool(player, 'Compêndio');
   const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
@@ -447,6 +452,8 @@ test('GM publishes a native loot definition and players filter by its category a
   await card.dblclick();
   const publicSheet = player.page.getByRole('dialog', { name: 'Jade do Sol', exact: true });
   await expect(publicSheet).toContainText('Lapidação antiga');
+  await publicSheet.getByRole('button', { name: 'Compartilhar descrição no chat' }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Jade do Sol\n\nUma joia de jade.' });
 });
 
 test('native definition edits the actual proficiency category and shows the saved rule to a player', async ({table:{gm,player}}) => {

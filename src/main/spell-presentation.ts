@@ -48,6 +48,7 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
     level, ritual, concentration, school, castingTime, range, components,
     ...(includeDefinition ? { definition: spell } : {}),
     duration: spell.duration, body: spell.description,
+    ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
     ...(damageTypes.length ? { damageTypes } : {}),
     ...(conditions.length ? { conditionReferences: conditions } : {}),
     ...(target !== undefined ? { target } : {}),

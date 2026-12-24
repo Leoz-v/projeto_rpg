@@ -83,6 +83,7 @@ export function toTidyItemSheetData(
     ...(metadata?.image ? { image: metadata.image } : {}),
     subtype,
     description,
+    ...(item?.chatDescription === undefined ? {} : { chatDescription: item.chatDescription }),
     quantity: line.quantity,
     equipped: line.equipped,
     attunement: line.attuned ? 'attuned' : line.requiresAttunement ? 'required' : 'none',

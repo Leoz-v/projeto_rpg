@@ -1,7 +1,7 @@
 import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, ToolCheckDialog, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
+import { TidyItemSheet, TidySettingsScope, ToolCheckDialog, itemSheetChatMessage, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
 import type { InventoryLine, DerivedSheet } from 'rules-engine';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import { inlineRolls } from '../../../shared/protocol/inline-rolls';
@@ -190,6 +190,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
     data: { characterId: ctx.character.id, source: { kind: 'inventory', instanceId: derived.instanceId, itemId: metadata.definition.id }, marker },
   }) : undefined;
   const extra = {
+    ...(ctx.canEdit ? { shareDescription: () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(item, original?.identification) } }) } : {}),
     rollDescription,
     rollMarkers,
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,

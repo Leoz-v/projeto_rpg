@@ -11,7 +11,7 @@ import { defaultFor, discriminatorOf, isObject, itemsOf, resolve, switchVariant,
 export type DefinitionTab = 'description' | 'details' | 'activities' | 'advancement' | 'effects';
 interface Group { title: string; tab: DefinitionTab; fields: readonly string[] }
 const group = (title: string, tab: DefinitionTab, ...fields: string[]): Group => ({ title, tab, fields });
-const DESCRIPTIONS = group('Descrição', 'description', 'description');
+const DESCRIPTIONS = group('Descrição', 'description', 'description', 'chatDescription');
 const LEVELS = group('Concessões por nível', 'advancement', 'levels');
 const GROUPS: Partial<Record<ContentKind, readonly Group[]>> = {
   species: [group('Características da espécie', 'details', 'creatureType', 'sizes', 'speed'), LEVELS],
@@ -108,22 +108,23 @@ function LevelProgression({ node, root, value, change, disabled, issues, idPrefi
   </section>;
 }
 
-function NativeDescription({value,change,remove,disabled,issues,idPrefix,maxLength}:{
-  value:string;change:(value:string)=>void;remove?:()=>void;disabled:boolean;issues:ReadonlyMap<string,string[]>;idPrefix:string;maxLength?:number|undefined;
+function NativeDescription({field='description',value,change,remove,disabled,issues,idPrefix,maxLength}:{
+  field?: 'description' | 'chatDescription'; value:string;change:(value:string)=>void;remove?:()=>void;disabled:boolean;issues:ReadonlyMap<string,string[]>;idPrefix:string;maxLength?:number|undefined;
 }) {
   const [preview,setPreview]=useState(false);
-  const id=idPrefix+'-description';
-  const error=issues.get('description')?.join(' · ');
+  const id=idPrefix+'-'+field;
+  const label=fieldLabel(field);
+  const error=issues.get(field)?.join(' · ');
   return <section className="definition-description">
     <div className="flexrow">
-      <span className="flex1 font-default-small color-text-lighter">Texto da descrição</span>
+      <span className="flex1 font-default-small color-text-lighter">{field==='description'?'Texto da descrição':'Texto alternativo para compartilhar no chat'}</span>
       <TooltipButton type="button" className="button button-secondary" title={preview?'Voltar à edição':'Prévia da descrição'} onClick={()=>{setPreview(value=>!value);}}>{preview?'Editar texto':'Prévia'}</TooltipButton>
     </div>
-    {preview ? <div className="editor"><EnrichedNpcDescription value={value}/></div> : <textarea id={id} className="item-description-editor" aria-label="Descrição" rows={9}
+    {preview ? <div className="editor"><EnrichedNpcDescription value={value}/></div> : <textarea id={id} className="item-description-editor" aria-label={label} rows={field==='description'?9:4}
       value={value} maxLength={maxLength} disabled={disabled} aria-invalid={!!error||undefined} aria-describedby={error?id+'-error':undefined}
       onChange={event=>{change(event.target.value);}}/>}
     {error&&<p className="error schema-error" id={id+'-error'}>{error}</p>}
-    {remove&&<button type="button" className="link danger schema-remove-optional" disabled={disabled} aria-label="Remover Descrição" onClick={remove}>Remover</button>}
+    {remove&&<button type="button" className="link danger schema-remove-optional" disabled={disabled} aria-label={'Remover '+label} onClick={remove}>Remover</button>}
   </section>;
 }
 
@@ -154,7 +155,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
             const present=Object.hasOwn(source,key);
             const required=shape.required?.includes(key)===true;
             const resolved=resolve(node,root);
-            if(key==='description'&&resolved.type==='string'&&(present||required)) return <NativeDescription key={key} value={typeof source[key]==='string'?source[key]:''}
+            if((key==='description'||key==='chatDescription')&&resolved.type==='string'&&(present||required)) return <NativeDescription key={key} field={key} value={typeof source[key]==='string'?source[key]:''}
               change={next=>{change({...source,[key]:next});}} {...(!required?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
               disabled={disabled} issues={issues} idPrefix={idPrefix} maxLength={resolved.maxLength}/>;
             if(TABLE_FIELDS.has(key)||isDeclarationList(node,root)) return <DeclarationTable key={key} node={node} root={root} value={source[key]} path={[key]} change={next=>{change({...source,[key]:next});}} disabled={disabled} issues={issues} idPrefix={idPrefix}/>;

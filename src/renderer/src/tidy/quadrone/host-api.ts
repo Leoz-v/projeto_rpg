@@ -405,7 +405,7 @@ export interface ProjetoRpgDerivedSheet {
   };
   features: readonly {
     source: { id: string; name: string; kind?: string };
-    feature: { id: string; name: string; description: string };
+    feature: { id: string; name: string; description: string; chatDescription?: string | undefined };
   }[];
   feats: readonly { source: { name: string } }[];
   pending?: readonly { source: { name: string }; choiceId: string; count: number }[];
@@ -454,6 +454,7 @@ export interface TidySpellPresentation {
   componentNote?: string;
   damageTypes?: readonly string[];
   body?: string;
+  chatDescription?: string;
   conditionReferences?: readonly TidyConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
 }

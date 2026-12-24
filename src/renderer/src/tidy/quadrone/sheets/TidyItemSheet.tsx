@@ -66,6 +66,7 @@ export interface TidyItemSheetProps {
   supportedTabs?: readonly ('description' | 'details' | 'activities' | 'advancement' | 'effects')[];
   rollMarkers?: ReadonlySet<string> | undefined;
   rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
+  shareDescription?: (() => Promise<string | null>) | undefined;
   onUseActivity?: (activityId: string) => void;
   /** Optional row-level host controls (targets, resource costs, rolls). Independent of definition editing. */
   renderActivityControls?: (activity: TidyItemActivity) => ReactNode;
@@ -163,6 +164,7 @@ function ItemSheetInstance({
   initialTab = 'description',
   supportedTabs,
   rollDescription,
+  shareDescription,
   rollMarkers,
   onUseActivity,
   renderActivityControls,
@@ -181,6 +183,15 @@ function ItemSheetInstance({
   if (requested && requested.request !== handledRequest) { setHandledRequest(requested.request); setActiveTab(requested.id); setUnlocked(true); }
   const nativeUnlocked = !!nativeDefinitionEditor && editMode;
   const [descriptionCopyError,setDescriptionCopyError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const shareBusy = useRef(false);
+  async function share(): Promise<void> {
+    if (!shareDescription || shareBusy.current) return;
+    shareBusy.current = true; setSharing(true); setDescriptionCopyError(null);
+    try { setDescriptionCopyError(await shareDescription()); }
+    catch (error) { setDescriptionCopyError(error instanceof Error ? error.message : String(error)); }
+    finally { shareBusy.current = false; setSharing(false); }
+  }
   const unlocked = canEdit && onChange !== undefined && editMode;
   const referenceUnlocked = !!referenceEditor && editMode;
   const sheetElementId=useId();
@@ -324,6 +335,7 @@ function ItemSheetInstance({
                   </div>{nativeDefinitionEditor.panels.description}</> : <><div>
                     <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
                         <span className="flex1">Descrição</span>
+                        {shareDescription && !unlocked && <button type="button" className="button button-borderless button-icon-only" title="Enviar descrição visível ao chat (usa o texto alternativo quando definido)" aria-label="Compartilhar descrição no chat" disabled={sharing || selectedTab !== 'description'} onClick={() => { void share(); }}><i className="fas fa-comment" aria-hidden="true"/></button>}
                         <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={nativeDefinitionEditor||definitionPreview?plainNpcDescription(item.description??''):undefined} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={(canEdit && onChange && !unlocked) || (nativeDefinitionEditor && !nativeUnlocked) ? () => setUnlocked(true) : undefined} />
                       </h4>

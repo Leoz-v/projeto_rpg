@@ -401,6 +401,7 @@ export interface SpellPresentation {
   componentNote?: string;
   damageTypes?: readonly string[];
   body?: string;
+  chatDescription?: string;
   conditionReferences?: readonly SheetConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
 }

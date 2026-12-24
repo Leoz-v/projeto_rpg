@@ -29,6 +29,8 @@ const itemBase = {
   id: IdSchema,
   name: TextSchema,
   description: z.string().optional(),
+  /** Texto opcional para compartilhar no chat; não é uma ação nem uma regra. */
+  chatDescription: z.string().max(2000).optional(),
   weight: z.number().nonnegative().optional(),
   cost: CostSchema.optional(),
   /** Vendido em lote: `weight` e `cost` valem para este número de unidades (ex.: 20 flechas). */

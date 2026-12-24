@@ -157,6 +157,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     subtype: item.kind === 'weapon' || magic?.category === 'weapon' ? 'weapon' : item.kind === 'tool' ? 'tool'
       : (item.kind === 'gear' || item.kind === 'magic_item') && item.consumable ? 'consumable' : 'equipment',
     ...(item.description === undefined ? {} : { description: item.description }),
+    ...(item.chatDescription === undefined ? {} : { chatDescription: item.chatDescription }),
     ...(item.weight === undefined ? {} : { weight: item.weight }),
     ...(item.cost === undefined ? {} : { price: { value: item.cost.amount, denomination: item.cost.coin } }),
     ...(item.kind === 'weapon' ? {
@@ -324,6 +325,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     const parsed = z.strictObject({
       name: z.string().trim().min(1).max(200).optional(),
       description: z.string().max(12000).optional(),
+      chatDescription: z.string().max(2000).optional(),
       details: z.strictObject({
         baseItemId: z.literal(magic.baseItemId).optional(),
         magicalBonus: HomebrewArmorBonusSchema,
