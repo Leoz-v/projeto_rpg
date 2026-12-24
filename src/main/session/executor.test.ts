@@ -674,8 +674,8 @@ describe('HostSession: characters', () => {
 });
 
 describe('HostSession: inventory', () => {
-  function withCharacter(): { session: HostSession; id: string } {
-    const session = setup();
+  function withCharacter(overrides: Partial<SessionDeps> = {}): { session: HostSession; id: string } {
+    const session = setup(overrides);
     session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
     return { session, id: Object.keys(session.state.characters)[0] ?? '' };
   }
@@ -705,6 +705,26 @@ describe('HostSession: inventory', () => {
     expect(applied(session.handle(GM.playerId, { kind: 'inventory.update', data: reveal }))).toBe(true);
     expect(items(session, id)[0]).toMatchObject({ instanceId, itemId: 'rope', identification: reveal.identification });
     expect(rejection(session.handle(GM.playerId, { kind: 'inventory.update', data: reveal }))).toBe('rule_violation');
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('only lets the GM set and clear training on a physical weapon or armor instance', () => {
+    const { session, id } = withCharacter({ item: itemId => compendium.items.find(item => item.id === itemId), itemProblems: entry => inventoryEntryProblems(entry, compendium) });
+    const add = (itemId: string) => session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId } });
+    expect(applied(add('longsword'))).toBe(true);
+    const instanceId = items(session, id)[0]?.instanceId ?? '';
+    const update = { characterId: id, instanceId, trainingOverride: false, expectedTrainingOverride: null };
+    expect(rejection(session.handle(ANA.playerId, { kind: 'inventory.update', data: update }))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'inventory.update', data: update }))).toBe(true);
+    expect(items(session, id)[0]?.trainingOverride).toBe(false);
+    expect(rejection(session.handle(GM.playerId, { kind: 'inventory.update', data: update }))).toBe('rule_violation');
+    expect(applied(add('longsword'))).toBe(true);
+    expect(items(session, id)).toHaveLength(2);
+    expect(items(session, id)[1]?.trainingOverride).toBeUndefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'inventory.update', data: { ...update, trainingOverride: null, expectedTrainingOverride: false } }))).toBe(true);
+    expect(items(session, id)[0]?.trainingOverride).toBeUndefined();
+    expect(applied(add('rope'))).toBe(true);
+    expect(rejection(session.handle(GM.playerId, { kind: 'inventory.update', data: { ...update, instanceId: items(session, id)[2]?.instanceId ?? '' } }))).toBe('rule_violation');
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 

@@ -431,11 +431,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         quantity: QuantitySchema.optional(),
         identification: ItemIdentificationSchema.optional(),
         expectedIdentification: ItemIdentificationSchema.nullable().optional(),
+        trainingOverride: z.boolean().nullable().optional(),
+        expectedTrainingOverride: z.boolean().nullable().optional(),
         /** Vincula a arma ao pacto (`true`, desfazendo o vínculo anterior) ou desfaz (nota 0104). */
         pact: z.boolean().optional(),
       })
-      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined || d.identification !== undefined, { message: 'nada para alterar' })
-      .refine(d => (d.identification !== undefined) === (d.expectedIdentification !== undefined), { message: 'Informe a identificação anterior' }),
+      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined || d.identification !== undefined || d.trainingOverride !== undefined, { message: 'nada para alterar' })
+      .refine(d => (d.identification !== undefined) === (d.expectedIdentification !== undefined), { message: 'Informe a identificação anterior' })
+      .refine(d => (d.trainingOverride !== undefined) === (d.expectedTrainingOverride !== undefined), { message: 'Informe o treinamento anterior' }),
   }),
   z.strictObject({
     kind: z.literal('feature.use'),

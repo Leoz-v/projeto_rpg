@@ -82,6 +82,11 @@ export function reconcileInventoryEntry(entry: InventoryEntry, before: Item, aft
     changes.push('deixa de ser a arma do pacto');
   }
 
+  // A exceção pertence ao tipo físico que o mestre avaliou.
+  if (next.trainingOverride !== undefined && physicalKind(before, entry, compendium) !== physicalKind(after, next, compendium)) {
+    return { entry, changes, problem: 'Remova a exceção de treinamento antes de mudar o tipo físico da cópia.' };
+  }
+
   // Sintonização.
   const attunes = magic ? magic.attunement !== undefined : after.activation === 'attuned';
   if (next.attuned && !attunes) {

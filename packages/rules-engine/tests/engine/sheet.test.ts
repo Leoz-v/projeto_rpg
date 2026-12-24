@@ -61,6 +61,40 @@ describe('armor class', () => {
   });
 });
 
+describe('item instance training overrides', () => {
+  it('overrides only the selected weapon and preserves inherited proficiency on other copies', () => {
+    const sheet = derive({ inventory: { items: [
+      { instanceId: 'normal', itemId: 'longsword', equipped: true },
+      { instanceId: 'override', itemId: 'longsword', equipped: true, trainingOverride: false },
+    ] } });
+    const normal = sheet.attacks.find(a => a.instanceId === 'normal');
+    const override = sheet.attacks.find(a => a.instanceId === 'override');
+    if (!normal || !override) throw new Error('Missing weapon attacks');
+    expect(normal.proficient).toBe(true);
+    expect(override.proficient).toBe(false);
+    expect(normal.attack.total - override.attack.total).toBe(2);
+    expect(override.mastery?.available).toBe(false);
+    const trained = derive({ steps: wizardSteps, inventory: { items: [{ instanceId: 'w', itemId: 'longsword', equipped: true, trainingOverride: true }] } });
+    expect(trained.attacks.find(a => a.instanceId === 'w')?.proficient).toBe(true);
+    expect(trained.proficiencies.weapons).not.toContain('longsword');
+  });
+
+  it('changes actual shield AC and armor penalties without granting global training', () => {
+    const sheet = derive({ steps: wizardSteps, inventory: { items: [
+      { instanceId: 's', itemId: 'shield', equipped: true, trainingOverride: true },
+      { instanceId: 'a', itemId: 'chain_mail', equipped: true, trainingOverride: true },
+    ] } });
+    expect(sheet.ac.total).toBe(18);
+    expect(sheet.issues.map(i => i.code)).not.toContain('shield_untrained');
+    expect(sheet.spellcasting.canCast).toBe(true);
+    expect(sheet.saves.dex.roll.mode).toBe('normal');
+    expect(sheet.proficiencies.armor).not.toContain('heavy');
+    const untrained = derive({ inventory: { items: [{ instanceId: 'a', itemId: 'chain_mail', equipped: true, trainingOverride: false }] } });
+    expect(untrained.spellcasting.canCast).toBe(false);
+    expect(untrained.saves.dex.roll.mode).toBe('disadvantage');
+  });
+});
+
 describe('armor training', () => {
   it('gives disadvantage on STR/DEX d20 tests and blocks spellcasting', () => {
     const sheet = derive({ steps: wizardSteps, inventory: { items: [{ instanceId: 'a', itemId: 'chain_mail', equipped: true }] } });

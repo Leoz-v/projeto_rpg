@@ -76,6 +76,14 @@ describe('published item changes (note 0248)', () => {
     expect(result.changes).toEqual([`a variante passa a ser ${first.name}`, 'o item base passa a ser Longsword']);
   });
 
+  it('preserves explicit training and refuses revising a trained copy into another physical type', () => {
+    const before = homebrew(generic);
+    const copy = entry({ variantId: before.variants[0]?.id, baseItemId: 'longsword', trainingOverride: false });
+    expect(reconcileInventoryEntry(copy, before, { ...before, name: 'Revised' }, compendiumWith(before)).entry).toBe(copy);
+    const after: MagicItem = { ...before, base: { kind: 'armor', ids: [], categories: ['light'] } };
+    expect(reconcileInventoryEntry(copy, before, after, compendiumWith(after)).problem).toContain('treinamento');
+  });
+
   it('unequips and unbinds the pact weapon when the base stops being a weapon', () => {
     const before = homebrew(generic);
     const after: MagicItem = { ...before, base: { kind: 'armor', ids: [], categories: ['light'] } };

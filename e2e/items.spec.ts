@@ -103,6 +103,36 @@ test('GM reveals an unidentified inventory instance in the native item sheet', a
   expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)).toMatchObject({ itemId: 'ring_of_protection', quantity: 1 });
 });
 
+test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'longsword' } });
+  const inventory = await openInventory(player, 'Thorin');
+  const sword = tidyRow(inventory, 'Longsword');
+  await sword.getByRole('checkbox', { name: 'equipado', exact: true }).click();
+  const instanceId = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'longsword')?.instanceId;
+  if (!instanceId) throw new Error('Missing sword');
+  const attack = async () => {
+    const result = await player.page.evaluate(characterId => (window as unknown as { vtt: VttApi }).vtt.characterSheet(characterId), id);
+    return result.ok ? result.value.sheet?.attacks.find(row => row.instanceId === instanceId) : undefined;
+  };
+  await expect.poll(attack).toMatchObject({ proficient: true });
+  const before = await attack();
+  if (!before) throw new Error('Missing attack');
+  await sword.locator('button.item-name').click();
+  await sword.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const playerDialog = player.page.getByRole('dialog', { name: 'Longsword', exact: true });
+  await expect(playerDialog.getByLabel('Treinamento nesta instância')).toHaveCount(0);
+  const gmInventory = await openInventory(gm, 'Thorin');
+  const gmSword = tidyRow(gmInventory, 'Longsword');
+  await gmSword.locator('button.item-name').click();
+  await gmSword.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const gmDialog = gm.page.getByRole('dialog', { name: 'Longsword', exact: true });
+  await gmDialog.getByLabel('Treinamento nesta instância').selectOption('untrained');
+  await expect.poll(attack).toMatchObject({ proficient: false, mastery: { available: false }, attack: { total: before.attack.total - 3 } });
+  await gmDialog.getByLabel('Treinamento nesta instância').selectOption('inherit');
+  await expect.poll(attack).toMatchObject({ proficient: true, attack: { total: before.attack.total } });
+});
+
 test('native item attack activity targets a token and the Host resolves the attack', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });

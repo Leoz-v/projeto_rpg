@@ -169,6 +169,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   const classIds = build.classes.map((c) => c.classId);
   const spellcaster = classIds.some((id) => find(compendium.classes, id)?.spellcasting !== undefined);
   const entries = resolveInventory(inventory, compendium, { classIds, spellcaster }, issues);
+  const trainingOverride = new Map(entries.map(({ entry }) => [entry.instanceId, entry.trainingOverride]));
   const worn = melded ? [] : entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category !== 'shield');
   const shields = melded ? [] : entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category === 'shield');
   if (worn.length > 1) issues.push({ severity: 'error', code: 'multiple_armor', message: 'Só é possível vestir uma armadura por vez.' });
@@ -242,10 +243,10 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     proficiencyEffects.some(({ effect }) => effect.type === 'grant_proficiency' && effect.category === category && effect.id === id);
   /** Treinado com a armadura/escudo desta entrada: pela categoria, ou pelo próprio item (`id: self`). */
   const trainedWith = (instanceId: string, category: 'light' | 'medium' | 'heavy' | 'shield'): boolean =>
-    has('armor', category) ||
+    trainingOverride.get(instanceId) ?? (has('armor', category) ||
     proficiencyEffects.some(
       ({ effect, refKey }) => effect.type === 'grant_proficiency' && effect.category === 'armor' && effect.id === 'self' && refKey === `item:${instanceId}`,
-    );
+    ));
 
   const shieldTrained = shields.every(({ entry }) => trainedWith(entry.instanceId, 'shield'));
   if (shields.length && !shieldTrained) {
@@ -821,7 +822,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     // O maior modificador entre os permitidos; empate fica com o primeiro (o atributo normal da arma).
     const ability = replacing ?? allowed.reduce((best, a) => (mod(a) > mod(best) ? a : best));
     // Toda criatura é proficiente com o Ataque Desarmado (SRD 5.2.1, "Unarmed Strike").
-    const proficient = unarmed || pact !== undefined || weaponProficient(weapon, instanceId);
+    const proficient = unarmed || (trainingOverride.get(instanceId) ?? (pact !== undefined || weaponProficient(weapon, instanceId)));
     const attackCtx: RollContext = {
       attack: { kind: weapon.attackKind, properties: weapon.properties, category: weapon.category, weaponId: weapon.id, twoHanded: weapon.properties.includes('two_handed'), ability },
     };
@@ -874,7 +875,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       versatileDieMinimum: versatileCtx ? dieMinimum(versatileCtx) : undefined,
       range: weapon.range,
       reach: weapon.attackKind === 'melee' ? DEFAULT_REACH + (weapon.properties.includes('reach') ? REACH_BONUS : 0) : 0,
-      ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: weaponMasteries.includes(weapon.id) } }),
+      ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: trainingOverride.get(instanceId) !== false && weaponMasteries.includes(weapon.id) } }),
       light: weapon.properties.includes('light'),
       ...(pact ? { pact: true } : {}),
       ...(otherTypes.length > 0 ? { damageTypes: otherTypes } : {}),
