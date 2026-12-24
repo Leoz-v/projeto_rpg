@@ -33,6 +33,9 @@ export interface NativeItemDefinitionEditor {
   controls: ReactNode;
   name: string;
   nameError?: string;
+  /** Live native records can start locked or have an immutable display name. */
+  initiallyUnlocked?: boolean;
+  nameReadOnly?: boolean;
   counts?: Partial<Record<'activities' | 'advancement' | 'effects', number>>;
   onNameChange: (name: string) => void;
   panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
@@ -57,6 +60,8 @@ export interface TidyItemSheetProps {
   /** Native progression controls, separate from editable compendium definitions. */
   advancementPanel?: ReactNode;
   initialTab?: 'description' | 'details' | 'advancement';
+  /** Native records expose only the tabs present in their domain. */
+  supportedTabs?: readonly ('description' | 'details' | 'activities' | 'advancement' | 'effects')[];
   rollMarkers?: ReadonlySet<string> | undefined;
   rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
   onUseActivity?: (activityId: string) => void;
@@ -154,6 +159,7 @@ function ItemSheetInstance({
   instancePanel,
   advancementPanel,
   initialTab = 'description',
+  supportedTabs,
   rollDescription,
   rollMarkers,
   onUseActivity,
@@ -169,7 +175,7 @@ function ItemSheetInstance({
   const [handledRequest, setHandledRequest] = useState<number | undefined>();
   const requested = nativeDefinitionEditor?.selectedTab;
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
-  const [editMode, setUnlocked] = useState(nativeDefinitionEditor !== undefined);
+  const [editMode, setUnlocked] = useState(nativeDefinitionEditor !== undefined && nativeDefinitionEditor.initiallyUnlocked !== false);
   if (requested && requested.request !== handledRequest) { setHandledRequest(requested.request); setActiveTab(requested.id); setUnlocked(true); }
   const nativeUnlocked = !!nativeDefinitionEditor && editMode;
   const [descriptionCopyError,setDescriptionCopyError] = useState<string | null>(null);
@@ -198,7 +204,8 @@ function ItemSheetInstance({
     { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt', itemCount: () => nativeDefinitionEditor?.counts?.effects ?? definitionPreview?.counts?.effects ?? item.effects?.length ?? 0 },
   ];
   const configuredTabs = useConfiguredTabs([...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))], { documentName: 'Item', type: item.subtype, id: item.id });
-  const tabs = nativeDefinitionEditor ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']]) : configuredTabs;
+  const tabs = (nativeDefinitionEditor ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']]) : configuredTabs)
+    .filter(tab => !supportedTabs || supportedTabs.some(id => id === tab.id));
   const selectedTab = tabs.some(tab => tab.id === activeTab) ? activeTab : tabs[0]?.id ?? 'description';
   if (activeTab !== selectedTab) setActiveTab(selectedTab);
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
@@ -256,7 +263,7 @@ function ItemSheetInstance({
 
       <main className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
         <div className="item-name-wrapper flexrow">
-          {nativeUnlocked && nativeDefinitionEditor ? (
+          {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
             <input type="text" className="document-name" aria-label="Nome do item"
               disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
               aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}

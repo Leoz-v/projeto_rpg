@@ -32,6 +32,7 @@ export function itemDetailText(subtype:TidyItemSheetData['subtype'],key:string,v
   if(typeof value==='number')return String(value);
   const spec=ITEM_SUBTYPE_FIELDS[subtype].find(field=>field.key===key);
   const option=spec?.options?.find(option=>option.value===value);
+  if(key==='facilitySize') return ({cramped:'Apertada',roomy:'Espaçosa',vast:'Vasta'} as Record<string,string>)[value] ?? value;
   if(option)return option.label;
   if(key==='school')return itemSchool(value)?.label??value;
   if(key==='damageType')return damageLabel(value);
@@ -91,6 +92,8 @@ export function itemSidebarFacts(item:TidyItemSheetData):ItemFactGroup[] {
     case 'background':groups.push(group('Antecedente',f('abilityScores','Atributos','Opções de atributos do antecedente.'),f('originFeat','Talento','Talento de origem concedido.'),f('skills','Perícias','Proficiências concedidas, sem presumir escolhas.'),f('tool','Ferramenta','Ferramenta concedida.')));break;
     case 'feat':groups.push(group('Talento',f('prerequisites','Pré-requisitos','Requisitos declarados.'),f('repeatable','Repetível','Permite escolher o talento mais de uma vez.')));break;
     case 'tool':groups.push(group('Ferramenta',f('ability','Atributo','Atributo padrão de testes com esta ferramenta.')));break;
+    case 'facility':groups.push(group('Instalação',f('facilityType','Tipo','Tipo da instalação.'),f('facilitySize','Tamanho','Tamanho declarado da instalação.'),f('minLevel','Nível mínimo','Requisito do modelo.'),f('hirelings','Ajudantes','Quantidade declarada, não personagens individuais.'),f('defenders','Defensores','Quantidade registrada na instalação.'),f('disabled','Desativada','Estado operacional registrado.'),f('Dias restantes','Obra (dias)','Dias restantes registrados pelo Host.'),f('order','Ordem','Ordem declarada pelo Host ou pelo modelo.')));break;
+    case 'renown':groups.push(group('Renome',f('organization','Facção','Facção cadastrada.'),f('renownLevel','Pontuação','Renome registrado para este personagem.'),f('rank','Patente','Patente registrada para este personagem.')));break;
     case 'loot':groups.push(group('Saque',f('origin','Origem','Procedência declarada.')));break;
   }
   return groups.filter(entry=>entry.rows.length);

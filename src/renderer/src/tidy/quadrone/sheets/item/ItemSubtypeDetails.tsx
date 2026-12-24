@@ -234,9 +234,9 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       label: 'Tamanho',
       kind: 'select',
       options: [
-        { value: 'cramped', label: 'Apertada (4 q.)' },
-        { value: 'roomy', label: 'Espaçosa (16 q.)' },
-        { value: 'vast', label: 'Vasta (36 q.)' },
+        { value: 'cramped', label: 'Apertada' },
+        { value: 'roomy', label: 'Espaçosa' },
+        { value: 'vast', label: 'Vasta' },
       ],
     },
     { key: 'minLevel', label: 'Nível Mínimo', kind: 'number' },

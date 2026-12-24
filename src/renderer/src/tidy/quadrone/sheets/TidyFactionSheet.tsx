@@ -17,6 +17,7 @@ export interface TidyFactionSheetProps {
   faction: TidyFactionSheetData;
   isGm?: boolean;
   onOpenMember?: (memberId: string) => void;
+  onOpenRenown?: (memberId: string) => void;
   onRemoveMember?: (memberId: string) => void;
   /** Authoritative editing controls supplied by the host. */
   managementPanel?: ReactNode;
@@ -41,6 +42,7 @@ function FactionSheetInstance({
   faction,
   isGm = false,
   onOpenMember,
+  onOpenRenown,
   onRemoveMember,
   managementPanel,
   relationshipsPanel,
@@ -170,7 +172,7 @@ function FactionSheetInstance({
                               {m.rank ?? '—'}
                             </span>
                             <span className="tidy-table-cell faction-renown-column font-data-medium color-text-gold" data-tidy-column-key="renown">
-                              {m.renown ?? '—'}
+                              {onOpenRenown && m.renown !== undefined ? <button type="button" className="unbutton font-data-medium color-text-gold" aria-label={`Abrir renome de ${m.name}`} onClick={()=>onOpenRenown(m.id)}>{m.renown}</button> : m.renown ?? '—'}
                             </span>
                           </div>
                         ))
