@@ -177,7 +177,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // sem custo que não são consumidos; ritual e uso gratuito não dispensam.
   const subtle = meta !== undefined && data.metamagic?.options.includes('subtle') === true;
   const materialPlan = planSpellMaterials((spell.materialRequirements ?? []).filter(row => !subtle || row.costGp > 0 || row.consumed),
-    character.inventory, id => ctx.deps.item(id));
+    character.form && !character.form.keepItems ? undefined : character.inventory, id => ctx.deps.item(id));
   if (materialPlan.problem) throw violation(materialPlan.problem);
   if (materialPlan.spent.size) ops.push({ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items'), value: consumeSpellMaterials(character.inventory, materialPlan).items });
   notes.push(...materialPlan.statuses.map(row => row.label + ': ' + String(row.quantity) + (row.consumed ? ' consumidos' : ' usados sem consumo')).map(note => note.slice(0, 200)));
@@ -581,8 +581,7 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
     const known = options.find((s) => s.spellId === id);
     const spell = ctx.deps.spell(id);
     if (!block || !known || !spell) throw violation(`${token.name} não conjura essa magia${data.actionId !== undefined ? ' por essa ação' : ''}`);
-    const exemption = npcComponentExemption(block.creature.actions.find(action => action.id === known.sourceActionId)?.description, known.note);
-    return { known, spell, cr: block.creature.cr, materialExempt: exemption !== undefined };
+    return { known, spell, cr: block.creature.cr };
   });
   const [first] = casts;
   if (!first) throw violation('Escolha a magia');
@@ -605,15 +604,7 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
   // Cada magia parte do estado da anterior (a Concentração da segunda substitui a da primeira).
   return ctx.inSequence(
     useOps,
-    casts.map((cast, index) => () => {
-      const current = ctx.token(token.id);
-      const stock = current.npcInventory;
-      const plan = planSpellMaterials(cast.materialExempt ? [] : cast.spell.materialRequirements ?? [], stock?.inventory, id => ctx.deps.item(id));
-      if (plan.problem) throw violation(plan.problem);
-      const costs: PatchOp[] = plan.spent.size && stock ? [{ op: 'replace', path: toPointer('tokens', token.id, 'npcInventory'),
-        value: inventoryValue(stock, stock.revision + 1, consumeSpellMaterials(stock.inventory, plan)) }] : [];
-      return ctx.inSequence(costs, [() => monsterCast(ctx, playerId, token, cast, casts.length > 1 ? `${index + 1}ª de ${casts.length}` : undefined, undefined, data.effects ? { role, effects: data.effects } : undefined)]);
-    }),
+    casts.map((cast, index) => () => monsterCast(ctx, playerId, token, cast, casts.length > 1 ? `${index + 1}ª de ${casts.length}` : undefined, undefined, data.effects ? { role, effects: data.effects } : undefined)),
   );
 }
 
@@ -635,6 +626,15 @@ function monsterCast(
 ): PatchOp[] {
   const { known, spell } = cast;
   const current = ctx.token(token.id);
+  // Every path producing a cast record passes here, including Multiattack.
+  // Casting through an item intentionally uses only its own cost.
+  const creature = !source ? ctx.blockOf(current) : undefined;
+  const exemption = npcComponentExemption(creature?.actions.find(action => action.id === known.sourceActionId)?.description, known.note);
+  const stock = current.form || current.shift ? undefined : current.npcInventory;
+  const materialPlan = planSpellMaterials(source || exemption ? [] : spell.materialRequirements ?? [], stock?.inventory, id => ctx.deps.item(id));
+  if (materialPlan.problem) throw violation(materialPlan.problem);
+  const materialOps: PatchOp[] = materialPlan.spent.size && stock ? [{ op: 'replace', path: toPointer('tokens', token.id, 'npcInventory'),
+    value: inventoryValue(stock, stock.revision + 1, consumeSpellMaterials(stock.inventory, materialPlan)) }] : [];
   const level = known.level ?? spell.level;
   const concentration = spell.concentration && !known.noConcentration;
   const base = ctx.entryBase(playerId);
@@ -681,6 +681,7 @@ function monsterCast(
         : {}),
     }),
     ...concentrationOps,
+    ...materialOps,
   ];
   return resolve ? ctx.inSequence(castOps, [...resolve.effects].sort((a, b) => a.part - b.part).map(effect => () => useSpellEffect(ctx, playerId, resolve.role, { ...effect, entryId: base.id }))) : castOps;
 }

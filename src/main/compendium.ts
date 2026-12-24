@@ -169,7 +169,7 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
     const spell = spells.find((x) => x.id === s.spellId);
     if (!spell) return [];
     const exemption = npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note);
-    const materialPlan = planSpellMaterials(exemption ? [] : spell.materialRequirements ?? [], token?.npcInventory?.inventory, id => items.find(item => item.id === id));
+    const materialPlan = planSpellMaterials(exemption ? [] : spell.materialRequirements ?? [], token?.form || token?.shift ? undefined : token?.npcInventory?.inventory, id => items.find(item => item.id === id));
     return [
       {
         spellId: s.spellId,
