@@ -2,8 +2,8 @@ import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { TidyItemSheetData } from '../tidy';
 
 import { activityTime, activityDescription } from './item-activity-presentation';
-import { sharedActivityUses } from './activity-resources';
-type Activity = NonNullable<TidyItemSheetData['activities']>[number] & { uses?: ReturnType<typeof sharedActivityUses> };
+import { independentActivityUses, sharedActivityUses } from './activity-resources';
+type Activity = NonNullable<TidyItemSheetData['activities']>[number];
 
 export type InventoryActivityAction = { kind: 'attack' | 'use' | 'scroll' | 'summon' } | { kind: 'spell'; spellId: string } | { kind: 'named'; activityId: string };
 
@@ -24,8 +24,8 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
     const time = activityTime(activity.time);
     rows.push({ id: 'use:' + activity.id, name: activity.name, type: 'utility',
       ...(time ? { activation: time } : {}),
-      ...(activity.use.charges !== undefined && line.charges ? { uses: sharedActivityUses(line.charges) } : {}),
-      description: activityDescription(activity),
+      ...(activity.uses ? { uses: independentActivityUses(activity.uses) } : activity.use.charges !== undefined && line.charges ? { uses: sharedActivityUses(line.charges) } : {}),
+      description: [activityDescription(activity), activity.uses && activity.use.charges !== undefined && line.charges ? `Cargas compartilhadas: ${line.charges.available}/${line.charges.max}` : undefined].filter(Boolean).join(' · '),
     });
   }
   if (line.summon) {

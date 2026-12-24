@@ -481,3 +481,37 @@ test('GM configures the activation and unit consumption of a named activity in t
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { activities: [{ id: 'bandage', quantity: 2, costs: [{ kind: 'material', itemId: 'rope', quantity: 3 }] }] } }]);
 });
+
+test('GM configures independent activity uses in the native item editor', async ({ table: { gm, player } }) => {
+  const created = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'content.create', data: { content: { kind: 'item', definition: {
+      id: 'homebrew_medical_kit', name: 'Kit médico', kind: 'gear', activation: 'carried', effects: [], consumable: false, contents: [],
+      activities: [{ id: 'bandage', name: 'Curativo', activation: 'carried', time: 'action', quantity: 0, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } }, { id: 'inspect', name: 'Inspeção', activation: 'carried', quantity: 0, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } }],
+    } } },
+  }));
+  expect(created).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const hub = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await hub.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Kit médico' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Kit médico', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByRole('tab', { name: /^Atividades/ }).click();
+  const activities = editor.getByRole('region', { name: 'Atividades de uso', exact: true });
+  await activities.getByRole('button', { name: 'Curativo', exact: true }).click();
+  await activities.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
+  await activities.getByLabel('Quantidade', { exact: true }).fill('0');
+  const costs = activities.getByRole('region', { name: 'Custos adicionais', exact: true });
+  await costs.getByRole('button', { name: 'Adicionar em Custos adicionais' }).click();
+  await costs.getByLabel('Tipo a adicionar', { exact: true }).selectOption({ label: 'Material do inventário' });
+  await costs.getByLabel('Item', { exact: true }).selectOption({ label: 'Rope' });
+  await costs.getByLabel('Quantidade', { exact: true }).fill('3');
+  await activities.getByRole('button', { name: 'Inspeção', exact: true }).click();
+  await activities.getByRole('button', { name: 'Adicionar Usos', exact: true }).click();
+  await activities.getByLabel('Máximo', { exact: true }).fill('2');
+  await activities.getByLabel('Recuperação', { exact: true }).selectOption({ label: 'Descanso curto' });
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { activities: [{ id: 'bandage', activation: 'equipped', quantity: 0, costs: [{ kind: 'material', itemId: 'rope', quantity: 3 }] }, { id: 'inspect', uses: { max: 2, recovery: 'short_rest' } }] } });
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { activities: [{ id: 'bandage', quantity: 0, costs: [{ kind: 'material', itemId: 'rope', quantity: 3 }] }, { id: 'inspect', uses: { max: 2, recovery: 'short_rest' } }] } }]);
+});

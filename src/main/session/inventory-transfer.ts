@@ -18,7 +18,7 @@ export function transferItem(ctx: Pick<SessionContext, 'deps'>, source: Stock, t
   if (!entry || entry.quantity !== expectedQuantity || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY || quantity > entry.quantity) throw violation('Quantidade alterada ou inválida');
   requireInactiveItem(entry);
   check?.(entry);
-  if (quantity !== entry.quantity && (entry.chargesSpent !== undefined || chargedItem(ctx.deps.item(entry.itemId)))) throw violation('Transfira a entrada com cargas inteira');
+  if (quantity !== entry.quantity && (entry.chargesSpent !== undefined || Object.values(entry.activityUsesSpent ?? {}).some(spent => spent > 0) || chargedItem(ctx.deps.item(entry.itemId)))) throw violation('Transfira a entrada com cargas ou usos gastos inteira');
   const moved = { ...entry, quantity, instanceId: quantity === entry.quantity ? entry.instanceId : ctx.deps.newId() };
   if (target.items.some((item) => item.instanceId === moved.instanceId)) throw violation('Instância repetida no destino');
   if (quantity === entry.quantity) source.items.splice(index, 1);

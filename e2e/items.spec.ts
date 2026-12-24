@@ -604,3 +604,35 @@ test('named item activities share one item and charge the configured quantity', 
   expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'rope')?.quantity).toBe(1);
   expect((await stateOf(gm)).characters[id]?.resourcesSpent.second_wind).toBe(1);
 });
+
+
+test('independent activity uses refresh after the configured rest', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(gm, { kind: 'content.create', data: { content: { kind: 'item', definition: {
+    id: 'homebrew_recovery_kit', name: 'Kit de recuperação', kind: 'gear', activation: 'carried', effects: [], contents: [], consumable: false,
+    activities: [
+      { id: 'restore', name: 'Restaurar', activation: 'carried', quantity: 0, uses: { max: 1, recovery: 'short_rest' }, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'reserve', name: 'Reserva', activation: 'carried', quantity: 0, uses: { max: 2, recovery: 'dawn' }, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+    ],
+  } } } });
+  const draft = itemDrafts0(await stateOf(gm));
+  if (!draft) throw new Error('Missing item draft');
+  await send(gm, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } });
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'homebrew_recovery_kit' } });
+  await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 10 } } });
+  const inventory = await openInventory(player, 'Thorin');
+  const activities = await openItemActivities(player, inventory, 'Kit de recuperação');
+  const restore = activities.locator('[data-activity-id="use:restore"]');
+  const reserve = activities.locator('[data-activity-id="use:reserve"]');
+  await expect(restore).toContainText('1/1');
+  await expect(reserve).toContainText('2/2');
+  await restore.getByRole('button', { name: 'Usar Restaurar' }).click();
+  await restore.getByRole('button', { name: 'Confirmar uso' }).click();
+  await expect(restore).toContainText('0/1');
+  await expect(restore.getByRole('button', { name: 'Usar atividade' })).toBeDisabled();
+  await expect(reserve).toContainText('2/2');
+  await send(gm, { kind: 'rest.start', data: { kind: 'short', characterIds: [id] } });
+  await send(gm, { kind: 'rest.finish', data: {} });
+  await expect(restore).toContainText('1/1');
+  await expect(restore.getByRole('button', { name: 'Usar atividade' })).toBeEnabled();
+});

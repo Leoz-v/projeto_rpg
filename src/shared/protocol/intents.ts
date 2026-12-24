@@ -473,6 +473,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('item.charges'),
     data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, change: z.enum(['spend', 'restore']), amount: z.int().min(1).max(50) }),
   }),
+  z.strictObject({ kind: z.literal('item.activityUses'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, activityId: IdSchema, expectedAvailable: z.int().min(0).max(1000), available: z.int().min(0).max(1000) }) }),
   z.strictObject({ kind: z.literal('items.dawn'), data: z.strictObject({}) }),
   z.strictObject({
     kind: z.literal('item.use'),

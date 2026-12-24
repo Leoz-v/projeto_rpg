@@ -1,5 +1,5 @@
 import { withRecordedDamageTerms } from './damage-playback';
-import { applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, planActivityCosts, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { activityUsesAvailable, applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, planActivityCosts, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { modifierDiceFields } from './d20-playback';
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
@@ -188,12 +188,15 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     characterName: character.name,
     itemName: name.slice(0, 100),
     left,
+    ...(activity?.uses ? { activityUses: { available: activityUsesAvailable(activity, entry) - 1, max: activity.uses.max } } : {}),
     ...(extraCosts?.statuses.length ? { costs: extraCosts.statuses.map(cost => ({ label: cost.label, amount: cost.amount, left: cost.available - cost.amount })) } : {}),
     ...(use.duration !== undefined ? { duration: use.duration } : {}),
     description: (item.description ?? name).slice(0, 6000),
     ...(table ? { table } : {}),
   };
   const spend: PatchOp[] = !consumed ? [] : [left > 0 ? { op: 'replace', path: `${path}/quantity`, value: left } : { op: 'remove', path }];
+  if (activity?.uses) spend.push({ op: entry.activityUsesSpent === undefined ? 'add' : 'replace', path: path + '/activityUsesSpent',
+    value: { ...entry.activityUsesSpent, [activity.id]: activity.uses.max - activityUsesAvailable(activity, entry) + 1 } });
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
   if (charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, charges));
   const first = [ctx.appendChat(used), ...spend];

@@ -1,5 +1,5 @@
 import { singleTest } from './roll-advantage';
-import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, hasActivityUses, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { homebrewRestoration, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
@@ -314,7 +314,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       if (problems.length) throw violation(problems[0] ?? 'Item inválido');
       const definition = ctx.deps.item(itemId);
       if (!definition || (definition.kind === 'gear' && (definition.service || definition.vehicle))) throw violation('Item inválido');
-      if (quantity > 1 && chargedItem(definition)) throw violation('Cadastre itens com cargas individualmente');
+      if (quantity > 1 && (chargedItem(definition) || hasActivityUses(definition, action.variantId))) throw violation('Cadastre itens com cargas ou usos independentes individualmente');
       const entry: InventoryEntry = { instanceId: ctx.deps.newId(), itemId, quantity, equipped: false, attuned: false,
         ...(baseItemId === undefined ? {} : { baseItemId }), ...(variantId === undefined ? {} : { variantId }), ...(spellId === undefined ? {} : { spellId }) };
       inventory.items.push(entry);
@@ -328,7 +328,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       if (action.kind === 'remove') { inventory.items.splice(index, 1); break; }
       const definition = ctx.deps.item(entry.itemId);
       if (!definition) throw violation('Item não encontrado no compêndio');
-      if (action.quantity > 1 && chargedItem(definition)) throw violation('Itens com cargas devem ser individuais');
+      if (action.quantity > 1 && (chargedItem(definition) || hasActivityUses(definition, entry.variantId))) throw violation('Itens com cargas ou usos independentes devem ser individuais');
       if (action.equipped && !['weapon', 'armor', 'magic_item'].includes(definition.kind)) throw violation('Este item não pode ser equipado');
       if (action.attuned && (definition.kind !== 'magic_item' || !definition.attunement || action.quantity !== 1)) throw violation('Este item não pode ser sintonizado');
       if (action.attuned && inventory.items.filter(item => item.instanceId !== entry.instanceId && item.attuned).length >= MAX_ATTUNED_ITEMS) throw violation('Limite de sintonização atingido');

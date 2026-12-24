@@ -96,6 +96,46 @@ describe('HostSession: using items (note 0074)', () => {
     expect(t.character().hp.damage).toBe(14);
     expect(t.valid()).toBe(true);
   });
+  it('tracks independent uses by copy and recovers only on declared events', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_pool_kit', name: 'Kit', kind: 'gear', activation: 'carried', activities: [
+      { id: 'short', name: 'Curar', uses: { max: 2, recovery: 'short_rest', amount: 1 }, use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'long', name: 'Restaurar', uses: { max: 1, recovery: 'long_rest' }, use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'dawn', name: 'Amanhecer', uses: { max: 1, recovery: 'dawn' }, use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+    ] });
+    const t = table([1], { itemId: homebrew.id }, { homebrew });
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    const run = (activityId: string) => t.session.handle(ANA.playerId, { kind: 'item.use', data: { characterId: t.id, instanceId, activityId, self: true, targetTokenIds: [] } });
+    const spent = () => t.character().inventory.items[0]?.activityUsesSpent;
+    const rest = (kind: 'short' | 'long') => {
+      expect(applied(t.session.handle(GM.playerId, { kind: 'rest.start', data: { kind, characterIds: [t.id] } }))).toBe(true);
+      expect(applied(t.session.handle(GM.playerId, { kind: 'rest.finish', data: {} }))).toBe(true);
+    };
+    t.hurt(10);
+    expect(applied(run('short'))).toBe(true);
+    expect(applied(run('short'))).toBe(true);
+    const previous = t.character();
+    expect(rejection(run('short'))).toBe('rule_violation');
+    expect(t.character()).toEqual(previous);
+    expect(applied(run('long'))).toBe(true);
+    expect(applied(run('dawn'))).toBe(true);
+    expect(spent()).toEqual({ short: 2, long: 1, dawn: 1 });
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: homebrew.id, quantity: 2 } }))).toBe(true);
+    expect(t.character().inventory.items).toHaveLength(3);
+    expect(t.character().inventory.items.every(item => item.quantity === 1)).toBe(true);
+    expect(t.character().inventory.items[1]?.activityUsesSpent).toBeUndefined();
+    rest('short');
+    expect(spent()).toEqual({ short: 1, long: 1, dawn: 1 });
+    rest('long');
+    expect(spent()).toEqual({ dawn: 1 });
+    expect(applied(t.session.handle(GM.playerId, { kind: 'items.dawn', data: {} }))).toBe(true);
+    expect(spent()).toEqual({});
+    const change = { kind: 'item.activityUses' as const, data: { characterId: t.id, instanceId, activityId: 'short', expectedAvailable: 2, available: 0 } };
+    expect(rejection(t.session.handle(ANA.playerId, change))).toBe('not_allowed');
+    expect(applied(t.session.handle(GM.playerId, change))).toBe(true);
+    expect(rejection(t.session.handle(GM.playerId, change))).toBe('rule_violation');
+    expect(spent()).toEqual({ short: 2 });
+    expect(t.valid()).toBe(true);
+  });
   it('plans mixed material and character-resource consumption before applying any effect', () => {
     const homebrew = ItemSchema.parse({ id: 'homebrew_mixed_kit', name: 'Kit', kind: 'gear', activation: 'carried', activities: [
       { id: 'perform', name: 'Curativo', quantity: 1, costs: [{ kind: 'material', itemId: 'rope', quantity: 2 },

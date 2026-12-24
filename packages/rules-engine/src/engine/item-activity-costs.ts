@@ -3,6 +3,7 @@ import type { Item } from '../schemas/item';
 import type { Inventory, InventoryEntry } from '../schemas/inventory';
 import { availableSpellSlots, withSpentSlot, type SpellSlotsSpent } from './spell-slots';
 import { availableUses, type ResourcesSpent } from './resources';
+import { hasActivityUses } from './item-use';
 
 export interface ActivityCostStatus { label: string; amount: number; available: number }
 export interface ActivityCostPlan {
@@ -16,13 +17,14 @@ export interface ActivityCostPlan {
 /** Selecionável como material sem apagar a identidade de uma variante,
  * carga, pergaminho ou recipiente aberto. A cópia que executa fica de fora. */
 export function materialDefinitionAllowed(item: Item): boolean {
+  if (hasActivityUses(item, undefined)) return false;
   if (item.kind === 'gear') return item.service === undefined;
   if (item.kind === 'magic_item') return !item.charges && !item.base && !item.variants.length;
   return true;
 }
 function eligible(entry: InventoryEntry, sourceId: string): boolean {
   return entry.instanceId !== sourceId && !entry.equipped && !entry.attuned && !entry.pact &&
-    entry.chargesSpent === undefined && entry.variantId === undefined && entry.baseItemId === undefined &&
+    entry.chargesSpent === undefined && entry.activityUsesSpent === undefined && entry.variantId === undefined && entry.baseItemId === undefined &&
     entry.spellId === undefined && entry.identification?.identified !== false;
 }
 

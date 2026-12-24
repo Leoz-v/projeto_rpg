@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { publishedItemChangeProblem, reconcileInventoryEntry } from '../../src/engine';
-import type { InventoryEntry, Item, MagicItem } from '../../src/schemas';
+import { ItemSchema, type InventoryEntry, type Item, type MagicItem } from '../../src/schemas';
 import { loadSrdCompendium } from '../../src/srd';
 
 /** A mecânica de um item publicado muda e as cópias se ajustam (nota 0248). */
@@ -38,6 +38,17 @@ describe('published item changes (note 0248)', () => {
     const item = homebrew(charged);
     const copy = entry({ attuned: true, chargesSpent: 1 });
     expect(reconcileInventoryEntry(copy, item, { ...item, name: 'Renomeado' }, compendiumWith(item))).toEqual({ entry: copy, changes: [] });
+  });
+
+  it('preserves spent activity uses and rejects incompatible revisions', () => {
+    const before = ItemSchema.parse({ id: 'homebrew_x', name: 'Kit', kind: 'gear', activities: [{ id: 'recover', name: 'Recover', uses: { max: 3, recovery: 'dawn' }, use: { parts: [{ kind: 'heal', dice: '1d4' }] } }] });
+    const copy = entry({ activityUsesSpent: { recover: 2 } });
+    const changed = { ...before, name: 'New kit' };
+    expect(reconcileInventoryEntry(copy, before, changed, compendiumWith(changed)).entry).toBe(copy);
+    const removed = ItemSchema.parse({ id: 'homebrew_x', name: 'Kit', kind: 'gear' });
+    expect(reconcileInventoryEntry(copy, before, removed, compendiumWith(removed)).problem).toContain('usos gastos');
+    const smaller = ItemSchema.parse({ id: 'homebrew_x', name: 'Kit', kind: 'gear', activities: [{ id: 'recover', name: 'Recover', uses: { max: 1, recovery: 'dawn' }, use: { parts: [{ kind: 'heal', dice: '1d4' }] } }] });
+    expect(reconcileInventoryEntry(copy, before, smaller, compendiumWith(smaller)).problem).toContain('usos gastos');
   });
 
   it('caps spent charges, drops charges and attunement the item no longer has', () => {

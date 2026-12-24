@@ -93,8 +93,10 @@ export function ItemUseForm({ character, line, use, activity, state, onDone }: P
       }}
     >
       {activity?.problem && <p role="alert" className="error">{activity.problem}</p>}
+      {activity?.uses && <p className="hint">Usos da atividade: {activity.uses.available}/{activity.uses.max}</p>}
       <ActivityCostSummary costs={activity?.costs}/>
       {activity && activity.quantity > 0 && <p className="hint">Consome {activity.quantity} unidade(s) · Disponíveis: {line.quantity}</p>}
+      {use.charges !== undefined && use.maxCharges === undefined && line.charges && <p className="hint">Cargas compartilhadas: {line.charges.available}/{line.charges.max} · Custo: {use.charges}</p>}
       {use.maxCharges !== undefined && (
         <label>
           Cargas
@@ -212,6 +214,7 @@ export function ItemUsedBody({ entry, header }: { entry: Extract<ChatEntry, { ki
         <span className="roll-label">{entry.characterName}</span> usou {entry.itemName}
         <span className="hint"> (restam {entry.left})</span>
       </p>
+      {entry.activityUses && <p className="hint">Usos da atividade: {entry.activityUses.available}/{entry.activityUses.max}</p>}
       {entry.costs?.length ? <ul aria-label="Recursos consumidos">{entry.costs.map((cost, index) => <li className="hint" key={index}>{cost.label}: −{cost.amount} (restam {cost.left})</li>)}</ul> : null}
       {entry.duration !== undefined && <p className="hint">Duração: {entry.duration}</p>}
       {/* A linha rolada na tabela do item (Wand of Wonder; nota 0147): o mestre aplica. */}

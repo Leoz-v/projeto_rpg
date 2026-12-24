@@ -23,7 +23,7 @@ import { addDice } from './spells';
 import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './feature-uses';
 import { resolveDamageReactions, resolveRollReactions } from './damage-reactions';
 import { resolveSelfInspirations } from './inspiration';
-import { itemActivities, itemActivityProblem, itemUse, itemUseOptions } from './item-use';
+import { activityUsesAvailable, itemActivities, itemActivityProblem, itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
 import { deriveInventoryLoad, inventoryUnitWeight, encumbranceSpeedPenalty } from './carrying';
@@ -1003,6 +1003,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     const named = item && r ? itemActivities(item, entry.variantId).map(activity => ({
       id: activity.id, name: activity.name, activation: activity.activation, time: activity.time, quantity: activity.quantity,
       problem: itemActivityProblem(item, entry, activity),
+      ...(activity.uses ? { uses: { ...activity.uses, available: activityUsesAvailable(activity, entry) } } : {}),
       use: { targets: activity.use.targets, options: itemUseOptions(activity.use), area: activity.use.area, charges: activity.use.charges, maxCharges: activity.use.maxCharges },
     })) : [];
 

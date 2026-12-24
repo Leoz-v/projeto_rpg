@@ -13,7 +13,7 @@ const FIELDS: Record<string, string> = {
   effect: 'Efeito', effects: 'Efeitos', feature: 'Característica', featId: 'Talento', count: 'Quantidade',
   options: 'Opções', pick: 'Escolher', from: 'Entre', ability: 'Atributo', abilities: 'Atributos', amount: 'Quantidade',
   max: 'Máximo', type: 'Tipo', target: 'Alvo', value: 'Valor', damageType: 'Tipo de dano', condition: 'Condição',
-  sense: 'Sentido', range: 'Alcance (ft)', when: 'Quando', note: 'Observação', uses: 'Usos', recharge: 'Recarga',
+  sense: 'Sentido', range: 'Alcance (ft)', when: 'Quando', note: 'Observação', uses: 'Usos', recovery: 'Recuperação', recharge: 'Recarga',
   spellId: 'Magia', categories: 'Categorias', category: 'Categoria', mode: 'Modo', dice: 'Dados', bonus: 'Bônus',
   base: 'Base', dexCap: 'Limite de DES', skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
   per: 'Recupera em', label: 'Rótulo', reminder: 'Lembrete', on: 'Momento', radius: 'Raio (ft)', resource: 'Recurso',
@@ -114,7 +114,7 @@ const VALUES: Record<string, string> = {
   fall: 'Queda', exhaustion: 'Exaustão', ongoing: 'Contínuo', note: 'Aviso', curse: 'Maldição', contagion: 'Contágio',
   burning: 'Em chamas', suffocating: 'Sufocando', dehydration: 'Desidratação', malnutrition: 'Desnutrição', suffocation: 'Sufocamento',
   creature: 'Quem a dispara', dawn: 'Amanhecer', contact: 'Contato', always: 'Sempre', unless_underwater: 'Fora d’água',
-  none: 'Nada', short: 'Curto', long: 'Longo', turn: 'Turno', minute: 'Minuto', hour: 'Hora', day: 'Dia',
+  manual: 'Manual', none: 'Nada', short: 'Curto', long: 'Longo', turn: 'Turno', minute: 'Minuto', hour: 'Hora', day: 'Dia',
   // Áreas
   sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone', line: 'Linha', cube: 'Cubo', emanation: 'Emanação', point: 'Ponto', self: 'Você',
   // Descansos e sentidos

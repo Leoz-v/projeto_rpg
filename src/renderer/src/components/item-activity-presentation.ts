@@ -1,5 +1,6 @@
 import type { ItemActivity, ItemActivityCost, InventoryActivityLine } from 'rules-engine';
 import type { TidyItemSheetData } from '../tidy';
+import { independentActivityUses } from './activity-resources';
 
 const times = { action: 'Ação', bonus: 'Ação bônus', reaction: 'Reação', minute: 'Minuto', hour: 'Hora', special: 'Especial' } as const;
 const activation = { carried: 'Carregado', equipped: 'Equipado', attuned: 'Sintonizado' } as const;
@@ -23,6 +24,7 @@ export function activityDescription(activity: ItemActivity | InventoryActivityLi
   const use = activity.use;
   return [activation[activity.activation], activity.quantity ? `Consome ${activity.quantity} unidade(s)` : undefined,
     use.charges !== undefined ? `Cargas: ${use.charges}${use.maxCharges !== undefined ? '–' + String(use.maxCharges) : ''}` : undefined,
+    activity.uses ? independentActivityUses(activity.uses).recovery : undefined,
     ...((activity.costs ?? []).map(cost => 'label' in cost ? `${cost.label}: ${cost.amount} / ${cost.available} disponível(is)` : declaredCostLabel(cost))),
     'problem' in activity ? activity.problem : undefined].filter(Boolean).join(' · ');
 }
@@ -31,6 +33,7 @@ export function definitionActivity(activity: ItemActivity, variant?: { id: strin
   const time = activityTime(activity.time);
   return { id: 'use:' + (variant ? variant.id + ':' : '') + activity.id, name: activity.name, type: 'utility',
     ...(time ? { activation: time } : {}),
+    ...(activity.uses ? { uses: independentActivityUses(activity.uses) } : {}),
     description: [activityDescription(activity), activity.use.duration, variant?.name].filter(Boolean).join(' · '),
     configuration: {
       ...(activity.time ? { activation: { type: activity.time } } : {}),

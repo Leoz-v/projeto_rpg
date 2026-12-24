@@ -228,6 +228,7 @@ export interface LevelUpOption {
 
 /** Uma entrada do inventário como a ficha mostra. */
 export interface InventoryActivityLine {
+  uses?: { max: number; available: number; recovery: 'short_rest' | 'long_rest' | 'dawn' | 'manual'; amount?: number | undefined } | undefined;
   costs?: ActivityCostStatus[] | undefined;
   id: string;
   name: string;

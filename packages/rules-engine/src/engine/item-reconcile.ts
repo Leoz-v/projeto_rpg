@@ -2,6 +2,7 @@ import type { InventoryEntry } from '../schemas/inventory';
 import type { Item } from '../schemas/item';
 import type { Compendium } from '../srd';
 import { fitsBase } from './items';
+import { itemActivities, hasActivityUses } from './item-use';
 import { scrollOf, scrollSpells } from './scrolls';
 
 /**
@@ -93,6 +94,20 @@ export function reconcileInventoryEntry(entry: InventoryEntry, before: Item, aft
     const max = magic?.charges?.max;
     if (max === undefined) { delete next.chargesSpent; changes.push('as cargas foram removidas'); }
     else if (next.chargesSpent > max) { next.chargesSpent = max; changes.push(`as cargas gastas caem para ${max} (o novo máximo)`); }
+  }
+
+  if (hasActivityUses(after, next.variantId) && next.quantity !== 1) return { entry, changes, problem: 'Separe as cópias antes de declarar usos independentes.' };
+  if (next.activityUsesSpent) {
+    const activities = itemActivities(after, next.variantId);
+    for (const [id, spent] of Object.entries(next.activityUsesSpent)) {
+      const rule = activities.find(activity => activity.id === id)?.uses;
+      if (spent > 0 && (!rule || spent > rule.max)) return { entry, changes, problem: 'A nova definição não preserva os usos gastos de uma atividade.' };
+    }
+    const spent = Object.fromEntries(Object.entries(next.activityUsesSpent).filter(([, amount]) => amount > 0));
+    if (Object.keys(spent).length !== Object.keys(next.activityUsesSpent).length) {
+      next.activityUsesSpent = spent;
+      changes.push('contadores vazios de atividades foram limpos');
+    }
   }
 
   // Pergaminho.

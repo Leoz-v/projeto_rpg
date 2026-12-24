@@ -1,3 +1,4 @@
+import { setActivityUses } from './activity-uses';
 import { describeError } from '../diagnostics';
 import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDefeat } from './combat-dock';
 import { areaRestSeconds, currentHitPoints, InvalidCampaignDice, isDying, previousTurn } from 'rules-engine';
@@ -418,6 +419,8 @@ export class HostSession extends SessionContext {
         return readScroll(this, playerId, role, intent.data);
       case 'item.cast':
         return castFromItem(this, playerId, role, intent.data);
+      case 'item.activityUses':
+        return setActivityUses(this, playerId, role, intent.data);
       case 'item.charges':
         return changeCharges(this, playerId, role, intent.data);
       case 'items.dawn':

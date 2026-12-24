@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { adjustmentEnabled, isToggleableAdjustment } from '../../shared/adjustment-state';
-import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
+import { validWizardPreparation, hasActivityUses, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed, EMPTY_INVENTORY, type InventoryEntry } from './context';
 import { cancelCharacterRoll } from './roll-requests';
@@ -196,8 +196,9 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
   if (problems.length > 0) throw violation(problems[0] ?? 'Item inválido');
   const quantity = data.quantity ?? 1;
   const items = character.inventory.items;
+  const separate = hasActivityUses(ctx.deps.item(data.itemId), data.variantId);
   // Cada item com cargas é uma entrada: duas varinhas não dividem as cargas.
-  const same = data.identification !== undefined || chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
+  const same = separate || data.identification !== undefined || chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
     (e) => e.identification === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
   );
   const existing = items[same];
@@ -206,7 +207,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
     if (total > MAX_ITEM_QUANTITY) throw violation(`No máximo ${MAX_ITEM_QUANTITY} unidades por item`);
     return [{ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items', String(same), 'quantity'), value: total }];
   }
-  if (items.length + (character.inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0) >= MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
+  if (items.length + (character.inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0) + (separate ? quantity : 1) > MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
   const entry: InventoryEntry = {
     instanceId: ctx.deps.newId(),
     itemId: data.itemId,
@@ -218,7 +219,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
     equipped: false,
     attuned: false,
   };
-  return [{ op: 'add', path: toPointer('characters', character.id, 'inventory', 'items', '-'), value: entry }];
+  return Array.from({ length: separate ? quantity : 1 }, (_, index): PatchOp => ({ op: 'add', path: toPointer('characters', character.id, 'inventory', 'items', '-'), value: separate ? { ...entry, quantity: 1, instanceId: index === 0 ? entry.instanceId : ctx.deps.newId() } : entry }));
 }
 
 /** Tira `quantity` unidades (padrão: a entrada inteira). */
@@ -247,6 +248,7 @@ export function updateItem(ctx: SessionContext, playerId: string, role: Role, da
   }
   if (data.equipped !== undefined) ops.push({ op: 'replace', path: `${path}/equipped`, value: data.equipped });
   if (data.attuned !== undefined) ops.push({ op: 'replace', path: `${path}/attuned`, value: data.attuned });
+  if (data.quantity !== undefined && data.quantity !== 1 && hasActivityUses(ctx.deps.item(entry.itemId), entry.variantId)) throw violation('Cada cópia tem seus próprios usos');
   if (data.quantity !== undefined) ops.push({ op: 'replace', path: `${path}/quantity`, value: data.quantity });
   if (data.pact !== undefined) ops.push(...pactOps(ctx, character, data.instanceId, data.pact));
   return withCharacterExploredOps(ctx, character.id, ops);

@@ -35,6 +35,7 @@ export const InventoryEntrySchema = z.strictObject({
   scribed: z.strictObject({ saveDc: z.int().min(1).max(40), attackBonus: z.int().min(-5).max(30) }).optional(),
   /** Cargas gastas desta cópia (nota 0075); ausente, nenhuma. */
   chargesSpent: z.int().nonnegative().max(1000).optional(),
+  activityUsesSpent: z.record(IdSchema, z.int().nonnegative().max(1000)).refine(rows => Object.keys(rows).length <= 20).optional(),
   /** A arma vinculada ao pacto (Pact of the Blade; nota 0104): só uma por inventário. */
   pact: z.literal(true).optional(),
 });

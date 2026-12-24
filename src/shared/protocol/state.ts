@@ -918,6 +918,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('item_used'),
     ...entryBase,
+    activityUses: z.strictObject({ available: z.int().nonnegative(), max: z.int().positive() }).optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     itemName: LabelSchema,
@@ -996,6 +997,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('dawn'),
     ...entryBase,
+    activityRecovery: z.array(z.string().max(600)).max(200).optional(),
     items: z
       .array(
         z.strictObject({

@@ -86,6 +86,18 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
     const selected = line.activities?.find(row => row.id === action.activityId);
     if (!selected) return null;
     return <div className="stack">
+      {selected.uses && ctx.isGm && <label>Usos disponíveis
+        <input aria-label="Usos disponíveis da atividade" type="number" min={0} max={selected.uses.max} key={selected.id + ':' + String(selected.uses.available)} defaultValue={selected.uses.available} disabled={busy}
+          onBlur={event => {
+            const available = event.currentTarget.valueAsNumber;
+            const uses = selected.uses;
+            if (!uses || !Number.isSafeInteger(available) || available < 0 || available > uses.max || available === uses.available || pending.current) return;
+            pending.current = true; setBusy(true); setError(null);
+            void sendIntent({ kind: 'item.activityUses', data: { characterId: character.id, instanceId: line.instanceId, activityId: selected.id, expectedAvailable: uses.available, available } })
+              .then(refused => { setError(refused); }).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : String(cause)); }).finally(() => { pending.current = false; setBusy(false); });
+          }} />
+      </label>}
+      {error && <p role="alert" className="error">{error}</p>}
       {selected.problem && <p className="hint">{selected.problem}</p>}
       {(!open || selected.problem) && <ActivityCostSummary costs={selected.costs}/>}
       <button type="button" className="button button-small" disabled={!!selected.problem} aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar uso' : 'Usar atividade'}</button>

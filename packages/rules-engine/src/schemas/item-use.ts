@@ -124,6 +124,14 @@ const activityCostKey = (cost: ItemActivityCost): string => cost.kind === 'mater
 export const ItemActivityCostsSchema = z.array(ItemActivityCostSchema).max(8)
   .refine(costs => new Set(costs.map(activityCostKey)).size === costs.length, { message: 'Reserva repetida; combine os custos' });
 
+export const ItemActivityUsesSchema = z.strictObject({
+  max: z.int().min(1).max(1000),
+  recovery: z.enum(['short_rest', 'long_rest', 'dawn', 'manual']),
+  /** Ausente: recupera todos os usos. */
+  amount: z.int().min(1).max(1000).optional(),
+}).refine(rule => rule.amount === undefined || rule.amount <= rule.max, { message: 'A recuperação não pode exceder o máximo' });
+export type ItemActivityUses = z.infer<typeof ItemActivityUsesSchema>;
+
 /** Uma atividade selecionável de uso, resolvida pelo mesmo motor dos itens.
  * O tempo é informação da ação; a mesa não automatiza economia de ações aqui. */
 export const ItemActivitySchema = z.strictObject({
@@ -133,8 +141,10 @@ export const ItemActivitySchema = z.strictObject({
   time: z.enum(['action', 'bonus', 'reaction', 'minute', 'hour', 'special']).optional(),
   quantity: z.int().min(0).max(99).default(0),
   costs: ItemActivityCostsSchema.optional(),
+  uses: ItemActivityUsesSchema.optional(),
   use: ItemUseSchema,
 }).superRefine((activity, ctx) => {
+  if (activity.uses && activity.quantity > 0) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Usos independentes pertencem a uma cópia reutilizável' });
   if (activity.quantity > 0 && activity.use.charges !== undefined) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Escolha consumo de unidades ou de cargas' });
   if (activity.use.maxCharges !== undefined && (activity.use.charges === undefined || activity.use.maxCharges < activity.use.charges)) ctx.addIssue({ code: 'custom', path: ['use','maxCharges'], message: 'Custo máximo exige custo mínimo válido' });
   if (activity.use.parts.some(part => part.kind === 'permanent' || part.kind === 'buff')) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Efeitos permanentes ou bônus temporários usam os perfis nativos existentes' });
@@ -143,4 +153,5 @@ export const ItemActivitySchema = z.strictObject({
 });
 export type ItemActivity = z.infer<typeof ItemActivitySchema>;
 export const ItemActivitiesSchema = z.array(ItemActivitySchema).max(20)
-  .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, { message: 'Identificador de atividade repetido' });
+  .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, { message: 'Identificador de atividade repetido' })
+  .refine(rows => !rows.some(row => row.uses !== undefined) || rows.every(row => row.quantity <= 1), { message: 'Uma cópia com usos independentes não permite consumo de múltiplas unidades' });

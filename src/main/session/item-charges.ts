@@ -1,3 +1,4 @@
+import { recoverActivityUses } from './activity-uses';
 import { mapEffectFor } from './map-effects';
 import { recordedDiceTerms } from './damage-playback';
 import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
@@ -81,7 +82,11 @@ export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
   const ops: PatchOp[] = [];
   const items: Extract<ChatEntry, { kind: 'dawn' }>['items'] = [];
   const budget = createEnvironmentRollBudget();
+  const activityRecovery: string[] = [];
   for (const character of Object.values(ctx.current.characters)) {
+    const recovery = recoverActivityUses(ctx, character, 'dawn');
+    ops.push(...recovery.ops);
+    activityRecovery.push(...recovery.notes.map(note => (character.name + ': ' + note).slice(0, 600)));
     for (const entry of character.inventory.items) {
       const charged = chargedItem(ctx.deps.item(entry.itemId));
       if (charged?.regain === undefined || (entry.chargesSpent ?? 0) === 0) continue;
@@ -97,7 +102,7 @@ export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
     }
   }
   // Os contágios e as maldições (nota 0133): a incubação, as salvaguardas do amanhecer, a pomada e a recuperação.
-  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items }), ...ops, ...npcDawnChargeRecovery(ctx, playerId, budget), ...afflictionsAtDawn(ctx, playerId), ...travelAtDawn(ctx)];
+  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items, ...(activityRecovery.length ? { activityRecovery: activityRecovery.slice(0, 200) } : {}) }), ...ops, ...npcDawnChargeRecovery(ctx, playerId, budget), ...afflictionsAtDawn(ctx, playerId), ...travelAtDawn(ctx)];
 }
 
 /** A magia conjurada por um item no chat (`spell_cast`), com as partes no círculo e a CD dadas. */

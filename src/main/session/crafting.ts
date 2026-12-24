@@ -1,4 +1,4 @@
-import { type CraftingProject, craftPlan, craftProblems, craftProgress, MATERIALS_CHANCE, payCoins, scribedScroll } from 'rules-engine';
+import { hasActivityUses, type CraftingProject, craftPlan, craftProblems, craftProgress, MATERIALS_CHANCE, payCoins, scribedScroll } from 'rules-engine';
 import { type ChatEntry, type IntentData, MAX_CRAFTING_PROJECTS, MAX_INVENTORY_ITEMS, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { inventoryEntry } from './characters';
 import { type InventoryEntry, notAllowed, type SessionContext, violation } from './context';
@@ -167,14 +167,16 @@ export function workOnCrafting(ctx: SessionContext, playerId: string, role: Role
   const problems = ctx.deps.itemProblems(made);
   if (problems.length > 0) throw violation(problems[0] ?? 'Item inválido');
   // Um item comum igual na mochila (sem vestir) só ganha quantidade.
-  const same = project.kind === 'item' ? character.inventory.items.findIndex((e) => e.identification === undefined && e.itemId === made.itemId && e.variantId === undefined && e.baseItemId === undefined && !e.equipped && !e.attuned) : -1;
+  const separate = hasActivityUses(ctx.deps.item(made.itemId), made.variantId);
+  if (separate && character.inventory.items.length + (character.inventory.containers ?? []).reduce((sum, container) => sum + 1 + container.items.length, 0) + made.quantity > MAX_INVENTORY_ITEMS) throw violation('Sem espaço para as cópias fabricadas');
+  const same = project.kind === 'item' && !separate ? character.inventory.items.findIndex((e) => e.identification === undefined && e.itemId === made.itemId && e.variantId === undefined && e.baseItemId === undefined && !e.equipped && !e.attuned) : -1;
   const sameEntry = character.inventory.items[same];
   const items = toPointer('characters', character.id, 'inventory', 'items');
   return [
     { op: 'remove', path },
-    sameEntry
-      ? { op: 'replace', path: `${items}/${String(same)}/quantity`, value: sameEntry.quantity + made.quantity }
-      : { op: 'add', path: `${items}/-`, value: made },
+    ...(sameEntry
+      ? [{ op: 'replace' as const, path: `${items}/${String(same)}/quantity`, value: sameEntry.quantity + made.quantity }]
+      : Array.from({ length: separate ? made.quantity : 1 }, (_, index): PatchOp => ({ op: 'add', path: `${items}/-`, value: separate ? { ...made, quantity: 1, instanceId: index === 0 ? made.instanceId : ctx.deps.newId() } : made }))),
     entry(ctx, playerId, character, project.name, 'completed', [...notes, `Pronto: ${project.quantity > 1 ? `${project.quantity} × ` : ''}${project.name} no inventário`], { done, total: project.daysTotal }),
   ];
 }

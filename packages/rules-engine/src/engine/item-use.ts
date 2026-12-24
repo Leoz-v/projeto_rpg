@@ -12,9 +12,39 @@ export function itemActivities(item: Item, variantId: InventoryEntry['variantId'
   return item.kind === 'gear' ? item.activities ?? [] : [];
 }
 
+/** Usos de uma atividade são da cópia, não da reserva de cargas compartilhada. */
+export function activityUsesAvailable(activity: ItemActivity, entry: InventoryEntry): number {
+  const spent = entry.activityUsesSpent;
+  return Math.max(0, (activity.uses?.max ?? 0) - (spent && Object.hasOwn(spent, activity.id) ? spent[activity.id] ?? 0 : 0));
+}
+
+export function hasActivityUses(item: Item | undefined, variantId: InventoryEntry['variantId']): boolean {
+  return item !== undefined && itemActivities(item, variantId).some(activity => activity.uses !== undefined);
+}
+
+export function activityUsesAfterRecovery(item: Item, entry: InventoryEntry, event: 'short' | 'long' | 'dawn'): { entry: InventoryEntry; recovered: { name: string; amount: number; available: number; max: number }[] } {
+  let spent = { ...entry.activityUsesSpent };
+  const recovered: { name: string; amount: number; available: number; max: number }[] = [];
+  for (const activity of itemActivities(item, entry.variantId)) {
+    const rule = activity.uses;
+    if (!rule || !Object.hasOwn(spent, activity.id)) continue;
+    if (!(rule.recovery === 'short_rest' && (event === 'short' || event === 'long') ||
+      rule.recovery === 'long_rest' && event === 'long' || rule.recovery === 'dawn' && event === 'dawn')) continue;
+    const missing = Math.min(rule.max, spent[activity.id] ?? 0);
+    const amount = Math.min(missing, rule.amount ?? rule.max);
+    if (!amount) continue;
+    const left = missing - amount;
+    if (left === 0) spent = Object.fromEntries(Object.entries(spent).filter(([id]) => id !== activity.id)); else spent[activity.id] = left;
+    recovered.push({ name: activity.name, amount, available: rule.max - left, max: rule.max });
+  }
+  return recovered.length ? { entry: { ...entry, activityUsesSpent: spent }, recovered } : { entry, recovered };
+}
+
 export function itemActivityProblem(item: Item, entry: InventoryEntry, activity: ItemActivity): string | undefined {
   if ((activity.activation === 'attuned' || item.activation === 'attuned') && !entry.attuned) return 'Exige sintonização';
   if (activity.activation === 'equipped' && !entry.equipped) return 'Exige que o item esteja equipado';
+  if (activity.uses && entry.quantity !== 1) return 'Separe as cópias com usos independentes';
+  if (activity.uses && activityUsesAvailable(activity, entry) === 0) return 'Usos da atividade esgotados';
   if (entry.quantity < activity.quantity) return 'Quantidade insuficiente';
   if (activity.use.charges !== undefined && (item.kind !== 'magic_item' || !item.charges || Math.max(0, item.charges.max - (entry.chargesSpent ?? 0)) < activity.use.charges)) return 'Cargas insuficientes';
   return undefined;
