@@ -1,4 +1,5 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
+import { lootTypeOf } from 'rules-engine/schemas';
 import type { TidyItemSheetData } from '../tidy';
 import { inventoryDefinitionProse } from '../../../shared/inventory-definition-prose';
 import type { InventoryItemDetail } from '../../../shared/ipc';
@@ -23,9 +24,14 @@ export function toTidyItemSheetData(
   const magic = item?.kind === 'magic_item' ? item : undefined;
   const variant = magic?.variants.find((entry) => entry.id === metadata?.variantId);
   const consumable = (item?.kind === 'gear' || item?.kind === 'magic_item') && item.consumable;
-  const subtype = line.kind === 'weapon' ? 'weapon'
+  const lootType = lootTypeOf(item);
+  const subtype = lootType ? 'loot' : line.kind === 'weapon' ? 'weapon'
     : line.kind === 'tool' ? 'tool' : consumable || line.scroll ? 'consumable' : 'equipment';
   const detail: Record<string, string | number | boolean | undefined> = {};
+  if (lootType && (item?.kind === 'gear' || item?.kind === 'magic_item')) {
+    Object.assign(detail, { lootType, lootSubtype: item.lootSubtype, magicalLoot: item.kind === 'magic_item',
+      ...(item.kind === 'gear' && item.trinket !== undefined ? { trinket: item.trinket } : {}) });
+  }
   if (base?.kind === 'weapon') {
     detail.weaponType = base.category === 'simple'
       ? (base.attackKind === 'melee' ? 'simpleM' : 'simpleR')
@@ -58,7 +64,7 @@ export function toTidyItemSheetData(
   const cost = variant?.cost ?? item?.cost ?? base?.cost;
   const weight = line.unitWeight;
   const purchase = item?.perPurchase ?? base?.perPurchase;
-  const rarity = variant?.rarity ?? magic?.rarity;
+  const rarity = variant?.rarity ?? magic?.rarity ?? (item?.kind === 'gear' ? item.rarity : undefined);
   const description = [
     ...inventoryDefinitionProse(item, metadata?.base),
     line.scroll?.spell ? `Magia: ${line.scroll.spell}` : undefined,

@@ -211,13 +211,18 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       label: 'Categoria de Saque',
       kind: 'select',
       options: [
-        { value: 'treasure', label: 'Tesouro' },
+        { value: 'art', label: 'Objeto de arte' },
+        { value: 'gear', label: 'Equipamento' },
         { value: 'gem', label: 'Gema' },
-        { value: 'art', label: 'Objeto de Arte' },
-        { value: 'trade', label: 'Mercadoria' },
         { value: 'junk', label: 'Bugiganga' },
+        { value: 'material', label: 'Material' },
+        { value: 'resource', label: 'Recurso' },
+        { value: 'trade', label: 'Mercadoria' },
+        { value: 'treasure', label: 'Tesouro' },
       ],
     },
+    { key: 'lootSubtype', label: 'Subtipo de Saque', kind: 'text' },
+    { key: 'magicalLoot', label: 'Item mágico', kind: 'boolean' },
     { key: 'origin', label: 'Origem / Procedência', kind: 'text' },
   ],
   facility: [
@@ -287,7 +292,7 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
     { label: 'Propriedades da ferramenta', keys: ['toolType', 'ability', 'bonus'] },
   ],
   loot: [
-    { label: 'Detalhes do saque', keys: ['lootType', 'origin'] },
+    { label: 'Detalhes do saque', keys: ['lootType', 'lootSubtype', 'magicalLoot', 'origin'] },
   ],
   class: [
     { label: 'Detalhes da classe', keys: ['hitDie', 'levels'] },

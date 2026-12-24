@@ -36,6 +36,19 @@ describe('browseCompendium', () => {
     expect(CompendiumQuerySchema.safeParse({ ...books, studioRevision: 'bad' }).success).toBe(false);
   });
 
+  it('filters declared loot classification and mundane rarity without reclassifying ordinary equipment', () => {
+    const catalog = ContentCatalogSchema.parse({
+      [id]: { id, kind: 'item', status: 'published', revision: 1, definition: { id: 'homebrew_flask', name: 'Frasco de jade', kind: 'gear', lootType: 'gem', lootSubtype: 'Lapidação antiga', rarity: 'rare' } },
+    });
+    const magic = ContentPayloadSchema.parse({ kind: 'item', definition: { id: 'homebrew_magic_art', name: 'Medalha', kind: 'magic_item', category: 'wondrous', lootType: 'art', rarity: 'uncommon' } });
+    expect(browseCompendium(srd, catalog, { ...all, category: 'items', itemKind: 'loot', itemLootType: 'gem', itemRarity: 'rare', query: 'lapidacao' }, [magic]).entries)
+      .toMatchObject([{ id: 'homebrew_flask', kind: 'Saque · Gema', facts: ['Lapidação antiga'] }]);
+    expect(browseCompendium(srd, catalog, { ...all, category: 'items', itemKind: 'magic_item', itemLootType: 'art' }, [magic]).entries)
+      .toMatchObject([{ id: 'homebrew_magic_art', kind: 'Saque · Objeto de arte' }]);
+    expect(browseCompendium(srd, undefined, { ...all, category: 'items', itemKind: 'loot', itemLootType: 'junk' }).total).toBe(100);
+    expect(browseCompendium(srd, undefined, { ...all, category: 'items', itemKind: 'loot', query: 'rope' }).entries.some(entry => entry.id === 'rope')).toBe(false);
+  });
+
   it('combines accent-insensitive queries, source and category', () => {
     const published = publication('Frasco do Dragão', 1);
     const query = { ...all, query: 'DRAGAO frasco', category: 'items', source: 'campaign' } as const;

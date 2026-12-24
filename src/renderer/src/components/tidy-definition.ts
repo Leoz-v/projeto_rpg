@@ -1,5 +1,5 @@
 import { definitionActivity } from './item-activity-presentation';
-import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, DamageTypeSchema, lootTypeOf, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from '../tidy';
 import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
@@ -7,7 +7,7 @@ import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
 import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, HomebrewRestorationSchema, homebrewRestoration, type HomebrewRestoration, HomebrewSlotRecoverySchema, homebrewSlotRecovery, HomebrewWeaponOilBonusSchema, HOMEBREW_WEAPON_OIL_DURATION, homebrewWeaponOil, HomebrewSummonCreatureSchema, homebrewSummon, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewCombatDiceSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery' | 'weapon-oil' | 'summon';
+export type HomebrewItemKind = 'gear' | 'loot' | 'magic-loot' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery' | 'weapon-oil' | 'summon';
 
 export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
   return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
@@ -20,6 +20,10 @@ export function ammunitionOptions(): readonly string[] {
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1,
   restoration: HomebrewRestoration = { kind: 'restore', conditions: ['poisoned'] }, recoveryMaxLevel = 3, weaponOilBonus = 1): Item {
+  if (kind === 'loot' || kind === 'magic-loot') return DraftItemDefinitionSchema.parse({
+    id, name: name.trim(), activation: 'carried', lootType: 'treasure',
+    ...(kind === 'loot' ? { kind: 'gear' } : { kind: 'magic_item', category: 'wondrous', rarity: 'common' }),
+  });
   if (kind === 'summon') return PublishedItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'wondrous', rarity: 'rare', activation: 'carried', consumable: true,
     summon: { options: [{ monsterId: HomebrewSummonCreatureSchema.parse(baseItemId ?? 'owl'), count: 1 }],
@@ -213,6 +217,13 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],
   };
+  const lootType = lootTypeOf(item);
+  if (lootType && (item.kind === 'gear' || item.kind === 'magic_item')) {
+    projected.subtype = 'loot';
+    projected.details = { ...projected.details, lootType, lootSubtype: item.lootSubtype, magicalLoot: item.kind === 'magic_item',
+      ...(item.kind === 'gear' && item.trinket !== undefined ? { trinket: item.trinket } : {}) };
+    if (item.rarity !== undefined) projected.rarity = item.rarity;
+  }
   const named = item.kind === 'gear' || item.kind === 'magic_item' ? [
     ...(item.activities ?? []).map(activity => definitionActivity(activity)),
     ...(item.kind === 'magic_item' ? item.variants.flatMap(variant => (variant.activities ?? []).map(activity => definitionActivity(activity, variant))) : []),

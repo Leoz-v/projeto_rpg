@@ -104,10 +104,24 @@ export const ToolSchema = z.strictObject({
 });
 export type Tool = z.infer<typeof ToolSchema>;
 
+export const RaritySchema = z.enum(['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact']);
+export type Rarity = z.infer<typeof RaritySchema>;
+
+/** Classificação narrativa de saque; não muda o tipo físico nem os efeitos. */
+export const LootTypeSchema = z.enum(['art', 'gear', 'gem', 'junk', 'material', 'resource', 'trade', 'treasure']);
+export type LootType = z.infer<typeof LootTypeSchema>;
+const lootFields = {
+  lootType: LootTypeSchema.optional(),
+  lootSubtype: z.string().trim().min(1).max(100).optional(),
+};
+
 /** Qualquer outro item: equipamento de aventura, poção, item maravilhoso. */
 export const GearSchema = z.strictObject({
   ...itemBase,
   kind: z.literal('gear'),
+  ...lootFields,
+  /** Raridade narrativa de um saque mundano, sem transformá-lo em item mágico. */
+  rarity: RaritySchema.optional(),
   /** Consumido ao usar (poções, pergaminhos, munição). */
   consumable: z.boolean().default(false),
   /** O que acontece ao usar (nota 0074). */
@@ -139,6 +153,10 @@ export const GearSchema = z.strictObject({
   /** Bugiganga (nota 0131): a linha da tabela Trinkets, de 1 a 100 (o 00 do d100). */
   trinket: z.int().min(1).max(100).optional(),
 }).superRefine((item, ctx) => {
+  const loot = item.lootType !== undefined || item.trinket !== undefined;
+  if (!loot && item.lootSubtype !== undefined) ctx.addIssue({ code: 'custom', path: ['lootSubtype'], message: 'Subtipo exige uma classificação de saque' });
+  if (!loot && item.rarity !== undefined) ctx.addIssue({ code: 'custom', path: ['rarity'], message: 'Raridade mundana exige uma classificação de saque' });
+  if (loot && (item.service || item.mount || item.vehicle)) ctx.addIssue({ code: 'custom', path: ['lootType'], message: 'Serviços, montarias e veículos não são saque físico' });
   if (item.activities?.some(a => a.use.charges !== undefined)) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Equipamento comum não tem cargas' });
   if (item.activation !== 'attuned' && item.activities?.some(a => a.activation === 'attuned')) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Atividade exige sintonização, mas o item não a permite' });
   if (item.service && item.activities?.length) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Serviço não entra no inventário' });
@@ -147,8 +165,6 @@ export type Gear = z.infer<typeof GearSchema>;
 
 // --- Itens mágicos ----------------------------------------------------------
 
-export const RaritySchema = z.enum(['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact']);
-export type Rarity = z.infer<typeof RaritySchema>;
 
 export const MagicItemCategorySchema = z.enum(['armor', 'weapon', 'wondrous', 'potion', 'ring', 'rod', 'scroll', 'staff', 'wand']);
 
@@ -215,6 +231,7 @@ export const MagicItemSchema = z
   .strictObject({
     ...itemBase,
     kind: z.literal('magic_item'),
+    ...lootFields,
     category: MagicItemCategorySchema,
     /** Ausente quando a raridade vem da variante. */
     rarity: RaritySchema.optional(),
@@ -249,6 +266,8 @@ export const MagicItemSchema = z
     summon: SummonSchema.optional(),
   })
   .superRefine((m, ctx) => {
+    if (m.lootType && (m.category !== 'wondrous' || m.base || m.consumable)) ctx.addIssue({ code: 'custom', path: ['lootType'], message: 'Saque mágico deve ser um item maravilhoso sem base nem consumo' });
+    if (m.lootSubtype && !m.lootType) ctx.addIssue({ code: 'custom', path: ['lootSubtype'], message: 'Subtipo exige uma classificação de saque' });
     for (const [index, activity] of (m.activities ?? []).entries()) {
       if (activity.activation === 'attuned' && !m.attunement) ctx.addIssue({ code: 'custom', path: ['activities',index,'activation'], message: 'Item não permite sintonização' });
       if (activity.use.charges !== undefined && (!m.charges || (activity.use.maxCharges ?? activity.use.charges) > m.charges.max)) ctx.addIssue({ code: 'custom', path: ['activities',index,'use','charges'], message: 'Custo acima da reserva de cargas do item' });
@@ -278,3 +297,10 @@ export const ItemSchema = z.discriminatedUnion('kind', [WeaponSchema, ArmorSchem
 export type Item = z.infer<typeof ItemSchema>;
 /** Item como escrito no JSON, antes dos valores padrão. */
 export type ItemInput = z.input<typeof ItemSchema>;
+
+/** Bugigangas antigas já eram saque, sem precisar reclassificar o catálogo. */
+export function lootTypeOf(item: Item | undefined): LootType | undefined {
+  if (item?.kind === 'gear') return item.lootType ?? (item.trinket === undefined ? undefined : 'junk');
+  if (item?.kind === 'magic_item') return item.lootType;
+  return undefined;
+}

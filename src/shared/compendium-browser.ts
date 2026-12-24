@@ -1,5 +1,5 @@
 import type { ContentKind } from './protocol/content';
-import { CreatureTypeSchema, RaritySchema, SizeSchema, type Size } from 'rules-engine/schemas';
+import { CreatureTypeSchema, LootTypeSchema, RaritySchema, SizeSchema, type Size } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { Sha256Schema } from './protocol/common';
 
@@ -26,7 +26,7 @@ export const COMPENDIUM_SPELL_SCHOOLS = [
 ] as const;
 export type CompendiumSpellSchool = typeof COMPENDIUM_SPELL_SCHOOLS[number];
 
-export const COMPENDIUM_ITEM_KINDS = ['weapon', 'armor', 'gear', 'tool', 'magic_item'] as const;
+export const COMPENDIUM_ITEM_KINDS = ['weapon', 'armor', 'gear', 'tool', 'magic_item', 'loot'] as const;
 export type CompendiumItemKind = typeof COMPENDIUM_ITEM_KINDS[number];
 
 export const CompendiumQuerySchema = z.strictObject({
@@ -47,6 +47,7 @@ export const CompendiumQuerySchema = z.strictObject({
   crBucket: z.enum(COMPENDIUM_CR_BUCKETS).optional(),
   itemKind: z.enum(COMPENDIUM_ITEM_KINDS).optional(),
   itemRarity: RaritySchema.optional(),
+  itemLootType: LootTypeSchema.optional(),
   itemAttunement: z.boolean().optional(),
 }).refine(query => !query.studioRevision || query.source === 'studio', 'Escolha uma fonte de pacote ativo.');
 export type CompendiumQuery = z.infer<typeof CompendiumQuerySchema>;

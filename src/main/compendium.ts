@@ -1,6 +1,7 @@
 import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
 import type { MonsterEnvironmentRow } from '../shared/roll-tables';
 import { materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { lootTypeOf } from 'rules-engine/schemas';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
 import { type EffectTargets, npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
@@ -102,12 +103,16 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
         }
         return capabilities;
       });
+      const lootType = lootTypeOf(item);
+      const loot = lootType && (item.kind === 'gear' || item.kind === 'magic_item')
+        ? { lootType, ...(item.lootSubtype ? { lootSubtype: item.lootSubtype } : {}) } : {};
       const npc = { ...(npcCapabilities.length ? { npcCapabilities } : {}), ...(!materialDefinitionAllowed(item) ? { activityMaterialIneligible: true as const } : {}) };
       if (item.kind !== 'magic_item') {
         const gear = item.kind === 'gear' ? item : undefined;
         const mount = gear?.mount;
         return {
-          ...npc,
+          ...npc, ...loot,
+          ...(gear?.rarity ? { rarity: [gear.rarity] } : {}),
           id: item.id,
           name: item.name,
           kind: item.kind,
@@ -123,7 +128,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const rarities = item.rarity ? [item.rarity] : item.variants.map((v) => v.rarity);
       const rarity = [...new Set(rarities)].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
       return {
-        ...npc,
+        ...npc, ...loot,
         id: item.id,
         name: item.name,
         kind: item.kind,

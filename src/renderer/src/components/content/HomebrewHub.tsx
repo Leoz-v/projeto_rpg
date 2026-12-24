@@ -1,6 +1,7 @@
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
+import { lootTypeOf } from 'rules-engine/schemas';
 import {
   CONTENT_KIND_LABEL,
   HomebrewRestoreConditionSchema,
@@ -82,6 +83,8 @@ const ITEM_KIND_GROUPS: readonly { label: string; options: readonly (readonly [H
     label: 'Equipamento e ferramentas',
     options: [
       ['gear', 'Equipamento simples'],
+      ['loot', 'Saque mundano (gema, arte, mercadoria…)'],
+      ['magic-loot', 'Saque mágico'],
       ['tool', 'Ferramenta mundana'],
     ],
   },
@@ -162,6 +165,7 @@ async function sendIntentResult(intent: Intent): Promise<TidyItemDefinitionSaveR
 
 function itemModelHint(kind: HomebrewItemKind): string | null {
   switch (kind) {
+    case 'loot': case 'magic-loot': return 'Escolha a categoria, subtipo, raridade e preço na ficha nativa de regras.';
     case 'weapon': return 'Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.';
     case 'armor-light':
     case 'armor-medium':
@@ -367,6 +371,7 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
               <label className="stack">
                 Tipo inicial
                 <select
+                  aria-label="Tipo inicial"
                   value={itemKind}
                   disabled={disabled}
                   onChange={event => {
@@ -624,7 +629,7 @@ export function HomebrewWindow({
   }
 
   function openRecordEditor(record: ContentRecord) {
-    if (record.kind === 'item') {
+    if (record.kind === 'item' && !(record.status === 'draft' && lootTypeOf(record.definition))) {
       setEditPublishedItem(false);
       setSelectedItemId(record.id);
     } else {
@@ -841,7 +846,7 @@ export function HomebrewWindow({
                                   if (isItem) {
                                     if (isDraft) {
                                       items.push(
-                                        { id: 'detail', label: 'Detalhes (editar ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { setEditPublishedItem(false); setSelectedItemId(record.id); } },
+                                        { id: 'detail', label: 'Detalhes (editar ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { openRecordEditor(record); } },
                                         { id: 'rules', label: 'Editar regras', icon: 'gear', disabled: sheetBusy, onSelect: () => { setOpenContentId(record.id); } },
                                         {
                                           id: 'publish', label: 'Publicar', icon: 'upload', disabled: sheetBusy || !itemPublishValid || atItemPublishLimit,
@@ -935,10 +940,7 @@ export function HomebrewWindow({
                                           className="secondary small"
                                           disabled={sheetBusy}
                                           aria-label={`Editar ficha: ${record.definition.name}`}
-                                          onClick={() => {
-                                            setEditPublishedItem(false);
-                                            setSelectedItemId(record.id);
-                                          }}
+                                          onClick={() => { openRecordEditor(record); }}
                                         >
                                           Editar ficha
                                         </button>

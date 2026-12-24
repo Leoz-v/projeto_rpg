@@ -54,6 +54,7 @@ const FIELDS: Record<string, string> = {
   recuperation: 'Recuperação', endedBy: 'Magias que acabam', ointment: 'Pomada', doses: 'Doses', spread: 'Contágio',
   successes: 'Sucessos para acabar', exhaustionSteps: 'Exaustão por falha', immuneAfter: 'Imune depois', days: 'Dias', at: 'Quando',
   // Itens (nota 0248)
+  lootType: 'Categoria de saque', lootSubtype: 'Subtipo de saque', trinket: 'Entrada na tabela de bugigangas',
   attunement: 'Sintonização', rarity: 'Raridade', charges: 'Cargas', variants: 'Variantes', casting: 'Conjuração pelo item',
   consumable: 'Consumível', activities: 'Atividades de uso', costs: 'Custos adicionais', resourceId: 'Identificador do recurso', time: 'Tempo de ativação', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
   mastery: 'Maestria', ammunition: 'Munição', versatileDice: 'Dano com duas mãos', regain: 'Recuperação',
@@ -62,6 +63,7 @@ const FIELDS: Record<string, string> = {
 
 const VALUES: Record<string, string> = {
   // Itens (nota 0248)
+  art: 'Objeto de arte', gem: 'Gema', junk: 'Bugiganga', trade: 'Mercadoria', treasure: 'Tesouro',
   skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
   proficient: 'Proficiente', expertise: 'Especialização',
   material: 'Material do inventário', spell_slot: 'Espaço de magia', pact_slot: 'Espaço de Pacto',

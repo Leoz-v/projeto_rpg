@@ -444,11 +444,6 @@ export const ITEM_EDITOR: ContentEditorKind = {
       const details = { ...projected.details };
       if (item.kind==='weapon' && item.ammunition) details.ammunition=refs?.items.find(entry=>entry.id===item.ammunition)?.name??item.ammunition;
       if (typeof details.baseItemId==='string') details.baseItemId=refs?.items.find(entry=>entry.id===details.baseItemId)?.name??details.baseItemId;
-      if(item.kind==='gear' && item.trinket!==undefined){
-        projected.subtype='loot';
-        details.lootType='junk';
-        details.trinket=item.trinket;
-      }
       if (item.kind === 'armor') {
         details.armorType = item.category;
         details.strengthReq = item.strength;

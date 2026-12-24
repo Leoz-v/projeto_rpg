@@ -94,7 +94,7 @@ export function itemSidebarFacts(item:TidyItemSheetData):ItemFactGroup[] {
     case 'tool':groups.push(group('Ferramenta',f('ability','Atributo','Atributo padrão de testes com esta ferramenta.')));break;
     case 'facility':groups.push(group('Instalação',f('facilityType','Tipo','Tipo da instalação.'),f('facilitySize','Tamanho','Tamanho declarado da instalação.'),f('minLevel','Nível mínimo','Requisito do modelo.'),f('hirelings','Ajudantes','Quantidade declarada, não personagens individuais.'),f('defenders','Defensores','Quantidade registrada na instalação.'),f('disabled','Desativada','Estado operacional registrado.'),f('Dias restantes','Obra (dias)','Dias restantes registrados pelo Host.'),f('order','Ordem','Ordem declarada pelo Host ou pelo modelo.')));break;
     case 'renown':groups.push(group('Renome',f('organization','Facção','Facção cadastrada.'),f('renownLevel','Pontuação','Renome registrado para este personagem.'),f('rank','Patente','Patente registrada para este personagem.')));break;
-    case 'loot':groups.push(group('Saque',f('origin','Origem','Procedência declarada.')));break;
+    case 'loot':groups.push(group('Saque',f('lootSubtype','Subtipo','Subtipo declarado do saque.'),f('magicalLoot','Mágico','Vem do tipo real da definição.'),f('origin','Origem','Procedência declarada.')));break;
   }
   return groups.filter(entry=>entry.rows.length);
 }

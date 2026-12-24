@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from 'rules-engine';
+import { ItemSchema } from 'rules-engine/schemas';
 import { toTidyItemSheetData } from './tidy-item';
 
 const line: InventoryLine = {
@@ -22,6 +23,17 @@ describe('Tidy inventory item inspection', () => {
     expect(item.activities).toBeUndefined();
     expect(item.effects).toBeUndefined();
     expect(item.rarity).toBeUndefined();
+  });
+  it('projects owned loot while suppressing the true category and rarity for unidentified copies', () => {
+    const definition = ItemSchema.parse({ id: 'gem', name: 'Ágata', kind: 'gear', lootType: 'gem', lootSubtype: 'Lapidada', rarity: 'rare', cost: { amount: 10, coin: 'gp' } });
+    const owned = { ...line, itemId: definition.id, name: definition.name, kind: 'gear' as const };
+    expect(toTidyItemSheetData('a', owned, { definition }, undefined)).toMatchObject({
+      subtype: 'loot', rarity: 'rare', quantity: 2, details: { lootType: 'gem', lootSubtype: 'Lapidada', magicalLoot: false },
+    });
+    const concealed = toTidyItemSheetData('a', { ...owned, name: 'Pedra', unidentifiedDescription: 'Uma pedra.' }, { definition }, undefined);
+    expect(concealed.subtype).toBe('equipment');
+    expect(concealed.details).toBeUndefined();
+    expect(concealed.rarity).toBeUndefined();
   });
   it('uses the actual scroll and charges when present', () => {
     const item = toTidyItemSheetData('a', { ...line, kind: 'magic_item', scroll: { spell: 'Shield' }, charges: { max: 5, available: 2, spells: [] } }, undefined, undefined);

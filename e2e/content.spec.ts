@@ -411,6 +411,44 @@ test('GM edits a draft physical item in the native rules sheet and publishes it'
   await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { id: 'homebrew_kit', weight: 3, use:{parts:[{kind:'heal',dice:'2d6',temporary:true}]} } }]);
 });
 
+test('GM publishes a native loot definition and players filter by its category and rarity', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await win.getByRole('button', { name: 'Criar novo', exact: true }).click();
+  await win.getByRole('group', { name: 'Tipo de conteúdo' }).getByRole('button', { name: CONTENT_KIND_LABEL.item, exact: true }).click();
+  const creator = win.getByRole('region', { name: 'Criar conteúdo homebrew' });
+  await creator.getByLabel('Nome', { exact: true }).fill('Jade do Sol');
+  await creator.getByLabel('Tipo inicial', { exact: true }).selectOption('loot');
+  await creator.getByRole('button', { name: 'Criar rascunho' }).click();
+  await win.getByRole('button', { name: 'Catálogo', exact: true }).click();
+  await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar ficha: Jade do Sol' }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Jade do Sol', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar item' });
+  await editor.getByLabel('Categoria de saque', { exact: true }).selectOption({ label: 'Gema' });
+  await editor.getByRole('button', { name: 'Adicionar Subtipo de saque', exact: true }).click();
+  await editor.getByLabel('Subtipo de saque', { exact: true }).fill('Lapidação antiga');
+  await editor.getByRole('button', { name: 'Adicionar Raridade', exact: true }).click();
+  await editor.getByLabel('Raridade', { exact: true }).selectOption({ label: 'Raro' });
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { name: 'Jade do Sol', lootType: 'gem', lootSubtype: 'Lapidação antiga', rarity: 'rare' } }]);
+  await openTool(player, 'Compêndio');
+  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
+  await library.getByLabel('Categoria').selectOption('items');
+  await library.getByRole('button', { name: 'Filtros', exact: true }).click();
+  await library.getByLabel('Tipo de item').selectOption('loot');
+  await library.getByLabel('Tipo de saque', { exact: true }).selectOption('gem');
+  await library.getByLabel('Raridade').selectOption('rare');
+  const card = library.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Jade do Sol', { exact: true }) });
+  await expect(card).toContainText('Saque · Gema');
+  await card.dblclick();
+  const publicSheet = player.page.getByRole('dialog', { name: 'Jade do Sol', exact: true });
+  await expect(publicSheet).toContainText('Lapidação antiga');
+});
+
 test('native definition edits the actual proficiency category and shows the saved rule to a player', async ({table:{gm,player}}) => {
   const created=await gm.page.evaluate(async()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
     kind:'content.create',data:{content:{kind:'item',definition:{

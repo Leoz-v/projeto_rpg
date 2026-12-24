@@ -20,6 +20,16 @@ describe('native definition presentation', () => {
     expect(ITEM_EDITOR.project?.({...gear,trinket:100})).toMatchObject({subtype:'loot',details:{lootType:'junk',trinket:100}});
     expect(ITEM_EDITOR.project?.(gear)).toMatchObject({subtype:'equipment'});
   });
+  it('projects all declared loot types and rarity without inferring magical properties', () => {
+    const gem = { id: 'native_gem', name: 'Pedra', kind: 'gear', lootType: 'gem', lootSubtype: 'Ágata', rarity: 'rare', cost: { amount: 10, coin: 'gp' } };
+    expect(ITEM_EDITOR.project?.(gem)).toMatchObject({ subtype: 'loot', rarity: 'rare', price: { value: 10, denomination: 'gp' }, details: { lootType: 'gem', lootSubtype: 'Ágata', magicalLoot: false } });
+    expect(ITEM_EDITOR.project?.({ ...gem, kind: 'magic_item', category: 'wondrous' })).toMatchObject({ subtype: 'loot', details: { lootType: 'gem', magicalLoot: true } });
+    expect(ITEM_EDITOR.project?.({ ...gem, trinket: 1, lootType: 'art' })).toMatchObject({ subtype: 'loot', details: { lootType: 'art', trinket: 1 } });
+    expect(ITEM_EDITOR.validate({ ...gem, lootType: 'invented' }).ok).toBe(false);
+    expect(ITEM_EDITOR.validate({ id: gem.id, name: gem.name, kind: 'gear', lootSubtype: 'Ágata' }).ok).toBe(false);
+    expect(ITEM_EDITOR.validate({ ...gem, service: {} }).ok).toBe(false);
+    expect(ITEM_EDITOR.validate({ ...gem, kind: 'magic_item', category: 'ring' }).ok).toBe(false);
+  });
   it('resolves actual ammunition references without changing the item identifier',()=>{
     const weapon={id:'native_bow',name:'Arco',kind:'weapon',category:'simple',attackKind:'ranged',damage:{dice:'1d6',type:'piercing'},properties:['ammunition','range'],mastery:'vex',range:{normal:80,long:320},ammunition:'native_arrow'};
     expect(ITEM_EDITOR.project?.(weapon,{...EMPTY_REFS,items:[{id:'native_arrow',name:'Flechas próprias'}]})).toMatchObject({id:'native_bow',details:{ammunition:'Flechas próprias'}});

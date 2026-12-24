@@ -5,6 +5,7 @@ import { ContainerManager } from './ContainerManager';
 import { writeContainerDrag } from './container-drag';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
+import { LOOT_TYPE_LABEL } from '../../../shared/loot-presentation';
 import type { ItemSummary } from '../../../shared/ipc';
 import { MAX_SERVICE_UNITS, type SessionCharacter, type SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -161,7 +162,7 @@ function AddItem({ character, onError, isGm }: { character: SessionCharacter; on
       {item ? (
         <div className="chosen">
           <span>
-            {item.name} <span className="hint">({[KIND[item.kind], ...(item.rarity ?? []).map((r) => RARITY[r] ?? r)].join(', ')})</span>
+            {item.name} <span className="hint">({[item.lootType ? LOOT_TYPE_LABEL[item.lootType] : KIND[item.kind], ...(item.rarity ?? []).map((r) => RARITY[r] ?? r)].join(', ')})</span>
           </span>
           <button
             type="button"
