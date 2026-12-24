@@ -53,6 +53,12 @@ describe('Tidy inventory item inspection', () => {
     expect(concealed.details).toBeUndefined();
     expect(concealed.rarity).toBeUndefined();
   });
+  it('displays classified consumables using the owned quantity and conceals the category when unidentified', () => {
+    const definition = ItemSchema.parse({ id:'arrow', name:'Flecha', kind:'gear', consumable:true, consumableType:'ammo', consumableSubtype:'arrow' });
+    const owned = {...line, kind:'gear' as const, name:definition.name, itemId:definition.id};
+    expect(toTidyItemSheetData('a',owned,{definition},undefined)).toMatchObject({ subtype:'consumable', quantity:2, details:{consumableType:'ammo',consumableSubtype:'arrow'} });
+    expect(toTidyItemSheetData('a',{...owned,unidentifiedDescription:'Uma caixa.'},{definition},undefined).details).toBeUndefined();
+  });
   it('uses the actual scroll and charges when present', () => {
     const item = toTidyItemSheetData('a', { ...line, kind: 'magic_item', scroll: { spell: 'Shield' }, charges: { max: 5, available: 2, spells: [] } }, undefined, undefined);
     expect(item.subtype).toBe('consumable');

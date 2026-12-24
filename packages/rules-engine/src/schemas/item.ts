@@ -133,11 +133,30 @@ const lootFields = {
   lootSubtype: z.string().trim().min(1).max(100).optional(),
 };
 
+/** Taxonomia narrativa de consumíveis (Tidy/5e); não altera a mecânica de uso. */
+export const ConsumableTypeSchema = z.enum(['ammo', 'potion', 'poison', 'food', 'scroll', 'wand', 'rod', 'trinket', 'wondrous']);
+export type ConsumableType = z.infer<typeof ConsumableTypeSchema>;
+export const ConsumableSubtypeSchema = z.enum(['arrow', 'crossbowBolt', 'energyCell', 'firearmBullet', 'slingBullet', 'blowgunNeedle', 'contact', 'ingested', 'inhaled', 'injury']);
+export type ConsumableSubtype = z.infer<typeof ConsumableSubtypeSchema>;
+export const CONSUMABLE_SUBTYPES: Partial<Record<ConsumableType, readonly ConsumableSubtype[]>> = {
+  ammo: ['arrow', 'crossbowBolt', 'energyCell', 'firearmBullet', 'slingBullet', 'blowgunNeedle'],
+  poison: ['contact', 'ingested', 'inhaled', 'injury'],
+};
+const consumableFields = {
+  consumableType: ConsumableTypeSchema.optional(),
+  consumableSubtype: ConsumableSubtypeSchema.optional(),
+};
+function validateConsumableType(item: { consumable: boolean; consumableType?: ConsumableType | undefined; consumableSubtype?: ConsumableSubtype | undefined; lootType?: LootType | undefined; trinket?: number | undefined }, ctx: z.RefinementCtx) {
+  if (item.consumableType !== undefined && (!item.consumable || item.lootType || item.trinket !== undefined)) ctx.addIssue({ code: 'custom', path: ['consumableType'], message: 'Categoria exige item consumível que não seja saque' });
+  if (item.consumableSubtype !== undefined && (!item.consumableType || !CONSUMABLE_SUBTYPES[item.consumableType]?.includes(item.consumableSubtype))) ctx.addIssue({ code: 'custom', path: ['consumableSubtype'], message: 'Subtipo incompatível com a categoria de consumível' });
+}
+
 /** Qualquer outro item: equipamento de aventura, poção, item maravilhoso. */
 export const GearSchema = z.strictObject({
   ...itemBase,
   kind: z.literal('gear'),
   ...lootFields,
+  ...consumableFields,
   /** Raridade narrativa de um saque mundano, sem transformá-lo em item mágico. */
   rarity: RaritySchema.optional(),
   /** Consumido ao usar (poções, pergaminhos, munição). */
@@ -171,6 +190,8 @@ export const GearSchema = z.strictObject({
   /** Bugiganga (nota 0131): a linha da tabela Trinkets, de 1 a 100 (o 00 do d100). */
   trinket: z.int().min(1).max(100).optional(),
 }).superRefine((item, ctx) => {
+  validateConsumableType(item, ctx);
+  if (item.consumableType && (item.service || item.mount || item.vehicle)) ctx.addIssue({ code: 'custom', path: ['consumableType'], message: 'Serviços, montarias e veículos não são consumíveis físicos' });
   const loot = item.lootType !== undefined || item.trinket !== undefined;
   if (!loot && item.lootSubtype !== undefined) ctx.addIssue({ code: 'custom', path: ['lootSubtype'], message: 'Subtipo exige uma classificação de saque' });
   if (!loot && item.rarity !== undefined) ctx.addIssue({ code: 'custom', path: ['rarity'], message: 'Raridade mundana exige uma classificação de saque' });
@@ -250,6 +271,7 @@ export const MagicItemSchema = z
     ...itemBase,
     kind: z.literal('magic_item'),
     ...lootFields,
+    ...consumableFields,
     category: MagicItemCategorySchema,
     /** Ausente quando a raridade vem da variante. */
     rarity: RaritySchema.optional(),
@@ -284,6 +306,8 @@ export const MagicItemSchema = z
     summon: SummonSchema.optional(),
   })
   .superRefine((m, ctx) => {
+    validateConsumableType(m, ctx);
+    if (m.consumableType && (m.base || m.category === 'weapon' || m.category === 'armor')) ctx.addIssue({ code: 'custom', path: ['consumableType'], message: 'Classificação de consumível exige item independente de arma ou armadura' });
     if (m.lootType && (m.category !== 'wondrous' || m.base || m.consumable)) ctx.addIssue({ code: 'custom', path: ['lootType'], message: 'Saque mágico deve ser um item maravilhoso sem base nem consumo' });
     if (m.lootSubtype && !m.lootType) ctx.addIssue({ code: 'custom', path: ['lootSubtype'], message: 'Subtipo exige uma classificação de saque' });
     for (const [index, activity] of (m.activities ?? []).entries()) {
@@ -320,5 +344,13 @@ export type ItemInput = z.input<typeof ItemSchema>;
 export function lootTypeOf(item: Item | undefined): LootType | undefined {
   if (item?.kind === 'gear') return item.lootType ?? (item.trinket === undefined ? undefined : 'junk');
   if (item?.kind === 'magic_item') return item.lootType;
+  return undefined;
+}
+
+/** A categoria mágica antiga continua sendo válida sem migração de campanhas. */
+export function consumableTypeOf(item: Item | undefined): ConsumableType | undefined {
+  if (!item || (item.kind !== 'gear' && item.kind !== 'magic_item') || !item.consumable || lootTypeOf(item)) return undefined;
+  if (item.consumableType) return item.consumableType;
+  if (item.kind === 'magic_item' && (item.category === 'potion' || item.category === 'scroll' || item.category === 'wand' || item.category === 'rod' || item.category === 'wondrous')) return item.category;
   return undefined;
 }

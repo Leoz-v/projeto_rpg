@@ -1,7 +1,7 @@
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
-import { lootTypeOf } from 'rules-engine/schemas';
+import { consumableTypeOf, lootTypeOf } from 'rules-engine/schemas';
 import {
   CONTENT_KIND_LABEL,
   HomebrewRestoreConditionSchema,
@@ -104,6 +104,8 @@ const ITEM_KIND_GROUPS: readonly { label: string; options: readonly (readonly [H
   {
     label: 'Poções e consumíveis',
     options: [
+      ['consumable', 'Consumível mundano'],
+      ['magic-consumable', 'Consumível mágico'],
       ['healing', 'Poção mágica de cura'],
       ['restoration', 'Poção de restauração'],
       ['slot-recovery', 'Poção de recuperação de espaço de magia'],
@@ -165,6 +167,7 @@ async function sendIntentResult(intent: Intent): Promise<TidyItemDefinitionSaveR
 
 function itemModelHint(kind: HomebrewItemKind): string | null {
   switch (kind) {
+    case 'consumable': case 'magic-consumable': return 'Escolha a categoria, subtipo e atividades de uso na ficha nativa de regras.';
     case 'loot': case 'magic-loot': return 'Escolha a categoria, subtipo, raridade e preço na ficha nativa de regras.';
     case 'weapon': return 'Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.';
     case 'armor-light':
@@ -629,7 +632,7 @@ export function HomebrewWindow({
   }
 
   function openRecordEditor(record: ContentRecord) {
-    if (record.kind === 'item' && !(record.status === 'draft' && lootTypeOf(record.definition))) {
+    if (record.kind === 'item' && !(record.status === 'draft' && (lootTypeOf(record.definition) || record.definition.kind === 'gear' && consumableTypeOf(record.definition) || record.definition.kind === 'magic_item' && record.definition.consumableType))) {
       setEditPublishedItem(false);
       setSelectedItemId(record.id);
     } else {

@@ -464,7 +464,6 @@ export const ITEM_EDITOR: ContentEditorKind = {
       }
       if (item.kind === 'magic_item') {
         details.magicCategory = item.category;
-        if (item.consumable && (item.category === 'potion' || item.category === 'scroll')) details.consumableType = item.category;
         details.usesMax = item.charges?.max;
         details.recovery = item.charges?.regain ?? item.charges?.regainDice;
         details.saveDc = item.casting?.saveDc;

@@ -4,7 +4,7 @@ import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet, InventoryLine } from 'rules-engine';
-import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, LootType, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
+import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, LootType, ConsumableType, ConsumableSubtype, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
 import type { z } from 'zod';
@@ -205,6 +205,8 @@ export interface ItemSummary {
   tool?: NpcToolDefinition;
   lootType?: LootType;
   lootSubtype?: string;
+  consumableType?: ConsumableType;
+  consumableSubtype?: ConsumableSubtype;
   /** Raridades possíveis (as das variantes, em ordem) ou raridade narrativa do saque. */
   rarity?: string[];
   attunement: boolean;

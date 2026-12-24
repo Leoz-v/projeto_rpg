@@ -456,6 +456,44 @@ test('GM publishes a native loot definition and players filter by its category a
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Jade do Sol\n\nUma joia de jade.' });
 });
 
+test('GM publishes a classified consumable and player filters by its declared subtype', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await win.getByRole('button', { name: 'Criar novo', exact: true }).click();
+  await win.getByRole('group', { name: 'Tipo de conteúdo' }).getByRole('button', { name: CONTENT_KIND_LABEL.item, exact: true }).click();
+  const creator = win.getByRole('region', { name: 'Criar conteúdo homebrew' });
+  await creator.getByLabel('Nome', { exact: true }).fill('Flecha Azul');
+  await creator.getByLabel('Tipo inicial', { exact: true }).selectOption('consumable');
+  await creator.getByRole('button', { name: 'Criar rascunho' }).click();
+  await win.getByRole('button', { name: 'Catálogo', exact: true }).click();
+  await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar ficha: Flecha Azul' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Flecha Azul', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByLabel('Categoria de consumível', { exact: true }).selectOption('ammo');
+  await editor.getByLabel('Subtipo de consumível', { exact: true }).selectOption('arrow');
+  await editor.getByLabel('Categoria de consumível', { exact: true }).selectOption('food');
+  await expect(editor.getByLabel('Subtipo de consumível', { exact: true })).toHaveCount(0);
+  await editor.getByLabel('Categoria de consumível', { exact: true }).selectOption('ammo');
+  await expect(editor.getByLabel('Subtipo de consumível', { exact: true })).toHaveValue('');
+  await editor.getByLabel('Subtipo de consumível', { exact: true }).selectOption('arrow');
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await confirm(gm, 'Publicar');
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { name: 'Flecha Azul', consumable: true, consumableType: 'ammo', consumableSubtype: 'arrow' } }]);
+  await openTool(player, 'Compêndio');
+  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
+  await library.getByLabel('Categoria').selectOption('items');
+  await library.getByRole('button', { name: 'Filtros', exact: true }).click();
+  await library.getByLabel('Tipo de item').selectOption('consumable');
+  await library.getByLabel('Tipo de consumível', { exact: true }).selectOption('ammo');
+  await library.getByLabel('Subtipo de consumível', { exact: true }).selectOption('arrow');
+  const card = library.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Flecha Azul', { exact: true }) });
+  await expect(card).toContainText('Consumível · Munição');
+  await card.dblclick();
+  await expect(player.page.getByRole('dialog', { name: 'Flecha Azul', exact: true })).toContainText('Flecha');
+});
+
 test('native definition edits the actual proficiency category and shows the saved rule to a player', async ({table:{gm,player}}) => {
   const created=await gm.page.evaluate(async()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
     kind:'content.create',data:{content:{kind:'item',definition:{

@@ -1,3 +1,5 @@
+import { CONSUMABLE_SUBTYPES, type ConsumableType } from 'rules-engine/schemas';
+import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../shared/consumable-presentation';
 import { useState } from 'react';
 import { EnrichedNpcDescription } from '../../tidy/quadrone/components/NpcBiography';
 import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
@@ -20,7 +22,7 @@ const GROUPS: Partial<Record<ContentKind, readonly Group[]>> = {
   class: [group('Dados da classe', 'details', 'hitDie', 'primaryAbilities', 'primaryAbilityMode'), group('Conjuração', 'details', 'spellcasting'), group('Primeira classe e multiclasse', 'advancement', 'startingGrants', 'multiclassGrants'), LEVELS],
   subclass: [group('Classe de origem', 'details', 'classId'), LEVELS],
   spell: [group('Detalhes da magia', 'details', 'level', 'school', 'classes'), group('Conjuração', 'details', 'castingTime', 'range', 'duration', 'components', 'concentration', 'ritual'), group('Resolução', 'activities', 'resolution', 'reaction', 'cantripUpgrade'), group('Área e apresentação no mapa', 'activities', 'area', 'animation'), group('Invocação e transformação', 'activities', 'summon', 'shape')],
-  item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Classificação de saque', 'details', 'lootType', 'lootSubtype', 'trinket'), group('Propriedades e utilização', 'details', 'category', 'attackKind', 'properties', 'mastery', 'range', 'reach', 'ammunition', 'damage', 'versatileDice', 'strength', 'ability', 'checkBonus', 'utilize', 'craft', 'focus', 'contents', 'mount', 'vehicle', 'service', 'base', 'variants'), group('Usos e conjuração', 'activities', 'consumable', 'use', 'activities', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
+  item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Classificação de saque', 'details', 'lootType', 'lootSubtype', 'trinket'), group('Classificação de consumível', 'details', 'consumable', 'consumableType', 'consumableSubtype'), group('Propriedades e utilização', 'details', 'category', 'attackKind', 'properties', 'mastery', 'range', 'reach', 'ammunition', 'damage', 'versatileDice', 'strength', 'ability', 'checkBonus', 'utilize', 'craft', 'focus', 'contents', 'mount', 'vehicle', 'service', 'base', 'variants'), group('Usos e conjuração', 'activities', 'use', 'activities', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
 };
 
 export function supportsNativeDefinition(kind: ContentKind): boolean { return GROUPS[kind] !== undefined; }
@@ -155,6 +157,19 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
             const present=Object.hasOwn(source,key);
             const required=shape.required?.includes(key)===true;
             const resolved=resolve(node,root);
+            if(key==='consumableType'||key==='consumableSubtype') {
+              if(source.consumable!==true) return null;
+              const choices=key==='consumableType'?Object.entries(CONSUMABLE_TYPE_LABEL):
+                (CONSUMABLE_SUBTYPES[source.consumableType as ConsumableType]??[]).map(value=>[value,CONSUMABLE_SUBTYPE_LABEL[value]]);
+              if(!choices.length) return null;
+              return <div className="definition-field" key={key}><label>{label}
+                <select aria-label={label} value={typeof source[key]==='string'?source[key]:''} onChange={event=>{
+                  const value=event.target.value;
+                  const fields=key==='consumableType'?['consumableType','consumableSubtype']:[key];
+                  change({...replaceDefinitionGroup(source,fields,{}),...(value?{[key]:value}:{})});
+                }}><option value="">Não declarado</option>{choices.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+              </label>{issues.get(key)?.map((message,i)=><p className="error" key={i}>{message}</p>)}</div>;
+            }
             if((key==='description'||key==='chatDescription')&&resolved.type==='string'&&(present||required)) return <NativeDescription key={key} field={key} value={typeof source[key]==='string'?source[key]:''}
               change={next=>{change({...source,[key]:next});}} {...(!required?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
               disabled={disabled} issues={issues} idPrefix={idPrefix} maxLength={resolved.maxLength}/>;
@@ -165,7 +180,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
             </div>;
             return <div className="definition-field" key={key}>
               <NativeDeclarationEditor node={node} root={root} value={present?source[key]:defaultFor(node,root)} path={[key]} label={label}
-                disabled={disabled} issues={issues} idPrefix={idPrefix} change={next=>{change({...source,[key]:next});}}/>
+                disabled={disabled} issues={issues} idPrefix={idPrefix} change={next=>{change(key==='consumable'&&next===false?{...replaceDefinitionGroup(source,['consumableType','consumableSubtype'],{}),[key]:next}:{...source,[key]:next});}}/>
               {!required&&present&&resolved.default===undefined&&<button type="button" className="link danger schema-remove-optional" aria-label={'Remover '+label} onClick={()=>{change(replaceDefinitionGroup(source,[key],{}));}}>Remover</button>}
             </div>;
           })}

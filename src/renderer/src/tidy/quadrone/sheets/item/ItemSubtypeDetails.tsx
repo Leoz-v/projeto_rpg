@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../../../shared/consumable-presentation';
 import { ABILITY_LABEL, damageLabel } from '../../labels';
 import type { TidyItemSheetData, TidyItemSubtype } from '../../host-api';
 
@@ -101,15 +102,10 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       key: 'consumableType',
       label: 'Tipo de Consumível',
       kind: 'select',
-      options: [
-        { value: 'potion', label: 'Poção' },
-        { value: 'scroll', label: 'Pergaminho' },
-        { value: 'wand', label: 'Varinha' },
-        { value: 'ammo', label: 'Munição' },
-        { value: 'poison', label: 'Veneno' },
-        { value: 'food', label: 'Provisão / Comida' },
-      ],
+      options: Object.entries(CONSUMABLE_TYPE_LABEL).map(([value, label]) => ({ value, label })),
     },
+    { key: 'consumableSubtype', label: 'Subtipo de Consumível', kind: 'select',
+      options: Object.entries(CONSUMABLE_SUBTYPE_LABEL).map(([value, label]) => ({ value, label })) },
     { key: 'usesValue', label: 'Usos Restantes', kind: 'number' },
     { key: 'usesMax', label: 'Usos Máximos', kind: 'number' },
     { key: 'recovery', label: 'Recuperação', kind: 'text', placeholder: 'Nenhum / Amanhecer' },
@@ -280,7 +276,7 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
     { label: 'Conjuração', keys: ['castingTime', 'range', 'duration', 'concentration'] },
   ],
   consumable: [
-    { label: 'Detalhes do consumível', keys: ['consumableType'] },
+    { label: 'Detalhes do consumível', keys: ['consumableType', 'consumableSubtype'] },
     { label: 'Usos', keys: ['usesValue', 'usesMax', 'autoDestroy'], split: { label: 'Usos limitados', keys: ['usesValue', 'usesMax'] } },
     { label: 'Recuperação', keys: ['recovery'] },
   ],

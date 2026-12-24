@@ -1,3 +1,4 @@
+import { CONSUMABLE_SUBTYPE_LABEL, CONSUMABLE_TYPE_LABEL } from '../../../../shared/consumable-presentation';
 import { SKILL_LABEL } from '../sheet-labels';
 import { variantKey, type JsonSchema } from './schema-form';
 
@@ -55,6 +56,7 @@ const FIELDS: Record<string, string> = {
   successes: 'Sucessos para acabar', exhaustionSteps: 'Exaustão por falha', immuneAfter: 'Imune depois', days: 'Dias', at: 'Quando',
   // Itens (nota 0248)
   chatDescription: 'Descrição de Chat',
+  consumableType: 'Categoria de consumível', consumableSubtype: 'Subtipo de consumível',
   lootType: 'Categoria de saque', lootSubtype: 'Subtipo de saque', trinket: 'Entrada na tabela de bugigangas',
   attunement: 'Sintonização', rarity: 'Raridade', charges: 'Cargas', variants: 'Variantes', casting: 'Conjuração pelo item',
   consumable: 'Consumível', activities: 'Atividades de uso', costs: 'Custos adicionais', resourceId: 'Identificador do recurso', time: 'Tempo de ativação', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
@@ -64,6 +66,7 @@ const FIELDS: Record<string, string> = {
 };
 
 const VALUES: Record<string, string> = {
+  ...CONSUMABLE_TYPE_LABEL, ...CONSUMABLE_SUBTYPE_LABEL,
   // Itens (nota 0248)
   art: 'Objeto de arte', gem: 'Gema', junk: 'Bugiganga', trade: 'Mercadoria', treasure: 'Tesouro',
   skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',

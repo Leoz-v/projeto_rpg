@@ -84,6 +84,7 @@
       "coin": "cp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
@@ -96,6 +97,7 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "potion",
     "use": {
       "duration": "1 hora",
       "parts": [
@@ -188,6 +190,8 @@
     },
     "perPurchase": 20,
     "consumable": true,
+    "consumableType": "ammo",
+    "consumableSubtype": "arrow",
     "description": "Ammunition, sold in bundles of 20. Typically stored in a Quiver."
   },
   {
@@ -200,6 +204,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "ingested",
     "use": {
       "duration": "Envenenado por 24 horas",
       "parts": [
@@ -397,6 +403,7 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
     "use": {
       "duration": "1 minuto ou até o dano",
       "parts": [
@@ -492,6 +499,8 @@
     },
     "perPurchase": 20,
     "consumable": true,
+    "consumableType": "ammo",
+    "consumableSubtype": "crossbowBolt",
     "description": "Ammunition, sold in bundles of 20. Typically stored in a Case."
   },
   {
@@ -514,6 +523,7 @@
       "coin": "cp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
@@ -605,6 +615,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "inhaled",
     "use": {
       "targets": "many",
       "duration": "Repete a salvaguarda no início de cada turno: 1d6 a cada falha; termina com três sucessos (o mestre conduz)",
@@ -719,6 +731,7 @@
       "coin": "sp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
@@ -775,6 +788,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "contact",
     "use": {
       "duration": "1 minuto; repete a salvaguarda no fim de cada turno (o mestre tira)",
       "parts": [
@@ -1046,6 +1061,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "inhaled",
     "use": {
       "targets": "many",
       "duration": "8 horas; acorda com dano ou sacudido (o mestre tira)",
@@ -1134,6 +1151,7 @@
       "coin": "cp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "Feed for one mount for one day."
   },
   {
@@ -1158,6 +1176,8 @@
     },
     "perPurchase": 10,
     "consumable": true,
+    "consumableType": "ammo",
+    "consumableSubtype": "firearmBullet",
     "description": "Ammunition, sold in bundles of 10. Typically stored in a Pouch."
   },
   {
@@ -1658,6 +1678,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "inhaled",
     "use": {
       "targets": "many",
       "duration": "1 hora",
@@ -1816,6 +1838,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "ingested",
     "description": "Ingested Poison. A creature that ingests Midnight Tears suffers no effect until the stroke of midnight. Any effect that ends the Poisoned condition neutralizes this poison. If the poison hasn't been neutralized before midnight, the creature makes a DC 17 Constitution saving throw, taking 31 (9d6) Poison damage on a failed save or half as much damage on a successful one."
   },
   {
@@ -1865,6 +1889,8 @@
     },
     "perPurchase": 50,
     "consumable": true,
+    "consumableType": "ammo",
+    "consumableSubtype": "blowgunNeedle",
     "description": "Ammunition, sold in bundles of 50. Typically stored in a Pouch."
   },
   {
@@ -1900,6 +1926,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "contact",
     "use": {
       "duration": "24 horas; acorda com dano (o mestre tira)",
       "parts": [
@@ -1926,6 +1954,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "ingested",
     "use": {
       "duration": "Repete a salvaguarda a cada 24 horas (1d6 na falha); sete sucessos encerram (o mestre conduz)",
       "parts": [
@@ -2081,6 +2111,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "injury",
     "use": {
       "duration": "Até o acerto ou ser lavado",
       "parts": [
@@ -2139,6 +2171,7 @@
       "coin": "sp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts. See \"Malnutrition\" in \"Rules Glossary\" for the risks of not eating."
   },
   {
@@ -2292,6 +2325,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "injury",
     "use": {
       "duration": "Até o acerto ou ser lavado",
       "parts": [
@@ -2399,6 +2434,8 @@
     },
     "perPurchase": 20,
     "consumable": true,
+    "consumableType": "ammo",
+    "consumableSubtype": "slingBullet",
     "description": "Ammunition, sold in bundles of 20. Typically stored in a Pouch."
   },
   {
@@ -2488,6 +2525,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "injury",
     "use": {
       "duration": "Até o acerto ou ser lavado",
       "parts": [
@@ -2603,6 +2642,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "ingested",
     "use": {
       "duration": "4d6 horas; o deslocamento cai pela metade enquanto Envenenado (o mestre aplica)",
       "parts": [
@@ -3439,6 +3480,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "ingested",
     "use": {
       "duration": "1 hora; não consegue mentir de propósito",
       "parts": [
@@ -3529,6 +3572,7 @@
       "coin": "sp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
@@ -3540,6 +3584,7 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "food",
     "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
@@ -3552,6 +3597,8 @@
       "coin": "gp"
     },
     "consumable": true,
+    "consumableType": "poison",
+    "consumableSubtype": "injury",
     "use": {
       "duration": "Até o acerto ou ser lavado",
       "parts": [

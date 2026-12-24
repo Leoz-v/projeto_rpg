@@ -30,6 +30,16 @@ describe('native definition presentation', () => {
     expect(ITEM_EDITOR.validate({ ...gem, service: {} }).ok).toBe(false);
     expect(ITEM_EDITOR.validate({ ...gem, kind: 'magic_item', category: 'ring' }).ok).toBe(false);
   });
+  it('classifies a consumable without inventing use effects or permitting unrelated subtypes', () => {
+    const base = { id: 'native_arrow', name: 'Flecha', kind: 'gear', consumable: true, consumableType: 'ammo', consumableSubtype: 'arrow' };
+    expect(ITEM_EDITOR.project?.(base)).toMatchObject({ subtype: 'consumable', details: { consumableType: 'ammo', consumableSubtype: 'arrow' } });
+    expect(ITEM_EDITOR.validate(base)).toMatchObject({ ok: true, payload: { definition: { consumable: true, consumableType: 'ammo', consumableSubtype: 'arrow' } } });
+    expect(ITEM_EDITOR.validate({ ...base, consumable: false }).ok).toBe(false);
+    expect(ITEM_EDITOR.validate({ ...base, lootType: 'material' }).ok).toBe(false);
+    expect(ITEM_EDITOR.validate({ ...base, consumableType: 'food' }).ok).toBe(false);
+    expect(ITEM_EDITOR.validate({ id:base.id, name:base.name, kind:base.kind, consumable:true, consumableSubtype:'arrow' }).ok).toBe(false);
+    expect(ITEM_EDITOR.project?.({ id: 'native_potion', name:'Poção', kind:'magic_item', category:'potion', rarity:'common', consumable:true })).toMatchObject({ subtype:'consumable', details:{consumableType:'potion'} });
+  });
   it('resolves actual ammunition references without changing the item identifier',()=>{
     const weapon={id:'native_bow',name:'Arco',kind:'weapon',category:'simple',attackKind:'ranged',damage:{dice:'1d6',type:'piercing'},properties:['ammunition','range'],mastery:'vex',range:{normal:80,long:320},ammunition:'native_arrow'};
     expect(ITEM_EDITOR.project?.(weapon,{...EMPTY_REFS,items:[{id:'native_arrow',name:'Flechas próprias'}]})).toMatchObject({id:'native_bow',details:{ammunition:'Flechas próprias'}});

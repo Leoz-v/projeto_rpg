@@ -1,5 +1,5 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
-import { lootTypeOf, weaponReach } from 'rules-engine/schemas';
+import { consumableTypeOf, lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import type { TidyItemSheetData } from '../tidy';
 import { inventoryDefinitionProse } from '../../../shared/inventory-definition-prose';
 import type { InventoryItemDetail } from '../../../shared/ipc';
@@ -56,7 +56,9 @@ export function toTidyItemSheetData(
       detail.maxDex = ac.dexCap;
     }
   }
-  if (line.scroll) detail.consumableType = 'scroll';
+  const consumableType = consumableTypeOf(item);
+  if (consumableType && (item?.kind === 'gear' || item?.kind === 'magic_item')) Object.assign(detail, { consumableType, consumableSubtype: item.consumableSubtype });
+  else if (line.scroll) detail.consumableType = 'scroll';
   if (line.charges) {
     detail.usesValue = line.charges.available;
     detail.usesMax = line.charges.max;
