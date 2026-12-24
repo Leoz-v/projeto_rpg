@@ -479,6 +479,11 @@ export function redactEntry(
     entry = { ...entry };
     delete entry.damageSource;
   }
+  if (viewer.role !== 'gm' && entry.kind === 'save_roll' && entry.failure?.item?.origin) {
+    const item = { ...entry.failure.item };
+    delete item.origin;
+    entry = { ...entry, failure: { ...entry.failure, item } };
+  }
   if (viewer.role !== 'gm' && entry.kind === 'save_roll' && entry.failure?.spell?.zone) {
     const spell = { ...entry.failure.spell };
     delete spell.zone;

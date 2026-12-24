@@ -4,7 +4,7 @@ import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet, InventoryLine } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
+import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
 import type { z } from 'zod';
@@ -205,8 +205,9 @@ export interface ItemSummary {
   rarity?: string[];
   attunement: boolean;
   attunementBy?: string;
+  activityMaterialIneligible?: true;
   /** Capacidades de NPC estritamente suportadas, por variante. */
-  npcCapabilities?: { variantId?: string; baseItemId?: string; healing?: boolean; restoration?: boolean; defense?: boolean; saveBonus?: boolean; passive?: boolean; charges?: { max: number; regain?: string }; casting?: { requiresAttunement: boolean; requiresEquipped: boolean; requiresSpellcaster?: boolean; spells: { spellId: string; name: string; choices: { charges: number; level: number }[] }[] }; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
+  npcCapabilities?: { activities?: ItemActivity[]; requiresAttunement?: boolean; variantId?: string; baseItemId?: string; healing?: boolean; restoration?: boolean; defense?: boolean; saveBonus?: boolean; passive?: boolean; charges?: { max: number; regain?: string }; casting?: { requiresAttunement: boolean; requiresEquipped: boolean; requiresSpellcaster?: boolean; spells: { spellId: string; name: string; choices: { charges: number; level: number }[] }[] }; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
   /** `spells`: as magias que cabem, na variante de um pergaminho (nota 0076). */
   variants: { id: string; name: string; spells?: { id: string; name: string }[] }[];
   bases: { id: string; name: string }[];

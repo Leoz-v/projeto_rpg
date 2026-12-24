@@ -5151,3 +5151,76 @@ describe('HostSession: party transfer between scenes', () => {
     expect(session.rev).toBe(rev);
   });
 });
+
+describe('HostSession: named NPC item activities', () => {
+  it('consumes actual NPC resources and materials atomically and recovers independent uses', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
+      monsterExists: id => id === 'adult_red_dragon' || id === 'goblin_warrior', monsterHpMax: id => id === 'adult_red_dragon' ? 150 : 7,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 },
+      size: 'huge', monsterId: 'adult_red_dragon', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Target', position: { x: 200, y: 0 }, size: 'small', monsterId: 'goblin_warrior' } }))).toBe(true);
+    const targetId = Object.values(session.state.tokens).find(t => t.name === 'Target')?.id ?? '';
+    const token = () => { const value = session.state.tokens[tokenId]; if (!value) throw new Error('Missing guard'); return value; };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_npc_activity', name: 'Kit', kind: 'gear', activation: 'carried',
+      activities: [
+        { id: 'heal', name: 'Curar', activation: 'equipped', uses: { max: 2, recovery: 'short_rest' }, costs: [{ kind: 'material', itemId: 'rope', quantity: 2 }, { kind: 'resource', resourceId: 'legendary_resistance', amount: 1 }], use: { parts: [{ kind: 'heal', dice: '1d4' }, { kind: 'restore', conditions: ['poisoned'] }] } },
+        { id: 'dawn', name: 'Reserva', uses: { max: 1, recovery: 'dawn' }, use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+        { id: 'attack', name: 'Golpear', use: { parts: [{ kind: 'attack', range: 'melee', bonus: 20, damage: [{ dice: '1d4', type: 'bludgeoning' }] }] } },
+        { id: 'save', name: 'Afastar', use: { parts: [{ kind: 'save', ability: 'wis', dc: { ability: 'str' }, onFailConditions: ['frightened'] }] } },
+        { id: 'damage', name: 'Dano', use: { parts: [{ kind: 'damage', damage: [{ dice: '1d4', type: 'fire' }] }] } },
+        { id: 'table', name: 'Sortear', use: { parts: [{ kind: 'table', dice: '1d4', rows: [{ min: 1, max: 2, text: 'A' }, { min: 3, max: 4, text: 'B' }] }] } },
+        { id: 'slot', name: 'Espaço', costs: [{ kind: 'spell_slot', level: 1, quantity: 1 }], use: { parts: [{ kind: 'heal', dice: '1d4' }] } },
+      ] });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(itemDrafts(session.state))[0];
+    if (!draft) throw new Error('Missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 2 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const use = (activityId: string) => ({ kind: 'activity.use' as const, instanceId, activityId, self: true, targetTokenIds: [] });
+    expect(rejection(run(use('heal'), BRUNO.playerId))).toBe('not_allowed');
+    expect(rejection(run(use('heal'), ANA.playerId))).toBe('rule_violation');
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: 'rope', quantity: 3 }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId }, change: { kind: 'damage', amount: 15 } } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe(true);
+    const revision = token().npcInventory?.revision ?? 0;
+    expect(applied(run(use('heal'), ANA.playerId))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.activityUsesSpent).toEqual({ heal: 1 });
+    expect(token().npcInventory?.inventory.items[1]?.activityUsesSpent).toBeUndefined();
+    expect(token().npcInventory?.inventory.items.find(row => row.itemId === 'rope')?.quantity).toBe(1);
+    expect(token().uses.spent.legendary_resistance).toBe(1);
+    expect(token().conditions.active.some(row => row.condition === 'poisoned')).toBe(false);
+    expect(token().hp?.damage).toBeLessThan(15);
+    expect(applied(run(use('heal'), ANA.playerId, revision))).toBe(false);
+    const before = token();
+    expect(rejection(run(use('heal'), ANA.playerId))).toBe('rule_violation');
+    expect(rejection(run(use('slot'), ANA.playerId))).toBe('rule_violation');
+    expect(token()).toEqual(before);
+    expect(applied(run(use('dawn'), ANA.playerId))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'monster.rest', data: { tokenId, kind: 'short' } }))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.activityUsesSpent).toEqual({ dawn: 1 });
+    expect(applied(session.handle(GM.playerId, { kind: 'items.dawn', data: {} }))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.activityUsesSpent).toEqual({});
+    const targeted = (activityId: string) => ({ ...use(activityId), self: false, targetTokenIds: [targetId] });
+    expect(applied(run(targeted('attack')))).toBe(true);
+    expect(session.state.chat.findLast(row => row.kind === 'attack_roll')).toMatchObject({ attackerTokenId: tokenId, targetTokenId: targetId, modifier: 20 });
+    expect(applied(run(targeted('save')))).toBe(true);
+    const save = session.state.chat.findLast(row => row.kind === 'save_roll');
+    expect(save).toMatchObject({ actorName: 'Guard', dc: 22, failure: { item: { origin: { creatureType: 'dragon', magical: false } } } });
+    expect(applied(run(targeted('damage')))).toBe(true);
+    expect(session.state.chat.findLast(row => row.kind === 'spell_damage')).toMatchObject({ casterName: 'Guard', results: [{ targetTokenId: targetId }] });
+    expect(applied(run(use('table')))).toBe(true);
+    const tableLog = session.state.chat.findLast(row => row.kind === 'monster_action');
+    expect(tableLog).toMatchObject({ privateInventory: true });
+    expect(tableLog?.inventoryRolls?.[0]?.total).toBeGreaterThan(0);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

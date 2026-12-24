@@ -101,6 +101,8 @@ const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('armor.select'), loadout: z.strictObject({ armorId: InstanceIdSchema.nullable(), shieldId: InstanceIdSchema.nullable(), armorTrained: z.boolean().optional(), shieldTrained: z.boolean().optional() }).nullable() }),
   z.strictObject({ kind: z.literal('weapon.proficiency'), instanceId: InstanceIdSchema, proficient: z.boolean() }),
   z.strictObject({ kind: z.literal('weapon.attack'), instanceId: InstanceIdSchema, targetTokenId: UuidSchema, twoHanded: z.boolean(), mode: z.enum(['melee', 'ranged']).optional(), advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
+  z.strictObject({ kind: z.literal('activity.use'), instanceId: InstanceIdSchema, activityId: IdSchema, self: z.boolean(), targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS), charges: z.int().min(1).max(10).optional() }),
+  z.strictObject({ kind: z.literal('activity.uses'), instanceId: InstanceIdSchema, activityId: IdSchema, expectedAvailable: z.int().min(0).max(1000), available: z.int().min(0).max(1000) }),
   z.strictObject({ kind: z.literal('use.heal'), instanceId: InstanceIdSchema }),
   z.strictObject({ kind: z.literal('use.restore'), instanceId: InstanceIdSchema }),
   z.strictObject({ kind: z.literal('save.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),

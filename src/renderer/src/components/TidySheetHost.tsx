@@ -524,7 +524,7 @@ export function TidyNpcSheetHost({
       token={toTidyNpcToken(token)}
       conditionTokens={view.state.tokens}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
-      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} {...options} /> : null }}
+      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature} {...options} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
         const groups = buildActiveEffects(view, token);
         const declared = !draft && block ? npcDeclaredEffects(block.creature).map(entry => entry.row) : [];

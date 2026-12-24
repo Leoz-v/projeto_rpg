@@ -2,14 +2,16 @@ import { confirmThen } from '../store/confirm';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
-import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
+import { npcItemCapabilities, npcItemSheetData, npcNamedActivityProblem } from './npc-item-activities';
 import { useTargetChoice } from './marked-targets';
 import { IdentificationControls } from './InventoryIdentificationControls';
 import { ContainerInspector } from './ContainerInspector';
 import { actorThemeParent, containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';
 import { ActorTransferPanel } from './ActorTransferPanel';
 import { npcTransferEndpoint } from './actor-transfer-intent';
-import type { Inventory, InventoryEntry } from 'rules-engine';
+import { activityUsesAvailable, availableMonsterUses, eligibleActivityMaterial, npcActivityFeatures, type Creature, type Inventory, type InventoryEntry, type ItemActivity } from 'rules-engine';
+import { activityDescription } from './item-activity-presentation';
+import { affordableUseCharges } from './activity-resources';
 import { CONTAINER_RULES } from 'rules-engine/containers';
 import type { ItemSummary, TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type InventoryIdentificationHolder, type Token } from '../../../shared/protocol';
@@ -91,6 +93,7 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
 
 interface ItemRowProps {
   entry: InventoryEntry;
+  activityContext?: { inventory: Inventory; creature?: Creature | undefined; uses: Token['uses']; catalog: ReadonlyMap<string, ItemSummary | null> } | undefined;
   name: string;
   editable: boolean;
   configure: boolean;
@@ -111,7 +114,53 @@ interface ItemRowProps {
   suppliedCatalog?: ItemSummary | null | undefined;
 }
 
-function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
+function NpcNamedActivity({ activity, entry, catalog, targets, canUse, isGm, busy, run, activityContext }: { activity: ItemActivity; entry: InventoryEntry; catalog: ItemSummary | null | undefined; targets: Token[]; canUse: boolean; isGm: boolean; busy: boolean; run: Run; activityContext: ItemRowProps['activityContext'] }) {
+  const [chosen, setChosen] = useState<string[]>(['self']);
+  const [charges, setCharges] = useState(activity.use.charges ?? 1);
+  const { chargeInfo } = npcItemCapabilities(entry, catalog);
+  const options = affordableUseCharges(activity.use.charges, activity.use.maxCharges, chargeInfo ? Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)) : 0);
+  const problem = npcNamedActivityProblem(activity, entry, catalog);
+  const features = activityContext?.creature ? npcActivityFeatures(activityContext.creature) : [];
+  const costs = (activity.costs ?? []).map(cost => {
+    if (cost.kind === 'material') {
+      const material = activityContext?.catalog.get(cost.itemId);
+      const available = material && !material.activityMaterialIneligible ? activityContext?.inventory.items.filter(row => row.itemId === cost.itemId && eligibleActivityMaterial(row, entry.instanceId)).reduce((sum, row) => sum + row.quantity, 0) ?? 0 : 0;
+      return { label: material?.name ?? cost.itemId, amount: cost.quantity, available };
+    }
+    if (cost.kind === 'resource') {
+      const feature = features.find(row => row.id === cost.resourceId);
+      const available = feature?.limit && activityContext ? availableMonsterUses({ id: feature.id, limit: feature.limit }, activityContext.uses) : 0;
+      return { label: feature?.name ?? cost.resourceId, amount: cost.amount, available };
+    }
+    return { label: 'Espaços de magia não existem na ficha de NPC', amount: cost.quantity, available: 0 };
+  });
+  const unavailable = costs.some(cost => cost.available < cost.amount);
+  const available = activityUsesAvailable(activity, entry);
+  const picked = chosen.filter(id => id === 'self' || targets.some(target => target.id === id));
+  const select = (id: string, checked: boolean) => { setChosen(previous => activity.use.targets === 'one' ? [id] : checked ? [...previous.filter(value => value !== id), id] : previous.filter(value => value !== id)); };
+  return <div className="stack">
+    <strong>{activity.name}</strong>
+    <p className="hint">{activityDescription(activity)}</p>
+    {problem && <p className="hint">{problem}</p>}
+    {costs.length > 0 && <ul aria-label="Custos da atividade">{costs.map((cost, index) => <li key={index} className={cost.available < cost.amount ? 'error' : 'hint'}>{cost.label}: {cost.amount} · Disponíveis: {cost.available}</li>)}</ul>}
+    {activity.uses && <p>Usos da atividade: {available}/{activity.uses.max}</p>}
+    {activity.uses && isGm && <label>Usos disponíveis<input type="number" aria-label="Usos disponíveis da atividade" min={0} max={activity.uses.max} defaultValue={available} key={String(available)} disabled={busy}
+      onBlur={event => { const value = event.currentTarget.valueAsNumber; if (activity.uses && Number.isSafeInteger(value) && value >= 0 && value <= activity.uses.max && value !== available) void run({ kind: 'activity.uses', instanceId: entry.instanceId, activityId: activity.id, available: value, expectedAvailable: available }); }} /></label>}
+    {canUse && <form className="stack" onSubmit={event => {
+      event.preventDefault();
+      if (problem || unavailable || busy || !picked.length || (activity.use.charges !== undefined && !options.includes(charges))) return;
+      void run({ kind: 'activity.use', instanceId: entry.instanceId, activityId: activity.id, self: picked.includes('self'), targetTokenIds: picked.filter(id => id !== 'self'), ...(activity.use.maxCharges === undefined ? {} : { charges }) });
+    }}>
+      <fieldset><legend>Alvos da atividade</legend>
+        {[{ id: 'self', name: 'Em si' }, ...targets].map(target => <label key={target.id} className="check"><input type={activity.use.targets === 'one' ? 'radio' : 'checkbox'} name={'npc-activity-' + entry.instanceId + '-' + activity.id} checked={picked.includes(target.id)} onChange={event => { select(target.id, event.target.checked); }} />{target.name}</label>)}
+      </fieldset>
+      {activity.use.maxCharges !== undefined && <label>Cargas<select value={charges} onChange={event => { setCharges(Number(event.target.value)); }}>{options.map(option => <option key={option} value={option}>{option}</option>)}</select></label>}
+      <button type="submit" disabled={busy || !!problem || unavailable || !picked.length || (activity.use.charges !== undefined && !options.includes(charges))}>Usar atividade</button>
+    </form>}
+  </div>;
+}
+
+function ItemRow({ entry, activityContext, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -130,7 +179,7 @@ function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, sav
     return () => { alive = false; };
   }, [expanded, entry.itemId, suppliedCatalog]);
   const definition = suppliedCatalog === undefined ? catalog : suppliedCatalog;
-  const { capability, scrollSpell, chargeInfo } = npcItemCapabilities(entry, definition);
+  const { capability, scrollSpell, chargeInfo, named } = npcItemCapabilities(entry, definition);
   const show = (id: string): boolean => mode === undefined || mode === id;
   const fixedSpell = mode?.startsWith('spell:') ? mode.slice(6) : undefined;
   const [scrollAbility, setScrollAbility] = useState<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>(scrollPermission?.ability ?? 'int');
@@ -148,6 +197,7 @@ function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, sav
   const weaponMode = capability?.weapon?.reach === undefined ? 'ranged' : capability.weapon.range ? attackMode : 'melee';
   const actionControls = <>
       {lookupError ? <p role="alert">{lookupError}</p> : definition === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved && !passiveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {named.filter(activity => show('use:' + activity.id)).map(activity => <NpcNamedActivity key={activity.id} activity={activity} entry={entry} catalog={definition} activityContext={activityContext} targets={targets} canUse={canUse} isGm={isGm} busy={busy} run={run}/>)}
       {show('scroll') && scrollSpell && <div className="stack">
         <p>Pergaminho: {scrollSpell.name} · {scrollPermission ? `Elegibilidade confirmada pelo mestre; círculo máximo ${scrollPermission.maxLevel}` : 'Elegibilidade ainda não confirmada'}.</p>
         {isGm && configure && <form className="stack" onSubmit={event => {
@@ -401,7 +451,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }
   const extra = {
     ...(concealed ? { supportedTabs: ['description'] as const } : {}),
     instancePanel: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,
-    renderActivityControls: (activity: Activity) => !concealed && (row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll'))) ? controls(activity.id) : null,
+    renderActivityControls: (activity: Activity) => !concealed && (row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll' || activity.id.startsWith('use:')))) ? controls(activity.id) : null,
   };
   return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }
@@ -440,8 +490,8 @@ function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: Table
   return catalog;
 }
 
-export function NpcInventoryPanel({ token, view, controls: baseControls, unlocked, draftDisabled, theme, reference }: {
-  token: Token; view: TableView;
+export function NpcInventoryPanel({ token, view, creature, controls: baseControls, unlocked, draftDisabled, theme, reference }: {
+  token: Token; view: TableView; creature?: Creature | undefined;
 } & NpcInventoryPanelOptions) {
   const inventory = token.npcInventory?.inventory ?? empty();
   const revision = token.npcInventory?.revision ?? 0;
@@ -531,8 +581,8 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
   const run: Run = async action => {
     const now = latest.current;
     if (!now.active || now.tokenId !== token.id || now.revision !== revision || pending.current) return false;
-    const use = action.kind === 'use.heal' || action.kind === 'use.restore' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read';
-    const permitted = use ? now.canUse : action.kind === 'item.charges' ? now.isGm && now.controlled :
+    const use = action.kind === 'activity.use' || action.kind === 'use.heal' || action.kind === 'use.restore' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read';
+    const permitted = use ? now.canUse : (action.kind === 'item.charges' || action.kind === 'activity.uses') ? now.isGm && now.controlled :
       action.kind === 'update' || action.kind === 'currency' ? now.editable : now.configure;
     if (!permitted) return false;
     pending.current = true; setBusy(true); setError(null);
@@ -579,7 +629,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     proficient: token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false,
     loadout: token.npcInventory?.armorLoadout,
     scrollPermission: token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId),
-    targets, busy,
+    targets, busy, activityContext: { inventory, creature, uses: token.uses, catalog },
   });
   const inspected = active && controlled ? inventory.items.find(entry => entry.instanceId === inspectedId &&
     (visibleRows.some(row => row.instanceId === entry.instanceId) || visiblePins.some(row => row.entry.instanceId === entry.instanceId))) : undefined;
@@ -595,7 +645,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
   }); };
   const equipable = (entry: InventoryEntry) => {
     const kind = visibleDefinition(entry)?.kind;
-    return entry.equipped || kind === 'weapon' || kind === 'armor' || kind === 'magic_item';
+    return entry.equipped || kind === 'weapon' || kind === 'armor' || kind === 'magic_item' || npcItemCapabilities(entry, visibleDefinition(entry)).named.some(activity => activity.activation === 'equipped');
   };
   const attuneable = (entry: InventoryEntry) => entry.attuned || visibleDefinition(entry)?.attunement === true;
   const update = (entry: InventoryEntry, quantity = entry.quantity, equipped = entry.equipped, attuned = entry.attuned) =>

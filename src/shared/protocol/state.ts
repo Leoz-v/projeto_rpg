@@ -297,7 +297,7 @@ const SaveFailureFields = {
   /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
   /** `destroy`: a falha destrói o alvo (a fenda dos talismãs, a Mace of Disruption; nota 0147). */
   item: z
-    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
+    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), origin: z.strictObject({ creatureType: CreatureTypeSchema.optional(), magical: z.boolean().optional() }).optional(), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
     .refine((i) => i.conditions.length > 0 || i.destroy === true, { message: 'condições ou destroy' })
     .optional(),
   /** A forma da magia `entryId` (Polymorph; nota 0124). */

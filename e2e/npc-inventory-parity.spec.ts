@@ -132,3 +132,45 @@ test('NPC item identification is editable by the GM and revealed live to its own
   await gmItem.getByRole('button', { name: 'Salvar identificação' }).click();
   await expect(player.page.getByRole('dialog', { name: 'Ring of Protection', exact: true })).toBeVisible();
 });
+
+
+test('NPC named item activity spends a material and restores its own uses on rest', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Arena atividades');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token) throw new Error('Missing NPC');
+  const created = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'content.create', data: { content: { kind: 'item', definition: {
+      id: 'homebrew_npc_medical_kit', name: 'Kit médico NPC', kind: 'gear', activation: 'carried', effects: [], contents: [], consumable: false,
+      activities: [{ id: 'treat', name: 'Tratar', activation: 'carried', quantity: 0, uses: { max: 1, recovery: 'short_rest' }, costs: [{ kind: 'material', itemId: 'rope', quantity: 1 }], use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } }],
+    } } },
+  }));
+  expect(created).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const draft = Object.values((await stateOf(gm)).content ?? {}).find(row => row.kind === 'item' && row.definition.id === 'homebrew_npc_medical_kit');
+  if (!draft) throw new Error('Missing draft');
+  const published = await gm.page.evaluate(async data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'item_definition.publish', data }), { draftId: draft.id, expectedRevision: draft.revision });
+  expect(published).toMatchObject({ ok: true, value: { status: 'applied' } });
+  for (const itemId of ['homebrew_npc_medical_kit', 'rope']) {
+    const revision = (await stateOf(gm)).tokens[token.id]?.npcInventory?.revision ?? 0;
+    const result = await gm.page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'npc.inventory', data }), { tokenId: token.id, expectedRevision: revision, action: { kind: 'add' as const, itemId, quantity: 1 } });
+    expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+    await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcInventory?.revision).toBe(revision + 1);
+  }
+  const instanceId = (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items[0]?.instanceId ?? '';
+  await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await sheet.locator('button[data-tab="inventory"]').click();
+  await sheet.locator('[data-npc-instance-inventory] [data-item-id="' + instanceId + '"] .tidy-table-row-use-button').click();
+  const item = player.page.getByRole('dialog', { name: 'Kit médico NPC', exact: true });
+  await item.getByRole('tab', { name: /^Atividades/ }).click();
+  const row = item.locator('[data-activity-id="use:treat"]');
+  await expect(row).toContainText('1/1');
+  await row.getByRole('button', { name: 'Usar Tratar' }).click();
+  await expect(row.getByLabel('Custos da atividade')).toContainText('Disponíveis: 1');
+  await row.getByRole('button', { name: 'Usar atividade' }).click();
+  await expect(row).toContainText('0/1');
+  await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items.some(entry => entry.itemId === 'rope')).toBe(false);
+  const rest = await gm.page.evaluate(tokenId => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'monster.rest', data: { tokenId, kind: 'short' } }), token.id);
+  expect(rest).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect(row).toContainText('1/1');
+});

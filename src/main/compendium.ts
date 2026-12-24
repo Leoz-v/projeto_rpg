@@ -1,6 +1,6 @@
 import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
 import type { MonsterEnvironmentRow } from '../shared/roll-tables';
-import { SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
 import { type EffectTargets, npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
@@ -70,8 +70,9 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
           const choices = npcItemSpellChoices(item, spell.id, spell.level);
           return choices.length ? [{ spellId: spell.id, name: spell.name, choices }] : [];
         }) } : undefined;
-        const basic = { ...variantRef, healing, defense, ...(restoration ? { restoration: true } : {}), ...(saveBonus ? { saveBonus } : {}), ...(passive ? { passive: true } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
-        if (healing || restoration || defense || saveBonus || passive || charged || casting?.spells.length) capabilities.push(basic);
+        const activities = [...itemActivities(item, variantId)];
+        const basic = { ...variantRef, healing, defense, ...(activities.length ? { activities, ...(item.activation === 'attuned' ? { requiresAttunement: true } : {}) } : {}), ...(restoration ? { restoration: true } : {}), ...(saveBonus ? { saveBonus } : {}), ...(passive ? { passive: true } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
+        if (activities.length || healing || restoration || defense || saveBonus || passive || charged || casting?.spells.length) capabilities.push(basic);
         const bases = item.kind === 'magic_item' && (item.base?.kind === 'weapon' || item.base?.kind === 'armor') ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
         for (const baseItemId of bases) {
           const baseRef = baseItemId === undefined ? {} : { baseItemId };
@@ -101,7 +102,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
         }
         return capabilities;
       });
-      const npc = npcCapabilities.length ? { npcCapabilities } : {};
+      const npc = { ...(npcCapabilities.length ? { npcCapabilities } : {}), ...(!materialDefinitionAllowed(item) ? { activityMaterialIneligible: true as const } : {}) };
       if (item.kind !== 'magic_item') {
         const gear = item.kind === 'gear' ? item : undefined;
         const mount = gear?.mount;

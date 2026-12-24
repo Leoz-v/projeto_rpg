@@ -22,7 +22,7 @@ export function materialDefinitionAllowed(item: Item): boolean {
   if (item.kind === 'magic_item') return !item.charges && !item.base && !item.variants.length;
   return true;
 }
-function eligible(entry: InventoryEntry, sourceId: string): boolean {
+export function eligibleActivityMaterial(entry: InventoryEntry, sourceId: string): boolean {
   return entry.instanceId !== sourceId && !entry.equipped && !entry.attuned && !entry.pact &&
     entry.chargesSpent === undefined && entry.activityUsesSpent === undefined && entry.variantId === undefined && entry.baseItemId === undefined &&
     entry.spellId === undefined && entry.identification?.identified !== false;
@@ -50,7 +50,7 @@ export function planActivityCosts(
   for (const cost of costs) {
     if (cost.kind === 'material') {
       const definition = lookup(cost.itemId);
-      const entries = definition && materialDefinitionAllowed(definition) ? inventory.items.filter(row => row.itemId === cost.itemId && eligible(row, sourceId)) : [];
+      const entries = definition && materialDefinitionAllowed(definition) ? inventory.items.filter(row => row.itemId === cost.itemId && eligibleActivityMaterial(row, sourceId)) : [];
       const available = entries.reduce((sum, row) => sum + row.quantity - (materials.get(row.instanceId) ?? 0), 0);
       if (!add(definition?.name ?? cost.itemId, cost.quantity, available)) continue;
       let remaining = cost.quantity;

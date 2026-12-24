@@ -1,6 +1,9 @@
+import { resolveCommonItemPart } from './items';
+import { requireCombatTargets } from './combat-targets';
+import { rollItemTable } from './item-wonders';
 import { singleTest } from './roll-advantage';
-import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, hasActivityUses, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
-import { homebrewRestoration, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
+import { activityUsesAvailable, itemActivities, itemActivityProblem, npcActivityUnsupported, planNpcActivityCosts, npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, hasActivityUses, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { homebrewRestoration, MAX_SAVE_TARGETS, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
 import { castNpcItemSpell } from './casting';
@@ -41,6 +44,69 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
   const action = data.action;
   let inventory = structuredClone(current?.inventory ?? empty());
   const patch = (next: Inventory, ids = current?.defensiveItemIds ?? []): PatchOp => ({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(next), ids) });
+  if (action.kind === 'activity.uses' || action.kind === 'activity.use') {
+    const entry = inventory.items.find(row => row.instanceId === action.instanceId);
+    const item = entry && ctx.deps.item(entry.itemId);
+    const activity = item && itemActivities(item, entry.variantId).find(row => row.id === action.activityId);
+    if (!entry || !item || !activity || ctx.deps.itemProblems(entry).length) throw violation('Atividade de item inválida');
+    if (action.kind === 'activity.uses') {
+      ctx.requireGm(role);
+      if (!activity.uses || entry.quantity !== 1 || action.available > activity.uses.max || activityUsesAvailable(activity, entry) !== action.expectedAvailable) throw violation('Saldo alterado ou inválido');
+      entry.activityUsesSpent = Object.fromEntries(Object.entries(entry.activityUsesSpent ?? {}).filter(([id]) => id !== activity.id));
+      if (action.available < activity.uses.max) entry.activityUsesSpent[activity.id] = activity.uses.max - action.available;
+      return [patch(inventory)];
+    }
+    if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');
+    const creature = ctx.blockOf(token);
+    if (!creature || entry.pact) throw violation('Atividade indisponível para este NPC');
+    const problem = npcActivityUnsupported(activity) ?? itemActivityProblem(item, entry, activity);
+    if (problem) throw violation(problem);
+    const { use } = activity;
+    const selected = requireCombatTargets(ctx, playerId, role, action.targetTokenIds, { tokenId: token.id });
+    const found = [...(action.self ? [token] : []), ...selected];
+    const targets = [...new Map(found.map(target => [target.characterId ?? target.id, target])).values()];
+    if (!targets.length || targets.length > MAX_SAVE_TARGETS || targets.some(target => target.mapId !== token.mapId) || (use.targets === 'one' && targets.length !== 1)) throw violation('Alvos inválidos');
+    const charges = action.charges ?? use.charges;
+    if (action.charges !== undefined && (use.charges === undefined || use.maxCharges === undefined || action.charges < use.charges || action.charges > use.maxCharges)) throw violation('Custo de cargas inválido');
+    const costs = planNpcActivityCosts(activity, entry, inventory, creature, token.uses, id => ctx.deps.item(id));
+    if (costs.problem) throw violation(costs.problem);
+    const notes: string[] = costs.statuses.map(cost => cost.label + ': gastou ' + String(cost.amount) + ', restam ' + String(cost.available - cost.amount));
+    if (activity.uses) {
+      const available = activityUsesAvailable(activity, entry) - 1;
+      entry.activityUsesSpent = { ...entry.activityUsesSpent, [activity.id]: activity.uses.max - available };
+      notes.push('Usos da atividade: ' + String(available) + '/' + String(activity.uses.max));
+    }
+    const spent = charges === undefined ? { notes: [] } : changeNpcCharges(ctx, inventory, entry, charges, 'spend');
+    notes.push(...spent.notes);
+    if (activity.quantity > 0) {
+      entry.quantity -= activity.quantity;
+      if (entry.quantity === 0) inventory.items = inventory.items.filter(row => row.instanceId !== entry.instanceId);
+      notes.push('Unidades consumidas: ' + String(activity.quantity));
+    }
+    inventory.items = inventory.items.flatMap(row => {
+      const amount = costs.materials.get(row.instanceId);
+      return amount === undefined ? [row] : amount === row.quantity ? [] : [{ ...row, quantity: row.quantity - amount }];
+    });
+    const name = (usedItemName(item, entry.variantId) + ': ' + activity.name).slice(0, 100);
+    const base = ctx.entryBase(playerId);
+    const table = use.parts.find(part => part.kind === 'table');
+    const result = table?.kind === 'table' ? rollItemTable(ctx, table.dice, table.rows) : undefined;
+    if (result) {
+      notes.push('Tabela: ' + String(result.roll));
+      for (let offset = 0; offset < result.text.length; offset += 200) notes.push(result.text.slice(offset, offset + 200));
+      if (result.sub) {
+        notes.push('Sub-rolagem: ' + String(result.sub.roll));
+        for (let offset = 0; offset < result.sub.text.length; offset += 200) notes.push(result.sub.text.slice(offset, offset + 200));
+      }
+    }
+    const tableRolls = result ? [result, ...(result.sub ? [result.sub] : [])].flatMap(row => row.rolls?.length ? [{ rolls: row.rolls, total: row.roll, ...(row.diceTerms ? { diceTerms: row.diceTerms } : {}) }] : []) : [];
+    const inventoryRolls = [...(spent.roll ? [spent.roll] : []), ...tableRolls];
+    const first: PatchOp[] = [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name,
+      actionName: name, notes: notes.map(note => note.slice(0, 200)).slice(0, 50), privateInventory: true, ...(inventoryRolls.length ? { inventoryRolls } : {}) })];
+    if (costs.spent !== token.uses.spent) first.push({ op: 'replace', path: toPointer('tokens', token.id, 'uses', 'spent'), value: costs.spent });
+    return ctx.inSequence(first, use.parts.map((part, index) => () => resolveCommonItemPart(ctx, { playerId, actor: { token: ctx.token(token.id) }, name,
+      targets: targets.map(target => ctx.token(target.id)), charges: charges ?? 1, magical: item.kind === 'magic_item' }, part, { entryId: base.id, part: index })));
+  }
   if (action.kind === 'item.charges') {
     ctx.requireGm(role);
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);
@@ -314,10 +380,11 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       if (problems.length) throw violation(problems[0] ?? 'Item inválido');
       const definition = ctx.deps.item(itemId);
       if (!definition || (definition.kind === 'gear' && (definition.service || definition.vehicle))) throw violation('Item inválido');
-      if (quantity > 1 && (chargedItem(definition) || hasActivityUses(definition, action.variantId))) throw violation('Cadastre itens com cargas ou usos independentes individualmente');
+      const separate = hasActivityUses(definition, action.variantId);
+      if (quantity > 1 && chargedItem(definition) && !separate) throw violation('Cadastre itens com cargas individualmente');
       const entry: InventoryEntry = { instanceId: ctx.deps.newId(), itemId, quantity, equipped: false, attuned: false,
         ...(baseItemId === undefined ? {} : { baseItemId }), ...(variantId === undefined ? {} : { variantId }), ...(spellId === undefined ? {} : { spellId }) };
-      inventory.items.push(entry);
+      inventory.items.push(...Array.from({ length: separate ? quantity : 1 }, (_, index) => separate ? { ...entry, quantity: 1, instanceId: index === 0 ? entry.instanceId : ctx.deps.newId() } : entry));
       break;
     }
     case 'remove':
@@ -329,8 +396,8 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       const definition = ctx.deps.item(entry.itemId);
       if (!definition) throw violation('Item não encontrado no compêndio');
       if (action.quantity > 1 && (chargedItem(definition) || hasActivityUses(definition, entry.variantId))) throw violation('Itens com cargas ou usos independentes devem ser individuais');
-      if (action.equipped && !['weapon', 'armor', 'magic_item'].includes(definition.kind)) throw violation('Este item não pode ser equipado');
-      if (action.attuned && (definition.kind !== 'magic_item' || !definition.attunement || action.quantity !== 1)) throw violation('Este item não pode ser sintonizado');
+      if (action.equipped && !['weapon', 'armor', 'magic_item'].includes(definition.kind) && !itemActivities(definition, entry.variantId).some(activity => activity.activation === 'equipped')) throw violation('Este item não pode ser equipado');
+      if (action.attuned && (!(definition.kind === 'magic_item' ? definition.attunement : definition.activation === 'attuned') || action.quantity !== 1)) throw violation('Este item não pode ser sintonizado');
       if (action.attuned && inventory.items.filter(item => item.instanceId !== entry.instanceId && item.attuned).length >= MAX_ATTUNED_ITEMS) throw violation('Limite de sintonização atingido');
       entry.quantity = action.quantity; entry.equipped = action.equipped; entry.attuned = action.attuned;
       // Ao perder sintonização, descartar a seleção em vez de reativar implicitamente depois.
