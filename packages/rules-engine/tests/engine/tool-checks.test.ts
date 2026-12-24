@@ -3,7 +3,7 @@ import { deriveSheet } from '../../src/engine/sheet';
 import { sheetD20 } from '../../src/engine/sheet-roll';
 import { rollD20 } from '../../src/engine/d20';
 import { CharacterSchema, GmAdjustmentSchema } from '../../src/schemas/character';
-import { InventorySchema } from '../../src/schemas/inventory';
+import { InventorySchema, type InventoryInput } from '../../src/schemas/inventory';
 import type { Effect } from '../../src/schemas/effect';
 import type { ToolCheckTarget } from '../../src/engine/types';
 import { loadSrdCompendium } from '../../src/srd';
@@ -14,12 +14,13 @@ const thieves = { kind: 'tool', toolId: 'thieves_tools' } as const;
 const flute = { kind: 'tool', toolId: 'musical_instrument_flute' } as const;
 const trained = { type: 'grant_proficiency', category: 'tool', id: thieves.toolId } as const;
 const skilled = { type: 'grant_proficiency', category: 'skill', id: 'sleight_of_hand' } as const;
-const derive = (target?: ToolCheckTarget, effects: Effect[] = [], options: { owned?: boolean; poisoned?: boolean; exhaustion?: number } = {}) =>
+const derive = (target?: ToolCheckTarget, effects: Effect[] = [], options: { owned?: boolean; poisoned?: boolean; exhaustion?: number; extra?: InventoryInput['items'] } = {}) =>
   deriveSheet({
     character: CharacterSchema.parse(halflingBard.character),
     inventory: InventorySchema.parse({ items: [
       ...halflingBard.inventory.items,
       ...(options.owned === false ? [] : [{ instanceId: 'tools', itemId: thieves.toolId }]),
+      ...(options.extra ?? []),
     ] }),
     adjustments: effects.length ? [GmAdjustmentSchema.parse({ id: 'test_adjustment', name: 'Teste', effects })] : [],
     compendium,
@@ -35,6 +36,27 @@ describe('SRD 5.2.1 tool checks', () => {
     expect(sheetD20(derive(undefined, [], { owned: false }), thieves)).toBeUndefined();
     expect(sheetD20(sheet, { kind: 'tool', toolId: 'dagger' })).toBeUndefined();
     expect(sheetD20(sheet, { kind: 'tool', toolId: 'unknown' })).toBeUndefined();
+  });
+
+  it('uses the exact owned tool override, without stacking or granting general training', () => {
+    const options = { owned: false, extra: [
+      { instanceId: 'plain', itemId: thieves.toolId, toolProficiencyOverride: 'none' as const },
+      { instanceId: 'expert', itemId: thieves.toolId, toolProficiencyOverride: 'expertise' as const },
+      { instanceId: 'half', itemId: thieves.toolId, toolProficiencyOverride: 'half' as const },
+      { instanceId: 'concealed', itemId: thieves.toolId, identification: { identified: false, name: 'Kit', description: '' } },
+    ] };
+    const sheet = derive(undefined, [trained], options);
+    expect(sheetD20(sheet, thieves)?.input.modifier).toBe(2);
+    expect(sheetD20(sheet, { ...thieves, instanceId: 'plain' })?.input.modifier).toBe(2);
+    expect(sheetD20(sheet, { ...thieves, instanceId: 'expert' })?.input.modifier).toBe(8);
+    expect(sheetD20(sheet, { ...thieves, instanceId: 'half' })?.input.modifier).toBe(3);
+    expect(sheetD20(sheet, { ...thieves, instanceId: 'concealed' })).toBeUndefined();
+    expect(sheetD20(sheet, { ...thieves, instanceId: 'missing' })).toBeUndefined();
+    expect(sheetD20(sheet, { ...flute, instanceId: 'expert' })).toBeUndefined();
+    const target = { ...thieves, instanceId: 'expert', skill: 'sleight_of_hand' } as const;
+    expect(sheetD20(derive(target, [trained, skilled], options), target)?.input).toMatchObject({ modifier: 8, mode: 'advantage' });
+    const half = { ...target, instanceId: 'half' };
+    expect(sheetD20(derive(half, [trained, skilled], options), half)?.input).toMatchObject({ modifier: 5, mode: 'normal' });
   });
 
   it('uses the highest applicable proficiency once and gains advantage only with both', () => {

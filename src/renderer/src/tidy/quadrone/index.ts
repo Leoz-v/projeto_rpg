@@ -26,6 +26,7 @@ export {
 } from './TidyCharacterSheet';
 export { TidyHeader } from './TidyHeader';
 export { TidySidebar } from './TidySidebar';
+export { ToolCheckDialog } from './components/ToolCheckDialog';
 export { ActionsTab } from './tabs/ActionsTab';
 export { AttributesTab } from './tabs/AttributesTab';
 export { BastionTab, type BastionFacility } from './tabs/BastionTab';

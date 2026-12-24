@@ -17,10 +17,15 @@ export const ItemIdentificationSchema = z.strictObject({
 });
 export type ItemIdentification = z.infer<typeof ItemIdentificationSchema>;
 
+export const ToolProficiencyOverrideSchema = z.enum(["none", "half", "proficient", "expertise"]);
+export type ToolProficiencyOverride = z.infer<typeof ToolProficiencyOverrideSchema>;
+
 export const InventoryEntrySchema = z.strictObject({
   identification: ItemIdentificationSchema.optional(),
   /** Treinamento excepcional desta entrada de arma/armadura, definido pelo mestre. Ausente: herda da ficha. */
   trainingOverride: z.boolean().optional(),
+  /** Nível excepcional de uma ferramenta, ausente para herdar da ficha. */
+  toolProficiencyOverride: ToolProficiencyOverrideSchema.optional(),
   /** Identifica esta cópia do item (duas espadas longas são duas entradas). */
   instanceId: z.string().min(1).max(64),
   itemId: IdSchema,

@@ -199,7 +199,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
   const separate = hasActivityUses(ctx.deps.item(data.itemId), data.variantId);
   // Cada item com cargas é uma entrada: duas varinhas não dividem as cargas.
   const same = separate || data.identification !== undefined || chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
-    (e) => e.identification === undefined && e.trainingOverride === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
+    (e) => e.identification === undefined && e.trainingOverride === undefined && e.toolProficiencyOverride === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
   );
   const existing = items[same];
   if (existing) {
@@ -256,6 +256,16 @@ export function updateItem(ctx: SessionContext, playerId: string, role: Role, da
       const physicalKind = item?.kind === 'magic_item' ? item.base?.kind : item?.kind;
       if ((physicalKind !== 'weapon' && physicalKind !== 'armor') || ctx.deps.itemProblems(entry).length) throw violation('Apenas uma arma, armadura ou escudo válido possui treinamento próprio.');
       ops.push({ op: entry.trainingOverride === undefined ? 'add' : 'replace', path: path + '/trainingOverride', value: data.trainingOverride });
+    }
+  }
+  if (data.toolProficiencyOverride !== undefined) {
+    ctx.requireGm(role);
+    if ((entry.toolProficiencyOverride ?? null) !== data.expectedToolProficiencyOverride) throw violation('A proficiência mudou; revise antes de salvar.');
+    if (data.toolProficiencyOverride === null) {
+      if (entry.toolProficiencyOverride !== undefined) ops.push({ op: 'remove', path: path + '/toolProficiencyOverride' });
+    } else {
+      if (ctx.deps.item(entry.itemId)?.kind !== 'tool' || ctx.deps.itemProblems(entry).length) throw violation('Apenas uma ferramenta válida possui proficiência de ferramenta.');
+      ops.push({ op: entry.toolProficiencyOverride === undefined ? 'add' : 'replace', path: path + '/toolProficiencyOverride', value: data.toolProficiencyOverride });
     }
   }
   if (data.equipped !== undefined) ops.push({ op: 'replace', path: `${path}/equipped`, value: data.equipped });

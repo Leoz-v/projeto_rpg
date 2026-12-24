@@ -1,7 +1,7 @@
 import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
+import { TidyItemSheet, TidySettingsScope, ToolCheckDialog, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
 import type { InventoryLine, DerivedSheet } from 'rules-engine';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import { inlineRolls } from '../../../shared/protocol/inline-rolls';
@@ -16,12 +16,14 @@ import { actorThemeParent } from './tidy-embedded-theme';
 import { resolveInventoryActivity } from './tidy-item-activities';
 import { sendIntent } from '../store/table';
 import { IdentificationControls } from './InventoryIdentificationControls';
+import { ToolProficiencyOverrideSchema } from 'rules-engine/schemas';
 
-function ItemInstanceControls({ character, line, sheet, state, isGm, onClose }: { character: SessionCharacter; line: InventoryLine; sheet: DerivedSheet; state: SessionState; isGm: boolean; onClose: () => void }) {
+function ItemInstanceControls({ character, line, sheet, state, isGm, roller, onClose }: { character: SessionCharacter; line: InventoryLine; sheet: DerivedSheet; state: SessionState; isGm: boolean; roller: TidyCharacterContext['roller']; onClose: () => void }) {
   const [draft, setDraft] = useState<{ expected: number; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [using, setUsing] = useState(false);
+  const [toolConfig, setToolConfig] = useState(false);
   const pending = useRef(false);
   const quantity = draft?.value ?? String(line.quantity);
   const conflict = draft !== null && draft.expected !== line.quantity;
@@ -29,6 +31,8 @@ function ItemInstanceControls({ character, line, sheet, state, isGm, onClose }: 
   const base = { characterId: character.id, instanceId: line.instanceId };
   const entry = character.inventory.items.find(item => item.instanceId === line.instanceId);
   const training = entry?.trainingOverride ?? null;
+  const toolProficiency = entry?.toolProficiencyOverride ?? null;
+  const toolCheck = sheet.toolChecks.find(check => check.instanceId === line.instanceId && check.skill === undefined);
   async function run(intent: Intent, done?: () => void) {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError(null);
@@ -65,6 +69,24 @@ function ItemInstanceControls({ character, line, sheet, state, isGm, onClose }: 
         </select>
         <span className="hint">Aplica-se à entrada inteira, inclusive às armas e armaduras mágicas com item base.</span>
       </label>}
+      {isGm && entry && line.kind === 'tool' && <label title="A proficiência vale para esta entrada e não altera a proficiência geral.">Proficiência nesta ferramenta
+        <select aria-label="Proficiência nesta ferramenta" value={toolProficiency ?? 'inherit'} onChange={event => {
+          const value = event.target.value;
+          const parsed = ToolProficiencyOverrideSchema.safeParse(value);
+          if (value !== 'inherit' && !parsed.success) return;
+          void run({ kind: 'inventory.update', data: { ...base, toolProficiencyOverride: parsed.success ? parsed.data : null, expectedToolProficiencyOverride: toolProficiency } });
+        }}>
+          <option value="inherit">Herdar da ficha</option>
+          <option value="none">Sem proficiência</option>
+          <option value="half">Meia proficiência</option>
+          <option value="proficient">Proficiente</option>
+          <option value="expertise">Especialização</option>
+        </select>
+      </label>}
+      {toolCheck && roller && <div className="stack">
+        <button type="button" onClick={() => { setToolConfig(true); }}>Testar esta ferramenta ({toolCheck.total >= 0 ? '+' : ''}{toolCheck.total})</button>
+        {toolConfig && <ToolCheckDialog tool={toolCheck} roller={roller} onClose={() => { setToolConfig(false); }} />}
+      </div>}
       {line.requiresAttunement && <label className="check"><input type="checkbox" checked={line.attuned} onChange={(event) => { update({ attuned: event.target.checked }); }} /> Sintonizado</label>}
       {sheet.pactWeapon && line.kind === 'weapon' && <label className="check"><input type="checkbox" checked={sheet.pactWeapon.instanceId === line.instanceId} onChange={(event) => { update({ pact: event.target.checked }); }} /> Arma do pacto</label>}
       {line.scroll?.spell != null && <button type="button" onClick={() => void run({ kind: 'item.read', data: base })}>Ler pergaminho</button>}
@@ -172,7 +194,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
     rollMarkers,
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
     ...(derived.unidentifiedDescription === undefined ? {} : { supportedTabs: ['description'] as const }),
-    instancePanel: ctx.canEdit ? <><ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} isGm={ctx.isGm} onClose={onClose} />
+    instancePanel: ctx.canEdit ? <><ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} isGm={ctx.isGm} roller={ctx.roller} onClose={onClose} />
       {ctx.isGm && original && <IdentificationControls key={item.id+'-identification'} entry={original} holder={{ kind: 'character', id: ctx.character.id }} />}
       {derived.unidentifiedDescription !== undefined && <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p>}</> : undefined };
   return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} themeParent={actorThemeParent({ id: ctx.character.id, type: 'character' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);

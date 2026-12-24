@@ -78,9 +78,9 @@ function statFor(sheet: DerivedSheet, target: SheetRollTarget): { stat: RollStat
     case 'skill':
       return { stat: sheet.skills[target.skill] };
     case 'tool': {
-      const standard = sheet.toolChecks.find((check) => check.toolId === target.toolId && check.skill === undefined);
+      const standard = sheet.toolChecks.find((check) => check.toolId === target.toolId && check.instanceId === target.instanceId && check.skill === undefined);
       const ability = target.ability ?? standard?.ability;
-      const stat = sheet.toolChecks.find((check) => check.toolId === target.toolId && check.skill === target.skill && check.ability === ability);
+      const stat = sheet.toolChecks.find((check) => check.toolId === target.toolId && check.instanceId === target.instanceId && check.skill === target.skill && check.ability === ability);
       return stat ? { stat } : undefined;
     }
     case 'save':

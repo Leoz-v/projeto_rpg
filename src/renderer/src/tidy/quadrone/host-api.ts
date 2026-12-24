@@ -1102,14 +1102,15 @@ export interface TidyActorLimitedData {
 
 export interface TidyToolCheckStat extends Stat {
   toolId: string;
+  instanceId?: string | undefined;
   name: string;
   ability: Ability;
   skill?: Skill | undefined;
-  toolProficiency: 'none' | 'proficient' | 'expertise';
+  toolProficiency: 'none' | 'half' | 'proficient' | 'expertise';
   utilize: string;
 }
 
-export type ToolCheckTarget = { kind: 'tool'; toolId: string; ability?: Ability | undefined; skill?: Skill | undefined };
+export type ToolCheckTarget = { kind: 'tool'; toolId: string; instanceId?: string | undefined; ability?: Ability | undefined; skill?: Skill | undefined };
 
 export type SheetRollTarget =
   | ToolCheckTarget

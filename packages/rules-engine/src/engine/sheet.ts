@@ -673,38 +673,49 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   };
   // Testes de ferramenta (SRD 5.2.1, Proficiency / Tools). A perícia é
   // escolhida pela mesa, não inferida a partir do nome ou da ação de Utilize.
-  const toolStat = (tool: Tool, ability: Ability = tool.ability, skill?: Skill): ToolCheckStat => {
-    const toolProficiency = proficiencyLevel('tool', tool.id);
+  const toolStat = (tool: Tool, ability: Ability = tool.ability, skill?: Skill, entry?: InventoryEntry, explicit = false): ToolCheckStat => {
+    const toolProficiency = entry?.toolProficiencyOverride ?? proficiencyLevel('tool', tool.id);
     const skillProficiency = skill === undefined ? 'none' : proficiencyLevel('skill', skill);
-    const proficiency: ProficiencyLevel = toolProficiency === 'expertise' || skillProficiency === 'expertise'
-      ? 'expertise' : toolProficiency !== 'none' || skillProficiency !== 'none' ? 'proficient' : 'none';
-    const multiplier = proficiency === 'expertise' ? 2 : proficiency === 'proficient' ? 1 : 0;
+    const toolTrained = toolProficiency === 'proficient' || toolProficiency === 'expertise';
+    const proficiency: ToolCheckStat['proficiency'] = toolProficiency === 'expertise' || skillProficiency === 'expertise'
+      ? 'expertise' : toolTrained || skillProficiency !== 'none' ? 'proficient' : toolProficiency === 'half' ? 'half' : 'none';
+    const multiplier = proficiency === 'expertise' ? 2 : proficiency === 'proficient' ? 1 : proficiency === 'half' ? 0.5 : 0;
     const half = skill !== undefined && multiplier === 0 ? halfProficiency[0] : undefined;
     const targets = [`check.${ability}`, ...(skill === undefined ? [] : [`skill.${skill}`])];
     const parts: Contribution[] = [
       { label: `Modificador de ${ABILITY_NAME[ability]}`, value: mod(ability) },
-      ...(multiplier ? [{ label: multiplier === 2 ? 'Especialização' : 'Proficiência', value: pb * multiplier }] : []),
+      ...(multiplier ? [{ label: multiplier === 2 ? 'Especialização' : multiplier === 0.5 ? 'Meia proficiência' : 'Proficiência', value: Math.floor(pb * multiplier) }] : []),
       ...(half ? [{ label: labelOf(half), value: Math.floor(pb / 2), source: half.source }] : []),
       ...bonuses(targets),
       ...exhaustionPart(),
     ];
-    const extra = toolProficiency !== 'none' && skillProficiency !== 'none'
+    const extra = toolTrained && skillProficiency !== 'none'
       ? [{ kind: 'advantage' as const, source: RULE('tool_and_skill', 'Proficiência em ferramenta e perícia') }] : [];
-    const roll = rollState(targets, undefined, extra, ['check.all', ...(multiplier ? ['check.proficient'] : [])], { kind: 'check', ability, ...(skill === undefined ? {} : { skill }) });
-    return { toolId: tool.id, name: tool.name, ability, ...(skill === undefined ? {} : { skill }), proficiency, toolProficiency, utilize: tool.utilize, ...stat(parts), roll };
+    const roll = rollState(targets, undefined, extra, ['check.all', ...(multiplier >= 1 ? ['check.proficient'] : [])], { kind: 'check', ability, ...(skill === undefined ? {} : { skill }) });
+    return { toolId: tool.id, ...(explicit && entry ? { instanceId: entry.instanceId } : {}), name: tool.name, ability, ...(skill === undefined ? {} : { skill }), proficiency, toolProficiency, utilize: tool.utilize, ...stat(parts), roll };
   };
-  const toolIds = new Set([
-    ...proficiencies.tools.map((tool) => tool.id),
-    ...(melded ? [] : entries.filter(({ item }) => item.kind === 'tool').map(({ item }) => item.id)),
-  ]);
+  const ownedTools = new Map<string, InventoryEntry[]>();
+  if (!melded) for (const { item, entry } of entries) {
+    if (item.kind !== 'tool' || entry.identification?.identified === false) continue;
+    const copies = ownedTools.get(item.id) ?? [];
+    copies.push(entry);
+    ownedTools.set(item.id, copies);
+  }
+  const toolIds = new Set([...proficiencies.tools.map(tool => tool.id), ...ownedTools.keys()]);
   const toolChecks: ToolCheckStat[] = [];
   for (const id of toolIds) {
     const tool = find(compendium.items, id);
     if (tool?.kind !== 'tool') continue;
-    toolChecks.push(toolStat(tool));
+    const copies = ownedTools.get(id) ?? [];
+    // O teste genérico usa a primeira entrada identificada; uma rolagem da
+    // ficha do item sempre seleciona a própria entrada, sem herdar de outra cópia.
+    toolChecks.push(toolStat(tool, tool.ability, undefined, copies[0]));
+    for (const copy of copies) toolChecks.push(toolStat(tool, tool.ability, undefined, copy, true));
     if (requestedToolCheck?.toolId === id &&
       (requestedToolCheck.skill !== undefined || (requestedToolCheck.ability !== undefined && requestedToolCheck.ability !== tool.ability))) {
-      toolChecks.push(toolStat(tool, requestedToolCheck.ability, requestedToolCheck.skill));
+      const explicit = requestedToolCheck.instanceId !== undefined;
+      const copy = explicit ? copies.find(entry => entry.instanceId === requestedToolCheck.instanceId) : copies[0];
+      if (!explicit || copy) toolChecks.push(toolStat(tool, requestedToolCheck.ability, requestedToolCheck.skill, copy, explicit));
     }
   }
   const weaponMasteries = [...new Set(effectsOf('weapon_mastery').map(({ effect }) => effect.weaponId))];

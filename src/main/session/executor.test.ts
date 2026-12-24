@@ -972,8 +972,8 @@ describe('HostSession: rolls from the sheet', () => {
   const fighter = dwarfFighter as { character: { baseScores: SessionCharacter['baseScores']; steps: SessionCharacter['steps'] }; inventory: { items: unknown[] } };
 
   /** Guerreiro anão 5 da Ana (personagem de referência), com cota de malha, escudo e espada longa equipados. */
-  function withFighter(rolls: number[]): { session: HostSession; id: string } {
-    const session = setup({ rng: sequence(rolls), itemProblems: () => [] });
+  function withFighter(rolls: number[], overrides: Partial<SessionDeps> = {}): { session: HostSession; id: string } {
+    const session = setup({ rng: sequence(rolls), itemProblems: () => [], ...overrides });
     session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
     const id = Object.keys(session.state.characters)[0] ?? '';
     // Como na mesa: o Intent passa pelo schema (que completa `selections` omitidas no JSON).
@@ -1085,6 +1085,34 @@ describe('HostSession: rolls from the sheet', () => {
     expect(entry.total).toBe(17 + entry.modifier);
     expect(entry.parts.reduce((sum, part) => sum + part.value, 0)).toBe(entry.modifier);
     expect(session.patchFor(outcome.change, BRUNO.playerId).ops[0]).toMatchObject({ value: { kind: 'hidden_roll' } });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('authorizes tool overrides and rolls the selected copy rather than another with the same definition', () => {
+    const { session, id } = withFighter([7, 7], { item: id => compendium.items.find(item => item.id === id) });
+    const add = () => session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'thieves_tools' } });
+    expect(applied(add())).toBe(true);
+    const inventory = () => session.state.characters[id]?.inventory.items ?? [];
+    const instanceId = inventory().find(i => i.itemId === 'thieves_tools')?.instanceId ?? '';
+    const change = { characterId: id, instanceId, toolProficiencyOverride: 'expertise' as const, expectedToolProficiencyOverride: null };
+    expect(rejection(session.handle(ANA.playerId, { kind: 'inventory.update', data: change }))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'inventory.update', data: change }))).toBe(true);
+    expect(rejection(session.handle(GM.playerId, { kind: 'inventory.update', data: change }))).toBe('rule_violation');
+    expect(applied(add())).toBe(true);
+    const other = inventory().find(i => i.itemId === 'thieves_tools' && i.instanceId !== instanceId);
+    if (!other) throw new Error('missing second tool');
+    const roll = (selected: string, toolId = 'thieves_tools') => session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: id, target: { kind: 'tool', toolId, instanceId: selected }, visibility: 'public' } });
+    expect(rejection(roll(instanceId, 'musical_instrument_flute'))).toBe('rule_violation');
+    expect(rejection(roll('absent'))).toBe('rule_violation');
+    expect(applied(roll(instanceId))).toBe(true);
+    const expert = last(session);
+    expect(applied(roll(other.instanceId))).toBe(true);
+    const normal = last(session);
+    if (expert?.kind !== 'd20_roll' || normal?.kind !== 'd20_roll') throw new Error('missing roll');
+    expect(expert.modifier - normal.modifier).toBe(6);
+    expect(expert.target).toMatchObject({ instanceId });
+    expect(applied(session.handle(GM.playerId, { kind: 'inventory.update', data: { ...change, toolProficiencyOverride: null, expectedToolProficiencyOverride: 'expertise' } }))).toBe(true);
+    expect(inventory().find(i => i.instanceId === instanceId)?.toolProficiencyOverride).toBeUndefined();
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 

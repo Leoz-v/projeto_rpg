@@ -6,7 +6,7 @@ const abilities = Object.keys(ABILITY_LABEL) as Ability[];
 const skills = Object.keys(SKILL_LABEL) as Skill[];
 
 export function ToolCheckDialog({ tool, roller, onClose }: {
-  tool: Pick<TidyToolCheckStat, "toolId" | "name" | "ability" | "utilize">;
+  tool: Pick<TidyToolCheckStat, "toolId" | "instanceId" | "name" | "ability" | "utilize">;
   roller: Pick<Roller, "roll" | "rollWithMode">;
   onClose: () => void;
 }) {
@@ -23,7 +23,7 @@ export function ToolCheckDialog({ tool, roller, onClose }: {
   return <dialog ref={dialog} className="tidy-skill-config" aria-label={'Teste de ' + tool.name} onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
     <form className="stack" onSubmit={event => {
       event.preventDefault();
-      const target = { kind: 'tool' as const, toolId: tool.toolId, ability, ...(skill ? { skill } : {}) };
+      const target = { kind: 'tool' as const, toolId: tool.toolId, ...(tool.instanceId === undefined ? {} : { instanceId: tool.instanceId }), ability, ...(skill ? { skill } : {}) };
       if (roller.rollWithMode) roller.rollWithMode(target, mode);
       else roller.roll(target);
       onClose();

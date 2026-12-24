@@ -30,7 +30,7 @@ function text(value: unknown): string | undefined {
  * Proficiency alone does not imply the item definition is available or owned.
  */
 export function toolReference(
-  tool: { id: string; level: 'none' | 'proficient' | 'expertise' },
+  tool: { id: string; level: 'none' | 'half' | 'proficient' | 'expertise' },
   inventory: CharacterSheetView['inventoryDetails'],
   check?: TidyToolCheckStat,
 ): string {

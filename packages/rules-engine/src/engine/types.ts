@@ -92,6 +92,7 @@ export interface SkillStat extends RollStat {
 export interface ToolCheckTarget {
   kind: 'tool';
   toolId: string;
+  instanceId?: string | undefined;
   ability?: Ability | undefined;
   skill?: Skill | undefined;
 }
@@ -99,11 +100,12 @@ export interface ToolCheckTarget {
 /** Teste calculado da ferramenta, com a conta e as regras do d20. */
 export interface ToolCheckStat extends RollStat {
   toolId: string;
+  instanceId?: string | undefined;
   name: string;
   ability: Ability;
   skill?: Skill | undefined;
-  proficiency: ProficiencyLevel;
-  toolProficiency: ProficiencyLevel;
+  proficiency: ProficiencyLevel | 'half';
+  toolProficiency: ProficiencyLevel | 'half';
   utilize: string;
 }
 

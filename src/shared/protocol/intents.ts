@@ -1,6 +1,6 @@
 import { EquipmentGrantSchema, EquipmentChoiceLockSchema } from 'rules-engine/schemas';
 import { ActiveStudioPackageSchema } from './studio-packages';
-import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, ToolProficiencyOverrideSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { EffectUseSchema, MapEffectDataSchema } from '../map-effect';
@@ -433,12 +433,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         expectedIdentification: ItemIdentificationSchema.nullable().optional(),
         trainingOverride: z.boolean().nullable().optional(),
         expectedTrainingOverride: z.boolean().nullable().optional(),
+        toolProficiencyOverride: ToolProficiencyOverrideSchema.nullable().optional(),
+        expectedToolProficiencyOverride: ToolProficiencyOverrideSchema.nullable().optional(),
         /** Vincula a arma ao pacto (`true`, desfazendo o vínculo anterior) ou desfaz (nota 0104). */
         pact: z.boolean().optional(),
       })
-      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined || d.identification !== undefined || d.trainingOverride !== undefined, { message: 'nada para alterar' })
+      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined || d.identification !== undefined || d.trainingOverride !== undefined || d.toolProficiencyOverride !== undefined, { message: 'nada para alterar' })
       .refine(d => (d.identification !== undefined) === (d.expectedIdentification !== undefined), { message: 'Informe a identificação anterior' })
-      .refine(d => (d.trainingOverride !== undefined) === (d.expectedTrainingOverride !== undefined), { message: 'Informe o treinamento anterior' }),
+      .refine(d => (d.trainingOverride !== undefined) === (d.expectedTrainingOverride !== undefined), { message: 'Informe o treinamento anterior' })
+      .refine(d => (d.toolProficiencyOverride !== undefined) === (d.expectedToolProficiencyOverride !== undefined), { message: 'Informe a proficiência anterior' }),
   }),
   z.strictObject({
     kind: z.literal('feature.use'),

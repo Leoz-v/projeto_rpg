@@ -133,6 +133,40 @@ test('GM overrides training in the item sheet and the Host changes the actual at
   await expect.poll(attack).toMatchObject({ proficient: true, attack: { total: before.attack.total } });
 });
 
+test('native tool sheet applies a GM proficiency override and rolls the exact copy', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'thieves_tools' } });
+  const name = "Thieves' Tools";
+  const gmInventory = await openInventory(gm, 'Thorin');
+  const gmRow = tidyRow(gmInventory, name);
+  await gmRow.locator('button.item-name').click();
+  await gmRow.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const gmDialog = gm.page.getByRole('dialog', { name, exact: true });
+  await gmDialog.getByLabel('Proficiência nesta ferramenta').selectOption('expertise');
+  const instance = () => stateOf(gm).then(state => state.characters[id]?.inventory.items.find(item => item.itemId === 'thieves_tools'));
+  await expect.poll(instance).toMatchObject({ toolProficiencyOverride: 'expertise' });
+  const entry = await instance();
+  if (!entry) throw new Error('missing tool instance');
+  const inv = await openInventory(player, 'Thorin');
+  const row = tidyRow(inv, name);
+  await row.locator('button.item-name').click();
+  await row.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const dialog = player.page.getByRole('dialog', { name, exact: true });
+  await expect(dialog.getByLabel('Proficiência nesta ferramenta')).toHaveCount(0);
+  const check = await player.page.evaluate(async ({ id, instanceId }) => {
+    const result = await (window as unknown as { vtt: VttApi }).vtt.characterSheet(id);
+    return result.ok ? result.value.sheet?.toolChecks.find(check => check.instanceId === instanceId) : undefined;
+  }, { id, instanceId: entry.instanceId });
+  if (!check) throw new Error('missing derived tool');
+  expect(check.toolProficiency).toBe('expertise');
+  await dialog.getByRole('button', { name: /Testar esta ferramenta/ }).click();
+  const roller = player.page.getByRole('dialog', { name: 'Teste de ' + name, exact: true });
+  await roller.getByRole('button', { name: 'Rolar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(item => item.kind === 'd20_roll')).toMatchObject({
+    target: { kind: 'tool', toolId: 'thieves_tools', instanceId: entry.instanceId }, modifier: check.total,
+  });
+});
+
 test('native item attack activity targets a token and the Host resolves the attack', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
