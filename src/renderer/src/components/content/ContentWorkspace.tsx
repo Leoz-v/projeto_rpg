@@ -8,7 +8,7 @@ import { fieldLabel } from './labels';
 import { type ContentRef, type ContentRefs, withReferences } from './references';
 import { SchemaField } from './SchemaForm';
 import { issuesByPath, isObject, type JsonSchema, type JsonValue } from './schema-form';
-import { NativeDefinitionFields, NativeDefinitionPreview, definitionGroups, definitionShape, supportsNativeDefinition, type DefinitionTab } from './NativeDefinitionFields';
+import { NativeDefinitionFields, NativeDefinitionPreview, supplementalDefinitionFields, definitionGroups, definitionShape, supportsNativeDefinition, type DefinitionTab } from './NativeDefinitionFields';
 
 /**
  * Edição nativa das definições na ficha do Tidy (nota 0341) e referências
@@ -178,7 +178,7 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
     ...(nameError ? { nameError } : {}),
     onNameChange: name => { if (!fields.disabled) change({...object, name}); },
     panels: Object.fromEntries(activeTabs.map(tab=>[tab,<NativeDefinitionFields {...fields} tab={tab}/>])),
-    previews: Object.fromEntries(activeTabs.filter(tab=>tab !== 'description'&&tab !== 'details').map(tab=>[tab,<NativeDefinitionPreview kind={record.kind} root={root} draft={draft} tab={tab}/>])),
+    previews: Object.fromEntries(activeTabs.filter(tab=>tab !== 'description').map(tab=>[tab,<NativeDefinitionPreview kind={record.kind} root={root} draft={draft} tab={tab} include={tab === 'details' ? supplementalDefinitionFields(record.kind) : undefined}/>])),
     ...(selectedTab ? { selectedTab } : {}),
   }} />;
 }

@@ -151,10 +151,18 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
   </fieldset>;
 }
 
-export function NativeDefinitionPreview({kind,root,draft,tab}: Pick<Props,'kind'|'root'|'draft'|'tab'>) {
+/** Details already shown in the item header/sidebar need not be repeated. */
+export function supplementalDefinitionFields(kind: ContentKind): readonly string[] {
+  if(kind === 'item') return ['perPurchase','ammunition','utilize','craft','focus','contents','mount','vehicle','service','trinket','base','variants'];
+  if(kind === 'class') return ['spellcasting'];
+  if(kind === 'feat') return ['prerequisite'];
+  return [];
+}
+
+export function NativeDefinitionPreview({kind,root,draft,tab,include}: Pick<Props,'kind'|'root'|'draft'|'tab'> & {include?: readonly string[]}) {
   const shape=definitionShape(root,draft);
   const source=isObject(draft)?draft:{};
-  return <div className="tidy-table-container">{definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>{
+  return <div className="tidy-table-container">{definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>({ ...entry, fields:entry.fields.filter(key=>(!include||include.includes(key))&&source[key]!==undefined) })).filter(entry=>entry.fields.length>0).map(entry=>{
     if(entry.fields[0]==='levels'&&shape.properties?.levels) return <LevelProgression key={entry.title} node={shape.properties.levels} root={root} value={source.levels} change={()=>{}} disabled issues={new Map()} idPrefix="preview" preview/>;
     return <section className="tidy-table" key={entry.title}><header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell header-label-cell primary"><h3>{entry.title}</h3></div></header>
       <div className="definition-fields-body">{entry.fields.map(key=>{

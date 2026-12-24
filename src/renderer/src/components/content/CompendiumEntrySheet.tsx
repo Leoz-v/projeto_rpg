@@ -8,7 +8,7 @@ import { TidyItemSheet, TidyNpcSheet, TidySettingsScope, type TidyItemSheetData 
 import { contentEditorOf } from './content-kinds';
 import { useContentRefs } from './ContentWorkspace';
 import { isObject, type JsonValue } from './schema-form';
-import { NativeDefinitionPreview, definitionGroups, definitionShape } from './NativeDefinitionFields';
+import { NativeDefinitionPreview, supplementalDefinitionFields, definitionGroups, definitionShape } from './NativeDefinitionFields';
 import { withReferences } from './references';
 import type { TidyItemSheetProps } from '../../tidy';
 
@@ -95,13 +95,21 @@ function nativeReferencePreview(payload: ContentPayload | undefined, refs: Retur
   const root = withReferences(editor.jsonSchema(), refs);
   const groups = definitionGroups(payload.kind, definitionShape(root, draft));
   const size = (key: string) => Array.isArray(draft[key]) ? draft[key].length : 0;
-  if (groups.some(group => group.tab === 'advancement')) {
-    const levels = Array.isArray(draft.levels) ? draft.levels.reduce<number>((total,row)=>total+(isObject(row)&&Array.isArray(row.grants)?row.grants.length:0),0) : 0;
-    return { counts: { advancement: levels + size('grants') + size('startingGrants') + size('multiclassGrants') },
-      previews: { advancement: <NativeDefinitionPreview kind={payload.kind} root={root} draft={draft} tab="advancement"/> } };
+  const previews: NonNullable<NonNullable<TidyItemSheetProps['definitionPreview']>['previews']> = {};
+  const counts: NonNullable<NonNullable<TidyItemSheetProps['definitionPreview']>['counts']> = {};
+  for (const tab of ['advancement','activities','effects'] as const) {
+    if (!groups.some(group => group.tab === tab)) continue;
+    previews[tab] = <NativeDefinitionPreview kind={payload.kind} root={root} draft={draft} tab={tab}/>;
+    if (tab === 'advancement') {
+      const levels = Array.isArray(draft.levels) ? draft.levels.reduce<number>((total,row)=>total+(isObject(row)&&Array.isArray(row.grants)?row.grants.length:0),0) : 0;
+      counts.advancement = levels + size('grants') + size('startingGrants') + size('multiclassGrants');
+    } else if (tab === 'effects') counts.effects = size('effects');
+    else if (payload.kind === 'spell') counts.activities = size('resolution') + ['reaction','summon','shape'].filter(key=>draft[key]!==undefined).length;
+    else counts.activities = ['use','casting','summon'].filter(key=>draft[key]!==undefined).length;
   }
-  if (payload.kind === 'spell') return { counts: { activities: size('resolution') + ['reaction','summon','shape'].filter(key=>draft[key]!==undefined).length },
-    previews: { activities: <NativeDefinitionPreview kind="spell" root={root} draft={draft} tab="activities"/> } };
+  const include = supplementalDefinitionFields(payload.kind);
+  if (include.length) previews.details = <NativeDefinitionPreview kind={payload.kind} root={root} draft={draft} tab="details" include={include}/>;
+  if (Object.keys(previews).length) return {previews, counts};
   return undefined;
 }
 

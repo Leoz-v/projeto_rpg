@@ -48,7 +48,7 @@ it('accepts a native advancement panel independently of definition editing', () 
   expect(tab).toContain('data-tidy-sheet-part="advancement-table-row"');
   expect(tab).toContain('advancement-cell-context');
   expect(tab).toContain('advancementSections(entries)');
-  expect(sheet).toContain('initialTab === \'advancement\'');
+  expect(sheet).toContain('useState<ItemTabId>(initialTab)');
   expect(sheet).toContain('const unlocked = canEdit && onChange !== undefined && editMode');
 });
 

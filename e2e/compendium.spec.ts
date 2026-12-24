@@ -31,6 +31,14 @@ test('the player browses the SRD by name, source and category without editing to
   await fireball.dblclick();
   const fireballSheet = player.page.getByRole('dialog', { name: 'Fireball', exact: true });
   await expect(fireballSheet).toBeVisible();
+  const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
+  await expect(casting).toContainText('Componentes');
+  await expect(casting).toContainText('Duração');
+  await expect(fireballSheet.locator('.tidy-item-school-icon')).toBeVisible();
+  const rangeTip = casting.getByText('Alcance', { exact: true }).locator('../..');
+  await rangeTip.focus();
+  await expect(rangeTip).toBeFocused();
+  await expect(player.page.getByRole('tooltip')).toContainText('Alcance declarado');
   await fireballSheet.getByRole('tab', { name: /^Atividades/ }).click();
   await expect(fireballSheet.getByRole('heading', { name: 'Resolução', exact: true })).toBeVisible();
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);

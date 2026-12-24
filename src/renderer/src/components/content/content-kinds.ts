@@ -53,11 +53,20 @@ function darkvision(species: Partial<Species>): number | undefined {
     for (const grant of level.grants) {
       const effects = grant.kind === 'effect' ? [grant.effect] : grant.kind === 'feature' ? grant.feature.effects : [];
       for (const effect of effects) {
-        if (effect.type === 'grant_sense' && effect.sense === 'darkvision') return effect.range;
+        if (effect.type === 'grant_sense' && effect.sense === 'darkvision' && !effect.when) return effect.range;
       }
     }
   }
   return undefined;
+}
+
+/** Deslocamentos e sentidos concedidos diretamente, não derivados de escolhas. */
+function speciesTraits(species: Partial<Species>) {
+  const effects = (species.levels ?? []).flatMap(level => level.grants).flatMap(grant => grant.kind === 'effect' ? [grant.effect] : grant.kind === 'feature' ? grant.feature.effects : []).filter(effect => !effect.when);
+  return {
+    movement: effects.flatMap(effect => effect.type === 'grant_speed' ? [({fly:'Voo',swim:'Natação',climb:'Escalada',burrow:'Escavação'}[effect.speed]) + ': ' + (typeof effect.value === 'number' ? String(effect.value) + ' ft' : 'Igual à caminhada')] : []).join('; ') || undefined,
+    senses: effects.flatMap(effect => effect.type === 'grant_sense' && effect.sense !== 'darkvision' ? [valueLabel(effect.sense) + ': ' + String(effect.range) + ' ft'] : []).join('; ') || undefined,
+  };
 }
 
 export const SPECIES_EDITOR: ContentEditorKind = {
@@ -88,22 +97,16 @@ export const SPECIES_EDITOR: ContentEditorKind = {
         size: sizes.map(size => valueLabel(size)).join(' ou ') || undefined,
         speed: species.speed,
         darkvision: vision,
+        ...speciesTraits(species),
       },
     };
   },
 };
 
-/** As concessões de todos os níveis, com as de dentro das opções de escolha. */
-function allGrants(grants: readonly Grant[]): Grant[] {
-  return grants.flatMap(grant => grant.kind === 'choice' && grant.options.pick === 'option'
-    ? [grant, ...allGrants(grant.options.options.flatMap(option => [...option.grants, ...option.levels.flatMap(level => level.grants)]))]
-    : [grant]);
-}
-
-/** As proficiências concedidas de uma categoria, para o resumo da ficha. */
+/** Apenas concessões diretas: não atribuir todas as alternativas escolhíveis. */
 function proficiencies(grants: readonly Grant[], category: string): string {
-  return allGrants(grants).flatMap(grant => grant.kind === 'effect' && grant.effect.type === 'grant_proficiency' && grant.effect.category === category
-    ? [valueLabel(grant.effect.id)] : []).join(', ');
+  return [...new Set(grants.flatMap(grant => grant.kind === 'effect' ? [grant.effect] : grant.kind === 'feature' ? grant.feature.effects : [])
+    .flatMap(effect => effect.type === 'grant_proficiency' && effect.category === category && !effect.when ? [valueLabel(effect.id)] : []))].join(', ');
 }
 
 const sourceOf = (value: JsonValue): Record<string, JsonValue> => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
@@ -119,7 +122,7 @@ export const BACKGROUND_EDITOR: ContentEditorKind = {
     return parsed.success ? { ok: true, payload: { kind: 'background', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
   },
   blank: (id, name) => ({ id, name, description: '', abilityOptions: ['str', 'dex', 'con'], levels: [] }),
-  project: (value) => {
+  project: (value, refs) => {
     const parsed = BackgroundSchema.safeParse(value);
     const background: Partial<Background> = parsed.success ? parsed.data : {};
     const source = sourceOf(value);
@@ -133,7 +136,7 @@ export const BACKGROUND_EDITOR: ContentEditorKind = {
       ...(description ? { description } : {}),
       details: {
         abilityScores: (background.abilityOptions ?? []).map(ability => valueLabel(ability)).join(', ') || undefined,
-        originFeat: feat?.kind === 'feat' ? valueLabel(feat.featId) : undefined,
+        originFeat: feat?.kind === 'feat' ? refs?.feats.find(entry => entry.id === feat.featId)?.name ?? valueLabel(feat.featId) : undefined,
         skills: proficiencies(grants, 'skill') || undefined,
         tool: proficiencies(grants, 'tool') || undefined,
       },
@@ -251,6 +254,18 @@ const SCHOOL_CODE: Record<Spell['school'], string> = {
   abjuration: 'abj', conjuration: 'con', divination: 'div', enchantment: 'enc', evocation: 'evo', illusion: 'ill', necromancy: 'nec', transmutation: 'trs',
 };
 
+function spellAreaText(area: Spell['area']): string | undefined {
+  if (!area) return undefined;
+  const label = valueLabel(area.shape);
+  switch (area.shape) {
+    case 'sphere': case 'emanation': return label + ': ' + String(area.radius) + ' ft';
+    case 'cylinder': return label + ': ' + String(area.radius) + ' × ' + String(area.height) + ' ft';
+    case 'cone': return label + ': ' + String(area.length) + ' ft';
+    case 'line': return label + ': ' + String(area.length) + ' × ' + String(area.width) + ' ft';
+    case 'cube': return label + ': ' + String(area.size) + ' ft';
+  }
+}
+
 export const SPELL_EDITOR: ContentEditorKind = {
   kind: 'spell',
   label: 'Magia',
@@ -265,7 +280,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
     id, name, level: 1, school: 'evocation', castingTime: 'Action', range: '60 feet', components: { verbal: true, somatic: true },
     duration: 'Instantaneous', concentration: false, ritual: false, classes: [], description: name, resolution: [],
   }),
-  project: (value) => {
+  project: (value, refs) => {
     const parsed = SpellSchema.safeParse(value);
     const spell: Partial<Spell> = parsed.success ? parsed.data : {};
     const source = sourceOf(value);
@@ -288,6 +303,8 @@ export const SPELL_EDITOR: ContentEditorKind = {
         materials: spell.components?.material,
         concentration: spell.concentration,
         ritual: spell.ritual,
+        area: spellAreaText(spell.area),
+        classes: spell.classes?.map(id => refs?.classes.find(entry => entry.id === id)?.name ?? valueLabel(id)).join(", ") || undefined,
       },
     };
   },
@@ -419,7 +436,37 @@ export const ITEM_EDITOR: ContentEditorKind = {
   blank: (id, name) => ({ id, name, kind: 'gear', weight: 0, description: name }),
   project: (value) => {
     const parsed = ItemSchema.safeParse(value);
-    if (parsed.success) return toTidyDefinition({ id: PREVIEW_RECORD_ID, revision: 1, definition: parsed.data });
+    if (parsed.success) {
+      const item = parsed.data;
+      const projected = toTidyDefinition({ id: PREVIEW_RECORD_ID, revision: 1, definition: item });
+      const details = { ...projected.details };
+      if (item.kind === 'armor') {
+        details.armorType = item.category;
+        details.strengthReq = item.strength;
+        const bases = item.effects.filter(effect => effect.type === 'set_base_ac' && !effect.when);
+        const base = bases[0];
+        if (bases.length === 1 && base?.type === 'set_base_ac') {
+          details.baseAc = base.base;
+          details.maxDex = base.dexCap;
+        }
+        if (item.category === 'shield') {
+          if (bases.length === 0) delete details.baseAc;
+          const bonuses = item.effects.flatMap(effect => effect.type === 'flat_bonus' && effect.target === 'ac' && typeof effect.value === 'number' && !effect.when ? [effect.value] : []);
+          if (bonuses.length === 1) details.shieldBonus = bonuses[0];
+        }
+        if (item.effects.some(effect => effect.type === 'disadvantage' && effect.target === 'skill.stealth' && !effect.when)) details.stealthDisadvantage = true;
+      }
+      if (item.kind === 'magic_item') {
+        details.magicCategory = item.category;
+        if (item.consumable && (item.category === 'potion' || item.category === 'scroll')) details.consumableType = item.category;
+        details.usesMax = item.charges?.max;
+        details.recovery = item.charges?.regain ?? item.charges?.regainDice;
+        details.saveDc = item.casting?.saveDc;
+        details.attackBonus = item.casting?.attackBonus;
+        if (item.category === 'weapon') projected.subtype = 'weapon';
+      }
+      return { ...projected, id: item.id, details };
+    }
     const source = sourceOf(value);
     const description = text(source.description);
     return { id: text(source.id) ?? 'homebrew_item', name: text(source.name) ?? 'Item sem nome', subtype: 'loot', ...(description ? { description } : {}) };

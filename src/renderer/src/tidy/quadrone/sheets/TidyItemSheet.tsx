@@ -10,7 +10,8 @@ import { ItemEffectsTab } from './item/ItemEffectsTab';
 import type { TidyItemActivity, TidyItemSheetData, TidyItemSubtype } from '../host-api';
 import { ItemAdvancementTab } from './item/ItemAdvancementTab';
 import { ItemActivitiesTab } from './item/ItemActivitiesTab';
-import { humanizeId } from '../labels';
+import { ItemPresentationSidebar, ItemPresentationSubtitle, ItemPresentationUses, ItemPropertyPills } from './item/ItemPresentation';
+import { itemArtworkIcon } from './item/item-presentation';
 import { useTidyTheme } from '../theme/engine';
 import type { EmbeddedThemeParent } from '../theme/types';
 import { useId } from 'react';
@@ -36,7 +37,7 @@ export interface NativeItemDefinitionEditor {
   onNameChange: (name: string) => void;
   panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
   /** Truthful native progression/activities summaries for preview mode. */
-  previews?: Partial<Record<'activities' | 'advancement' | 'effects', ReactNode>>;
+  previews?: Partial<Record<'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
   selectedTab?: { id: 'description' | 'details' | 'activities' | 'advancement' | 'effects'; request: number };
 }
 
@@ -229,7 +230,7 @@ function ItemSheetInstance({
       onClose={onClose}
     >
       <aside className="sidebar theme-dark">
-        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} rarity={item.rarity} />
+        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} />
         <ul className="pills stacked">
           {item.equipped !== undefined && (
             <li className="pill centered"><i className={item.equipped ? 'fas fa-hand-fist' : 'far fa-hand'} /> {item.equipped ? 'Equipado' : 'Desequipado'}</li>
@@ -249,16 +250,8 @@ function ItemSheetInstance({
           </section>)}
           {referenceUnlocked && <div className="tidy-item-reference-editor" role="group" aria-label="Edição da referência">{referenceEditor?.controls}</div>}
         </div>}
-        {item.properties && item.properties.length > 0 && (
-          <div>
-            <h4>Propriedades</h4>
-            <ul className="pills stacked">
-              {item.properties.map((prop) => (
-                <li key={prop} className="pill centered">{humanizeId(prop)}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <ItemPresentationSidebar item={item} />
+        <ItemPropertyPills properties={item.properties}/>
       </aside>
 
       <main className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
@@ -276,8 +269,9 @@ function ItemSheetInstance({
           )}
         </div>
         {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
-        <div className="subtitle">{item.subtitle || meta.label}{item.reference?.source && <span> · {item.reference.source}</span>}</div>
+        <div className="subtitle"><ItemPresentationSubtitle item={item} fallback={meta.label}/>{item.reference?.source && <span> · {item.reference.source}</span>}</div>
         <div className="item-header-summary">
+          <ItemPresentationUses item={item}/>
           {item.price && (
             <div className="item-price" title="Valor">
               <i className="fas fa-coins color-text-gold" />
@@ -388,7 +382,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'details'} available={tabs.some(tab => tab.id === 'details')}>
               <div {...tabPanelAttributes('details', selectedTab === 'details', 'tidy-tab details')}>
                 <div className="tab-content">
-                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <ItemSubtypeDetails
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <><ItemSubtypeDetails
                     subtype={item.subtype}
                     physicalSummary={item}
                     details={item.details ?? {}}
@@ -401,7 +395,7 @@ function ItemSheetInstance({
                           }
                         : undefined
                     }
-                  />}
+                  />{nativeDefinitionEditor?.previews?.details ?? definitionPreview?.previews?.details}</>}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -426,7 +420,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'effects'} available={tabs.some(tab => tab.id === 'effects')}>
               <div {...tabPanelAttributes('effects', selectedTab === 'effects', 'tidy-tab effects')}>
                 <div className="tab-content">
-                  {nativeDefinitionEditor?.panels.effects != null ? nativeUnlocked ? nativeDefinitionEditor.panels.effects : nativeDefinitionEditor.previews?.effects : <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />}
+                  {nativeDefinitionEditor?.panels.effects != null || definitionPreview?.previews?.effects != null ? nativeUnlocked ? nativeDefinitionEditor?.panels.effects : nativeDefinitionEditor?.previews?.effects ?? definitionPreview?.previews?.effects : <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>
