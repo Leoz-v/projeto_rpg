@@ -1,4 +1,4 @@
-import { AbilitySchema, CampaignDiceFormulaSchema, DamageTypeSchema, ItemSchema, SkillSchema, HomebrewPassiveEffectsSchema, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, CampaignDiceFormulaSchema, DamageTypeSchema, ItemSchema, SkillSchema, ToolCheckBonusSchema, WeaponReachSchema, HomebrewPassiveEffectsSchema, type Item } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { UuidSchema } from './common';
 import { contentDefinitionProblem, MAX_CONTENT_ENTRIES, type ContentCatalog } from './content';
@@ -118,6 +118,7 @@ export function homebrewArmor(item: Item): HomebrewArmor | undefined {
 export const HomebrewToolSchema = z.strictObject({
   category: z.enum(['artisan', 'gaming_set', 'musical_instrument', 'other']),
   ability: AbilitySchema,
+  checkBonus: ToolCheckBonusSchema.optional(),
 });
 export type HomebrewTool = z.infer<typeof HomebrewToolSchema>;
 
@@ -125,7 +126,7 @@ export function homebrewTool(item: Item): HomebrewTool | undefined {
   if (item.kind !== 'tool' || item.activation !== 'carried' || item.effects.length !== 0 ||
       item.perPurchase !== undefined || item.utilize.length > 1000 || item.craft.length > 10 ||
       item.craft.some(text => text.length > 200)) return undefined;
-  return { category: item.category, ability: item.ability };
+  return { category: item.category, ability: item.ability, ...(item.checkBonus === undefined ? {} : { checkBonus: item.checkBonus }) };
 }
 
 /** Revisão descritiva de uma definição em uso. Nenhuma regra ou identidade muda. */
@@ -167,6 +168,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     versatile: z.string().max(100).optional(),
     rangeNormal: z.number().optional(),
     rangeLong: z.number().optional(),
+    rangeReach: WeaponReachSchema.optional(),
     mastery: z.string().max(40).optional(),
     ammunition: HomebrewAmmunitionSchema.optional(),
   }).optional(),

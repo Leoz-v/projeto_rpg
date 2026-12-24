@@ -22,7 +22,7 @@ export function npcToolSourceCr(creature: Creature, token: Token, lookup: (id: s
 export function npcToolEntries(creature: Creature, item: (id: string) => Item | undefined, token?: Token, sourceCr = creature.cr): NpcToolEntry[] {
   return npcTools(creature, item, token).map(({ tool, held }) => {
     const check = monsterToolBreakdown(creature, tool, {}, sourceCr);
-    return { id: tool.id, name: tool.name, ability: tool.ability, utilize: tool.utilize,
+    return { id: tool.id, name: tool.name, ability: tool.ability, utilize: tool.utilize, ...(tool.checkBonus === undefined ? {} : { checkBonus: tool.checkBonus }),
       checkAbility: check.ability, proficiency: check.toolProficiency, bonus: check.total, held };
   }).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id));
 }

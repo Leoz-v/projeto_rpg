@@ -33,6 +33,7 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
     { key: 'versatile', label: 'Dano Versátil', kind: 'text', placeholder: '1d10' },
     { key: 'rangeNormal', label: 'Alcance Normal (ft)', kind: 'number' },
     { key: 'rangeLong', label: 'Alcance Longo (ft)', kind: 'number' },
+    { key: 'rangeReach', label: 'Alcance Corpo a Corpo (ft)', kind: 'number' },
     { key: 'mastery', label: 'Maestria de Arma', kind: 'text', placeholder: 'Sap / Vex / Topple' },
     { key: 'magicalBonus', label: 'Bônus Mágico', kind: 'number' },
     { key: 'proficient', label: 'Proficiente', kind: 'boolean' },
@@ -203,7 +204,7 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       ],
     },
     { key: 'ability', label: 'Atributo Padrão', kind: 'text', placeholder: 'DES / INT / SAB' },
-    { key: 'bonus', label: 'Bônus Adicional', kind: 'text' },
+    { key: 'bonus', label: 'Bônus próprio de teste', kind: 'number' },
   ],
   loot: [
     {
@@ -266,7 +267,7 @@ type DetailGroup = { label: string; keys: readonly string[]; split?: { label: st
 export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]> = {
   weapon: [
     { label: 'Detalhes da arma', keys: ['weaponType', 'proficient', 'mastery', 'magicalBonus'] },
-    { label: 'Alcance', keys: ['rangeNormal', 'rangeLong'], split: { label: 'Distância', keys: ['rangeNormal', 'rangeLong'] } },
+    { label: 'Alcance', keys: ['rangeNormal', 'rangeLong', 'rangeReach'], split: { label: 'Distância', keys: ['rangeNormal', 'rangeLong', 'rangeReach'] } },
     { label: 'Dano', keys: ['damage', 'damageType'] },
     { label: 'Versátil', keys: ['versatile'] },
   ],

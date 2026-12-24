@@ -189,6 +189,7 @@ export interface NpcToolDefinition {
   name: string;
   ability: Ability;
   utilize: string;
+  checkBonus?: number;
 }
 export interface NpcToolEntry extends NpcToolDefinition {
   checkAbility: Ability;

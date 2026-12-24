@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
+import { weaponReach } from "rules-engine/schemas";
 import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, HomebrewRestorationSchema, homebrewRestoration, type HomebrewRestoration, HomebrewSlotRecoverySchema, homebrewSlotRecovery, HomebrewWeaponOilBonusSchema, HOMEBREW_WEAPON_OIL_DURATION, homebrewWeaponOil, HomebrewSummonCreatureSchema, homebrewSummon, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewCombatDiceSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
 export type HomebrewItemKind = 'gear' | 'loot' | 'magic-loot' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery' | 'weapon-oil' | 'summon';
@@ -168,6 +169,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         ...(item.versatileDice === undefined ? {} : { versatile: item.versatileDice }),
         ...(item.ammunition === undefined ? {} : { ammunition: item.ammunition }),
         ...(item.range === undefined ? {} : { rangeNormal: item.range.normal, rangeLong: item.range.long }),
+        ...(item.attackKind === "melee" ? { rangeReach: weaponReach(item) } : {}),
       },
     } : {}),
     ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
@@ -348,7 +350,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
   if (tool && details !== undefined) {
     if (activities !== undefined || effects !== undefined || advancements !== undefined) return { ok: false, message: 'Edite somente os detalhes da ferramenta.' };
     const native = parseToolDetails(tool, details);
-    if (!native) return { ok: false, message: 'Categoria ou atributo da ferramenta inválidos; bônus arbitrários não são suportados.' };
+    if (!native) return { ok: false, message: 'Categoria, atributo ou bônus da ferramenta inválidos (bônus inteiro de -20 a +20).' };
     automation = { tool: native };
   }
   const armor = homebrewArmor(record.definition);

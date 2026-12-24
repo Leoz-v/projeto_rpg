@@ -43,6 +43,9 @@ export const WeaponRangeSchema = z
   .strictObject({ normal: FeetSchema.positive(), long: FeetSchema.positive() })
   .refine((r) => r.long >= r.normal, { message: 'alcance longo menor que o normal' });
 
+/** Alcance explícito de uma arma corpo a corpo, em pés (inclui qualquer propriedade reach). */
+export const WeaponReachSchema = FeetSchema.positive().max(500);
+
 export const WeaponSchema = z
   .strictObject({
     ...itemBase,
@@ -55,6 +58,7 @@ export const WeaponSchema = z
     versatileDice: DiceSchema.optional(),
     /** Alcance, obrigatório com `range` ou `thrown`. */
     range: WeaponRangeSchema.optional(),
+    reach: WeaponReachSchema.optional(),
     mastery: WeaponMasterySchema,
     /** Munição usada, obrigatória com a propriedade `ammunition` (id de item). */
     ammunition: IdSchema.optional(),
@@ -70,11 +74,19 @@ export const WeaponSchema = z
     if ((has('range') || has('thrown')) !== (w.range !== undefined)) {
       ctx.addIssue({ code: 'custom', path: ['range'], message: 'range exige (e é exigido por) range ou thrown' });
     }
+    if (w.reach !== undefined && w.attackKind !== 'melee') {
+      ctx.addIssue({ code: 'custom', path: ['reach'], message: 'Alcance corpo a corpo exige arma corpo a corpo' });
+    }
     if (has('ammunition') !== (w.ammunition !== undefined)) {
       ctx.addIssue({ code: 'custom', path: ['ammunition'], message: 'ammunition exige (e é exigido por) a propriedade ammunition' });
     }
   });
 export type Weapon = z.infer<typeof WeaponSchema>;
+
+/** Um valor declarado substitui o alcance padrão de 5 ft (10 ft com reach). */
+export function weaponReach(weapon: Pick<Weapon, 'attackKind' | 'properties' | 'reach'>): number {
+  return weapon.attackKind === 'melee' ? weapon.reach ?? (weapon.properties.includes('reach') ? 10 : 5) : 0;
+}
 
 /**
  * Armadura e escudo. A CA vem dos efeitos (`set_base_ac` para armaduras,
@@ -93,12 +105,16 @@ export type Armor = z.infer<typeof ArmorSchema>;
  * Ferramenta. Cada variante (um jogo, um instrumento) exige proficiência
  * própria e é um item à parte; o id é o mesmo usado em `grant_proficiency`.
  */
+/** Bônus próprio do teste desta ferramenta, nunca um efeito global nem fórmula arbitrária. */
+export const ToolCheckBonusSchema = z.int().min(-20).max(20);
+
 export const ToolSchema = z.strictObject({
   ...itemBase,
   kind: z.literal('tool'),
   category: z.enum(['artisan', 'gaming_set', 'musical_instrument', 'other']),
   /** Atributo dos testes feitos com a ferramenta. */
   ability: AbilitySchema,
+  checkBonus: ToolCheckBonusSchema.optional(),
   /** Usos com a ação Utilize e suas CDs, como publicados. */
   utilize: TextSchema,
   /** O que a ferramenta permite fabricar, como publicado (nomes de item ou categorias). */

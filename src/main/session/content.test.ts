@@ -537,6 +537,23 @@ describe('NPC sheet creature variants', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
+  it('uses the published tool-specific bonus for NPC rolls, never for unrelated skills', () => {
+    const { session, records, first, intent } = setup();
+    const base = compendium.items.find(item => item.kind === 'tool' && item.id === 'thieves_tools');
+    if (!base || base.kind !== 'tool') throw new Error('missing tool');
+    const item = { ...base, id: 'homebrew_precision_tools', name: 'Ferramentas de precisão', checkBonus: 4 };
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'item', definition: item } } }))).toBe(true);
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    const definition = { ...intent.data.definition, cr: 5, toolTraining: [{ toolId: item.id, proficiency: 1 as const }] };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'tool', toolId: item.id }, visibility: 'public' } }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', label: item.name, modifier: 9 });
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId: first.id, target: { kind: 'ability', ability: 'dex' }, visibility: 'public' } }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 2 });
+  });
+
   it('rejects owners, missing references and combat without committing a variant', () => {
     const { session, records, first, intent } = setup();
     expect(applied(session.handle(ANA.playerId, intent))).toBe(false);

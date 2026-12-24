@@ -1,5 +1,5 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
-import { lootTypeOf } from 'rules-engine/schemas';
+import { lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import type { TidyItemSheetData } from '../tidy';
 import { inventoryDefinitionProse } from '../../../shared/inventory-definition-prose';
 import type { InventoryItemDetail } from '../../../shared/ipc';
@@ -41,6 +41,7 @@ export function toTidyItemSheetData(
     detail.versatile = base.versatileDice;
     detail.rangeNormal = base.range?.normal;
     detail.rangeLong = base.range?.long;
+    if (base.attackKind === "melee") detail.rangeReach = attack?.reach ?? weaponReach(base);
     detail.mastery = base.mastery;
     if (base.ammunition !== undefined) detail.ammunition = base.ammunition;
     detail.proficient = attack?.proficient;

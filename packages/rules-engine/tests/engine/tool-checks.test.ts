@@ -7,6 +7,8 @@ import { InventorySchema, type InventoryInput } from '../../src/schemas/inventor
 import type { Effect } from '../../src/schemas/effect';
 import type { ToolCheckTarget } from '../../src/engine/types';
 import { loadSrdCompendium } from '../../src/srd';
+import { ItemSchema } from '../../src/schemas/item';
+import { monsterToolBreakdown } from '../../src/engine/math';
 import halflingBard from '../fixtures/halfling-bard-6.json';
 
 const compendium = loadSrdCompendium();
@@ -14,7 +16,7 @@ const thieves = { kind: 'tool', toolId: 'thieves_tools' } as const;
 const flute = { kind: 'tool', toolId: 'musical_instrument_flute' } as const;
 const trained = { type: 'grant_proficiency', category: 'tool', id: thieves.toolId } as const;
 const skilled = { type: 'grant_proficiency', category: 'skill', id: 'sleight_of_hand' } as const;
-const derive = (target?: ToolCheckTarget, effects: Effect[] = [], options: { owned?: boolean; poisoned?: boolean; exhaustion?: number; extra?: InventoryInput['items'] } = {}) =>
+const derive = (target?: ToolCheckTarget, effects: Effect[] = [], options: { owned?: boolean; poisoned?: boolean; exhaustion?: number; extra?: InventoryInput['items']; bonus?: number } = {}) =>
   deriveSheet({
     character: CharacterSchema.parse(halflingBard.character),
     inventory: InventorySchema.parse({ items: [
@@ -23,7 +25,7 @@ const derive = (target?: ToolCheckTarget, effects: Effect[] = [], options: { own
       ...(options.extra ?? []),
     ] }),
     adjustments: effects.length ? [GmAdjustmentSchema.parse({ id: 'test_adjustment', name: 'Teste', effects })] : [],
-    compendium,
+    compendium: options.bonus === undefined ? compendium : { ...compendium, items: compendium.items.map(item => item.id === thieves.toolId && item.kind === 'tool' ? { ...item, checkBonus: options.bonus } : item) },
     conditions: { active: options.poisoned ? [{ condition: 'poisoned' }] : [], exhaustion: options.exhaustion ?? 0 },
   }, target);
 
@@ -36,6 +38,34 @@ describe('SRD 5.2.1 tool checks', () => {
     expect(sheetD20(derive(undefined, [], { owned: false }), thieves)).toBeUndefined();
     expect(sheetD20(sheet, { kind: 'tool', toolId: 'dagger' })).toBeUndefined();
     expect(sheetD20(sheet, { kind: 'tool', toolId: 'unknown' })).toBeUndefined();
+  });
+
+  it('uses the declared tool bonus only on checks with that tool, once even with an associated skill', () => {
+    const target = { ...thieves, instanceId: 'tools', skill: 'sleight_of_hand' } as const;
+    const sheet = derive(target, [trained, skilled], { bonus: 3 });
+    const roll = sheetD20(sheet, target);
+    expect(roll?.input).toMatchObject({ modifier: 8, mode: 'advantage' });
+    expect(roll?.parts.filter(part => part.label === 'Bônus da ferramenta')).toEqual([{ label: 'Bônus da ferramenta', value: 3 }]);
+    expect(sheetD20(sheet, flute)?.input.modifier).toBe(7);
+    expect(sheetD20(derive(undefined, [], { bonus: -2 }), thieves)?.input.modifier).toBe(0);
+    const tool = compendium.items.find(item => item.id === thieves.toolId);
+    expect(ItemSchema.safeParse({ ...tool, checkBonus: 21 }).success).toBe(false);
+    expect(ItemSchema.safeParse({ ...tool, checkBonus: 1.5 }).success).toBe(false);
+    expect(monsterToolBreakdown({ cr: 1, abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } },
+      { id: thieves.toolId, ability: 'dex', checkBonus: 3 })).toMatchObject({ checkBonus: 3, total: 5 });
+  });
+
+  it('uses an explicitly declared reach in the PC attack calculation and leaves unarmed reach unchanged', () => {
+    const weapon = compendium.items.find(item => item.id === 'glaive');
+    if (!weapon || weapon.kind !== 'weapon') throw new Error('missing weapon');
+    const sheet = deriveSheet({
+      character: CharacterSchema.parse(halflingBard.character),
+      inventory: InventorySchema.parse({ items: [{ instanceId: 'customReach', itemId: weapon.id, equipped: true }] }),
+      adjustments: [],
+      compendium: { ...compendium, items: compendium.items.map(item => item.id === weapon.id ? { ...weapon, reach: 15 } : item) },
+    });
+    expect(sheet.attacks.find(attack => attack.instanceId === 'customReach')?.reach).toBe(15);
+    expect(sheet.attacks.find(attack => attack.itemId === 'unarmed_strike')?.reach).toBe(5);
   });
 
   it('uses the exact owned tool override, without stacking or granting general training', () => {

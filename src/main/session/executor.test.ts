@@ -3793,6 +3793,30 @@ describe('HostSession: NPC consumables and defensive accessories', () => {
 
 
 describe('HostSession: NPC equipped weapon attacks', () => {
+  it('authorizes a melee attack at the declared reach and rejects a target beyond it', () => {
+    const base = compendium.items.find(item => item.id === 'scimitar');
+    if (!base || base.kind !== 'weapon') throw new Error('missing weapon');
+    const custom = { ...base, id: 'homebrew_extended_reach', reach: 15 };
+    const session = setup({ item: id => id === custom.id ? custom : compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Attacker', 100], ['Within', 400], ['Outside', 900]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Attacker' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const find = (name: string) => {
+      const token = Object.values(session.state.tokens).find(token => token.name === name);
+      if (!token) throw new Error('Missing token ' + name);
+      return token;
+    };
+    const tokenId = find('Attacker').id;
+    const run = (who: string, expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: custom.id, quantity: 1 }))).toBe(true);
+    const instanceId = find('Attacker').npcInventory?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    const attack = { kind: 'weapon.attack' as const, instanceId, twoHanded: false, visibility: 'public' as const };
+    expect(applied(run(ANA.playerId, 2, { ...attack, targetTokenId: find('Outside').id }))).toBe(false);
+    expect(applied(run(ANA.playerId, 2, { ...attack, targetTokenId: find('Within').id }))).toBe(true);
+  });
   it('validates ownership, proficiency, reach, equipped state and revisions before rolling', () => {
     const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
     const { mapId } = withMap(session);

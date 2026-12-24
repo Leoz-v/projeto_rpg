@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ItemSchema, loadSrdCompendium, npcWeaponAttack, npcWeaponDefinition, npcWeaponSupported, type InventoryEntry } from '../../src';
+import { ItemSchema, weaponReach, loadSrdCompendium, npcWeaponAttack, npcWeaponDefinition, npcWeaponSupported, type InventoryEntry } from '../../src';
 
 const compendium = loadSrdCompendium();
 const base = compendium.creatures.find(c => c.id === 'goblin_warrior');
@@ -17,6 +17,18 @@ describe('NPC melee weapon derivation', () => {
     expect(npcWeaponAttack(creature, entry(weapon.id), weapon, false, false)).toMatchObject({ toHit: 3, reach: 5, damage: [{ dice: '1d6+3', type: 'slashing' }] });
     expect(npcWeaponAttack(creature, entry(weapon.id), weapon, true, false)?.toHit).toBe(5);
     expect(npcWeaponAttack({ ...creature, cr: 30 }, entry(weapon.id), weapon, true, false)?.toHit).toBe(12);
+  });
+  it('replaces property-derived melee reach without changing ranged distances', () => {
+    const glaive = item('glaive');
+    const custom = ItemSchema.parse({ ...glaive, reach: 15 });
+    if (custom.kind !== 'weapon') throw new Error('missing weapon');
+    expect(weaponReach(custom)).toBe(15);
+    expect(npcWeaponAttack(creature, entry(custom.id), custom, false, false)?.reach).toBe(15);
+    const dagger = ItemSchema.parse({ ...item('dagger'), reach: 10 });
+    expect(npcWeaponAttack(creature, entry(dagger.id), dagger, false, false)?.reach).toBe(10);
+    expect(npcWeaponAttack(creature, entry(dagger.id), dagger, false, false, 'ranged')).toMatchObject({ range: 20, longRange: 60 });
+    for (const reach of [0, 7, 505]) expect(ItemSchema.safeParse({ ...glaive, reach }).success).toBe(false);
+    expect(ItemSchema.safeParse({ ...item('shortbow'), reach: 10 }).success).toBe(false);
   });
   it('uses versatile dice and reach, rejects invalid instances and unsupported weapons', () => {
     const sword = item('longsword');

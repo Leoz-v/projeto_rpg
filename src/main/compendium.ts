@@ -1,7 +1,7 @@
 import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
 import type { MonsterEnvironmentRow } from '../shared/roll-tables';
 import { materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
-import { lootTypeOf } from 'rules-engine/schemas';
+import { lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
 import { type EffectTargets, npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
@@ -90,7 +90,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
           const weapon = definition.weapon;
           capabilities.push({ ...variantRef, ...baseRef, healing: false, defense: false, weapon: {
             versatile: !!weapon.versatileDice,
-            ...(weapon.attackKind === 'melee' ? { reach: weapon.properties.includes('reach') ? 10 : 5 } : {}),
+            ...(weapon.attackKind === 'melee' ? { reach: weaponReach(weapon) } : {}),
             ...(weapon.range ? { range: weapon.range } : {}),
             ...(weapon.ammunition ? { ammunition: weapon.ammunition } : {}),
             ...(weapon.properties.includes('thrown') ? { thrown: true } : {}),
@@ -116,7 +116,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
           id: item.id,
           name: item.name,
           kind: item.kind,
-          ...(item.kind === 'tool' ? { tool: { id: item.id, name: item.name, ability: item.ability, utilize: item.utilize } } : {}),
+          ...(item.kind === 'tool' ? { tool: { id: item.id, name: item.name, ability: item.ability, utilize: item.utilize, ...(item.checkBonus === undefined ? {} : { checkBonus: item.checkBonus }) } } : {}),
           attunement: item.activation === 'attuned',
           variants: [],
           bases: [],

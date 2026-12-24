@@ -1,6 +1,6 @@
 import type { Creature } from '../schemas/creature';
 import type { InventoryEntry } from '../schemas/inventory';
-import type { Item, Weapon } from '../schemas/item';
+import { weaponReach, type Item, type Weapon } from '../schemas/item';
 import { homebrewMagicEquipment } from '../schemas/homebrew-magic-equipment';
 import { abilityModifier, monsterProficiencyBonus } from './math';
 import { addFlat } from './spells';
@@ -72,7 +72,7 @@ export function npcWeaponAttack(creature: Creature, entry: InventoryEntry, item:
   return {
     id: 'npc_inventory_weapon', name: definition.name, activation: 'action', kind: 'attack', attackKind: kind,
     toHit: modifier + proficiency + definition.attackBonus,
-    ...(kind === 'melee' ? { reach: weapon.properties.includes('reach') ? 10 : 5 } : weapon.range ? { range: weapon.range.normal, longRange: weapon.range.long } : {}),
+    ...(kind === 'melee' ? { reach: weaponReach(weapon) } : weapon.range ? { range: weapon.range.normal, longRange: weapon.range.long } : {}),
     damage: [{ ...weapon.damage, dice: addFlat(twoHanded && weapon.versatileDice ? weapon.versatileDice : weapon.damage.dice, modifier + definition.damageBonus) }, ...definition.extraDamage],
     onHitConditions: [], imposes: [],
   };

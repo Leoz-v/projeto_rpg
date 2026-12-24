@@ -12,7 +12,7 @@ import {
 import type { Character, GmAdjustment } from '../schemas/character';
 import type { BonusValue, Effect } from '../schemas/effect';
 import { type Inventory, type InventoryEntry, MAX_ATTUNED_ITEMS } from '../schemas/inventory';
-import type { Item, Tool, Weapon } from '../schemas/item';
+import { weaponReach, type Item, type Tool, type Weapon } from '../schemas/item';
 import type { Compendium } from '../srd';
 import { resolveBuild, type SourcedEffect } from './build';
 import { type ConditionRoll, conditionDefenses, conditionSource, effectiveConditions, ownRollConditions, SPEED_ZERO_CONDITIONS } from './conditions';
@@ -107,8 +107,6 @@ const UNARMORED_BASE_AC = 10;
 const ARMOR_TRAINING_RULE = RULE('armor_training', 'Treinamento com armadura');
 const PASSIVE_BASE = 10;
 const PASSIVE_ADVANTAGE = 5;
-const DEFAULT_REACH = 5;
-const REACH_BONUS = 5;
 const HEAVY_WEAPON_MINIMUM = 13;
 const HEAVY_ARMOR_SPEED_PENALTY = 10;
 const SPELL_DC_BASE = 8;
@@ -686,6 +684,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       { label: `Modificador de ${ABILITY_NAME[ability]}`, value: mod(ability) },
       ...(multiplier ? [{ label: multiplier === 2 ? 'Especialização' : multiplier === 0.5 ? 'Meia proficiência' : 'Proficiência', value: Math.floor(pb * multiplier) }] : []),
       ...(half ? [{ label: labelOf(half), value: Math.floor(pb / 2), source: half.source }] : []),
+      ...(tool.checkBonus === undefined ? [] : [{ label: "Bônus da ferramenta", value: tool.checkBonus }]),
       ...bonuses(targets),
       ...exhaustionPart(),
     ];
@@ -885,7 +884,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       versatileDice: weapon.versatileDice,
       versatileDieMinimum: versatileCtx ? dieMinimum(versatileCtx) : undefined,
       range: weapon.range,
-      reach: weapon.attackKind === 'melee' ? DEFAULT_REACH + (weapon.properties.includes('reach') ? REACH_BONUS : 0) : 0,
+      reach: weaponReach(weapon),
       ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: trainingOverride.get(instanceId) !== false && weaponMasteries.includes(weapon.id) } }),
       light: weapon.properties.includes('light'),
       ...(pact ? { pact: true } : {}),
