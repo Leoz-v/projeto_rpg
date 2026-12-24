@@ -1,6 +1,6 @@
 import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-packages';
 import { isDeepStrictEqual } from 'node:util';
-import { type Compendium, type Grant, type Item, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, type Item, loadSrdCompendium, materialDefinitionAllowed, monsterSpells, resolveCreature } from 'rules-engine';
 import {
   contentCatalogProblem, contentDefinitionProblem, MAX_CONTENT_REVISION, toPointer,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
@@ -61,6 +61,17 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
   switch (payload.kind) {
     case 'item': {
       const item = payload.definition;
+      const activities = item.kind === 'gear' || item.kind === 'magic_item' ? [
+        ...(item.activities ?? []), ...(item.kind === 'magic_item' ? item.variants.flatMap(variant => variant.activities ?? []) : []),
+      ] : [];
+      for (const activity of activities) {
+        for (const cost of activity.costs ?? []) {
+          if (cost.kind !== 'material') continue;
+          const material = cost.itemId === item.id ? item : compendium.items.find(known => known.id === cost.itemId);
+          if (!material) return 'Material inexistente: ' + cost.itemId;
+          if (!materialDefinitionAllowed(material)) return 'Material não consumível por esta atividade: ' + material.name;
+        }
+      }
       if (item.kind === 'magic_item') {
         const spell = item.casting?.spells.find(entry => !compendium.spells.some(known => known.id === entry.spellId));
         if (spell) return `Magia inexistente: ${spell.spellId}`;

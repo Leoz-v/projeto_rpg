@@ -9,7 +9,7 @@ import { inventoryDefinitionProse } from '../../../shared/inventory-definition-p
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { MAX_ITEM_QUANTITY } from '../../../shared/protocol';
 import { ItemChargesControl } from './ItemCharges';
-import { ItemUseForm } from './ItemUse';
+import { ActivityCostSummary, ItemUseForm } from './ItemUse';
 import { SummonForm } from './Summons';
 import { toTidyItemSheetData } from './tidy-item';
 import { actorThemeParent } from './tidy-embedded-theme';
@@ -87,6 +87,7 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
     if (!selected) return null;
     return <div className="stack">
       {selected.problem && <p className="hint">{selected.problem}</p>}
+      {(!open || selected.problem) && <ActivityCostSummary costs={selected.costs}/>}
       <button type="button" className="button button-small" disabled={!!selected.problem} aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar uso' : 'Usar atividade'}</button>
       {open && !selected.problem && <ItemUseForm key={selected.id} character={character} line={line} use={selected.use} activity={selected} state={state} onDone={() => { setOpen(false); }} />}
     </div>;

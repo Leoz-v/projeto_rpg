@@ -921,6 +921,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     characterId: UuidSchema,
     characterName: NameSchema,
     itemName: LabelSchema,
+    costs: z.array(z.strictObject({ label: LabelSchema, amount: z.int().positive(), left: z.int().nonnegative() })).max(8).optional(),
     /** Unidades que restam. */
     left: z.int().nonnegative(),
     duration: LabelSchema.optional(),

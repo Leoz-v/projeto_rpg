@@ -1,5 +1,5 @@
 import { withRecordedDamageTerms } from './damage-playback';
-import { applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, planActivityCosts, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { modifierDiceFields } from './d20-playback';
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
@@ -112,6 +112,9 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     if (!use.area || !template || (role !== 'gm' && template.authorId !== playerId) || !source || !('instanceId' in source) || source.characterId !== character.id || source.instanceId !== entry.instanceId || source.activityId !== data.activityId) throw violation('Área não corresponde à atividade');
   }
 
+  const extraCosts = activity?.costs?.length ? planActivityCosts(activity.costs, entry.instanceId, character.inventory,
+    ctx.deps.characterSheet(character), character.spellSlotsSpent, character.resourcesSpent, id => ctx.deps.item(id)) : undefined;
+  if (extraCosts?.problem) throw violation(extraCosts.problem);
   const self = data.self ? selfTarget(ctx, character) : undefined;
   const targets = distinctTargets([...(self ? [self.token] : []), ...data.targetTokenIds.map((id) => ctx.token(id))]);
   if (targets.length === 0) throw violation('Escolha pelo menos um alvo');
@@ -185,6 +188,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     characterName: character.name,
     itemName: name.slice(0, 100),
     left,
+    ...(extraCosts?.statuses.length ? { costs: extraCosts.statuses.map(cost => ({ label: cost.label, amount: cost.amount, left: cost.available - cost.amount })) } : {}),
     ...(use.duration !== undefined ? { duration: use.duration } : {}),
     description: (item.description ?? name).slice(0, 6000),
     ...(table ? { table } : {}),
@@ -193,14 +197,29 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
   if (charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, charges));
   const first = [ctx.appendChat(used), ...spend];
-  if ((timed || activity) && use.parts.length > 1) {
+  if (extraCosts?.slots) first.push({ op: 'replace', path: toPointer('characters', character.id, 'spellSlotsSpent'), value: extraCosts.slots });
+  if (extraCosts?.resources) first.push({ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: extraCosts.resources });
+  const removeMaterials = (): PatchOp[] => {
+    if (!extraCosts?.materials.size) return [];
+    const current = ctx.current.characters[character.id];
+    if (!current) throw violation('Personagem não encontrado');
+    const materials = extraCosts.materials;
+    const items = current.inventory.items.flatMap(row => {
+      const amount = materials.get(row.instanceId);
+      if (amount === undefined) return [row];
+      if (row.quantity < amount) throw violation('Material alterado');
+      return row.quantity === amount ? [] : [{ ...row, quantity: row.quantity - amount }];
+    });
+    return [{ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items'), value: items }];
+  };
+  if (extraCosts || ((timed || activity) && use.parts.length > 1)) {
     // Cada parte observa o resultado da anterior; se falhar, nada é aplicado.
-    return ctx.inSequence(first, use.parts.map((part, i) => () => {
+    return ctx.inSequence(first, [removeMaterials, ...use.parts.map((part, i) => () => {
       const current = ctx.current.characters[character.id];
       if (!current) throw violation('Personagem não encontrado');
       const refreshed = targets.map(target => ctx.current.tokens[target.id] ?? target);
       return resolvePart(ctx, { ...using, character: current, targets: refreshed }, part, { entryId: base.id, part: i });
-    }));
+    })]);
   }
   return [...first, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
 }

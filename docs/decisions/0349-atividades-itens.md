@@ -10,7 +10,7 @@ Equipamento comum e item mágico podem declarar até 20 atividades de uso, ident
 
 ## Limites
 
-Sem migrar usos existentes, sem fórmulas arbitrárias, sem macros, sem duplicar as regras de conjuração/ataques/invocação. Tempo de ação é informativo tal como outros controles de ativação do VTT. Bônus temporários e ganhos permanentes usam os perfis especializados existentes; ainda não entram nas novas atividades. Consumo de outros itens, recursos do personagem, contadores independentes e execução de atividades nomeadas em NPCs ficam para etapas posteriores. A ficha não sugere que esses campos já sejam executáveis.
+Sem migrar usos existentes, sem fórmulas arbitrárias, sem macros, sem duplicar as regras de conjuração/ataques/invocação. Tempo de ação é informativo tal como outros controles de ativação do VTT. Bônus temporários e ganhos permanentes usam os perfis especializados existentes; ainda não entram nas novas atividades. Consumo de outros itens e recursos do personagem é ampliado na nota 0350. Contadores independentes e execução de atividades nomeadas em NPCs ficam para etapas posteriores. A ficha não sugere que esses campos já sejam executáveis.
 
 ## Consequências
 

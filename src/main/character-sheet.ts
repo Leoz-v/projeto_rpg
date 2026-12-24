@@ -1,4 +1,4 @@
-import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
+import { type Character, type Compendium, crLabel, deriveSheet, itemActivities, planActivityCosts, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
@@ -179,9 +179,21 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
       ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
     });
   }
+  const inventory = sheet.inventory.map(line => {
+    const definition = definitions.get(line.itemId);
+    const entry = entries.get(line.instanceId);
+    if (!line.activities || !entry || !definition) return line;
+    const declared = itemActivities(definition, entry.variantId);
+    return { ...line, activities: line.activities.map(activity => {
+      const costs = declared.find(row => row.id === activity.id)?.costs;
+      if (!costs?.length) return activity;
+      const plan = planActivityCosts(costs, entry.instanceId, record.inventory, sheet, record.spellSlotsSpent, record.resourcesSpent, id => definitions.get(id));
+      return { ...activity, costs: plan.statuses, problem: activity.problem ?? plan.problem };
+    }) };
+  });
   const progression = progressionSources(record, sheet, compendium);
   const featureReferences = featureConditionReferences(sheet);
-  return { sheet, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
+  return { sheet: { ...sheet, inventory }, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

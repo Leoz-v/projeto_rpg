@@ -1,7 +1,7 @@
 import { ChatText } from './ChatText';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { affordableUseCharges } from './activity-resources';
-import type { InventoryLine, InventoryActivityLine } from 'rules-engine';
+import type { InventoryLine, InventoryActivityLine, ActivityCostStatus } from 'rules-engine';
 import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { useFollowedChoice, useMarkedTargets } from './marked-targets';
@@ -16,6 +16,13 @@ interface Props {
   activity?: InventoryActivityLine | undefined;
   state: SessionState;
   onDone: () => void;
+}
+
+export function ActivityCostSummary({ costs }: { costs?: readonly ActivityCostStatus[] | undefined }) {
+  if (!costs?.length) return null;
+  return <ul className="stack" aria-label="Custos da atividade">{costs.map((cost, index) => <li key={index} className={cost.available < cost.amount ? 'error' : 'hint'}>
+    {cost.label}: {cost.amount} · Disponíveis: {cost.available}
+  </li>)}</ul>;
 }
 
 const SELF = 'self';
@@ -86,6 +93,7 @@ export function ItemUseForm({ character, line, use, activity, state, onDone }: P
       }}
     >
       {activity?.problem && <p role="alert" className="error">{activity.problem}</p>}
+      <ActivityCostSummary costs={activity?.costs}/>
       {activity && activity.quantity > 0 && <p className="hint">Consome {activity.quantity} unidade(s) · Disponíveis: {line.quantity}</p>}
       {use.maxCharges !== undefined && (
         <label>
@@ -204,6 +212,7 @@ export function ItemUsedBody({ entry, header }: { entry: Extract<ChatEntry, { ki
         <span className="roll-label">{entry.characterName}</span> usou {entry.itemName}
         <span className="hint"> (restam {entry.left})</span>
       </p>
+      {entry.costs?.length ? <ul aria-label="Recursos consumidos">{entry.costs.map((cost, index) => <li className="hint" key={index}>{cost.label}: −{cost.amount} (restam {cost.left})</li>)}</ul> : null}
       {entry.duration !== undefined && <p className="hint">Duração: {entry.duration}</p>}
       {/* A linha rolada na tabela do item (Wand of Wonder; nota 0147): o mestre aplica. */}
       {entry.table && (

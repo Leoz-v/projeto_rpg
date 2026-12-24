@@ -10,7 +10,7 @@ const GROUPS = [
   group('Rolagem e salvaguarda', 'attackKind', 'ability', 'dc', 'save', 'check', 'toHit', 'attackBonus', 'saveDc', 'onMiss', 'onSuccess', 'onSuccessNextAttack', 'repeat', 'autoSuccessIfImmune'),
   group('Dano e cura', 'damage', 'healing', 'dice', 'damageType', 'damageTypes', 'type', 'perSlot', 'addModifier', 'temporary', 'split', 'drain'),
   group('Efeitos e condições', 'effect', 'effects', 'upcast', 'onFailEffects', 'onHitConditions', 'onFailConditions', 'endConditions', 'condition', 'conditions', 'conditionChoice', 'breaksConcentration', 'whileCondition', 'stage', 'boost'),
-  group('Recursos e recuperação', 'charges', 'casting', 'spells', 'spellId', 'spellIds', 'uses', 'resource', 'recharge', 'regain', 'regainDice', 'lastCharge', 'consumption', 'consume', 'quantity', 'cost', 'use'),
+  group('Recursos e recuperação', 'charges', 'casting', 'spells', 'spellId', 'spellIds', 'uses', 'resource', 'recharge', 'regain', 'regainDice', 'lastCharge', 'consumption', 'consume', 'quantity', 'cost', 'costs', 'resourceId', 'use'),
   group('Valor e limites', 'amount', 'value', 'bonus', 'max', 'min', 'minLevel', 'maxLevel', 'abilityOptions', 'base', 'size', 'movement', 'speed'),
 ] as const;
 

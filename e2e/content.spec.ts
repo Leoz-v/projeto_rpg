@@ -470,9 +470,14 @@ test('GM configures the activation and unit consumption of a named activity in t
   await activities.getByRole('button', { name: 'Curativo', exact: true }).click();
   await activities.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
   await activities.getByLabel('Quantidade', { exact: true }).fill('2');
+  const costs = activities.getByRole('region', { name: 'Custos adicionais', exact: true });
+  await costs.getByRole('button', { name: 'Adicionar em Custos adicionais' }).click();
+  await costs.getByLabel('Tipo a adicionar', { exact: true }).selectOption({ label: 'Material do inventário' });
+  await costs.getByLabel('Item', { exact: true }).selectOption({ label: 'Rope' });
+  await costs.getByLabel('Quantidade', { exact: true }).fill('3');
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { activities: [{ id: 'bandage', activation: 'equipped', quantity: 2 }] } });
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { activities: [{ id: 'bandage', activation: 'equipped', quantity: 2, costs: [{ kind: 'material', itemId: 'rope', quantity: 3 }] }] } });
   await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await confirm(gm, 'Publicar');
-  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { activities: [{ id: 'bandage', quantity: 2 }] } }]);
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { activities: [{ id: 'bandage', quantity: 2, costs: [{ kind: 'material', itemId: 'rope', quantity: 3 }] }] } }]);
 });

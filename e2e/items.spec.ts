@@ -572,7 +572,7 @@ test('named item activities share one item and charge the configured quantity', 
   await send(gm, { kind: 'content.create', data: { content: { kind: 'item', definition: {
     id: 'homebrew_field_kit', name: 'Kit de campo', kind: 'gear', activation: 'carried', effects: [], contents: [], consumable: false,
     activities: [
-      { id: 'bandage', name: 'Curativo', time: 'action', activation: 'equipped', quantity: 2, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'bandage', name: 'Curativo', time: 'action', activation: 'equipped', quantity: 2, costs: [{ kind: 'material', itemId: 'rope', quantity: 2 }, { kind: 'resource', resourceId: 'second_wind', amount: 1 }], use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
       { id: 'check', name: 'Revisar', time: 'bonus', activation: 'carried', quantity: 0, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
     ],
   } } } });
@@ -580,6 +580,7 @@ test('named item activities share one item and charge the configured quantity', 
   if (!draft) throw new Error('Missing item draft');
   await send(gm, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } });
   await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'homebrew_field_kit', quantity: 3 } });
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'rope', quantity: 3 } });
   await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 20 } } });
   const inventory = await openInventory(player, 'Thorin');
   await tidyRow(inventory, 'Kit de campo').getByRole('checkbox', { name: 'equipado', exact: true }).click();
@@ -591,6 +592,8 @@ test('named item activities share one item and charge the configured quantity', 
   await expect(check).toContainText('Revisar');
   await bandage.getByRole('button', { name: 'Usar Curativo' }).click();
   await expect(bandage).toContainText('Consome 2 unidade(s)');
+  await expect(bandage.getByLabel('Custos da atividade')).toContainText('Rope: 2');
+  await expect(bandage.getByLabel('Custos da atividade')).toContainText('Second Wind: 1');
   await bandage.getByRole('button', { name: 'Confirmar uso' }).click();
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'homebrew_field_kit')?.quantity).toBe(1);
   await expect(bandage.getByRole('button', { name: 'Usar atividade' })).toBeDisabled();
@@ -598,4 +601,6 @@ test('named item activities share one item and charge the configured quantity', 
   await check.getByRole('button', { name: 'Confirmar uso' }).click();
   await expect.poll(async () => (await stateOf(gm)).chat.filter(entry => entry.kind === 'item_used').length).toBe(2);
   expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'homebrew_field_kit')?.quantity).toBe(1);
+  expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'rope')?.quantity).toBe(1);
+  expect((await stateOf(gm)).characters[id]?.resourcesSpent.second_wind).toBe(1);
 });

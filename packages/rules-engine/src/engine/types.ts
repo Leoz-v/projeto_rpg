@@ -1,3 +1,4 @@
+import type { ActivityCostStatus } from './item-activity-costs';
 import type { ContainerView } from './containers';
 import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
@@ -227,6 +228,7 @@ export interface LevelUpOption {
 
 /** Uma entrada do inventário como a ficha mostra. */
 export interface InventoryActivityLine {
+  costs?: ActivityCostStatus[] | undefined;
   id: string;
   name: string;
   activation: 'carried' | 'equipped' | 'attuned';
