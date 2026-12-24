@@ -121,7 +121,11 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await gm.app.evaluate(({dialog},path)=>{dialog.showOpenDialog=()=>Promise.resolve({canceled:false,filePaths:[path]});},file);
   await dialog.getByRole('button',{name:'Escolher arte da cópia'}).click();
   await dialog.getByLabel('Nome da cópia').fill('Corda ilustrada');
-  await dialog.getByLabel('Descrição da cópia').fill('# História\n**Trançada** à mão.\n- Fibra escura');
+  const description = dialog.getByLabel('Descrição da cópia');
+  await description.fill('# História\nTrançada à mão.\n- Fibra escura');
+  await description.evaluate((node:HTMLTextAreaElement)=>{ const start=node.value.indexOf('Trançada'); node.setSelectionRange(start,start+'Trançada'.length); });
+  await dialog.getByRole('toolbar',{name:'Formatação'}).getByRole('button',{name:'Negrito'}).click();
+  await expect(description).toHaveValue('# História\n**Trançada** à mão.\n- Fibra escura');
   await dialog.getByRole('button',{name:'Salvar aparência'}).click();
   await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.artwork).toMatch(/^[0-9a-f]{64}$/);
   const playerInventory = await openInventory(player,'Thorin');
@@ -133,6 +137,7 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await expect(playerDialog.locator('.tidy-sheet-prose li')).toHaveText('Fibra escura');
   await expect.poll(async()=>playerDialog.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
   await expect(playerDialog.getByRole('button',{name:'Salvar aparência'})).toHaveCount(0);
+  if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') await playerDialog.screenshot({path:info.outputPath('identified-copy-sheet.png')});
 });
 
 test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {
