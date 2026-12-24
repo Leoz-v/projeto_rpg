@@ -18,4 +18,4 @@ A fonte é sempre a definição declarativa do motor, não a projeção do Tidy 
 
 ## Consequências
 
-A nota 0234 é substituída quanto à organização visual da edição desses tipos, não quanto à validação e ao contrato do Host. Sem alteração de protocolo, banco ou motor de regras. Lacunas de paridade restantes: controles específicos mais ricos para as declarações aninhadas, edição de arte e descrições alternativas quando existir suporte nativo, e integração de instalações/renome com os modelos já existentes. Não exibir campos de Foundry sem representação nativa.
+A nota 0234 é substituída quanto à organização visual da edição desses tipos, não quanto à validação e ao contrato do Host. Sem alteração de protocolo, banco ou motor de regras. Lacunas de paridade restantes: edição de arte e descrições alternativas quando existir suporte nativo, e integração de instalações/renome com os modelos já existentes. Não exibir campos de Foundry sem representação nativa. Refinamento das configurações aninhadas: [nota 0342](0342-configuracao-declaracoes-quadrone.md).

@@ -43,8 +43,20 @@ test('GM creates a species from the SRD, edits it in the native definition sheet
   await expect(editor.getByText('40', { exact: true })).toBeVisible();
   await sheet.getByTitle('Alternar para Modo Edição').click();
   await expect(speed).toHaveValue('40');
+  await editor.getByRole('tab', { name: /^Progressão/ }).click();
+  const levels = editor.getByRole('region', { name: 'Concessões por nível', exact: true });
+  await levels.getByRole('button', { name: 'Adicionar nível' }).click();
+  await levels.getByLabel('Nível a adicionar', {exact:true}).selectOption('3');
+  const grants = levels.getByRole('region', { name: 'Concessões', exact: true });
+  await grants.getByRole('button', { name: 'Adicionar em Concessões' }).click();
+  await grants.getByLabel('Tipo a adicionar', {exact:true}).selectOption({label:'Escolha'});
+  const identity = grants.getByLabel('Identificador', {exact:true});
+  const choiceId = await identity.inputValue();
+  expect(choiceId).toMatch(/^decl_[a-z0-9]+$/);
+  await grants.getByLabel('Escolher', {exact:true}).selectOption({label:'Especialização em perícia'});
+  await expect(identity).toHaveValue(choiceId);
   await editor.getByRole('button', { name: 'Salvar' }).click();
-  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { speed: 40 } });
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { speed: 40, levels: expect.arrayContaining([{level:3,grants:[{kind:'choice',id:choiceId,count:1,options:{pick:'skill_expertise'}}]}]) } });
   expect(publishedContent((await stateOf(player)).content)).toEqual([]);
 
   await editor.getByRole('button', { name: 'Publicar' }).click();
@@ -167,15 +179,21 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await editor.getByRole('tab', { name: /^Atividades/ }).click();
   await editor.getByRole('button', { name: 'Adicionar Animação no mapa', exact: true }).click();
   const animation = editor.getByRole('group', { name: 'Animação no mapa', exact: true });
-  await animation.getByLabel('Campo opcional').selectOption({ label: 'Movimento' });
+  await animation.getByRole('button', { name: 'Adicionar Movimento', exact: true }).click();
   await animation.getByLabel('Movimento', { exact: true }).selectOption({ label: 'Só o impacto' });
-  await animation.getByLabel('Campo opcional').selectOption({ label: 'Aparência de' });
+  await animation.getByRole('button', { name: 'Adicionar Aparência de', exact: true }).click();
   await animation.getByLabel('Aparência de', { exact: true }).selectOption({ label: 'Frio' });
-  await animation.getByLabel('Campo opcional').selectOption({ label: 'Cor' });
+  await animation.getByRole('button', { name: 'Adicionar Cor', exact: true }).click();
   await animation.getByLabel('Cor', { exact: true }).fill('#00ff80');
+  const resolution = editor.getByRole('region', { name: 'Partes da resolução', exact: true });
+  await resolution.getByRole('button', { name: 'Salvaguarda', exact: true }).click();
+  const damage = resolution.getByRole('region', { name: 'Dano', exact: true });
+  await damage.getByRole('button', { name: 'Fogo', exact: true }).click();
+  await damage.getByLabel('Dados', { exact: true }).fill('9d6');
+  await damage.getByLabel('Somar modificador de conjuração', { exact: true }).check();
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
-    revision: 2, definition: { classes: ['cleric', 'wizard'], animation: { motion: 'impact_only', look: 'cold', color: '#00ff80' } },
+    revision: 2, definition: { classes: ['cleric', 'wizard'], animation: { motion: 'impact_only', look: 'cold', color: '#00ff80' }, resolution: [{kind:'save',damage:[{dice:'9d6',type:'fire',perSlot:'1d6',addModifier:true}]}] },
   });
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await confirm(gm, 'Publicar');
@@ -195,10 +213,15 @@ test('GM edits a feat description and a real native grant, then publishes the de
   await editor.getByRole('tab', { name: /^Progressão/ }).click();
   const grants = editor.getByRole('region', { name: 'Concessões', exact: true });
   await grants.getByRole('button', { name: 'Adicionar em Concessões' }).click();
-  await grants.getByLabel('Tipo', { exact: true }).first().selectOption({ label: 'Aumento de atributo' });
+  await grants.getByLabel('Tipo a adicionar', { exact: true }).selectOption({ label: 'Aumento de atributo' });
   await grants.getByLabel('Atributo', { exact: true }).selectOption({ label: 'Força' });
   await grants.getByLabel('Quantidade', { exact: true }).fill('1');
   await grants.getByLabel('Máximo', { exact: true }).fill('20');
+  await grants.getByRole('button', { name: 'Opções de Aumento de atributo', exact: true }).click();
+  await gm.page.getByRole('menuitem', { name: 'Duplicar', exact: true }).click();
+  await expect(grants.getByRole('button', { name: 'Aumento de atributo', exact: true })).toHaveCount(2);
+  await grants.getByRole('button', { name: 'Remover Aumento de atributo', exact: true }).last().click();
+  await expect(grants.getByRole('button', { name: 'Aumento de atributo', exact: true })).toHaveCount(1);
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
     revision: 2, definition: { description: 'Descrição editada', grants: [{ kind: 'ability_increase', ability: 'str', amount: 1, max: 20 }] },
@@ -372,9 +395,17 @@ test('GM edits a draft physical item in the native rules sheet and publishes it'
   await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Kit de teste' }).click();
   const editor = gm.page.getByRole('dialog', { name: 'Kit de teste', exact: true }).getByRole('region', { name: 'Editar item' });
   await editor.getByLabel('Peso (lb)', { exact: true }).fill('3');
+  await editor.getByRole('tab', { name: /^Atividades/ }).click();
+  await editor.getByLabel('Consumível', {exact:true}).check();
+  await editor.getByRole('button', {name:'Adicionar Ao usar', exact:true}).click();
+  const parts = editor.getByRole('region', {name:'Partes da atividade',exact:true});
+  await parts.getByRole('button', {name:'Adicionar em Partes da atividade'}).click();
+  await parts.getByLabel('Tipo a adicionar',{exact:true}).selectOption({label:'Cura'});
+  await parts.getByLabel('Dados',{exact:true}).fill('2d6');
+  await parts.getByLabel('Pontos de vida temporários',{exact:true}).check();
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({revision: 2, definition: { weight: 3 }});
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({revision: 2, definition: { weight: 3, consumable:true, use:{parts:[{kind:'heal',dice:'2d6',temporary:true}]}}});
   await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await confirm(gm, 'Publicar');
-  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { id: 'homebrew_kit', weight: 3 } }]);
+  await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { id: 'homebrew_kit', weight: 3, use:{parts:[{kind:'heal',dice:'2d6',temporary:true}]} } }]);
 });
