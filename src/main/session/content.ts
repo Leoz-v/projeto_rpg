@@ -1,3 +1,4 @@
+import { inventoryEntryProblems } from 'rules-engine';
 import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-packages';
 import { isDeepStrictEqual } from 'node:util';
 import { type Compendium, type Grant, type Item, loadSrdCompendium, materialDefinitionAllowed, monsterSpells, resolveCreature } from 'rules-engine';
@@ -153,6 +154,10 @@ function allGrants(grants: readonly Grant[]): Grant[] {
 function grantReferenceProblem(compendium: Compendium, grants: readonly Grant[], ownClassId?: string): string | undefined {
   const isClass = (id: string) => id === ownClassId || compendium.classes.some(cls => cls.id === id);
   for (const grant of allGrants(grants)) {
+    if (grant.kind === 'equipment') for (const entry of grant.items) {
+      const problem = inventoryEntryProblems(entry, compendium)[0];
+      if (problem) return grant.name + ': ' + problem;
+    }
     if (grant.kind === 'feat' && !compendium.feats.some(feat => feat.id === grant.featId)) return `Talento inexistente: ${grant.featId}`;
     if (grant.kind === 'choice') {
       const options = grant.options;

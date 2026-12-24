@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTabPanelActive } from '../../tidy/quadrone/components/TidyPersistentTab';
 import { useTidyContextMenu, type ContextMenuItem } from '../../tidy/quadrone/context-menu/FloatingContextMenu';
 import { TidyMenuButton } from '../../tidy/quadrone/context-menu/TidyMenuButton';
 import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import { useTidySettings } from '../../tidy/quadrone/settings/store';
+import type { ItemSummary } from '../../../../shared/ipc';
+import { referenceChoice } from './references';
 import { fieldLabel, valueLabel, variantLabel } from './labels';
 import { SchemaField } from './SchemaForm';
 import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationIcon, declarationSummaryEntries, declarationSummaryLabel, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
@@ -60,19 +62,38 @@ export function NativeDeclarationEditor(props: DeclarationProps & { label: strin
 
 function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path,label,bare,skip,suppressRootErrors}: DeclarationProps & {label:string;bare?:boolean;skip?:string|undefined;suppressRootErrors?:boolean}) {
   const object=isObject(value)?value:{};
+  const equipmentRow = node.properties?.itemId !== undefined && node.properties.quantity !== undefined && node.properties.variantId !== undefined && node.properties.baseItemId !== undefined;
+  const itemId = equipmentRow && typeof object.itemId === 'string' ? object.itemId : undefined;
+  const [item,setItem] = useState<ItemSummary | null>(null);
+  useEffect(() => {
+    if (!itemId) return;
+    let active = true;
+    void window.vtt.searchItems('id:' + itemId).then(result => { if(active) setItem(result.ok ? result.value.find(row => row.id === itemId) ?? null : null); }, () => { if(active) setItem(null); });
+    return () => { active = false; };
+  }, [itemId]);
+  const selected = item?.id === itemId ? item : null;
   return <fieldset className="native-declaration-config" disabled={disabled}>
     {!bare&&<legend>{label}</legend>}
     {declarationGroups(node,root,skip).map(group=><section className="definition-config-section" key={group.title}>
       <h4 className="definition-config-heading">{group.title}</h4>
       <div className="definition-config-fields">{group.keys.map(key=>{
-        const property=node.properties?.[key];
-        if(!property) return null;
+        const original=node.properties?.[key];
+        if(!original) return null;
+        const choices = selected ? key === 'variantId' ? selected.variants : key === 'baseItemId' ? selected.bases
+          : key === 'spellId' ? selected.variants.find(variant => variant.id === object.variantId)?.spells : undefined : undefined;
+        const property=choices?.length ? referenceChoice(choices) : original;
         const child=resolve(property,root);
         const present=Object.hasOwn(object,key);
         const required=node.required?.includes(key)===true;
         const childPath=[...path,key];
         const field=fieldLabel(key);
-        const update=(next:JsonValue)=>{change({...object,[key]:next});};
+        const update=(next:JsonValue)=>{
+          const nextObject={...object,[key]:next};
+          if (equipmentRow && key === 'itemId' && next !== object.itemId) {
+            delete nextObject.baseItemId; delete nextObject.variantId; delete nextObject.spellId;
+          } else if (equipmentRow && key === 'variantId' && next !== object.variantId) delete nextObject.spellId;
+          change(nextObject);
+        };
         const remove=()=>{change(Object.fromEntries(Object.entries(object).filter(([name])=>name!==key)));};
         // Optional literal flags are genuine fields, despite having no free value.
         if(child.const!==undefined) {

@@ -346,6 +346,7 @@ export function TidyCharacterSheetHost({
             view={sheetView}
             sheet={sheet}
             progressionScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+            isGm={view.info.role === 'gm'} inCombat={view.state.combat !== null}
             progressionRequest={progressionRequest}
             onProgressionRequestHandled={onProgressionRequestHandled}
             panelActive={panelActive}

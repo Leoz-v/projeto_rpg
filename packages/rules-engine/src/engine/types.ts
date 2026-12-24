@@ -8,7 +8,7 @@ import type { SummonView } from './summons';
 import type { Ability, CreatureType, DamageType, Condition, Sense, Size, Skill, WeaponMastery } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
 import type { Area } from '../schemas/area';
-import type { ChoiceOptions, Feature } from '../schemas/source';
+import type { ChoiceOptions, EquipmentGrant, EquipmentChoiceLock, Feature } from '../schemas/source';
 import type { SourceKindSchema } from '../schemas/character';
 import type { Effect, MetamagicOption, ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
 import type { VisionProfile } from './vision';
@@ -367,7 +367,16 @@ export interface InventoryLoad {
   status: 'within' | 'overloaded' | 'unknown';
 }
 
+export interface EquipmentGrantOffer {
+  key: string;
+  source: SourceLabel;
+  grant: EquipmentGrant;
+  choices: EquipmentChoiceLock[];
+  level: number;
+}
+
 export interface DerivedSheet {
+  equipmentGrants?: EquipmentGrantOffer[];
   containers?: ContainerView[];
   /** Sem escolhas pendentes nem erros. */
   complete: boolean;

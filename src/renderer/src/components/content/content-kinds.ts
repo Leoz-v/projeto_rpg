@@ -8,6 +8,7 @@ import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
 import { toTidyDefinition } from '../tidy-definition';
 import { valueLabel } from './labels';
+import { COIN_LABEL } from '../roll-tables/generated';
 import type { ContentRefs } from './references';
 import type { JsonSchema, JsonValue } from './schema-form';
 
@@ -139,6 +140,7 @@ export const BACKGROUND_EDITOR: ContentEditorKind = {
         originFeat: feat?.kind === 'feat' ? refs?.feats.find(entry => entry.id === feat.featId)?.name ?? valueLabel(feat.featId) : undefined,
         skills: proficiencies(grants, 'skill') || undefined,
         tool: proficiencies(grants, 'tool', refs) || undefined,
+        startingEquipment: (background.levels ?? []).filter(level => level.level === 1).flatMap(level => level.grants).flatMap(grant => grant.kind === 'equipment' ? [grant.name + ': ' + [...grant.items.map(item => (refs?.items.find(entry => entry.id === item.itemId)?.name ?? item.itemId) + ' × ' + String(item.quantity)), ...Object.entries(grant.currency ?? {}).flatMap(([coin, amount]) => amount > 0 ? [String(amount) + ' ' + COIN_LABEL[coin as keyof typeof COIN_LABEL]] : [])].join(', ')] : []).join(' · ') || undefined,
       },
     };
   },

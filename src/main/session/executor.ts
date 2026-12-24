@@ -13,6 +13,7 @@ import { sharedDiceOps } from './shared-dice';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { postChecks } from './roll-advantage';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
+import { claimEquipment } from './equipment-grants';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateNpcPublicBiography, updateCharacter, updateItem } from './characters';
 import { mutatePin } from './pins';
 import { mutateJournal, mutateNpcJournal } from './journal';
@@ -376,6 +377,8 @@ export class HostSession extends SessionContext {
         return removeToken(this, playerId, this.token(intent.data.tokenId));
       case 'character.create':
         return createCharacter(this, playerId, role, intent.data);
+      case 'character.equipment_claim':
+        return claimEquipment(this, playerId, role, intent.data);
       case 'character.update':
         return updateCharacter(this, playerId, role, intent.data);
       case 'spell.class_source':

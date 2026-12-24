@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AbilitySchema, CreatureTypeSchema, FeetSchema, IdSchema, SizeSchema, SkillSchema, TextSchema } from './common';
 import { type AbilityRef, AbilityRefSchema, EffectSchema, type SpellBoostBonus, SpellBoostBonusSchema, SpellUsesSchema } from './effect';
 import { SpellSchoolSchema } from './spell';
+import { CurrencySchema } from './inventory';
 
 /**
  * Fontes de construção de personagem (espécie, antecedente, talento, classe,
@@ -100,7 +101,25 @@ export interface ChoiceOption {
   repeatable?: boolean | undefined;
 }
 
+/** Um lote real de equipamentos, entregue uma vez pelo mestre. */
+export const EquipmentGrantItemSchema = z.strictObject({
+  itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(),
+  quantity: z.int().min(1).max(100),
+});
+export const EquipmentGrantSchema = z.strictObject({
+  kind: z.literal('equipment'),
+  id: IdSchema.max(100),
+  name: z.string().trim().min(1).max(100),
+  items: z.array(EquipmentGrantItemSchema).max(20).default([]),
+  currency: CurrencySchema.refine(coins => Object.values(coins).every(amount => amount <= 1_000_000)).optional(),
+}).refine(grant => grant.items.length > 0 || Object.values(grant.currency ?? {}).some(amount => amount > 0), { message: 'Inclua equipamento ou moedas' });
+export type EquipmentGrant = z.infer<typeof EquipmentGrantSchema>;
+/** Um caminho de escolha que levou à concessão, para nunca emitir duas alternativas incompatíveis. */
+export const EquipmentChoiceLockSchema = z.strictObject({ key: z.string().min(1).max(500), picks: z.array(IdSchema).min(1).max(100) });
+export type EquipmentChoiceLock = z.infer<typeof EquipmentChoiceLockSchema>;
+
 export type Grant =
+  | EquipmentGrant
   | { kind: 'effect'; effect: z.infer<typeof EffectSchema> }
   | { kind: 'feature'; feature: Feature }
   | { kind: 'feat'; featId: string }
@@ -179,6 +198,7 @@ export const GrantSchema: z.ZodType<Grant> = z.lazy(() =>
     z.strictObject({ kind: z.literal('feat'), featId: IdSchema }),
     z.strictObject({ kind: z.literal('choice'), id: IdSchema, count: z.int().positive(), options: ChoiceOptionsSchema }),
     z.strictObject({ kind: z.literal('ability_increase'), ability: AbilitySchema, amount: z.int().positive(), max: z.int().min(1).max(30) }),
+    EquipmentGrantSchema,
   ]),
 );
 
@@ -212,6 +232,8 @@ function allGrants(grants: readonly Grant[]): Grant[] {
 function checkSourceIntegrity(grants: readonly Grant[], ctx: z.RefinementCtx): void {
   const all = allGrants(grants);
   const choices = all.flatMap((g) => (g.kind === 'choice' ? [g] : []));
+  const equipment = all.filter((g): g is EquipmentGrant => g.kind === 'equipment');
+  if (!uniqueIds(equipment)) ctx.addIssue({ code: 'custom', message: 'id de concessão de equipamento repetido na fonte' });
   const seen = new Set<string>();
   for (const c of choices) {
     if (seen.has(c.id)) ctx.addIssue({ code: 'custom', message: `id de escolha repetido na fonte: ${c.id}` });

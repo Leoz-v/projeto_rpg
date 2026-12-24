@@ -1,3 +1,4 @@
+import { EquipmentGrantPanel, equipmentGrantSummary } from './EquipmentGrantPanel';
 import { confirmThen } from '../store/confirm';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -86,12 +87,13 @@ function candidateName(choice: PendingChoice, id: string, names: Readonly<Record
   return labelOf(id, names);
 }
 
-function candidateDetail(choice: PendingChoice, id: string, details: Readonly<Record<string, string>>): string | undefined {
+function candidateDetail(choice: PendingChoice, id: string, details: Readonly<Record<string, string>>, names: Readonly<Record<string, string>>): string | undefined {
   if (choice.options.pick !== 'option') return details[id];
   const option = choice.options.options.find((o) => o.id === id);
   if (!option) return undefined;
   const features = option.grants.flatMap((g) => (g.kind === 'feature' ? [`${g.feature.name}: ${g.feature.description}`] : []));
-  const text = [option.description, ...features].filter(Boolean).join('\n\n');
+  const equipment = option.grants.flatMap(grant => grant.kind === 'equipment' ? [grant.name + ': ' + equipmentGrantSummary(grant,names)] : []);
+  const text = [option.description, ...features, ...equipment].filter(Boolean).join('\n\n');
   return text === '' ? undefined : text;
 }
 
@@ -146,7 +148,7 @@ function ChoicePicker({
           )}
           <ul className="candidates">
             {shown.map((id) => {
-              const detail = candidateDetail(choice, id, view.details);
+              const detail = candidateDetail(choice, id, view.details, view.names);
               const count = countOf(id);
               return (
                 <li key={id} className={count > 0 ? 'picked' : ''}>
@@ -693,12 +695,12 @@ function selectionSource(choice: PendingChoice): Selection['source'] | undefined
   return kind === 'item' || kind === 'adjustment' || kind === 'rule' ? undefined : { kind, id };
 }
 
-function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onClose, scope, levelDelta, onLevelRequestDone }: {
+function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onClose, scope, levelDelta, onLevelRequestDone, isGm, inCombat }: {
   record: SessionCharacter; sheet: DerivedSheet; view: CharacterSheetView; source: ProgressionSource;
   apply: (steps: Steps) => void; busy: boolean; error: string | null; onClose: () => void;
   scope: { campaignId: string; playerId: string };
   levelDelta?: -1 | 1;
-  onLevelRequestDone: () => void;
+  onLevelRequestDone: () => void; isGm: boolean; inCombat: boolean;
 }) {
   const [detail, setDetail] = useState<{ title: string; text: string } | null>(null);
   const { rows, otherPending } = bindProgressionChoices(source, sheet.pending, record.steps);
@@ -733,6 +735,7 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
   const panel = <section className="stack">
     <h3>Progressão atual · nível {source.level}</h3>
     <p className="hint">As definições são somente leitura. O Host resolve as escolhas e concessões.</p>
+    <EquipmentGrantPanel record={record} sheet={sheet} names={view.names} source={source} isGm={isGm} inCombat={inCombat}/>
     {source.kind === 'class' && levelDelta !== -1 && <button type="button" disabled={busy || !eligible}
       title={!sheet.complete ? 'Resolva as pendências antes de subir.' : option?.problems.join(' ') || undefined}
       onClick={() => {
@@ -791,6 +794,7 @@ export function BuildPanel({
   onProgressionRequestHandled,
   panelActive = true,
   settingsMode,
+  isGm = false, inCombat = false,
 }: {
   record: SessionCharacter;
   view: CharacterSheetView;
@@ -801,6 +805,7 @@ export function BuildPanel({
   onProgressionRequestHandled?: (request: ProgressionRequest) => void;
   panelActive?: boolean;
   settingsMode?: CharacterSettingsMode;
+  isGm?: boolean; inCombat?: boolean;
 }) {
   const options = useCreationOptions();
   const [detail,setDetail] = useState<{title:string;text:string} | null>(null);
@@ -856,7 +861,8 @@ export function BuildPanel({
         <h4>Fichas de progressão</h4>
         <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => { setLevelDelta(undefined); setSourceKey(JSON.stringify([entry.kind, entry.id])); }}>{entry.name} · Nv. {entry.level}</button>)}</div>
       </div>}
-      {settingsMode === undefined && panelActive && source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} levelDelta={levelDelta} onLevelRequestDone={() => { setLevelDelta(undefined); }} onClose={() => { setLevelDelta(undefined); setSourceKey(null); }} />}
+      {settingsMode === undefined && panelActive && source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} isGm={isGm} inCombat={inCombat} levelDelta={levelDelta} onLevelRequestDone={() => { setLevelDelta(undefined); }} onClose={() => { setLevelDelta(undefined); setSourceKey(null); }} />}
+      {settingsMode === undefined && <EquipmentGrantPanel record={record} sheet={sheet} names={view.names} isGm={isGm} inCombat={inCombat}/>}
       {settingsMode !== 'spells' && typeof options === 'string' && <p className="error">{options}</p>}
       {settingsMode !== 'spells' && options === undefined && <p className="hint">Carregando o compêndio…</p>}
       {settingsMode !== 'spells' && typeof options === 'object' && <Origin record={record} options={options} apply={apply} busy={busy} />}

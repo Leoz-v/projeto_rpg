@@ -2,13 +2,14 @@ import { ABILITIES, type Ability, type AbilityScores, RARE_LANGUAGES, SKILLS, ty
 import { type BuildStep, type Character, CUSTOM_BACKGROUND_ID, MAX_CHARACTER_LEVEL, type Selection } from '../schemas/character';
 import type { Effect } from '../schemas/effect';
 import type { Item, Weapon } from '../schemas/item';
-import type { BeastFormLimit, ChoiceOptions, Class, Feat, Grant, LevelGrants } from '../schemas/source';
+import type { BeastFormLimit, ChoiceOptions, Class, EquipmentChoiceLock, Feat, Grant, LevelGrants } from '../schemas/source';
 import type { Spell } from '../schemas/spell';
 import type { Compendium } from '../srd';
 import { customBackground } from './backgrounds';
 import { beastFormLimit, beastFormProblem } from './forms';
 import { isWeaponProficient } from './proficiency';
-import type { Contribution, Issue, LevelUpOption, PendingChoice, SheetFeature, SourceLabel } from './types';
+import { inventoryEntryProblems } from './items';
+import type { Contribution, EquipmentGrantOffer, Issue, LevelUpOption, PendingChoice, SheetFeature, SourceLabel } from './types';
 
 /**
  * Resolução da lista de escolhas: percorre os passos em ordem, aplica o que
@@ -44,6 +45,7 @@ export interface ResolvedBuild {
   scores: Record<Ability, Contribution[]>;
   effects: SourcedEffect[];
   features: SheetFeature[];
+  equipmentGrants: EquipmentGrantOffer[];
   feats: { featId: string; source: SourceLabel }[];
   /** Magias escolhidas pela conjuração de cada classe. */
   classSpells: Map<string, { cantrips: string[]; spells: string[] }>;
@@ -70,6 +72,7 @@ interface LeveledSource {
   detail?: string | undefined;
   /** Último nível já aplicado. */
   done: number;
+  equipmentChoices?: EquipmentChoiceLock[] | undefined;
 }
 
 function isSkill(id: string): id is Skill {
@@ -86,6 +89,13 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
   const unusedSelections: { stepIndex: number; index: number }[] = [];
   const effects: SourcedEffect[] = [];
   const features: SheetFeature[] = [];
+  const equipmentGrants = new Map<string, EquipmentGrantOffer>();
+  let equipmentChoices: EquipmentChoiceLock[] = [];
+  const withEquipmentChoices = (choices: EquipmentChoiceLock[], apply: () => void): void => {
+    const previous = equipmentChoices;
+    equipmentChoices = choices;
+    try { apply(); } finally { equipmentChoices = previous; }
+  };
   const feats: { featId: string; source: SourceLabel }[] = [];
   const classSpells = new Map<string, { cantrips: string[]; spells: string[] }>();
   const abilityChoices = new Map<string, Map<string, Ability>>();
@@ -144,6 +154,20 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
   const processGrants = (grants: readonly Grant[], source: SourceLabel, refKey: string, scale: Scale, detail?: string): void => {
     for (const grant of grants) {
       switch (grant.kind) {
+        case 'equipment': {
+          const key = source.kind + ':' + source.id + ':' + grant.id;
+          if (key.length > 500 || equipmentChoices.length > 20 || equipmentChoices.some(choice => choice.key.length > 500 || choice.picks.length > 100)) {
+            error('invalid_selection', 'Identidade de concessão de equipamento inválida.');
+            break;
+          }
+          for (const entry of grant.items) {
+            const problem = inventoryEntryProblems(entry, compendium)[0];
+            if (problem) error('unknown_reference', grant.name + ': ' + problem);
+          }
+          // Mesmo talento/opção repetível não cria outra cópia da mesma concessão.
+          if (!equipmentGrants.has(key)) equipmentGrants.set(key, { key, source, grant, choices: [...equipmentChoices], level: currentLevel(scale) });
+          break;
+        }
         case 'effect':
           effects.push({ effect: grant.effect, source, refKey, detail, classId: classOf(scale) });
           break;
@@ -309,7 +333,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
             fail(`${feat.name} não é de uma categoria permitida (${options.categories.join(', ')}).`);
             continue;
           }
-          acquireFeat(featId, source, choiceId);
+          withEquipmentChoices([...equipmentChoices, { key: source.kind + ':' + source.id + ':' + choiceId, picks: [...picks].sort() }], () => { acquireFeat(featId, source, choiceId); });
         }
         return;
       }
@@ -344,6 +368,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         leveled.push({
           source: { kind: 'subclass', id: sub.id, name: sub.name },
           refKey: `subclass:${sub.id}`,
+          equipmentChoices: [...equipmentChoices, { key: source.kind + ':' + source.id + ':' + choiceId, picks: [...picks].sort() }],
           scale: { kind: 'class', classId: sub.classId },
           levels: sub.levels,
           done: 0,
@@ -442,8 +467,9 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
           }
           const missing = (pre?.options ?? []).filter((o) => !afterPick.includes(o));
           if (missing.length) error('prerequisite_not_met', `${option.name} exige: ${missing.join(', ')}.`, choiceId);
-          processGrants(option.grants, source, refKey, scale, option.name);
-          if (option.levels.length) leveled.push({ source, refKey, scale, levels: option.levels, detail: option.name, done: 0 });
+          const locks = [...equipmentChoices, { key: source.kind + ':' + source.id + ':' + choiceId, picks: [...picks].sort() }];
+          withEquipmentChoices(locks, () => { processGrants(option.grants, source, refKey, scale, option.name); });
+          if (option.levels.length) leveled.push({ source, refKey, scale, levels: option.levels, detail: option.name, done: 0, equipmentChoices: locks });
         }
         if (groupKey) optionGroups.set(groupKey, afterPick);
         return;
@@ -464,7 +490,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
       const target = currentLevel(entry.scale);
       const due = entry.levels.filter((l) => l.level > entry.done && l.level <= target).sort((a, b) => a.level - b.level);
       entry.done = Math.max(entry.done, target);
-      for (const level of due) processGrants(level.grants, entry.source, entry.refKey, entry.scale, entry.detail);
+      for (const level of due) withEquipmentChoices(entry.equipmentChoices ?? [], () => { processGrants(level.grants, entry.source, entry.refKey, entry.scale, entry.detail); });
     }
   };
 
@@ -721,6 +747,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
     scores,
     effects,
     features,
+    equipmentGrants: [...equipmentGrants.values()],
     feats,
     classSpells,
     abilityChoices,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { inventoryEntryProblems, loadSrdCompendium, resolveCreature } from 'rules-engine';
-import { CharacterSchema } from 'rules-engine/schemas';
+import { BackgroundSchema, CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
@@ -1006,5 +1006,64 @@ describe('migração de regras de personagem em revisões do compêndio', () => 
     expect(preview().problem).toMatch(/círculo|validação|escolhas/);
     expect(reason(session.handle(GM.playerId, upgrade('a'.repeat(64))))).toMatch(/círculo|validação|escolhas/);
     expect(session.state).toEqual(snapshot);
+  });
+});
+
+
+describe('native equipment advancement', () => {
+  it('awards only attained and selected packages, validates references, preserves the claim and locks alternatives', () => {
+    const { session, records } = table();
+    const soldier = compendium.backgrounds.find(row => row.id === 'soldier');
+    if (!soldier) throw new Error('Soldier missing');
+    const choice = { kind: 'choice' as const, id: 'equipment_package', count: 1, options: { pick: 'option' as const, options: [
+      { id: 'tools', name: 'Ferramentas', grants: [{ kind: 'equipment' as const, id: 'tools_pack', name: 'Kit', items: [{ itemId: 'rope', quantity: 2 }], currency: { gp: 5 } }], levels: [] },
+      { id: 'cash', name: 'Moedas', grants: [{ kind: 'equipment' as const, id: 'cash_pack', name: 'Moedas', items: [], currency: { gp: 25 } }], levels: [] },
+    ] } };
+    const definition = BackgroundSchema.parse({ ...soldier, id: 'homebrew_equipment_soldier', name: 'Soldado equipado', levels: [
+      ...soldier.levels.map(row => row.level === 1 ? { ...row, grants: [...row.grants, choice] } : row),
+      { level: 6, grants: [{ kind: 'equipment', id: 'future_pack', name: 'Futuro', items: [{ itemId: 'torch', quantity: 1 }] }] },
+    ] });
+    expect(contentReferenceProblem(compendium, { kind: 'background', definition })).toBeUndefined();
+    const invalid = BackgroundSchema.parse({ ...definition, levels: [{ level: 1, grants: [{ kind: 'equipment', id: 'bad', name: 'Erro', items: [{ itemId: 'nonexistent_equipment', quantity: 1 }] }] }] });
+    expect(contentReferenceProblem(compendium, { kind: 'background', definition: invalid })).toContain('nonexistent_equipment');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'background', definition } } }))).toBe(true);
+    const draft = records()[0];
+    if (!draft) throw new Error('Missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    const build = (pick: string) => fixture.steps.map(step => step.kind === 'background' ? {
+      ...step, backgroundId: definition.id, selections: [...step.selections.map(selection => ({ ...selection, source: { ...selection.source, id: definition.id } })), { source: { kind: 'background' as const, id: definition.id }, choiceId: 'equipment_package', picks: [pick] }],
+    } : step);
+    const update = (pick: string) => session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: build(pick) } });
+    expect(applied(update('tools'))).toBe(true);
+    const record = () => { const row = session.state.characters[characterId]; if (!row) throw new Error('Missing character'); return row; };
+    const sheet = () => session.deps.characterSheet(record());
+    expect(sheet()?.complete).toBe(true);
+    const offers = sheet()?.equipmentGrants ?? [];
+    expect(offers.map(offer => offer.grant.id)).toEqual(['tools_pack']);
+    const offer = offers[0];
+    if (!offer) throw new Error('Missing equipment offer');
+    expect(record().inventory.items).toEqual([]);
+    const claim = { kind: 'character.equipment_claim' as const, data: { characterId, key: offer.key, expected: offer.grant, choices: offer.choices } };
+    expect(applied(session.handle(ANA.playerId, claim))).toBe(false);
+    expect(applied(session.handle(GM.playerId, { ...claim, data: { ...claim.data, expected: { ...offer.grant, name: 'Alterado' } } }))).toBe(false);
+    expect(applied(session.handle(GM.playerId, claim))).toBe(true);
+    expect(record().inventory.items).toMatchObject([{ itemId: 'rope', quantity: 2, equipped: false, attuned: false }]);
+    expect(record().inventory.currency.gp).toBe(5);
+    expect(record().equipmentClaims).toHaveLength(1);
+    expect(applied(session.handle(GM.playerId, claim))).toBe(false);
+    expect(applied(update('cash'))).toBe(true);
+    const alternative = sheet()?.equipmentGrants?.[0];
+    if (!alternative) throw new Error('Missing alternative');
+    expect(alternative.grant.id).toBe('cash_pack');
+    expect(reason(session.handle(GM.playerId, { kind: 'character.equipment_claim', data: { characterId, key: alternative.key, expected: alternative.grant, choices: alternative.choices } }))).toContain('alternativa incompatível');
+    expect(record().inventory.currency.gp).toBe(5);
+    expect(applied(update('tools'))).toBe(true);
+    expect(applied(session.handle(GM.playerId, claim))).toBe(false);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, steps: [...build('tools'), { kind: 'class_level', classId: 'fighter', selections: [] }] } }))).toBe(true);
+    expect(sheet()?.equipmentGrants?.map(row => row.grant.id)).toEqual(['tools_pack', 'future_pack']);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });

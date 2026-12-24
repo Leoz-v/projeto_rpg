@@ -1247,6 +1247,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     containers,
     complete: build.pending.length === 0 && errors.length === 0,
     pending: build.pending,
+    ...(build.equipmentGrants.length ? { equipmentGrants: build.equipmentGrants } : {}),
     issues,
     levelUp: build.levelUp,
     inventory: inventoryLines,

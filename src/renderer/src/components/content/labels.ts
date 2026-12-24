@@ -36,7 +36,7 @@ const FIELDS: Record<string, string> = {
   languages: 'Idiomas', telepathy: 'Telepatia (ft)', gear: 'Equipamento', cr: 'Nível de desafio', xp: 'XP', lairXp: 'XP no covil',
   notes: 'Notas', traits: 'Traços', legendaryActionUses: 'Ações lendárias por rodada', lairCount: 'No covil', actions: 'Ações',
   walk: 'Caminhada (ft)', swim: 'Natação (ft)', climb: 'Escalada (ft)', burrow: 'Escavação (ft)', hover: 'Flutuar',
-  itemId: 'Item', quantity: 'Quantidade', becomes: 'Pode se tornar', limit: 'Limite de usos', toHit: 'Bônus de ataque',
+  itemId: 'Item', baseItemId: 'Item base', variantId: 'Variante', currency: 'Moedas', items: 'Equipamento', quantity: 'Quantidade', becomes: 'Pode se tornar', limit: 'Limite de usos', toHit: 'Bônus de ataque',
   reach: 'Alcance corpo a corpo (ft)', longRange: 'Alcance longo (ft)', dc: 'CD', activation: 'Ativação', attackKind: 'Tipo de ataque',
   damage: 'Dano', healing: 'Cura', perSlot: 'Por círculo adicional', addModifier: 'Somar modificador de conjuração',
   onFailEffects: 'Efeitos na falha', conditionsEnd: 'Fim das condições', conditionChoice: 'Escolher condição', temporary: 'Pontos de vida temporários',
@@ -76,7 +76,7 @@ const VALUES: Record<string, string> = {
   // Efeitos mais comuns
   flat_bonus: 'Bônus fixo', set_base_ac: 'CA base', advantage: 'Vantagem', disadvantage: 'Desvantagem',
   resistance: 'Resistência', vulnerability: 'Vulnerabilidade', immunity: 'Imunidade', grant_proficiency: 'Proficiência concedida',
-  grant_spell: 'Magia concedida', grant_sense: 'Sentido', grant_speed: 'Deslocamento extra', set_minimum_score: 'Valor mínimo de atributo',
+  equipment: 'Concessão de equipamento', grant_spell: 'Magia concedida', grant_sense: 'Sentido', grant_speed: 'Deslocamento extra', set_minimum_score: 'Valor mínimo de atributo',
   condition: 'Condição', half_proficiency: 'Meia proficiência', resource: 'Recurso', feature_use: 'Uso de característica',
   reminder: 'Lembrete', d20_rule: 'Regra do d20', d20_bonus: 'Bônus no d20', extra_damage: 'Dano extra',
   damage_reduction: 'Redução de dano', crit_range: 'Margem de crítico', rest_recovery: 'Recuperação no descanso',

@@ -47,7 +47,7 @@ type ResolveReference = (kind: ContentKind, id: string, path: string) => string;
 // Campos de referência dos schemas validados do motor. IDs de ações,
 // recursos, opções de escolha, variantes e marcas são locais e não entram.
 const SINGLE_REFS = new Map<string, ContentKind>([
-  ['classId', 'class'], ['spellId', 'spell'], ['featId', 'feat'], ['itemId', 'item'],
+  ['classId', 'class'], ['spellId', 'spell'], ['featId', 'feat'], ['itemId', 'item'], ['baseItemId', 'item'],
   ['weaponId', 'item'], ['toolId', 'item'], ['monsterId', 'creature'], ['ammunition', 'item'],
   ['species', 'species'],
 ]);

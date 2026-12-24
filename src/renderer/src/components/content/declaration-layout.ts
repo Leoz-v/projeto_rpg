@@ -19,6 +19,7 @@ const GROUPS = [
 const GRANT_GROUPS: Readonly<Record<string, readonly FieldGroup[]>> = {
   ability_increase:[group('Aumento de atributo','ability','amount','max')],
   choice:[group('Escolha do personagem','id','count','options')],
+  equipment:[group('Identidade da concessão','id','name'),group('Equipamento concedido','items'),group('Moedas concedidas','currency')],
   feature:[group('Característica concedida','feature')],
   feat:[group('Talento concedido','featId')],
   effect:[group('Efeito concedido','effect')],
@@ -168,7 +169,7 @@ export function seedDeclarationIds(value: JsonValue, field: string, createId: ()
   if(Array.isArray(value)) return value.map(row=>seedDeclarationIds(row,field,createId));
   if(!isObject(value)) return value;
   const result=Object.fromEntries(Object.entries(value).map(([key,entry])=>[key,seedDeclarationIds(entry,key,createId)]));
-  const localIdentity=value.kind==='choice'||(field==='feature'&&Object.hasOwn(value,'name'))||
+  const localIdentity=value.kind==='choice'||value.kind==='equipment'||(field==='feature'&&Object.hasOwn(value,'name'))||
     (field==='options'&&Object.hasOwn(value,'name'))||
     (field==='variants'&&Object.hasOwn(value,'name')&&Object.hasOwn(value,'rarity'))||
     (field==='activities'&&Object.hasOwn(value,'name')&&Object.hasOwn(value,'use'));
@@ -189,6 +190,7 @@ export function declarationIcon(value: JsonValue): string {
   if(type==='attack'||type==='weapon_attack'||type==='damage') return 'fas fa-burst';
   if(type==='save') return 'fas fa-shield-halved';
   if(type==='heal') return 'fas fa-heart';
+  if(type==='equipment') return 'fas fa-box-open';
   if(type==='choice') return 'fas fa-list-check';
   if(type==='feature'||type==='feat') return 'fas fa-star';
   if(type==='ability_increase') return 'fas fa-arrow-up-right-dots';
@@ -200,7 +202,7 @@ export function declarationIcon(value: JsonValue): string {
 /** Preserve actual referenced IDs, including proficiency and resource keys.
  * Locally generated IDs on named features/choices are implementation detail. */
 export function declarationSummaryEntries(value:Record<string,JsonValue>): [string,JsonValue][] {
-  const localIdentity=value.kind==='choice'||(typeof value.name==='string'&&
+  const localIdentity=value.kind==='choice'||value.kind==='equipment'||(typeof value.name==='string'&&
     (Object.hasOwn(value,'grants')||Object.hasOwn(value,'rarity')||(!value.type&&Object.hasOwn(value,'description'))));
   return Object.entries(value).filter(([key])=>key!=='id'||!localIdentity);
 }

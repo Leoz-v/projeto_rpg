@@ -21,7 +21,7 @@ export interface ContentRefs {
 export const EMPTY_REFS: ContentRefs = { classes: [], spells: [], feats: [], creatures: [], items: [], species: [] };
 
 /** O campo de um identificador e a lista que ele cita. */
-const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures', itemId: 'items', ammunition: 'items' };
+const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures', itemId: 'items', baseItemId: 'items', ammunition: 'items' };
 /** As listas de identificadores: as listas de magias, as classes de uma magia. */
 const MULTIPLE: Readonly<Record<string, keyof ContentRefs>> = {
   lists: 'classes', classes: 'classes', spellIds: 'spells', endedBy: 'spells', monsters: 'creatures', immuneSpecies: 'species',

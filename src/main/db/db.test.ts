@@ -522,6 +522,17 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('round-trips equipment claim identities and awarded contents independently of the inventory', () => {
+    const s = state();
+    const hero = s.characters[HERO];
+    if (!hero) throw new Error('Missing character');
+    hero.equipmentClaims = [{ key: 'class:fighter:kit', sourceName: 'Guerreiro', grant: { kind: 'equipment', id: 'kit', name: 'Kit', items: [{ itemId: 'rope', quantity: 2 }], currency: { gp: 5, cp: 0, sp: 0, ep: 0, pp: 0 } }, choices: [{ key: 'class:fighter:package', picks: ['kit'] }], at: 1 }];
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().characters[HERO]?.equipmentClaims).toEqual(hero.equipmentClaims);
+    db.close();
+  });
+
   it('round-trips campaign banked inspiration without changing the resource pool', () => {
     const s = state({bankedInspiration:{enabled:true,gmOnly:false,sources:{[HERO]:'rage'}}});
     const db = CampaignDb.create(':memory:',s.campaign,0);

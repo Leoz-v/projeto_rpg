@@ -88,7 +88,19 @@ function referencedIds(sheet: DerivedSheet): string[] {
   for (const g of sheet.spellcasting.granted) ids.push(g.spellId);
   ids.push(...sheet.spellcasting.castable.map((spell) => spell.spellId));
   ids.push(...sheet.weaponMasteries, ...sheet.knownForms.map((f) => f.monsterId), sheet.form?.monsterId);
-  for (const p of sheet.pending) if (p.options.pick !== 'option') ids.push(...p.candidates);
+  for (const offer of sheet.equipmentGrants ?? []) for (const item of offer.grant.items) ids.push(item.itemId, item.baseItemId, item.spellId);
+  const grantRefs = (grants: readonly Grant[]): void => {
+    for (const grant of grants) {
+      if (grant.kind === 'equipment') for (const item of grant.items) ids.push(item.itemId, item.baseItemId, item.spellId);
+      if (grant.kind === 'choice' && grant.options.pick === 'option') for (const option of grant.options.options) {
+        grantRefs(option.grants); for (const level of option.levels) grantRefs(level.grants);
+      }
+    }
+  };
+  for (const p of sheet.pending) {
+    if (p.options.pick !== 'option') ids.push(...p.candidates);
+    else for (const option of p.options.options) grantRefs(option.grants);
+  }
   return ids.filter((id): id is string => id !== undefined);
 }
 
@@ -136,7 +148,8 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).
   const chosen = record.steps.flatMap((step) => step.selections.flatMap((sel) => [sel.source.id, ...sel.picks]));
-  for (const id of [...referencedIds(sheet), ...chosen]) {
+  const claimedItemIds = (record.equipmentClaims ?? []).flatMap(claim => claim.grant.items.flatMap(item => [item.itemId, item.baseItemId, item.spellId].filter((id): id is string => id !== undefined)));
+  for (const id of [...referencedIds(sheet), ...chosen, ...claimedItemIds]) {
     const name = index.names.get(id);
     if (name !== undefined) names[id] = name;
   }

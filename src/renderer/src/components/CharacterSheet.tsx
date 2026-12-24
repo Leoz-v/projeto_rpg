@@ -664,6 +664,7 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
                   record={record}
                   view={load.view}
                   sheet={load.view.sheet}
+                  isGm={isGm} inCombat={view.state.combat !== null}
                   onDetail={(title, text) => {
                     setDetail({ title, text });
                   }}

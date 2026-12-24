@@ -24,7 +24,7 @@ describe('schema form logic', () => {
   it('follows $defs references and finds the discriminator of a union', () => {
     expect(levels.type).toBe('array');
     expect(discriminatorOf(grants)).toBe('kind');
-    expect(grants.map((v, i) => variantKey(v, 'kind', i))).toEqual(['effect', 'feature', 'feat', 'choice', 'ability_increase']);
+    expect(grants.map((v, i) => variantKey(v, 'kind', i))).toEqual(['effect', 'feature', 'feat', 'choice', 'ability_increase', 'equipment']);
   });
 
   it('picks the variant of every grant of every SRD species', () => {

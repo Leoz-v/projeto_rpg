@@ -1,5 +1,5 @@
 import { ActiveStudioPackagesSchema } from './studio-packages';
-import { InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
+import { EquipmentGrantSchema, EquipmentChoiceLockSchema, InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
 import { MonsterEnvironmentsSchema, RollTablesSchema } from '../roll-tables';
@@ -1855,7 +1855,15 @@ export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetN
 export const WizardPreparationIdsSchema = z.array(IdSchema).max(100).refine(ids => new Set(ids).size === ids.length, 'magia repetida');
 export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparationIdsSchema, revision: z.int().positive(), canChange: z.boolean() });
 
+export const EquipmentClaimSchema = z.strictObject({
+  key: z.string().min(1).max(500),
+  sourceName: z.string().min(1).max(100),
+  grant: EquipmentGrantSchema,
+  choices: z.array(EquipmentChoiceLockSchema).max(20),
+  at: z.int().nonnegative(),
+});
 export const SessionCharacterSchema = z.strictObject({
+  equipmentClaims: z.array(EquipmentClaimSchema).max(200).refine(rows => new Set(rows.map(row => row.key)).size === rows.length).optional(),
   id: UuidSchema,
   diceFinish: SharedDieFinishSchema.optional(),
   diceStyles: ActorDiceStylesSchema.optional(),
