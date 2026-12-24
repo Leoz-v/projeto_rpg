@@ -32,9 +32,9 @@ O objetivo é paridade para os dados e operações que **existem no VTT**, não 
 - Descrição oferece copiar, editar e pré-visualizar a ênfase de texto nativa (mesmo renderer da biografia); não executa HTML ou links/macros de Foundry. Arte própria de definição é opcional e publicada com a referência validada de asset; não se expõe a arte de um rascunho aos jogadores.
 - Prosa reutilizável de ficha (0358): títulos, listas, parágrafos, negrito, itálico e cópia em texto puro. A barra `SheetProseEditor` reutiliza a formatação de seleção nas definições, cópias, biografias de PC/NPC e descrição do encontro. Controles usam os padrões Quadrone existentes; não há dependência Svelte ou alteração das regras de D&D.
 
-## Revisão final da referência (após 0356)
+## Revisão final da referência (até 0361)
 
-Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`, `ItemName.svelte`, `ItemChargesSummary.svelte`, `ItemRechargeSummary.svelte` e do contexto `Tidy5eItemSheetQuadrone.svelte.ts`. A lista abaixo diferencia as operações ainda ausentes do que já existe no motor:
+Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`, `ItemName.svelte`, `ItemChargesSummary.svelte`, `ItemRechargeSummary.svelte` e do contexto `Tidy5eItemSheetQuadrone.svelte.ts`. A lista abaixo registra as operações implementadas e as diferenças de modelo que permanecem:
 
 | Diferença observada | Estado nativo |
 | --- | --- |
