@@ -104,9 +104,9 @@ export const SPECIES_EDITOR: ContentEditorKind = {
 };
 
 /** Apenas concessões diretas: não atribuir todas as alternativas escolhíveis. */
-function proficiencies(grants: readonly Grant[], category: string): string {
+function proficiencies(grants: readonly Grant[], category: string, refs?: ContentRefs): string {
   return [...new Set(grants.flatMap(grant => grant.kind === 'effect' ? [grant.effect] : grant.kind === 'feature' ? grant.feature.effects : [])
-    .flatMap(effect => effect.type === 'grant_proficiency' && effect.category === category && !effect.when ? [valueLabel(effect.id)] : []))].join(', ');
+    .flatMap(effect => effect.type === 'grant_proficiency' && effect.category === category && !effect.when ? [category==='tool' ? refs?.items.find(item=>item.id===effect.id)?.name ?? effect.id : valueLabel(effect.id)] : []))].join(', ');
 }
 
 const sourceOf = (value: JsonValue): Record<string, JsonValue> => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
@@ -138,7 +138,7 @@ export const BACKGROUND_EDITOR: ContentEditorKind = {
         abilityScores: (background.abilityOptions ?? []).map(ability => valueLabel(ability)).join(', ') || undefined,
         originFeat: feat?.kind === 'feat' ? refs?.feats.find(entry => entry.id === feat.featId)?.name ?? valueLabel(feat.featId) : undefined,
         skills: proficiencies(grants, 'skill') || undefined,
-        tool: proficiencies(grants, 'tool') || undefined,
+        tool: proficiencies(grants, 'tool', refs) || undefined,
       },
     };
   },
@@ -434,12 +434,19 @@ export const ITEM_EDITOR: ContentEditorKind = {
     return parsed.success ? { ok: true, payload: { kind: 'item', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
   },
   blank: (id, name) => ({ id, name, kind: 'gear', weight: 0, description: name }),
-  project: (value) => {
+  project: (value, refs) => {
     const parsed = ItemSchema.safeParse(value);
     if (parsed.success) {
       const item = parsed.data;
       const projected = toTidyDefinition({ id: PREVIEW_RECORD_ID, revision: 1, definition: item });
       const details = { ...projected.details };
+      if (item.kind==='weapon' && item.ammunition) details.ammunition=refs?.items.find(entry=>entry.id===item.ammunition)?.name??item.ammunition;
+      if (typeof details.baseItemId==='string') details.baseItemId=refs?.items.find(entry=>entry.id===details.baseItemId)?.name??details.baseItemId;
+      if(item.kind==='gear' && item.trinket!==undefined){
+        projected.subtype='loot';
+        details.lootType='junk';
+        details.trinket=item.trinket;
+      }
       if (item.kind === 'armor') {
         details.armorType = item.category;
         details.strengthReq = item.strength;

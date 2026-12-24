@@ -15,6 +15,15 @@ describe('native definition presentation', () => {
     expect(gear?.details?.usesValue).toBeUndefined();
     expect(gear?.details?.magicCategory).toBe('wand');
   });
+  it('uses the real loot subtype for explicitly declared trinkets, not arbitrary gear',()=>{
+    const gear={id:'native_trinket',name:'Pedra',kind:'gear',weight:0};
+    expect(ITEM_EDITOR.project?.({...gear,trinket:100})).toMatchObject({subtype:'loot',details:{lootType:'junk',trinket:100}});
+    expect(ITEM_EDITOR.project?.(gear)).toMatchObject({subtype:'equipment'});
+  });
+  it('resolves actual ammunition references without changing the item identifier',()=>{
+    const weapon={id:'native_bow',name:'Arco',kind:'weapon',category:'simple',attackKind:'ranged',damage:{dice:'1d6',type:'piercing'},properties:['ammunition','range'],mastery:'vex',range:{normal:80,long:320},ammunition:'native_arrow'};
+    expect(ITEM_EDITOR.project?.(weapon,{...EMPTY_REFS,items:[{id:'native_arrow',name:'Flechas próprias'}]})).toMatchObject({id:'native_bow',details:{ammunition:'Flechas próprias'}});
+  });
   it('resolves named spell classes from the actual catalog', () => {
     const spell = SPELL_EDITOR.project?.({ id:'test_spell',name:'Magia',level:0,school:'evocation',castingTime:'Action',range:'60 feet',duration:'Instantaneous',components:{verbal:true,somatic:false},concentration:false,ritual:false,classes:['wizard'],description:'Test',resolution:[],area:{shape:'sphere',radius:20} }, { ...EMPTY_REFS, classes: [{id:'wizard',name:'Mago'}] });
     expect(spell?.details?.classes).toBe('Mago');

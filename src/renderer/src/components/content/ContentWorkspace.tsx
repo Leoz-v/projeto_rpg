@@ -39,8 +39,11 @@ export function useContentRefs(content: TableView['state']['content'], active: b
     return () => { live = false; };
   }, [active, packageRevision]);
   return useMemo(() => {
-    const campaign = (kind: RefKind): ContentRef[] => [...srd[kind], ...Object.values(content ?? {}).filter(record => record.kind === kind)
-      .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' }))];
+    const campaign = (kind: RefKind): ContentRef[] => [...new Map([
+      ...srd[kind],
+      ...Object.values(content ?? {}).filter(record => record.kind === kind)
+        .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' })),
+    ].map(entry => [entry.id,entry])).values()];
     return { classes: campaign('class'), spells: campaign('spell'), feats: campaign('feat'), creatures: campaign('creature'), items: campaign('item'), species: campaign('species') };
   }, [srd, content]);
 }

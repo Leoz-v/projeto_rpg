@@ -148,7 +148,7 @@ describe('background and feat editors (note 0235)', () => {
   it('projects backgrounds and feats onto the read-only Tidy sheet', () => {
     const acolyte = compendium.backgrounds.find(b => b.id === 'acolyte');
     expect(BACKGROUND_EDITOR.project?.({ ...acolyte, id: 'homebrew_acolyte' } as unknown as JsonValue)).toMatchObject({
-      subtype: 'background', details: { abilityScores: 'Inteligência, Sabedoria, Carisma', originFeat: 'magic initiate cleric', skills: 'insight, religion' },
+      subtype: 'background', details: { abilityScores: 'Inteligência, Sabedoria, Carisma', originFeat: 'magic initiate cleric', skills: 'Intuição, Religião' },
     });
     const asi = compendium.feats.find(f => f.id === 'ability_score_improvement');
     expect(FEAT_EDITOR.project?.({ ...asi, id: 'homebrew_asi' } as unknown as JsonValue)).toMatchObject({

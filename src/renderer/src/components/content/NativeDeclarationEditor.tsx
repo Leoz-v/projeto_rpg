@@ -4,10 +4,10 @@ import { useTidyContextMenu, type ContextMenuItem } from '../../tidy/quadrone/co
 import { TidyMenuButton } from '../../tidy/quadrone/context-menu/TidyMenuButton';
 import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import { useTidySettings } from '../../tidy/quadrone/settings/store';
-import { fieldLabel, valueLabel } from './labels';
+import { fieldLabel, valueLabel, variantLabel } from './labels';
 import { SchemaField } from './SchemaForm';
-import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationIcon, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
-import { defaultFor, isNullable, isObject, itemsOf, pathKey, resolve, variantIndex, variantKey, variantsOf, type JsonSchema, type JsonValue, type Path } from './schema-form';
+import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationIcon, declarationSummaryEntries, declarationSummaryLabel, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
+import { defaultFor, isNullable, isObject, itemsOf, pathKey, resolve, variantIndex, variantsOf, type JsonSchema, type JsonValue, type Path } from './schema-form';
 
 interface DeclarationProps {
   node: JsonSchema; root: JsonSchema; value: JsonValue | undefined;
@@ -46,7 +46,7 @@ export function NativeDeclarationEditor(props: DeclarationProps & { label: strin
           aria-describedby={issues.has(pathKey(path))?inputId(idPrefix,path)+'-error':undefined}
           onChange={e=>{if(e.target.value===''){change(null);return;}const variant=union[Number(e.target.value)];if(variant) change(seed(switchDeclaration(value,variant,root),path));}}>
           {isNullable(shape)&&<option value="">— nenhum —</option>}
-          {union.map((variant,i)=><option key={i} value={i}>{variant.title??valueLabel(variantKey(variant,structured?.discriminator,i))}</option>)}
+          {union.map((variant,i)=><option key={i} value={i}>{variantLabel(variant,structured?.discriminator,i)}</option>)}
         </select>
       </div>
       <FieldErrors {...props}/>
@@ -113,7 +113,7 @@ export function DeclarationSummary({value,node,root}: {value:JsonValue;node:Json
     const union=shape&&variantsOf(shape,root);
     const unionShape=union?.length?union[variantIndex(union,objectVariants(shape??{},root)?.discriminator,value)]:undefined;
     const props=unionShape?.properties??shape?.properties;
-    return <dl className="definition-summary">{Object.entries(value).filter(([key])=>key!=='id').map(([key,entry])=><div key={key}><dt>{fieldLabel(key)}</dt><dd><DeclarationSummary value={entry} node={props?.[key]} root={root}/></dd></div>)}</dl>;
+    return <dl className="definition-summary">{declarationSummaryEntries(value).map(([key,entry])=><div key={key}><dt>{declarationSummaryLabel(value,key)}</dt><dd><DeclarationSummary value={entry} node={props?.[key]} root={root}/></dd></div>)}</dl>;
   }
   return <span>{declarationValueLabel(value,node,root)}</span>;
 }
@@ -167,7 +167,7 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
     </header>
     {adding&&editable&&choices&&!full&&<div className="definition-create-row">
       <label>Tipo a adicionar<select aria-label="Tipo a adicionar" value="" onChange={e=>{const variant=choices.variants[Number(e.target.value)];if(e.target.value!==''&&variant)add(variant);}}>
-        <option value="">Escolha…</option>{choices.variants.map((variant,i)=><option key={i} value={i}>{variant.title??valueLabel(variantKey(variant,choices.discriminator,i))}</option>)}
+        <option value="">Escolha…</option>{choices.variants.map((variant,i)=><option key={i} value={i}>{variantLabel(variant,choices.discriminator,i)}</option>)}
       </select></label>
       <TooltipButton type="button" className="button button-borderless button-icon-only" title="Cancelar inclusão" aria-label="Cancelar inclusão" onClick={()=>{setAdding(false);}}><i className="fas fa-xmark" aria-hidden="true"/></TooltipButton>
     </div>}

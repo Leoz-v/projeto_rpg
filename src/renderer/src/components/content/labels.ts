@@ -1,3 +1,6 @@
+import { SKILL_LABEL } from '../sheet-labels';
+import { variantKey, type JsonSchema } from './schema-form';
+
 /**
  * Rótulos em pt-BR do formulário gerado do schema (nota 0234). O que não está
  * aqui aparece com o identificador legível ("flat bonus"); a lista cresce com
@@ -59,6 +62,8 @@ const FIELDS: Record<string, string> = {
 
 const VALUES: Record<string, string> = {
   // Itens (nota 0248)
+  skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
+  proficient: 'Proficiente', expertise: 'Especialização',
   carried: 'Carregado', equipped: 'Equipado', attuned: 'Sintonizado', weapon: 'Arma', armor: 'Armadura', gear: 'Equipamento',
   magic_item: 'Item mágico', common: 'Comum', uncommon: 'Incomum', rare: 'Raro', very_rare: 'Muito raro', artifact: 'Artefato',
   wondrous: 'Item maravilhoso', potion: 'Poção', ring: 'Anel', rod: 'Bastão', staff: 'Cajado', wand: 'Varinha',
@@ -124,5 +129,16 @@ export const fieldLabel = (key: string): string => FIELDS[key] ?? humanize(key);
 /** O rótulo de um valor fixo (tipo de efeito, enum). */
 export const valueLabel = (value: unknown): string => {
   const text = String(value);
-  return VALUES[text] ?? humanize(text);
+  return VALUES[text] ?? (Object.hasOwn(SKILL_LABEL,text) ? SKILL_LABEL[text as keyof typeof SKILL_LABEL] : undefined) ?? humanize(text);
 };
+
+/** Distinguish the native categories of a discriminated effect without
+ * displaying six indistinguishable proficiency options. */
+export function variantLabel(variant: JsonSchema, discriminator: string | undefined, index: number): string {
+  if (variant.title) return variant.title;
+  const key = variantKey(variant, discriminator, index);
+  const category = variant.properties?.category?.const;
+  return key === 'grant_proficiency' && typeof category === 'string'
+    ? valueLabel(key) + ': ' + valueLabel(category)
+    : valueLabel(key);
+}

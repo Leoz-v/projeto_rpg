@@ -1,4 +1,4 @@
-import { valueLabel } from './labels';
+import { fieldLabel, valueLabel } from './labels';
 import { defaultFor, discriminatorOf, isNullable, isObject, itemsOf, resolve, switchVariant, variantIndex, variantsOf, type JsonSchema, type JsonValue } from './schema-form';
 
 interface FieldGroup { title: string; keys: readonly string[] }
@@ -117,7 +117,7 @@ export function declarationValueLabel(value: JsonValue, node: JsonSchema | undef
   if(typeof value!=='string') return '';
   const shape=node&&resolve(node,root);
   const choice=shape&&variantsOf(shape,root).find(variant=>variant.const===value);
-  return choice?.title ?? (shape?.enum||choice||shape?.const!==undefined?valueLabel(value):value);
+  return (shape?.referenceNames && Object.hasOwn(shape.referenceNames,value) ? shape.referenceNames[value] : undefined) ?? choice?.title ?? (shape?.enum||choice||shape?.const!==undefined?valueLabel(value):value);
 }
 
 export function declarationTitle(value: JsonValue | undefined, node: JsonSchema | undefined, root: JsonSchema, index: number): string {
@@ -125,13 +125,14 @@ export function declarationTitle(value: JsonValue | undefined, node: JsonSchema 
   const shape=node&&resolve(node,root);
   const variant=shape&&objectVariants(shape,root);
   const discriminator=variant?.discriminator;
-  const selected=variant?.variants.find(entry=>discriminator!==undefined&&entry.properties?.[discriminator]?.const===value[discriminator]);
+  const selected=variant?.variants[variantIndex(variant.variants,discriminator,value)];
   const properties=selected?.properties??shape?.properties;
   const type=typeof value.kind==='string'?value.kind:typeof value.type==='string'?value.type:typeof value.pick==='string'?value.pick:undefined;
   const name=typeof value.name==='string'&&value.name?value.name:typeof value.label==='string'&&value.label?value.label:undefined;
   if(name) return name;
   if(isObject(value.feature)&&typeof value.feature.name==='string'&&value.feature.name) return value.feature.name;
-  if(isObject(value.effect)&&typeof value.effect.type==='string') return valueLabel(value.effect.type);
+  if(value.type==='grant_proficiency'&&typeof value.id==='string') return valueLabel(value.type)+': '+declarationValueLabel(value.id,properties?.id,root);
+  if(isObject(value.effect)&&typeof value.effect.type==='string') return declarationTitle(value.effect,properties?.effect,root,index);
   if(typeof value.featId==='string') return declarationValueLabel(value.featId,properties?.featId,root);
   if(typeof value.spellId==='string') return declarationValueLabel(value.spellId,properties?.spellId,root);
   if(typeof value.itemId==='string') return declarationValueLabel(value.itemId,properties?.itemId,root);
@@ -193,4 +194,16 @@ export function declarationIcon(value: JsonValue): string {
   if(type==='effect'||type==='buff'||type==='condition') return 'fas fa-bolt';
   if(type==='spell'||type==='cast') return 'fas fa-wand-sparkles';
   return 'fas fa-gear';
+}
+
+/** Preserve actual referenced IDs, including proficiency and resource keys.
+ * Locally generated IDs on named features/choices are implementation detail. */
+export function declarationSummaryEntries(value:Record<string,JsonValue>): [string,JsonValue][] {
+  const localIdentity=value.kind==='choice'||(typeof value.name==='string'&&
+    (Object.hasOwn(value,'grants')||Object.hasOwn(value,'rarity')||(!value.type&&Object.hasOwn(value,'description'))));
+  return Object.entries(value).filter(([key])=>key!=='id'||!localIdentity);
+}
+export function declarationSummaryLabel(value:Record<string,JsonValue>,key:string):string {
+  if(key==='id'&&value.type==='grant_proficiency') return typeof value.category==='string'?valueLabel(value.category):'Proficiência';
+  return fieldLabel(key);
 }

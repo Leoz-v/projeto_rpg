@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { contentEditorOf } from './content-kinds';
-import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
-import { defaultFor, discriminatorOf, itemsOf, resolve, variantsOf, type JsonSchema } from './schema-form';
+import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationSummaryEntries, declarationSummaryLabel, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
+import { defaultFor, discriminatorOf, itemsOf, resolve, variantIndex, variantsOf, type JsonSchema } from './schema-form';
+import { variantLabel } from './labels';
 import { EMPTY_REFS, withReferences } from './references';
 import type { ContentKind } from '../../../../shared/protocol';
+
+function required<T>(value:T|undefined):T {
+  if(value===undefined) throw new Error('schema ausente');
+  return value;
+}
 
 describe('native declaration configuration', () => {
   it.each<ContentKind>(['species','background','feat','class','subclass','spell','item'])('keeps all supported nested fields reachable in %s',kind=>{
@@ -33,6 +39,24 @@ describe('native declaration configuration', () => {
     };
     walk(root);
     expect(visited).toBeGreaterThan(2);
+  });
+
+  it('selects the correct native proficiency category and keeps its identifier field',()=>{
+    const editor=required(contentEditorOf('item'));
+    const root=editor.jsonSchema();
+    const gear=required(variantsOf(root,root).find(row=>row.properties?.kind?.const==='gear'));
+    const effects=required(itemsOf(resolve(gear.properties?.effects??{},root)));
+    const branches=variantsOf(resolve(effects,root),root);
+    const proficiencyLabels=new Set<string>();
+    for(const [category,id] of [['skill','arcana'],['save','dex'],['armor','shield'],['tool','thieves_tools'],['weapon','simple'],['language','common']]){
+      const selected=branches[variantIndex(branches,discriminatorOf(branches),{type:'grant_proficiency',category,id})];
+      expect(selected?.properties?.type?.const).toBe('grant_proficiency');
+      expect(selected?.properties?.category?.const).toBe(category);
+      expect(selected?.properties?.id).toBeDefined();
+      expect(selected).toBeDefined();
+      proficiencyLabels.add(variantLabel(required(selected),discriminatorOf(branches),0));
+    }
+    expect(proficiencyLabels.size).toBe(6);
   });
 
   it('offers every actual grant variant and creates the selected native type',()=>{
@@ -98,4 +122,20 @@ describe('native declaration configuration', () => {
     expect(canDuplicateDeclaration({kind:'choice',id:'my_choice',options:{pick:'ability'}})).toBe(false);
     expect(canDuplicateDeclaration({kind:'feature',feature:{id:'my_feature',name:'A'}})).toBe(false);
   });
+});
+
+it('shows semantic identifiers and resolves native item proficiency names',()=>{
+  const editor=required(contentEditorOf('item'));
+  const root=withReferences(editor.jsonSchema(),{...EMPTY_REFS,items:[{id:'native_tool',name:'Minha ferramenta'}]});
+  const gear=required(variantsOf(root,root).find(row=>row.properties?.kind?.const==='gear'));
+  const effects=required(itemsOf(resolve(gear.properties?.effects??{},root)));
+  const branches=variantsOf(resolve(effects,root),root);
+  const tool={type:'grant_proficiency',category:'tool',id:'native_tool'};
+  const selected=required(branches[variantIndex(branches,discriminatorOf(branches),tool)]);
+  expect(declarationTitle(tool,effects,root,0)).toBe('Proficiência concedida: Minha ferramenta');
+  expect(declarationValueLabel(tool.id,selected.properties?.id,root)).toBe('Minha ferramenta');
+  expect(declarationSummaryEntries(tool)).toContainEqual(['id','native_tool']);
+  expect(declarationSummaryLabel(tool,'id')).toBe('Ferramenta');
+  expect(declarationSummaryEntries({type:'resource',id:'my_resource',name:'Recurso'})).toContainEqual(['id','my_resource']);
+  expect(declarationSummaryEntries({kind:'choice',id:'decl_new',count:1})).not.toContainEqual(['id','decl_new']);
 });

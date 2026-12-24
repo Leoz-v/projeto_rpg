@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { fieldLabel, valueLabel } from './labels';
+import { fieldLabel, valueLabel, variantLabel } from './labels';
 import {
   defaultFor, discriminatorOf, isColor, isNullable, isObject, isRecord, itemsOf, type JsonObject, type JsonSchema, type JsonValue, type Path,
-  pathKey, resolve, switchVariant, variantIndex, variantKey, variantsOf,
+  pathKey, resolve, switchVariant, variantIndex, variantsOf,
 } from './schema-form';
 
 /**
@@ -91,7 +91,7 @@ function UnionField({ node, root, value, onChange, path, label: given, issues, i
       aria-invalid={messages ? true : undefined} aria-describedby={messages ? errorId : undefined}>
       {nullable && <option value="">— nenhum —</option>}
       {missing && <option value="missing" disabled>{valueLabel(value)} (não encontrado)</option>}
-      {variants.map((v, i) => <option key={variantKey(v, discriminator, i)} value={i}>{v.title ?? valueLabel(variantKey(v, discriminator, i))}</option>)}
+      {variants.map((v, i) => <option key={i} value={i}>{variantLabel(v, discriminator, i)}</option>)}
     </select>
     <Errors id={errorId} messages={messages} />
     {nested && <div className="schema-nested">{nested}</div>}
@@ -108,7 +108,7 @@ function EnumField({ node, value, onChange, path, label, issues, idPrefix }: Fie
     <select id={id} value={current >= 0 ? String(current) : ''} onChange={e => { onChange(options[Number(e.target.value)] as JsonValue); }}
       aria-invalid={messages ? true : undefined} aria-describedby={messages ? `${id}-error` : undefined}>
       {current < 0 && <option value="" disabled>Escolha…</option>}
-      {options.map((option, i) => <option key={String(option)} value={i}>{valueLabel(option)}</option>)}
+      {options.map((option, i) => <option key={String(option)} value={i}>{typeof option==='string'&&node.referenceNames&&Object.hasOwn(node.referenceNames,option)?node.referenceNames[option]:valueLabel(option)}</option>)}
     </select>
     <Errors id={`${id}-error`} messages={messages} />
   </div>;
@@ -122,11 +122,13 @@ function TextField({ node, value, onChange, path, label, issues, idPrefix }: Fie
     id, value: typeof value === 'string' ? value : '', maxLength: node.maxLength,
     'aria-invalid': messages ? true : undefined, 'aria-describedby': messages ? `${id}-error` : undefined,
   };
+  const referenceName=typeof value==='string'&&node.referenceNames&&Object.hasOwn(node.referenceNames,value)?node.referenceNames[value]:undefined;
   return <div className="schema-field">
     <label htmlFor={id}>{label}</label>
     {LONG_TEXT.has(key)
       ? <textarea {...common} rows={3} onChange={e => { onChange(e.target.value); }} />
       : <input {...common} type={isColor(node) ? 'color' : 'text'} onChange={e => { onChange(e.target.value); }} />}
+    {referenceName&&<small className="hint">{referenceName}</small>}
     <Errors id={`${id}-error`} messages={messages} />
   </div>;
 }

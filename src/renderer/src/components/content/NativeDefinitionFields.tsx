@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { EnrichedNpcDescription } from '../../tidy/quadrone/components/NpcBiography';
+import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import type { ContentKind } from '../../../../shared/protocol';
 import { fieldLabel, valueLabel } from './labels';
 import { SchemaField } from './SchemaForm';
@@ -106,6 +108,25 @@ function LevelProgression({ node, root, value, change, disabled, issues, idPrefi
   </section>;
 }
 
+function NativeDescription({value,change,remove,disabled,issues,idPrefix,maxLength}:{
+  value:string;change:(value:string)=>void;remove?:()=>void;disabled:boolean;issues:ReadonlyMap<string,string[]>;idPrefix:string;maxLength?:number|undefined;
+}) {
+  const [preview,setPreview]=useState(false);
+  const id=idPrefix+'-description';
+  const error=issues.get('description')?.join(' · ');
+  return <section className="definition-description">
+    <div className="flexrow">
+      <span className="flex1 font-default-small color-text-lighter">Texto da descrição</span>
+      <TooltipButton type="button" className="button button-secondary" title={preview?'Voltar à edição':'Prévia da descrição'} onClick={()=>{setPreview(value=>!value);}}>{preview?'Editar texto':'Prévia'}</TooltipButton>
+    </div>
+    {preview ? <div className="editor"><EnrichedNpcDescription value={value}/></div> : <textarea id={id} className="item-description-editor" aria-label="Descrição" rows={9}
+      value={value} maxLength={maxLength} disabled={disabled} aria-invalid={!!error||undefined} aria-describedby={error?id+'-error':undefined}
+      onChange={event=>{change(event.target.value);}}/>}
+    {error&&<p className="error schema-error" id={id+'-error'}>{error}</p>}
+    {remove&&<button type="button" className="link danger schema-remove-optional" disabled={disabled} aria-label="Remover Descrição" onClick={remove}>Remover</button>}
+  </section>;
+}
+
 /** Primary fields in semantic Quadrone tabs, schema controls only for the
  * native declaration itself (especially recursive grants and effect variants). */
 export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,idPrefix,tab}: Props) {
@@ -133,6 +154,9 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
             const present=Object.hasOwn(source,key);
             const required=shape.required?.includes(key)===true;
             const resolved=resolve(node,root);
+            if(key==='description'&&resolved.type==='string'&&(present||required)) return <NativeDescription key={key} value={typeof source[key]==='string'?source[key]:''}
+              change={next=>{change({...source,[key]:next});}} {...(!required?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
+              disabled={disabled} issues={issues} idPrefix={idPrefix} maxLength={resolved.maxLength}/>;
             if(TABLE_FIELDS.has(key)||isDeclarationList(node,root)) return <DeclarationTable key={key} node={node} root={root} value={source[key]} path={[key]} change={next=>{change({...source,[key]:next});}} disabled={disabled} issues={issues} idPrefix={idPrefix}/>;
             if(!present&&!required&&resolved.default===undefined) return <div className="definition-optional-field" key={key}>
               <span>{label}</span><button type="button" className="button button-secondary" aria-label={'Adicionar '+label} onClick={()=>{change({...source,[key]:initialDeclaration(node,root)});}}><i className="fas fa-plus" aria-hidden="true"/> Adicionar</button>
@@ -162,7 +186,7 @@ export function supplementalDefinitionFields(kind: ContentKind): readonly string
 export function NativeDefinitionPreview({kind,root,draft,tab,include}: Pick<Props,'kind'|'root'|'draft'|'tab'> & {include?: readonly string[]}) {
   const shape=definitionShape(root,draft);
   const source=isObject(draft)?draft:{};
-  return <div className="tidy-table-container">{definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>({ ...entry, fields:entry.fields.filter(key=>(!include||include.includes(key))&&source[key]!==undefined) })).filter(entry=>entry.fields.length>0).map(entry=>{
+  return <div className="tidy-table-container">{definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>({ ...entry, fields:entry.fields.filter(key=>(!include||include.includes(key))&&source[key]!==undefined&&(!include||!Array.isArray(source[key])||source[key].length>0)) })).filter(entry=>entry.fields.length>0).map(entry=>{
     if(entry.fields[0]==='levels'&&shape.properties?.levels) return <LevelProgression key={entry.title} node={shape.properties.levels} root={root} value={source.levels} change={()=>{}} disabled issues={new Map()} idPrefix="preview" preview/>;
     return <section className="tidy-table" key={entry.title}><header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell header-label-cell primary"><h3>{entry.title}</h3></div></header>
       <div className="definition-fields-body">{entry.fields.map(key=>{

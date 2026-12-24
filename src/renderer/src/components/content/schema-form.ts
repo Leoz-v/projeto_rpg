@@ -8,6 +8,8 @@ export interface JsonSchema {
   $ref?: string;
   /** O nome de uma opção fixa (ex.: o nome de uma classe numa referência). */
   title?: string;
+  /** Display-only catalogue names; do not restrict free identifiers. */
+  referenceNames?: Readonly<Record<string, string>>;
   $defs?: Record<string, JsonSchema>;
   type?: string | string[];
   properties?: Record<string, JsonSchema>;
@@ -58,8 +60,18 @@ export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
 
 /** As variantes de uma união, sem o `null` de um campo anulável. */
 export function variantsOf(node: JsonSchema, root: JsonSchema): JsonSchema[] {
-  const list = node.oneOf ?? node.anyOf;
-  return list ? list.map(v => resolve(v, root)).filter(v => v.type !== 'null') : [];
+  const leaves = (branch: JsonSchema, active: ReadonlySet<JsonSchema>): JsonSchema[] => {
+    const resolved = resolve(branch, root);
+    if (resolved.type === 'null' || active.has(resolved)) return [];
+    const nested = resolved.oneOf ?? resolved.anyOf;
+    // Zod emits an inner discriminated union for proficiency categories.
+    // Only flatten union-only branches, never an object's own constraints.
+    if (nested && !resolved.properties && !resolved.type && resolved.const === undefined) {
+      return nested.flatMap(child => leaves(child, new Set([...active, resolved])));
+    }
+    return [resolved];
+  };
+  return (node.oneOf ?? node.anyOf ?? []).flatMap(branch => leaves(branch, new Set([node])));
 }
 
 /** Um registro: objeto sem propriedades fixas, com o schema dos valores em `additionalProperties`. */
@@ -98,16 +110,25 @@ function matchesType(node: JsonSchema, value: unknown): boolean {
   return types.length === 0 || types.includes(actual) || (actual === 'integer' && types.includes('number'));
 }
 
+function matchesLiterals(node:JsonSchema,value:JsonObject):boolean {
+  return Object.entries(node.properties??{}).every(([key,property])=>property.const===undefined||
+    (!Object.hasOwn(value,key)&&!node.required?.includes(key))||property.const===value[key]);
+}
+
 /** Qual variante descreve o valor atual. */
 export function variantIndex(variants: readonly JsonSchema[], discriminator: string | undefined, value: unknown): number {
   if (discriminator !== undefined && isObject(value)) {
-    const found = variants.findIndex(v => v.properties?.[discriminator]?.const === value[discriminator]);
-    if (found >= 0) return found;
+    const candidates = variants.map((variant, index) => ({ variant, index }))
+      .filter(({ variant }) => variant.properties?.[discriminator]?.const === value[discriminator]);
+    const exact = candidates.find(({ variant }) => matchesLiterals(variant,value));
+    if (exact) return exact.index;
+    if (candidates[0]) return candidates[0].index;
   }
   if (isObject(value)) {
     const keys = Object.keys(value);
     const found = variants.findIndex(v => v.type === 'object' && (v.required ?? []).every(key => keys.includes(key))
-      && keys.every(key => v.properties?.[key] !== undefined));
+      && keys.every(key => v.properties?.[key] !== undefined)
+      && matchesLiterals(v,value));
     if (found >= 0) return found;
   }
   const found = variants.findIndex(v => matchesType(v, value));

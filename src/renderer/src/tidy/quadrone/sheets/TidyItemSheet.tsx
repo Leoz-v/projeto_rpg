@@ -4,6 +4,7 @@ import { useConfiguredTabs } from '../settings/sheet-configuration';
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
 import { type ReactNode, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
+import { EnrichedNpcDescription, plainNpcDescription } from '../components/NpcBiography';
 import { DescriptionControls } from '../components/DescriptionControls';
 import { TidyContextMenuProvider } from '../context-menu/FloatingContextMenu';
 import { ItemEffectsTab } from './item/ItemEffectsTab';
@@ -206,7 +207,10 @@ function ItemSheetInstance({
   ];
   const configuredTabs = useConfiguredTabs([...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))], { documentName: 'Item', type: item.subtype, id: item.id });
   const tabs = (nativeDefinitionEditor ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']]) : configuredTabs)
-    .filter(tab => !supportedTabs || supportedTabs.some(id => id === tab.id));
+    .filter(tab => !supportedTabs || supportedTabs.some(id => id === tab.id))
+    .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' ||
+      !builtInTabs.some(builtIn=>builtIn.id===tab.id) ||
+      !!definitionPreview.previews?.[tab.id as keyof NonNullable<typeof definitionPreview.previews>]);
   const selectedTab = tabs.some(tab => tab.id === activeTab) ? activeTab : tabs[0]?.id ?? 'description';
   if (activeTab !== selectedTab) setActiveTab(selectedTab);
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
@@ -313,10 +317,14 @@ function ItemSheetInstance({
                 <div className={`tab-content item-descriptions${item.reference ? ' tidy-item-reference-description' : ''}`}>
                   {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
                   {descriptionCopyError && <p role="alert">{descriptionCopyError}</p>}
-                  {nativeUnlocked && nativeDefinitionEditor?.panels.description != null ? nativeDefinitionEditor.panels.description : <><div>
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.description != null ? <><div className="flexrow">
+                    <span className="flex1" />
+                    <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={plainNpcDescription(item.description ?? '')}
+                      theme={theme} active={selectedTab==='description'} onError={setDescriptionCopyError}/>
+                  </div>{nativeDefinitionEditor.panels.description}</> : <><div>
                     <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
                         <span className="flex1">Descrição</span>
-                        <DescriptionControls label="Descrição" value={item.description ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                        <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={nativeDefinitionEditor||definitionPreview?plainNpcDescription(item.description??''):undefined} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={(canEdit && onChange && !unlocked) || (nativeDefinitionEditor && !nativeUnlocked) ? () => setUnlocked(true) : undefined} />
                       </h4>
                     {unlocked && onChange ? (
@@ -332,7 +340,7 @@ function ItemSheetInstance({
                       <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
                         {item.reference || rollDescription
                           ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
-                          : item.description?.trim() ? item.description : 'Sem descrição cadastrada.'}
+                          : item.description?.trim() ? (nativeDefinitionEditor||definitionPreview?<EnrichedNpcDescription value={item.description}/>:item.description) : 'Sem descrição cadastrada.'}
                       </div>
                     )}
                   </div>
@@ -394,6 +402,7 @@ function ItemSheetInstance({
                   {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <><ItemSubtypeDetails
                     subtype={item.subtype}
                     physicalSummary={item}
+                    knownOnly={!!nativeDefinitionEditor || !!definitionPreview}
                     details={item.details ?? {}}
                     {...(item.customKind ? { customKind: item.customKind.label } : {})}
                     editable={unlocked && canEdit && onChange !== undefined}

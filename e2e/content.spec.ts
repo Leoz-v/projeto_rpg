@@ -409,3 +409,45 @@ test('GM edits a draft physical item in the native rules sheet and publishes it'
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { id: 'homebrew_kit', weight: 3, use:{parts:[{kind:'heal',dice:'2d6',temporary:true}]} } }]);
 });
+
+test('native definition edits the actual proficiency category and shows the saved rule to a player', async ({table:{gm,player}}) => {
+  const created=await gm.page.evaluate(async()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
+    kind:'content.create',data:{content:{kind:'item',definition:{
+      id:'homebrew_proficiency_kit',name:'Kit de perícia',kind:'gear',activation:'carried',consumable:false,contents:[],
+      description:'**Texto base**',effects:[{type:'grant_proficiency',category:'armor',id:'shield'}],
+    }}},
+  }));
+  expect(created).toMatchObject({ok:true,value:{status:'applied'}});
+  await openTool(gm,'Compêndio');
+  await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
+  const hub=gm.page.getByRole('dialog',{name:'Homebrew',exact:true});
+  await hub.getByRole('region',{name:'Itens',exact:true}).getByRole('button',{name:'Editar regras: Kit de perícia'}).click();
+  const sheet=gm.page.getByRole('dialog',{name:'Kit de perícia',exact:true});
+  await sheet.getByRole('tab',{name:'Descrição',exact:true}).click();
+  await sheet.getByLabel('Descrição',{exact:true}).fill('**Treinamento** em perícia.');
+  await sheet.getByRole('button',{name:'Prévia',exact:true}).click();
+  await expect(sheet.locator('strong').filter({hasText:'Treinamento'})).toBeVisible();
+  await sheet.getByRole('tab',{name:/^Efeitos/}).click();
+  const effects=sheet.getByRole('region',{name:'Efeitos',exact:true});
+  await effects.getByRole('button',{name:'Proficiência concedida: Escudos',exact:true}).click();
+  await effects.getByLabel('Tipo',{exact:true}).selectOption({label:'Proficiência concedida: Perícia'});
+  await effects.getByLabel('Identificador',{exact:true}).selectOption({label:'Arcanismo'});
+  await sheet.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(entry=>entry.definition.id==='homebrew_proficiency_kit')).toMatchObject({
+    revision:2,definition:{description:'**Treinamento** em perícia.',effects:[{type:'grant_proficiency',category:'skill',id:'arcana'}]},
+  });
+  await sheet.getByRole('button',{name:'Publicar',exact:true}).click();
+  await confirm(gm,'Publicar');
+  await expect.poll(async()=>publishedContent((await stateOf(player)).content)).toMatchObject([{definition:{id:'homebrew_proficiency_kit'}}]);
+  await openTool(player,'Compêndio');
+  const library=player.page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByRole('button',{name:'Ver todas as entradas'}).click();
+  await library.getByLabel('Buscar no compêndio').fill('Kit de perícia');
+  await library.locator('.compendium-sheet-card').filter({has:player.page.getByText('Kit de perícia',{exact:true})}).dblclick();
+  const publicSheet=player.page.getByRole('dialog',{name:'Kit de perícia',exact:true});
+  await expect(publicSheet.locator('strong').filter({hasText:'Treinamento'})).toBeVisible();
+  await publicSheet.getByRole('tab',{name:/^Efeitos/}).click();
+  await publicSheet.getByRole('button',{name:'Proficiência concedida: Arcanismo',exact:true}).click();
+  await expect(publicSheet.locator('dd').filter({hasText:'Arcanismo'})).toBeVisible();
+  await expect(publicSheet.getByRole('tab',{name:/^Progressão/})).toHaveCount(0);
+});

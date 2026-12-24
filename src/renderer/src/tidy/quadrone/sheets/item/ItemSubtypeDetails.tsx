@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { ABILITY_LABEL, damageLabel } from '../../labels';
 import type { TidyItemSheetData, TidyItemSubtype } from '../../host-api';
 
 export interface ItemDetailFieldSpec {
@@ -317,9 +318,23 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
 };
 
 const PHYSICAL_SUBTYPES = new Set<TidyItemSubtype>(['weapon', 'equipment', 'consumable', 'tool', 'loot']);
+const EXTRA_NATIVE_LABELS: Readonly<Record<string,string>> = {
+  ammunition:'Munição', baseItemId:'Item base', magicCategory:'Categoria mágica', usesMax:'Cargas máximas',
+  recovery:'Recuperação', shieldBonus:'Bônus de CA', saveDc:'CD', attackBonus:'Bônus de ataque',
+  classes:'Classes', area:'Área', movement:'Outros deslocamentos', senses:'Outros sentidos',
+  utilize:'Utilizar', craft:'Fabricação', scrollLevel:'Círculo do pergaminho', trinket:'Entrada na tabela de bugigangas',
+};
+const isKnown = (value: unknown) => value !== undefined && value !== '';
+export function visibleItemDetailGroups(subtype:TidyItemSubtype,details:Readonly<Record<string,unknown>>,knownOnly:boolean):DetailGroup[] {
+  return ITEM_DETAIL_GROUPS[subtype].map(group=>{
+    const keys = group.keys.filter(key=>!knownOnly||isKnown(details[key]));
+    const splitKeys = group.split?.keys.filter(key=>keys.includes(key));
+    return {label:group.label,keys,...(group.split&&splitKeys?.length?{split:{label:group.split.label,keys:splitKeys}}:{})};
+  }).filter(group=>group.keys.length);
+}
 type PhysicalSummary = Pick<TidyItemSheetData, 'quantity' | 'weight' | 'price' | 'rarity'>;
 
-export function physicalDetailRows(subtype: TidyItemSubtype, summary: PhysicalSummary | undefined): readonly { label: string; value: string }[] {
+export function physicalDetailRows(subtype: TidyItemSubtype, summary: PhysicalSummary | undefined, knownOnly = false): readonly { label: string; value: string }[] {
   if (!PHYSICAL_SUBTYPES.has(subtype) || !summary) return [];
   const { quantity, weight, price, rarity } = summary;
   return [
@@ -327,7 +342,7 @@ export function physicalDetailRows(subtype: TidyItemSubtype, summary: PhysicalSu
     { label: 'Peso', value: weight === undefined ? '—' : weight + ' lb' },
     { label: 'Valor', value: price === undefined ? '—' : price.value + ' ' + price.denomination },
     { label: 'Raridade', value: rarity ?? '—' },
-  ];
+  ].filter(row=>!knownOnly||row.value!=='—');
 }
 
 export interface ItemSubtypeDetailsProps {
@@ -338,13 +353,15 @@ export interface ItemSubtypeDetailsProps {
   onChangeDetail?: (key: string, value: string | number | boolean) => void;
   /** A kind outside the subtypes: only `details`, read-only, under this label. */
   customKind?: string;
+  /** Native definition previews omit unavailable instance/Foundry fields. */
+  knownOnly?: boolean;
 }
 
-export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail, physicalSummary, customKind }: ItemSubtypeDetailsProps) {
+export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail, physicalSummary, customKind, knownOnly = false }: ItemSubtypeDetailsProps) {
   const id = useId();
   const fields = ITEM_SUBTYPE_FIELDS[subtype];
-  const groups = ITEM_DETAIL_GROUPS[subtype];
-  const physicalRows = physicalDetailRows(subtype, physicalSummary);
+  const groups = visibleItemDetailGroups(subtype,details,knownOnly);
+  const physicalRows = physicalDetailRows(subtype, physicalSummary,knownOnly);
   const canEdit = editable && onChangeDetail !== undefined;
   const knownKeys = new Set(fields.map(field => field.key));
   const extraEntries = Object.entries(details).filter(([key, value]) => !knownKeys.has(key) && value !== undefined && value !== '');
@@ -356,7 +373,9 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
     let control: ReactNode;
     if (!canEdit) {
       const label = raw === undefined || raw === '' ? '—' : field.kind === 'boolean' && typeof raw === 'boolean'
-        ? (raw ? 'Sim' : 'Não') : field.options?.find(option => option.value === raw)?.label ?? String(raw);
+        ? (raw ? 'Sim' : 'Não') : field.options?.find(option => option.value === raw)?.label ?? (
+          field.key==='ability' && typeof raw==='string' && Object.hasOwn(ABILITY_LABEL,raw) ? ABILITY_LABEL[raw as keyof typeof ABILITY_LABEL].long :
+          field.key==='damageType' && typeof raw==='string' ? damageLabel(raw) : String(raw));
       control = <span className="font-data-medium color-text-default">{label}</span>;
     } else if (field.kind === 'boolean') {
       control = <input id={inputId} type="checkbox" checked={raw === true} onChange={event => change(event.target.checked)} />;
@@ -382,7 +401,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
   const byKey = (key: string) => fields.find(field => field.key === key);
   const renderKeys = (keys: readonly string[]) => keys.map(key => { const field = byKey(key); return field ? renderField(field) : null; });
   const extras = extraEntries.map(([key, val]) => <div key={key} className="form-group">
-    <label className="color-text-lighter">{key}</label>
+    <label className="color-text-lighter">{knownOnly?EXTRA_NATIVE_LABELS[key]??key:key}</label>
     <div className="form-fields"><span className="font-data-medium color-text-default">{typeof val === 'boolean' ? (val ? 'Sim' : 'Não') : String(val)}</span></div>
   </div>);
 
@@ -390,7 +409,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
     const rows = Object.entries(details).filter(([, value]) => value !== undefined && value !== '');
     return <div className="flexcol" data-tidy-sheet-part="item-subtype-details">
       <fieldset><legend>{customKind}</legend>{rows.map(([key, val]) => <div key={key} className="form-group">
-        <label className="color-text-lighter">{key}</label>
+        <label className="color-text-lighter">{knownOnly?EXTRA_NATIVE_LABELS[key]??key:key}</label>
         <div className="form-fields"><span className="font-data-medium color-text-default">{typeof val === 'boolean' ? (val ? 'Sim' : 'Não') : String(val)}</span></div>
       </div>)}</fieldset>
     </div>;
@@ -422,7 +441,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
           return field ? renderField(field) : null;
         })}
       </fieldset>)}
-      {renderKeys(fields.filter(field => !groups.some(group => group.keys.includes(field.key))).map(field => field.key))}
+      {renderKeys(fields.filter(field => !ITEM_DETAIL_GROUPS[subtype].some(group => group.keys.includes(field.key)) && (!knownOnly || isKnown(details[field.key]))).map(field => field.key))}
     </> : <fieldset disabled={!canEdit}>{fields.map(field => renderField(field))}</fieldset>}
     {extras.length > 0 && <fieldset><legend>Dados adicionais</legend>{extras}</fieldset>}
   </div>;

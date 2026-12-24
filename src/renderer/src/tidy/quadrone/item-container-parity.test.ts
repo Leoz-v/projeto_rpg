@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ITEM_DETAIL_GROUPS, ITEM_SUBTYPE_FIELDS, physicalDetailRows } from './sheets/item/ItemSubtypeDetails';
+import { ITEM_DETAIL_GROUPS, ITEM_SUBTYPE_FIELDS, physicalDetailRows, visibleItemDetailGroups } from './sheets/item/ItemSubtypeDetails';
 import { activityConfigurationSections } from './sheets/item/ActivityConfigurationFields';
 import { effectConfigurationSections } from './sheets/item/ItemEffectEditor';
 
@@ -386,4 +386,13 @@ it('keeps nested filtering and root item actions within the active host context'
   const inline=source('./sheets/InlineContainerContents.tsx');
   expect(inline).toContain('containerInventorySections(items,search,sort,path)');
   expect(inline).toContain('containerHasMatchingDescendant(row,search,path,items)');
+});
+
+it('shows only declared native details without losing zero or false values',()=>{
+  expect(physicalDetailRows('equipment',{weight:0},true)).toEqual([{label:'Peso',value:'0 lb'}]);
+  expect(physicalDetailRows('equipment',{},true)).toEqual([]);
+  expect(visibleItemDetailGroups('equipment',{maxDex:0,stealthDisadvantage:false},true)).toEqual([
+    {label:'Detalhes do equipamento',keys:['maxDex','stealthDisadvantage'],split:{label:'Armadura',keys:['maxDex']}},
+  ]);
+  expect(visibleItemDetailGroups('class',{hitDie:'d8'},true).flatMap(group=>group.keys)).toEqual(['hitDie']);
 });
