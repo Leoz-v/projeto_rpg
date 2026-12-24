@@ -163,7 +163,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine(entries => entries.reduce((sum, entry) => sum + JSON.stringify(entry.definition).length, 0) <= MAX_CONTENT_TOTAL_SIZE,
         'Pacote acima do limite de conteúdo homebrew'),
   }) }),
-  z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema, artwork: Sha256Schema.nullable().optional() }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('content.publish_batch'), data: z.strictObject({
     entries: z.array(z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() })).min(1).max(MAX_CONTENT_ENTRIES),

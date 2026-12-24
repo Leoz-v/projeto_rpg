@@ -1,8 +1,17 @@
 import type { CharacterSheetView, ItemSummary, MonsterBlockView, MonsterSummary, NpcDefenseView, SpellCatalogEntry, SpellPresentation } from '../../shared/ipc';
-import type { ContentKind } from '../../shared/protocol/content';
+import type { ContentCatalog, ContentKind } from '../../shared/protocol/content';
 import type { StudioArtwork } from '../../shared/protocol/studio-packages';
 
 export type ArtworkLookup = (kind: ContentKind, id: string, name?: string) => StudioArtwork | undefined;
+/** Explicit published campaign artwork takes priority over packaged defaults. */
+export function campaignArtworkLookup(content: ContentCatalog | undefined, fallback: ArtworkLookup): ArtworkLookup {
+  const images = new Map(Object.values(content ?? {}).flatMap(record => record.status === 'published' && record.artwork ? [[record.kind + ':' + record.definition.id, record.artwork] as const] : []));
+  return (kind, id, name) => {
+    const image = images.get(kind + ':' + id);
+    const art = fallback(kind, id, name);
+    return image ? { ...art, image } : art;
+  };
+}
 export function artworkUrl(art: StudioArtwork | undefined): string | undefined {
   const hash = art?.image ?? art?.token ?? art?.variants?.[0];
   return hash ? 'vtt-asset://' + hash : undefined;

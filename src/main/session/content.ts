@@ -7,6 +7,7 @@ import {
 } from '../../shared/protocol';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
+import { sniffImageMime } from '../assets/store';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
 import { studioRevisionMigration } from '../compendium-studio/revision-change';
@@ -364,8 +365,14 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       if (payload.kind !== current.kind || payload.definition.id !== current.definition.id) {
         throw violation('Identificador e tipo do conteúdo são imutáveis');
       }
-      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1 };
-      if (current.status !== 'published') return writeContent(ctx, record);
+      const artwork = intent.data.artwork === undefined ? current.artwork : intent.data.artwork ?? undefined;
+      if (intent.data.artwork) {
+        const bytes = ctx.deps.readAsset?.(intent.data.artwork);
+        if (!bytes || !sniffImageMime(bytes)) throw violation('Arte da definição inválida ou ausente no Host');
+      }
+      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1, ...(artwork ? { artwork } : {}) };
+      // A edição apenas visual não modifica regras, inventários ou escolhas.
+      if (current.status !== 'published' || isDeepStrictEqual(current.definition, payload.definition)) return writeContent(ctx, record);
       const problem = contentReferenceProblem(sessionCompendium(ctx), payload);
       if (problem) throw violation(problem);
       if (current.kind !== 'item' || payload.kind !== 'item') return writeContent(ctx, record);

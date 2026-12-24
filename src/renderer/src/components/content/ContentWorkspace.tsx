@@ -68,15 +68,30 @@ export function affectedCharacters(state: TableView['state'], definitionId: stri
 
 export function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void }) {
   // Só as alterações locais e a revisão em que começaram; sem elas, a tela mostra a versão do Host.
-  const [edit, setEdit] = useState<{ value: JsonValue; base: number } | null>(null);
+  const [edit, setEdit] = useState<{ value: JsonValue; base: number; artwork?: string|null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
   const [selectedTab, setSelectedTab] = useState<{ id: DefinitionTab; request: number }>();
   const draft: JsonValue = edit?.value ?? (record.definition as unknown as JsonValue);
-  const dirty = edit !== null && JSON.stringify(edit.value) !== JSON.stringify(record.definition);
-  const conflict = dirty && edit.base !== record.revision;
-  const change = (value: JsonValue) => { if (!pending.current && !conflict) setEdit(current => ({ value, base: current?.base ?? record.revision })); };
+  const artwork = edit?.artwork === undefined ? record.artwork : edit.artwork ?? undefined;
+  const definitionDirty = edit !== null && JSON.stringify(edit.value) !== JSON.stringify(record.definition);
+  const dirty = definitionDirty || artwork !== record.artwork;
+  const conflict = edit !== null && dirty && edit.base !== record.revision;
+  const change = (value: JsonValue) => { if (!pending.current && !conflict) setEdit(current => ({ ...current, value, base: current?.base ?? record.revision })); };
+  const stageArtwork = (hash: string|null) => { setEdit(current => ({value:current?.value ?? record.definition as unknown as JsonValue,base:current?.base ?? record.revision,artwork:hash})); };
+  async function chooseArtwork() {
+    if (pending.current || conflict) return;
+    pending.current = true; setBusy(true); setError('');
+    try {
+      const picked = await window.vtt.importAsset();
+      if (!picked.ok) { setError(picked.error.message); return; }
+      if (!picked.value) return;
+      if (!picked.value.mime.startsWith('image/')) { setError('Escolha um arquivo de imagem.'); return; }
+      stageArtwork(picked.value.sha256);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    finally { pending.current = false; setBusy(false); }
+  }
 
   const result = useMemo(() => editor.validate(draft), [editor, draft]);
   const issues = useMemo(() => issuesByPath(result.ok ? [] : result.issues), [result]);
@@ -100,12 +115,14 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   }
 
   async function save() {
-    if (!result.ok || conflict || pending.current || !dirty) return;
+    if (!result.ok || conflict || pending.current || !dirty || !edit) return;
     // A prévia e a confirmação também pertencem à mesma operação: nenhum
     // segundo clique ou edição local pode substituir a definição confirmada.
     pending.current = true; setBusy(true); setError('');
     try {
-      if (published && record.kind === 'item') {
+      if (published && !definitionDirty) {
+        if (!(await confirmAction({title:'Salvar a arte publicada?',detail:'Todos na mesa recebem a nova imagem; as regras não mudam.',action:'Salvar'}))) return;
+      } else if (published && record.kind === 'item') {
         // As cópias do item na mesa se ajustam à mecânica nova (nota 0248): o mestre vê o que muda antes.
         const preview = await window.vtt.previewItemEdit({ contentId: record.id, definition: result.payload.definition });
         if (!preview.ok) { setError(preview.error.message); return; }
@@ -120,7 +137,7 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
         const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
         if (!(await confirmAction({ title: 'Salvar a mudança no conteúdo publicado?', detail: `Todos na mesa recebem a versão nova.${who}`, action: 'Salvar' }))) return;
       }
-      const problem = await submit({ kind: 'content.update', data: { id: record.id, expectedRevision: edit.base, content: result.payload } });
+      const problem = await submit({ kind: 'content.update', data: { id: record.id, expectedRevision: edit.base, content: result.payload, ...(edit.artwork === undefined ? {} : { artwork: edit.artwork }) } });
       if (problem) setError(problem); else setEdit(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Falha ao salvar a definição.');
@@ -162,7 +179,8 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   if (!native) return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel} onClose={close} />;
   const projected = editor.project(result.ok ? draft : record.definition as unknown as JsonValue, refs);
   const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
-    ...(typeof object.description === 'string' ? { description: object.description } : {}) };
+    ...(typeof object.description === 'string' ? { description: object.description } : {}),
+    ...(artwork ? {image:'vtt-asset://'+artwork} : {}) };
   const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
   const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || groups.some(group => group.tab === tab));
   const fields = {kind: record.kind, root, draft, change, disabled: busy || conflict, issues, idPrefix};
@@ -174,6 +192,10 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   const nameError = issues.get('name')?.join(' · ');
   return <TidyItemSheet item={item} initialTab="details" onClose={close} nativeDefinitionEditor={{
     label: `Editar ${editor.label.toLowerCase()}`, controls: <div className="content-editor native-definition-controls">{controls}</div>,
+    artworkControls:<div className="flexcol">
+      <button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{void chooseArtwork();}}>{artwork?'Trocar arte':'Escolher arte'}</button>
+      {artwork&&<button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{stageArtwork(null);}}>Remover arte própria</button>}
+    </div>,
     disabled: fields.disabled, name: typeof object.name === 'string' ? object.name : '', counts,
     ...(nameError ? { nameError } : {}),
     onNameChange: name => { if (!fields.disabled) change({...object, name}); },

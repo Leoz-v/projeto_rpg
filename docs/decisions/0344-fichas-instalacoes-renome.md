@@ -17,3 +17,5 @@ Não guardar outra cópia de instalação ou renome como Item. O VTT registra aj
 ## Consequências
 
 Sem alteração de protocolo ou persistência. As operações continuam sob as permissões e validações existentes do Host. A arte importada do Compendium Studio é um recurso de pacote; as definições Homebrew ainda não possuem metadado próprio de arte. Para edição independente de arte das definições seria necessário registrar o hash como metadado do catálogo, validar o tipo no Host, preservar revisões, filtrar rascunhos e incluir o arquivo na distribuição/persistência de assets; não se usa uma URL arbitrária nem se sobrescreve a arte do pacote.
+
+Atualização: a arte própria do catálogo Homebrew foi implementada na [nota 0345](0345-arte-definicoes-conteudo.md).

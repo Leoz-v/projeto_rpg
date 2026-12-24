@@ -5,7 +5,7 @@ import {
   type Spell, type Subclass, type Trap,
 } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { UuidSchema } from './common';
+import { Sha256Schema, UuidSchema } from './common';
 
 /**
  * Catálogo de conteúdo da campanha (nota 0232): rascunhos do mestre e entradas
@@ -39,8 +39,8 @@ export type ContentPayloadInput = { [K in ContentKind]: { kind: K; definition: C
 
 export const CONTENT_STATUSES = ['draft', 'published'] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
-export type ContentRecord = ContentPayload & { id: string; status: ContentStatus; revision: number };
-export type ContentRecordInput = ContentPayloadInput & { id: string; status: ContentStatus; revision: number };
+export type ContentRecord = ContentPayload & { id: string; status: ContentStatus; revision: number; artwork?: string };
+export type ContentRecordInput = ContentPayloadInput & { id: string; status: ContentStatus; revision: number; artwork?: string };
 
 /** Limites medidos no SRD: a maior classe tem ~136 KB e o maior item ~10 KB. */
 export const MAX_CONTENT_ENTRIES = 1000;
@@ -117,15 +117,16 @@ const RecordMetaSchema = z.strictObject({
   id: UuidSchema,
   status: z.enum(CONTENT_STATUSES),
   revision: z.int().positive().max(MAX_CONTENT_REVISION),
+  artwork: Sha256Schema.optional(),
 });
 
 export const ContentRecordSchema: z.ZodType<ContentRecord, ContentRecordInput> = z
   .unknown()
   .transform((value, ctx): ContentRecord => {
     const source = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
-    const meta = RecordMetaSchema.safeParse({ id: source.id, status: source.status, revision: source.revision });
+    const meta = RecordMetaSchema.safeParse({ id: source.id, status: source.status, revision: source.revision, ...(source.artwork === undefined ? {} : { artwork: source.artwork }) });
     const payload = RawContentPayloadSchema.safeParse({ kind: source.kind, definition: source.definition });
-    const extra = Object.keys(source).filter(key => !['id', 'status', 'revision', 'kind', 'definition'].includes(key));
+    const extra = Object.keys(source).filter(key => !['id', 'status', 'revision', 'kind', 'definition', 'artwork'].includes(key));
     if (!meta.success || !payload.success || extra.length > 0) {
       for (const issue of [...(meta.error?.issues ?? []), ...(payload.error?.issues ?? [])]) {
         ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

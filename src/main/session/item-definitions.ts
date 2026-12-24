@@ -110,7 +110,7 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
     const itemId = 'homebrew_' + id.replaceAll('-', '');
     if (records[id] || contentIdProblem(ctx, 'item', itemId)) throw violation('Identificador de item já existe');
     const definition = DraftItemDefinitionSchema.parse({ ...current.definition, id: itemId });
-    return writeContent(ctx, { id, kind: 'item', status: 'draft', revision: 1, definition });
+    return writeContent(ctx, { id, kind: 'item', status: 'draft', revision: 1, definition, ...(current.artwork ? { artwork: current.artwork } : {}) });
   }
   if (intent.kind === 'item_definition.create') {
     const definition = intent.data.definition;

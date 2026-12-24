@@ -36,6 +36,7 @@ export interface NativeItemDefinitionEditor {
   /** Live native records can start locked or have an immutable display name. */
   initiallyUnlocked?: boolean;
   nameReadOnly?: boolean;
+  artworkControls?: ReactNode;
   counts?: Partial<Record<'activities' | 'advancement' | 'effects', number>>;
   onNameChange: (name: string) => void;
   panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
@@ -238,6 +239,7 @@ function ItemSheetInstance({
     >
       <aside className="sidebar theme-dark">
         <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} />
+        {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
         <ul className="pills stacked">
           {item.equipped !== undefined && (
             <li className="pill centered"><i className={item.equipped ? 'fas fa-hand-fist' : 'far fa-hand'} /> {item.equipped ? 'Equipado' : 'Desequipado'}</li>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { CompendiumEntry } from '../../../../shared/compendium-browser';
+import { COMPENDIUM_QUERY_LIMIT, type CompendiumEntry } from '../../../../shared/compendium-browser';
 import type { StudioLibraryDetail } from '../../../../shared/compendium-studio';
 import type { MonsterBlockView, TableView } from '../../../../shared/ipc';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
@@ -180,7 +180,15 @@ export function CompendiumEntrySheet({
           record => record.status === 'published' && record.kind === contentKind && record.definition.id === entry.id,
         );
         if (local) {
-          const projected = projectPayload(local, entry.image, refs);
+          let image = local.artwork ? 'vtt-asset://' + local.artwork : undefined;
+          // The open card may contain the previous custom image after a Host edit/removal.
+          // Resolve any packaged fallback from the live catalog, never the stale URL.
+          if (!image && entry.image) {
+            const refreshed = await window.vtt.browseCompendium({ query: local.definition.name.slice(0, COMPENDIUM_QUERY_LIMIT), category: entry.category, source: 'homebrew', page: 0 });
+            if (!live) return;
+            if (refreshed.ok) image = refreshed.value.entries.find(match => match.contentKind === contentKind && match.id === entry.id)?.image;
+          }
+          const projected = projectPayload(local, image, refs);
           if (projected) {
             if (live) setLoaded({ kind: 'item', data: projected, payload: local });
             return;

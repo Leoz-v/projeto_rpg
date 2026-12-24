@@ -13,6 +13,7 @@ import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
 import { presentMonsterBlock } from '../compendium';
 import { contentReferenceProblem } from './content';
+import { sessionAssets } from '../assets/session-assets';
 import { studioRevisionMigration, studioRevisionProblem, studioRevisionSummary } from '../compendium-studio/revision-change';
 import { HostSession, type IntentOutcome, type SessionDeps } from './executor';
 
@@ -50,6 +51,33 @@ const dwarf = compendium.species.find((s) => s.id === 'dwarf');
 if (!dwarf) throw new Error('dwarf missing');
 const mountainDwarf = { ...dwarf, id: 'homebrew_mountain_dwarf', name: 'Anão da montanha', speed: 40 };
 const createSpecies: Intent = { kind: 'content.create', data: { content: { kind: 'species', definition: mountainDwarf } } };
+
+describe('native definition artwork', () => {
+  it('validates asset content, preserves artwork on ordinary updates and exposes it only after publication', () => {
+    const image = 'a'.repeat(64), invalid = 'b'.repeat(64);
+    const png = Buffer.from([137,80,78,71,13,10,26,10]);
+    const { session, records } = table({ assetExists: hash => hash === image || hash === invalid, readAsset: hash => hash === image ? png : hash === invalid ? Buffer.from('invalid') : undefined });
+    expect(applied(session.handle(GM.playerId, createSpecies))).toBe(true);
+    const record=records()[0];
+    if(!record)throw new Error('missing record');
+    const update=(revision:number,artwork?:string|null):Intent=>({kind:'content.update',data:{id:record.id,expectedRevision:revision,content:{kind:'species',definition:mountainDwarf},...(artwork===undefined?{}:{artwork})}});
+    expect(reason(session.handle(ANA.playerId,update(1,image)))).toBeDefined();
+    expect(reason(session.handle(GM.playerId,update(1,invalid)))).toBeDefined();
+    expect(applied(session.handle(GM.playerId,update(1,image)))).toBe(true);
+    expect(records()[0]?.artwork).toBe(image);
+    expect(sessionAssets(session.viewFor(ANA.playerId)).has(image)).toBe(false);
+    expect(sessionAssets(session.state).has(image)).toBe(true);
+    expect(reason(session.handle(GM.playerId,update(1,null)))).toBeDefined();
+    expect(applied(session.handle(GM.playerId,update(2)))).toBe(true);
+    expect(records()[0]?.artwork).toBe(image);
+    expect(applied(session.handle(GM.playerId,{kind:'content.publish',data:{id:record.id,expectedRevision:3}}))).toBe(true);
+    expect(sessionAssets(session.viewFor(ANA.playerId)).has(image)).toBe(true);
+    expect(ContentRecordSchema.parse(records()[0]).artwork).toBe(image);
+    expect(applied(session.handle(GM.playerId,update(3,null)))).toBe(true);
+    expect(records()[0]?.artwork).toBeUndefined();
+    expect(sessionAssets(session.viewFor(ANA.playerId)).has(image)).toBe(false);
+  });
+});
 
 describe('content catalog: drafts, publication and players', () => {
   it('lets only the GM create drafts and never sends them to players', () => {
