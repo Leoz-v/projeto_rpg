@@ -4643,7 +4643,9 @@ describe('Shared inventory identification', () => {
     expect(session.state.characters[characterId]?.inventory.items[0]).toMatchObject({ itemId:'rope', instanceId, appearance });
     expect(sessionAssets(session.state)).toContain(KNOWN_IMAGE);
     const concealed = structuredClone(session.state);
-    concealed.characters[characterId]!.inventory.items[0]!.identification = { identified:false, name:'Corda antiga', description:'' };
+    const concealedEntry = concealed.characters[characterId]?.inventory.items[0];
+    if (!concealedEntry) throw new Error('Missing concealed copy');
+    concealedEntry.identification = { identified:false, name:'Corda antiga', description:'' };
     expect(sessionAssets(concealed, false)).not.toContain(KNOWN_IMAGE);
     expect(applied(run({ kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
     expect(session.state.characters[characterId]?.inventory.items).toHaveLength(2);

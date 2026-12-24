@@ -140,6 +140,34 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') await playerDialog.screenshot({path:info.outputPath('identified-copy-sheet.png')});
 });
 
+test('native spellbook shows declared material supply and consumes it on cast', async ({ table: {gm, player} }) => {
+  const characterId = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  const spellId = 'homebrew_candle_rite';
+  await send(gm,{kind:'content.create',data:{content:{kind:'spell',definition:{
+    id:spellId,name:'Rito de velas',level:1,school:'divination',castingTime:'Action',range:'Self',
+    components:{verbal:true,somatic:false,material:'Duas velas'},duration:'Instantaneous',concentration:false,ritual:false,
+    description:'As velas são gastas.',classes:[],resolution:[],materialRequirements:[{itemId:'candle',quantity:2,costGp:0,consumed:true}],
+  }}}});
+  const record = Object.values((await stateOf(gm)).content ?? {}).find(row=>row.definition.id===spellId);
+  if (!record) throw new Error('Missing spell draft');
+  await send(gm,{kind:'content.publish',data:{id:record.id,expectedRevision:record.revision}});
+  await send(gm,{kind:'adjustment.add',data:{characterId,name:'Rito de velas',effects:[{type:'grant_spell',spellId,ability:'int',uses:'slot'}]}});
+  await player.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
+  const actor = player.page.getByRole('dialog',{name:'Lia',exact:true});
+  await actor.locator('button[data-tab="spellbook"]').click();
+  const spellbook = actor.locator('.tidy-tab[data-tab="spellbook"]');
+  await spellbook.getByRole('button',{name:'Opções de conjuração: Rito de velas',exact:true}).click();
+  const cast=player.page.getByRole('dialog',{name:'Rito de velas',exact:true});
+  await expect(cast.getByRole('region',{name:'Suprimentos materiais'})).toContainText('0/2');
+  await expect(cast.getByRole('button',{name:'Conjurar',exact:true})).toBeDisabled();
+  await send(gm,{kind:'inventory.add',data:{characterId,itemId:'candle',quantity:3}});
+  await expect(cast.getByRole('region',{name:'Suprimentos materiais'})).toContainText('3/2');
+  await cast.getByLabel('Como conjurar').selectOption('slot-1');
+  await cast.getByRole('button',{name:'Conjurar',exact:true}).click();
+  await expect.poll(async()=> (await stateOf(gm)).characters[characterId]?.inventory.items.find(item=>item.itemId==='candle')?.quantity).toBe(1);
+  expect((await stateOf(gm)).characters[characterId]?.spellSlotsSpent.byLevel[1]).toBe(1);
+});
+
 test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'longsword' } });

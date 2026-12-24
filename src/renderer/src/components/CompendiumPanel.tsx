@@ -661,7 +661,7 @@ function Library({
                         Subtipo de consumível
                         <select aria-label="Subtipo de consumível" value={itemConsumableSubtype} onChange={event => { setItemConsumableSubtype(event.target.value as ConsumableSubtype | ''); setPage(0); }}>
                           <option value="">Todos</option>
-                          {CONSUMABLE_SUBTYPES[itemConsumableType]?.map(value => <option key={value} value={value}>{CONSUMABLE_SUBTYPE_LABEL[value]}</option>)}
+                          {CONSUMABLE_SUBTYPES[itemConsumableType].map(value => <option key={value} value={value}>{CONSUMABLE_SUBTYPE_LABEL[value]}</option>)}
                         </select>
                       </label> : null}
                       <label>

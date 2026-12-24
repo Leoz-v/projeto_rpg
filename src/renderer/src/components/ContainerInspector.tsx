@@ -78,10 +78,10 @@ export function ContainerInspector(props: Props) {
     <button type="button" onClick={back}>Voltar ao recipiente</button>
   </section> : undefined;
   if (!source) return null;
-  const shellConcealed = source.shell.identification?.identified === false && !props.identificationOwner;
+  const shellConcealed = source.shell.identification?.identified === false && !props.identificationOwner ? source.shell.identification : undefined;
   const displayedContainer = {
     ...container,
-    ...(shellConcealed ? { name: source.shell.identification!.name, description: source.shell.identification!.description, image: null } : {
+    ...(shellConcealed ? { name: shellConcealed.name, description: shellConcealed.description, image: null } : {
       ...(source.shell.appearance?.name ? { name: source.shell.appearance.name } : {}),
       ...(source.shell.appearance?.description !== undefined ? { description: source.shell.appearance.description } : {}),
       ...(source.shell.appearance?.artwork ? { image: `vtt-asset://${source.shell.appearance.artwork}` } : {}),

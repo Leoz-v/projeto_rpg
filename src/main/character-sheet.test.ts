@@ -137,7 +137,9 @@ describe('characterSheet inventory', () => {
     expect(full.inventoryDetails?.custom).toMatchObject({ definition: { id: 'longsword', name: 'Longsword' }, image: 'vtt-asset://' + appearance.artwork, copyDescription: appearance.description });
     expect(full.inventoryDetails?.ordinary?.copyDescription).toBeUndefined();
     const hidden = structuredClone(record);
-    hidden.inventory.items[0]!.identification = { identified: false, name: 'Lâmina', description: 'Metal' };
+    const hiddenEntry = hidden.inventory.items[0];
+    if (!hiddenEntry) throw new Error('Missing hidden copy');
+    hiddenEntry.identification = { identified: false, name: 'Lâmina', description: 'Metal' };
     const projected = presentItemIdentification(characterSheet(hidden, compendium), hidden);
     expect(projected.sheet?.inventory[0]?.name).toBe('Lâmina');
     expect(projected.inventoryDetails?.custom).toBeUndefined();
