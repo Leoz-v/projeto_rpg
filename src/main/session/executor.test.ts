@@ -3599,6 +3599,27 @@ describe('HostSession: NPC inventory', () => {
     expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcInventory?.revision).toBe(2);
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
+  it('edits identification on NPC container items only for the GM and preserves the inventory revision', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
+    const { mapId } = withMap(session);
+    session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId] } });
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id ?? '';
+    const run = (expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) => session.handle(GM.playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(applied(run(0, { kind: 'add', itemId: 'backpack', quantity: 1 }))).toBe(true);
+    expect(applied(run(1, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe(true);
+    const items = session.state.tokens[tokenId]?.npcInventory?.inventory.items ?? [];
+    const bag = items.find(item => item.itemId === 'backpack')?.instanceId ?? '';
+    const rope = items.find(item => item.itemId === 'rope')?.instanceId ?? '';
+    expect(applied(run(2, { kind: 'container.open', instanceId: bag }))).toBe(true);
+    expect(applied(run(3, { kind: 'container.transfer', instanceId: rope, sourceId: null, destinationId: bag, quantity: 2, expectedQuantity: 2 }))).toBe(true);
+    const identification = { identified: false, name: 'Bobina velha', description: 'Fibra escura.' };
+    const intent: Intent = { kind: 'inventory.identification', data: { holder: { kind: 'npc', id: tokenId, revision: 4 }, instanceId: rope, expectedIdentification: null, identification } };
+    expect(rejection(session.handle(ANA.playerId, intent))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, intent))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcInventory).toMatchObject({ revision: 5, inventory: { containers: [{ items: [{ instanceId: rope, quantity: 2, itemId: 'rope', identification }] }] } });
+    expect(rejection(session.handle(GM.playerId, intent))).toBe('rule_violation');
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
   it('shares validated container operations without affecting character inventories', () => {
     const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
     const { mapId } = withMap(session);
@@ -4527,6 +4548,44 @@ describe('Encounter summary and description', () => {
     expect(applied(run({kind:'encounter.instantiate',data:{encounterId:source.id,expectedRevision:4,mapId,variant:'Normal',origin:{x:0,y:200}}}))).toBe(true);
     const placed=Object.values(session.state.encounters??{}).find(e=>e.id!==source.id);
     expect(placed).toMatchObject({summary:'**Emboscada**',description:'Segredo do mestre'});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('Shared inventory identification', () => {
+  it('preserves the same item through group, vehicle, and encounter stock while protecting revisions', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({ kind: 'character.create', data: { name: 'Hero' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(run({ kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
+    const instanceId = session.state.characters[characterId]?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run({ kind: 'group.create', data: { name: 'Grupo', description: '', memberIds: [characterId] } }))).toBe(true);
+    const groupId = Object.keys(session.state.groups ?? {})[0] ?? '';
+    const groupData = { groupId, characterId, instanceId, quantity: 1, expectedQuantity: 1 };
+    expect(applied(run({ kind: 'group.transfer', data: { ...groupData, expectedRevision: 1, direction: 'deposit' } }))).toBe(true);
+    const identification = { identified: false, name: 'Corda estranha', description: 'Fibra escura.' };
+    const groupIntent: Intent = { kind: 'inventory.identification', data: { holder: { kind: 'group', id: groupId, revision: 2 }, instanceId, expectedIdentification: null, identification } };
+    expect(rejection(session.handle(ANA.playerId, groupIntent))).toBe('not_allowed');
+    expect(applied(run(groupIntent))).toBe(true);
+    expect(rejection(run(groupIntent))).toBe('rule_violation');
+    expect(session.state.groups?.[groupId]?.inventory.items[0]).toMatchObject({ instanceId, itemId: 'rope', identification });
+    expect(applied(run({ kind: 'group.transfer', data: { ...groupData, expectedRevision: 3, direction: 'withdraw' } }))).toBe(true);
+    expect(applied(run({ kind: 'vehicle.create', data: { name: 'Navio', itemId: 'sailing_ship' } }))).toBe(true);
+    const vehicleId = Object.keys(session.state.vehicles ?? {})[0] ?? '';
+    expect(applied(run({ kind: 'vehicle.update', data: { vehicleId, expectedRevision: 1, name: 'Navio', description: '', hiredCrew: 0, occupants: [{ characterId, role: 'crew', station: '' }] } }))).toBe(true);
+    const cargoData = { vehicleId, characterId, instanceId, quantity: 1, expectedQuantity: 1 };
+    expect(applied(run({ kind: 'vehicle.transfer', data: { ...cargoData, expectedRevision: 2, direction: 'load' } }))).toBe(true);
+    const reveal = { ...identification, identified: true };
+    expect(applied(run({ kind: 'inventory.identification', data: { holder: { kind: 'vehicle', id: vehicleId, revision: 3 }, instanceId, expectedIdentification: identification, identification: reveal } }))).toBe(true);
+    expect(session.state.vehicles?.[vehicleId]?.cargo.items[0]).toMatchObject({ instanceId, itemId: 'rope', identification: reveal });
+    expect(applied(run({ kind: 'vehicle.transfer', data: { ...cargoData, expectedRevision: 4, direction: 'unload' } }))).toBe(true);
+    expect(applied(run({ kind: 'encounter.create', data: { name: 'Tesouro', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const encounterId = Object.keys(session.state.encounters ?? {})[0] ?? '';
+    expect(applied(run({ kind: 'encounter.transfer', data: { encounterId, characterId, expectedRevision: 1, direction: 'deposit', instanceId, quantity: 1, expectedQuantity: 1 } }))).toBe(true);
+    expect(applied(run({ kind: 'inventory.identification', data: { holder: { kind: 'encounter', id: encounterId, revision: 2 }, instanceId, expectedIdentification: reveal, identification } }))).toBe(true);
+    expect(session.state.encounters?.[encounterId]?.inventory.items[0]).toMatchObject({ instanceId, itemId: 'rope', identification });
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });

@@ -96,3 +96,39 @@ test('NPC inventory filters, pins, sections and native container drops respect t
   await expect(playerSheet.locator('[data-tidy-sheet-part="npc-inventory-pins"]')).toHaveCount(0);
   await expect(playerSheet.locator('[data-tidy-section-key="custom:inventory:Suprimentos"]')).toHaveCount(0);
 });
+
+test('NPC item identification is editable by the GM and revealed live to its owner', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Arena identificação');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
+  const token = await tokenOf(gm, 'Vigia');
+  if (!token) throw new Error('Missing NPC');
+  const result = await gm.page.evaluate(tokenId => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'npc.inventory', data: { tokenId, expectedRevision: 0, action: { kind: 'add', itemId: 'ring_of_protection', quantity: 1 } },
+  }), token.id);
+  expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const entry = (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items[0];
+  if (!entry) throw new Error('Missing ring');
+  await (await openHud(gm, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await sheet.locator('button[data-tab="inventory"]').click();
+  const row = sheet.locator('[data-npc-instance-inventory] [data-item-id="' + entry.instanceId + '"]');
+  await row.locator('.tidy-table-row-use-button').click();
+  const gmItem = gm.page.getByRole('dialog', { name: 'Ring of Protection', exact: true });
+  await gmItem.getByLabel('Item identificado', { exact: true }).uncheck();
+  await gmItem.getByLabel('Nome não identificado', { exact: true }).fill('Anel do vigia');
+  await gmItem.getByLabel('Descrição não identificada', { exact: true }).fill('Uma faixa de ferro.');
+  await gmItem.getByRole('button', { name: 'Salvar identificação' }).click();
+  await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcInventory?.inventory.items[0]?.identification?.identified).toBe(false);
+  await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
+  const playerSheet = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
+  await playerSheet.locator('button[data-tab="inventory"]').click();
+  const playerRow = playerSheet.locator('[data-npc-instance-inventory] [data-item-id="' + entry.instanceId + '"]');
+  await expect(playerRow).toContainText('Anel do vigia');
+  await playerRow.locator('.tidy-table-row-use-button').click();
+  const playerItem = player.page.getByRole('dialog', { name: 'Anel do vigia', exact: true });
+  await expect(playerItem).toContainText('Uma faixa de ferro.');
+  await expect(playerItem.getByRole('button', { name: 'Salvar identificação' })).toHaveCount(0);
+  await gmItem.getByLabel('Item identificado', { exact: true }).check();
+  await gmItem.getByRole('button', { name: 'Salvar identificação' }).click();
+  await expect(player.page.getByRole('dialog', { name: 'Ring of Protection', exact: true })).toBeVisible();
+});

@@ -2,7 +2,7 @@ import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
-import type { InventoryLine, DerivedSheet, ItemIdentification } from 'rules-engine';
+import type { InventoryLine, DerivedSheet } from 'rules-engine';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import { inlineRolls } from '../../../shared/protocol/inline-rolls';
 import { inventoryDefinitionProse } from '../../../shared/inventory-definition-prose';
@@ -15,6 +15,7 @@ import { toTidyItemSheetData } from './tidy-item';
 import { actorThemeParent } from './tidy-embedded-theme';
 import { resolveInventoryActivity } from './tidy-item-activities';
 import { sendIntent } from '../store/table';
+import { IdentificationControls } from './InventoryIdentificationControls';
 
 function ItemInstanceControls({ character, line, sheet, state, onClose }: { character: SessionCharacter; line: InventoryLine; sheet: DerivedSheet; state: SessionState; onClose: () => void }) {
   const [draft, setDraft] = useState<{ expected: number; value: string } | null>(null);
@@ -59,50 +60,6 @@ function ItemInstanceControls({ character, line, sheet, state, onClose }: { char
       {using && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => { setUsing(false); }} />}
       <button type="button" className="danger" onClick={() => { confirmThen({ title: `Remover ${line.name} do inventário?`, action: 'Remover', danger: true }, () => void run({ kind: 'inventory.remove', data: base }, onClose)); }}>Remover instância</button>
     </fieldset>
-  </section>;
-}
-
-/** Estado narrativo editável exclusivamente pelo mestre, com conflito explícito. */
-function IdentificationControls({ character, instanceId }: { character: SessionCharacter; instanceId: string }) {
-  const entry = character.inventory.items.find(item => item.instanceId === instanceId);
-  const saved = entry?.identification ?? null;
-  const [draft, setDraft] = useState<{ expected: ItemIdentification | null; value: ItemIdentification } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pending = useRef(false);
-  if (!entry) return null;
-  const conflict = draft !== null && JSON.stringify(draft.expected) !== JSON.stringify(saved);
-  const value = draft?.value ?? saved ?? { identified: true, name: 'Item não identificado', description: '' };
-  const stage = (change: Partial<ItemIdentification>) => {
-    setDraft(previous => ({ expected: previous ? previous.expected : saved, value: { ...(previous?.value ?? value), ...change } }));
-  };
-  const save = async () => {
-    if (!draft || conflict || pending.current || !value.name.trim()) return;
-    pending.current = true; setBusy(true); setError(null);
-    try {
-      const problem = await sendIntent({ kind: 'inventory.update', data: {
-        characterId: character.id, instanceId, identification: { ...value, name: value.name.trim() },
-        expectedIdentification: draft.expected,
-      } });
-      setError(problem);
-      if (!problem) setDraft(null);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  return <section className="stack" aria-label="Identificação do item">
-    <h3>Identificação</h3>
-    <p className="hint">Aparência narrativa desta pilha para jogadores; as regras e os recursos permanecem os mesmos.</p>
-    <form className="stack" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <fieldset disabled={busy || conflict} className="stack">
-        <label className="check"><input type="checkbox" checked={value.identified} onChange={event => { stage({ identified: event.target.checked }); }} /> Item identificado</label>
-        <label>Nome não identificado<input required maxLength={100} value={value.name} onChange={event => { stage({ name: event.target.value }); }} /></label>
-        <label>Descrição não identificada<textarea maxLength={4000} rows={4} value={value.description} onChange={event => { stage({ description: event.target.value }); }} /></label>
-        <div className="row"><button type="submit" disabled={!draft || !value.name.trim()}>Salvar identificação</button>
-        <button type="button" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button></div>
-      </fieldset>
-    </form>
-    {conflict && <p role="alert">Identificação alterada por outra ação. <button type="button" onClick={() => { setDraft(null); }}>Carregar versão atual</button></p>}
-    {error && <p role="alert" className="error">{error}</p>}
   </section>;
 }
 
@@ -181,7 +138,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
     ...(derived.unidentifiedDescription === undefined ? {} : { supportedTabs: ['description'] as const }),
     instancePanel: ctx.canEdit ? <><ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} onClose={onClose} />
-      {ctx.isGm && <IdentificationControls key={item.id+'-identification'} character={ctx.character as unknown as SessionCharacter} instanceId={derived.instanceId} />}
+      {ctx.isGm && original && <IdentificationControls key={item.id+'-identification'} entry={original} holder={{ kind: 'character', id: ctx.character.id }} />}
       {derived.unidentifiedDescription !== undefined && <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p>}</> : undefined };
   return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} themeParent={actorThemeParent({ id: ctx.character.id, type: 'character' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }

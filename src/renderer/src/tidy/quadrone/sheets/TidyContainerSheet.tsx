@@ -3,7 +3,7 @@ import { useConfiguredTabs } from '../settings/sheet-configuration';
 import { TidyTabs } from '../components/TidyTabs';
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
 import { GameIcon } from '../components/GameIcon';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ItemsActionBar, TidyItemTable, TidyItemRow, useItemTableControls } from '../components/TidyItemTable';
 import { calculateRowActionWidthRems } from '../features/row-actions';
 import { containerInventorySections, containerInventoryColumns, containerItemValue, inlineContainerStatus, containerHasMatchingDescendant, canDropIntoContainer } from './container-inventory';
@@ -33,6 +33,7 @@ export interface TidyContainerSheetProps {
   /** Explicit Host-confirmed parent for embedded appearance. */
   themeParent?: EmbeddedThemeParent;
   container: TidyContainerSheetData;
+  identificationPanel?: ReactNode;
   canEdit?: boolean;
   onRemoveItem?: (itemId: string) => void;
   onOpenItem?: (itemId: string) => void;
@@ -67,7 +68,7 @@ export function TidyContainerSheet(props: TidyContainerSheetProps) {
 }
 
 function ContainerSheetInstance({
-  container,themeParent,
+  container,themeParent,identificationPanel,
   canEdit = false,
   onRemoveItem,
   onOpenItem,
@@ -299,6 +300,7 @@ function ContainerSheetInstance({
           <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={setActiveTab}
             cssClass="item-tabs" label="Seções do recipiente" tabContext={sheetCtx} />
         <hr className="golden-fade" />
+        {identificationPanel && <details className="tidy5e-embedded-panel"><summary>Identificação do recipiente</summary>{identificationPanel}</details>}
         <div className="tidy-tab-contents">
             <TidyPersistentTab active={selectedTab === 'contents'} available={tabs.some(tab => tab.id === 'contents')}>
               <div {...tabPanelAttributes('contents', selectedTab === 'contents', 'tidy-tab contents')}>

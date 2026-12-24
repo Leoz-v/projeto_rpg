@@ -249,7 +249,7 @@ export function TidyCharacterSheetHost({
         {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
         {ctx.isGm && ctx.canEdit && <CharacterActorTransfers key={ctx.character.id} characterId={ctx.character.id} view={view} />}
         <ContainerManager inheritCharacterTheme character={ctx.character as unknown as SessionCharacter}
-          sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit}
+          sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit} isGm={ctx.isGm}
           scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
       </>),
 

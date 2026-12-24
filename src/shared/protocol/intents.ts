@@ -146,7 +146,20 @@ const CharacterWeaponAttackSchema = z.strictObject({
   mastery: WeaponMasterySchema.optional(),
 });
 
+export const InventoryIdentificationHolderSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('character'), id: UuidSchema }),
+  z.strictObject({ kind: z.literal('npc'), id: UuidSchema, revision: z.int().positive() }),
+  z.strictObject({ kind: z.literal('group'), id: UuidSchema, revision: z.int().positive() }),
+  z.strictObject({ kind: z.literal('vehicle'), id: UuidSchema, revision: z.int().positive() }),
+  z.strictObject({ kind: z.literal('encounter'), id: UuidSchema, revision: z.int().positive() }),
+]);
+export type InventoryIdentificationHolder = z.infer<typeof InventoryIdentificationHolderSchema>;
+
 export const IntentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('inventory.identification'), data: z.strictObject({
+    holder: InventoryIdentificationHolderSchema, instanceId: InstanceIdSchema,
+    identification: ItemIdentificationSchema, expectedIdentification: ItemIdentificationSchema.nullable(),
+  }) }),
   z.strictObject({ kind: z.literal('item_definition.revise'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive(), patch: PublishedItemMetadataPatchSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.fork'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('item_definition.create'), data: z.strictObject({ definition: DraftItemDefinitionSchema }) }),

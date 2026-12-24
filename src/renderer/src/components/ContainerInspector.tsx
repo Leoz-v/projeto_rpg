@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { IdentificationControls } from './InventoryIdentificationControls';
+import type { InventoryIdentificationHolder } from '../../../shared/protocol';
 import { createPortal } from 'react-dom';
 import type { Inventory } from 'rules-engine';
 import { TidyContainerSheet, TidyItemSheet, TidySettingsScope, type TidyContainerSheetData, type TidyItemSheetData } from '../tidy';
@@ -10,6 +12,7 @@ interface Props {
   container: TidyContainerSheetData;
   inventory: Inventory;
   sourceId: string;
+  identificationOwner?: InventoryIdentificationHolder | undefined;
   themeParent?: EmbeddedThemeParent;
   editable: boolean;
   busy: boolean;
@@ -75,9 +78,9 @@ export function ContainerInspector(props: Props) {
     <button type="button" onClick={back}>Voltar ao recipiente</button>
   </section> : undefined;
   if (!source) return null;
-  const extra = { instancePanel: panel };
+  const extra = { instancePanel: <>{panel}{selected && props.identificationOwner && <IdentificationControls key={selected.instanceId} entry={selected} holder={props.identificationOwner} disabled={busy}/>}</> };
   return createPortal(<TidySettingsScope scope={scope}>
     {item ? <TidyItemSheet key={item.id} item={item} themeParent={containerThemeReference(container.id)} canEdit={false} onClose={back} {...extra} />
-      : <TidyContainerSheet key={container.id} container={container} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} />}
+      : <TidyContainerSheet key={container.id} container={container} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} identificationPanel={props.identificationOwner && <IdentificationControls key={source.shell.instanceId} entry={source.shell} holder={props.identificationOwner} disabled={busy}/>} />}
   </TidySettingsScope>, document.body);
 }

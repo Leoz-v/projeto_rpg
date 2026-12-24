@@ -10,7 +10,7 @@ Em Tidy Quadrone (37992034), o nome e a descrição não identificados aparecem 
 
 ## Alternativas e limites
 
-Não são criadas definições falsas nem regras de identificação ou testes automáticos. O cálculo continua usando o item verdadeiro: esta é a ocultação narrativa da interface, como a apresentação Tidy, **não sigilo do estado de rede**. IDs reais e efeitos derivados podem revelar pistas; esconder a identidade de clientes inspecionando o protocolo exigiria reprojetar a sincronização e derivação da ficha. A edição desta etapa é na raiz do inventário de personagem; transferir para outros estoques conserva a identificação. A edição de NPC/estoque/recipiente e a revisão de apresentação de rolagens, fontes de efeitos e chat permanecem etapas separadas. Não se altera a economia, o uso, a sintonização ou os bônus.
+Não são criadas definições falsas nem regras de identificação ou testes automáticos. O cálculo continua usando o item verdadeiro: esta é a ocultação narrativa da interface, como a apresentação Tidy, **não sigilo do estado de rede**. IDs reais e efeitos derivados podem revelar pistas; esconder a identidade de clientes inspecionando o protocolo exigiria reprojetar a sincronização e derivação da ficha. A edição desta etapa é na raiz do inventário de personagem (ampliada na nota 0348); transferir para outros estoques conserva a identificação. A edição de NPC/estoque/recipiente e a revisão de apresentação de rolagens, fontes de efeitos e chat permanecem etapas separadas. Não se altera a economia, o uso, a sintonização ou os bônus.
 
 ## Consequências
 

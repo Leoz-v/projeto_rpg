@@ -1,0 +1,48 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { Inventory } from 'rules-engine';
+import { toPointer, type IntentData, type PatchOp, type Role } from '../../shared/protocol';
+import { type SessionContext, violation } from './context';
+
+/** Altera apenas a apresentação da instância, em qualquer estoque nativo.
+ * A identidade da cópia, a hierarquia, as cargas e os dados de regras não mudam. */
+export function setInventoryIdentification(ctx: SessionContext, role: Role, data: IntentData<'inventory.identification'>): PatchOp[] {
+  ctx.requireGm(role);
+  const { holder, instanceId, expectedIdentification, identification } = data;
+  function next(original: Inventory): Inventory {
+    const inventory = structuredClone(original);
+    const matches = [...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])].filter(entry => entry.instanceId === instanceId);
+    const entry = matches[0];
+    if (matches.length !== 1 || !entry) throw violation('Item não encontrado neste estoque');
+    if (!isDeepStrictEqual(entry.identification ?? null, expectedIdentification)) throw violation('A identificação mudou; revise antes de salvar');
+    entry.identification = identification;
+    return inventory;
+  }
+  switch (holder.kind) {
+    case 'character': {
+      const character = ctx.current.characters[holder.id];
+      if (!character) throw violation('Personagem não encontrado');
+      return [{ op: 'replace', path: toPointer('characters', holder.id, 'inventory'), value: next(character.inventory) }];
+    }
+    case 'npc': {
+      const token = ctx.token(holder.id);
+      const stock = token.npcInventory;
+      if (!stock || token.characterId !== null || token.monsterId === null || token.summon !== null || token.form || token.shift || stock.revision !== holder.revision) throw violation('Inventário do NPC alterado ou indisponível');
+      return [{ op: 'replace', path: toPointer('tokens', holder.id, 'npcInventory'), value: { ...stock, revision: stock.revision + 1, inventory: next(stock.inventory) } }];
+    }
+    case 'group': {
+      const stock = ctx.current.groups?.[holder.id];
+      if (!stock || stock.revision !== holder.revision) throw violation('Grupo alterado ou removido');
+      return [{ op: 'replace', path: toPointer('groups', holder.id), value: { ...stock, revision: stock.revision + 1, inventory: next(stock.inventory) } }];
+    }
+    case 'vehicle': {
+      const stock = ctx.current.vehicles?.[holder.id];
+      if (!stock || stock.revision !== holder.revision) throw violation('Veículo alterado ou removido');
+      return [{ op: 'replace', path: toPointer('vehicles', holder.id), value: { ...stock, revision: stock.revision + 1, cargo: next(stock.cargo) } }];
+    }
+    case 'encounter': {
+      const stock = ctx.current.encounters?.[holder.id];
+      if (!stock || stock.revision !== holder.revision) throw violation('Encontro alterado ou removido');
+      return [{ op: 'replace', path: toPointer('encounters', holder.id), value: { ...stock, revision: stock.revision + 1, inventory: next(stock.inventory) } }];
+    }
+  }
+}

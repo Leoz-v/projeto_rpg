@@ -327,7 +327,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
       <InventoryLoad load={sheet.inventoryLoad} />
       {isGm && <EncumbranceRuleControl character={character} />}
       <Coins character={character} canEdit={canEdit} onError={setError} />
-      <ContainerManager key={character.id} inheritCharacterTheme={inheritCharacterTheme} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} />
+      <ContainerManager key={character.id} inheritCharacterTheme={inheritCharacterTheme} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} isGm={isGm} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
       ) : (
