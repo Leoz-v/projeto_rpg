@@ -55,6 +55,22 @@ describe('native spell casting controls', () => {
     expect(changeCastingUnit('castingTime','1 minute','month')).toBe('1 month');
   });
 
+  it('round trips fractional numbers and never emits exponent notation', () => {
+    for(const field of ['range','duration','castingTime'] as const) {
+      const value=field==='range'?'0.5 mi': '1.5 hours';
+      const parsed=parseCastingField(field,value);
+      expect(parsed?.amount).toBe(field==='range'?0.5:1.5);
+      const updated=changeCastingAmount(field,value,0.0000002);
+      expect(updated).toMatch(/^0\.0000002 /);
+      expect(parseCastingField(field,updated)?.amount).toBe(0.0000002);
+      expect(changeCastingAmount(field,updated,0)).toBe(updated);
+      expect(changeCastingAmount(field,updated,Number.NaN)).toBe(updated);
+    }
+    expect(changeCastingAmount('duration','1 hour',1.5)).toBe('1.5 hours');
+    expect(changeCastingAmount('range','1 ft',Number.MIN_VALUE)).not.toContain('e-');
+    expect(parseCastingField('range',changeCastingAmount('range','1 ft',Number.MIN_VALUE))?.amount).toBe(Number.MIN_VALUE);
+  });
+
   it('edits balanced conditions on numeric, special and nested expressions without loss', () => {
     expect(parseCastingField('castingTime','1 minute (only at night)')).toMatchObject({unit:'minute',amount:1,condition:'only at night'});
     expect(changeCastingAmount('castingTime','1 minute (only at night)',2)).toBe('2 minutes (only at night)');

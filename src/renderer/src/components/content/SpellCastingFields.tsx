@@ -10,6 +10,7 @@ interface Props {
 /** Compact editor for the existing spell strings; unrecognized values remain editable verbatim. */
 export function SpellCastingField({field,label,value,change,id,issues,disabled,preview,concentration}:Props) {
   const [raw,setRaw]=useState(false);
+  const [quantityDraft,setQuantityDraft]=useState<string>();
   const parsed=parseCastingField(field,value);
   const custom=raw||!parsed;
   const options=castingOptions[field];
@@ -20,6 +21,7 @@ export function SpellCastingField({field,label,value,change,id,issues,disabled,p
   const hasCondition=!custom&&(field!=='duration'||parsed.unit==='special'||parsed.condition!==undefined);
   const pick=(unit:string)=>{
     setRaw(unit==='custom');
+    setQuantityDraft(undefined);
     if(unit!=='custom') {
       const next=changeCastingUnit(field,value,unit,concentration);
       if(next!==value)change(next);
@@ -31,7 +33,7 @@ export function SpellCastingField({field,label,value,change,id,issues,disabled,p
       {preview?<div className="spell-detail-read-value">{value}</div>:
         <div className="spell-casting-controls">
           <div className="spell-casting-unit">
-            {hasAmount&&<input type="number" min={1} step={field==='range'?'any':1} inputMode={field==='range'?'decimal':'numeric'} aria-label={label+' — quantidade'} value={parsed.amount} disabled={disabled} aria-invalid={invalid||undefined} aria-describedby={errorId} onChange={e=> { change(changeCastingAmount(field,value,e.currentTarget.valueAsNumber)); }}/>}
+            {hasAmount&&<input type="number" min={Number.MIN_VALUE} max={Number.MAX_SAFE_INTEGER} step="any" inputMode="decimal" aria-label={label+' — quantidade'} value={quantityDraft??parsed.amount} disabled={disabled} aria-invalid={invalid||undefined} aria-describedby={errorId} onBlur={()=>{setQuantityDraft(undefined);}} onChange={e=> { setQuantityDraft(e.currentTarget.value); const next=changeCastingAmount(field,value,e.currentTarget.valueAsNumber); if(next!==value)change(next); }}/>}
             <select id={id} aria-describedby={errorId} aria-invalid={invalid||undefined} disabled={disabled} value={choice} onChange={e=> { pick(e.currentTarget.value); }}>
               {options.map(option=><option value={option.unit} key={option.unit}>{option.label}</option>)}
               <option value="custom">Texto personalizado</option>

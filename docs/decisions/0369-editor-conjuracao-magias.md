@@ -26,3 +26,10 @@ Os seletores também reconhecem as abreviações de distância mi, m e km do Stu
 Os validadores de reação e a compilação de programas Studio usam a igualdade de alcance numérico exato em pés: 60 ft e 60 feet são indistinguíveis mecanicamente, mas qualificadores, alternativas e outras unidades de distância não liberam a automação restrita. Metamagia de alcance reconhece também as unidades abreviadas, sem traduzir a definição. A forma persistida do schema e o protocolo permanecem iguais.
 
 A conferência do catálogo local encontrou 338/339 tempos, 339/339 alcances e 339/339 durações SRD em controles próprios. No pacote exportado de 392 magias, são 392/392, 391/392 e 389/392 respectivamente. Apenas uma conjuração alternativa SRD e quatro expressões dinâmicas importadas ainda exigem texto personalizado; isso é intencional.
+
+
+## Duração exata e quantidades fracionárias
+
+O motor usa uma interpretação estrita compartilhada por Metamagia e expiração de áreas: segundos, rodadas de seis segundos, minutos, horas, dias e semanas fixas. Decimais que correspondem exatamente a segundos inteiros são aceitos (1.5 hours = 5400 s; 120 seconds = 120 s). Expressões alternativas, fórmulas, condições, meses/anos de calendário e frações abaixo da precisão persistida ficam manuais. Não se extrai mais uma quantidade isolada do meio de uma expressão ambígua. A extensão conserva o limite de 24 horas e apresenta minutos e segundos quando necessário. A área continua descontando o tempo de jogo sob autoridade do Host, sem alterar o contrato de segundos inteiros.
+
+O editor aceita quantidades positivas fracionárias em tempo, alcance e duração, mantém o valor anterior enquanto o usuário apaga ou corrige o campo e serializa a quantidade em decimal por extenso, nunca em notação científica gerada automaticamente. Os subsegundos e as durações de calendário continuam editáveis como conteúdo, sem inventar expiração automática. Nenhuma migração ou mudança de formato persistido é necessária.

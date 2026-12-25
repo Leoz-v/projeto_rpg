@@ -305,6 +305,21 @@ test('spell casting selectors edit canonical native strings and preserve importe
   await expect(editor.getByRole('checkbox',{name:'Concentração',exact:true})).toBeDisabled();
   await editor.getByRole('button',{name:'Salvar',exact:true}).click();
   await expect.poll(record).toMatchObject({revision:7,definition:{duration:'Instantaneous',concentration:false}});
+  const rangeQuantity=editor.getByLabel('Alcance — quantidade',{exact:true});
+  await rangeQuantity.clear();
+  await expect(rangeQuantity).toHaveValue('');
+  await rangeQuantity.fill('0.0000002');
+  expect(await rangeQuantity.evaluate(el=>(el as HTMLInputElement).checkValidity())).toBe(true);
+  await editor.getByLabel('Duração',{exact:true}).selectOption('minute');
+  await editor.getByLabel('Duração — quantidade',{exact:true}).fill('1.5');
+  await editor.getByLabel('Tempo de conjuração — quantidade',{exact:true}).fill('0.5');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:8,definition:{
+    castingTime:'0.5 minutes (only at night (during a new moon))',
+    range:'0.0000002 mi',duration:'1.5 minutes',concentration:false
+  }});
+  await expect(editor.getByLabel('Alcance',{exact:true})).toHaveValue('mile');
+
 
 
   await editor.getByRole('region',{name:'Conjuração',exact:true}).scrollIntoViewIfNeeded();

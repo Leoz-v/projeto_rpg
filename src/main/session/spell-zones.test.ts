@@ -26,7 +26,7 @@ const creature = (id: string) => (id === 'cleric' ? cleric : compendium.creature
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table(restored?: HostSession['state']) {
+function table(restored?: HostSession['state'], greaseDuration?: string) {
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
@@ -40,7 +40,10 @@ function table(restored?: HostSession['state']) {
     monsterHpMax: (id) => creature(id)?.hp.average,
     creature,
     item: (id) => compendium.items.find((x) => x.id === id),
-    spell: (id) => compendium.spells.find((s) => s.id === id),
+    spell: (id) => {
+      const spell = compendium.spells.find((s) => s.id === id);
+      return spell && id === 'grease' && greaseDuration !== undefined ? { ...spell, duration: greaseDuration } : spell;
+    },
   }, restored);
   if (!restored) session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 40, height: 40 } });
   const mapId = Object.keys(session.state.maps)[0] ?? '';
@@ -83,6 +86,24 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     expect(t.next().result.status).toBe('applied');
     expect(Object.values(t.session.state.templates)).toHaveLength(0);
     expect(t.valid()).toBe(true);
+  });
+
+  it('expires fractional durations exactly and leaves formulas manual on the Host', () => {
+    const timed = table(undefined, '1.5 minutes');
+    timed.fight('Goblin');
+    expect(timed.zone('grease', { x: 20, y: 20 }).result.status).toBe('applied');
+    expect(Object.values(timed.session.state.templates)[0]?.lifetime?.remainingSeconds).toBe(90);
+    for (let i = 0; i < 15; i++) expect(timed.next().result.status).toBe('applied');
+    expect(Object.values(timed.session.state.templates)).toHaveLength(0);
+    expect(timed.valid()).toBe(true);
+
+    const manual = table(undefined, '1 + (@item.level - 8) * 7 hour');
+    manual.fight('Goblin');
+    expect(manual.zone('grease', { x: 20, y: 20 }).result.status).toBe('applied');
+    expect(Object.values(manual.session.state.templates)[0]?.lifetime?.remainingSeconds).toBeUndefined();
+    expect(manual.next().result.status).toBe('applied');
+    expect(Object.values(manual.session.state.templates)).toHaveLength(1);
+    expect(manual.valid()).toBe(true);
   });
 
   it('repositioning preserves elapsed duration; manual removal remains available', () => {

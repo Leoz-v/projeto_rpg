@@ -25,8 +25,8 @@ interface CastingValue {
   condition?: string; separator?: string; end?: string;
 }
 
-function validAmount(field:CastingField,n:number):boolean {
-  return Number.isFinite(n)&&n>0&&n<=Number.MAX_SAFE_INTEGER&&(field==='range'||Number.isInteger(n));
+function validAmount(n:number):boolean {
+  return Number.isFinite(n)&&n>0&&n<=Number.MAX_SAFE_INTEGER;
 }
 
 function baseValue(field:CastingField,value:string):CastingValue|undefined {
@@ -38,13 +38,13 @@ function baseValue(field:CastingField,value:string):CastingValue|undefined {
   if(exact)return {unit:exact.unit,base:value};
   const timeUnits='(rounds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?)';
   const m=field==='range'?/^(\d+(?:\.\d+)?) (feet|foot|ft|miles?|mi|met(?:er|re)s?|m|kilomet(?:er|re)s?|km)$/i.exec(value):
-    field==='duration'?new RegExp('^(Concentration(?:,)? (?:up to )?|Up to )?(\\d+) '+timeUnits+'$','i').exec(value):
-      new RegExp('^(\\d+) '+timeUnits+'$','i').exec(value);
+    field==='duration'?new RegExp('^(Concentration(?:,)? (?:up to )?|Up to )?(\\d+(?:\\.\\d+)?) '+timeUnits+'$','i').exec(value):
+      new RegExp('^(\\d+(?:\\.\\d+)?) '+timeUnits+'$','i').exec(value);
   if(!m)return;
   const prefix=field==='duration'?m[1]??'':'';
   const amount=Number(field==='duration'?m[2]:m[1]);
   const spelling=field==='duration'?m[3]:m[2];
-  if(!validAmount(field,amount)||!spelling)return;
+  if(!validAmount(amount)||!spelling)return;
   const lower=spelling.toLowerCase();
   const unit=/^(feet|foot|ft)$/.test(lower)?'feet':/^(mi|miles?)$/.test(lower)?'mile':
     /^(m|met(?:er|re)s?)$/.test(lower)?'meter':/^(km|kilomet(?:er|re)s?)$/.test(lower)?'kilometer':lower.replace(/s$/,'');
@@ -73,7 +73,7 @@ export function parseCastingField(field:CastingField,value:string):CastingValue|
   // following a complete, recognized base expression.
   for(const separator of value.matchAll(/, |\s+\(/g)) {
     const index=separator.index;
-    if(index>80)break;
+    if(index>400)break;
     const mark=separator[0];
     const base=baseValue(field,value.slice(0,index));
     if(!base)continue;
@@ -87,12 +87,18 @@ export function parseCastingField(field:CastingField,value:string):CastingValue|
   return undefined;
 }
 
+function decimalText(amount:number):string {
+  const text=String(amount);
+  const e=/^(\d)(?:\.(\d+))?e-(\d+)$/.exec(text);
+  if(!e?.[1]||!e[3])return text;
+  return '0.'+'0'.repeat(Number(e[3])-1)+e[1]+(e[2]??'');
+}
 function quantityText(unit:string,amount:number,spelling?:string):string {
   const lower=spelling?.toLowerCase();
-  if(spelling&&['ft','mi','m','km'].includes(spelling.toLowerCase()))return String(amount)+' '+spelling;
+  if(spelling&&['ft','mi','m','km'].includes(spelling.toLowerCase()))return decimalText(amount)+' '+spelling;
   const singular=unit==='feet'?(amount===1?'foot':'feet'):
     (unit==='meter'||unit==='kilometer')&&lower?.includes('metre')?unit.replace(/meter$/,'metre'):unit;
-  return String(amount)+' '+(unit==='feet'||amount===1?singular:singular+'s');
+  return decimalText(amount)+' '+(unit==='feet'||amount===1?singular:singular+'s');
 }
 function appendCondition(base:string,parsed:CastingValue|undefined,condition=parsed?.condition):string {
   if(!condition)return base;
@@ -103,7 +109,7 @@ function appendCondition(base:string,parsed:CastingValue|undefined,condition=par
 }
 export function changeCastingAmount(field:CastingField,value:string,amount:number):string {
   const parsed=parseCastingField(field,value);
-  if(parsed?.amount===undefined||!validAmount(field,amount)||amount===parsed.amount)return value;
+  if(parsed?.amount===undefined||!validAmount(amount)||amount===parsed.amount)return value;
   return appendCondition((parsed.prefix??'')+quantityText(parsed.unit,amount,parsed.spelling),parsed);
 }
 export function changeCastingUnit(field:CastingField,value:string,unit:string,concentration=false):string {

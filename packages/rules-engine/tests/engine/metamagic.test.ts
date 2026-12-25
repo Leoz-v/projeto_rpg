@@ -96,6 +96,20 @@ describe('checking the options', () => {
     expect(checkMetamagic(spell('hold_person'), { options: ['heightened'] }, ctx({ castLevel: 2 }))).toMatchObject({ costs: [{ amount: 2 }], freeUsed: false });
   });
 
+  it('uses the same exact duration as area expiration, leaving ambiguous formulae manual', () => {
+    const base=spell('bless');
+    expect(durationMinutes('1.5 hours')).toBe(90);
+    expect(durationMinutes('120 seconds')).toBe(2);
+    expect(durationMinutes('Concentration, up to 0.07 hours')).toBe(4.2);
+    for(const duration of ['1 + (@item.level - 8) * 7 hour','10 minutes or 1 hour','1 hour (only at night)','0.5 seconds']) {
+      expect(durationMinutes(duration)).toBeUndefined();
+      expect(checkMetamagic({...base,duration},{options:['extended']},ctx())).toMatchObject({ok:false});
+    }
+    expect(checkMetamagic({...base,duration:'120 seconds'},{options:['extended']},ctx())).toMatchObject({ok:true,notes:['Metamagic: extended spell (1)','extended spell: dura 4 minuto(s)','extended spell: Vantagem nas salvaguardas para manter a Concentração']});
+    const fraction=checkMetamagic({...base,duration:'70 seconds'},{options:['extended']},ctx());
+    expect(fraction.ok&&fraction.notes).toContain('extended spell: dura 2 minuto(s) e 20 segundo(s)');
+  });
+
   it('Transmuted changes the listed types; Extended reads the duration', () => {
     const parts = resolveSpellParts(spell('ice_storm'), { slotLevel: 4, characterLevel: 7, modifier: 3 });
     const cold = transmuteParts(parts, 'fire');
