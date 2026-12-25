@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildChunkMesh, getUnderlayBlendTable } from '../meshBuilder';
 import { getMaterial } from '../materials';
 import { TerrainGrid, TILE_AUTO_UNDERLAY_OVERRIDE } from '../terrainGrid';
-import { DEFAULT_UNDERLAY_BLEND, normalizeUnderlayBlend, underlayBlendOffsets, UNDERLAY_BLEND_PRESETS } from '../underlayBlend';
+import { DEFAULT_UNDERLAY_BLEND, normalizeUnderlayBlend, scaleUnderlayVariation, underlayBlendOffsets, UNDERLAY_BLEND_PRESETS } from '../underlayBlend';
 import { gridFromMapDocument, interiorGridFromMapDocument, parseMapDocument, serializeMapDocument } from '../../map/mapDocument';
 
 function mixedGrid() {
@@ -49,13 +49,33 @@ describe('terrain base blend appearance', () => {
     expect(buildChunkMesh(grid, 1, 1).colorsAlbedo).toEqual(original.colorsAlbedo);
   });
 
+  it('varies procedural tone and spatial scale independently of material blending', () => {
+    const grid = new TerrainGrid(16, 16);
+    const variation = getMaterial(1).colorVariation;
+    expect(scaleUnderlayVariation(variation, DEFAULT_UNDERLAY_BLEND)).toBe(variation);
+    const base = buildChunkMesh(grid, 0, 0);
+    const settings = { ...DEFAULT_UNDERLAY_BLEND, variationStrength: 180, patchScale: 65 };
+    const scaled = scaleUnderlayVariation(variation, settings);
+    expect(scaled.macroLightness).toBeCloseTo(variation.macroLightness * 1.8);
+    expect(scaled.macroScaleTiles).toBeCloseTo(variation.macroScaleTiles * 0.65);
+    grid.setUnderlayBlend(settings);
+    const organic = buildChunkMesh(grid, 0, 0);
+    expect(organic.colorsAlbedo).not.toEqual(base.colorsAlbedo);
+    expect(organic.positions).toEqual(base.positions);
+    grid.setUnderlayBlend({ ...DEFAULT_UNDERLAY_BLEND, variationStrength: 0 });
+    const uniform = buildChunkMesh(grid, 0, 0);
+    expect(uniform.colorsAlbedo).not.toEqual(organic.colorsAlbedo);
+    expect(normalizeUnderlayBlend({ ...DEFAULT_UNDERLAY_BLEND, variationStrength: 999, patchScale: 0 })).toEqual({ ...DEFAULT_UNDERLAY_BLEND, variationStrength: 200, patchScale: 25 });
+    expect(normalizeUnderlayBlend({ ...DEFAULT_UNDERLAY_BLEND, variationStrength: 100, patchScale: 100 })).toEqual(DEFAULT_UNDERLAY_BLEND);
+  });
+
   it('does not recolor a full shaped overlay when the base blend changes', () => {
     const grid = mixedGrid();
     for (let z = 8; z < 16; z++) for (let x = 8; x < 16; x++) {
       grid.setTileFull(x, z, { underlayId: 1, overlayId: 102, overlayShape: 1, overlayRotation: 0, autoMetadata: 0, autoBaseUnderlayId: 0 });
     }
     const before = buildChunkMesh(grid, 1, 1);
-    grid.setUnderlayBlend({ windowSize: 21, strength: 0 });
+    grid.setUnderlayBlend({ windowSize: 21, strength: 0, variationStrength: 200, patchScale: 25 });
     expect(buildChunkMesh(grid, 1, 1).colorsAlbedo).toEqual(before.colorsAlbedo);
   });
 
@@ -86,10 +106,10 @@ describe('terrain base blend appearance', () => {
     const legacy = parseMapDocument(serializeMapDocument(params));
     expect(legacy.terrain.underlayBlend).toBeUndefined();
     expect(gridFromMapDocument(legacy).underlayBlend).toEqual(DEFAULT_UNDERLAY_BLEND);
-    surface.setUnderlayBlend({ windowSize: 17, strength: 70 });
+    surface.setUnderlayBlend({ windowSize: 17, strength: 70, variationStrength: 175, patchScale: 65 });
     cave.setUnderlayBlend({ windowSize: 3, strength: 0 });
     const doc = parseMapDocument(JSON.parse(JSON.stringify(serializeMapDocument(params))));
-    expect(gridFromMapDocument(doc).underlayBlend).toEqual({ windowSize: 17, strength: 70 });
+    expect(gridFromMapDocument(doc).underlayBlend).toEqual({ windowSize: 17, strength: 70, variationStrength: 175, patchScale: 65 });
     expect(interiorGridFromMapDocument(doc).underlayBlend).toEqual({ windowSize: 3, strength: 0 });
     const invalid = { ...doc, terrain: { ...doc.terrain, underlayBlend: { windowSize: -5, strength: 900 } } };
     expect(parseMapDocument(invalid).terrain.underlayBlend).toEqual({ windowSize: 1, strength: 100 });

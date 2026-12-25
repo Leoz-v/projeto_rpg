@@ -120,6 +120,8 @@ test('terrain blend controls preserve independent layer presets and support undo
   await page.locator('[data-layer="UNDERLAY"]').click();
   const preset = page.locator('#pt-blend-preset');
   await expect(preset).toHaveValue('classic');
+  await expect(preset.locator('option:checked')).toHaveText('Clássico');
+  await expect(preset.locator('option:not([disabled])')).toHaveCount(6);
   await preset.selectOption('wide');
   await expect(page.locator('#pt-blend-window')).toHaveValue('17');
   await page.locator('#pt-blend-strength').press('Home');
@@ -139,6 +141,13 @@ test('terrain blend controls preserve independent layer presets and support undo
   await expect(preset).toHaveValue('classic');
   await page.locator('[data-action="redo"]').click();
   await expect(preset).toHaveValue('subtle');
+  await preset.selectOption('organic');
+  await expect(page.locator('#pt-blend-variation')).toHaveValue('180');
+  await expect(page.locator('#pt-blend-patch-scale')).toHaveValue('65');
+  await page.locator('#pt-blend-variation').press('Home');
+  await expect(preset).toHaveValue('custom');
+  await page.locator('[data-action="undo"]').click();
+  await expect(preset).toHaveValue('organic');
   // Save in the disposable campaign and reopen the editor from the actual map.
   await page.locator('[data-action="vtt-save"]').click();
   await expect(page.getByRole('dialog', { name: 'Editor de mapa 3D' })).toHaveCount(0);
@@ -147,5 +156,7 @@ test('terrain blend controls preserve independent layer presets and support undo
   await page.locator('[data-layer="UNDERLAY"]').click();
   await expect(preset).toHaveValue('wide');
   await page.locator('[data-maplayer="interior"]').click();
-  await expect(preset).toHaveValue('subtle');
+  await expect(preset).toHaveValue('organic');
+  await expect(page.locator('#pt-blend-variation')).toHaveValue('180');
+  await expect(page.locator('#pt-blend-patch-scale')).toHaveValue('65');
 });

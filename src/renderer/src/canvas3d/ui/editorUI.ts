@@ -20,7 +20,7 @@ import {
   TILE_MANUAL_LOCK,
 } from '../terrain/terrainGrid';
 import { OVERLAY_SHAPE_NAMES, getShapeById, overlayShapeLabel } from '../terrain/tileSurface';
-import { MAX_UNDERLAY_BLEND_WINDOW, UNDERLAY_BLEND_PRESETS, sameUnderlayBlend } from '../terrain/underlayBlend';
+import { DEFAULT_VARIATION_PERCENT, MAX_PATCH_SCALE, MAX_UNDERLAY_BLEND_WINDOW, MAX_VARIATION_STRENGTH, MIN_PATCH_SCALE, UNDERLAY_BLEND_PRESETS, sameUnderlayBlend } from '../terrain/underlayBlend';
 import type { MapLayerId } from '../map/mapDocument';
 import { describeSaveTarget } from '../map/mapStorage';
 import type { AssetScalePolicy, WorldLabAssetEntry } from '../render/assetManager';
@@ -1162,6 +1162,15 @@ export class EditorUI {
             <div class="field-row" title="Quanto a mistura de materiais vizinhos altera a cor local"><span>Intensidade</span><strong>${blend.strength}%</strong></div>
             <input type="range" id="pt-blend-strength" aria-label="Intensidade da mescla" min="0" max="100" step="1" value="${blend.strength}" />
           </div>
+          <div class="section-title">Variação de cor</div>
+          <div class="field">
+            <div class="field-row" title="Contraste das manchas naturais de tonalidade, saturação e luminosidade. 0% elimina a variação procedural."><span>Variação das cores</span><strong>${blend.variationStrength ?? DEFAULT_VARIATION_PERCENT}%</strong></div>
+            <input type="range" id="pt-blend-variation" aria-label="Variação das cores do solo" min="0" max="${MAX_VARIATION_STRENGTH}" step="1" value="${blend.variationStrength ?? DEFAULT_VARIATION_PERCENT}" />
+          </div>
+          <div class="field">
+            <div class="field-row" title="Tamanho das manchas de cor; valores menores criam detalhes mais próximos. Não altera o alcance da mescla."><span>Escala das manchas</span><strong>${blend.patchScale ?? DEFAULT_VARIATION_PERCENT}%</strong></div>
+            <input type="range" id="pt-blend-patch-scale" aria-label="Escala das manchas de cor" min="${MIN_PATCH_SCALE}" max="${MAX_PATCH_SCALE}" step="1" value="${blend.patchScale ?? DEFAULT_VARIATION_PERCENT}" />
+          </div>
         </div>` : ''}
 
       ${
@@ -1270,6 +1279,16 @@ export class EditorUI {
     if (strengthInput) {
       strengthInput.oninput = () => { this.updateSliderReadout(strengthInput, `${strengthInput.value}%`); };
       strengthInput.onchange = () => { this.controller.setUnderlayBlend({ ...blend, strength: Number(strengthInput.value) }); };
+    }
+    const variationInput = this.inspectorEl.querySelector<HTMLInputElement>('#pt-blend-variation');
+    if (variationInput) {
+      variationInput.oninput = () => { this.updateSliderReadout(variationInput, `${variationInput.value}%`); };
+      variationInput.onchange = () => { this.controller.setUnderlayBlend({ ...blend, variationStrength: Number(variationInput.value) }); };
+    }
+    const patchScaleInput = this.inspectorEl.querySelector<HTMLInputElement>('#pt-blend-patch-scale');
+    if (patchScaleInput) {
+      patchScaleInput.oninput = () => { this.updateSliderReadout(patchScaleInput, `${patchScaleInput.value}%`); };
+      patchScaleInput.onchange = () => { this.controller.setUnderlayBlend({ ...blend, patchScale: Number(patchScaleInput.value) }); };
     }
     const autoCb = this.inspectorEl.querySelector<HTMLInputElement>('#pt-autotile');
     if (autoCb) {

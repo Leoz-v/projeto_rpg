@@ -42,7 +42,7 @@ import {
   type TerrainMaterialDefinition,
 } from './materials';
 import type { TerrainGrid } from './terrainGrid';
-import { DEFAULT_UNDERLAY_BLEND, underlayBlendOffsets, type UnderlayBlendSettings } from './underlayBlend';
+import { DEFAULT_UNDERLAY_BLEND, scaleUnderlayVariation, underlayBlendOffsets, type UnderlayBlendSettings } from './underlayBlend';
 import { blendCornerValues, cornerWeightsForCode, getTileShape, shapedVertexHeight } from './tileSurface';
 
 export type ChunkColorVariant = 'flat' | 'rs2' | 'albedo' | 'interior';
@@ -333,7 +333,7 @@ function computeTilePigment(
       blended.r,
       blended.g,
       blended.b,
-      blended.variation,
+      scaleUnderlayVariation(blended.variation, grid.underlayBlend),
       tx,
       tz,
       0.5,
