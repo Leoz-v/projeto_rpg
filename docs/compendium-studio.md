@@ -39,7 +39,7 @@ conversor. A extensão declara `contract.version`, `contract.targetSchema`,
 `contract.namespace` e `contentDigest`. O alvo identifica a árvore Git de
 `packages/rules-engine/src/schemas`. O leitor recusa uma revisão desconhecida
 antes de ler as coleções. Pacotes v2 sem a extensão continuam sujeitos à
-validação de cada definição. Uma coleção vazia tem contagem zero, array
+validação de cada definição. O alvo das extensões de fichas de item preserva os identificadores anteriores (nota 0363). Componentes materiais exclusivamente textuais não se tornam requisitos de estoque sem declaração e vínculo explícitos. Uma coleção vazia tem contagem zero, array
 vazio, suplemento vazio e zero no relatório.
 
 O resumo SHA-256 cobre o manifesto sem `contentDigest` e os pares de caminho
