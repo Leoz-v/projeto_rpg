@@ -50,12 +50,12 @@ describe('mapStorage save targets & in-place saving', () => {
   });
 
   it('formats human-readable labels for save targets', () => {
-    expect(describeSaveTarget(null)).toBe('Unsaved');
+    expect(describeSaveTarget(null)).toBe('Não salvo');
     expect(describeSaveTarget({ kind: 'storage', id: 'tavern', storage: 'disk' })).toBe(
       'maps/tavern.vttmap.json'
     );
     expect(describeSaveTarget({ kind: 'storage', id: 'tavern', storage: 'browser' })).toBe(
-      'browser:tavern'
+      'Armazenamento local: tavern'
     );
     const fakeHandle = { name: 'custom-map.vttmap.json' } as MapFileHandle;
     expect(
@@ -107,7 +107,7 @@ describe('mapStorage save targets & in-place saving', () => {
       createWritable: vi.fn(),
     };
 
-    await expect(saveMapToFileHandle(handle, makeSampleDoc())).rejects.toThrow(/permission denied/i);
+    await expect(saveMapToFileHandle(handle, makeSampleDoc())).rejects.toThrow(/permissão de gravação negada/i);
     expect(requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
   });
 
@@ -131,7 +131,7 @@ describe('mapStorage save targets & in-place saving', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.id).toBe('custom_slot');
-    expect(result.locationLabel).toBe('browser storage');
+    expect(result.locationLabel).toBe('armazenamento local');
     expect(result.saveTarget).toEqual({ kind: 'storage', id: 'custom_slot', storage: 'browser' });
 
     const loaded = await loadMapFromStorageWithMeta('custom_slot');

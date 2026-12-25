@@ -1,6 +1,7 @@
 import type { AssetCategory, WorldLabAssetEntry } from '../render/assetManager';
 import { classifyAmbientAnimation } from '../render/objectAnimator';
 import { isWallDecorEntry } from '../render/wallDecoration';
+import { BUNDLED_MODEL_LABELS } from './bundledModelLabels';
 
 export type AssetRoleFilter = 'ALL' | 'WALL' | 'ANIM';
 export type AssetCategoryFilter = 'ALL' | AssetCategory;
@@ -22,8 +23,28 @@ const CATEGORY_LABELS: Record<AssetCategory, string> = {
   nature: 'Natureza',
   prop: 'Objeto',
   creature: 'Criatura',
-  fx: 'FX',
+  fx: 'Efeitos',
 };
+
+const CATEGORY_FULL_LABELS: Record<AssetCategory, string> = {
+  architecture: 'Arquitetura', nature: 'Natureza', prop: 'Objeto', creature: 'Criatura', fx: 'Efeitos',
+};
+
+export function getCategoryLabel(category: AssetCategory): string {
+  return CATEGORY_FULL_LABELS[category];
+}
+
+/** Traduz só o modelo original distribuído com o aplicativo. Não altera o catálogo
+ * nem a heurística que usa nome/chave para reconhecer luzes, cavernas ou colisões. */
+export function getAssetDisplayName(entry: WorldLabAssetEntry): string {
+  const label = Object.hasOwn(BUNDLED_MODEL_LABELS, entry.key) ? BUNDLED_MODEL_LABELS[entry.key] : undefined;
+  return entry.glbUrl.startsWith('vtt-3d://models/') && label && entry.name === label[0] ? label[1] : entry.name;
+}
+
+export function getAssetDisplayTitle(entry: WorldLabAssetEntry): string {
+  const localized = getAssetDisplayName(entry);
+  return localized === entry.name ? localized : localized + ' (' + entry.name + ')';
+}
 
 export function getCategoryShortLabel(category: AssetCategory): string {
   return CATEGORY_LABELS[category];
@@ -46,17 +67,18 @@ export function sanitizeHexColor(value: string | undefined, fallback = '#ffffff'
   return fallback;
 }
 
+const normalizeSearch = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
+
 export function tokenizeSearchQuery(search: string): string[] {
-  return search
+  return normalizeSearch(search)
     .trim()
-    .toLowerCase()
     .split(/\s+/)
     .filter((token) => token.length > 0);
 }
 
 export function matchesAssetSearch(entry: WorldLabAssetEntry, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return true;
-  const haystack = `${entry.name} ${entry.key} ${entry.pack} ${entry.category}`.toLowerCase();
+  const haystack = normalizeSearch(`${entry.name} ${getAssetDisplayName(entry)} ${entry.key} ${entry.pack} ${entry.category} ${getCategoryLabel(entry.category)}`);
   return tokens.every((token) => haystack.includes(token));
 }
 

@@ -37,7 +37,7 @@ export interface LiquidPreset {
 export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   {
     id: 'clear_water',
-    name: 'Clear Water',
+    name: 'Água cristalina',
     hex: 0x3587b8,
     opacity: 0.56,
     roughness: 0.14,
@@ -46,7 +46,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'deep_water',
-    name: 'Deep Water',
+    name: 'Água profunda',
     hex: 0x1d4f7a,
     opacity: 0.72,
     roughness: 0.18,
@@ -55,7 +55,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'swamp_water',
-    name: 'Swamp Water',
+    name: 'Água de pântano',
     hex: 0x355946,
     opacity: 0.74,
     roughness: 0.30,
@@ -64,7 +64,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'sewer_sludge',
-    name: 'Sewer Sludge',
+    name: 'Lodo de esgoto',
     hex: 0x3c4f2b,
     opacity: 0.80,
     roughness: 0.34,
@@ -73,7 +73,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'magma',
-    name: 'Magma / Lava',
+    name: 'Magma / lava',
     hex: 0xc94718,
     opacity: 0.98,
     roughness: 0.45,
@@ -82,7 +82,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'acid',
-    name: 'Toxic Acid',
+    name: 'Ácido tóxico',
     hex: 0x57c922,
     opacity: 0.84,
     roughness: 0.22,
@@ -91,7 +91,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'blood',
-    name: 'Blood Pool',
+    name: 'Poça de sangue',
     hex: 0x7c141a,
     opacity: 0.90,
     roughness: 0.20,
@@ -100,7 +100,7 @@ export const LIQUID_PRESETS: readonly LiquidPreset[] = [
   },
   {
     id: 'oil',
-    name: 'Dark Oil',
+    name: 'Óleo escuro',
     hex: 0x1e2029,
     opacity: 0.94,
     roughness: 0.10,

@@ -242,7 +242,7 @@ export class ToolController {
   showSurfaceGhost = false;
 
   mapId = 'starter-encounter';
-  mapName = 'Starter Encounter';
+  mapName = 'Encontro inicial';
   mapCreatedAt = new Date().toISOString();
   saveTarget: MapSaveTarget | null = null;
 
@@ -649,7 +649,7 @@ export class ToolController {
     const before = this.interiorDepthFeet;
     this.applyInteriorDepthValue(clamped, notify);
     this.editorHistory.push({
-      label: 'Adjust Interior Depth',
+      label: 'Ajustar profundidade do interior',
       mergeKey: 'interiorDepthFeet',
       undo: () => {
         this.applyInteriorDepthValue(before);
@@ -666,7 +666,7 @@ export class ToolController {
     this.lighting.applyPreset(preset);
     const after: LightingSettings = { ...this.lighting.settings };
     this.editorHistory.push({
-      label: `Lighting Preset: ${preset}`,
+      label: 'Alterar predefinição de iluminação',
       undo: () => {
         this.lighting.loadSettings(before);
         this.onStateChange?.();
@@ -685,7 +685,7 @@ export class ToolController {
     this.lighting.patchSettings(patch);
     const after: LightingSettings = { ...this.lighting.settings };
     this.editorHistory.push({
-      label: 'Adjust Environment Lighting',
+      label: 'Ajustar iluminação ambiente',
       mergeKey,
       undo: () => {
         this.lighting.loadSettings(before);
@@ -702,7 +702,7 @@ export class ToolController {
   /** Recomputes all auto-tile overlay shapes on the active layer as an undoable command. */
   resolveAllAutoSeeds(): void {
     const layer = this.activeLayer;
-    const rec = new TerrainStrokeRecorder(this.grid, 'Resolve All Auto-Tile Shapes');
+    const rec = new TerrainStrokeRecorder(this.grid, 'Recalcular formas automáticas');
     resolveAllAutoSeedsOnGrid(this.grid);
     const tx = rec.commit(this.grid);
     this.pushTerrainHistory(layer, tx);
@@ -717,7 +717,7 @@ export class ToolController {
     this.assets.setPlacedCaveVoid(propId, enabled);
     const after = this.assets.snapshotPlaced(propId);
     if (after) {
-      this.recordPropsCommand('Toggle Cave Void', [before], [after]);
+      this.recordPropsCommand('Alternar fundo escuro da caverna', [before], [after]);
     }
     this.onStateChange?.();
   }
@@ -733,7 +733,7 @@ export class ToolController {
     if (this.assetTool.selectedPlacedIds.includes(removed.id)) {
       this.setSelectedPlacedProps(this.assetTool.selectedPlacedIds.filter((id) => id !== removed.id));
     }
-    this.recordPropsCommand('Remove Last Prop', [snap], []);
+    this.recordPropsCommand('Remover último objeto', [snap], []);
     this.refreshSelectionRing();
     this.syncDynamicLights();
     this.scene.fitSunShadows();
@@ -747,7 +747,7 @@ export class ToolController {
     if (layerProps.length === 0) return 0;
     const snapshots = this.snapshotPropsByIds(layerProps.map((p) => p.id));
     this.assets.clearAll(this.activeLayer);
-    this.recordPropsCommand('Clear Layer Props', snapshots, []);
+    this.recordPropsCommand('Limpar objetos da camada', snapshots, []);
     this.selectPlacedProp(null);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
@@ -939,7 +939,7 @@ export class ToolController {
     });
     this.lightTool.selectedLightId = created.id;
     this.lighting.setSelectedCustomLightId(created.id);
-    this.recordCustomLightCommand('Add Point Light', null, created);
+    this.recordCustomLightCommand('Adicionar luz pontual', null, created);
     this.syncDynamicLights();
     this.onStateChange?.();
   }
@@ -973,7 +973,7 @@ export class ToolController {
       this.lightTool.elevationFeet = updated.elevationFeet;
       this.lightTool.flicker = updated.flicker;
     }
-    this.recordCustomLightCommand('Update Point Light', before, updated, `light:update:${id}`);
+    this.recordCustomLightCommand('Editar luz pontual', before, updated, `light:update:${id}`);
     this.syncDynamicLights();
     if (notify) this.onStateChange?.();
   }
@@ -987,7 +987,7 @@ export class ToolController {
       this.lightTool.selectedLightId = null;
       this.lighting.setSelectedCustomLightId(null);
     }
-    this.recordCustomLightCommand('Delete Point Light', before, null);
+    this.recordCustomLightCommand('Excluir luz pontual', before, null);
     this.syncDynamicLights();
     this.onStateChange?.();
   }
@@ -999,7 +999,7 @@ export class ToolController {
     if (!updated) return;
     const after = this.assets.snapshotPlaced(propId);
     if (after) {
-      this.recordPropsCommand('Change Prop Light Color', [before], [after], `prop:lightColor:${propId}`);
+      this.recordPropsCommand('Alterar cor da luz do objeto', [before], [after], `prop:lightColor:${propId}`);
     }
     this.syncDynamicLights();
     if (notify) this.onStateChange?.();
@@ -1099,7 +1099,7 @@ export class ToolController {
     const nextSurface = createGridFromTemplate(options);
     const nextInterior = createDefaultInteriorGrid(width, length);
 
-    const cleanName = options.name.trim() || 'Untitled Map';
+    const cleanName = options.name.trim() || 'Mapa sem nome';
     const now = new Date().toISOString();
 
     this.resetTransientSessionState();
@@ -1246,7 +1246,7 @@ export class ToolController {
   restoreAllHoles(): void {
     if (this.grid.countHoles() === 0) return;
     const layer = this.activeLayer;
-    const rec = new TerrainStrokeRecorder(this.grid, 'Restore All Cutout Holes');
+    const rec = new TerrainStrokeRecorder(this.grid, 'Preencher todas as aberturas');
     for (let tz = 0; tz < this.grid.length; tz++) {
       for (let tx = 0; tx < this.grid.width; tx++) {
         this.grid.setHole(tx, tz, false);
@@ -1260,7 +1260,7 @@ export class ToolController {
 
   clearAllVertexShadows(): void {
     const layer = this.activeLayer;
-    const rec = new TerrainStrokeRecorder(this.grid, 'Clear All Vertex Shadow/AO');
+    const rec = new TerrainStrokeRecorder(this.grid, 'Limpar sombras dos vértices');
     let changed = false;
     for (let vz = 0; vz <= this.grid.length; vz++) {
       for (let vx = 0; vx <= this.grid.width; vx++) {
@@ -1428,7 +1428,7 @@ export class ToolController {
     this.hoveredGizmoAxis = null;
     this.gizmoDrag = null;
     if (removedCount > 0) {
-      this.recordPropsCommand('Delete Prop(s)', before, []);
+      this.recordPropsCommand('Excluir objetos', before, []);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1448,7 +1448,7 @@ export class ToolController {
     }
     if (copies.length > 0) {
       const after = this.snapshotPropsByIds(copies.map((c) => c.id));
-      this.recordPropsCommand('Duplicate Prop(s)', [], after);
+      this.recordPropsCommand('Duplicar objetos', [], after);
       this.setSelectedPlacedProps(copies.map((c) => c.id));
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1549,7 +1549,7 @@ export class ToolController {
         this.assets.setPropDecoration(p.id, decoration);
       }
       const after = this.snapshotPropsByIds(ids);
-      this.recordPropsCommand('Toggle Prop Decoration', before, after);
+      this.recordPropsCommand('Alternar decoração sem colisão', before, after);
     } else {
       this.assetTool.decoration = decoration;
     }
@@ -1608,7 +1608,7 @@ export class ToolController {
         }
       }
       const after = this.snapshotPropsByIds(ids);
-      this.recordPropsCommand('Rotate Props', before, after, `prop:rotate:${axis}`);
+      this.recordPropsCommand('Girar objetos', before, after, `prop:rotate:${axis}`);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1679,7 +1679,7 @@ export class ToolController {
         this.assets.updatePlacedTransform(p.id, { yOffsetFeet });
       }
       const after = this.snapshotPropsByIds(ids);
-      this.recordPropsCommand('Adjust Prop Elevation', before, after, `prop:elev:${ids.join(',')}`);
+      this.recordPropsCommand('Ajustar elevação dos objetos', before, after, `prop:elev:${ids.join(',')}`);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1733,7 +1733,7 @@ export class ToolController {
         this.assets.updatePlacedTransform(p.id, resolvedPatch);
       }
       const after = this.snapshotPropsByIds(ids);
-      this.recordPropsCommand('Transform Prop(s)', before, after, `prop:transform:${ids.join(',')}`);
+      this.recordPropsCommand('Transformar objetos', before, after, `prop:transform:${ids.join(',')}`);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
@@ -1751,7 +1751,7 @@ export class ToolController {
       await this.assets.replacePlacedAsset(id, selectedAsset, preserveScaleOnReplace);
     }
     const after = this.snapshotPropsByIds(ids);
-    this.recordPropsCommand('Replace Prop(s)', before, after);
+    this.recordPropsCommand('Trocar objetos', before, after);
     this.setSelectedPlacedProps(ids, this.assetTool.selectedPlacedId);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
@@ -1768,7 +1768,7 @@ export class ToolController {
     const before = this.snapshotPropsByIds(targetIds);
     await this.assets.replaceAllOfKey(current.entry.key, selectedAsset, preserveScaleOnReplace);
     const after = this.snapshotPropsByIds(targetIds);
-    this.recordPropsCommand('Replace All Matching Props', before, after);
+    this.recordPropsCommand('Trocar todos os objetos do mesmo tipo', before, after);
     this.setSelectedPlacedProps(this.assetTool.selectedPlacedIds, selectedPlacedId);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
@@ -2354,7 +2354,7 @@ export class ToolController {
         if (this.sculpt.mode === 'FLATTEN' || this.sculpt.mode === 'PLATEAU') {
           this.sculpt.flattenTarget = this.grid.getHeight(hit.vertexX, hit.vertexZ);
         }
-        this.strokeRecorder = new TerrainStrokeRecorder(this.grid, `Sculpt: ${this.sculpt.mode}`);
+        this.strokeRecorder = new TerrainStrokeRecorder(this.grid, 'Esculpir relevo');
         if (this.sculpt.mode === 'GRADE') {
           this.gradeStart = { vx: hit.vertexX, vz: hit.vertexZ };
           this.gradeDirtyBounds = null;
@@ -2362,19 +2362,19 @@ export class ToolController {
           this.stampSculpt(hit, e.shiftKey);
         }
       } else if (this.activeTool === 'PAINT') {
-        this.strokeRecorder = new TerrainStrokeRecorder(this.grid, `Paint: ${this.paint.layer}`);
+        this.strokeRecorder = new TerrainStrokeRecorder(this.grid, 'Pintar terreno');
         this.lastPaintTile = null;
         this.stampPaint(hit);
       } else {
         if (this.cliffSubMode === 'hole') {
-          this.strokeRecorder = new TerrainStrokeRecorder(this.grid, `Cutout Hole`);
+          this.strokeRecorder = new TerrainStrokeRecorder(this.grid, 'Recortar terreno');
           this.lastPaintTile = null;
           this.stampHoleBrush(hit, e.shiftKey);
         } else if (this.cliffSubMode === 'shadow') {
-          this.strokeRecorder = new TerrainStrokeRecorder(this.grid, `Shadow / AO`);
+          this.strokeRecorder = new TerrainStrokeRecorder(this.grid, 'Pintar sombra');
           this.stampShadowBrush(hit, e.shiftKey);
         } else {
-          this.strokeRecorder = new TerrainStrokeRecorder(this.grid, `Cliff: ${this.cliff.mode}`);
+          this.strokeRecorder = new TerrainStrokeRecorder(this.grid, 'Pintar penhasco');
           applyCliffBrush(this.grid, hit.tileX, hit.tileZ, this.cliff);
           this.renderer.syncDirtyChunks();
         }
@@ -2401,7 +2401,7 @@ export class ToolController {
         if (before) {
           const after = this.lighting.getCustomLightById(before.id);
           if (after && (after.tileX !== before.tileX || after.tileZ !== before.tileZ)) {
-            this.recordCustomLightCommand('Move Point Light', before, after);
+            this.recordCustomLightCommand('Mover luz pontual', before, after);
           }
         }
         this.syncDynamicLights();
@@ -2424,7 +2424,7 @@ export class ToolController {
           );
         });
         if (changed) {
-          this.recordPropsCommand('Rotate Prop(s)', drag.beforePropSnapshots, after);
+          this.recordPropsCommand('Girar objetos', drag.beforePropSnapshots, after);
         }
         this.refreshSelectionRing();
         this.syncDynamicLights();
@@ -2470,7 +2470,7 @@ export class ToolController {
         this.dragBeforePropSnapshots = [];
         if (moved) {
           const afterSnaps = this.snapshotPropsByIds(beforeSnaps.map((s) => s.id));
-          this.recordPropsCommand('Move Prop(s)', beforeSnaps, afterSnaps);
+          this.recordPropsCommand('Mover objetos', beforeSnaps, afterSnaps);
           this.syncDynamicLights();
           this.scene.fitSunShadows();
           this.onStateChange?.();
@@ -2621,7 +2621,7 @@ export class ToolController {
         this.assets.updatePlacedTransform(p.id, { scaleX: sx, scaleY: sy, scaleZ: sz });
       }
       const after = this.snapshotPropsByIds(ids);
-      this.recordPropsCommand('Scale Props', before, after, `prop:scale:${ids.join(',')}`);
+      this.recordPropsCommand('Escalonar objetos', before, after, `prop:scale:${ids.join(',')}`);
       const primary = this.assets.getById(this.assetTool.selectedPlacedId) ?? selected[selected.length - 1]!;
       this.selectionTransform.scaleX = primary.scaleX;
       this.selectionTransform.scaleY = primary.scaleY;
@@ -2937,7 +2937,7 @@ export class ToolController {
       const removed = target ? this.assets.removeById(target.id) : null;
       if (removed) {
         if (before) {
-          this.recordPropsCommand('Delete Prop', [before], []);
+          this.recordPropsCommand('Excluir objeto', [before], []);
         }
         if (this.assetTool.selectedPlacedIds.includes(removed.id)) {
           const remaining = this.assetTool.selectedPlacedIds.filter((id) => id !== removed.id);
@@ -3056,7 +3056,7 @@ export class ToolController {
           .then(() => {
             const after = this.assets.snapshotPlaced(target.id);
             if (before && after) {
-              this.recordPropsCommand('Replace Prop', [before], [after]);
+              this.recordPropsCommand('Trocar objeto', [before], [after]);
             }
             this.selectPlacedProp(target.id);
             this.syncDynamicLights();
@@ -3086,7 +3086,7 @@ export class ToolController {
         .then((placed) => {
           const after = this.assets.snapshotPlaced(placed.id);
           if (after) {
-            this.recordPropsCommand(`Place ${entry.name}`, [], [after]);
+            this.recordPropsCommand(`Posicionar ${entry.name}`, [], [after]);
           }
           if (this.assetTool.selectedPlacedIds.length > 0) {
             this.assetTool.selectedPlacedId = null;
@@ -3124,7 +3124,7 @@ export class ToolController {
       .then((placed) => {
         const after = this.assets.snapshotPlaced(placed.id);
         if (after) {
-          this.recordPropsCommand(`Place ${entry.name}`, [], [after]);
+          this.recordPropsCommand(`Posicionar ${entry.name}`, [], [after]);
         }
         if (this.assetTool.selectedPlacedIds.length > 0) {
           this.assetTool.selectedPlacedId = null;
@@ -3415,7 +3415,7 @@ export class ToolController {
         this.liquids.updateSurface(id, { preset, opacity: undefined });
       }
       const after = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
-      this.recordLiquidsCommand('Change Liquid Type', before, after);
+      this.recordLiquidsCommand('Alterar tipo de líquido', before, after);
     }
     this.refreshLiquidOverlay();
     this.onStateChange?.();
@@ -3431,7 +3431,7 @@ export class ToolController {
         this.liquids.updateSurface(id, { levelFeet: clamped });
       }
       const after = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
-      this.recordLiquidsCommand('Adjust Liquid Level', before, after, `liquid:level:${targets.join(',')}`);
+      this.recordLiquidsCommand('Ajustar nível do líquido', before, after, `liquid:level:${targets.join(',')}`);
     }
     this.refreshLiquidOverlay();
     if (notify) this.onStateChange?.();
@@ -3451,7 +3451,7 @@ export class ToolController {
         this.liquids.updateSurface(id, { opacity: nextOpacity ?? undefined });
       }
       const after = targets.map((id) => this.liquids.getById(id)).filter((s): s is LiquidSurface => s !== null).map((s) => ({ ...s }));
-      this.recordLiquidsCommand('Adjust Liquid Opacity', before, after, `liquid:opacity:${targets.join(',')}`);
+      this.recordLiquidsCommand('Ajustar opacidade do líquido', before, after, `liquid:opacity:${targets.join(',')}`);
     }
     if (notify) this.onStateChange?.();
   }
@@ -3472,7 +3472,7 @@ export class ToolController {
     );
     const updated = this.liquids.updateSurface(sel.id, clamped);
     if (updated) {
-      this.recordLiquidsCommand('Resize Liquid', [before], [{ ...updated }], `liquid:rect:${sel.id}`);
+      this.recordLiquidsCommand('Redimensionar líquido', [before], [{ ...updated }], `liquid:rect:${sel.id}`);
     }
     this.refreshLiquidOverlay();
     this.onStateChange?.();
@@ -3499,7 +3499,7 @@ export class ToolController {
       levelFeet: this.liquidTool.levelFeet,
       ...(this.liquidTool.opacity !== null ? { opacity: this.liquidTool.opacity } : {}),
     });
-    this.recordLiquidsCommand('Add Liquid Surface', [], [{ ...created }]);
+    this.recordLiquidsCommand('Adicionar superfície de líquido', [], [{ ...created }]);
     this.liquidTool.selectedLiquidId = created.id;
     this.liquidTool.subMode = 'edit';
     this.refreshLiquidOverlay();
@@ -3525,7 +3525,7 @@ export class ToolController {
     if (!next) return null;
     const added = this.liquids.addSurface(next);
     if (recordHistory) {
-      this.recordLiquidsCommand('Continue Liquid Surface', [], [{ ...added }]);
+      this.recordLiquidsCommand('Estender superfície de líquido', [], [{ ...added }]);
     }
     this.liquidTool.selectedLiquidId = added.id;
     this.liquidTool.levelFeet = added.levelFeet;
@@ -3556,7 +3556,7 @@ export class ToolController {
       ...offsetRect,
       id: this.liquids.allocateId(),
     });
-    this.recordLiquidsCommand('Duplicate Liquid Surface', [], [{ ...created }]);
+    this.recordLiquidsCommand('Duplicar superfície de líquido', [], [{ ...created }]);
     this.liquidTool.selectedLiquidId = created.id;
     this.refreshLiquidOverlay();
     this.onStateChange?.();
@@ -3576,7 +3576,7 @@ export class ToolController {
     if (this.liquidTool.selectedLiquidId === id) {
       this.liquidTool.selectedLiquidId = null;
     }
-    this.recordLiquidsCommand('Delete Liquid Surface', [before], []);
+    this.recordLiquidsCommand('Excluir superfície de líquido', [before], []);
     this.refreshLiquidOverlay();
     this.onStateChange?.();
   }
@@ -3968,7 +3968,7 @@ export class ToolController {
         levelFeet: start.levelFeet,
         ...(this.liquidTool.opacity !== null ? { opacity: this.liquidTool.opacity } : {}),
       });
-      this.recordLiquidsCommand('Draw Liquid Surface', [], [{ ...created }]);
+      this.recordLiquidsCommand('Desenhar superfície de líquido', [], [{ ...created }]);
       this.liquidTool.selectedLiquidId = created.id;
       this.refreshLiquidOverlay();
       this.onStateChange?.();
@@ -3983,7 +3983,7 @@ export class ToolController {
       if (current) {
         const before = action.beforeSurface;
         if (!before) {
-          this.recordLiquidsCommand('Continue Liquid Surface', [], [{ ...current }]);
+          this.recordLiquidsCommand('Estender superfície de líquido', [], [{ ...current }]);
         } else if (
           before.x !== current.x ||
           before.z !== current.z ||
@@ -3991,7 +3991,7 @@ export class ToolController {
           before.length !== current.length
         ) {
           this.recordLiquidsCommand(
-            action.kind === 'move' ? 'Move Liquid Surface' : 'Resize Liquid Surface',
+            action.kind === 'move' ? 'Mover superfície de líquido' : 'Redimensionar superfície de líquido',
             [before],
             [{ ...current }]
           );

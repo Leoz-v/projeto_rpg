@@ -16,23 +16,29 @@
  */
 
 export const OVERLAY_SHAPE_NAMES = [
-  'None',
-  'Full',
+  'Nenhuma',
+  'Inteira',
   'Diagonal',
-  'Half',
-  'Corner Small',
-  'Corner Big',
-  'Trapezoid',
-  'Left Semi-Diag Small',
-  'Right Semi-Diag Small',
-  'Left Semi-Diag Big',
-  'Right Semi-Diag Big',
-  'Fan Small',
-  'Fan Big',
+  'Meia célula',
+  'Canto pequeno',
+  'Canto grande',
+  'Trapézio',
+  'Semidiagonal esquerda pequena',
+  'Semidiagonal direita pequena',
+  'Semidiagonal esquerda grande',
+  'Semidiagonal direita grande',
+  'Leque pequeno',
+  'Leque grande',
 ] as const;
 
 export const FIRST_CLIPPED_SHAPE_ID = 13;
 export const LAST_CLIPPED_SHAPE_ID = 27;
+
+/** Nome da forma para a interface; o identificador permanece o do catálogo RS2. */
+export function overlayShapeLabel(id: number): string {
+  if (id >= FIRST_CLIPPED_SHAPE_ID && id <= LAST_CLIPPED_SHAPE_ID) return 'Recorte de quadrantes (' + String(id - FIRST_CLIPPED_SHAPE_ID + 1) + ')';
+  return OVERLAY_SHAPE_NAMES[id] ?? 'Forma desconhecida #' + String(id);
+}
 
 export interface TileVertexSpec {
   readonly u: number;
