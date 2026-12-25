@@ -9,7 +9,7 @@ describe('native effect presentation', () => {
     expect(rows[0]?.name).toBe('+2 em CA');
     expect(rows[0]?.summary).toContain('Quando: (Sem armadura) e (Empunhando escudo)');
     expect(rows[1]).toMatchObject({ name: 'Acerto crítico a partir de 19', summary: 'Mínimo: 19' });
-    expect(rows.map(row => row.summary).join('')).not.toMatch(/[{\[]/);
+    expect(rows.map(row => row.summary).join('')).not.toMatch(/[{[]/);
   });
 
   it('retains the full declared value rather than implying it was evaluated', () => {

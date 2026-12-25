@@ -46,13 +46,14 @@ const lookup = (labels: Readonly<Record<string, string>>, key: string) => Object
 export function effectTargetLabel(target: string): string {
   const [category, id = ''] = target.split('.');
   const ability = Object.hasOwn(ABILITY_LABEL,id) ? ABILITY_LABEL[id as keyof typeof ABILITY_LABEL].long : undefined;
+  const skill = lookup(SKILL_LABEL,id), speed = lookup(SPEEDS,id), attack = lookup(ATTACKS,id);
   return lookup(TARGETS,target) ??
     (category === 'save' && ability ? 'Salvaguarda de ' + ability : undefined) ??
     (category === 'check' && ability ? 'Testes de ' + ability : undefined) ??
-    (category === 'skill' && lookup(SKILL_LABEL,id) ? 'Perícia: ' + lookup(SKILL_LABEL,id) : undefined) ??
-    (category === 'passive' && lookup(SKILL_LABEL,id) ? 'Passiva: ' + lookup(SKILL_LABEL,id) : undefined) ??
-    (category === 'speed' && lookup(SPEEDS,id) ? 'Deslocamento: ' + lookup(SPEEDS,id) : undefined) ??
-    (category === 'attack' || category === 'damage' ? lookup(ATTACKS,id) && (category === 'attack' ? 'Ataque ' : 'Dano ') + lookup(ATTACKS,id) : undefined) ??
+    (category === 'skill' && skill ? 'Perícia: ' + skill : undefined) ??
+    (category === 'passive' && skill ? 'Passiva: ' + skill : undefined) ??
+    (category === 'speed' && speed ? 'Deslocamento: ' + speed : undefined) ??
+    ((category === 'attack' || category === 'damage') && attack ? (category === 'attack' ? 'Ataque ' : 'Dano ') + attack : undefined) ??
     (category === 'damage' ? lookup(DAMAGE_LABEL,id) : undefined) ??
     (category === 'condition' ? lookup(CONDITION_LABEL,id) : undefined) ?? valueLabel(target);
 }
