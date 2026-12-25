@@ -13,7 +13,7 @@ test('native definition artwork is staged, published, downloaded by a player, an
   await openTool(gm,'Compêndio');
   await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
   const hub=gm.page.getByRole('dialog',{name:'Homebrew',exact:true});
-  await hub.getByRole('region',{name:'Itens',exact:true}).getByRole('button',{name:'Editar regras: Kit ilustrado'}).click();
+  await hub.getByRole('region',{name:'Itens',exact:true}).getByRole('button',{name:'Editar ficha: Kit ilustrado'}).click();
   const sheet=gm.page.getByRole('dialog',{name:'Kit ilustrado',exact:true});
   const record=async()=>Object.values((await stateOf(gm)).content??{}).find(entry=>entry.definition.id==='homebrew_artwork_kit');
   await sheet.getByRole('button',{name:'Escolher arte',exact:true}).click();

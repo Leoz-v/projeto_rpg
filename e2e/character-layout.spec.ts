@@ -33,6 +33,9 @@ test('the character action controls scroll with the list and inventory quantitie
   const potion = sheet.locator('.tidy-tab[data-tab="inventory"] .tidy-table-row-v2').filter({
     has: player.page.getByText('Potion of Healing (greater)', { exact: true }),
   });
+  await expect(potion).toHaveAttribute('data-tidy-item-type','consumable');
+  await expect(potion.locator('.cell-context')).toContainText('Poção');
+  await expect(potion.locator('.cell-context')).toContainText('Incomum');
   const quantity = potion.locator('[data-tidy-column-key="quantity"] .character-item-quantity');
   await expect(quantity).toHaveCSS('white-space', 'nowrap');
   await expect(quantity).toContainText('× 12');

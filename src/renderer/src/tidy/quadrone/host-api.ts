@@ -270,7 +270,7 @@ export interface VisionProfile {
 
 export interface InventoryLine {
   unidentifiedDescription?: string;
-  activities?: readonly { id: string; quantity: number; activation: 'carried' | 'equipped' | 'attuned' }[];
+  activities?: readonly { id: string; quantity: number; activation: 'carried' | 'equipped' | 'attuned'; name?: string; uses?: { available: number; max: number } }[];
   instanceId: string;
   name: string;
   kind?: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';
@@ -481,7 +481,7 @@ export interface CharacterSheetView {
   spellDetails?: Readonly<Record<string, TidySpellPresentation>>;
   featureConditionReferences?: Readonly<Record<string, readonly TidyConditionReference[]>>;
   /** Existing optional Host definition projection, used only for presentation. */
-  inventoryDetails?: Readonly<Record<string, { definition: unknown; image?: string; copyDescription?: string }>>;
+  inventoryDetails?: Readonly<Record<string, { definition: unknown; base?: unknown; variantId?: string; image?: string; copyDescription?: string }>>;
   progressionSources?: readonly TidyProgressionSource[];
 }
 

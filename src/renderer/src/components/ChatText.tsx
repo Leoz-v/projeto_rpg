@@ -2,18 +2,19 @@ import { memo, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 // O texto de outras pessoas nunca vira HTML ou links. Só criamos os nós abaixo.
-const inline = /`([^`\n]+)`|\*\*\*(?!\s)([^*\n]+)(?<!\s)\*\*\*|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\b(?:\d{0,3}d(?:100|20|12|10|8|6|4|3)(?:\s*[+−-]\s*\d+)?|(?:CD|DC) \d{1,2})\b/giu;
+const inline = /`([^`\n]+)`|\*\*\*(?!\s)([^*\n]+)(?<!\s)\*\*\*|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|~~([^~\n]+)~~|\b(?:\d{0,3}d(?:100|20|12|10|8|6|4|3)(?:\s*[+−-]\s*\d+)?|(?:CD|DC) \d{1,2})\b/giu;
 
 function formatLine(line: string) {
   const nodes: ReactNode[] = [];
   let from = 0;
   for (const match of line.matchAll(inline)) {
-    const [raw, code, both, bold, italic] = match;
+    const [raw, code, both, bold, italic, strike] = match;
     if (match.index > from) nodes.push(line.slice(from, match.index));
     if (code) nodes.push(<code key={match.index}>{code}</code>);
     else if (both) nodes.push(<strong key={match.index}><em>{both}</em></strong>);
     else if (bold) nodes.push(<strong key={match.index}>{bold}</strong>);
     else if (italic) nodes.push(<em key={match.index}>{italic}</em>);
+    else if (strike) nodes.push(<s key={match.index}>{strike}</s>);
     else nodes.push(<span key={match.index} className="rule-value">{raw}</span>);
     from = match.index + raw.length;
   }
@@ -31,20 +32,39 @@ function paragraph(line: string, rules: boolean) {
 export const ChatText = memo(function ChatText({ text, rules = false }: { text: string; rules?: boolean }) {
   const blocks: ReactNode[] = [];
   let list: ReactNode[] = [];
+  let numbered = false;
+  let nextOrdinal = 1;
   const endList = () => {
-    if (list.length) blocks.push(<ul key={blocks.length}>{list}</ul>);
+    if (list.length) blocks.push(numbered ? <ol key={blocks.length}>{list}</ol> : <ul key={blocks.length}>{list}</ul>);
     list = [];
+    nextOrdinal = 1;
   };
   for (const line of text.split(/\r?\n/u)) {
-    const bullet = /^ *[-*•] +(.+)$/u.exec(line);
-    if (bullet) {
-      list.push(<li key={list.length}>{paragraph(bullet[1] ?? '', rules)}</li>);
+    // Numbered lists, headings and separators are the same small, inert
+    // formatting vocabulary the sheet description editor writes.
+    const row = /^ *(?:[-*+•]|(\d+)\.) +(.+)$/u.exec(line);
+    if (row) {
+      const isNumbered = row[1] !== undefined;
+      if (list.length && numbered !== isNumbered) endList();
+      numbered = isNumbered;
+      const ordinal = Number(row[1]);
+      const validOrdinal = isNumbered && Number.isSafeInteger(ordinal) && ordinal >= 0 && ordinal <= 2147483647;
+      list.push(<li key={list.length} {...(validOrdinal && ordinal !== nextOrdinal ? { value: ordinal } : {})}>{paragraph(row[2] ?? '', rules)}</li>);
+      nextOrdinal = (validOrdinal ? ordinal : nextOrdinal) + 1;
       continue;
     }
     endList();
     const key = blocks.length;
     if (!line.trim()) {
       if (!rules) blocks.push(<br key={key} />);
+    } else if (rules && /^---[ \t]*$/u.test(line)) {
+      blocks.push(<hr key={key} />);
+    } else if (rules && /^#{1,3} +/u.test(line)) {
+      const heading = /^(#{1,3}) +(.+)$/u.exec(line);
+      if (heading?.[2]) {
+        const Heading = heading[1]?.length === 1 ? 'h4' : heading[1]?.length === 2 ? 'h5' : 'h6';
+        blocks.push(<Heading key={key}>{formatLine(heading[2])}</Heading>);
+      } else blocks.push(<p key={key}>{formatLine(line)}</p>);
     } else if (line.startsWith('> ')) {
       blocks.push(<blockquote key={key}>{formatLine(line.slice(2))}</blockquote>);
     } else {
@@ -60,17 +80,20 @@ export const ChatText = memo(function ChatText({ text, rules = false }: { text: 
 export const ChatMessage = memo(function ChatMessage({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const [title, ...sections] = text.split(/\r?\n\r?\n/u);
-  const reference = /^(Característica|Magia): (.+)$/u.exec(title ?? '');
+  const reference = /^(Característica|Magia|Item): (.+)$/u.exec(title ?? '');
   if (!reference || !sections.length) return <ChatText text={text} />;
 
   const spell = reference[1] === 'Magia';
+  const item = reference[1] === 'Item';
   const first = sections[0] ?? '';
-  const metadata = sections.length > 1 || (spell && /^(Truque|\d+º círculo)( · |$)/u.test(first)) ? sections.shift() : undefined;
+  // Physical item shares always begin with prose, not mechanical metadata.
+  // Keep the first paragraph intact, including historical multi-paragraph items.
+  const metadata = !item && (sections.length > 1 || (spell && /^(Truque|\d+º círculo)( · |$)/u.test(first))) ? sections.shift() : undefined;
   const description = sections.join('\n\n');
   const long = description.length > 460 || description.split('\n').length > 8;
   return (
     <article className="shared-rule">
-      <div className="rule-kind"><Icon name={spell ? 'book-open' : 'feather-pointed'} /> {reference[1]}</div>
+      <div className="rule-kind"><Icon name={spell ? 'book-open' : item ? 'cubes' : 'feather-pointed'} /> {reference[1]}</div>
       <h3>{reference[2]}</h3>
       {metadata && <div className="rule-source">{metadata}</div>}
       {description && (

@@ -39,8 +39,8 @@
 .manual:not(.secret) .chat-author small { color: #66523e; }
 
 .chat-text { line-height: 1.45; overflow-wrap: anywhere; }
-.chat-text :is(p, ul, blockquote) { margin: 0; white-space: pre-wrap; }
-.chat-text ul { padding-left: 1.2em; }
+.chat-text :is(p, ul, ol, blockquote) { margin: 0; white-space: pre-wrap; }
+.chat-text :is(ul, ol) { padding-left: 1.2em; }
 .chat-text li::marker { color: var(--accent); }
 .chat-text blockquote {
   border-left: 2px solid var(--brass);
@@ -76,6 +76,9 @@
 .rules-text { font-size: .96rem; padding: 10px 0 0; }
 .chat-text.rules-text > * + * { margin-top: .6em; }
 .rules-text strong { color: var(--crit); }
+.rules-text :is(h4, h5, h6) { margin: 0; color: var(--accent); font: 600 1rem/1.35 var(--display); }
+.rules-text :is(h5, h6) { font-size: .94rem; }
+.rules-text hr { border: 0; border-top: 1px solid var(--edge); }
 .shared-rule .rules-text { margin-top: 10px; border-top: 1px solid var(--edge); }
 .rule-preview { max-height: 11rem; overflow: hidden; mask-image: linear-gradient(black 83%, transparent); }
 .shared-rule button.link { margin-top: 10px; }

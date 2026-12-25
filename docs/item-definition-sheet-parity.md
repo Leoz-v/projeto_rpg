@@ -52,6 +52,12 @@ Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`,
 - O dono autorizado pode personalizar uma cópia identificada no inventário e em recipientes do personagem; identificação continua reservada ao mestre. O Host exige autorização e valida o arquivo.
 - O alvo do contrato Studio foi atualizado para a árvore atual, mantendo os alvos anteriores. Pacotes textuais continuam legados (0363).
 
+## Usabilidade após a revisão (0364)
+
+- Rascunhos de qualquer tipo físico abrem a mesma ficha de regras nativas. Campos básicos são diretos, com controles de custo/moeda, dano, alcance e propriedades integrados e barra de ação persistente; revisão de texto de publicado usa a aba Descrição.
+- O compartilhamento usa cartão de regras no chat, com título, formatação segura e expansão da descrição. O inventário apresenta classificação, raridade e descrição visíveis da cópia, sem expor a definição oculta; reservas independentes e cargas continuam distintas. Revelar um item pode mudar sua seção sem fechar sua ficha.
+- Não há novo schema, protocolo, licença ou alteração de permissões.
+
 ## Limites gerais
 
 Não há paridade literal com o Foundry: enriquecimento por UUID/documento, documentos de atividades/efeitos/avanços com flags e macros arbitrárias não são trocados por campos fictícios. O override de ferramenta e teste da cópia identificada no inventário principal estão disponíveis (0355). O NPC conserva seus controles próprios de proficiência e equipamento. A identificação narrativa da instância (notas 0347–0348) já permite nome/descrição alternativos e revelação pelo mestre em personagens, NPCs, recipientes e estoques coletivos; não é sigilo de protocolo. A ficha de definição não substitui as operações reais de inventário, preparação de magia, recursos consumidos e cálculo da ficha. Mantêm-se as limitações da importação de conteúdo e do formato portátil de regras descritas na nota 0345. Essas diferenças são de modelo do VTT, não controles esquecidos.

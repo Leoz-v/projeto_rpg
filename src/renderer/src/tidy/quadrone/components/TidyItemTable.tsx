@@ -210,8 +210,8 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
     {controls.canConfigure && panelActive && renameTheme && customTitle && typeof document!=='undefined' && createPortal(<SectionSelectorDialog itemName={customTitle} currentSection={customTitle} availableSections={[...new Set(Object.values(controls.customSections.assignments))]} initialTheme={renameTheme} onSelectSection={name=>{if(current() && latest.current.controls.canConfigure)latest.current.controls.customSections.renameSection(sectionKey,name);}} onClose={()=>setRenameTheme(null)}/>,document.body)}
   </section>;
 }
-export function TidyItemRow({ id, kind, name, icon, image, artwork: customArtwork, subtitle, equipped, expanded, onExpand, onUse, iconExpands = true, useLabel, useIcon, useExpanded, onOpen, onDragStart, onContextMenu, state, columns = [], cell, actions, actionWidthRems = 0, summary, afterRow, className = '' }: {
-  id: string; kind: string; name: string; icon: string; image?: string; artwork?: ReactNode; subtitle?: ReactNode; equipped?: boolean;
+export function TidyItemRow({ id, kind, name, icon, image, artwork: customArtwork, subtitle, expandLabel, equipped, expanded, onExpand, onUse, iconExpands = true, useLabel, useIcon, useExpanded, onOpen, onDragStart, onContextMenu, state, columns = [], cell, actions, actionWidthRems = 0, summary, afterRow, className = '' }: {
+  id: string; kind: string; name: string; icon: string; image?: string; artwork?: ReactNode; subtitle?: ReactNode; expandLabel?: string; equipped?: boolean;
   expanded?: boolean; onExpand?: () => void; onUse?: () => void; iconExpands?: boolean; useLabel?: string; useIcon?: string; useExpanded?: boolean; onOpen?: () => void; onDragStart?: DragEventHandler<HTMLButtonElement>; onContextMenu?: MouseEventHandler<HTMLDivElement>; state?: ReactNode;
   columns?: readonly ItemColumn[]; cell?: (key: string) => ReactNode; actions?: ReactNode; actionWidthRems?: number;
   summary?: ReactNode; afterRow?: ReactNode; className?: string;
@@ -238,7 +238,7 @@ export function TidyItemRow({ id, kind, name, icon, image, artwork: customArtwor
         <span className="roll-prompt"><i className={onUse ? (useIcon ?? 'fa-solid fa-dice-d20') : 'fa-solid fa-book-open'} aria-hidden="true" /></span>
       </TooltipButton>}
       <div className="tidy-table-cell primary item-label text-cell">
-        {onExpand ? <TooltipButton type="button" className="unbutton item-name" title={name} aria-expanded={expanded} draggable={!!onDragStart} onDragStart={onDragStart} onClick={onExpand}>
+        {onExpand ? <TooltipButton type="button" className="unbutton item-name" title={name} aria-label={expandLabel} aria-description={expandLabel&&typeof subtitle==='string'?subtitle:undefined} aria-expanded={expanded} draggable={!!onDragStart} onDragStart={onDragStart} onClick={onExpand}>
           <span className="cell-text"><span className="cell-name">{name}</span>{subtitle && <span className="cell-context">{subtitle}</span>}</span>
           <span className={`row-detail-expand-indicator ${expanded ? 'expanded' : 'collapsed'}`}><i className="fa-solid fa-angle-right expand-indicator" /></span>
         </TooltipButton> : <span className="item-name"><span className="cell-text"><span className="cell-name">{name}</span>{subtitle && <span className="cell-context">{subtitle}</span>}</span></span>}

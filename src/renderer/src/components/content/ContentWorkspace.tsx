@@ -69,7 +69,7 @@ export function affectedCharacters(state: TableView['state'], definitionId: stri
   return Object.values(state.characters).filter(c => JSON.stringify(c.steps).includes(needle)).map(c => c.name);
 }
 
-export function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void }) {
+export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details' }: { initialTab?: DefinitionTab; view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void }) {
   // Só as alterações locais e a revisão em que começaram; sem elas, a tela mostra a versão do Host.
   const [edit, setEdit] = useState<{ value: JsonValue; base: number; artwork?: string|null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -190,10 +190,10 @@ export function ContentSheet({ view, record, editor, refs, onClose }: { view: Ta
   const size = (key: string): number => Array.isArray(object[key]) ? object[key].length : 0;
   const levelGrants = Array.isArray(object.levels) ? object.levels.reduce<number>((total, row) => total + (isObject(row) && Array.isArray(row.grants) ? row.grants.length : 0), 0) : 0;
   const counts = { advancement: levelGrants + size('grants') + size('startingGrants') + size('multiclassGrants'),
-    activities: size('resolution') + ['reaction', 'use', 'casting', 'summon', 'shape'].filter(key => object[key] !== undefined).length,
+    activities: size('resolution') + size('activities') + ['reaction', 'use', 'casting', 'summon', 'shape'].filter(key => object[key] !== undefined).length,
     effects: size('effects') };
   const nameError = issues.get('name')?.join(' · ');
-  return <TidyItemSheet item={item} initialTab="details" onClose={close} nativeDefinitionEditor={{
+  return <TidyItemSheet item={item} initialTab={initialTab} onClose={close} nativeDefinitionEditor={{
     label: `Editar ${editor.label.toLowerCase()}`, controls: <div className="content-editor native-definition-controls">{controls}</div>,
     artworkControls:<div className="flexcol">
       <button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{void chooseArtwork();}}>{artwork?'Trocar arte':'Escolher arte'}</button>

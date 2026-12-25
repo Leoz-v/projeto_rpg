@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { chatAuthors } from './ChatAuthor';
 import { ChatMessage } from './ChatText';
+import { itemSheetChatMessage } from '../tidy/quadrone/features/item-description-chat';
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMessage, { text }));
 
@@ -23,6 +24,38 @@ describe('chat presentation', () => {
     expect(html).toContain('class="rule-value">CD 15');
     expect(html).toContain('<p>Segundo parágrafo.</p>');
     expect(render('Magia: posso usar?')).not.toContain('<article');
+  });
+
+  it('renders shared items like spell cards while retaining all description paragraphs', () => {
+    const text = itemSheetChatMessage({ name: 'Kit de viagem', description: 'Old description', chatDescription:
+      '**Primeira parte.**\r\n\r\n# Usos\r\n1. *Abrir*\r\n3. Rolar 2d6\r\n- ~~Descartado~~\r\n---\r\n> Fim <img src="javascript:document.body.dataset.injected=1">' });
+    const html = render(text);
+    expect(html).toContain('<article class="shared-rule">');
+    expect(html).toContain('<h3>Kit de viagem</h3>');
+    expect(html).toContain('<strong>Primeira parte.</strong>');
+    expect(html).toContain('<h4>Usos</h4>');
+    expect(html).toContain('<ol><li><em>Abrir</em></li><li value="3">');
+    expect(html).toContain('class="rule-value">2d6');
+    expect(html).toContain('<ul><li><s>Descartado</s></li></ul>');
+    expect(html).toContain('<hr/>');
+    expect(html).toContain('&lt;img');
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('Old description');
+    expect(html).not.toContain('rule-source');
+    expect(html).not.toContain('roll-outcome');
+  });
+
+  it('renders only unidentified item prose, never the GM name or chat override', () => {
+    const text = itemSheetChatMessage({ name: 'Segredo', description: 'Mecânica secreta', chatDescription: 'Outra descrição secreta' },
+      { identified: false, name: 'Anel antigo', description: '**Metal escuro.**\n\nUma pedra.' });
+    const html = render(text);
+    expect(html).toContain('<h3>Anel antigo</h3>');
+    expect(html).toContain('<strong>Metal escuro.</strong>');
+    expect(html).toContain('<p>Uma pedra.</p>');
+    expect(html).not.toContain('Segredo');
+    expect(html).not.toContain('secreta');
+    expect(render('Item: sem contexto')).not.toContain('<article');
+    expect(render('Item: Livro\n\n' + 'Muito texto. '.repeat(50))).toContain('Ler descrição completa');
   });
 
   it('shows markup as text and never turns a typed outcome into an official result', () => {
