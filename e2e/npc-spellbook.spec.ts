@@ -32,6 +32,8 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.locator('.school .tidy-item-school-icon')).toBeVisible();
   await expect(details.locator('.spell-classes')).toContainText('Wizard');
   await expect(details.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
+  await expect(details.getByRole('button',{name:'Criar cópia editável',exact:true})).toBeVisible();
+  await expect(details.getByRole('button',{name:'Organizar referência',exact:true})).toBeVisible();
   await expect(details.getByLabel('Usos da magia')).toContainText('2/2');
   await expect(details.locator('.spell-method-text')).toHaveText('Usos limitados');
   await expect(details.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('9d6 Fogo');

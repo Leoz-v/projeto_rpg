@@ -64,6 +64,7 @@ test('the player browses the SRD by name, source and category without editing to
   await fireballSheet.getByTitle('Mudar para tema escuro').click();
   await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
+  await expect(fireballSheet.getByRole('button',{name:'Criar cópia editável',exact:true})).toHaveCount(0);
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
   await library.getByLabel('Categoria').selectOption('creatures');
   await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
@@ -78,6 +79,19 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(player.page.getByRole('button', { name: 'Homebrew', exact: true })).toHaveCount(0);
 });
 
+
+test('GM receives explicit editable-copy access on a catalog spell sheet', async ({hostedTable:{gm}}) => {
+  await openTool(gm,'Compêndio');
+  const library=gm.page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByRole('button',{name:'Ver todas as entradas'}).click();
+  await library.getByLabel('Buscar no compêndio').fill('fireball');
+  await library.getByLabel('Categoria').selectOption('spells');
+  const card=library.getByRole('list',{name:'Entradas do compêndio'}).locator('.compendium-sheet-card').filter({has:gm.page.getByText('Fireball',{exact:true})});
+  await card.dblclick();
+  const sheet=gm.page.getByRole('dialog',{name:'Fireball',exact:true});
+  await expect(sheet.getByRole('button',{name:'Criar cópia editável',exact:true})).toBeVisible();
+  await expect(sheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
+});
 
 async function pointerDrag(source: Locator, target: Locator) {
   await source.scrollIntoViewIfNeeded();

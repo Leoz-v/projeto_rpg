@@ -17,7 +17,7 @@ import {
   type InventoryLine as TidyInventoryLine,
 } from '../tidy';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
-import { MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
+import { publishedContent, MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
 import { AdjustmentEditor, Adjustments, NewAdjustment } from './Adjustments';
 import type { CharacterSettingsMode } from './tidy-settings-choices';
@@ -83,6 +83,7 @@ export function TidyCharacterSheetHost({
   floating?: boolean;
   onClose: () => void;
 }) {
+  const catalogRevision = useMemo(() => JSON.stringify([publishedContent(view.state.content).map(record=>[record.id,record.revision]), view.state.compendiumPackages?.map(pkg=>pkg.revision)]), [view.state.content, view.state.compendiumPackages]);
   const manual = useManualSheetThrow();
   const rolls = useRoller(characterId, manual.prepare);
 
@@ -409,6 +410,7 @@ export function TidyCharacterSheetHost({
     <>
     <TidyCharacterSheet
       view={view}
+      catalogRevision={catalogRevision}
       characterId={characterId}
       floating={floating}
       onClose={onClose}

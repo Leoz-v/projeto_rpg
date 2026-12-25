@@ -82,6 +82,8 @@ export interface TidyItemSheetProps {
   /** Edit local organization without granting permission to mutate a compendium definition. */
   referenceEditor?: { controls: ReactNode; onExit: () => void } | undefined;
   referencePreparation?: ReactNode;
+  /** Host-owned definition access, separate from organizing this reference. */
+  referenceDefinitionAction?: ReactNode;
   /** Direct Quadrone sidebar section controls; authority stays in the reference owner. */
   onReferenceSection?: (kind: 'sheet' | 'actions') => void;
   floating?: boolean;
@@ -185,6 +187,7 @@ function ItemSheetInstance({
   renderActivityControls,
   referenceEditor,
   referencePreparation,
+  referenceDefinitionAction,
   onReferenceSection,
   floating = false,
   onClose,
@@ -325,6 +328,7 @@ function ItemSheetInstance({
       canEdit={canEdit && onChange !== undefined || !!referenceEditor || !!nativeDefinitionEditor}
       unlocked={item.reference ? referenceUnlocked : unlocked || nativeUnlocked}
       editInSidebar={!!item.reference || isSpell}
+      {...(isSpell && item.reference && referenceEditor ? { modeLabels: { locked: "Organizar referência", unlocked: "Encerrar organização da referência" } } : {})}
       itemHeaderLabel={isSpell && item.spellHeader?.publication ? <div className="tidy-spell-publication" title={item.spellHeader.publication}>{item.spellHeader.publication}</div> : undefined}
       onToggleUnlocked={() => {
         if (editMode) referenceEditor?.onExit();
@@ -338,6 +342,7 @@ function ItemSheetInstance({
         <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} spellMethod={item.spellHeader?.method}
           {...(isSpell && nativeUnlocked && nativeDefinitionEditor?.onChooseArtwork ? { onEdit: nativeDefinitionEditor.onChooseArtwork, editDisabled: nativeDefinitionEditor.disabled } : {})} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
+        {referenceDefinitionAction}
         {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
           {item.equipped !== undefined && (

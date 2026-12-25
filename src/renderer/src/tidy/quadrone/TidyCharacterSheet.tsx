@@ -80,6 +80,8 @@ function CloseCharacterEditInteractions({ unlocked }: { unlocked: boolean }) {
 export interface TidyCharacterSheetProps {
   view: TableView;
   characterId: string;
+  /** Published definitions can change without altering the character record. */
+  catalogRevision?: string;
   onClose: () => void;
   /** When true, omits the full-screen modal backdrop so the sheet fits inside a floating window manager. */
   floating?: boolean;
@@ -171,6 +173,7 @@ export function TidyCharacterSheet(props: TidyCharacterSheetProps) {
 function CharacterSheetInstance({
   view,
   characterId,
+  catalogRevision = "",
   onClose,
   floating = false,
   api = tidy5eProjetoRpgApi,
@@ -180,7 +183,7 @@ function CharacterSheetInstance({
   const record = view.state.characters[characterId];
   const isGm = view.info.role === 'gm';
   const canEdit = record !== undefined && (isGm || record.ownerId === view.info.playerId);
-  const revision = useMemo(() => JSON.stringify(record ?? null), [record]);
+  const revision = useMemo(() => JSON.stringify([record ?? null, catalogRevision]), [record, catalogRevision]);
   useTidyExtensions(api);
   const load = useSheet(api, characterId, revision);
 

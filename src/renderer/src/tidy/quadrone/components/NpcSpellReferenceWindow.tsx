@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SpellReferenceDefinitionActions } from '../../../components/content/SpellReferenceDefinitionActions';
 import type { MonsterSpellEntry, SessionToken, CreatureData } from '../host-api';
 import type { TidyTheme } from '../types';
 import { TidyItemSheet } from '../sheets/TidyItemSheet';
@@ -31,6 +32,7 @@ export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescri
     sidebar: [...item.reference.sidebar, { title: 'Seções', rows: [{ label: 'Magias', value: section }, ...(statblockControls ? [{label:'Ações',value:statblockSection??'Padrão'}] : [])] }] } } : item;
   return <>
     <TidyItemSheet item={live} canEdit={false} api={api} themeParent={{ id: sheetId, documentName: 'Actor', type: 'npc' }}
+      referenceDefinitionAction={entry.presentation?.publication ? <SpellReferenceDefinitionActions spellId={entry.spellId}/> : undefined}
       onClose={onClose} rollDescription={rollDescription} onReferenceSection={assignmentId && controls.canConfigure ? kind=>setChooseSection(kind==='actions'?'statblock':'spellbook') : undefined} referenceEditor={assignmentId && controls.canConfigure ? {
         onExit: () => setChooseSection(null), controls: <><button type="button" className="button button-secondary"
           onClick={() => setChooseSection('spellbook')}>Escolher seção.</button>{statblockControls?.canConfigure && <button type="button" className="button button-secondary" onClick={()=>setChooseSection('statblock')}>Escolher seção de ações…</button>}</>,

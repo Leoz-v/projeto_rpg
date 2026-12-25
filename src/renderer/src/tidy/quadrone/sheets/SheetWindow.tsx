@@ -32,6 +32,7 @@ export interface SheetWindowProps {
   canEdit?: boolean;
   unlocked?: boolean;
   onToggleUnlocked?: () => void;
+  modeLabels?: { locked: string; unlocked: string };
   editInSidebar?: boolean;
   editInTitle?: boolean;
   compactActorHeader?: boolean;
@@ -66,6 +67,7 @@ export function SheetWindow({
   canEdit = false,
   unlocked = false,
   onToggleUnlocked,
+  modeLabels,
   editInSidebar = false,
   editInTitle = false,
   compactActorHeader = false,
@@ -86,7 +88,7 @@ export function SheetWindow({
   useSheetEscape(root, floating, onClose);
   useModalFocus(root, !floating && !suspended);
 
-  const modeLabel = unlocked ? 'Alternar para Modo Jogo' : 'Alternar para Modo Edição';
+  const modeLabel = unlocked ? (modeLabels?.unlocked ?? 'Alternar para Modo Jogo') : (modeLabels?.locked ?? 'Alternar para Modo Edição');
   const modeToggle = canEdit && onToggleUnlocked && (
     <button type="button" className={`header-control${unlocked ? ' active' : ''}${editInSidebar ? ' item-reference-lock' : ''}${compactActorHeader ? ' npc-mode-toggle' : ''}`}
       title={modeLabel} aria-label={editInSidebar || editInTitle ? modeLabel : undefined} aria-pressed={unlocked} onClick={onToggleUnlocked}>
