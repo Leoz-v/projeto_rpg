@@ -287,7 +287,7 @@ export class MapModalsController {
 
           <div class="grid-2">
             <div class="field">
-              <div class="field-row"><span>Piso</span></div>
+              <div class="field-row"><span title="Material que preenche o terreno inicial, sob os revestimentos">Solo base</span></div>
               <select id="nm-underlay">
                 ${underlays
                   .map(

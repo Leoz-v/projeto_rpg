@@ -121,7 +121,7 @@ function describeAutoMeta(meta: number): string {
   if ((meta & TILE_AUTO_SEED) !== 0) tags.push('Semente');
   if ((meta & TILE_AUTO_GENERATED) !== 0) tags.push('Borda');
   if ((meta & TILE_MANUAL_LOCK) !== 0) tags.push('Travado');
-  if ((meta & TILE_AUTO_UNDERLAY_OVERRIDE) !== 0) tags.push('Substrato');
+  if ((meta & TILE_AUTO_UNDERLAY_OVERRIDE) !== 0) tags.push('Solo ajustado');
   return tags.length > 0 ? tags.join('+') : '';
 }
 
@@ -1007,8 +1007,8 @@ export class EditorUI {
           <select id="sc-mask-mode">
             <option value="ALL" ${s.maskMode === 'ALL' ? 'selected' : ''}>Todos os vértices</option>
             <option value="HEIGHT" ${s.maskMode === 'HEIGHT' ? 'selected' : ''}>Faixa de altura</option>
-            <option value="UNDERLAY" ${s.maskMode === 'UNDERLAY' ? 'selected' : ''}>Mesmo piso</option>
-            <option value="OVERLAY" ${s.maskMode === 'OVERLAY' ? 'selected' : ''}>Mesma cobertura</option>
+            <option value="UNDERLAY" ${s.maskMode === 'UNDERLAY' ? 'selected' : ''}>Por material do solo base</option>
+            <option value="OVERLAY" ${s.maskMode === 'OVERLAY' ? 'selected' : ''}>Por material do revestimento</option>
           </select>
         </div>
         ${
@@ -1118,9 +1118,16 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">Camada de pintura</div>
         <div class="grid-3">
-          <button class="btn small ${p.layer === 'UNDERLAY' ? 'active' : ''}" data-layer="UNDERLAY">Piso</button>
-          <button class="btn small ${p.layer === 'OVERLAY' ? 'active' : ''}" data-layer="OVERLAY">Cobertura</button>
-          <button class="btn small ${p.layer === 'ERASE_OVERLAY' ? 'active' : ''}" data-layer="ERASE_OVERLAY">Apagar</button>
+          <button class="btn small ${p.layer === 'UNDERLAY' ? 'active' : ''}" data-layer="UNDERLAY" title="Pintar o solo base, com transições suaves entre materiais vizinhos">Solo base</button>
+          <button class="btn small ${p.layer === 'OVERLAY' ? 'active' : ''}" data-layer="OVERLAY" title="Aplicar um revestimento sobre o solo base, com contornos definidos">Revestimento</button>
+          <button class="btn small ${p.layer === 'ERASE_OVERLAY' ? 'active' : ''}" data-layer="ERASE_OVERLAY" title="Remover apenas o revestimento, preservando o solo base">Apagar</button>
+        </div>
+        <div class="hint-box">
+          ${p.layer === 'UNDERLAY'
+            ? 'Pinte o solo base: grama, terra, areia ou rocha, com transições suaves.'
+            : p.layer === 'OVERLAY'
+              ? 'Aplique materiais sobre o solo base, como caminhos, pisos ou trechos de grama, com formas e bordas definidas.'
+              : 'Remova o revestimento para expor o solo base.'}
         </div>
         <div class="grid-2">
           <button class="btn small ${p.brushShape === 'CIRCLE' ? 'active' : ''}" data-bshape="CIRCLE">Círculo</button>
@@ -1137,7 +1144,7 @@ export class EditorUI {
           ? `
         <div class="section">
           <div class="section-title">
-            <span>Formas e pisos automáticos</span>
+            <span>Formas do revestimento</span>
             <span>${p.autoTile ? 'Auto' : 'Manual'}</span>
           </div>
           <label class="checkbox-row">
@@ -1170,7 +1177,7 @@ export class EditorUI {
                 })
                 .join('')}
             </div>`
-                : `<div class="hint-box">Apagar no modo manual remove a cobertura e limpa bloqueios manuais diretamente.</div>`
+                : `<div class="hint-box">No modo manual, apagar remove o revestimento e limpa os bloqueios de forma.</div>`
           }
         </div>`
           : ''
@@ -1181,7 +1188,7 @@ export class EditorUI {
           ? `
         <div class="section">
           <div class="section-title">
-            <span>${p.layer === 'UNDERLAY' ? 'Pisos mesclados' : 'Coberturas com formas'}</span>
+            <span>${p.layer === 'UNDERLAY' ? 'Materiais do solo base' : 'Materiais de revestimento'}</span>
             <span>${mats.length}</span>
           </div>
           <div class="swatch-grid">
@@ -3024,7 +3031,7 @@ export class EditorUI {
         this.statusLeftEl.innerHTML = `<span>Passe o mouse sobre o terreno · <strong>1 célula = 5 ft (1,5 m)</strong></span>`;
       } else {
         const uName = getMaterial(telemetry.underlayId).name;
-        const oName = telemetry.overlayId > 0 ? getMaterial(telemetry.overlayId).name : 'Nenhuma';
+        const oName = telemetry.overlayId > 0 ? getMaterial(telemetry.overlayId).name : 'Nenhum';
         const shapeName =
           telemetry.overlayId > 0
             ? `${overlayShapeLabel(telemetry.overlayShape)} ${telemetry.overlayRotation * 90}°`
@@ -3039,8 +3046,8 @@ export class EditorUI {
           <span>Célula <span class="status-val">(${telemetry.hit.tileX}, ${telemetry.hit.tileZ})</span>${holeBadge}</span>
           <span>Vértice <span class="status-val">(${telemetry.hit.vertexX}, ${telemetry.hit.vertexZ})</span></span>
           <span>Elevação <span class="status-val">${formatEditorNumber(telemetry.elevationFeet, 1)} ft / ${formatEditorNumber(telemetry.elevationMeters, 2)} m</span></span>
-          <span>Piso <span class="status-val">${uName}</span></span>
-          <span>Cobertura <span class="status-val">${oName}${shapeName ? ` (${shapeName})` : ''}${metaTag ? ` [${metaTag}]` : ''}</span></span>
+          <span>Solo base <span class="status-val">${uName}</span></span>
+          <span>Revestimento <span class="status-val">${oName}${shapeName ? ` (${shapeName})` : ''}${metaTag ? ` [${metaTag}]` : ''}</span></span>
           ${aoBadge}
         `;
       }
