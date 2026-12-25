@@ -1,5 +1,5 @@
 import { CONSUMABLE_SUBTYPE_LABEL, CONSUMABLE_TYPE_LABEL } from '../../../../shared/consumable-presentation';
-import { SKILL_LABEL } from '../sheet-labels';
+import { MASTERY_LABEL, SKILL_LABEL } from '../sheet-labels';
 import { variantKey, type JsonSchema } from './schema-form';
 
 /**
@@ -61,13 +61,13 @@ const FIELDS: Record<string, string> = {
   lootType: 'Categoria de saque', lootSubtype: 'Subtipo de saque', trinket: 'Entrada na tabela de bugigangas',
   attunement: 'Sintonização', rarity: 'Raridade', charges: 'Cargas', variants: 'Variantes', casting: 'Conjuração pelo item',
   consumable: 'Consumível', activities: 'Atividades de uso', costs: 'Custos adicionais', resourceId: 'Identificador do recurso', time: 'Tempo de ativação', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
-  checkBonus: 'Bônus próprio de teste',
+  checkBonus: 'Bônus próprio de teste', focus:'Foco de conjuração', contents:'Conteúdo do pacote', mount:'Montaria', vehicle:'Veículo', service:'Serviço', utilize:'Utilização', craft:'Fabricação',
   mastery: 'Maestria', ammunition: 'Munição', versatileDice: 'Dano com duas mãos', regain: 'Recuperação',
   regainDice: 'Dados recuperados ao amanhecer', lastCharge: 'Ao gastar a última carga', scroll: 'Pergaminho',
 };
 
 const VALUES: Record<string, string> = {
-  ...CONSUMABLE_TYPE_LABEL, ...CONSUMABLE_SUBTYPE_LABEL,
+  ...CONSUMABLE_TYPE_LABEL, ...CONSUMABLE_SUBTYPE_LABEL, ...MASTERY_LABEL,
   // Itens (nota 0248)
   art: 'Objeto de arte', gem: 'Gema', junk: 'Bugiganga', trade: 'Mercadoria', treasure: 'Tesouro',
   skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
@@ -75,6 +75,7 @@ const VALUES: Record<string, string> = {
   material: 'Material do inventário', spell_slot: 'Espaço de magia', pact_slot: 'Espaço de Pacto',
   carried: 'Carregado', equipped: 'Equipado', attuned: 'Sintonizado', weapon: 'Arma', armor: 'Armadura', gear: 'Equipamento',
   magic_item: 'Item mágico', common: 'Comum', uncommon: 'Incomum', rare: 'Raro', very_rare: 'Muito raro', artifact: 'Artefato',
+  arcane:'Arcano', druidic:'Druídico', holy_symbol:'Símbolo sagrado', simple:'Simples', martial:'Marcial', melee:'Corpo a corpo', ranged:'À distância', light:'Leve', heavy:'Pesada', shield:'Escudo', artisan:'Artesão', gaming_set:'Jogo', musical_instrument:'Instrumento musical',
   wondrous: 'Item maravilhoso', potion: 'Poção', ring: 'Anel', rod: 'Bastão', staff: 'Cajado', wand: 'Varinha',
   // Concessões
   effect: 'Efeito', feature: 'Característica', feat: 'Talento', choice: 'Escolha', ability_increase: 'Aumento de atributo',

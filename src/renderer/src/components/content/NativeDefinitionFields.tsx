@@ -1,6 +1,7 @@
 import { CONSUMABLE_SUBTYPES, type ConsumableType } from 'rules-engine/schemas';
 import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../shared/consumable-presentation';
 import { useState } from 'react';
+import { DirectItemField, ItemCostFields, ItemRangeFields, ItemDamageFields, ItemProperties, changePhysicalItemField, itemFieldRelevant, DIRECT_ITEM_FIELDS } from './PhysicalItemFields';
 import { SheetProse } from '../../tidy/quadrone/components/SheetProse';
 import { SheetProseEditor } from '../../tidy/quadrone/components/SheetProseEditor';
 import { CollapsibleSheetDescription } from '../../tidy/quadrone/components/CollapsibleSheetDescription';
@@ -24,7 +25,7 @@ const GROUPS: Partial<Record<ContentKind, readonly Group[]>> = {
   class: [group('Dados da classe', 'details', 'hitDie', 'primaryAbilities', 'primaryAbilityMode'), group('Conjuração', 'details', 'spellcasting'), group('Primeira classe e multiclasse', 'advancement', 'startingGrants', 'multiclassGrants'), LEVELS],
   subclass: [group('Classe de origem', 'details', 'classId'), LEVELS],
   spell: [group('Detalhes da magia', 'details', 'level', 'school', 'classes'), group('Conjuração', 'details', 'castingTime', 'range', 'duration', 'components', 'concentration', 'ritual'), group('Suprimentos materiais', 'details', 'materialRequirements'), group('Resolução', 'activities', 'resolution', 'reaction', 'cantripUpgrade'), group('Área e apresentação no mapa', 'activities', 'area', 'animation'), group('Invocação e transformação', 'activities', 'summon', 'shape')],
-  item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Classificação de saque', 'details', 'lootType', 'lootSubtype', 'trinket'), group('Classificação de consumível', 'details', 'consumable', 'consumableType', 'consumableSubtype'), group('Propriedades e utilização', 'details', 'category', 'attackKind', 'properties', 'mastery', 'range', 'reach', 'ammunition', 'damage', 'versatileDice', 'strength', 'ability', 'checkBonus', 'utilize', 'craft', 'focus', 'contents', 'mount', 'vehicle', 'service', 'base', 'variants'), group('Usos e conjuração', 'activities', 'use', 'activities', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
+  item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Classificação', 'details', 'category', 'lootType', 'lootSubtype', 'trinket', 'consumable', 'consumableType', 'consumableSubtype'), group('Arma e combate', 'details', 'attackKind', 'damage', 'properties', 'mastery', 'range', 'reach', 'ammunition', 'versatileDice', 'strength'), group('Ferramenta e utilização', 'details', 'ability', 'checkBonus', 'utilize', 'craft', 'focus'), group('Conteúdo e base', 'details', 'contents', 'mount', 'vehicle', 'service', 'base', 'variants'), group('Usos e conjuração', 'activities', 'use', 'activities', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
 };
 
 export function supportsNativeDefinition(kind: ContentKind): boolean { return GROUPS[kind] !== undefined; }
@@ -134,10 +135,11 @@ function NativeDescription({field='description',value,change,remove,disabled,iss
 export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,idPrefix,tab}: Props) {
   const shape=definitionShape(root,draft);
   const source=isObject(draft)?draft:{};
-  const groups=definitionGroups(kind,shape).filter(entry=>entry.tab===tab);
+  const physical=kind==='item';
+  const groups=definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>physical&&tab==='details'?{...entry,fields:entry.fields.filter(key=>itemFieldRelevant(source,key)||issues.has(key))}:entry).filter(entry=>entry.fields.length);
   const variants=variantsOf(root,root);
   const discriminator=discriminatorOf(variants);
-  return <fieldset className="content-editor native-definition-fields stack" disabled={disabled}>
+  return <fieldset className={'content-editor native-definition-fields stack'+(physical?' native-physical-editor':'')} disabled={disabled}>
     {tab==='details'&&discriminator==='kind'&&<label className="definition-kind-row">Tipo
       <select value={variantIndex(variants,discriminator,draft)} onChange={event=>{
         const variant=variants[Number(event.target.value)];
@@ -146,9 +148,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
     </label>}
     {groups.map(entry=>{
       if(entry.fields.length===1&&entry.fields[0]==='levels'&&shape.properties?.levels) return <LevelProgression key={entry.title} node={shape.properties.levels} root={root} value={source.levels} change={next=> { change({...source,levels:next}); }} disabled={disabled} issues={issues} idPrefix={idPrefix}/>;
-      return <section className="tidy-table definition-field-section" key={entry.title}>
-        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell header-label-cell primary"><h3>{entry.title}</h3></div></header>
-        <div className="definition-fields-body">
+      const body=<div className={'definition-fields-body'+(physical&&tab==='details'?' native-item-field-grid':'')}>
           {entry.fields.map(key=>{
             const node=shape.properties?.[key];
             if(!node) return null;
@@ -156,6 +156,14 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
             const present=Object.hasOwn(source,key);
             const required=shape.required?.includes(key)===true;
             const resolved=resolve(node,root);
+            if(physical&&tab==='details') {
+              if(!itemFieldRelevant(source,key)&&!issues.has(key))return null;
+              if(key==='cost')return <ItemCostFields key={key} source={source} change={change} issues={issues} idPrefix={idPrefix}/>;
+              if(key==='range'&&source.kind==='weapon')return <ItemRangeFields key={key} source={source} change={change} issues={issues} idPrefix={idPrefix}/>;
+              if(key==='damage'&&source.kind==='weapon')return <ItemDamageFields key={key} node={node} root={root} source={source} change={change} issues={issues} idPrefix={idPrefix}/>;
+              if(key==='properties')return <ItemProperties key={key} node={node} root={root} source={source} change={change} issues={issues}/>;
+              if(DIRECT_ITEM_FIELDS.has(key)&&(!required||present))return <div key={key} data-item-field={key}><DirectItemField field={key} node={node} root={root} source={source} change={change} issues={issues} idPrefix={idPrefix}/></div>;
+            }
             if(key==='consumableType'||key==='consumableSubtype') {
               if(source.consumable!==true) return null;
               const choices=key==='consumableType'?Object.entries(CONSUMABLE_TYPE_LABEL):
@@ -169,21 +177,28 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
                 }}><option value="">Não declarado</option>{choices.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
               </label>{issues.get(key)?.map((message,i)=><p className="error" key={i}>{message}</p>)}</div>;
             }
-            if((key==='description'||key==='chatDescription')&&resolved.type==='string'&&(present||required)) return <NativeDescription key={key} field={key} value={typeof source[key]==='string'?source[key]:''}
-              change={next=>{change({...source,[key]:next});}} {...(!required?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
+            if((key==='description'||key==='chatDescription')&&resolved.type==='string'&&(present||required||physical)) return <NativeDescription key={key} field={key} value={typeof source[key]==='string'?source[key]:''}
+              change={next=>{change(physical&&next===''&&!required?replaceDefinitionGroup(source,[key],{}):{...source,[key]:next});}} {...(!required&&present?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
               disabled={disabled} issues={issues} idPrefix={idPrefix} maxLength={resolved.maxLength}/>;
             if(TABLE_FIELDS.has(key)||isDeclarationList(node,root)) return <DeclarationTable key={key} node={node} root={root} value={source[key]} path={[key]} change={next=>{change({...source,[key]:next});}} disabled={disabled} issues={issues} idPrefix={idPrefix}/>;
-            if(!present&&!required&&resolved.default===undefined) return <div className="definition-optional-field" key={key} data-item-field={key==='cost'?'price':key}>
+            if(!present&&!required&&resolved.default===undefined) return <div className={'definition-optional-field'+(physical&&tab==='details'?' native-item-field-wide':'')} key={key} data-item-field={key==='cost'?'price':key}>
               <span>{label}</span><button type="button" className="button button-secondary" aria-label={'Adicionar '+label} onClick={()=>{change({...source,[key]:initialDeclaration(node,root)});}}><i className="fas fa-plus" aria-hidden="true"/> Adicionar</button>
               {issues.get(key)?.map((message,i)=><p className="error" key={i}>{message}</p>)}
             </div>;
-            return <div className="definition-field" key={key} data-item-field={key==='cost'?'price':key}>
+            return <div className={'definition-field'+(physical&&tab==='details'&&(!!resolved.properties||isDeclarationList(node,root)||['utilize','craft'].includes(key))?' native-item-field-wide':'')} key={key} data-item-field={key==='cost'?'price':key}>
               <NativeDeclarationEditor node={node} root={root} value={present?source[key]:defaultFor(node,root)} path={[key]} label={label}
-                disabled={disabled} issues={issues} idPrefix={idPrefix} change={next=>{change(key==='consumable'&&next===false?{...replaceDefinitionGroup(source,['consumableType','consumableSubtype'],{}),[key]:next}:{...source,[key]:next});}}/>
+                disabled={disabled} issues={issues} idPrefix={idPrefix} change={next=>{change(physical?changePhysicalItemField(source,key,next):{...source,[key]:next});}}/>
               {!required&&present&&resolved.default===undefined&&<button type="button" className="link danger schema-remove-optional" aria-label={'Remover '+label} onClick={()=>{change(replaceDefinitionGroup(source,[key],{}));}}>Remover</button>}
             </div>;
           })}
-        </div>
+        </div>;
+      const advanced=physical&&tab==='details'&&entry.title==='Conteúdo e base';
+      const configured=entry.fields.some(key=>{const value=source[key];return Array.isArray(value)?value.length>0:value!==undefined;});
+      const invalid=entry.fields.some(key=>[...issues.keys()].some(issue=>issue===key||issue.startsWith(key+'.')));
+      return advanced?<details className="tidy-table definition-field-section native-item-advanced" key={entry.title} open={configured||invalid||undefined}>
+        <summary className="tidy-table-header-row theme-dark"><h3>Conteúdo, base e opções avançadas</h3></summary>{body}
+      </details>:<section className="tidy-table definition-field-section" key={entry.title}>
+        <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell header-label-cell primary"><h3>{entry.title}</h3></div></header>{body}
       </section>;
     })}
     {!groups.length&&<p className="empty-state-container">Nenhuma configuração deste tipo.</p>}

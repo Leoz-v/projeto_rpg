@@ -31,10 +31,21 @@ test('shared rules, player signatures and formatted messages survive the trip to
   }
   await say(gm, 'Magia: Acid Splash\n\nTruque · Action · 60 feet · V, S\n\nEach creature must make a Dexterity saving throw or take 1d6 Acid damage.\nCantrip Upgrade. The damage increases by 1d6.');
   await expect(chat(player).locator('.shared-rule strong')).toHaveText('Cantrip Upgrade.');
+  await say(gm, 'Item: Kit de viagem\n\n**Primeira parte.**\n\n# Usos\n1. *Abrir*\n2. Rolar 2d6\n- ~~Descartado~~');
+  for (const person of [gm, player]) {
+    const item = chat(person).locator('.shared-rule').filter({ has: person.page.getByRole('heading', { name: 'Kit de viagem', exact: true }) });
+    await expect(item.locator('.rule-kind')).toHaveText('Item');
+    await expect(item.locator('.rules-text p strong')).toHaveText('Primeira parte.');
+    await expect(item.locator('h4')).toHaveText('Usos');
+    await expect(item.locator('ol li em')).toHaveText('Abrir');
+    await expect(item.locator('.rule-value')).toHaveText('2d6');
+    await expect(item.locator('ul li s')).toHaveText('Descartado');
+    await expect(item.locator('.rule-source')).toHaveCount(0);
+  }
   await say(player, '> Eu seguro a corda!\n- *Ana*\n- <img src="user">');
-  await expect(chat(gm).locator('.chat-text blockquote')).toHaveText('Eu seguro a corda!');
-  await expect(chat(gm).locator('.chat-text li em')).toHaveText('Ana');
-  await expect(chat(gm).locator('.chat-text li').last()).toHaveText('<img src="user">');
+  await expect(chat(gm).locator('.entry.message > .chat-text blockquote')).toHaveText('Eu seguro a corda!');
+  await expect(chat(gm).locator('.entry.message > .chat-text li em')).toHaveText('Ana');
+  await expect(chat(gm).locator('.entry.message > .chat-text li').last()).toHaveText('<img src="user">');
   await expect(chat(gm).locator('.chat-text img')).toHaveCount(0);
   await box.fill('Luz\nNevoeiro');
   await box.selectText();

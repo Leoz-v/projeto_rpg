@@ -1,7 +1,6 @@
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
-import { consumableTypeOf, lootTypeOf } from 'rules-engine/schemas';
 import {
   CONTENT_KIND_LABEL,
   HomebrewRestoreConditionSchema,
@@ -17,22 +16,21 @@ import {
   type Intent,
 } from '../../../../shared/protocol';
 import { confirmThen } from '../../store/confirm';
-import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from '../../tidy';
+import { TidyItemSheet, TidySettingsScope, itemSheetChatMessage, type TidyItemDefinitionSaveResult } from '../../tidy';
 import { EffectStudioButton } from '../effects/EffectStudio';
 import { EntryContextMenu, type ContextMenuItem, type ContextMenuState } from '../EntryContextMenu';
 import { Icon } from '../Icon';
 import { SettingsWindow } from '../SettingsWindow';
 import {
   ammunitionOptions,
-  definitionSaveIntent,
   magicBaseOptions,
   newHomebrewDefinition,
-  publishedDefinitionSaveIntent,
-  toTidyDefinition,
   type HomebrewItemKind,
 } from '../tidy-definition';
 import { BatchContentPublish } from './BatchContentPublish';
 import { CONTENT_EDITORS, ITEM_EDITOR, contentEditorOf, newContentId } from './content-kinds';
+import { nativeReferencePreview, projectPayload } from './CompendiumEntrySheet';
+import { sendIntent } from '../../store/table';
 import { ContentSheet, useContentRefs } from './ContentWorkspace';
 import type { JsonValue } from './schema-form';
 
@@ -151,7 +149,6 @@ const NAV_GROUPS: readonly { name: string; items: readonly HomebrewSection[] }[]
   { name: 'Efeitos visuais', items: ['effects'] },
 ];
 
-const ITEM_INSTANCE_HINT_DRAFT = 'Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Armadura: CA base leve 11–14, média 12–16, pesada 14–18; escudo bônus 1–3. Limite de DES na média 0–3, FOR na pesada 1–20; Furtividade opcional. Categoria fixa. Ferramenta: categoria e atributo nativo (str, dex, con, int, wis, cha); sem bônus arbitrários. Arma, armadura ou escudo mágico: edite somente Bônus Mágico (1–3); a base SRD é fixa. Pergaminho: círculo fixo e magia escolhida no inventário; edite somente os dados descritivos. Arma à distância: munição fixa, gasto manual; edite dano, alcance e categoria à distância. Poção de restauração: condições fixadas na criação, exibidas para consulta; edite somente dados descritivos. Poção de recuperação: círculo máximo fixo de 1–3, somente quem usa. Óleo de arma: bônus fixo 1–3, arma própria em combate, até o início do próximo turno. Invocação: criatura fixa escolhida na criação; uma ativa por definição, 30 ft, duração manual. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.';
 
 async function sendIntentResult(intent: Intent): Promise<TidyItemDefinitionSaveResult> {
   try {
@@ -529,7 +526,7 @@ export function HomebrewWindow({
   const [openContentId, setOpenContentId] = useState<string | null>(null);
   // TidyItemSheet state (item drafts + published item view/text revision)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [editPublishedItem, setEditPublishedItem] = useState(false);
+  const [openContentTab, setOpenContentTab] = useState<'details'|'description'>('details');
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -576,8 +573,11 @@ export function HomebrewWindow({
 
   const draftsItems = itemDrafts(view.state);
   const publishedItemsMap = publishedItems(view.state);
-  const itemDraftRecord = selectedItemId ? draftsItems[selectedItemId] : undefined;
-  const itemSheetRecord = itemDraftRecord ?? (selectedItemId ? publishedItemsMap[selectedItemId] : undefined);
+  const itemSheetRecord = selectedItemId ? publishedItemsMap[selectedItemId] : undefined;
+  const itemPayload = itemSheetRecord ? {kind:'item' as const,definition:itemSheetRecord.definition} : undefined;
+  const itemArtwork = selectedItemId ? view.state.content?.[selectedItemId]?.artwork : undefined;
+  const itemPreview = itemPayload ? projectPayload(itemPayload, itemArtwork ? 'vtt-asset://'+itemArtwork : undefined, refs) : undefined;
+  const itemDefinitionPreview = nativeReferencePreview(itemPayload,refs);
   const openContentRecord = openContentId ? view.state.content?.[openContentId] : undefined;
   const openContentEditor = openContentRecord ? contentEditorOf(openContentRecord.kind) : undefined;
   const isItemRulesEdit = openContentRecord?.kind === 'item';
@@ -610,34 +610,14 @@ export function HomebrewWindow({
     }
   }
 
-  async function saveItemSheet(request: TidyItemDefinitionSaveRequest): Promise<TidyItemDefinitionSaveResult> {
-    if (!itemSheetRecord || (!itemDraftRecord && !editPublishedItem) || pending.current) {
-      return { ok: false, message: 'Definição indisponível.' };
-    }
-    const translated = itemDraftRecord
-      ? definitionSaveIntent(itemDraftRecord, request)
-      : publishedDefinitionSaveIntent(itemSheetRecord, request);
-    if (!translated.ok) return translated;
-    pending.current = true;
-    try {
-      return await sendIntentResult(translated.intent);
-    } finally {
-      pending.current = false;
-    }
-  }
-
   function openCreatorFor(kind: ContentKind) {
     setCreatorKind(kind);
     setSection('create');
   }
 
   function openRecordEditor(record: ContentRecord) {
-    if (record.kind === 'item' && !(record.status === 'draft' && (lootTypeOf(record.definition) || record.definition.kind === 'gear' && consumableTypeOf(record.definition) || record.definition.kind === 'magic_item' && record.definition.consumableType))) {
-      setEditPublishedItem(false);
-      setSelectedItemId(record.id);
-    } else {
-      setOpenContentId(record.id);
-    }
+    if (record.kind === 'item' && record.status === 'published') setSelectedItemId(record.id);
+    else setOpenContentId(record.id);
   }
 
   const hasActiveFilters = statusFilter !== 'all' || kindFilter !== 'all' || search.trim().length > 0;
@@ -850,7 +830,6 @@ export function HomebrewWindow({
                                     if (isDraft) {
                                       items.push(
                                         { id: 'detail', label: 'Detalhes (editar ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { openRecordEditor(record); } },
-                                        { id: 'rules', label: 'Editar regras', icon: 'gear', disabled: sheetBusy, onSelect: () => { setOpenContentId(record.id); } },
                                         {
                                           id: 'publish', label: 'Publicar', icon: 'upload', disabled: sheetBusy || !itemPublishValid || atItemPublishLimit,
                                           onSelect: () => {
@@ -872,8 +851,8 @@ export function HomebrewWindow({
                                       );
                                     } else {
                                       items.push(
-                                        { id: 'detail', label: 'Detalhes (ver ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { setEditPublishedItem(false); setSelectedItemId(record.id); } },
-                                        { id: 'text', label: 'Revisar texto', icon: 'feather-pointed', disabled: sheetBusy, onSelect: () => { setEditPublishedItem(true); setSelectedItemId(record.id); } },
+                                        { id: 'detail', label: 'Detalhes (ver ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { setSelectedItemId(record.id); } },
+                                        { id: 'text', label: 'Revisar texto', icon: 'feather-pointed', disabled: sheetBusy, onSelect: () => { setOpenContentTab('description'); setOpenContentId(record.id); } },
                                         { id: 'rules', label: 'Editar regras', icon: 'gear', disabled: sheetBusy, onSelect: () => { setOpenContentId(record.id); } },
                                         {
                                           id: 'fork', label: 'Copiar para rascunho', icon: 'copy', disabled: sheetBusy || atItemDraftLimit,
@@ -947,10 +926,6 @@ export function HomebrewWindow({
                                         >
                                           Editar ficha
                                         </button>
-                                        <button type="button" className="secondary small" disabled={sheetBusy}
-                                          aria-label={`Editar regras: ${record.definition.name}`} onClick={() => { setOpenContentId(record.id); }}>
-                                          Editar regras
-                                        </button>
                                         <button
                                           type="button"
                                           className="small"
@@ -998,7 +973,6 @@ export function HomebrewWindow({
                                           disabled={sheetBusy}
                                           aria-label={`Ver ficha: ${record.definition.name}`}
                                           onClick={() => {
-                                            setEditPublishedItem(false);
                                             setSelectedItemId(record.id);
                                           }}
                                         >
@@ -1010,8 +984,8 @@ export function HomebrewWindow({
                                           disabled={sheetBusy}
                                           aria-label={`Revisar texto: ${record.definition.name}`}
                                           onClick={() => {
-                                            setEditPublishedItem(true);
-                                            setSelectedItemId(record.id);
+                                            setOpenContentTab('description');
+                                            setOpenContentId(record.id);
                                           }}
                                         >
                                           Revisar texto
@@ -1161,20 +1135,18 @@ export function HomebrewWindow({
         document.body,
       )}
 
-      {itemSheetRecord && createPortal(
+      {itemSheetRecord && itemPayload && itemPreview && createPortal(
         <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
           <TidyItemSheet
             key={itemSheetRecord.id}
-            item={toTidyDefinition(itemSheetRecord)}
-            canEdit={itemDraftRecord !== undefined || editPublishedItem}
-            {...(itemDraftRecord || editPublishedItem ? { definitionCommit: { revision: itemSheetRecord.revision, save: saveItemSheet } } : {})}
-            instancePanel={itemDraftRecord
-              ? <p className="hint">{ITEM_INSTANCE_HINT_DRAFT}</p>
-              : <p className="hint">{editPublishedItem ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
+            item={itemPreview}
+            {...(itemDefinitionPreview ? { definitionPreview: itemDefinitionPreview } : {})}
+            shareDescription={()=>sendIntent({kind:'chat.message',data:{text:itemSheetChatMessage(itemPreview)}})}
+            canEdit={false}
+            instancePanel={<p className="hint">Definição publicada; somente leitura.</p>}
             onClose={() => {
               if (!pending.current) {
                 setSelectedItemId(null);
-                setEditPublishedItem(false);
               }
             }}
           />
@@ -1190,7 +1162,8 @@ export function HomebrewWindow({
             record={openContentRecord}
             editor={isItemRulesEdit ? ITEM_EDITOR : openContentEditor}
             refs={refs}
-            onClose={() => { setOpenContentId(null); }}
+            initialTab={openContentTab}
+            onClose={() => { setOpenContentId(null); setOpenContentTab('details'); }}
           />
         </TidySettingsScope>,
         document.body,

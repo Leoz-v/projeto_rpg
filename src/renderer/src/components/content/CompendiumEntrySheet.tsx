@@ -76,7 +76,7 @@ type LoadedSheet =
   | { kind: 'npc'; block: MonsterBlockView | null }
   | { kind: 'item'; data: TidyItemSheetData; payload?: ContentPayload };
 
-function projectPayload(
+export function projectPayload(
   payload: ContentPayload,
   image: string | undefined,
   refs: ReturnType<typeof useContentRefs>,
@@ -87,7 +87,7 @@ function projectPayload(
   return image && !projected.image ? { ...projected, image } : projected;
 }
 
-function nativeReferencePreview(payload: ContentPayload | undefined, refs: ReturnType<typeof useContentRefs>): TidyItemSheetProps['definitionPreview'] {
+export function nativeReferencePreview(payload: ContentPayload | undefined, refs: ReturnType<typeof useContentRefs>): TidyItemSheetProps['definitionPreview'] {
   if (!payload) return undefined;
   const editor = contentEditorOf(payload.kind);
   if (!editor) return undefined;
@@ -106,7 +106,7 @@ function nativeReferencePreview(payload: ContentPayload | undefined, refs: Retur
       counts.advancement = levels + size('grants') + size('startingGrants') + size('multiclassGrants');
     } else if (tab === 'effects') counts.effects = size('effects');
     else if (payload.kind === 'spell') counts.activities = size('resolution') + ['reaction','summon','shape'].filter(key=>draft[key]!==undefined).length;
-    else counts.activities = ['use','casting','summon'].filter(key=>draft[key]!==undefined).length;
+    else counts.activities = size('activities') + ['use','casting','summon'].filter(key=>draft[key]!==undefined).length;
   }
   const include = supplementalDefinitionFields(payload.kind);
   if (include.length) previews.details = <NativeDefinitionPreview kind={payload.kind} root={root} draft={draft} tab="details" include={include}/>;

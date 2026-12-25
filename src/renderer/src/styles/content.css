@@ -401,3 +401,60 @@
 .definition-declaration-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; overflow-wrap: anywhere; }
 .definition-declaration-meta { font-size: .72rem; }
 .definition-literal-toggle { align-self: center; }
+
+/* Physical definitions: edit ordinary data directly, with the native
+   Quadrone tabs and compact form rows rather than a stack of schema cards. */
+.tidy5e-sheet.item .native-definition-controls {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--t5e-component-card-darker);
+}
+.tidy5e-sheet.item .native-definition-controls .content-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  padding: .35rem .45rem;
+  gap: .35rem;
+  background: var(--t5e-component-card-darker);
+  border-color: var(--t5e-component-field-border);
+}
+.tidy5e-sheet.item .native-definition-controls .content-editor-bar strong {
+  flex: 1 1 11rem;
+  font-size: var(--font-size-12);
+  font-weight: 500;
+  color: var(--t5e-color-text-lighter);
+}
+.native-item-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 12.5rem),1fr));
+  gap: .5rem .75rem;
+  align-items: start;
+}
+.native-item-field-grid > * { min-width: 0; }
+.native-item-field-grid > .tidy-table,
+.native-item-field-grid > .native-item-field-wide { grid-column: 1/-1; }
+.native-item-field { display: flex; flex-direction: column; gap:.25rem; min-width:0; }
+.native-item-field label, .native-item-field-grid .schema-field > label,
+.native-item-field-grid .definition-field > label { font: var(--t5e-font-label-medium); color: var(--t5e-color-text-lighter); }
+.native-item-field input, .native-item-field select, .native-item-field-grid .definition-field > label select { min-width: 0; width:100%; min-height: 2rem; }
+.native-item-cost-inputs { display: grid; grid-template-columns:minmax(0,1fr) 4rem; gap:.25rem; }
+.native-item-dual-fields { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.5rem; }
+.native-item-properties { min-width:0; border:0; margin:0; padding:0; }
+.native-item-properties legend { font: var(--t5e-font-label-medium); color:var(--t5e-color-text-lighter); margin-bottom:.25rem; }
+.native-item-property-options { display:flex; flex-wrap:wrap; gap:.3rem .5rem; }
+.native-item-property { display:flex; gap:.3rem; align-items:center; padding:.2rem .45rem; border:1px solid var(--t5e-component-field-border); border-radius:.25rem; cursor:pointer; }
+.native-item-property:has(input:checked) { background:var(--t5e-component-card-highlight); border-color:var(--t5e-color-gold); }
+.native-physical-editor .definition-field-section { margin-block: 0 .25rem; }
+.native-physical-editor .definition-field-section > .definition-fields-body:empty { display:none; }
+.native-item-field-grid .native-declaration-config { padding:.4rem; }
+.native-item-field-grid .definition-optional-field { padding:.25rem 0; }
+.native-item-field-grid .definition-optional-field > button { min-height:1.8rem; }
+
+.native-physical-editor > .definition-kind-row { display:grid; grid-template-columns:minmax(4rem,auto) minmax(0,1fr); gap:.5rem; align-items:center; text-align:start; }
+.native-physical-editor > .definition-kind-row select { min-height:2rem; width:100%; }
+.native-item-advanced > summary { cursor:pointer; padding:.25rem .5rem; display:list-item; }
+.native-item-advanced > summary h3 { display:inline; font:var(--t5e-font-title-small); }
+
+.native-item-advanced > summary::marker { content:''; }
+.native-item-advanced > summary::before { content:'▸'; margin-inline-end:.4rem; }
+.native-item-advanced[open] > summary::before { content:'▾'; }

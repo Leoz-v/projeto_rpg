@@ -21,22 +21,12 @@ import { CompendiumBrowser } from '../components/CompendiumBrowser';
 import { InlineContainerTables, containerForest, filterContainerForest, containerSectionKeys, containerSectionOptions } from '../components/InlineContainerTables';
 import { rootInventoryDrag, writeHostInventoryDrag } from '../features/host-inventory-drag';
 import type { InventoryLine } from '../host-api';
-import { canEquip, favoriteCharges } from '../features/favorite-item-context';
+import { canEquip } from '../features/favorite-item-context';
 import type { TidyCharacterContext } from '../types';
 import { type ContainerCurrencyDraft } from '../sheets/container-currency';
 
-const KIND_GROUPS: readonly { kind: NonNullable<InventoryLine['kind']> | 'other'; label: string; icon: string }[] = [
-  { kind: 'weapon', label: 'Armas', icon: 'fas fa-gavel' },
-  { kind: 'armor', label: 'Armaduras & Escudos', icon: 'fas fa-shield-halved' },
-  { kind: 'magic_item', label: 'Itens Mágicos', icon: 'fas fa-wand-sparkles' },
-  { kind: 'tool', label: 'Ferramentas', icon: 'fas fa-hammer' },
-  { kind: 'gear', label: 'Equipamentos', icon: 'fas fa-backpack' },
-  { kind: 'other', label: 'Outros itens', icon: 'fas fa-box' },
-];
-
-
-
-
+import { INVENTORY_GROUPS, inventoryRowPresentation, inventoryUses } from '../features/inventory-row-presentation';
+import { ItemReferenceDescription } from '../components/ItemReferenceDescription';
 
 export function InventoryTab({ ctx }: { ctx: TidyCharacterContext }) {
   const panel = useTabPanelAttributes('inventory');
@@ -51,6 +41,7 @@ export function InventoryTab({ ctx }: { ctx: TidyCharacterContext }) {
   const [currencyDraft, setCurrencyDraft] = useState<ContainerCurrencyDraft | null>(null);
 
   const sections = inventorySections(ctx, controls, sheet.inventory.filter(line => filter === 'all' || line[filter]), filter==='all');
+  const inspector=useInventoryInspector(ctx,controls,sections);
   const containers = filter === 'all' ? filterContainerForest(containerForest(sheet.containers ?? []), controls.search) : [];
   const sectionKeys = [...sections.map(section => section.key), ...containerSectionKeys(containers)];
 
@@ -84,11 +75,12 @@ export function InventoryTab({ ctx }: { ctx: TidyCharacterContext }) {
 
         <div className="tidy-table-container">
           {controls.orderSections([
-            ...sections.map(section => ({key:section.key, content:<InventoryTables ctx={ctx} controls={controls} sections={[section]} />})),
+            ...sections.map(section => ({key:section.key, content:<InventoryTables ctx={ctx} controls={controls} sections={[section]} onInspect={inspector.inspect} />})),
             ...(containers.length ? [{key:'containers:root',content:<InlineContainerTables ctx={ctx} controls={controls} nodes={containers} />}] : []),
           ]).map(section => <Fragment key={section.key}>{section.content}</Fragment>)}
           {!sectionKeys.length && <div className="empty-state-container">{sheet.inventory.length === 0 && !sheet.containers?.length ? (controls.canConfigure ? 'O inventário está vazio. Use Adicionar item para buscar no compêndio.' : 'O inventário está vazio.') : 'Nenhum item corresponde à busca.'}</div>}
         </div>
+        {inspector.sheet}
         <ActorInventoryFooter ctx={ctx} variant="inline" draft={currencyDraft} setDraft={setCurrencyDraft} />
       </div>
 
@@ -100,14 +92,27 @@ export function InventoryTab({ ctx }: { ctx: TidyCharacterContext }) {
 
 /** Native InventoryTable sections; keep host-specific item types and unknowns. */
 export function inventorySections(ctx: TidyCharacterContext, controls: ItemTableControls, source: readonly InventoryLine[] = ctx.sheet.inventory, includeEmpty=true) {
-  const grouped = KIND_GROUPS.map(({kind,label}) => ({
-    key: 'inventory:' + kind, title: label,
-    rows: sortItems(source.filter(line => kind === 'other' ? !KIND_GROUPS.some(group => group.kind !== 'other' && group.kind === line.kind) : line.kind === kind), controls.sort, line => line.name),
+  const presentations = new Map(source.map(line => [line.instanceId, inventoryRowPresentation(line, ctx.sheetView.inventoryDetails)]));
+  const grouped = INVENTORY_GROUPS.map(({key,label}) => ({
+    key: 'inventory:' + key, title: label,
+    rows: sortItems(source.filter(line => presentations.get(line.instanceId)?.group === key), controls.sort, line => line.name),
   })).filter(section => section.rows.length);
-  return appendGlobalSections(applyCustomSections(grouped,'inventory',controls.customSections.assignments,line=>'item:'+line.instanceId).map(section=>({...section,rows:sortItems(section.rows.filter(line=>matchesItem(controls.search,line.name,section.title)),controls.sort,line=>line.name)})).filter(section=>section.rows.length),'inventory',controls.emptyGlobalSections,includeEmpty&&!controls.search.trim());
+  return appendGlobalSections(applyCustomSections(grouped,'inventory',controls.customSections.assignments,line=>'item:'+line.instanceId).map(section=>({...section,rows:sortItems(section.rows.filter(line=>matchesItem(controls.search,line.name,section.title,presentations.get(line.instanceId)?.subtitle ?? '')),controls.sort,line=>line.name)})).filter(section=>section.rows.length),'inventory',controls.emptyGlobalSections,includeEmpty&&!controls.search.trim());
 }
 
-export function InventoryTables({ ctx, controls, sections, showActivityUses = false }: { ctx: TidyCharacterContext; controls: ItemTableControls; sections: ReturnType<typeof inventorySections>; showActivityUses?: boolean }) {
+// The inspector belongs to the tab, not a category table: identification or
+// classification may move the same authoritative instance to another section.
+export function useInventoryInspector(ctx:TidyCharacterContext, controls:ItemTableControls, sections:ReturnType<typeof inventorySections>) {
+  const active=useTabPanelActive();
+  const [selected,setSelected]=useState<string|null>(null);
+  const visible=selected!==null&&active&&visibleInventoryRow(selected,sections,controls.layout.sections.hidden,controls.collapsed);
+  const matches=visible?ctx.sheet.inventory.filter(line=>line.instanceId===selected):[];
+  const item=matches.length===1?matches[0]:undefined;
+  if(selected!==null&&!item)setSelected(null);
+  return {inspect:(id:string)=>setSelected(id),sheet:item&&ctx.slots.inventoryItemSheet?.({ctx,line:item,onClose:()=>setSelected(null)})};
+}
+
+export function InventoryTables({ ctx, controls, sections, showActivityUses = false, onInspect }: { ctx: TidyCharacterContext; controls: ItemTableControls; sections: ReturnType<typeof inventorySections>; showActivityUses?: boolean; onInspect:(id:string)=>void }) {
   const { character, sheet, canEdit, actions, slots } = ctx;
   const panelActive = useTabPanelActive();
   const { openMenu } = useTidyContextMenu();
@@ -129,16 +134,13 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
     const now=currentLine(line);
     if(now?.canEdit && now.unlocked)void now.actions.removeItem(line.instanceId);
   };
-  const [inspectingId, setInspectingId] = useState<string | null>(null);
   const [usingId, setUsingId] = useState<string | null>(null);
   const visible = (id: string) => panelActive && visibleInventoryRow(id, sections, controls.layout.sections.hidden, controls.collapsed);
-  if (inspectingId !== null && !visible(inspectingId)) setInspectingId(null);
   if (usingId !== null && (!canEdit || !visible(usingId))) setUsingId(null);
-  const inspectedItem = inspectingId !== null && visible(inspectingId) ? sheet.inventory.find(line => line.instanceId === inspectingId) : undefined;
   const route = (line: InventoryLine) => inventoryActivityRoute(line, { canEdit: canEdit && panelActive, useForm: !!slots.itemUseForm, chargesForm: !!slots.itemChargesControl, itemSheet: !!slots.inventoryItemSheet });
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const columns: ItemColumn[] = [{ key: 'quantity', label: 'Qtd', widthRems: 5, priority: 2 }];
-  if (showActivityUses || sections.some(section => section.rows.some(line => favoriteCharges(line.charges)))) columns.push({ key: 'uses', label: 'Usos', widthRems: 4, priority: 3 });
+  const columns: ItemColumn[] = [{ key: 'quantity', label: 'Qtd', widthRems: 5, priority: 3 }];
+  if (showActivityUses || sections.some(section => section.rows.some(line => inventoryUses(line).length))) columns.push({ key: 'uses', label: 'Usos', widthRems: 4, priority: 2 });
   if (!showActivityUses && sheet.inventoryLoad) columns.push({ key: 'weight', label: 'Peso (lb)', widthRems: 5, priority: 1 });
   return <>
     {controls.orderSections(sections).map(section => {
@@ -170,7 +172,7 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
           const rowExtensions = extensions.get(line) ?? emptyRowExtensionItems;
           const favKey = 'item:' + line.instanceId;
           const draggable = dragPayload(line,ctx)!==null;
-          const inspect = slots.inventoryItemSheet ? () => setInspectingId(line.instanceId) : undefined;
+          const inspect = slots.inventoryItemSheet ? () => onInspect(line.instanceId) : undefined;
           const activity = route(line);
           const use = activity === 'scroll' ? () => { void actions.readItem(line.instanceId); } :
             activity === 'sheet' ? inspect : activity === 'inline' ? () => setUsingId(value => value === line.instanceId ? null : line.instanceId) : undefined;
@@ -195,12 +197,13 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
             if (next.has(line.instanceId)) next.delete(line.instanceId); else next.add(line.instanceId);
             return next;
           });
-          const chargePool = favoriteCharges(line.charges);
+          const uses = inventoryUses(line);
+          const presentation = inventoryRowPresentation(line, ctx.sheetView.inventoryDetails);
+          const rowActionKeys = rowKeys(line);
           const name = line.name + (line.scroll?.spell != null ? ': ' + line.scroll.spell : '');
-          const subtitle = [line.unidentifiedDescription !== undefined ? 'Não identificado' : undefined, line.scroll?.problem, line.scroll?.checkDc === undefined ? undefined : 'teste CD ' + line.scroll.checkDc].filter(Boolean).join(' · ');
-          return <TidyItemRow key={line.instanceId} id={line.instanceId} kind={line.kind ?? 'other'} name={name} icon={line.kind ?? 'other'}
-            image={ctx.sheetView.inventoryDetails?.[line.instanceId]?.image ?? undefined}
-            subtitle={subtitle} equipped={line.equipped} onUse={use} onOpen={inspect} onExpand={toggle} expanded={open}
+          return <TidyItemRow key={line.instanceId} id={line.instanceId} kind={presentation.group} name={name} icon={presentation.icon} className={presentation.rarityClass}
+            image={line.unidentifiedDescription===undefined?ctx.sheetView.inventoryDetails?.[line.instanceId]?.image:undefined}
+            subtitle={presentation.subtitle} expandLabel={name} equipped={line.equipped} useIcon={activity === 'scroll' ? 'fa-solid fa-scroll' : 'fa-solid fa-bolt'} useLabel={activity === 'scroll' ? 'Ler ' + name : 'Usar ' + name} onUse={use} onOpen={inspect} onExpand={toggle} expanded={open}
             onContextMenu={menusEnabled && panelActive ? event => openMenu(event, [...buildItemContextMenu({
               canEdit: canEdit && panelActive, equipped: line.equipped, attuned: line.attuned, requiresAttunement: line.requiresAttunement,
               isFavorite: ctx.favorites.has(favKey), onUse: use ? () => { if(currentLine(line)?.canEdit) use(); } : undefined,
@@ -210,25 +213,32 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
               onToggleFavorite: () => { const now=currentLine(line); if(now && now.favorites.has(favKey)===ctx.favorites.has(favKey))now.toggleFavorite(favKey); },
               onDelete: controls.canConfigure ? () => remove(line) : undefined,
             }), ...rowExtensions.menu], ctx.theme) : undefined}
-            summary={<div className="flexrow"><span>Quantidade:</span>{quantity}{inspect && <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Abrir ficha do item" onClick={inspect}><i className="fas fa-book-open" /></TooltipButton>}{line.totalWeight !== undefined && <span>Peso: {formatWeight(line.totalWeight)} lb</span>}</div>}
+            summary={<div className="inventory-row-summary flexcol">
+              <div className="flexrow inventory-row-summary-stats"><span>Quantidade:</span>{quantity}
+                {line.totalWeight !== undefined && <span>Peso total: {formatWeight(line.totalWeight)} lb</span>}
+                {uses.map((entry, index) => <span key={index}>{entry.label}: {entry.summary}</span>)}
+                {inspect && <TooltipButton type="button" className="button button-tertiary" aria-label="Abrir ficha do item" onClick={inspect}><i className="fas fa-book-open" /> Abrir ficha</TooltipButton>}
+              </div>
+              {presentation.description&&<ItemReferenceDescription text={presentation.description} />}
+            </div>}
             onDragStart={draggable && panelActive ? event => {
               const now=currentLine(line);
               const payload=now?dragPayload(line,now):null;
               if(!payload||!writeHostInventoryDrag(event.dataTransfer,payload)){event.preventDefault();return;}
             } : undefined}
             state={<>
-              {line.equipped && <i className="fa-solid fa-hand-fist equip-icon color-text-lightest item-state-indicator" title="Equipado" role="img" aria-label="Equipado" />}
-              {line.requiresAttunement && <i title={line.attuned ? 'Sintonizado' : 'Não sintonizado'} aria-label={line.attuned ? 'Sintonizado' : 'Não sintonizado'} role="img" className={`item-state-indicator ${line.attuned ? 'fas fa-sun color-icon-theme-highlight highlighted' : 'far fa-sun color-text-lightest'}`} />}
+              {line.equipped && !rowActionKeys.includes('equip') && <i className="fa-solid fa-hand-fist equip-icon color-text-lightest item-state-indicator" title="Equipado" role="img" aria-label="Equipado" />}
+              {line.requiresAttunement && !rowActionKeys.includes('attune') && <i title={line.attuned ? 'Sintonizado' : 'Não sintonizado'} aria-label={line.attuned ? 'Sintonizado' : 'Não sintonizado'} role="img" className={`item-state-indicator ${line.attuned ? 'fas fa-sun color-icon-theme-highlight highlighted' : 'far fa-sun color-text-lightest'}`} />}
               {line.unidentifiedDescription === undefined && line.active === false && <i className="fas fa-circle-minus color-text-lightest item-state-indicator" title="Efeitos do item inativos" role="img" aria-label="Efeitos do item inativos" />}
             </>}
-            columns={visible} actionWidthRems={actionWidth} cell={key => key === 'quantity' ? quantity : key === 'uses' ? <span className="inline-uses" title={chargePool ? 'Cargas disponíveis / máximo' : 'Cargas não informadas'}>{chargePool ? chargePool.available + '/' + chargePool.max : '—'}</span> : <span className="font-data-small" title={line.unitWeight === undefined ? 'Peso não informado' : `${formatWeight(line.unitWeight)} lb por unidade`}>{line.totalWeight === undefined ? '—' : formatWeight(line.totalWeight)}</span>}
-            actions={<><RowActionsColumn keys={rowKeys(line)} renderers={{
+            columns={visible} actionWidthRems={actionWidth} cell={key => key === 'quantity' ? quantity : key === 'uses' ? <span className="inline-uses" title={uses.map(entry => entry.label + ': ' + entry.summary).join(' \u00b7 ') || 'Sem usos limitados'}>{uses.length === 1 ? uses[0]?.summary : uses.length > 1 ? uses.length + ' reservas' : '\u2014'}</span> : <span className="font-data-small" title={line.unitWeight === undefined ? 'Peso não informado' : `${formatWeight(line.unitWeight)} lb por unidade`}>{line.totalWeight === undefined ? '—' : formatWeight(line.totalWeight)}</span>}
+            actions={<><RowActionsColumn keys={rowActionKeys} renderers={{
               section: () => <SectionAssignmentAction controls={controls} id={favKey} name={line.name} />,
           favorite: () => <FavoriteAction active={ctx.favorites.has(favKey)} toggle={() => ctx.toggleFavorite(favKey)} />,
               inspect: () => <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Abrir ficha do item" onClick={inspect}><i className="fas fa-book-open" /></TooltipButton>,
               read: () => <TooltipButton type="button" className="button button-borderless button-icon-only" title="Ler pergaminho" aria-label="ler" onClick={() => { void actions.readItem(line.instanceId); }}><i className="fas fa-scroll color-text-gold" /></TooltipButton>,
               use: () => <TooltipButton type="button" className="button button-borderless button-icon-only" title="Usar item" aria-label="usar" aria-expanded={activity === 'inline' ? inlineOpen : undefined} onClick={use}><i className={`fas fa-bolt ${inlineOpen ? 'color-text-gold' : 'color-text-lightest'}`} /></TooltipButton>,
-              equip: () => <TooltipButton type="button" role="checkbox" aria-checked={line.equipped} className="button button-borderless button-icon-only" title={line.equipped ? 'Desequipar' : 'Equipar'} aria-label="equipado" onClick={() => { void actions.toggleEquip(line.instanceId, !line.equipped); }}><i className={`fas fa-shield-alt ${line.equipped ? 'color-text-gold' : 'color-text-lightest'}`} /></TooltipButton>,
+              equip: () => <TooltipButton type="button" role="checkbox" aria-checked={line.equipped} className="button button-borderless button-icon-only" title={line.equipped ? 'Desequipar' : 'Equipar'} aria-label="equipado" onClick={() => { void actions.toggleEquip(line.instanceId, !line.equipped); }}><i className={`fas fa-hand-fist ${line.equipped ? 'color-text-gold' : 'color-text-lightest'}`} /></TooltipButton>,
               attune: () => <TooltipButton type="button" role="checkbox" aria-checked={line.attuned} className="button button-borderless button-icon-only" title={line.attuned ? 'Encerrar sintonia' : 'Sintonizar'} aria-label="sintonizado" onClick={() => { void actions.toggleAttune(line.instanceId, !line.attuned); }}><i className={`fas fa-sun ${line.attuned ? 'color-text-gold' : 'color-text-lightest'}`} /></TooltipButton>,
               remove: () => <TooltipButton type="button" className="button button-borderless button-icon-only" title="Remover item" aria-label="Remover item" onClick={() => remove(line)}><i className="fas fa-trash color-text-lighter" /></TooltipButton>,
             }} /><RowExtensionActions actions={rowExtensions.inline} /></>}
@@ -239,6 +249,5 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
             </div> : undefined} />;
         }} />;
     })}
-      {panelActive && inspectedItem && slots.inventoryItemSheet?.({ ctx, line: inspectedItem, onClose: () => setInspectingId(null) })}
   </>;
 }

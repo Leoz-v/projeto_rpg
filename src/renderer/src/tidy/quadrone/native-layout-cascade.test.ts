@@ -110,7 +110,11 @@ describe('retained tab lifecycle', () => {
     const css = source('../css/foundry-bridge.css');
     expect(css).toContain('.tidy-tab[hidden]');
     expect(css).toContain(':has(> .tidy-tab.inventory.active)');
-    expect(source('./tabs/InventoryTab.tsx')).toContain('panelActive && inspectedItem');
+    const inventory=source('./tabs/InventoryTab.tsx');
+    expect(inventory).toContain('const active=useTabPanelActive()');
+    expect(inventory).toContain('selected!==null&&active&&visibleInventoryRow');
+    expect(inventory).toContain('sheet:item&&ctx.slots.inventoryItemSheet');
+    expect(inventory).toContain('useInventoryInspector(ctx,controls,sections)');
   });
 });
 

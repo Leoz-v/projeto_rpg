@@ -15,7 +15,7 @@ import { InlineSpellCasting } from '../components/InlineSpellCasting';
 import { currentHitPoints, humanizeId, signed } from '../labels';
 import { FavoriteAction, ItemsActionBar, TidyItemRow, TidyItemTable, matchesItem, sortItems, useItemTableControls, type ItemColumn, type ItemTableControls } from '../components/TidyItemTable';
 import { FeatureTables, featureSections } from './FeaturesTab';
-import { InventoryTables, inventorySections } from './InventoryTab';
+import { InventoryTables, inventorySections, useInventoryInspector } from './InventoryTab';
 import { SpellTables, characterSpellSections } from './SpellbookTab';
 import type { TidyCharacterContext } from '../types';
 import { useTidySetting } from '../settings/store';
@@ -119,6 +119,7 @@ export function ActionsTab({ ctx }: { ctx: TidyCharacterContext }) {
   const hasResourceSlots = slots.hitDiceControl !== undefined || slots.resourcesControl !== undefined || slots.heldInspiration !== undefined;
   const attacks = filter === 'all' || filter === 'attacks' ? attackSections(ctx,controls) : [];
   const inventory = filter === 'all' || filter === 'inventory' ? inventorySections(ctx, controls, items) : [];
+  const inspector=useInventoryInspector(ctx,controls,inventory);
   const showSpells = filter === 'all' || filter === 'spells';
   const spells = !showSpells ? [] : controls.search.trim() ? spellSections(controls.search) : allSpellSections;
   const rowCasting = useInlineSpellCasting(ctx, controls, spells);
@@ -161,10 +162,11 @@ export function ActionsTab({ ctx }: { ctx: TidyCharacterContext }) {
         {keys.length === 0 && <div className="empty-state-container empty-state-description">Nenhuma ação encontrada.</div>}
         {controls.orderSections([
           ...attacks.map(section=>({key:section.key,content:<AttackTable ctx={ctx} controls={controls} section={section} />})),
-          ...inventory.map(section => ({key:section.key,content:<InventoryTables ctx={ctx} controls={controls} sections={[section]} showActivityUses />})),
+          ...inventory.map(section => ({key:section.key,content:<InventoryTables ctx={ctx} controls={controls} sections={[section]} showActivityUses onInspect={inspector.inspect} />})),
           ...spells.map(section => ({key:section.key,content:<SpellTables ctx={ctx} controls={controls} sections={[section]} castingRowKey={rowCasting.key} onCastRow={onCastRow} onCloseCastRow={rowCasting.clear} />})),
           ...features.map(section => ({key:section.key,content:<FeatureTables ctx={ctx} controls={controls} sections={[section]} />})),
         ]).map(section => <Fragment key={section.key}>{section.content}</Fragment>)}
+        {inspector.sheet}
         {controls.canConfigure && showSpells && allSpellSections.length > 0 && <ActionSpellOrganization grouping={grouping} onChange={next => {
           rowCasting.clear();
           setGrouping(() => next);
