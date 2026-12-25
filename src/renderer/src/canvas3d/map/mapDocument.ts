@@ -18,6 +18,7 @@ import {
   type LiquidSurface,
 } from '../terrain/liquidSurface';
 import { TerrainGrid, type TerrainSnapshot } from '../terrain/terrainGrid';
+import { DEFAULT_UNDERLAY_BLEND, normalizeUnderlayBlend, sameUnderlayBlend } from '../terrain/underlayBlend';
 import {
   createDefaultLightingSettings,
   type LightingSettings,
@@ -299,10 +300,10 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Mapa importado'):
       throw new Error(`${label}: o campo alturas deve conter ${vertCount} valores.`);
     }
     if (!isNumberArray(layerRaw.underlays, tileCount)) {
-      throw new Error(`${label}: o campo pisos deve conter ${tileCount} valores.`);
+      throw new Error(`${label}: o campo solo base (underlays) deve conter ${tileCount} valores.`);
     }
     if (!isNumberArray(layerRaw.overlays, tileCount)) {
-      throw new Error(`${label}: o campo coberturas deve conter ${tileCount} valores.`);
+      throw new Error(`${label}: o campo revestimentos (overlays) deve conter ${tileCount} valores.`);
     }
     if (!isNumberArray(layerRaw.shapes, tileCount)) {
       throw new Error(`${label}: o campo formas deve conter ${tileCount} valores.`);
@@ -323,9 +324,11 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Mapa importado'):
       ? layerRaw.vertexShade.map((v) => Math.max(0, Math.min(255, Math.round(v))))
       : new Array<number>(vertCount).fill(0);
 
+    const underlayBlend = normalizeUnderlayBlend(layerRaw.underlayBlend);
     return {
       width,
       length,
+      ...(!sameUnderlayBlend(underlayBlend, DEFAULT_UNDERLAY_BLEND) ? { underlayBlend } : {}),
       heights: layerRaw.heights,
       underlays: layerRaw.underlays,
       overlays: layerRaw.overlays,

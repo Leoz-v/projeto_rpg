@@ -17,8 +17,6 @@ import {
   CHUNK_SIZE,
   HEIGHT_UNITS_PER_TILE,
   METERS_PER_HEIGHT_UNIT,
-  RS2_BLEND_MAX_OFFSET,
-  RS2_BLEND_MIN_OFFSET,
   TILE_SIZE_METERS,
 } from './constants';
 import {
@@ -44,6 +42,7 @@ import {
   type TerrainMaterialDefinition,
 } from './materials';
 import type { TerrainGrid } from './terrainGrid';
+import { DEFAULT_UNDERLAY_BLEND, scaleUnderlayVariation, underlayBlendOffsets, type UnderlayBlendSettings } from './underlayBlend';
 import { blendCornerValues, cornerWeightsForCode, getTileShape, shapedVertexHeight } from './tileSurface';
 
 export type ChunkColorVariant = 'flat' | 'rs2' | 'albedo' | 'interior';
@@ -152,11 +151,15 @@ export class UnderlayBlendTable {
     }
   }
 
-  query(tx: number, tz: number, center: TerrainMaterialDefinition): BlendedUnderlay {
-    const x0 = Math.max(0, tx + RS2_BLEND_MIN_OFFSET);
-    const x1 = Math.min(this.width - 1, tx + RS2_BLEND_MAX_OFFSET);
-    const z0 = Math.max(0, tz + RS2_BLEND_MIN_OFFSET);
-    const z1 = Math.min(this.length - 1, tz + RS2_BLEND_MAX_OFFSET);
+  query(tx: number, tz: number, center: TerrainMaterialDefinition, settings: UnderlayBlendSettings = DEFAULT_UNDERLAY_BLEND): BlendedUnderlay {
+    if (settings.strength === 0 || settings.windowSize === 1) {
+      return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
+    }
+    const [min, max] = underlayBlendOffsets(settings);
+    const x0 = Math.max(0, tx + min);
+    const x1 = Math.min(this.width - 1, tx + max);
+    const z0 = Math.max(0, tz + min);
+    const z1 = Math.min(this.length - 1, tz + max);
     if (x0 > x1 || z0 > z1) {
       return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
     }
@@ -179,25 +182,30 @@ export class UnderlayBlendTable {
     const luminance = s[br + 3]! - s[tr + 3]! - s[bl + 3]! + s[tl + 3]!;
     const [r, g, b] = rs2BlendColor(chroma, sat, light, luminance, magnitude);
     const inv = 1 / magnitude;
+    const strength = settings.strength / 100;
+    // At 100%, keep the original RS2 results exactly. Lower strengths retain the local material.
+    const mix = (base: number, averaged: number) => strength === 1 ? averaged : base + (averaged - base) * strength;
+    const average = (channel: number, base: number) => mix(base, (s[br + channel]! - s[tr + channel]! - s[bl + channel]! + s[tl + channel]!) * inv);
+    const cv = center.colorVariation;
 
     return {
-      r,
-      g,
-      b,
+      r: mix(center.r, r),
+      g: mix(center.g, g),
+      b: mix(center.b, b),
       variation: {
-        macroHue: (s[br + 5]! - s[tr + 5]! - s[bl + 5]! + s[tl + 5]!) * inv,
-        macroSaturation: (s[br + 6]! - s[tr + 6]! - s[bl + 6]! + s[tl + 6]!) * inv,
-        macroLightness: (s[br + 7]! - s[tr + 7]! - s[bl + 7]! + s[tl + 7]!) * inv,
-        tileHue: (s[br + 8]! - s[tr + 8]! - s[bl + 8]! + s[tl + 8]!) * inv,
-        tileSaturation: (s[br + 9]! - s[tr + 9]! - s[bl + 9]! + s[tl + 9]!) * inv,
-        tileLightness: (s[br + 10]! - s[tr + 10]! - s[bl + 10]! + s[tl + 10]!) * inv,
-        vertexHue: (s[br + 11]! - s[tr + 11]! - s[bl + 11]! + s[tl + 11]!) * inv,
-        vertexSaturation: (s[br + 12]! - s[tr + 12]! - s[bl + 12]! + s[tl + 12]!) * inv,
-        vertexLightness: (s[br + 13]! - s[tr + 13]! - s[bl + 13]! + s[tl + 13]!) * inv,
-        macroScaleTiles: (s[br + 14]! - s[tr + 14]! - s[bl + 14]! + s[tl + 14]!) * inv,
-        hueSteps: Math.round((s[br + 15]! - s[tr + 15]! - s[bl + 15]! + s[tl + 15]!) * inv),
-        saturationSteps: Math.round((s[br + 16]! - s[tr + 16]! - s[bl + 16]! + s[tl + 16]!) * inv),
-        lightnessSteps: Math.round((s[br + 17]! - s[tr + 17]! - s[bl + 17]! + s[tl + 17]!) * inv),
+        macroHue: average(5, cv.macroHue),
+        macroSaturation: average(6, cv.macroSaturation),
+        macroLightness: average(7, cv.macroLightness),
+        tileHue: average(8, cv.tileHue),
+        tileSaturation: average(9, cv.tileSaturation),
+        tileLightness: average(10, cv.tileLightness),
+        vertexHue: average(11, cv.vertexHue),
+        vertexSaturation: average(12, cv.vertexSaturation),
+        vertexLightness: average(13, cv.vertexLightness),
+        macroScaleTiles: average(14, cv.macroScaleTiles),
+        hueSteps: Math.round(average(15, cv.hueSteps)),
+        saturationSteps: Math.round(average(16, cv.saturationSteps)),
+        lightnessSteps: Math.round(average(17, cv.lightnessSteps)),
       },
     };
   }
@@ -289,19 +297,20 @@ function classifyFormPlane(grid: TerrainGrid, tx: number, tz: number): TerrainFo
 }
 
 /**
- * Exact WorldLab 10-tile sliding window RS2 underlay blend (-4..+5 on X and Z),
+ * Configurable underlay window, defaulting to the exact WorldLab RS2 window (-4..+5),
  * evaluated in O(1) via the cached 2D summed-area table.
  */
 function computeBlendedUnderlay(
   table: UnderlayBlendTable,
   tx: number,
   tz: number,
-  center: TerrainMaterialDefinition
+  center: TerrainMaterialDefinition,
+  settings: UnderlayBlendSettings,
 ): BlendedUnderlay {
   if (!isSoftBlend(center)) {
     return { r: center.r, g: center.g, b: center.b, variation: center.colorVariation };
   }
-  return table.query(tx, tz, center);
+  return table.query(tx, tz, center, settings);
 }
 
 /**
@@ -318,13 +327,13 @@ function computeTilePigment(
 ): [number, number, number] {
   const plane = classifyFormPlane(grid, tx, tz);
   if (isUnderlayLayer && isSoftBlend(material)) {
-    const blended = computeBlendedUnderlay(blendTable, tx, tz, material);
+    const blended = computeBlendedUnderlay(blendTable, tx, tz, material, grid.underlayBlend);
     return computeVertexMaterialColor(
       material,
       blended.r,
       blended.g,
       blended.b,
-      blended.variation,
+      scaleUnderlayVariation(blended.variation, grid.underlayBlend),
       tx,
       tz,
       0.5,

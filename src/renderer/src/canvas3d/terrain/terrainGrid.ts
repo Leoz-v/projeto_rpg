@@ -6,7 +6,7 @@
  *     (128 units = 1 tile = 1.5 m = 5 ft).
  *   - tiles: width * length tiles, storing underlayId, overlayId, overlayShape, overlayRotation,
  *     plus WorldLab persistent auto-tiling state (autoMetadata, autoBaseUnderlayId).
- *   - Chunk dirty tracking (8x8 tile chunks) with 5-tile RS2 underlay blend margin.
+ *   - Chunk dirty tracking (8x8 tiles) includes the active underlay blend window.
  */
 
 import {
@@ -15,10 +15,9 @@ import {
   MAX_HEIGHT_UNITS,
   METERS_PER_HEIGHT_UNIT,
   MIN_HEIGHT_UNITS,
-  RS2_BLEND_MAX_OFFSET,
-  RS2_BLEND_MIN_OFFSET,
 } from './constants';
 import { DEFAULT_UNDERLAY_ID, VOID_OVERLAY_ID } from './materials';
+import { DEFAULT_UNDERLAY_BLEND, normalizeUnderlayBlend, sameUnderlayBlend, underlayBlendOffsets, type UnderlayBlendSettings } from './underlayBlend';
 
 /** Exact WorldLab Tile.java persistent auto-authoring bit contract. */
 export const TILE_AUTO_SEED = 1;
@@ -49,6 +48,8 @@ export interface TerrainSnapshot {
   holes?: number[];
   /** Optional per-vertex shadow / ambient occlusion paint (0 = unshaded, 255 = deep shadow). */
   vertexShade?: number[];
+  /** Optional appearance of this layer; omitted for the classic default. */
+  underlayBlend?: UnderlayBlendSettings;
 }
 
 export class TerrainGrid {
@@ -87,6 +88,23 @@ export class TerrainGrid {
   skirtDirty = true;
   /** Monotonic version incremented whenever authored underlay values change (for O(1) blend SAT caching). */
   underlayVersion = 1;
+  private blendSettings: UnderlayBlendSettings = DEFAULT_UNDERLAY_BLEND;
+
+  get underlayBlend(): UnderlayBlendSettings { return this.blendSettings; }
+
+  setUnderlayBlend(settings: UnderlayBlendSettings): boolean {
+    const next = normalizeUnderlayBlend(settings);
+    if (sameUnderlayBlend(this.blendSettings, next)) return false;
+    this.blendSettings = next;
+    // Geometry and the authored-material summed-area table are unchanged.
+    this.dirtyChunks.fill(1);
+    return true;
+  }
+
+  private markUnderlayBlendDirty(tx: number, tz: number): void {
+    const [min, max] = underlayBlendOffsets(this.blendSettings);
+    this.markTileRangeDirty(tx - max, tz - max, tx - min, tz - min);
+  }
   private cachedMinHeight = 0;
   private minHeightStale = false;
 
@@ -310,23 +328,13 @@ export class TerrainGrid {
       if (this.autoBaseUnderlayIds[idx] === materialId) return false;
       this.autoBaseUnderlayIds[idx] = materialId;
       this.underlayVersion++;
-      this.markTileRangeDirty(
-        tx - RS2_BLEND_MAX_OFFSET,
-        tz - RS2_BLEND_MAX_OFFSET,
-        tx - RS2_BLEND_MIN_OFFSET,
-        tz - RS2_BLEND_MIN_OFFSET
-      );
+      this.markUnderlayBlendDirty(tx, tz);
       return true;
     }
     if (this.underlayIds[idx] === materialId) return false;
     this.underlayIds[idx] = materialId;
     this.underlayVersion++;
-    this.markTileRangeDirty(
-      tx - RS2_BLEND_MAX_OFFSET,
-      tz - RS2_BLEND_MAX_OFFSET,
-      tx - RS2_BLEND_MIN_OFFSET,
-      tz - RS2_BLEND_MIN_OFFSET
-    );
+    this.markUnderlayBlendDirty(tx, tz);
     return true;
   }
 
@@ -414,12 +422,7 @@ export class TerrainGrid {
     }
 
     if (authoredUnderlayChanged) {
-      this.markTileRangeDirty(
-        tx - RS2_BLEND_MAX_OFFSET,
-        tz - RS2_BLEND_MAX_OFFSET,
-        tx - RS2_BLEND_MIN_OFFSET,
-        tz - RS2_BLEND_MIN_OFFSET
-      );
+      this.markUnderlayBlendDirty(tx, tz);
     } else {
       this.markTileRangeDirty(tx, tz, tx, tz);
     }
@@ -491,6 +494,7 @@ export class TerrainGrid {
       autoBaseUnderlays: Array.from(this.autoBaseUnderlayIds),
       holes: Array.from(this.holes),
       vertexShade: Array.from(this.vertexShade),
+      ...(!sameUnderlayBlend(this.blendSettings, DEFAULT_UNDERLAY_BLEND) ? { underlayBlend: { ...this.blendSettings } } : {}),
     };
   }
 
@@ -498,6 +502,7 @@ export class TerrainGrid {
     if (snap.width !== this.width || snap.length !== this.length) {
       throw new Error(`Snapshot dimensions ${snap.width}x${snap.length} do not match ${this.width}x${this.length}`);
     }
+    this.blendSettings = normalizeUnderlayBlend(snap.underlayBlend);
     this.heights.set(snap.heights);
     this.underlayIds.set(snap.underlays);
     this.overlayIds.set(snap.overlays);

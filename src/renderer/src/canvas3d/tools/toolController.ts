@@ -25,6 +25,7 @@ import {
 } from '../map/mapDocument';
 import type { MapSaveTarget } from '../map/mapStorage';
 import type { TerrainGrid } from '../terrain/terrainGrid';
+import type { UnderlayBlendSettings } from '../terrain/underlayBlend';
 import {
   MIN_LIQUID_SIZE_TILES,
   clampLiquidLevelFeet,
@@ -658,6 +659,26 @@ export class ToolController {
         this.applyInteriorDepthValue(clamped);
       },
     });
+  }
+
+  /** Changes only the appearance of the active terrain layer, with undo/redo. */
+  setUnderlayBlend(settings: UnderlayBlendSettings): void {
+    const grid = this.grid;
+    const renderer = this.renderer;
+    const before = grid.underlayBlend;
+    if (!grid.setUnderlayBlend(settings)) return;
+    const after = grid.underlayBlend;
+    const apply = (value: UnderlayBlendSettings) => {
+      grid.setUnderlayBlend(value);
+      renderer.syncDirtyChunks();
+    };
+    this.editorHistory.push({
+      label: 'Ajustar mescla do solo base',
+      undo: () => { apply(before); },
+      redo: () => { apply(after); },
+    });
+    renderer.syncDirtyChunks();
+    this.onStateChange?.();
   }
 
   /** Applies an environment lighting preset as an undoable command. */
@@ -1777,11 +1798,14 @@ export class ToolController {
 
   async undo(): Promise<boolean> {
     const cmd = await this.editorHistory.undo();
+    // Commands may notify during the transaction, before history revisions and buttons settle.
+    if (cmd) this.onStateChange?.();
     return cmd !== null;
   }
 
   async redo(): Promise<boolean> {
     const cmd = await this.editorHistory.redo();
+    if (cmd) this.onStateChange?.();
     return cmd !== null;
   }
 
