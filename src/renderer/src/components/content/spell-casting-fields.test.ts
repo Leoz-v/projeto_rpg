@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCastingField, changeCastingAmount, changeCastingUnit, changeCastingCondition, changeDurationLimit, changeDurationConcentration } from './spell-casting-fields';
+import { parseCastingField, changeCastingAmount, changeCastingUnit, changeCastingCondition, changeDurationLimit, changeDurationConcentration } from '../../spell-casting-fields';
 
 describe('native spell casting controls', () => {
   it.each([

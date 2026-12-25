@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { castingOptions, changeCastingAmount, changeCastingCondition, changeCastingUnit, changeDurationLimit, parseCastingField, type CastingField } from './spell-casting-fields';
+import { castingOptions, changeCastingAmount, changeCastingCondition, changeCastingUnit, changeDurationLimit, parseCastingField, type CastingField } from '../../spell-casting-fields';
 
 interface Props {
   field: CastingField; label: string; value: string; change: (value:string)=>void;

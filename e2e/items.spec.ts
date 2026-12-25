@@ -195,6 +195,47 @@ test('native spellbook shows declared material supply and consumes it on cast', 
   expect((await stateOf(gm)).characters[characterId]?.spellSlotsSpent.byLevel[1]).toBe(1);
 });
 
+test('imported spell timing is consistent in spellbook filters and Actions', async ({ table: {gm, player} }) => {
+  const characterId = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  const cases = [
+    ['action', '1 action', 'Ação'],
+    ['bonus', '1 bonus action (after hitting)', 'Ação bônus'],
+    ['reaction', '1 reaction (when hit (by a spell), or falling)', 'Reação'],
+  ] as const;
+  for (const [kind, castingTime] of cases) {
+    const spellId = 'homebrew_timing_' + kind;
+    await send(gm, {kind:'content.create',data:{content:{kind:'spell',definition:{
+      id:spellId,name:'Tempo ' + kind,level:1,school:'divination',castingTime,range:'Self',
+      components:{verbal:true,somatic:false},duration:'Instantaneous',concentration:false,ritual:false,
+      description:'Original condition text.',classes:[],resolution:[],
+    }}}});
+    const record = Object.values((await stateOf(gm)).content ?? {}).find(row => row.definition.id===spellId);
+    if (!record) throw new Error('Missing spell draft: ' + spellId);
+    await send(gm,{kind:'content.publish',data:{id:record.id,expectedRevision:record.revision}});
+    await send(gm,{kind:'adjustment.add',data:{characterId,name:'Tempo ' + kind,effects:[{type:'grant_spell',spellId,ability:'int',uses:'at_will'}]}});
+  }
+  await player.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
+  const sheet = player.page.getByRole('dialog',{name:'Lia',exact:true});
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  const book = sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  const filters = book.getByRole('group',{name:'Filtrar tipo de magia'});
+  for (const [kind,,label] of cases) {
+    await filters.getByRole('button',{name:label,exact:true}).click();
+    for (const [other] of cases) {
+      const row = book.locator('[data-item-id="homebrew_timing_' + other + '"]');
+      if (kind === other) await expect(row).toBeVisible();
+      else await expect(row).toHaveCount(0);
+    }
+    await filters.getByRole('button',{name:'Todas',exact:true}).click();
+  }
+  await expect(book.getByLabel('Reação (when hit (by a spell), or falling)',{exact:true})).toBeVisible();
+  await sheet.locator('button[data-tab="actions"]').click();
+  const actions = sheet.locator('.tidy-tab[data-tab="actions"]');
+  for (const [kind] of cases) {
+    await expect(actions.locator('[data-tidy-section-key="spell:activation:' + kind + '"] [data-item-id="homebrew_timing_' + kind + '"]')).toBeVisible();
+  }
+});
+
 test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'longsword' } });

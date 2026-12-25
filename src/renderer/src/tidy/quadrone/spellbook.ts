@@ -1,7 +1,7 @@
 import { itemDescriptionChatMessage } from './features/item-description-chat';
 import type { ProjetoRpgDerivedSheet, TidySpellPresentation } from './host-api';
 import { nameOf } from './labels';
-import { longSpellCastingTime, spellActivation } from './features/action-list';
+import { spellCastingTiming } from '../../spell-casting-fields';
 
 type Spellcasting = ProjetoRpgDerivedSheet['spellcasting'];
 export type SpellFilter = 'all' | 'ritual' | 'concentration' | 'prepared' | 'unprepared';
@@ -56,8 +56,7 @@ export function hasSpellFilters(filter: SpellFilterQuery): boolean {
 
 /** Missing or mixed casting-time text proves neither inclusion nor exclusion. */
 export function matchesTiming(time: string | undefined, choices: SpellFilterChoices): boolean {
-  const activation = spellActivation(time);
-  const known = activation !== 'other' || longSpellCastingTime(time);
+  const { activation, known } = spellCastingTiming(time);
   return SPELL_TIMING_KEYS.every(key => choices[key] === undefined || (known && (activation === key) === choices[key]));
 }
 

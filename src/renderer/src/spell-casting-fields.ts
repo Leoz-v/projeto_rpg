@@ -78,6 +78,7 @@ export function parseCastingField(field:CastingField,value:string):CastingValue|
     const base=baseValue(field,value.slice(0,index));
     if(!base)continue;
     const rest=value.slice(index+mark.length);
+    if(field==='castingTime'&&/^or\s/i.test(rest))return;
     if(mark.endsWith('(')) {
       if(!outerCondition(rest))return;
       return {...base,condition:rest.slice(0,-1),separator:mark,end:')'};
@@ -85,6 +86,27 @@ export function parseCastingField(field:CastingField,value:string):CastingValue|
     return {...base,condition:rest,separator:mark,end:''};
   }
   return undefined;
+}
+
+type SpellActivation = 'action' | 'bonus' | 'reaction' | 'other';
+const CAST_SECONDS: Readonly<Record<string, number>> = {
+  second: 1, round: 6, minute: 60, hour: 3600, day: 86400, week: 604800,
+};
+
+/** Presentation only: distinguish known timing from mixed/special text without
+ * rewriting the imported value or inferring mechanical costs. */
+export function spellCastingTiming(time?:string): {
+  activation: SpellActivation; known: boolean; long: boolean; conditionSuffix: string;
+} {
+  const text=time?.trim()??'';
+  const parsed=parseCastingField('castingTime',text);
+  const unit=parsed?.unit;
+  const activation=unit==='action'||unit==='bonus'||unit==='reaction'?unit:'other';
+  const amount=parsed?.amount;
+  const long=amount!==undefined&&(unit==='month'||unit==='year'||
+    amount*(CAST_SECONDS[unit??'']??0)>=60);
+  return {activation,known:activation!=='other'||amount!==undefined,long,
+    conditionSuffix:parsed?text.slice(parsed.base.length):''};
 }
 
 function decimalText(amount:number):string {

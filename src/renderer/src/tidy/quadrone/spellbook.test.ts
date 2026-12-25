@@ -143,11 +143,11 @@ it('composes explicit timing with other filters without classifying unknown or m
   };
   const presentation = {
     light: { castingTime: 'Action' },
-    alarm: { castingTime: '1 minute' },
-    shield: { castingTime: 'Reaction, when you are hit' },
-    action: { castingTime: 'Action' },
+    alarm: { castingTime: '0.5 hours (at night)' },
+    shield: { castingTime: '1 reaction (when you are hit)' },
+    action: { castingTime: '1 action' },
     mixed: { castingTime: 'Action (Overgrowth) or 8 hours (Enrichment)' },
-    bonus: { castingTime: 'Bonus Action', concentration: true },
+    bonus: { castingTime: '1 bonus action (after hitting)', concentration: true },
   };
   const ids = (filters: Parameters<typeof spellbookSections>[3]) =>
     spellbookSections(cast, names, '', filters, 'name', presentation).flatMap(section => section.rows.map(row => row.id));

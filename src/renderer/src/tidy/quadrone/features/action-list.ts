@@ -1,3 +1,4 @@
+import { spellCastingTiming } from '../../../spell-casting-fields';
 import type { CharacterSheetView, InventoryLine, TidySpellPresentation } from '../host-api';
 import type { SpellbookRow, SpellbookSection } from '../spellbook';
 
@@ -10,16 +11,9 @@ const ACTIVATIONS = [
 type Activation = typeof ACTIVATIONS[number][0];
 export type ActionSpellGrouping = 'timing' | 'origin';
 
-/** The native spell catalog exposes castingTime text, not Foundry activation
- * objects. Recognize only the explicit canonical English labels and their
- * conditional suffixes. Mixed or unknown casting times remain unclassified. */
+/** Group only explicit timings; mixed and unknown text stays unclassified. */
 export function spellActivation(time?: string): Activation {
-  const value = time?.trim().toLowerCase();
-  if (!value || /\bor\b/.test(value.split(',')[0] ?? '')) return 'other';
-  if (/^bonus action(?:$|,)/.test(value)) return 'bonus';
-  if (/^reaction(?:$|,)/.test(value)) return 'reaction';
-  if (/^action(?:$|,)/.test(value)) return 'action';
-  return 'other';
+  return spellCastingTiming(time).activation;
 }
 
 export function actionInventory(lines: readonly InventoryLine[], details: CharacterSheetView['inventoryDetails'], includeConsumables: boolean, includeUsable=true): InventoryLine[] {
@@ -34,12 +28,9 @@ export function actionInventory(lines: readonly InventoryLine[], details: Charac
   });
 }
 
-/** Only recognize unambiguous canonical casting-time labels from the Host. */
+/** Only explicit casts of a minute or more are considered long. */
 export function longSpellCastingTime(time?:string):boolean {
-  const value=time?.trim().toLowerCase();
-  if(!value)return false;
-  const match=/^([1-9]\d*)\s+(minute|hour|day)s?(?:\s*$)/.exec(value);
-  return !!match;
+  return spellCastingTiming(time).long;
 }
 
 /** Preserve source identity for duplicated class/grant rows and custom

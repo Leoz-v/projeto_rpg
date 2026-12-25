@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SpellComponentGrid, SpellDetailSection, SpellDetailValue } from '../../tidy/quadrone/sheets/item/SpellDetailsLayout';
 import { SchemaField } from './SchemaForm';
 import { SpellCastingField } from './SpellCastingFields';
-import { changeDurationConcentration } from './spell-casting-fields';
+import { changeDurationConcentration } from '../../spell-casting-fields';
 import { DeclarationSummary, DeclarationTable, NativeDeclarationEditor } from './NativeDeclarationEditor';
 import { initialDeclaration } from './declaration-layout';
 import { fieldLabel } from './labels';

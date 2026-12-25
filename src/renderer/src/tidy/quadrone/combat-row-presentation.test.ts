@@ -15,6 +15,11 @@ describe('combat row presentation', () => {
     expect(compact).toContain('>R</span>');
     expect(renderToStaticMarkup(createElement(SpellCastingTimeCell, { time: 'Bonus Action', compact: true }))).toContain('>AB</span>');
     expect(renderToStaticMarkup(createElement(SpellCastingTimeCell, { time: 'Action or 8 hours' }))).toContain('>Action or 8 hours</span>');
+    const imported = renderToStaticMarkup(createElement(SpellCastingTimeCell, { time: '1 reaction (when hit (by a spell), or falling)', compact: true }));
+    expect(imported).toContain('aria-label="Reação (when hit (by a spell), or falling)"');
+    expect(imported).toContain('>R</span>');
+    expect(renderToStaticMarkup(createElement(SpellCastingTimeCell, { time: '1 bonus action', compact: true }))).toContain('>AB</span>');
+    expect(renderToStaticMarkup(createElement(SpellCastingTimeCell, { time: '1 action (first) or 8 hours (second)', compact: true }))).toContain('>1 action (first) or 8 hours (second)</span>');
   });
 
   it('renders real Host comma-separated components, legacy compact components and spell tags', () => {
