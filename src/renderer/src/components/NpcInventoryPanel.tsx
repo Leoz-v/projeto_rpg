@@ -296,7 +296,7 @@ function ItemRow({ entry, activityContext, name, editable, configure, canUse, is
     {(canUse || (isGm && configure)) && (mode === undefined
       ? <details onToggle={event => { setExpanded(event.currentTarget.open); }}><summary>Ações do item</summary>{actionControls}</details>
       : actionControls)}
-    {show('instance') && editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
+    {show('instance') && editable && <form className="row" data-item-field="quantity" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
       <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={event => { setQuantity(event.target.value); }} /></label>
       <label className="check"><input type="checkbox" checked={equipped} onChange={event => { setEquipped(event.target.checked); }} />Equipado</label>
       <label className="check"><input type="checkbox" checked={attuned} onChange={event => { setAttuned(event.target.checked); }} />Sintonizado</label>
@@ -460,7 +460,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, content, package
   const extra = {
     ...(concealed ? { supportedTabs: ['description'] as const } : {}),
     ...((row.canUse || row.isGm) && (concealed || catalog?.definition) ? { shareDescription: () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(item, row.entry.identification) } }) } : {}),
-    instancePanel: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,
+    instanceDetails: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,
     renderActivityControls: (activity: Activity) => !concealed && (row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll' || activity.id.startsWith('use:')))) ? controls(activity.id) : null,
   };
   return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);

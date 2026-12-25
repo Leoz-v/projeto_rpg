@@ -46,12 +46,12 @@ function ItemInstanceControls({ character, line, sheet, state, isGm, roller, onC
     finally { pending.current = false; setBusy(false); }
   }
   const update = (change: { equipped?: boolean; attuned?: boolean; pact?: boolean; quantity?: number }, done?: () => void) => void run({ kind: 'inventory.update', data: { ...base, ...change } }, done);
-  return <section className="stack">
-    <h3>Instância no inventário</h3>
+  return <section className="tidy-table tidy-owned-instance">
+    <header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell header-label-cell primary"><h3>Instância no inventário</h3></div></header>
     <p className="hint">Dados do compêndio são somente leitura. Alterações abaixo afetam apenas esta cópia.</p>
     {error && <p role="alert" className="error">{error}</p>}
-    <fieldset disabled={busy} className="stack">
-      <form className="row" onSubmit={(event) => { event.preventDefault(); if (valid && !conflict && draft) update({ quantity: Number(quantity) }, () => { setDraft(null); }); }}>
+    <fieldset disabled={busy} className="stack tidy-owned-instance-fields">
+      <form className="row" data-item-field="quantity" onSubmit={(event) => { event.preventDefault(); if (valid && !conflict && draft) update({ quantity: Number(quantity) }, () => { setDraft(null); }); }}>
         <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} step={1} value={quantity} onChange={(event) => { setDraft({ expected: draft?.expected ?? line.quantity, value: event.target.value }); }} /></label>
         <button type="submit" disabled={!draft || !valid || conflict || Number(quantity) === line.quantity}>Salvar quantidade</button>
         {draft && <button type="button" onClick={() => { setDraft(null); }}>Descartar</button>}
@@ -195,7 +195,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
     rollMarkers,
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
     ...(derived.unidentifiedDescription === undefined ? {} : { supportedTabs: ['description'] as const }),
-    instancePanel: ctx.canEdit ? <><ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} isGm={ctx.isGm} roller={ctx.roller} onClose={onClose} />
+    instanceDetails: ctx.canEdit ? <><ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} isGm={ctx.isGm} roller={ctx.roller} onClose={onClose} />
       {ctx.isGm && original && <IdentificationControls key={item.id+'-identification'} entry={original} holder={{ kind: 'character', id: ctx.character.id }} />}
       {derived.unidentifiedDescription !== undefined && <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p>}</> : undefined };
   return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} themeParent={actorThemeParent({ id: ctx.character.id, type: 'character' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);

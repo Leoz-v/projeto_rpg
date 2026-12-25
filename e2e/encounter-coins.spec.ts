@@ -85,6 +85,7 @@ test('treasure is a single categorized inventory with references, pins, quantity
   await row.getByRole('button',{name:'Abrir ficha: Rope'}).click();
   const detail=page.getByRole('dialog',{name:'Rope',exact:true});
   await expect(detail).toBeVisible();
+  await detail.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await detail.getByLabel('Item identificado', { exact: true }).uncheck();
   await detail.getByLabel('Nome não identificado', { exact: true }).fill('Corda misteriosa');
   await detail.getByRole('button', { name: 'Salvar identificação' }).click();

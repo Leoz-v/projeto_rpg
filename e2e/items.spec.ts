@@ -98,6 +98,7 @@ test('GM reveals an unidentified inventory instance in the native item sheet', a
   const gmDialog = gm.page.getByRole('dialog', { name: 'Ring of Protection', exact: true });
   await gmDialog.getByRole('button', { name: 'Compartilhar descrição no chat' }).click();
   await expect.poll(async () => (await stateOf(player)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Anel antigo\n\nForjado em metal escuro.' });
+  await gmDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await gmDialog.getByLabel('Item identificado', { exact: true }).check();
   await gmDialog.getByRole('button', { name: 'Salvar identificação', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)?.identification?.identified).toBe(true);
@@ -114,6 +115,9 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await row.locator('button.item-name').click();
   await row.getByRole('button',{name:'Abrir ficha do item',exact:true}).first().click();
   const dialog = gm.page.getByRole('dialog',{name:'Rope',exact:true});
+  await dialog.getByRole('button',{name:'Ver quantidade nos detalhes'}).click();
+  await expect(dialog.getByRole('tab',{name:'Detalhes',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(dialog.getByRole('spinbutton',{name:'Quantidade',exact:true})).toBeFocused();
   await dialog.getByText('Aparência da cópia',{exact:true}).click();
   const file = info.outputPath('copy.png');
   const png = await gm.app.evaluate(({nativeImage})=>nativeImage.createFromBitmap(Buffer.from([255,0,0,255,0,255,0,255]),{width:2,height:1}).toPNG().toString('base64'));
@@ -136,8 +140,12 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await expect(playerDialog.locator('.tidy-sheet-prose strong')).toHaveText('Trançada');
   await expect(playerDialog.locator('.tidy-sheet-prose li')).toHaveText('Fibra escura');
   await expect.poll(async()=>playerDialog.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
-  await expect(playerDialog.getByRole('button',{name:'Salvar aparência'})).toHaveCount(0);
-  if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') await playerDialog.screenshot({path:info.outputPath('identified-copy-sheet.png')});
+  await playerDialog.getByRole('button',{name:'Ver quantidade nos detalhes'}).click();
+  await playerDialog.getByText('Aparência da cópia',{exact:true}).click();
+  await playerDialog.getByLabel('Nome da cópia').fill('Corda da Ana');
+  await playerDialog.getByRole('button',{name:'Salvar aparência'}).click();
+  await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.name).toBe('Corda da Ana');
+  if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') await player.page.getByRole('dialog',{name:'Corda da Ana',exact:true}).screenshot({path:info.outputPath('identified-copy-sheet.png')});
 });
 
 test('native spellbook shows declared material supply and consumes it on cast', async ({ table: {gm, player} }) => {
@@ -186,12 +194,14 @@ test('GM overrides training in the item sheet and the Host changes the actual at
   await sword.locator('button.item-name').click();
   await sword.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
   const playerDialog = player.page.getByRole('dialog', { name: 'Longsword', exact: true });
+  await playerDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(playerDialog.getByLabel('Treinamento nesta instância')).toHaveCount(0);
   const gmInventory = await openInventory(gm, 'Thorin');
   const gmSword = tidyRow(gmInventory, 'Longsword');
   await gmSword.locator('button.item-name').click();
   await gmSword.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
   const gmDialog = gm.page.getByRole('dialog', { name: 'Longsword', exact: true });
+  await gmDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await gmDialog.getByLabel('Treinamento nesta instância').selectOption('untrained');
   await expect.poll(attack).toMatchObject({ proficient: false, mastery: { available: false }, attack: { total: before.attack.total - 3 } });
   await gmDialog.getByLabel('Treinamento nesta instância').selectOption('inherit');
@@ -207,6 +217,7 @@ test('native tool sheet applies a GM proficiency override and rolls the exact co
   await gmRow.locator('button.item-name').click();
   await gmRow.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
   const gmDialog = gm.page.getByRole('dialog', { name, exact: true });
+  await gmDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await gmDialog.getByLabel('Proficiência nesta ferramenta').selectOption('expertise');
   const instance = () => stateOf(gm).then(state => state.characters[id]?.inventory.items.find(item => item.itemId === 'thieves_tools'));
   await expect.poll(instance).toMatchObject({ toolProficiencyOverride: 'expertise' });
@@ -217,6 +228,7 @@ test('native tool sheet applies a GM proficiency override and rolls the exact co
   await row.locator('button.item-name').click();
   await row.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
   const dialog = player.page.getByRole('dialog', { name, exact: true });
+  await dialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(dialog.getByLabel('Proficiência nesta ferramenta')).toHaveCount(0);
   const check = await player.page.evaluate(async ({ id, instanceId }) => {
     const result = await (window as unknown as { vtt: VttApi }).vtt.characterSheet(id);

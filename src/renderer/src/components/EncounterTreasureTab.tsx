@@ -171,6 +171,6 @@ export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty
       {moneyDraft&&<button type="button" disabled={action.busy} onClick={()=>{setMoneyDraft(null);}}>Descartar</button>}
       {moneyConflict&&<p role="alert">Saque alterado; descarte o rascunho.</p>}
     </form>
-    {active&&referenceItem&&createPortal(<TidyItemSheet key={referenceItem.id} item={referenceItem} canEdit={false} instancePanel={referenceEntry && <IdentificationControls entry={referenceEntry} holder={{kind:'encounter',id:encounter.id,revision:encounter.revision}} disabled={disabled}/>} onClose={()=>{setReference(null);}}/>,document.body)}
+    {active&&referenceItem&&createPortal(<TidyItemSheet key={referenceItem.id} item={referenceItem} canEdit={false} instanceDetails={referenceEntry && <IdentificationControls entry={referenceEntry} holder={{kind:'encounter',id:encounter.id,revision:encounter.revision}} disabled={disabled}/>} onClose={()=>{setReference(null);}}/>,document.body)}
   </div>;
 }

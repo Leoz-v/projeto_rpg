@@ -70,7 +70,7 @@ export function ContainerInspector(props: Props) {
         <option value="">Inventário principal</option>
         {children.filter(child => child.shell.instanceId !== sourceId).map(child => <option key={child.shell.instanceId} value={child.shell.instanceId}>{child.shell.identification?.identified === false ? child.shell.identification.name : child.shell.appearance?.name ?? child.shell.itemId.replaceAll('_', ' ')} · {child.shell.instanceId.slice(0, 8)}</option>)}
       </select></label>
-      <label>Quantidade<input type="number" min={1} max={selected.quantity} step={1} value={draft.text} disabled={busy} onChange={event => { setDraft({ ...draft, text: event.target.value }); }} /></label>
+      <label data-item-field="quantity">Quantidade<input type="number" min={1} max={selected.quantity} step={1} value={draft.text} disabled={busy} onChange={event => { setDraft({ ...draft, text: event.target.value }); }} /></label>
       {draft.expected !== selected.quantity && <div className="stack"><p role="alert">Quantidade alterada. Revise a pilha atual antes de transferir.</p>
         <button type="button" disabled={busy} onClick={() => { setDraft({ expected: selected.quantity, text: '1' }); }}>Revisar quantidade</button></div>}
       <button type="submit" disabled={busy || !transfer}>Transferir item</button>
@@ -87,7 +87,7 @@ export function ContainerInspector(props: Props) {
       ...(source.shell.appearance?.artwork ? { image: `vtt-asset://${source.shell.appearance.artwork}` } : {}),
     }),
   };
-  const extra = { instancePanel: <>{panel}{selected && props.identificationOwner && <IdentificationControls key={selected.instanceId} entry={selected} holder={props.identificationOwner} disabled={busy}/>}</> };
+  const extra = { instanceDetails: <>{panel}{selected && props.identificationOwner && <IdentificationControls key={selected.instanceId} entry={selected} holder={props.identificationOwner} disabled={busy}/>}</> };
   return createPortal(<TidySettingsScope scope={scope}>
     {item ? <TidyItemSheet key={item.id} item={item} themeParent={containerThemeReference(container.id)} canEdit={false} onClose={back} {...extra} />
       : <TidyContainerSheet key={container.id} container={displayedContainer} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} identificationPanel={props.identificationOwner && <IdentificationControls key={source.shell.instanceId} entry={source.shell} holder={props.identificationOwner} disabled={busy}/>} />}

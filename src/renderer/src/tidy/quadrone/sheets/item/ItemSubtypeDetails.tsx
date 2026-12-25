@@ -420,7 +420,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
 
   return <div className="flexcol" data-tidy-sheet-part="item-subtype-details" data-item-subtype={subtype}>
     {physicalRows.length > 0 && <fieldset data-tidy-sheet-part="physical-item-summary" disabled>
-      {physicalRows.map(row => <div key={row.label} className="form-group">
+      {physicalRows.map(row => <div key={row.label} className="form-group" data-item-field={row.label==='Valor'?'price':row.label==='Peso'?'weight':row.label==='Quantidade'?'quantity':undefined}>
         <label>{row.label}</label>
         <div className="form-fields"><span className="font-data-medium color-text-default">{row.value}</span></div>
       </div>)}
