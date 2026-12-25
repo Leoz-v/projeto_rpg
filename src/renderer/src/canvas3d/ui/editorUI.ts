@@ -20,6 +20,7 @@ import {
   TILE_MANUAL_LOCK,
 } from '../terrain/terrainGrid';
 import { OVERLAY_SHAPE_NAMES, getShapeById, overlayShapeLabel } from '../terrain/tileSurface';
+import { MAX_UNDERLAY_BLEND_WINDOW, UNDERLAY_BLEND_PRESETS, sameUnderlayBlend } from '../terrain/underlayBlend';
 import type { MapLayerId } from '../map/mapDocument';
 import { describeSaveTarget } from '../map/mapStorage';
 import type { AssetScalePolicy, WorldLabAssetEntry } from '../render/assetManager';
@@ -1113,6 +1114,8 @@ export class EditorUI {
     const p = this.controller.paint;
     const mats = p.layer === 'UNDERLAY' ? getUnderlayMaterials() : getOverlayMaterials();
     const activeMatId = p.layer === 'UNDERLAY' ? p.underlayId : p.overlayId;
+    const blend = this.controller.grid.underlayBlend;
+    const blendPreset = UNDERLAY_BLEND_PRESETS.find((preset) => sameUnderlayBlend(preset, blend));
 
     this.inspectorEl.innerHTML = `
       <div class="section">
@@ -1138,6 +1141,28 @@ export class EditorUI {
           <input type="range" id="pt-radius" min="0" max="6" step="1" value="${p.radius}" />
         </div>
       </div>
+
+      ${p.layer === 'UNDERLAY' ? `
+        <div class="section">
+          <div class="section-title">Mescla do solo base</div>
+          <div class="field">
+            <div class="field-row"><span>Predefinição</span></div>
+            <select id="pt-blend-preset" aria-label="Predefinição de mescla do solo base">
+              <option value="custom" ${blendPreset ? '' : 'selected'} disabled>Personalizada</option>
+              ${UNDERLAY_BLEND_PRESETS.map((preset) =>
+                `<option value="${preset.id}" ${blendPreset?.id === preset.id ? 'selected' : ''}>${preset.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="hint-box">${blendPreset?.description ?? 'Mescla personalizada.'} A configuração vale para todo o solo base da camada atual (${this.controller.activeLayer === 'interior' ? 'Interior' : 'Superfície'}).</div>
+          <div class="field">
+            <div class="field-row" title="Largura da região de materiais vizinhos; não altera o tamanho do pincel"><span>Alcance</span><strong>${blend.windowSize} × ${blend.windowSize} células</strong></div>
+            <input type="range" id="pt-blend-window" aria-label="Alcance da mescla" min="1" max="${MAX_UNDERLAY_BLEND_WINDOW}" step="1" value="${blend.windowSize}" />
+          </div>
+          <div class="field">
+            <div class="field-row" title="Quanto a mistura de materiais vizinhos altera a cor local"><span>Intensidade</span><strong>${blend.strength}%</strong></div>
+            <input type="range" id="pt-blend-strength" aria-label="Intensidade da mescla" min="0" max="100" step="1" value="${blend.strength}" />
+          </div>
+        </div>` : ''}
 
       ${
         p.layer === 'OVERLAY' || p.layer === 'ERASE_OVERLAY'
@@ -1228,6 +1253,23 @@ export class EditorUI {
           `${p.radius} (${p.radius === 0 ? '1 célula' : `${(p.radius * 2 + 1) * 5} ft`})`
         );
       };
+    }
+    const presetSelect = this.inspectorEl.querySelector<HTMLSelectElement>('#pt-blend-preset');
+    if (presetSelect) {
+      presetSelect.onchange = () => {
+        const preset = UNDERLAY_BLEND_PRESETS.find((entry) => entry.id === presetSelect.value);
+        if (preset) this.controller.setUnderlayBlend(preset);
+      };
+    }
+    const windowInput = this.inspectorEl.querySelector<HTMLInputElement>('#pt-blend-window');
+    if (windowInput) {
+      windowInput.oninput = () => { this.updateSliderReadout(windowInput, `${windowInput.value} × ${windowInput.value} células`); };
+      windowInput.onchange = () => { this.controller.setUnderlayBlend({ ...blend, windowSize: Number(windowInput.value) }); };
+    }
+    const strengthInput = this.inspectorEl.querySelector<HTMLInputElement>('#pt-blend-strength');
+    if (strengthInput) {
+      strengthInput.oninput = () => { this.updateSliderReadout(strengthInput, `${strengthInput.value}%`); };
+      strengthInput.onchange = () => { this.controller.setUnderlayBlend({ ...blend, strength: Number(strengthInput.value) }); };
     }
     const autoCb = this.inspectorEl.querySelector<HTMLInputElement>('#pt-autotile');
     if (autoCb) {

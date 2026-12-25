@@ -110,3 +110,42 @@ test('3D editor presents Portuguese presets and model names without changing the
   await expect(page.locator('.asset-active-name')).toHaveText('Tocha de parede');
   await expect(page.locator('.asset-active-name')).toHaveAttribute('title', 'Tocha de parede (Wall torch)');
 });
+
+
+test('terrain blend controls preserve independent layer presets and support undo', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
+  await page.locator('[data-tool="PAINT"]').click();
+  await page.locator('[data-layer="UNDERLAY"]').click();
+  const preset = page.locator('#pt-blend-preset');
+  await expect(preset).toHaveValue('classic');
+  await preset.selectOption('wide');
+  await expect(page.locator('#pt-blend-window')).toHaveValue('17');
+  await page.locator('#pt-blend-strength').press('Home');
+  await expect(preset).toHaveValue('custom');
+  await expect(page.locator('#pt-blend-strength')).toHaveValue('0');
+  await page.locator('[data-action="undo"]').click();
+  await expect(preset).toHaveValue('wide');
+  await expect(page.locator('#pt-blend-strength')).toHaveValue('100');
+  await page.locator('[data-maplayer="interior"]').click();
+  await expect(preset).toHaveValue('classic');
+  await preset.selectOption('subtle');
+  await page.locator('[data-maplayer="surface"]').click();
+  await expect(preset).toHaveValue('wide');
+  await page.locator('[data-maplayer="interior"]').click();
+  await expect(preset).toHaveValue('subtle');
+  await page.locator('[data-action="undo"]').click();
+  await expect(preset).toHaveValue('classic');
+  await page.locator('[data-action="redo"]').click();
+  await expect(preset).toHaveValue('subtle');
+  // Save in the disposable campaign and reopen the editor from the actual map.
+  await page.locator('[data-action="vtt-save"]').click();
+  await expect(page.getByRole('dialog', { name: 'Editor de mapa 3D' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Editar mapa 3D', exact: true }).click();
+  await page.locator('[data-tool="PAINT"]').click();
+  await page.locator('[data-layer="UNDERLAY"]').click();
+  await expect(preset).toHaveValue('wide');
+  await page.locator('[data-maplayer="interior"]').click();
+  await expect(preset).toHaveValue('subtle');
+});
