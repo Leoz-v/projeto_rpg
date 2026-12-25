@@ -15,3 +15,5 @@ Itens que recuperam espaços, custos de espaços de magia/Pacto, efeitos permane
 ## Consequências
 
 Protocolo 293: duas ações revisionadas no inventário NPC e origem opcional na falha pendente. Sem mudança de coluna no banco.
+
+A tela importa os cálculos puros de uso, custos e recursos via subcaminhos `rules-engine/item-use`, `rules-engine/item-activity-costs`, `rules-engine/npc-activity-costs` e `rules-engine/monster-uses`, preservando o isolamento do compêndio SRD (nota 0266).

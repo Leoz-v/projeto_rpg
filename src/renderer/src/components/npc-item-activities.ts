@@ -1,4 +1,6 @@
-import { activityUsesAvailable, npcActivityUnsupported, type InventoryEntry, type ItemActivity } from 'rules-engine';
+import { activityUsesAvailable } from 'rules-engine/item-use';
+import { npcActivityUnsupported } from 'rules-engine/npc-activity-costs';
+import type { InventoryEntry, ItemActivity } from 'rules-engine/schemas';
 import { activityDescription, activityTime } from './item-activity-presentation';
 import type { TidyItemSheetData } from '../tidy';
 import type { ItemSummary } from '../../../shared/ipc';
