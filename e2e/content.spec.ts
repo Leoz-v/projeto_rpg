@@ -536,7 +536,7 @@ test('native definition edits the actual proficiency category and shows the save
   const sheet=gm.page.getByRole('dialog',{name:'Kit de perícia',exact:true});
   await sheet.getByRole('tab',{name:'Descrição',exact:true}).click();
   await sheet.getByLabel('Descrição',{exact:true}).fill('**Treinamento** em perícia.');
-  await sheet.getByRole('button',{name:'Prévia',exact:true}).click();
+  await sheet.getByRole('region',{name:'Seção: Descrição',exact:true}).getByRole('button',{name:'Prévia',exact:true}).click();
   await expect(sheet.locator('strong').filter({hasText:'Treinamento'})).toBeVisible();
   await sheet.getByRole('tab',{name:/^Efeitos/}).click();
   const effects=sheet.getByRole('region',{name:'Efeitos',exact:true});
