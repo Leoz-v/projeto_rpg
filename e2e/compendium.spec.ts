@@ -63,6 +63,11 @@ test('the player browses the SRD by name, source and category without editing to
   await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-light.png')});
   await fireballSheet.getByTitle('Mudar para tema escuro').click();
   await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
+  await fireballSheet.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
+  const activity=fireballSheet.getByRole('region',{name:'Partes da resolução',exact:true});
+  await expect(activity.locator('.tidy-table-cell[data-tidy-column-key="formulas"]')).toHaveText('8d6');
+  await expect(activity.locator('.tidy-table-cell[data-tidy-column-key="uses"]')).toHaveText('—');
+  await expect(activity.getByRole('button',{name:/^Usar /})).toHaveCount(0);
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await expect(fireballSheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toHaveCount(0);
   await expect(fireballSheet.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);

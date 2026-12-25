@@ -32,7 +32,7 @@ import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/Flo
 import { NpcRollDetails, NpcRollIndicator, findNpcRollPreview, npcRollTooltip, npcDisplayedModifier } from '../components/NpcRollDetails';
 import { NpcSkillsCard } from '../components/NpcSkillsCard';
 import { NpcToolsCard, type LoadNpcToolCatalog } from '../components/NpcToolsCard';
-import { NpcStatblockContents, NpcSpellbookContents, type NpcFeature, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
+import { NpcStatblockContents, NpcSpellbookContents, npcSpellRows, type NpcFeature, type NpcCombatActions, type NpcSpellEffects, type NpcSpellTargetRequest } from '../components/NpcStatblockTables';
 import { NpcFormControl, type NpcFormControls } from '../components/NpcFormControl';
 import { NpcLegendaries } from '../components/NpcLegendaries';
 import { NpcLoyaltyBadge, NpcLoyaltyTracker } from '../components/NpcLoyalty';
@@ -1130,7 +1130,7 @@ function NpcSheetInstance({
         finally { resourcePending.current = false; setResourceBusy(false); }
       }} />}
     {viewedSpell && typeof document !== 'undefined' && createPortal(
-      <NpcSpellReferenceWindow key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls} statblockControls={statblockControls} uses={resourceUses} creature={creature??undefined}
+      <NpcSpellReferenceWindow castRow={npcSpellRows(spells).find(row=>row.entries.includes(viewedSpell))} resources={resources} onCast={castSpell} key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls} statblockControls={statblockControls} uses={resourceUses} creature={creature??undefined}
         api={api} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',
           data: { tokenId, spellId: viewedSpell.spellId, ...(viewedSpell.action?.id ? { actionId: viewedSpell.action.id } : {}), marker } }) : undefined}
         onClose={() => setSpellReference(null)} />, document.body)}

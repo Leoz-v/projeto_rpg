@@ -416,7 +416,7 @@ export interface SpellPresentation {
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly SheetConditionReference[];
-  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
+  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined; formula?: string | undefined }[];
 }
 
 /** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */

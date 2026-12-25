@@ -4,12 +4,12 @@ import { useDefinitionReorder } from './use-definition-reorder';
 import { activityOrderGroup } from './definition-order';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useTabPanelAttributes, useTabPanelActive } from '../../components/TidyPersistentTab';
-import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityEditor } from './DefinitionEditors';
 import { activityIcon, activityEffectRows } from './activity-table-presentation';
 import { changeActivity, saveActivity } from './activity-management';
 import { useResizeWidth } from '../../components/QuadronePrimitives';
-import { visibleItemColumns, type ItemColumn } from '../../components/TidyItemTable';
+import { visibleItemColumns } from '../../components/TidyItemTable';
 import { GameIcon } from '../../components/GameIcon';
 import { useTidyContextMenu } from '../../context-menu/FloatingContextMenu';
 import { TidyMenuButton } from '../../context-menu/TidyMenuButton';
@@ -24,14 +24,7 @@ import { resolveForwardTarget, hasForwardReferences } from './activity-forward-l
 import type { TidyItemActivity, TidyItemSheetData, TidyItemEffect } from '../../host-api';
 import type { TidyTheme } from '../../types';
 
-// Upstream activity column registry: uses/time/formulas, 5rem each,
-// descending priority 500/400/300, 10rem minimum primary width.
-const COLUMNS: readonly ItemColumn[] = [
-  { key: 'uses', label: 'Usos', widthRems: 5, priority: 500 },
-  { key: 'time', label: 'Tempo', widthRems: 5, priority: 400 },
-  { key: 'formulas', label: 'Fórmula', widthRems: 5, priority: 300 },
-];
-const widthStyle = (width: number): CSSProperties => ({ '--tidy-table-column-width': width + 'rem' } as CSSProperties);
+import { ACTIVITY_COLUMNS as COLUMNS, activityColumnStyle } from './activity-columns';
 
 interface Props {
   itemId: string;
@@ -134,8 +127,8 @@ export function ItemActivitiesTab(props: Props) {
       </> : <section className={`tidy-table${compactSpell?" spell-native-activities":""}`} data-tidy-sheet-part="activity-table">
         <header className="tidy-table-header-row theme-dark" data-tidy-sheet-part="table-header-row">
           <div className="tidy-table-header-cell header-label-cell primary"><h3>{compactSpell?<button type="button" className="unbutton spell-activity-heading" aria-expanded={spellTableOpen} onClick={()=>setSpellTableOpen(v=>!v)}><i className={'fas fa-chevron-'+(spellTableOpen?'down':'right')} aria-hidden="true"/> Atividades <span className="table-header-count">{entries.length}</span></button>:<>Atividades</>}</h3></div>
-          {(!compactSpell?columns:[]).map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
-          {actionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>
+          {columns.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}>{column.label}</div>)}
+          {actionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={activityColumnStyle(actionWidth)}>
             {editable && <button type="button" className="tidy-table-button button button-borderless button-icon-only" title="Criar atividade" aria-label="Criar atividade" onClick={() => edit()}><i className="fas fa-plus" aria-hidden="true" /></button>}
           </div>}
         </header>
@@ -169,14 +162,14 @@ export function ItemActivitiesTab(props: Props) {
               setExpanded(previous => new Set([...previous, entry.id]));
             };
             const referenced = hasForwardReferences(entries, entry.id) || activityRiderReferenced(effects, entry.id);
-            const menuItems = [...buildActivityContextMenu({ canEdit: rowEditable, configurable, onUse: use, onInspect: inspect, onEdit: () => edit(entry), onDuplicate: () => mutate(entry, 'duplicate'), ...(referenced ? {} : { onDelete: () => mutate(entry, 'delete') }) }),...reorder.menu(entry.id)];
+            const menuItems = [...buildActivityContextMenu({ canEdit: rowEditable, configurable, onUse: use, useLabel:compactSpell?'Opções de conjuração':undefined, onInspect: inspect, onEdit: () => edit(entry), onDuplicate: () => mutate(entry, 'duplicate'), ...(referenced ? {} : { onDelete: () => mutate(entry, 'delete') }) }),...reorder.menu(entry.id)];
             const menu = (event: Parameters<typeof openMenu>[0]) => { if (panelActive && activeRef.current && useContextMenu && menuItems.length && currentEntry(entry)) openMenu(event, menuItems, theme); };
-            const usage = activityUsesLabel(entry.uses);
+            const usage = activityUsesLabel(entry.uses) ?? (entry.spellUsesText ? {text:entry.spellUsesText,title:'Recurso de conjuração: '+entry.spellUsesText} : undefined);
             const configurationLabels = activityConfigurationLabels(entry.configuration ? {...entry.configuration, appliedEffects: []} : undefined, effects);
             const linkedEffects = activityEffectRows(entry, effects);
-            const hiddenUses = !!usage && (compactSpell || !columns.some(col => col.key === 'uses'));
-            const hiddenTime = !!entry.activation && (compactSpell || !columns.some(col => col.key === 'time'));
-            const hiddenFormula = !!entry.damage && (compactSpell || !columns.some(col => col.key === 'formulas'));
+            const hiddenUses = !!usage && !columns.some(col => col.key === 'uses');
+            const hiddenTime = !!entry.activation && !columns.some(col => col.key === 'time');
+            const hiddenFormula = !!entry.damage && !columns.some(col => col.key === 'formulas');
             const hasDetails = configurable || !!(entry.description || entry.save || configurationLabels.length || linkedEffects.length || hiddenUses || hiddenTime || hiddenFormula || entry.type === 'forward' || referenced);
             const open = hasDetails && expanded.has(entry.id);
             const data: Record<string, string | undefined> = { time: entry.activation, formulas: entry.damage, uses: usage?.text };
@@ -187,7 +180,7 @@ export function ItemActivitiesTab(props: Props) {
                 reorder.keyboard(event,entry.id);
               }}>
                 <div className="highlight" />
-                {compactSpell&&!use?<span className="spell-activity-icon">{entry.type==='heal'?<i className="fas fa-heart" aria-hidden="true"/>:<GameIcon name={activityIcon(entry.type)}/>}</span>:<button type="button" className="tidy-table-row-use-button" aria-label={'Usar ' + entry.name} disabled={!use} onClick={use}
+                {compactSpell&&!use?<span className="spell-activity-icon">{entry.type==='heal'?<i className="fas fa-heart" aria-hidden="true"/>:<GameIcon name={activityIcon(entry.type)}/>}</span>:<button type="button" className="tidy-table-row-use-button" aria-label={'Usar ' + entry.name} title={compactSpell?'Abrir conjuração da magia completa':'Usar '+entry.name} disabled={!use} onClick={use}
                   aria-expanded={hasControls ? active === entry.id : undefined}>
                   <GameIcon name={activityIcon(entry.type)} className="item-image" />
                   <span className="roll-prompt"><i className="fas fa-dice-d20" aria-hidden="true" /></span>
@@ -200,10 +193,10 @@ export function ItemActivitiesTab(props: Props) {
                   {!unique && <span className="color-text-disabled" title="Identificador ausente ou duplicado">Identificador indisponível</span>}
                   {entry.type === 'forward' && !valid && <span title="Atividade vinculada indisponível." className="color-text-disabled"><i className="fas fa-unlink" aria-hidden="true"/><span className="sr-only">Atividade vinculada indisponível.</span></span>}
                 </div>
-                {(!compactSpell?columns:[]).map(column => <div key={column.key} className={'tidy-table-cell' + (column.key === 'uses' ? ' inline-uses' : '')} data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>
+                {columns.map(column => <div key={column.key} className={'tidy-table-cell' + (column.key === 'uses' ? ' inline-uses' : '')} data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}>
                   <span className={data[column.key] ? 'truncate' : 'color-text-disabled'} title={column.key === 'uses' ? usage?.title : data[column.key]}>{data[column.key] || '—'}</span>
                 </div>)}
-                {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>
+                {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={activityColumnStyle(actionWidth)}>
                   {rowEditable && <>
                     <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Editar ' + entry.name} title="Editar atividade" onClick={() => edit(entry)}><i className="fas fa-pen-to-square" aria-hidden="true" /></button>
                     <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Remover ' + entry.name} title={referenced ? 'Remova os vínculos antes de excluir' : 'Remover atividade'} disabled={referenced} onClick={() => mutate(entry, 'delete')}><i className="fas fa-trash" aria-hidden="true" /></button>

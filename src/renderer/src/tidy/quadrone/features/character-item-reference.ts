@@ -1,3 +1,5 @@
+import { spellActivityFormula } from '../../../../../shared/spell-activity-formula';
+import { canCastSpellRow } from '../spell-casting-row';
 import { spellActivityLabel } from '../sheets/item/activity-table-presentation';
 import { resolveSpellParts } from 'rules-engine/spells';
 import { spellDamageRows } from './spell-damage-presentation';
@@ -23,6 +25,12 @@ export function canonicalSpellSource(key: string | undefined): string | undefine
 function ownedSpellRows(ctx: TidyCharacterContext, id: string): SpellbookRow[] {
   return spellbookSections(ctx.sheet.spellcasting, ctx.sheetView.names, '', 'all', 'name', ctx.sheetView.spellDetails)
     .flatMap(section => section.rows.filter(row => row.id === id).map(row => ({ ...row, sourceKey: 'spell:' + section.key, sourceLabel: section.title })));
+}
+export function canCastSpellReference(ctx: TidyCharacterContext, item:TidyItemSheetData): boolean {
+  const identity=item.reference?.spellIdentity;
+  if (!identity || !ctx.canEdit || !ctx.slots.castSpellForm || ctx.sheet.spellcasting.canCast === false || !refreshSpellReference(ctx,item)) return false;
+  return ownedSpellRows(ctx,identity.id).some(row => (!identity.sourceKey || canonicalSpellSource(row.sourceKey)===identity.sourceKey)
+    && canCastSpellRow(row,ctx.canEdit,true,ctx.sheet.spellcasting.canCast));
 }
 /** Do not silently replace an expired source with another copy of the same spell. */
 export function refreshSpellReference(ctx: TidyCharacterContext, item: TidyItemSheetData): TidyItemSheetData | null {
@@ -81,6 +89,8 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
   const fields = sectionRows([['Tempo de conjuração', meta?.castingTime], ['Alcance', meta?.range],
     ['Alvo', meta?.target], ['Componentes', meta?.components], ['Duração', meta?.duration]]);
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
+  const usage=uses ? String(uses.available)+'/'+String(uses.max) : grantMethod==='limited'?'Usos limitados':grantMethod==='atwill'||level===0?'À vontade':klass?'Espaços':undefined;
+  const activities: readonly {kind:string;label?:string|undefined;saveAbility?:string|undefined;formula?:string|undefined}[] = meta?.resolutions?.length ? meta.resolutions : [{kind:'cast',label:'Conjurar magia'}];
   return {
     id: JSON.stringify(['spell-reference', ctx.character.id, row.id, sourceKey]),
     name: row.name, subtype: 'spell', image: meta?.image ?? null,
@@ -89,9 +99,9 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
     details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration, target:meta?.target,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
-    activities: meta?.resolutions?.map((part, index) => ({
+    activities: activities.map((part, index) => ({
       id: `${row.id}:resolution:${index}`, name: part.label ?? spellActivityLabel(part.kind),
-      type: part.kind, activation: meta.castingTime, ...(part.saveAbility ? { save: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(part.saveAbility) } : {}),
+      type: part.kind, activation: meta?.castingTime, damage: parts?.[index] ? spellActivityFormula(parts[index]) : part.formula, spellUsesText:usage, ...(part.saveAbility ? { save: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(part.saveAbility) } : {}),
     })),
     reference: { spellIdentity: { id: row.id, sourceKey, grantSources }, conditionReferences: meta?.conditionReferences, preparation: preparations, preparationClass: spellPreparationClass(row.sourceKey ?? '', row),
       assignmentId: 'spell:' + row.id, defaultSection: levelLabel, source: klass ? ctx.sheetView.names?.[klass.classId] ?? row.sourceLabel : row.sourceLabel, sidebar: [

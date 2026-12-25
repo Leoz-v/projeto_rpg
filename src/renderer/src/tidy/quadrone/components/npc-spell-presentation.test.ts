@@ -32,3 +32,8 @@ describe('NPC spellbook presentation', () => {
     expect(npcSpellcastingProfiles([base, other, base])).toHaveLength(2);
   });
 });
+it('projects a formula for the particular part, and retains a casting row for manual spells',()=>{
+  const structured={...base,presentation:{...base.presentation,resolutions:[{kind:'save',saveAbility:'dex',formula:'9d6'}]}};
+  expect(npcSpellReference(structured,'token').activities).toMatchObject([{type:'save',damage:'9d6'}]);
+  expect(npcSpellReference({...base,presentation:{...base.presentation,resolutions:[]}},'token').activities).toMatchObject([{type:'cast',name:'Conjurar magia'}]);
+});

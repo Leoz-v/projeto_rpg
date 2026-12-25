@@ -208,6 +208,27 @@ test('owned spell header distinguishes the original circle, school, class lists 
   await spell.screenshot({path:info.outputPath('owned-spell-details-dark.png')});
   await spell.getByRole('tab',{name:/^Atividades/}).click();
   await spell.screenshot({path:info.outputPath('owned-spell-activities-dark.png')});
+  const activities=spell.locator('[data-tidy-sheet-part="activity-table"]');
+  // Exercise both widths; the observer must reveal columns on a wide sheet
+  // and retain formula/uses under the row when space is constrained.
+  await spell.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
+  await expect(activities.locator('.tidy-table-header-cell[data-tidy-column-key="formulas"]')).toBeVisible();
+  await expect(activities.locator('.tidy-table-cell[data-tidy-column-key="formulas"]')).toHaveText('2d10');
+  await expect(activities.locator('.tidy-table-cell[data-tidy-column-key="uses"]')).toHaveText('À vontade');
+  await spell.evaluate(node=>{node.style.width='440px';node.style.maxWidth='440px';});
+  await expect(activities.locator('.tidy-table-header-cell[data-tidy-column-key="formulas"]')).toHaveCount(0);
+  await activities.locator('button.item-name').click();
+  await expect(activities).toContainText('Fórmula: 2d10');
+  await activities.getByRole('button',{name:'Usar Ataque',exact:true}).click();
+  const cast=page.locator('.spell-casting-dialog');
+  await expect(cast).toBeVisible();
+  await cast.getByRole('button',{name:'Cancelar',exact:true}).click();
+  expect((await stateOf(gm)).chat.some(row=>row.kind==='spell_cast')).toBe(false);
+  await activities.getByRole('button',{name:'Usar Ataque',exact:true}).click();
+  await cast.getByRole('checkbox',{name:/Aguardar reações/}).check();
+  await cast.getByRole('button',{name:'Conjurar',exact:true}).click();
+  await expect.poll(async()=>(await stateOf(gm)).chat.findLast(row=>row.kind==='spell_cast')).toMatchObject({kind:'spell_cast',characterId:actor.id});
+
 });
 
 test('spell reference changes preparation through the native revisioned selection and stays live', async ({hostedTable:{gm}}, info) => {

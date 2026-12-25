@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TidyCharacterContext } from '../types';
-import { spellItemReference, featureItemReference, canConfigureItemReference, refreshSpellReference } from './character-item-reference';
+import { spellItemReference, featureItemReference, canConfigureItemReference, refreshSpellReference, canCastSpellReference } from './character-item-reference';
 import type { SpellbookRow } from '../spellbook';
 
 const row: SpellbookRow = { id: 'entangle', name:'Entangle', level:1, concentration:true, ritual:false, castable:false, prepared:false,
@@ -65,4 +65,17 @@ it('uses actual pact pool for a pact class and limited resources only for the ma
   const gift=spellItemReference(configured,{...row,sourceKey:'spell:grant:Gift',sourceLabel:'Gift'});
   const replaced={...configured,sheet:{...configured.sheet,spellcasting:{...configured.sheet.spellcasting,castable:[],concentration:[],classes:[],granted:[{spellId:'entangle',source:{name:'Gift',kind:'feat',id:'different'},uses:'at_will' as const}]}}};
   expect(refreshSpellReference(replaced,gift)).toBeNull();
+});
+
+it('casts only from an eligible live source and never from an unprepared druid reference',()=>{
+  const live={...ctx,canEdit:true,slots:{castSpellForm:()=>null},sheetView:{...ctx.sheetView,names:{entangle:'Entangle',druid:'Druid'}},sheet:{...ctx.sheet,spellcasting:{
+    ...ctx.sheet.spellcasting,classes:[{classId:'druid',spells:['entangle'],cantrips:[],preparedSpellIds:['entangle'],saveDc:{total:15}}],granted:[],castable:[{spellId:'entangle',level:1}],concentration:[],canCast:true,
+  }}} as unknown as TidyCharacterContext;
+  const reference=spellItemReference(live,row);
+  expect(canCastSpellReference(live,reference)).toBe(true);
+  expect(canCastSpellReference({...live,canEdit:false},reference)).toBe(false);
+  const unprepared={...live,sheet:{...live.sheet,spellcasting:{...live.sheet.spellcasting,classes:[{...live.sheet.spellcasting.classes[0]!,preparedSpellIds:[]}]}}};
+  expect(canCastSpellReference(unprepared,reference)).toBe(false);
+  const removed={...live,sheet:{...live.sheet,spellcasting:{...live.sheet.spellcasting,classes:[]}}};
+  expect(canCastSpellReference(removed,reference)).toBe(false);
 });

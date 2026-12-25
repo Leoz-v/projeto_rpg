@@ -43,7 +43,7 @@ type Change = 'spend' | 'restore';
 export type NpcSpellEffects = NonNullable<import('../../../../../shared/protocol').IntentData<'monster.cast'>['effects']>;
 export interface NpcSpellEffectsHandle { request(): NpcSpellEffects | undefined | null }
 export interface NpcSpellTargetRequest { entry: MonsterSpellEntry; effectsRef: RefObject<NpcSpellEffectsHandle | null>; onImmediateChange: (immediate: boolean) => void }
-type Cast = (spellId: string, actionId?: string, extraSpellIds?: readonly string[], effects?: NpcSpellEffects) => Promise<string | null>;
+export type Cast = (spellId: string, actionId?: string, extraSpellIds?: readonly string[], effects?: NpcSpellEffects) => Promise<string | null>;
 export interface NpcSpellActions {
   theme: TidyTheme;
   inspect: (entry: MonsterSpellEntry) => void;
@@ -69,7 +69,7 @@ export interface NpcCombatActions {
   actionIds: readonly string[];
   render: (request: NpcCombatActionRequest) => ReactNode;
 }
-interface ResourceProps {
+export interface ResourceProps {
   uses?: Uses;
   canEdit: boolean;
   pending: boolean;
@@ -301,7 +301,7 @@ function NpcFeatureRow({ feature, sectionKey, columns, resources, sharedLegendar
   </>;
 }
 
-type SpellRow = { key: string; name: string; entries: readonly MonsterSpellEntry[]; level: number; multi: boolean };
+export type SpellRow = { key: string; name: string; entries: readonly MonsterSpellEntry[]; level: number; multi: boolean };
 export function npcSpellRows(spells: readonly MonsterSpellEntry[]): SpellRow[] {
   const groups = new Map<string, SpellRow>();
   for (const spell of spells) {
@@ -333,7 +333,7 @@ const NPC_SPELL_COLUMNS: readonly ItemColumn[] = [
   ...SPELL_COLUMNS.map(column => column.key === 'school' ? { ...column, label: <span title='Escola'>Esc.</span> } : column),
 ];
 
-function npcSpellAvailable(row: SpellRow, resources: ResourceProps, sharedLegendary?: number) {
+export function npcSpellAvailable(row: SpellRow, resources: ResourceProps, sharedLegendary?: number) {
   const entry = row.entries[0];
   if (!entry) return false;
   const limited = spellUse(entry);
@@ -362,13 +362,13 @@ function SpellUses({ entry, resources, active, sharedLegendary }: {
   </div>;
 }
 
-function NpcCastingDialog({ row, resources, sharedLegendary, theme, onCast, onClose, onInspect }: {
-  row: SpellRow; resources: ResourceProps; sharedLegendary?: number; theme: TidyTheme; onCast: Cast; onClose: () => void; onInspect?: (entry: MonsterSpellEntry) => void;
+export function NpcCastingDialog({ row, resources, sharedLegendary, theme, onCast, onClose, onInspect, initialSpellId }: {
+  row: SpellRow; resources: ResourceProps; sharedLegendary?: number; theme: TidyTheme; onCast: Cast; onClose: () => void; onInspect?: (entry: MonsterSpellEntry) => void; initialSpellId?: string;
 }) {
   const entry = row.entries[0]!;
   const count = row.multi ? entry.action?.count ?? 1 : 1;
   const main = row.entries.find(spell => !spell.replaces) ?? entry;
-  const [picked, setPicked] = useState<string[]>(() => Array.from({ length: count }, () => main.spellId));
+  const [picked, setPicked] = useState<string[]>(() => Array.from({ length: count }, (_, index) => index === 0 && row.entries.some(s=>s.spellId===initialSpellId) ? initialSpellId! : main.spellId));
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);

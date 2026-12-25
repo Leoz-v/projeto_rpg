@@ -463,7 +463,7 @@ export interface TidySpellPresentation {
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly TidyConditionReference[];
-  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
+  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined; formula?: string | undefined }[];
 }
 export type ProgressionSourceKind = 'class' | 'subclass' | 'species' | 'background';
 export interface TidyProgressionSource {
@@ -704,6 +704,8 @@ export interface TidyItemActivity {
   type: string;
   activation?: string;
   damage?: string;
+  /** A spell uses its caster pool as a whole; not independent activity charges. */
+  spellUsesText?: string;
   save?: string;
   description?: string;
   /** Read-only authoritative usage snapshot supplied by the host. */

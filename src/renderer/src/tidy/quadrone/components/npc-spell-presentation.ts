@@ -65,6 +65,7 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
   const roll = npcSpellRoll(entry);
   const offense = [...(roll === '-' ? [] : [{value:roll}]), ...spellDamageRows(meta?.npcDamage ?? [])];
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
+  const activities: readonly {kind:string;label?:string|undefined;saveAbility?:string|undefined;formula?:string|undefined}[] = meta?.resolutions?.length ? meta.resolutions : [{kind:'cast',label:'Conjurar magia'}];
   return {
     id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
@@ -72,9 +73,9 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
     details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range, target:meta?.target,
       components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
-    activities: meta?.resolutions?.map((part, index) => ({
+    activities: activities.map((part, index) => ({
       id: entry.spellId + ':' + String(index), name: part.label ?? spellActivityLabel(part.kind), type: part.kind,
-      activation: npcSpellTime(entry), ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
+      activation: npcSpellTime(entry), damage:part.formula, ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
     })),
     reference: { conditionReferences: meta?.conditionReferences, defaultSection: level, source: entry.action?.name ?? 'Conjuração NPC',
       sidebar: [{ title: 'Magia', rows }, ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []), ...(offense.length ? [{ title: 'Ataque / Dano', rows: offense }] : [])] },

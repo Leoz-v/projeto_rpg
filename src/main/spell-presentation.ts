@@ -1,3 +1,4 @@
+import { spellActivityFormula } from '../shared/spell-activity-formula';
 import type { Spell } from 'rules-engine/schemas';
 import { resolveSpellParts } from 'rules-engine/spells';
 import type { SpellPresentation } from '../shared/ipc';
@@ -57,8 +58,9 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
     ...(target !== undefined ? { target } : {}),
     ...(material ? { materials: material, ...(spell.materialRequirements?.length ? { materialRequirements: spell.materialRequirements } : {}) } : {}),
     ...(npc?.exemption ? { componentNote: npc.exemption === 'all' ? 'O bloco dispensa todos os componentes.' : 'O bloco dispensa componentes materiais.' } : {}),
-    resolutions: spell.resolution.map(part => ({
-      kind: part.kind, label: part.label, ...(part.kind === 'save' ? { saveAbility: part.ability } : {}),
-    })),
+    resolutions: spell.resolution.map((part, index) => {
+      const formula = spellActivityFormula(npc ? parts[index] : part);
+      return { kind: part.kind, label: part.label, ...(formula ? { formula } : {}), ...(part.kind === 'save' ? { saveAbility: part.ability } : {}) };
+    }),
   };
 }

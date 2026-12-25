@@ -61,8 +61,12 @@ test('attacks and spells from an open sheet follow the token marked on the map',
 
   // A magia aberta também acompanha.
   await sheet.locator('button[data-tab="spellbook"]').click();
-  await sheet.locator('.tidy-tab[data-tab="spellbook"]').getByRole('button', { name: 'Opções de conjuração: Fire Bolt', exact: true }).click();
-  const cast = player.page.getByRole('dialog', { name: 'Fire Bolt', exact: true });
+  await sheet.locator('.tidy-tab[data-tab="spellbook"]').getByRole('button',{name:'Menu da magia: Fire Bolt',exact:true}).click();
+  await player.page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
+  const reference=player.page.getByRole('dialog',{name:'Fire Bolt',exact:true});
+  await reference.getByRole('tab',{name:/^Atividades/}).click();
+  await reference.getByRole('button',{name:'Usar Ataque',exact:true}).click();
+  const cast = player.page.locator('.spell-casting-dialog');
   await expect(cast.getByLabel('Alvo 1', { exact: true }).locator('option:checked')).toHaveText('Terceiro');
   await mark(player, 'Primeiro');
   await expect(cast.getByLabel('Alvo 1', { exact: true }).locator('option:checked')).toHaveText('Primeiro');
@@ -70,6 +74,7 @@ test('attacks and spells from an open sheet follow the token marked on the map',
   await expect.poll(() => lastAttack(gm)).toBe('Elara > Primeiro');
 
   // Sem marca, a ficha volta a só rolar.
+  await reference.getByRole('button',{name:'Fechar ficha'}).click();
   await sheet.locator('button[data-tab="actions"]').click();
   await mark(player);
   await expect(target).toHaveValue('');

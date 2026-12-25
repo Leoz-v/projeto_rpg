@@ -201,6 +201,9 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await damage.getByLabel('Dados', { exact: true }).fill('9d6');
   await damage.getByLabel('Somar modificador de conjuração', { exact: true }).check();
   await sheet.screenshot({path:info.outputPath('spell-activity-expanded-light.png')});
+  await sheet.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
+  await expect(resolution.locator('.native-declaration-row > .tidy-table-cell[data-tidy-column-key="formulas"]').first()).toHaveText('9d6 + mod.');
+  await expect(resolution.getByRole('button',{name:/^Usar /})).toHaveCount(0);
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
     revision: 2, definition: { classes: ['cleric', 'wizard'], animation: { motion: 'impact_only', look: 'cold', color: '#00ff80' }, resolution: [{kind:'save',damage:[{dice:'9d6',type:'fire',perSlot:'1d6',addModifier:true}]}] },
