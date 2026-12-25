@@ -396,8 +396,10 @@ test('GM edits a draft physical item in the native rules sheet and publishes it'
   await win.getByRole('region', { name: 'Itens', exact: true }).getByRole('button', { name: 'Editar regras: Kit de teste' }).click();
   const editor = gm.page.getByRole('dialog', { name: 'Kit de teste', exact: true }).getByRole('region', { name: 'Editar item' });
   await editor.getByLabel('Peso (lb)', { exact: true }).fill('3');
-  await editor.getByRole('tab', { name: /^Atividades/ }).click();
+  // Classification now lives in Details alongside the category/subtype.
   await editor.getByLabel('Consumível', {exact:true}).check();
+  await expect(editor.getByLabel('Categoria de consumível', {exact:true})).toBeVisible();
+  await editor.getByRole('tab', { name: /^Atividades/ }).click();
   await editor.getByRole('button', {name:'Adicionar Ao usar', exact:true}).click();
   const parts = editor.getByRole('region', {name:'Partes da atividade',exact:true});
   await parts.getByRole('button', {name:'Adicionar em Partes da atividade'}).click();

@@ -454,6 +454,14 @@ export function TidyNpcSheetHost({
     !token.npcInventory?.inventory.items.some(item => item.instanceId === inspection.instanceId))) setInspection(null);
   const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null, view.state);
   const isGm = view.info.role === 'gm';
+  // The owner's explicit edit mode is UI state, not part of the mechanical block.
+  // Adding/removing inventory invalidates that block; keep the mode for the same
+  // controlled NPC while the Host refreshes it, but clear it on permission loss.
+  const ownerEditKey = JSON.stringify([view.state.campaign.id, view.info.playerId, token.id, token.monsterId]);
+  const ownerEditAllowed = !isGm && control && token.characterId === null && token.monsterId !== null &&
+    !token.form && !token.shift && token.summon === null && view.state.combat === null;
+  const [ownerEdit, setOwnerEdit] = useState<string | null>(null);
+  if (ownerEdit !== null && (!ownerEditAllowed || ownerEdit !== ownerEditKey)) setOwnerEdit(null);
   const portraitEdit = createNpcPortraitActions(token, view.info.role, () => window.vtt.importAsset(), sendIntent);
   const formEnabled = control && token.characterId === null && token.monsterId !== null;
   const shiftBlock = useTokenShiftBlock(token, formEnabled);
@@ -532,6 +540,8 @@ export function TidyNpcSheetHost({
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature}
         inspection={inspection?.tokenId === token.id ? inspection : null}
+        ownerEditing={ownerEditAllowed && ownerEdit === ownerEditKey}
+        onOwnerEditingChange={editing => { setOwnerEdit(editing && ownerEditAllowed ? ownerEditKey : null); }}
         onInspect={id => { setInspection(id === null ? null : { tokenId: token.id, instanceId: id, tab: 'description' }); }}
         onInspectTab={tab => { setInspection(current => current?.tokenId === token.id ? { ...current, tab } : current); }} {...options} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {

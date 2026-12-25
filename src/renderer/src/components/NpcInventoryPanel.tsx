@@ -507,9 +507,11 @@ function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: Table
   return catalog;
 }
 
-export function NpcInventoryPanel({ token, view, creature, controls: baseControls, unlocked, draftDisabled, theme, reference, inspection, onInspect, onInspectTab }: {
+export function NpcInventoryPanel({ token, view, creature, controls: baseControls, unlocked, draftDisabled, theme, reference, inspection, ownerEditing, onOwnerEditingChange, onInspect, onInspectTab }: {
   token: Token; view: TableView; creature?: Creature | undefined;
   inspection: { instanceId: string; tab: string } | null;
+  ownerEditing: boolean;
+  onOwnerEditingChange: (editing: boolean) => void;
   onInspect: (id: string | null) => void;
   onInspectTab: (id: string) => void;
 } & NpcInventoryPanelOptions) {
@@ -519,7 +521,6 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
   const isGm = view.info.role === 'gm';
   const controlled = (isGm || token.ownerIds.includes(view.info.playerId)) && !token.form && !token.shift && token.summon === null;
   const editable = active && controlled && !view.state.combat;
-  const [ownerEditing, setOwnerEditing] = useState(false);
   const configure = editable && (isGm ? unlocked && !draftDisabled : ownerEditing);
   const controls = { ...baseControls, canConfigure: configure };
   const [filter, setFilter] = useState<NpcInventoryFilter>('all');
@@ -550,7 +551,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
   if (!configure && showAdd) setShowAdd(false);
   if (!configure && chosenSection !== undefined) setChosenSection(undefined);
   if (!active && configurePins) setConfigurePins(false);
-  if (!editable && ownerEditing) setOwnerEditing(false);
+  useEffect(() => { if (!editable && ownerEditing) onOwnerEditingChange(false); }, [editable, ownerEditing, onOwnerEditingChange]);
   const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])], isGm);
   const catalog = useNpcInventoryCatalog(inventory.items, view.state.content, view.state.compendiumPackages);
   const visibleDefinition = (entry: InventoryEntry) => !isGm && entry.identification?.identified === false ? undefined : catalog.get(entry.itemId);
@@ -694,7 +695,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
     <section className="npc-instance-inventory flexcol" data-npc-instance-inventory="">
     <div className="flexrow npc-inventory-heading">
       <h3 className="font-label-medium flex1">Inventário da instância</h3>
-      {!isGm && editable && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={ownerEditing ? 'Concluir edição do inventário' : 'Editar inventário'} aria-pressed={ownerEditing} onClick={() => { setOwnerEditing(value => !value); }}>
+      {!isGm && editable && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={ownerEditing ? 'Concluir edição do inventário' : 'Editar inventário'} aria-pressed={ownerEditing} onClick={() => { onOwnerEditingChange(!ownerEditing); }}>
         <i className={ownerEditing ? 'fas fa-lock-open' : 'fas fa-lock'} aria-hidden="true" /></TooltipButton>}
       {configure && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Adicionar item do compêndio" aria-expanded={showAdd} disabled={busy}
         onClick={() => { setShowAdd(value => !value); }}><i className="fas fa-plus" aria-hidden="true" /></TooltipButton>}
