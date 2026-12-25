@@ -4626,6 +4626,43 @@ describe('Encounter summary and description', () => {
 });
 
 describe('Shared inventory identification', () => {
+  it('lets the character owner customize only identified copies, including stored items, without altering rules', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
+    const owner = (intent: Intent) => session.handle(ANA.playerId, intent);
+    const gm = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(owner({ kind: 'character.create', data: { name: 'Ana' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(owner({ kind: 'inventory.add', data: { characterId, itemId: 'rope' } }))).toBe(true);
+    expect(applied(owner({ kind: 'inventory.add', data: { characterId, itemId: 'backpack' } }))).toBe(true);
+    const inventory = () => session.state.characters[characterId]?.inventory;
+    const rope = inventory()?.items.find(entry => entry.itemId === 'rope');
+    const backpack = inventory()?.items.find(entry => entry.itemId === 'backpack');
+    if (!rope || !backpack) throw new Error('Missing items');
+    const holder = { kind: 'character', id: characterId } as const;
+    const appearance = { name: 'Minha corda', description: '**Resistente**' };
+    const intent: Intent = { kind:'inventory.appearance', data:{holder,instanceId:rope.instanceId,appearance,expectedAppearance:null} };
+    expect(rejection(session.handle(BRUNO.playerId,intent))).toBe('not_allowed');
+    expect(applied(owner(intent))).toBe(true);
+    expect(inventory()?.items.find(entry => entry.instanceId === rope.instanceId)).toEqual({...rope,appearance});
+    expect(rejection(owner(intent))).toBe('rule_violation');
+    const identification = { identified:false,name:'Corda antiga',description:'Desconhecida' };
+    const identify: Intent = {kind:'inventory.identification',data:{holder,instanceId:rope.instanceId,identification,expectedIdentification:null}};
+    expect(rejection(owner(identify))).toBe('not_allowed');
+    expect(applied(gm(identify))).toBe(true);
+    const clear: Intent = {...intent,data:{...intent.data,appearance:null,expectedAppearance:appearance}};
+    expect(rejection(owner(clear))).toBe('rule_violation');
+    expect(applied(gm({...identify,data:{...identify.data,expectedIdentification:identification,identification:{...identification,identified:true}}}))).toBe(true);
+    expect(applied(owner({kind:'container.open',data:{characterId,instanceId:backpack.instanceId}}))).toBe(true);
+    expect(applied(owner({kind:'container.transfer',data:{characterId,instanceId:rope.instanceId,sourceId:null,destinationId:backpack.instanceId,quantity:1,expectedQuantity:1}}))).toBe(true);
+    expect(rejection(session.handle(BRUNO.playerId,clear))).toBe('not_allowed');
+    expect(applied(owner(clear))).toBe(true);
+    expect(inventory()?.containers?.[0]?.items[0]).toMatchObject({instanceId:rope.instanceId,itemId:'rope',quantity:1});
+    expect(inventory()?.containers?.[0]?.items[0]?.appearance).toBeUndefined();
+    expect(applied(owner({...intent,data:{...intent.data,instanceId:backpack.instanceId,appearance:{name:'Minha mochila'}}}))).toBe(true);
+    expect(inventory()?.containers?.[0]?.shell.appearance).toEqual({name:'Minha mochila'});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('validates and persists an identified copy appearance, then retains it through stock transfer', () => {
     const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [],
       readAsset: sha => sha === KNOWN_IMAGE ? Buffer.from([137,80,78,71,13,10,26,10]) : undefined });
@@ -4653,7 +4690,9 @@ describe('Shared inventory identification', () => {
     const groupId = Object.keys(session.state.groups ?? {})[0] ?? '';
     expect(applied(run({ kind: 'group.transfer', data: { groupId, characterId, instanceId, quantity: 1, expectedQuantity: 1, expectedRevision: 1, direction: 'deposit' } }))).toBe(true);
     expect(session.state.groups?.[groupId]?.inventory.items[0]).toMatchObject({ instanceId, appearance });
-    expect(applied(run({ kind: 'inventory.appearance', data: { holder: { kind:'group',id:groupId,revision:2 }, instanceId, expectedAppearance:appearance, appearance:null } }))).toBe(true);
+    const editGroup: Intent = { kind: 'inventory.appearance', data: { holder: { kind:'group',id:groupId,revision:2 }, instanceId, expectedAppearance:appearance, appearance:null } };
+    expect(rejection(session.handle(ANA.playerId, editGroup))).toBe('not_allowed');
+    expect(applied(run(editGroup))).toBe(true);
     expect(session.state.groups?.[groupId]?.inventory.items[0]?.appearance).toBeUndefined();
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });

@@ -15,7 +15,7 @@ import { toTidyItemSheetData } from './tidy-item';
 import { actorThemeParent } from './tidy-embedded-theme';
 import { resolveInventoryActivity } from './tidy-item-activities';
 import { sendIntent } from '../store/table';
-import { IdentificationControls } from './InventoryIdentificationControls';
+import { CopyAppearanceControls, IdentificationControls } from './InventoryIdentificationControls';
 import { ToolProficiencyOverrideSchema } from 'rules-engine/schemas';
 
 function ItemInstanceControls({ character, line, sheet, state, isGm, roller, onClose }: { character: SessionCharacter; line: InventoryLine; sheet: DerivedSheet; state: SessionState; isGm: boolean; roller: TidyCharacterContext['roller']; onClose: () => void }) {
@@ -197,7 +197,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
     ...(derived.unidentifiedDescription === undefined ? {} : { supportedTabs: ['description'] as const }),
     instanceDetails: ctx.canEdit ? <><ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} isGm={ctx.isGm} roller={ctx.roller} onClose={onClose} />
-      {ctx.isGm && original && <IdentificationControls key={item.id+'-identification'} entry={original} holder={{ kind: 'character', id: ctx.character.id }} />}
+      {original && (ctx.isGm ? <IdentificationControls key={item.id+'-identification'} entry={original} holder={{ kind: 'character', id: ctx.character.id }} /> : <CopyAppearanceControls key={item.id+'-appearance'} entry={original} holder={{ kind: 'character', id: ctx.character.id }} />)}
       {derived.unidentifiedDescription !== undefined && <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p>}</> : undefined };
   return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} themeParent={actorThemeParent({ id: ctx.character.id, type: 'character' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }

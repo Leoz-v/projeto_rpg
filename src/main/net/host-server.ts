@@ -405,10 +405,17 @@ export class HostServer {
   }
 
   private intent(peer: Peer, playerId: string, message: Extract<ClientMessage, { type: 'Intent' }>): void {
-    const portrait = message.payload.kind === 'character.update' && message.payload.data.portrait;
-    if (portrait && !peer.recentUploads?.includes(portrait) && !this.canDownload(peer, portrait)) {
+    const { payload } = message;
+    const portrait = payload.kind === 'character.update' && payload.data.portrait;
+    const artwork = payload.kind === 'inventory.appearance' && payload.data.appearance?.artwork;
+    const image = portrait || artwork;
+    // O hash de uma imagem sigilosa não basta para publicá-la pela ficha de
+    // personagem: exija prova de envio concluído ou acesso já autorizado.
+    if (image && !peer.recentUploads?.includes(image) && !this.canDownload(peer, image)) {
       this.send(peer, { type: 'IntentResult', replyTo: message.id, payload: {
-        status: 'rejected', code: 'not_allowed', message: 'Envie a imagem antes de usá-la como retrato',
+        status: 'rejected', code: 'not_allowed', message: portrait
+          ? 'Envie a imagem antes de usá-la como retrato'
+          : 'Envie a imagem antes de usá-la como arte da cópia',
       } });
       return;
     }

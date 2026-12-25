@@ -11,6 +11,7 @@ import { ASSET_CHUNK_BYTES, ClientMessageSchema, HandshakeChallengeSchema, type 
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import { AssetStore, sha256Hex } from '../assets';
 import { HostSession } from '../session';
+import type { SessionDeps } from '../session/context';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 import { ConnectError, HostClient, type ConnectOptions } from './host-client';
 import { HostServer, type HostServerOptions } from './host-server';
@@ -38,7 +39,7 @@ afterEach(async () => {
   })));
 });
 
-async function host(options: Partial<HostServerOptions> = {}): Promise<{ server: HostServer; session: HostSession; url: string }> {
+async function host(options: Partial<HostServerOptions> = {}, deps: Partial<SessionDeps> = {}): Promise<{ server: HostServer; session: HostSession; url: string }> {
   const session = new HostSession({ id: randomUUID(), name: 'A Mina Perdida' }, GM, {
     rng: seededRng(1),
     now: () => 1763769600000,
@@ -52,6 +53,7 @@ async function host(options: Partial<HostServerOptions> = {}): Promise<{ server:
     item: () => undefined,
     spell: () => undefined,
     assetExists: () => true,
+    ...deps,
   });
   const server = new HostServer({ session, appVersion: '0.1.0', port: 0, host: '127.0.0.1', ...options });
   servers.push(server);
@@ -654,6 +656,36 @@ describe('chat window (note 0047)', () => {
     } finally {
       release();
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('requires proof of upload or authorized access before an owner publishes copy artwork', async () => {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-copy-art-'));
+    try {
+      const store = new AssetStore(dir);
+      const hidden = Buffer.from([137,80,78,71,13,10,26,10,1]);
+      const hiddenHash = store.put(hidden).sha256;
+      const image = Buffer.from([137,80,78,71,13,10,26,10,2]);
+      const imageHash = sha256Hex(image);
+      const playerId = randomUUID();
+      const { url, session } = await host({assets:store}, {readAsset: hash => store.read(hash)?.bytes});
+      const player = await join(url, 'Ana', {playerId});
+      const other = await join(url, 'Bia');
+      expect(await player.send({kind:'character.create',data:{name:'Ana'}})).toMatchObject({status:'applied'});
+      const characterId = Object.keys(session.state.characters)[0] ?? '';
+      expect(await player.send({kind:'inventory.add',data:{characterId,itemId:'rope'}})).toMatchObject({status:'applied'});
+      const instanceId = session.state.characters[characterId]?.inventory.items[0]?.instanceId ?? '';
+      const holder = {kind:'character',id:characterId} as const;
+      await expect(player.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:null,appearance:{artwork:hiddenHash}}})).resolves.toMatchObject({status:'rejected',code:'not_allowed'});
+      await player.uploadAsset(imageHash,'image/png',image);
+      await expect(player.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:null,appearance:{artwork:imageHash}}})).resolves.toMatchObject({status:'applied'});
+      await until(other, state => state.characters[characterId]?.inventory.items[0]?.appearance?.artwork === imageHash);
+      await expect(other.requestAsset(imageHash)).resolves.toEqual({bytes:image,mime:'image/png'});
+      await expect(other.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:{artwork:imageHash},appearance:{name:'Invasão'}}})).resolves.toMatchObject({status:'rejected',code:'not_allowed'});
+      // A reutilização de um hash que já é visível dispensa outro upload.
+      await expect(player.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:{artwork:imageHash},appearance:{artwork:imageHash,name:'Minha corda'}}})).resolves.toMatchObject({status:'applied'});
+    } finally {
+      rmSync(dir, {recursive:true,force:true});
     }
   });
 

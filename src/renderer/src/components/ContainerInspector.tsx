@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IdentificationControls } from './InventoryIdentificationControls';
+import { CopyAppearanceControls, IdentificationControls } from './InventoryIdentificationControls';
 import type { InventoryIdentificationHolder } from '../../../shared/protocol';
 import { createPortal } from 'react-dom';
 import type { Inventory } from 'rules-engine';
@@ -13,6 +13,7 @@ interface Props {
   inventory: Inventory;
   sourceId: string;
   identificationOwner?: InventoryIdentificationHolder | undefined;
+  appearanceOwner?: Extract<InventoryIdentificationHolder, {kind:'character'}> | undefined;
   themeParent?: EmbeddedThemeParent;
   editable: boolean;
   busy: boolean;
@@ -87,9 +88,15 @@ export function ContainerInspector(props: Props) {
       ...(source.shell.appearance?.artwork ? { image: `vtt-asset://${source.shell.appearance.artwork}` } : {}),
     }),
   };
-  const extra = { instanceDetails: <>{panel}{selected && props.identificationOwner && <IdentificationControls key={selected.instanceId} entry={selected} holder={props.identificationOwner} disabled={busy}/>}</> };
+  const appearancePanel = (entry: typeof source.shell) => props.identificationOwner
+    ? <IdentificationControls key={entry.instanceId} entry={entry} holder={props.identificationOwner} disabled={busy}/>
+    : props.appearanceOwner ? <CopyAppearanceControls key={entry.instanceId} entry={entry} holder={props.appearanceOwner} disabled={busy}/> : undefined;
+  const extra = {
+    canCustomizeCopy: !!selected && selected.identification?.identified !== false && !!(props.identificationOwner || props.appearanceOwner),
+    instanceDetails: <>{panel}{selected && appearancePanel(selected)}</>,
+  };
   return createPortal(<TidySettingsScope scope={scope}>
     {item ? <TidyItemSheet key={item.id} item={item} themeParent={containerThemeReference(container.id)} canEdit={false} onClose={back} {...extra} />
-      : <TidyContainerSheet key={container.id} container={displayedContainer} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} identificationPanel={props.identificationOwner && <IdentificationControls key={source.shell.instanceId} entry={source.shell} holder={props.identificationOwner} disabled={busy}/>} />}
+      : <TidyContainerSheet key={container.id} container={displayedContainer} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} identificationPanel={appearancePanel(source.shell)} />}
   </TidySettingsScope>, document.body);
 }

@@ -152,6 +152,7 @@ export function ContainerManager({ character, sheet, state, canEdit, scope, isGm
     </fieldset>}
     {inspecting && <ContainerInspector key={inspecting.id}
     scope={scope} inventory={character.inventory} sourceId={inspecting.id} identificationOwner={isGm ? { kind: 'character', id: character.id } : undefined}
+    appearanceOwner={canEdit ? { kind: 'character', id: character.id } : undefined}
     themeParent={inheritCharacterTheme ? inventoryContainerThemeParent(themeOwner, inspecting.id, stored) : undefined} editable={editable} busy={busy} error={error}
     onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
     onTransfer={data => { void run({ kind: 'container.transfer', data: { characterId: character.id, ...data } }); }}

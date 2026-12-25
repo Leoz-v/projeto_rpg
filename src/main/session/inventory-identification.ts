@@ -5,8 +5,9 @@ import { toPointer, type IntentData, type PatchOp, type Role } from '../../share
 import { type SessionContext, violation } from './context';
 
 /** Uma única mutação revisionada de apresentação para qualquer estoque. */
-function updatePresentation(ctx: SessionContext, role: Role, holder: IntentData<'inventory.identification'>['holder'], instanceId: string, change: (entry: InventoryEntry) => void): PatchOp[] {
-  ctx.requireGm(role);
+function updatePresentation(ctx: SessionContext, role: Role, playerId: string | undefined, holder: IntentData<'inventory.identification'>['holder'], instanceId: string, change: (entry: InventoryEntry) => void): PatchOp[] {
+  // Só a aparência cosmética de uma cópia de personagem pode ser alterada pelo dono.
+  if (playerId === undefined || holder.kind !== 'character') ctx.requireGm(role);
   function next(original: Inventory): Inventory {
     const inventory = structuredClone(original);
     const matches = [...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])].filter(entry => entry.instanceId === instanceId);
@@ -17,7 +18,7 @@ function updatePresentation(ctx: SessionContext, role: Role, holder: IntentData<
   }
   switch (holder.kind) {
     case 'character': {
-      const character = ctx.current.characters[holder.id];
+      const character = playerId === undefined ? ctx.current.characters[holder.id] : ctx.ownCharacter(playerId, role, holder.id);
       if (!character) throw violation('Personagem não encontrado');
       return [{ op: 'replace', path: toPointer('characters', holder.id, 'inventory'), value: next(character.inventory) }];
     }
@@ -46,14 +47,14 @@ function updatePresentation(ctx: SessionContext, role: Role, holder: IntentData<
 }
 
 export function setInventoryIdentification(ctx: SessionContext, role: Role, data: IntentData<'inventory.identification'>): PatchOp[] {
-  return updatePresentation(ctx, role, data.holder, data.instanceId, entry => {
+  return updatePresentation(ctx, role, undefined, data.holder, data.instanceId, entry => {
     if (!isDeepStrictEqual(entry.identification ?? null, data.expectedIdentification)) throw violation('A identificação mudou; revise antes de salvar');
     entry.identification = data.identification;
   });
 }
 
-export function setInventoryAppearance(ctx: SessionContext, role: Role, data: IntentData<'inventory.appearance'>): PatchOp[] {
-  return updatePresentation(ctx, role, data.holder, data.instanceId, entry => {
+export function setInventoryAppearance(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inventory.appearance'>): PatchOp[] {
+  return updatePresentation(ctx, role, playerId, data.holder, data.instanceId, entry => {
     if (entry.identification?.identified === false) throw violation('Identifique o item antes de personalizá-lo');
     if (!isDeepStrictEqual(entry.appearance ?? null, data.expectedAppearance)) throw violation('A aparência mudou; revise antes de salvar');
     if (data.appearance?.artwork && data.appearance.artwork !== entry.appearance?.artwork) {

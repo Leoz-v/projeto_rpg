@@ -413,7 +413,7 @@ export class HostSession extends SessionContext {
       case 'inventory.remove':
         return removeItem(this, playerId, role, intent.data);
       case 'inventory.appearance':
-        return setInventoryAppearance(this, role, intent.data);
+        return setInventoryAppearance(this, playerId, role, intent.data);
       case 'inventory.identification':
         return setInventoryIdentification(this, role, intent.data);
       case 'inventory.update':

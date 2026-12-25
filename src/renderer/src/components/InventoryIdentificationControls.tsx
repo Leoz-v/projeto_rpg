@@ -8,6 +8,7 @@ import { useInventoryLabels } from './inventory-labels';
 
 /** Estado narrativo editável exclusivamente pelo mestre, com conflito explícito. */
 function IdentificationForm({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+  const descriptionId = useId();
   const saved = entry.identification ?? null;
   const [draft, setDraft] = useState<{ expected: ItemIdentification | null; value: ItemIdentification; holder: InventoryIdentificationHolder } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +39,8 @@ function IdentificationForm({ entry, holder, disabled = false }: { entry: Invent
       <fieldset disabled={busy || conflict || disabled} className="stack">
         <label className="check"><input type="checkbox" checked={value.identified} onChange={event => { stage({ identified: event.target.checked }); }} /> Item identificado</label>
         <label>Nome não identificado<input required maxLength={100} value={value.name} onChange={event => { stage({ name: event.target.value }); }} /></label>
-        <label>Descrição não identificada<textarea maxLength={4000} rows={4} value={value.description} onChange={event => { stage({ description: event.target.value }); }} /></label>
+        <div className="stack"><label htmlFor={descriptionId}>Descrição não identificada</label><SheetProseEditor id={descriptionId}
+          maxLength={4000} rows={4} value={value.description} disabled={busy || conflict || disabled} onValueChange={description => { stage({ description }); }}/></div>
         <div className="row"><button type="submit" disabled={!draft || !value.name.trim()}>Salvar identificação</button>
         <button type="button" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button></div>
       </fieldset>
@@ -50,10 +52,18 @@ function IdentificationForm({ entry, holder, disabled = false }: { entry: Invent
 
 /** Same revision-safe editor in all native inventory holders. */
 export function IdentificationControls(props: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
-  return <><IdentificationForm {...props}/>{props.entry.identification?.identified !== false && <CopyAppearanceControls {...props}/>}</>;
+  return <><IdentificationForm {...props}/><CopyAppearanceControls {...props}/></>;
 }
 
-function CopyAppearanceControls({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+// O chamador mostra este editor apenas ao mestre ou ao dono do personagem;
+// a autorização efetiva permanece no Host. Nunca monta rascunho ou imagem
+// de uma cópia não identificada, inclusive após a identificação mudar.
+export function CopyAppearanceControls(props: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
+  if (props.entry.identification?.identified === false) return null;
+  return <CopyAppearanceForm key={JSON.stringify([props.holder.kind, props.holder.id, props.entry.instanceId])} {...props}/>;
+}
+
+function CopyAppearanceForm({ entry, holder, disabled = false }: { entry: InventoryEntry; holder: InventoryIdentificationHolder; disabled?: boolean }) {
   const descriptionId = useId();
   const saved = entry.appearance ?? null;
   const [draft, setDraft] = useState<{ expected: ItemAppearance | null; value: ItemAppearance; holder: InventoryIdentificationHolder } | null>(null);
@@ -96,7 +106,7 @@ function CopyAppearanceControls({ entry, holder, disabled = false }: { entry: In
           {value.artwork && <button type="button" onClick={() => { stage({ artwork: undefined }); }}>Herdar arte</button>}
         </div>
         <label>Nome da cópia<input value={value.name ?? ''} maxLength={100} onChange={event => { stage({ name: event.target.value }); }} placeholder="Nome do compêndio"/></label>
-        <div className="stack"><label htmlFor={descriptionId}>Descrição da cópia</label><SheetProseEditor id={descriptionId} value={value.description ?? ''} disabled={busy || conflict || disabled} maxLength={4000} rows={5} onValueChange={description => { stage({ description }); }} placeholder="Descrição do compêndio"/></div>
+        <div className="stack"><label htmlFor={descriptionId}>Descrição da cópia</label><SheetProseEditor id={descriptionId} value={value.description ?? ''} showPreviewToggle={false} disabled={busy || conflict || disabled} maxLength={4000} rows={5} onValueChange={description => { stage({ description }); }} placeholder="Descrição do compêndio"/></div>
         <span className="hint">Use **negrito**, *itálico*, # títulos e linhas com - para listas.</span>
         {value.description && <details><summary>Prévia da descrição</summary><SheetProse value={value.description}/></details>}
         <div className="row"><button type="submit" disabled={!draft}>Salvar aparência</button><button type="button" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button>
