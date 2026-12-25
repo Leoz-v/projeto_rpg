@@ -69,7 +69,11 @@ async function launch(name: string, profile: string, { nativeStartup = false, tu
   const background = offscreen ? ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [];
   // O Linux da CI não tem o sandbox SUID do Chromium nem GPU.
   const ci = process.platform === 'linux' && process.env['CI'] !== undefined ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
-  const app = await electron.launch({ args: [ROOT, `--user-data-dir=${profile}`, ...background, ...ci], cwd: ROOT, env });
+  // Permite reproduzir localmente o custo do WebGL por software da CI.
+  const softwareGl = env['E2E_SOFTWARE_GL'] === '1'
+    ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [];
+  const app = await electron.launch({ args: [ROOT, `--user-data-dir=${profile}`, ...background, ...ci, ...softwareGl], cwd: ROOT, env });
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));

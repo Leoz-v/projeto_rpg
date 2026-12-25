@@ -74,7 +74,7 @@ test('sculpt height mask keeps the range and live readouts in sync', async ({ ho
   await expect(min.locator('..').locator('strong')).toHaveText('-40,0 ft');
 });
 
-test('3D editor presents Portuguese presets and model names without changing their catalog identity', async ({ hostedTable: { gm } }) => {
+test('3D editor localizes new-map presets and terrain painting', async ({ hostedTable: { gm } }) => {
   const { page } = gm;
   await openTool(gm, 'Mapas');
   await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
@@ -92,6 +92,14 @@ test('3D editor presents Portuguese presets and model names without changing the
   await expect(page.locator('[data-mat="102"]')).toContainText('Piso de madeira');
   await page.locator('[data-layer="ERASE_OVERLAY"]').click();
   await expect(page.getByText('Remova o revestimento para expor o solo base.', { exact: true })).toBeVisible();
+});
+
+// Keep independent UI paths separate: CI renders 3D frames in software and
+// a long sequence of unrelated controls can exhaust the entire test budget.
+test('3D editor localizes sculpt filters and liquid presets', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
   await page.locator('[data-tool="SCULPT"]').click();
   await page.locator('#sc-mask-mode').selectOption('UNDERLAY');
   await expect(page.locator('#sc-mask-mode option[value="UNDERLAY"]')).toHaveText('Por material do solo base');
@@ -100,6 +108,12 @@ test('3D editor presents Portuguese presets and model names without changing the
   await page.locator('[data-tool="LIQUID"]').click();
   await expect(page.locator('[data-lq-preset="clear_water"]')).toContainText('Água cristalina');
   await expect(page.locator('[data-lq-step="0.25"]')).toHaveText('0,25 cél.');
+});
+
+test('3D editor searches localized and original model names without changing catalog identity', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
   await page.locator('[data-tool="ASSET"]').click();
   await page.locator('#as-search').fill('tocha de parede');
   const torch = page.locator('[data-asset-key="greyvein.wall_torch"]');
@@ -148,9 +162,23 @@ test('terrain blend controls preserve independent layer presets and support undo
   await expect(preset).toHaveValue('custom');
   await page.locator('[data-action="undo"]').click();
   await expect(preset).toHaveValue('organic');
+});
+
+test('terrain blend presets and color variation persist independently after reopening a saved map', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
+  await page.locator('[data-tool="PAINT"]').click();
+  await page.locator('[data-layer="UNDERLAY"]').click();
+  const preset = page.locator('#pt-blend-preset');
+  await preset.selectOption('wide');
+  await page.locator('[data-maplayer="interior"]').click();
+  await preset.selectOption('organic');
   // Save in the disposable campaign and reopen the editor from the actual map.
   await page.locator('[data-action="vtt-save"]').click();
   await expect(page.getByRole('dialog', { name: 'Editor de mapa 3D' })).toHaveCount(0);
+  await expect(page.locator('.map canvas')).toBeVisible();
+  await expect(page.locator('.map-loading')).toHaveCount(0);
   await page.getByRole('button', { name: 'Editar mapa 3D', exact: true }).click();
   await page.locator('[data-tool="PAINT"]').click();
   await page.locator('[data-layer="UNDERLAY"]').click();
