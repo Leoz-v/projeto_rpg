@@ -1,3 +1,4 @@
+import { projectEffectDescriptions } from './actor-effect-summary';
 import { definitionActivity } from './item-activity-presentation';
 import { AbilitySchema, DamageTypeSchema, consumableTypeOf, lootTypeOf, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from '../tidy';
@@ -219,7 +220,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     ...(buff ? { activities: [buffActivity(buff)] } : {}),
     ...(advancement ? { advancements: projectAdvancement(advancement) } : {}),
     effects: buff ? projectPassiveEffects(buff.effects) : armorBonus === undefined
-      ? passive === undefined ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) })) : projectPassiveEffects(passive)
+      ? passive === undefined ? projectEffectDescriptions(item.effects) : projectPassiveEffects(passive)
       : [{ id: 'ac', name: 'Bônus de CA', configuration: {
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],

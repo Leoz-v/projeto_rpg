@@ -1,3 +1,4 @@
+import { projectEffectDescriptions } from './actor-effect-summary';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import { consumableTypeOf, lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import type { TidyItemSheetData } from '../tidy';
@@ -75,11 +76,11 @@ export function toTidyItemSheetData(
     purchase ? `Preço do compêndio por lote de ${purchase} unidades; peso exibido por unidade.` : undefined,
     !metadata ? 'Detalhes do compêndio indisponíveis; exibindo os dados da ficha.' : undefined,
   ].filter(Boolean).join('\n\n');
-  const effects = [
+  const effects = projectEffectDescriptions([
     ...(item?.effects ?? []),
     ...(metadata?.base?.effects ?? []),
     ...(variant?.effects ?? []),
-  ].map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) }));
+  ]);
   return {
     id: JSON.stringify([characterId, line.instanceId]),
     name: line.name,

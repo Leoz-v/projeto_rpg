@@ -32,6 +32,13 @@ describe('Tidy inventory item inspection', () => {
     expect(itemSheetChatMessage(data, { identified: false, name: 'Lâmina antiga', description: 'Metal escuro' })).toBe('Item: Lâmina antiga\n\nMetal escuro');
     expect(itemSheetChatMessage({ name: 'Sword', description: 'Public description', chatDescription: ' ' })).toBe('Item: Sword\n\nPublic description');
   });
+  it('projects the actual owned item rule with a readable effect label and condition', () => {
+    const definition = ItemSchema.parse({ id: 'sword', name: 'Sword', kind: 'gear', effects: [{ type: 'flat_bonus', target: 'ac', value: 2, when: { wearingArmor: false } }] });
+    const projected = toTidyItemSheetData('a', { ...line, kind: 'gear' }, { definition }, undefined);
+    expect(projected.effects?.[0]).toMatchObject({ id: '0', name: '+2 em CA' });
+    expect(projected.effects?.[0]?.summary?.split('\n')).toEqual(expect.arrayContaining(['Alvo: CA', 'Valor: +2', 'Quando: Sem armadura']));
+    expect(toTidyItemSheetData('a', { ...line, unidentifiedDescription: 'Unknown' }, { definition }, undefined).effects).toBeUndefined();
+  });
   it('projects copy description and image without altering definition or concealed identity', () => {
     const definition = ItemSchema.parse({ id:'sword', name:'Sword', kind:'gear', description:'Catalog', chatDescription:'Catalog chat' });
     const metadata = { definition, copyDescription:'**Copy**', image:'vtt-asset://' + 'a'.repeat(64) };

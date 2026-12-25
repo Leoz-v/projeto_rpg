@@ -17,7 +17,7 @@ describe('NPC declared effect presentation', () => {
     expect(rows.map(row => row.index)).toEqual([0, 1, undefined]);
     expect(rows[0]?.row).toMatchObject({ category: 'passive', rulesReference: true, sourceLabel: 'Bloco' });
     expect(rows[0]?.row.changes?.[0]?.key).toBe('resistance');
-    expect(rows[0]?.row.changes?.[0]?.value).toContain('bloodied');
+    expect(rows[0]?.row.changes?.[0]?.value).toContain('Sangrando');
     expect(rows[0]?.row.pills).toContainEqual({ label: 'Condicional' });
     expect(rows[2]?.row).toMatchObject({ id: 'npc-trait-rule:ward', name: 'Ward', sourceLabel: 'Ward',
       changes: [{ key: 'immunity' }] });

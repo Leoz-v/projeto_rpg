@@ -11,7 +11,8 @@ import {
   SKILLS,
   type Skill,
 } from 'rules-engine/schemas';
-import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, humanizeId, SENSE_LABEL, signed, SKILL_LABEL } from './sheet-labels';
+import { effectParameters, effectParameterValue, effectTargetLabel, effectTypeLabel } from './effect-presentation';
+import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, SENSE_LABEL, signed, SKILL_LABEL } from './sheet-labels';
 
 /**
  * Formulário dos ajustes do mestre: os tipos de efeito mais comuns do catálogo
@@ -176,7 +177,7 @@ export function buildEffect(form: EffectForm): { ok: true; effect: Effect } | { 
   return { ok: true, effect: parsed.data };
 }
 
-const targetLabel = (target: string, list: readonly { value: string; label: string }[]): string => list.find((t) => t.value === target)?.label ?? target;
+const targetLabel = (target: string, list: readonly { value: string; label: string }[]): string => list.find((t) => t.value === target)?.label ?? effectTargetLabel(target);
 
 /** Resumo do efeito em pt-BR, para a lista de ajustes. */
 export function describeEffect(effect: Effect): string {
@@ -197,7 +198,7 @@ export function describeEffect(effect: Effect): string {
     case 'grant_proficiency':
       if (effect.category === 'skill') return `${effect.level === 'expertise' ? 'Especialização' : 'Proficiência'} em ${SKILL_LABEL[effect.id]}${when}`;
       if (effect.category === 'save') return `Proficiência na salvaguarda de ${ABILITY_LABEL[effect.id].long}${when}`;
-      return `Proficiência: ${humanizeId(effect.id)}${when}`;
+      return `${effect.category === 'tool' && effect.level === 'expertise' ? 'Especialização' : 'Proficiência'}: ${effectParameterValue('id',effect.id)}${when}`;
     case 'grant_spell': {
       const attribute = typeof effect.ability === 'string' ? ABILITY_LABEL[effect.ability].long : 'Atributo escolhido';
       const uses = effect.uses === 'at_will' ? 'À vontade' : effect.uses === 'slot' ? 'Espaços de magia' :
@@ -221,7 +222,7 @@ export function describeEffect(effect: Effect): string {
     case 'feature_use':
       return `Usar: ${effect.name}`;
     case 'feature_use_part':
-      return `Parte de ${humanizeId(effect.use)}`;
+      return `Parte de ${effectParameterValue('use',effect.use)}`;
     case 'attack_rider':
       return `${effect.name}: +${typeof effect.dice === 'string' ? effect.dice : effect.dice.byLevel[0]} nos ataques`;
     case 'target_damage':
@@ -260,8 +261,10 @@ export function describeEffect(effect: Effect): string {
       return `−${effect.dice} no dano dos ataques${effect.weapon ? ' com arma e desarmados' : ''}${effect.minimum !== undefined ? ` (mínimo ${effect.minimum})` : ''}${when}`;
     case 'size_change':
       return `Tamanho ${effect.steps > 0 ? 'uma categoria maior' : 'uma categoria menor'}${when}`;
+    case 'crit_range':
+      return `Acerto crítico a partir de ${effect.min}${when}`;
     default:
-      return `${humanizeId(effect.type)}: ${JSON.stringify(effect)}`;
+      return [effectTypeLabel(effect.type), effectParameters(effect).replaceAll('\n', ' · ')].filter(Boolean).join(': ');
   }
 }
 

@@ -261,7 +261,7 @@ describe('structured effect summaries', () => {
     const groups = buildCharacterActiveEffects(makeView({ characters: [character] }), CHAR_ID);
     const row = groups.temporary[0];
     expect(row?.changes?.map(change => change.key)).toEqual(['flat_bonus', 'resistance']);
-    expect(row?.changes?.[0]?.value).toContain('target: ac');
+    expect(row?.changes?.[0]?.value).toContain('Alvo: CA');
     expect(row?.changes?.[0]?.value).toContain('value: 2');
     expect(row?.pills?.map(pill => pill.label)).toEqual(['Característica ativa', 'Termina: Incapacitado', 'Termina: Armadura pesada', 'Impede conjuração']);
     expect(buildCharacterActiveEffects(makeView({ characters: [makeCharacter()] }), CHAR_ID).temporary).toEqual([]);
