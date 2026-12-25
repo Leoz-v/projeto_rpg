@@ -5,6 +5,8 @@ import {
   countAssetsByPack,
   filterCatalogAssets,
   getAvailableCategories,
+  getAssetDisplayName,
+  getAssetDisplayTitle,
   getCycledAsset,
   pushRecentAssetKey,
 } from '../assetBrowserHelpers';
@@ -55,6 +57,25 @@ describe('assetBrowserHelpers', () => {
       search: 'nature pine',
     });
     expect(byPackAndCategory.map((e) => e.key)).toEqual(['nature/pine_tree_01']);
+  });
+
+  it('localizes original bundled models and accepts Portuguese and English names without accents', () => {
+    const bundled = makeEntry({ key: 'greyvein.wall_torch', pack: 'greyvein', name: 'Wall torch', glbUrl: 'vtt-3d://models/greyvein/wall_torch.glb' });
+    const custom = makeEntry({ ...bundled, glbUrl: 'vtt-3d://custom/folder/wall_torch.glb' });
+    const renamed = makeEntry({ ...bundled, name: 'Minha tocha' });
+    const arch = makeEntry({ key: 'alderwatch.arcade_column', name: 'Arcade column', glbUrl: 'vtt-3d://models/alderwatch/arcade_column.glb', category: 'architecture' });
+    expect(getAssetDisplayName(bundled)).toBe('Tocha de parede');
+    expect(getAssetDisplayTitle(bundled)).toBe('Tocha de parede (Wall torch)');
+    expect(getAssetDisplayName(custom)).toBe('Wall torch');
+    expect(getAssetDisplayName(renamed)).toBe('Minha tocha');
+    for (const search of ['tocha parede', 'wall torch', 'greyvein wall_torch']) {
+      expect(filterCatalogAssets([bundled, arch], { pack: 'ALL', category: 'ALL', role: 'ALL', search })).toEqual([bundled]);
+    }
+    for (const search of ['arcada coluna', 'arquitetura coluna']) {
+      expect(filterCatalogAssets([bundled, arch], { pack: 'ALL', category: 'ALL', role: 'ALL', search })).toEqual([arch]);
+    }
+    const accented = makeEntry({ key: 'alderwatch.battered_buttress', name: 'Battered buttress', glbUrl: 'vtt-3d://models/alderwatch/battered_buttress.glb' });
+    expect(filterCatalogAssets([accented], { pack: 'ALL', category: 'ALL', role: 'ALL', search: 'contrafôrte' })).toEqual([accented]);
   });
 
   it('filters by pack, category, and wall/anim role', () => {

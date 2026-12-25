@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { itemProperty } from '../../tidy/quadrone/sheets/item/item-presentation';
 import { COIN_LABEL } from '../roll-tables/generated';
-import { fieldLabel, valueLabel } from './labels';
+import { fieldLabel, fieldValueLabel, valueLabel } from './labels';
 import { isObject, itemsOf, resolve, variantsOf, type JsonObject, type JsonSchema, type JsonValue } from './schema-form';
 
 export const DIRECT_ITEM_FIELDS = new Set(['weight','perPurchase','rarity','lootType','lootSubtype','trinket','reach','strength','checkBonus','focus','versatileDice','ammunition']);
@@ -48,7 +48,7 @@ export function DirectItemField({field,node,root,source,change,issues,idPrefix}:
   const id=idPrefix+'-'+field, label=fieldLabel(field), value=source[field], errors=issues.get(field), shape=resolve(node,root);
   const update=(next:JsonValue|undefined)=>{change(changePhysicalItemField(source,field,next));};
   const props={id,'aria-invalid':errors?.length?true:undefined,'aria-describedby':errors?.length?id+'-error':undefined};
-  const options=shape.enum?.map(option=>({value:String(option),label:shape.referenceNames?.[String(option)]??valueLabel(option)}))??variantsOf(shape,root).filter(option=>option.const!==undefined).map(option=>({value:String(option.const),label:option.title??valueLabel(option.const)}));
+  const options=shape.enum?.map(option=>({value:String(option),label:shape.referenceNames?.[String(option)]??fieldValueLabel(field,option,shape.enum)}))??variantsOf(shape,root).filter(option=>option.const!==undefined).map(option=>({value:String(option.const),label:option.title??fieldValueLabel(field,option.const)}));
   if(options.length) return <Field label={label} id={id} errors={errors}><select {...props} value={typeof value==='string'?value:''} onChange={e=>{update(e.target.value||undefined);}}>
     <option value="">Não declarado</option>{typeof value==='string'&&!options.some(option=>option.value===value)&&<option value={value}>{value} (indisponível)</option>}
     {options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>;

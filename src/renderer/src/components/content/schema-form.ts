@@ -198,3 +198,24 @@ export function issuesByPath(issues: readonly { path: readonly PropertyKey[]; me
   }
   return map;
 }
+
+/** A união de alvos usa padrões finitos gerados pelos template literals do Zod.
+ * Expanda somente alternativas literais; não restrinja padrões de texto livre.
+ */
+export function finiteTargetOptions(node: JsonSchema, root: JsonSchema): string[] | undefined {
+  const branches = variantsOf(resolve(node, root), root);
+  if (!branches.length) return undefined;
+  const values: string[] = [];
+  for (const branch of branches) {
+    if (typeof branch.const === 'string') { values.push(branch.const); continue; }
+    if (branch.enum?.every(value => typeof value === 'string')) {
+      values.push(...branch.enum);
+      continue;
+    }
+    const match = /^\^([a-z]+)\\\.\(([a-z_]+(?:\|[a-z_]+)*)\)\$$/.exec(branch.pattern ?? '');
+    if (!match?.[1] || !match[2]) return undefined;
+    const prefix = match[1];
+    values.push(...match[2].split('|').map(value => prefix + '.' + value));
+  }
+  return [...new Set(values)];
+}

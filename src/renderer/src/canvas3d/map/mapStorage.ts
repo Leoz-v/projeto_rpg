@@ -59,7 +59,7 @@ interface FilePickerWindow {
 
 const VTT_MAP_PICKER_TYPES = [
   {
-    description: 'VTT 3D Map (.vttmap.json)',
+    description: 'Mapa 3D do VTT (.vttmap.json)',
     accept: { 'application/json': ['.vttmap.json', '.json'] },
   },
 ];
@@ -73,9 +73,9 @@ export function supportsSaveFilePicker(): boolean {
 }
 
 export function describeSaveTarget(target: MapSaveTarget | null): string {
-  if (!target) return 'Unsaved';
+  if (!target) return 'Não salvo';
   if (target.kind === 'file_handle') return target.fileName;
-  return target.storage === 'disk' ? `maps/${target.id}.vttmap.json` : `browser:${target.id}`;
+  return target.storage === 'disk' ? `maps/${target.id}.vttmap.json` : `Armazenamento local: ${target.id}`;
 }
 
 function openMapDb(): Promise<IDBDatabase | null> {
@@ -102,7 +102,7 @@ function idbGetAll(db: IDBDatabase): Promise<unknown[]> {
     const tx = db.transaction(IDB_STORE, 'readonly');
     const req = tx.objectStore(IDB_STORE).getAll();
     req.onsuccess = () => { resolve(Array.isArray(req.result) ? req.result : []); };
-    req.onerror = () => { reject(req.error ?? new Error('Failed to list maps from IndexedDB.')); };
+    req.onerror = () => { reject(req.error ?? new Error('Não foi possível listar os mapas no armazenamento local.')); };
   });
 }
 
@@ -111,7 +111,7 @@ function idbGet(db: IDBDatabase, id: string): Promise<unknown> {
     const tx = db.transaction(IDB_STORE, 'readonly');
     const req = tx.objectStore(IDB_STORE).get(id);
     req.onsuccess = () => { resolve(req.result); };
-    req.onerror = () => { reject(req.error ?? new Error('Failed to load map from IndexedDB.')); };
+    req.onerror = () => { reject(req.error ?? new Error('Não foi possível carregar o mapa do armazenamento local.')); };
   });
 }
 
@@ -120,8 +120,8 @@ function idbPut(db: IDBDatabase, doc: VttMapDocument): Promise<void> {
     const tx = db.transaction(IDB_STORE, 'readwrite');
     tx.objectStore(IDB_STORE).put(doc);
     tx.oncomplete = () => { resolve(); };
-    tx.onerror = () => { reject(tx.error ?? new Error('Failed to save map to IndexedDB.')); };
-    tx.onabort = () => { reject(tx.error ?? new Error('IndexedDB transaction aborted.')); };
+    tx.onerror = () => { reject(tx.error ?? new Error('Não foi possível salvar o mapa no armazenamento local.')); };
+    tx.onabort = () => { reject(tx.error ?? new Error('Operação no armazenamento local cancelada.')); };
   });
 }
 
@@ -130,8 +130,8 @@ function idbDelete(db: IDBDatabase, id: string): Promise<void> {
     const tx = db.transaction(IDB_STORE, 'readwrite');
     tx.objectStore(IDB_STORE).delete(id);
     tx.oncomplete = () => { resolve(); };
-    tx.onerror = () => { reject(tx.error ?? new Error('Failed to delete map from IndexedDB.')); };
-    tx.onabort = () => { reject(tx.error ?? new Error('IndexedDB transaction aborted.')); };
+    tx.onerror = () => { reject(tx.error ?? new Error('Não foi possível excluir o mapa do armazenamento local.')); };
+    tx.onabort = () => { reject(tx.error ?? new Error('Operação no armazenamento local cancelada.')); };
   });
 }
 
@@ -239,7 +239,7 @@ export async function loadMapFromStorageWithMeta(
 
   const raw = localStorage.getItem(`${BROWSER_STORAGE_PREFIX}${safeId}`);
   if (!raw) {
-    throw new Error(`Saved map '${safeId}' not found.`);
+    throw new Error(`Mapa salvo '${safeId}' não encontrado.`);
   }
   return { doc: parseMapDocument(JSON.parse(raw), safeId), storage: 'browser', id: safeId };
 }
@@ -285,9 +285,9 @@ export async function importMapFromFile(file: File): Promise<VttMapDocument> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error(`'${file.name}' is not valid JSON.`);
+    throw new Error(`O arquivo '${file.name}' não contém JSON válido.`);
   }
-  const stem = file.name.replace(/\.vttmap\.json$/i, '').replace(/\.json$/i, '') || 'Imported Map';
+  const stem = file.name.replace(/\.vttmap\.json$/i, '').replace(/\.json$/i, '') || 'Mapa importado';
   return parseMapDocument(parsed, stem);
 }
 
@@ -307,7 +307,7 @@ export async function openMapFromFilePicker(): Promise<{
 } | null> {
   const picker = (window as unknown as FilePickerWindow).showOpenFilePicker;
   if (typeof picker !== 'function') {
-    throw new Error('Native file picker is not supported in this browser.');
+    throw new Error('O seletor nativo de arquivos não está disponível.');
   }
   let handles: MapFileHandle[];
   try {
@@ -336,10 +336,10 @@ export async function saveMapToFileHandle(handle: MapFileHandle, doc: VttMapDocu
       if (typeof handle.requestPermission === 'function') {
         const next = await handle.requestPermission({ mode: 'readwrite' });
         if (next !== 'granted') {
-          throw new Error(`Write permission denied for '${handle.name}'.`);
+          throw new Error(`Permissão de gravação negada para '${handle.name}'.`);
         }
       } else {
-        throw new Error(`Write permission denied for '${handle.name}'.`);
+        throw new Error(`Permissão de gravação negada para '${handle.name}'.`);
       }
     }
   }
@@ -358,7 +358,7 @@ export async function saveMapWithFilePicker(
 ): Promise<{ handle: MapFileHandle; fileName: string } | null> {
   const picker = (window as unknown as FilePickerWindow).showSaveFilePicker;
   if (typeof picker !== 'function') {
-    throw new Error('Native save picker is not supported in this browser.');
+    throw new Error('O seletor nativo de destino não está disponível.');
   }
   const suggestedName = `${sanitizeMapId(doc.id || doc.name)}.vttmap.json`;
   let handle: MapFileHandle;
@@ -403,6 +403,6 @@ export async function saveMapToTarget(
     saveTarget: nextTarget,
     id: saved.id,
     name: saved.name,
-    locationLabel: saved.storage === 'disk' ? `maps/${saved.id}.vttmap.json` : 'browser storage',
+    locationLabel: saved.storage === 'disk' ? `maps/${saved.id}.vttmap.json` : 'armazenamento local',
   };
 }

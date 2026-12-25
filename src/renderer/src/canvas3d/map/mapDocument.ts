@@ -43,12 +43,12 @@ export interface MapSizePreset {
 }
 
 export const MAP_SIZE_PRESETS: readonly MapSizePreset[] = [
-  { id: 'skirmish', label: 'Skirmish', width: 16, length: 16 },
-  { id: 'room', label: 'Tavern / Hall', width: 24, length: 16 },
-  { id: 'encounter', label: 'Encounter', width: 32, length: 32 },
-  { id: 'road', label: 'Road Ambush', width: 48, length: 24 },
-  { id: 'battlefield', label: 'Battlefield', width: 48, length: 48 },
-  { id: 'siege', label: 'Grand Siege', width: 64, length: 64 },
+  { id: 'skirmish', label: 'Escaramuça', width: 16, length: 16 },
+  { id: 'room', label: 'Taverna / salão', width: 24, length: 16 },
+  { id: 'encounter', label: 'Encontro', width: 32, length: 32 },
+  { id: 'road', label: 'Emboscada na estrada', width: 48, length: 24 },
+  { id: 'battlefield', label: 'Campo de batalha', width: 48, length: 48 },
+  { id: 'siege', label: 'Grande cerco', width: 64, length: 64 },
 ];
 
 export interface CreateMapOptions {
@@ -229,7 +229,7 @@ export function serializeMapDocument(params: {
   lighting?: LightingSettings;
 }): VttMapDocument {
   const now = new Date().toISOString();
-  const cleanName = params.name.trim() || 'Untitled Map';
+  const cleanName = params.name.trim() || 'Mapa sem nome';
   const id = params.id && params.id.trim().length > 0 ? sanitizeMapId(params.id) : sanitizeMapId(cleanName);
 
   return {
@@ -274,21 +274,21 @@ function isValidShadingMode(v: unknown): v is TerrainShadingMode {
  * Strictly validates and normalizes an untrusted JSON map payload into a VttMapDocument.
  * Also accepts legacy v0 Export JSON files seamlessly.
  */
-export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): VttMapDocument {
+export function parseMapDocument(raw: unknown, fallbackName = 'Mapa importado'): VttMapDocument {
   if (!raw || typeof raw !== 'object') {
-    throw new Error('Map file must be a JSON object.');
+    throw new Error('O arquivo do mapa deve conter um objeto JSON.');
   }
   const obj = raw as Record<string, unknown>;
   const terrainRaw = obj.terrain;
   if (!terrainRaw || typeof terrainRaw !== 'object') {
-    throw new Error('Map file is missing terrain data.');
+    throw new Error('O arquivo do mapa não contém os dados do terreno.');
   }
   const t = terrainRaw as Record<string, unknown>;
   const width = typeof t.width === 'number' ? Math.round(t.width) : NaN;
   const length = typeof t.length === 'number' ? Math.round(t.length) : NaN;
 
   if (!Number.isFinite(width) || !Number.isFinite(length) || width < MIN_MAP_TILES || width > MAX_MAP_TILES || length < MIN_MAP_TILES || length > MAX_MAP_TILES) {
-    throw new Error(`Invalid map dimensions ${width}x${length} (allowed: ${MIN_MAP_TILES}..${MAX_MAP_TILES}).`);
+    throw new Error(`Dimensões inválidas do mapa: ${width}×${length} (permitidas: ${MIN_MAP_TILES} a ${MAX_MAP_TILES} células).`);
   }
 
   const vertCount = (width + 1) * (length + 1);
@@ -296,19 +296,19 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
 
   const parseTerrainLayer = (layerRaw: Record<string, unknown>, label: string): TerrainSnapshot => {
     if (!isNumberArray(layerRaw.heights, vertCount)) {
-      throw new Error(`${label} heights must have ${vertCount} entries.`);
+      throw new Error(`${label}: o campo alturas deve conter ${vertCount} valores.`);
     }
     if (!isNumberArray(layerRaw.underlays, tileCount)) {
-      throw new Error(`${label} underlays must have ${tileCount} entries.`);
+      throw new Error(`${label}: o campo pisos deve conter ${tileCount} valores.`);
     }
     if (!isNumberArray(layerRaw.overlays, tileCount)) {
-      throw new Error(`${label} overlays must have ${tileCount} entries.`);
+      throw new Error(`${label}: o campo coberturas deve conter ${tileCount} valores.`);
     }
     if (!isNumberArray(layerRaw.shapes, tileCount)) {
-      throw new Error(`${label} shapes must have ${tileCount} entries.`);
+      throw new Error(`${label}: o campo formas deve conter ${tileCount} valores.`);
     }
     if (!isNumberArray(layerRaw.rotations, tileCount)) {
-      throw new Error(`${label} rotations must have ${tileCount} entries.`);
+      throw new Error(`${label}: o campo rotações deve conter ${tileCount} valores.`);
     }
     const autoMetadata = isNumberArray(layerRaw.autoMetadata, tileCount)
       ? layerRaw.autoMetadata
@@ -338,7 +338,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
     };
   };
 
-  const surfaceTerrain = parseTerrainLayer(t, 'Terrain');
+  const surfaceTerrain = parseTerrainLayer(t, 'Superfície');
   let interiorTerrain: TerrainSnapshot | undefined;
   if (obj.interior && typeof obj.interior === 'object') {
     interiorTerrain = parseTerrainLayer(obj.interior as Record<string, unknown>, 'Interior');

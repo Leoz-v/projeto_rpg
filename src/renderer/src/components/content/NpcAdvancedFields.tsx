@@ -1,3 +1,4 @@
+import { editorErrorMap, localizedIssues } from './editor-validation';
 import { type Creature, CreatureSchema } from 'rules-engine/schemas';
 import { useMemo } from 'react';
 import type { TableView } from '../../../../shared/ipc';
@@ -23,8 +24,8 @@ export function NpcAdvancedFields({ view, tokenId, draft, change, disabled, them
 }) {
   const refs = useContentRefs(view.state.content, true, (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','));
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
-  const checked = CreatureSchema.safeParse(draft);
-  const issues = issuesByPath(checked.success ? [] : checked.error.issues);
+  const checked = CreatureSchema.safeParse(draft, { error: editorErrorMap });
+  const issues = issuesByPath(checked.success ? [] : localizedIssues(checked.error.issues));
   const renderFeature = (ref: NpcDraftFeatureRef) => {
     const index = draft[ref.collection].findIndex(feature => feature.id === ref.id);
     const feature = draft[ref.collection][index];
@@ -79,12 +80,12 @@ export function NpcGearField({ view, tokenId, draft, index, change, disabled }: 
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
   const list = root.properties?.gear;
   const node = list && itemsOf(resolve(list, root));
-  const checked = CreatureSchema.safeParse(draft);
+  const checked = CreatureSchema.safeParse(draft, { error: editorErrorMap });
   const item = draft.gear.at(index);
   if (!item || !node) return null;
   return <fieldset className="content-editor stack npc-feature-schema" disabled={disabled}>
     <SchemaField node={node} root={root} value={item} path={['gear', index]} label={item.name} bare
-      idPrefix={'npc-variant-' + tokenId + '-gear-' + String(index)} issues={issuesByPath(checked.success ? [] : checked.error.issues)}
+      idPrefix={'npc-variant-' + tokenId + '-gear-' + String(index)} issues={issuesByPath(checked.success ? [] : localizedIssues(checked.error.issues))}
       onChange={value => {
         if (disabled || !isObject(value)) return;
         change({ ...draft, gear: draft.gear.map((row, i) => i === index ? value as Creature['gear'][number] : row) });
@@ -100,12 +101,12 @@ export function NpcEffectField({ view, tokenId, draft, index, change, disabled }
   const root = useMemo(() => withReferences(CREATURE_EDITOR.jsonSchema(), refs), [refs]);
   const list = root.properties?.effects;
   const node = list && itemsOf(resolve(list, root));
-  const checked = CreatureSchema.safeParse(draft);
+  const checked = CreatureSchema.safeParse(draft, { error: editorErrorMap });
   const item = draft.effects.at(index);
   if (!item || !node) return null;
   return <fieldset className="content-editor stack npc-feature-schema" disabled={disabled}>
     <SchemaField node={node} root={root} value={item} path={['effects', index]} label="Efeito declarado" bare
-      idPrefix={'npc-variant-' + tokenId + '-effect-' + String(index)} issues={issuesByPath(checked.success ? [] : checked.error.issues)}
+      idPrefix={'npc-variant-' + tokenId + '-effect-' + String(index)} issues={issuesByPath(checked.success ? [] : localizedIssues(checked.error.issues))}
       onChange={value => {
         if (disabled || !isObject(value)) return;
         change({ ...draft, effects: draft.effects.map((row, i) => i === index ? value as Creature['effects'][number] : row) });

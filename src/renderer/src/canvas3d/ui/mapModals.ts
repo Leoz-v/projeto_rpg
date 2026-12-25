@@ -5,6 +5,7 @@
  */
 
 import { confirmAction } from '../../store/confirm';
+import { formatEditorNumber } from './editorLocale';
 import {
   MAP_SIZE_PRESETS,
   MAX_MAP_TILES,
@@ -46,7 +47,7 @@ function formatTimestamp(iso: string): string {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString('pt-BR', {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -201,7 +202,7 @@ export class MapModalsController {
       this.onRefreshUI();
       this.showToast(`Mapa "${saved.name}" salvo → ${saved.locationLabel}`);
     } catch (err) {
-      this.showToast(`Falha ao salvar diretamente (${String(err)}). Escolha um novo local.`, true);
+      this.showToast(`Falha ao salvar diretamente (${(err instanceof Error ? err.message : String(err))}). Escolha um novo local.`, true);
       this.openSaveAsMap();
     } finally {
       this.isSaving = false;
@@ -229,8 +230,8 @@ export class MapModalsController {
     const underlays = getUnderlayMaterials();
     const feetW = d.width * TILE_SIZE_FEET;
     const feetL = d.length * TILE_SIZE_FEET;
-    const metersW = (d.width * TILE_SIZE_METERS).toFixed(0);
-    const metersL = (d.length * TILE_SIZE_METERS).toFixed(0);
+    const metersW = formatEditorNumber(d.width * TILE_SIZE_METERS, 0);
+    const metersL = formatEditorNumber(d.length * TILE_SIZE_METERS, 0);
 
     this.modalHost.innerHTML = `
       <div class="modal-card" role="dialog" aria-modal="true" aria-label="Novo mapa">
@@ -239,7 +240,7 @@ export class MapModalsController {
             <h3>Novo mapa</h3>
             <p class="modal-sub">Escolha o tamanho da grade e o terreno inicial. Cada célula mede 5 ft (1,5 m).</p>
           </div>
-          <button class="btn small" id="nm-close">✕</button>
+          <button class="btn small" id="nm-close" title="Fechar" aria-label="Fechar">✕</button>
         </div>
 
         <div class="modal-body">
@@ -286,7 +287,7 @@ export class MapModalsController {
 
           <div class="grid-2">
             <div class="field">
-              <div class="field-row"><span>Piso</span></div>
+              <div class="field-row"><span title="Material que preenche o terreno inicial, sob os revestimentos">Solo base</span></div>
               <select id="nm-underlay">
                 ${underlays
                   .map(
@@ -297,7 +298,7 @@ export class MapModalsController {
               </select>
             </div>
             <div class="field">
-              <div class="field-row"><span>Elevação inicial</span><strong>${d.baseElevationFeet >= 0 ? '+' : ''}${d.baseElevationFeet} ft</strong></div>
+              <div class="field-row"><span>Elevação inicial</span><strong>${d.baseElevationFeet >= 0 ? '+' : ''}${formatEditorNumber(d.baseElevationFeet, Number.isInteger(d.baseElevationFeet) ? 0 : 1)} ft</strong></div>
               <input type="range" id="nm-elev" min="-10" max="20" step="2.5" value="${d.baseElevationFeet}" />
             </div>
           </div>
@@ -366,7 +367,7 @@ export class MapModalsController {
         d.baseElevationFeet = Number(elevEl.value);
         const readout = elevEl.closest('.field')?.querySelector<HTMLElement>('.field-row > strong');
         if (readout) {
-          readout.textContent = `${d.baseElevationFeet >= 0 ? '+' : ''}${d.baseElevationFeet} ft`;
+          readout.textContent = `${d.baseElevationFeet >= 0 ? '+' : ''}${formatEditorNumber(d.baseElevationFeet, Number.isInteger(d.baseElevationFeet) ? 0 : 1)} ft`;
         }
       };
     }
@@ -400,7 +401,7 @@ export class MapModalsController {
             `Mapa "${finalName}" criado (${finalW}×${finalL} · ${finalW * TILE_SIZE_FEET}×${finalL * TILE_SIZE_FEET} ft)`
           );
         } catch (err) {
-          this.showToast(`Falha ao criar mapa: ${String(err)}`, true);
+          this.showToast(`Falha ao criar mapa: ${(err instanceof Error ? err.message : String(err))}`, true);
           createBtn.disabled = false;
           createBtn.textContent = `Criar mapa (${d.width}×${d.length})`;
         }
@@ -427,7 +428,7 @@ export class MapModalsController {
               <h3>${hasExistingTarget ? 'Salvar mapa como' : 'Salvar mapa'}</h3>
               <p class="modal-sub">Salve na pasta local <code>maps/</code> ou em um arquivo <code>.vttmap.json</code>.</p>
             </div>
-            <button class="btn small" id="sm-close">✕</button>
+            <button class="btn small" id="sm-close" title="Fechar" aria-label="Fechar">✕</button>
           </div>
 
           <div class="modal-body">
@@ -540,7 +541,7 @@ export class MapModalsController {
               this.onRefreshUI();
               this.showToast(`Mapa "${doc.name}" salvo → ${savedFile.fileName}`);
             } catch (err) {
-              this.showToast(`Falha ao salvar arquivo: ${String(err)}`, true);
+              this.showToast(`Falha ao salvar arquivo: ${(err instanceof Error ? err.message : String(err))}`, true);
               downloadBtn.disabled = false;
             }
           } else {
@@ -584,7 +585,7 @@ export class MapModalsController {
               `Mapa "${saved.name}" salvo (${saved.width}×${saved.length}) → ${saved.storage === 'disk' ? `maps/${saved.id}.vttmap.json` : 'armazenamento local'}`
             );
           } catch (err) {
-            this.showToast(`Falha ao salvar mapa: ${String(err)}`, true);
+            this.showToast(`Falha ao salvar mapa: ${(err instanceof Error ? err.message : String(err))}`, true);
             saveBtn.disabled = false;
             saveBtn.textContent = 'Salvar na pasta';
           }
@@ -603,7 +604,7 @@ export class MapModalsController {
             <h3>Abrir mapa</h3>
             <p class="modal-sub">Abra um mapa salvo em <code>maps/</code> ou importe um arquivo <code>.vttmap.json</code>.</p>
           </div>
-          <button class="btn small" id="lm-close">✕</button>
+          <button class="btn small" id="lm-close" title="Fechar" aria-label="Fechar">✕</button>
         </div>
         <div class="modal-body">
           <div class="hint-box">Carregando mapas salvos…</div>
@@ -621,7 +622,7 @@ export class MapModalsController {
             <h3>Abrir mapa</h3>
             <p class="modal-sub">Abra um mapa salvo em <code>maps/</code> ou importe um arquivo <code>.vttmap.json</code>.</p>
           </div>
-          <button class="btn small" id="lm-close">✕</button>
+          <button class="btn small" id="lm-close" title="Fechar" aria-label="Fechar">✕</button>
         </div>
 
         <div class="modal-body">
@@ -688,12 +689,12 @@ export class MapModalsController {
             );
             this.close();
             this.onRefreshUI();
-            const missNote = missingProps.length > 0 ? ` (${missingProps.length} missing assets skipped)` : '';
+            const missNote = missingProps.length > 0 ? ` (${missingProps.length} ${missingProps.length === 1 ? 'modelo indisponível ignorado' : 'modelos indisponíveis ignorados'})` : '';
             this.showToast(
-              `Opened "${opened.doc.name}" (${opened.fileName} · ${loadedProps} props)${missNote}`
+              `Mapa "${opened.doc.name}" aberto (${opened.fileName} · ${loadedProps} ${loadedProps === 1 ? "objeto" : "objetos"})${missNote}`
             );
           } catch (err) {
-            this.showToast(`Open failed: ${String(err)}`, true);
+            this.showToast(`Falha ao abrir o mapa: ${(err instanceof Error ? err.message : String(err))}`, true);
           }
           return;
         }
@@ -715,12 +716,12 @@ export class MapModalsController {
           );
           this.close();
           this.onRefreshUI();
-          const missNote = missingProps.length > 0 ? ` (${missingProps.length} missing assets skipped)` : '';
+          const missNote = missingProps.length > 0 ? ` (${missingProps.length} ${missingProps.length === 1 ? 'modelo indisponível ignorado' : 'modelos indisponíveis ignorados'})` : '';
           this.showToast(
-            `Imported "${doc.name}" (${doc.terrain.width}×${doc.terrain.length} · ${loadedProps} props)${missNote}`
+            `Mapa "${doc.name}" importado (${doc.terrain.width}×${doc.terrain.length} · ${loadedProps} ${loadedProps === 1 ? "objeto" : "objetos"})${missNote}`
           );
         } catch (err) {
-          this.showToast(`Import failed: ${String(err)}`, true);
+          this.showToast(`Falha ao importar o mapa: ${(err instanceof Error ? err.message : String(err))}`, true);
         }
       };
     }
@@ -746,14 +747,14 @@ export class MapModalsController {
           );
           this.close();
           this.onRefreshUI();
-          const missNote = missingProps.length > 0 ? ` (${missingProps.length} missing assets skipped)` : '';
+          const missNote = missingProps.length > 0 ? ` (${missingProps.length} ${missingProps.length === 1 ? 'modelo indisponível ignorado' : 'modelos indisponíveis ignorados'})` : '';
           this.showToast(
-            `Loaded "${loaded.doc.name}" (${loaded.doc.terrain.width}×${loaded.doc.terrain.length} · ${loadedProps} props)${missNote}`
+            `Mapa "${loaded.doc.name}" carregado (${loaded.doc.terrain.width}×${loaded.doc.terrain.length} · ${loadedProps} ${loadedProps === 1 ? "objeto" : "objetos"})${missNote}`
           );
         } catch (err) {
-          this.showToast(`Load failed: ${String(err)}`, true);
+          this.showToast(`Falha ao carregar o mapa: ${(err instanceof Error ? err.message : String(err))}`, true);
           btn.disabled = false;
-          btn.textContent = 'Load';
+          btn.textContent = 'Abrir';
         }
       };
     });
@@ -767,7 +768,7 @@ export class MapModalsController {
           this.controller.saveTarget = null;
           this.onRefreshUI();
         }
-        this.showToast(`Deleted saved map "${id}"`);
+        this.showToast(`Mapa salvo "${id}" excluído`);
         void this.renderLoadMapModal();
       };
     });

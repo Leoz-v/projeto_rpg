@@ -678,3 +678,32 @@ test('GM configures and delivers an equipment advancement through the native she
   await expect(awards).toContainText('Entregue');
   await expect(awards.getByRole('button', { name: 'Entregar equipamento' })).toHaveCount(0);
 });
+
+test('definition editor localizes advanced choices without changing native identifiers or original content', async ({ table: { gm } }) => {
+  const created = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'content.create', data: { content: { kind: 'item', definition: {
+      id: 'homebrew_locale_kit', name: 'Original Kit', kind: 'gear', activation: 'carried', consumable: false, contents: [],
+      description: 'Original source text.', effects: [{ type: 'flat_bonus', target: 'save.dex', value: 2 }],
+    } } },
+  }));
+  expect(created).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await gm.page.getByRole('button', { name: 'Editar ficha: Original Kit', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Original Kit', exact: true });
+  const weight = sheet.getByLabel('Peso (lb)', { exact: true });
+  await weight.fill('-1');
+  await expect(sheet.locator('.schema-error').filter({ hasText: 'O valor deve ser maior ou igual a 0.' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  await weight.fill('1');
+  await sheet.getByRole('tab', { name: /^Efeitos/ }).click();
+  const effects = sheet.getByRole('region', { name: 'Efeitos', exact: true });
+  await effects.getByRole('button', { name: 'Bônus fixo', exact: true }).click();
+  const target = effects.getByLabel('Alvo', { exact: true });
+  await expect(target.locator('option:checked')).toHaveText('Salvaguarda de Destreza');
+  await target.selectOption({ label: 'Perícia: Prestidigitação' });
+  await sheet.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {}).find(entry => entry.definition.id === 'homebrew_locale_kit')).toMatchObject({
+    revision: 2, definition: { name: 'Original Kit', description: 'Original source text.', effects: [{ type: 'flat_bonus', target: 'skill.sleight_of_hand', value: 2 }] },
+  });
+});

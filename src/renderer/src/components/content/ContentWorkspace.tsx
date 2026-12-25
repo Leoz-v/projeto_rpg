@@ -163,7 +163,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
     {!result.ok && <div className="content-error-summary" role="status">
       <p><strong>{result.issues.length === 1 ? '1 problema impede salvar' : `${result.issues.length} problemas impedem salvar`}</strong></p>
       <ul>{result.issues.slice(0, 8).map((issue, i) => {
-        const where = issue.path.filter(p => typeof p === 'string').map(p => fieldLabel(p)).join(' › ');
+        const where = issue.path.map(p => typeof p === 'number' ? 'Item ' + String(p + 1) : fieldLabel(String(p))).join(' › ');
         return <li key={i}>{native ? <button type="button" className="link" onClick={() => { setSelectedTab(current => ({ id: tabFor(issue.path), request: (current?.request ?? 0) + 1 })); }}>{where ? `${where}: ` : ''}{issue.message}</button> : <a href={`#${idPrefix}-${issue.path.join('-') || 'root'}`}>{where ? `${where}: ` : ''}{issue.message}</a>}</li>;
       })}</ul>
     </div>}

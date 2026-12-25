@@ -1,5 +1,5 @@
-import { fieldLabel, valueLabel } from './labels';
-import { defaultFor, discriminatorOf, isNullable, isObject, itemsOf, resolve, switchVariant, variantIndex, variantsOf, type JsonSchema, type JsonValue } from './schema-form';
+import { fieldLabel, fieldValueLabel, valueLabel } from './labels';
+import { defaultFor, finiteTargetOptions, discriminatorOf, isNullable, isObject, itemsOf, resolve, switchVariant, variantIndex, variantsOf, type JsonSchema, type JsonValue } from './schema-form';
 
 interface FieldGroup { title: string; keys: readonly string[] }
 const group = (title: string, ...keys: string[]): FieldGroup => ({ title, keys });
@@ -111,14 +111,17 @@ export function switchDeclaration(previous:JsonValue|undefined,variant:JsonSchem
 }
 
 /** A reference label belongs to the choice from the real catalogue, never to an inferred ID. */
-export function declarationValueLabel(value: JsonValue, node: JsonSchema | undefined, root: JsonSchema): string {
+export function declarationValueLabel(value: JsonValue, node: JsonSchema | undefined, root: JsonSchema, field = ''): string {
   if(value===null) return '—';
   if(typeof value==='boolean') return value?'Sim':'Não';
   if(typeof value==='number') return String(value);
   if(typeof value!=='string') return '';
   const shape=node&&resolve(node,root);
-  const choice=shape&&variantsOf(shape,root).find(variant=>variant.const===value);
-  return (shape?.referenceNames && Object.hasOwn(shape.referenceNames,value) ? shape.referenceNames[value] : undefined) ?? choice?.title ?? (shape?.enum||choice||shape?.const!==undefined?valueLabel(value):value);
+  const choice=shape&&variantsOf(shape,root).find(variant=>variant.const===value||variant.enum?.includes(value));
+  if (shape?.referenceNames && Object.hasOwn(shape.referenceNames, value)) return shape.referenceNames[value] ?? value;
+  if (choice?.title) return choice.title;
+  return shape && (shape.enum || choice || shape.const !== undefined || finiteTargetOptions(shape, root)?.includes(value))
+    ? fieldValueLabel(field, value, shape.enum) : value;
 }
 
 export function declarationTitle(value: JsonValue | undefined, node: JsonSchema | undefined, root: JsonSchema, index: number): string {
@@ -155,7 +158,7 @@ export function declarationBadge(value: JsonValue): string[] {
   }
   if(typeof value.count==='number') result.push(String(value.count)+' escolhas');
   if(isObject(value.count)&&typeof value.count.base==='number') result.push('Alvos/ataques: '+String(value.count.base));
-  if(typeof value.rarity==='string') result.push(valueLabel(value.rarity));
+  if(typeof value.rarity==='string') result.push(fieldValueLabel('rarity',value.rarity));
   if(typeof value.onSuccess==='string') result.push('Sucesso: '+valueLabel(value.onSuccess));
   return [...new Set(result)];
 }

@@ -102,7 +102,8 @@ describe('species editor', () => {
   it('labels fields and values in Portuguese, with a readable fallback', () => {
     expect(fieldLabel('creatureType')).toBe('Tipo de criatura');
     expect(valueLabel('ability_increase')).toBe('Aumento de atributo');
-    expect(valueLabel('damage_twice')).toBe('damage twice');
+    expect(valueLabel('damage_twice')).toBe('Dano em dobro');
+    expect(valueLabel('future_rule')).toBe('future rule');
     expect(itemSummary({ kind: 'feature', feature: { name: 'Visão' } }, 0)).toBe('Característica: Visão');
     expect(itemSummary({ level: 3, grants: [] }, 0)).toBe('Nível 3');
   });
