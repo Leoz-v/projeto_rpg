@@ -1,6 +1,6 @@
 import { removableSpellGrant } from './character-spell-grants';
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { NpcAdvancedFields, NpcGearField, NpcEffectField } from './content/NpcAdvancedFields';
 import type { NpcDefinitionEdit } from '../tidy/quadrone/components/NpcDefinitionFields';
 import type { Creature } from 'rules-engine/schemas';
@@ -447,6 +447,11 @@ export function TidyNpcSheetHost({
   onClose: () => void;
 }) {
   const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
+  // An inventory revision invalidates the resolved mechanical block. Keep only
+  // the selected instance/tab outside that transient loading subtree, never stale mechanics.
+  const [inspection, setInspection] = useState<{ tokenId: string; instanceId: string; tab: string } | null>(null);
+  if (inspection && (!control || inspection.tokenId !== token.id || token.form || token.shift || token.summon !== null ||
+    !token.npcInventory?.inventory.items.some(item => item.instanceId === inspection.instanceId))) setInspection(null);
   const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null, view.state);
   const isGm = view.info.role === 'gm';
   const portraitEdit = createNpcPortraitActions(token, view.info.role, () => window.vtt.importAsset(), sendIntent);
@@ -525,7 +530,10 @@ export function TidyNpcSheetHost({
       token={toTidyNpcToken(token)}
       conditionTokens={view.state.tokens}
       {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
-      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature} {...options} /> : null }}
+      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature}
+        inspection={inspection?.tokenId === token.id ? inspection : null}
+        onInspect={id => { setInspection(id === null ? null : { tokenId: token.id, instanceId: id, tab: 'description' }); }}
+        onInspectTab={tab => { setInspection(current => current?.tokenId === token.id ? { ...current, tab } : current); }} {...options} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
         const groups = buildActiveEffects(view, token);
         const declared = !draft && block ? npcDeclaredEffects(block.creature).map(entry => entry.row) : [];

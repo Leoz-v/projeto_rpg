@@ -67,7 +67,8 @@ export interface TidyItemSheetProps {
   canCustomizeCopy?: boolean;
   /** Native progression controls, separate from editable compendium definitions. */
   advancementPanel?: ReactNode;
-  initialTab?: 'description' | 'details' | 'advancement';
+  initialTab?: ItemTabId;
+  onTabChange?: (id: ItemTabId) => void;
   /** Native records expose only the tabs present in their domain. */
   supportedTabs?: readonly ('description' | 'details' | 'activities' | 'advancement' | 'effects')[];
   rollMarkers?: ReadonlySet<string> | undefined;
@@ -170,6 +171,7 @@ function ItemSheetInstance({
   canCustomizeCopy = false,
   advancementPanel,
   initialTab = 'description',
+  onTabChange,
   supportedTabs,
   rollDescription,
   shareDescription,
@@ -245,6 +247,7 @@ function ItemSheetInstance({
     if (!detailsAvailable) return;
     setShowDetails(true);
     setActiveTab('details');
+    onTabChange?.('details');
     setJump(previous => ({ field, serial: (previous?.serial ?? 0) + 1 }));
   };
   useEffect(() => {
@@ -358,7 +361,7 @@ function ItemSheetInstance({
             </ItemHeaderSummary>
           )}
         </div>
-          <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={id => { setShowDetails(false); setJump(null); setActiveTab(id); }}
+          <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={id => { setShowDetails(false); setJump(null); setActiveTab(id); onTabChange?.(id); }}
             cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference} />
         <hr className="golden-fade" />
         {definitionStatusPanel}

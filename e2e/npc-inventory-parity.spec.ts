@@ -130,6 +130,7 @@ test('NPC item identification is editable by the GM and revealed live to its own
   const playerItem = player.page.getByRole('dialog', { name: 'Anel do vigia', exact: true });
   await expect(playerItem).toContainText('Uma faixa de ferro.');
   await expect(playerItem.getByRole('button', { name: 'Salvar identificação' })).toHaveCount(0);
+  await expect(gmItem.getByRole('tab',{name:'Detalhes',exact:true})).toHaveAttribute('aria-selected','true');
   await gmItem.getByLabel('Item identificado', { exact: true }).check();
   await gmItem.getByRole('button', { name: 'Salvar identificação' }).click();
   await expect(player.page.getByRole('dialog', { name: 'Ring of Protection', exact: true })).toBeVisible();

@@ -47,7 +47,7 @@ Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`,
 | Efeitos e atividades | As declarações e recursos implementados são executáveis. Documentos arbitrários, UUIDs, macros, encantamentos/flags do Foundry e efeitos de outras extensões não são apresentados como controles executáveis. |
 
 ## Acabamento da interação
-- Detalhes recebe os controles de quantidade, estado, identificação e aparência da cópia; a descrição permanece voltada à leitura. Cabeçalho navega ao campo físico e permite copiar o nome; atalho junto à arte abre a personalização.
+- Detalhes recebe os controles de quantidade, estado, identificação e aparência da cópia; a descrição permanece voltada à leitura. Cabeçalho navega ao campo físico e permite copiar o nome; atalho junto à arte abre a personalização. A revisão do estoque de NPC não perde a identidade da ficha do item ou sua aba durante a consulta do bloco atualizado.
 - Seções de descrição recolhíveis, formatação reutilizável ampliada e prévia segura; efeitos declarativos de itens e atores são descritos em linguagem legível. Preferências de abas respeitam o usuário sem esconder campos de edição indispensáveis (0362).
 - O dono autorizado pode personalizar uma cópia identificada no inventário e em recipientes do personagem; identificação continua reservada ao mestre. O Host exige autorização e valida o arquivo.
 - O alvo do contrato Studio foi atualizado para a árvore atual, mantendo os alvos anteriores. Pacotes textuais continuam legados (0363).

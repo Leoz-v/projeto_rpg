@@ -41,8 +41,8 @@ function IdentificationForm({ entry, holder, disabled = false }: { entry: Invent
         <label>Nome não identificado<input required maxLength={100} value={value.name} onChange={event => { stage({ name: event.target.value }); }} /></label>
         <div className="stack"><label htmlFor={descriptionId}>Descrição não identificada</label><SheetProseEditor id={descriptionId}
           maxLength={4000} rows={4} value={value.description} disabled={busy || conflict || disabled} onValueChange={description => { stage({ description }); }}/></div>
-        <div className="row"><button type="submit" disabled={!draft || !value.name.trim()}>Salvar identificação</button>
-        <button type="button" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button></div>
+        <div className="row"><button type="submit" className="button button-primary" disabled={!draft || !value.name.trim()}>Salvar identificação</button>
+        <button type="button" className="button button-secondary" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button></div>
       </fieldset>
     </form>
     {conflict && <p role="alert">Identificação alterada por outra ação. <button type="button" onClick={() => { setDraft(null); }}>Carregar versão atual</button></p>}
@@ -102,15 +102,15 @@ function CopyAppearanceForm({ entry, holder, disabled = false }: { entry: Invent
       <fieldset className="stack" disabled={busy || conflict || disabled}>
         <div className="row">
           {value.artwork && <img alt="Arte da cópia" src={`vtt-asset://${value.artwork}`} style={{ width: 72, height: 72, objectFit: 'contain' }}/>}
-          <button type="button" onClick={() => { void chooseArt(); }}>Escolher arte da cópia</button>
-          {value.artwork && <button type="button" onClick={() => { stage({ artwork: undefined }); }}>Herdar arte</button>}
+          <button type="button" className="button button-secondary" onClick={() => { void chooseArt(); }}>Escolher arte da cópia</button>
+          {value.artwork && <button type="button" className="button button-secondary" onClick={() => { stage({ artwork: undefined }); }}>Herdar arte</button>}
         </div>
         <label>Nome da cópia<input value={value.name ?? ''} maxLength={100} onChange={event => { stage({ name: event.target.value }); }} placeholder="Nome do compêndio"/></label>
         <div className="stack"><label htmlFor={descriptionId}>Descrição da cópia</label><SheetProseEditor id={descriptionId} value={value.description ?? ''} showPreviewToggle={false} disabled={busy || conflict || disabled} maxLength={4000} rows={5} onValueChange={description => { stage({ description }); }} placeholder="Descrição do compêndio"/></div>
         <span className="hint">Use **negrito**, *itálico*, # títulos e linhas com - para listas.</span>
         {value.description && <details><summary>Prévia da descrição</summary><SheetProse value={value.description}/></details>}
-        <div className="row"><button type="submit" disabled={!draft}>Salvar aparência</button><button type="button" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button>
-          {saved && <button type="button" onClick={() => { setDraft({ expected: saved, holder, value: {} }); }}>Restaurar definição</button>}</div>
+        <div className="row"><button type="submit" className="button button-primary" disabled={!draft}>Salvar aparência</button><button type="button" className="button button-secondary" disabled={!draft} onClick={() => { setDraft(null); }}>Descartar</button>
+          {saved && <button type="button" className="button button-secondary" onClick={() => { setDraft({ expected: saved, holder, value: {} }); }}>Restaurar definição</button>}</div>
       </fieldset>
     </form>
     {conflict && <p role="alert">A aparência mudou. <button type="button" onClick={() => { setDraft(null); }}>Carregar versão atual</button></p>}

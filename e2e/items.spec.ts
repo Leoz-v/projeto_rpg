@@ -115,6 +115,10 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await row.locator('button.item-name').click();
   await row.getByRole('button',{name:'Abrir ficha do item',exact:true}).first().click();
   const dialog = gm.page.getByRole('dialog',{name:'Rope',exact:true});
+  await dialog.getByRole('button',{name:'Copiar nome: Rope'}).click();
+  await expect.poll(async()=>gm.app.evaluate(({clipboard})=>clipboard.readText())).toBe('Rope');
+  await dialog.getByRole('button',{name:'Ver peso nos detalhes'}).click();
+  await expect(dialog.locator('[data-item-field="weight"]')).toBeFocused();
   await dialog.getByRole('button',{name:'Ver quantidade nos detalhes'}).click();
   await expect(dialog.getByRole('tab',{name:'Detalhes',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(dialog.getByRole('spinbutton',{name:'Quantidade',exact:true})).toBeFocused();
@@ -143,9 +147,21 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await playerDialog.getByRole('button',{name:'Personalizar cópia'}).click();
   await expect(playerDialog.getByRole('button',{name:'Salvar identificação'})).toHaveCount(0);
   await playerDialog.getByLabel('Nome da cópia').fill('Corda da Ana');
+  const playerFile=info.outputPath('owner-copy.png');
+  const playerPng=await player.app.evaluate(({nativeImage})=>nativeImage.createFromBitmap(Buffer.from([0,0,255,255,255,0,0,255,0,255,0,255]),{width:3,height:1}).toPNG().toString('base64'));
+  await writeFile(playerFile,Buffer.from(playerPng,'base64'));
+  await player.app.evaluate(({dialog},path)=>{dialog.showOpenDialog=()=>Promise.resolve({canceled:false,filePaths:[path]});},playerFile);
+  await playerDialog.getByRole('button',{name:'Escolher arte da cópia'}).click();
   await playerDialog.getByRole('button',{name:'Salvar aparência'}).click();
   await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.name).toBe('Corda da Ana');
-  if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') await player.page.getByRole('dialog',{name:'Corda da Ana',exact:true}).screenshot({path:info.outputPath('identified-copy-sheet.png')});
+  const ownerSheet = player.page.getByRole('dialog',{name:'Corda da Ana',exact:true});
+  await expect.poll(async()=>ownerSheet.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(3);
+  await expect.poll(async()=>gm.page.getByRole('dialog',{name:'Corda da Ana',exact:true}).locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(3);
+  if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') {
+    await ownerSheet.screenshot({path:info.outputPath('identified-copy-details.png')});
+    await ownerSheet.getByRole('tab',{name:'Descrição',exact:true}).click();
+    await ownerSheet.screenshot({path:info.outputPath('identified-copy-sheet.png')});
+  }
 });
 
 test('native spellbook shows declared material supply and consumes it on cast', async ({ table: {gm, player} }) => {

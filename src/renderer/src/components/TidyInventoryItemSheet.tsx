@@ -53,8 +53,8 @@ function ItemInstanceControls({ character, line, sheet, state, isGm, roller, onC
     <fieldset disabled={busy} className="stack tidy-owned-instance-fields">
       <form className="row" data-item-field="quantity" onSubmit={(event) => { event.preventDefault(); if (valid && !conflict && draft) update({ quantity: Number(quantity) }, () => { setDraft(null); }); }}>
         <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} step={1} value={quantity} onChange={(event) => { setDraft({ expected: draft?.expected ?? line.quantity, value: event.target.value }); }} /></label>
-        <button type="submit" disabled={!draft || !valid || conflict || Number(quantity) === line.quantity}>Salvar quantidade</button>
-        {draft && <button type="button" onClick={() => { setDraft(null); }}>Descartar</button>}
+        <button type="submit" className="button button-primary" disabled={!draft || !valid || conflict || Number(quantity) === line.quantity}>Salvar quantidade</button>
+        {draft && <button type="button" className="button button-secondary" onClick={() => { setDraft(null); }}>Descartar</button>}
       </form>
       {conflict && <p role="alert">Quantidade alterada por outra ação. Descarte o rascunho para editar o valor atual.</p>}
       {(line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item' || line.activities?.some(a => a.activation === 'equipped')) && <label className="check"><input type="checkbox" checked={line.equipped} onChange={(event) => { update({ equipped: event.target.checked }); }} /> Equipado</label>}
@@ -93,7 +93,7 @@ function ItemInstanceControls({ character, line, sheet, state, isGm, roller, onC
       {(line.charges || line.spells) && <ItemChargesControl character={character} line={line} charges={line.charges} />}
       {line.use && <button type="button" onClick={() => { setUsing((v) => !v); }}>Usar item</button>}
       {using && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => { setUsing(false); }} />}
-      <button type="button" className="danger" onClick={() => { confirmThen({ title: `Remover ${line.name} do inventário?`, action: 'Remover', danger: true }, () => void run({ kind: 'inventory.remove', data: base }, onClose)); }}>Remover instância</button>
+      <button type="button" className="button button-secondary danger" onClick={() => { confirmThen({ title: `Remover ${line.name} do inventário?`, action: 'Remover', danger: true }, () => void run({ kind: 'inventory.remove', data: base }, onClose)); }}>Remover instância</button>
     </fieldset>
   </section>;
 }

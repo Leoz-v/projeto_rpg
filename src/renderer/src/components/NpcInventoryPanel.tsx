@@ -415,7 +415,7 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   </section>;
 }
 
-function NpcItemInspector({ row, run, tokenId, revision, scope, content, packages, error, onClose }: {
+function NpcItemInspector({ row, run, tokenId, revision, scope, content, packages, error, initialTab, onTabChange, onClose }: {
   row: Omit<ItemRowProps, 'run'>;
   run: Run;
   tokenId: string;
@@ -424,6 +424,8 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, content, package
   content: TableView['state']['content'];
   packages: TableView['state']['compendiumPackages'];
   error: string | null;
+  initialTab: string;
+  onTabChange: (id: string) => void;
   onClose: () => void;
 }) {
   const [catalog, setCatalog] = useState<NpcItemCatalog | null | undefined>(undefined);
@@ -464,7 +466,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, content, package
     instanceDetails: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,
     renderActivityControls: (activity: Activity) => !concealed && (row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll' || activity.id.startsWith('use:')))) ? controls(activity.id) : null,
   };
-  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
+  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} initialTab={initialTab} onTabChange={onTabChange} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }
 
 const inventoryColumns: readonly ItemColumn[] = [{ key: 'quantity', label: 'Qtd.', widthRems: 5, priority: 1 }];
@@ -501,8 +503,11 @@ function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: Table
   return catalog;
 }
 
-export function NpcInventoryPanel({ token, view, creature, controls: baseControls, unlocked, draftDisabled, theme, reference }: {
+export function NpcInventoryPanel({ token, view, creature, controls: baseControls, unlocked, draftDisabled, theme, reference, inspection, onInspect, onInspectTab }: {
   token: Token; view: TableView; creature?: Creature | undefined;
+  inspection: { instanceId: string; tab: string } | null;
+  onInspect: (id: string | null) => void;
+  onInspectTab: (id: string) => void;
 } & NpcInventoryPanelOptions) {
   const inventory = token.npcInventory?.inventory ?? empty();
   const revision = token.npcInventory?.revision ?? 0;
@@ -525,7 +530,8 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
   const canUse = active && controlled && !token.dead && token.hp !== null && !unlocked && !ownerEditing;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const inspectedId = inspection?.instanceId ?? null;
+  const setInspectedId = onInspect;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
   const [menusEnabled] = useTidySetting('useContextMenu');
@@ -536,7 +542,6 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
     latest.current = { tokenId: token.id, revision, active, editable, configure, controlled, canUse, isGm };
     return () => { latest.current = { ...latest.current, active: false }; };
   }, [token.id, revision, active, editable, configure, controlled, canUse, isGm]);
-  if (!active && inspectedId !== null) setInspectedId(null);
   if (!active && expanded.size > 0) setExpanded(new Set());
   if (!configure && showAdd) setShowAdd(false);
   if (!configure && chosenSection !== undefined) setChosenSection(undefined);
@@ -644,7 +649,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
   });
   const inspected = active && controlled ? inventory.items.find(entry => entry.instanceId === inspectedId &&
     (visibleRows.some(row => row.instanceId === entry.instanceId) || visiblePins.some(row => row.entry.instanceId === entry.instanceId))) : undefined;
-  if (inspectedId !== null && !inspected) setInspectedId(null);
+  useEffect(() => { if (inspectedId !== null && !inspected) setInspectedId(null); }, [inspectedId, inspected, setInspectedId]);
   const sectionEntry = chosenSection ? visibleRows.find(entry => npcInventoryItemKey(entry) === chosenSection) : undefined;
   if (chosenSection && !sectionEntry) setChosenSection(undefined);
   const inspect = (entry: InventoryEntry) => { if (latest.current.active && latest.current.controlled && revision === latest.current.revision) setInspectedId(entry.instanceId); };
@@ -805,7 +810,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
     })}
     {inspected && <NpcItemInspector key={JSON.stringify([token.id, inspected.instanceId, inspected.itemId, inspected.variantId, inspected.baseItemId, inspected.spellId])}
       row={rowProps(inspected)} run={run} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} content={view.state.content} packages={view.state.compendiumPackages}
-      error={error} onClose={() => { setInspectedId(null); }} />}
+      error={error} initialTab={inspection?.tab ?? 'description'} onTabChange={onInspectTab} onClose={() => { setInspectedId(null); }} />}
     {sectionEntry && configure && <SectionAssignmentPicker controls={controls} id={npcInventoryItemKey(sectionEntry)} name={label(sectionEntry)} initialTheme={theme}
       isAvailable={() => !!currentEntry(sectionEntry)?.configure} onClose={() => { setChosenSection(undefined); }} />}
     </section>
