@@ -3,6 +3,7 @@ import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../sha
 import { useState } from 'react';
 import { SheetProse } from '../../tidy/quadrone/components/SheetProse';
 import { SheetProseEditor } from '../../tidy/quadrone/components/SheetProseEditor';
+import { CollapsibleSheetDescription } from '../../tidy/quadrone/components/CollapsibleSheetDescription';
 import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import type { ContentKind } from '../../../../shared/protocol';
 import { fieldLabel, valueLabel } from './labels';
@@ -118,17 +119,14 @@ function NativeDescription({field='description',value,change,remove,disabled,iss
   const id=idPrefix+'-'+field;
   const label=fieldLabel(field);
   const error=issues.get(field)?.join(' · ');
-  return <section className="definition-description">
-    <div className="flexrow">
-      <span className="flex1 font-default-small color-text-lighter">{field==='description'?'Texto da descrição':'Texto alternativo para compartilhar no chat'}</span>
-      <TooltipButton type="button" className="button button-secondary" title={preview?'Voltar à edição':'Prévia da descrição'} onClick={()=>{setPreview(value=>!value);}}>{preview?'Editar texto':'Prévia'}</TooltipButton>
-    </div>
+  return <CollapsibleSheetDescription label={label} controls={<TooltipButton type="button" className="button button-secondary" title={preview?'Voltar à edição':'Prévia da descrição'} onClick={()=>{setPreview(value=>!value);}}>{preview?'Editar texto':'Prévia'}</TooltipButton>}>
+    <p className="font-default-small color-text-lighter">{field==='description'?'Texto da descrição':'Texto alternativo para compartilhar no chat'}</p>
     {preview ? <div className="editor"><SheetProse value={value}/></div> : <SheetProseEditor id={id} className="item-description-editor" aria-label={label} rows={field==='description'?9:4}
-      value={value} maxLength={maxLength} disabled={disabled} aria-invalid={!!error||undefined} aria-describedby={error?id+'-error':undefined}
+      value={value} maxLength={maxLength} showPreviewToggle={false} disabled={disabled} aria-invalid={!!error||undefined} aria-describedby={error?id+'-error':undefined}
       onValueChange={change}/>}
     {error&&<p className="error schema-error" id={id+'-error'}>{error}</p>}
     {remove&&<button type="button" className="link danger schema-remove-optional" disabled={disabled} aria-label={'Remover '+label} onClick={remove}>Remover</button>}
-  </section>;
+  </CollapsibleSheetDescription>;
 }
 
 /** Primary fields in semantic Quadrone tabs, schema controls only for the
@@ -163,7 +161,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
               const choices=key==='consumableType'?Object.entries(CONSUMABLE_TYPE_LABEL):
                 (CONSUMABLE_SUBTYPES[source.consumableType as ConsumableType]??[]).map(value=>[value,CONSUMABLE_SUBTYPE_LABEL[value]]);
               if(!choices.length) return null;
-              return <div className="definition-field" key={key}><label>{label}
+              return <div className="definition-field" key={key} data-item-field={key}><label>{label}
                 <select aria-label={label} value={typeof source[key]==='string'?source[key]:''} onChange={event=>{
                   const value=event.target.value;
                   const fields=key==='consumableType'?['consumableType','consumableSubtype']:[key];
@@ -175,11 +173,11 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
               change={next=>{change({...source,[key]:next});}} {...(!required?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
               disabled={disabled} issues={issues} idPrefix={idPrefix} maxLength={resolved.maxLength}/>;
             if(TABLE_FIELDS.has(key)||isDeclarationList(node,root)) return <DeclarationTable key={key} node={node} root={root} value={source[key]} path={[key]} change={next=>{change({...source,[key]:next});}} disabled={disabled} issues={issues} idPrefix={idPrefix}/>;
-            if(!present&&!required&&resolved.default===undefined) return <div className="definition-optional-field" key={key}>
+            if(!present&&!required&&resolved.default===undefined) return <div className="definition-optional-field" key={key} data-item-field={key==='cost'?'price':key}>
               <span>{label}</span><button type="button" className="button button-secondary" aria-label={'Adicionar '+label} onClick={()=>{change({...source,[key]:initialDeclaration(node,root)});}}><i className="fas fa-plus" aria-hidden="true"/> Adicionar</button>
               {issues.get(key)?.map((message,i)=><p className="error" key={i}>{message}</p>)}
             </div>;
-            return <div className="definition-field" key={key}>
+            return <div className="definition-field" key={key} data-item-field={key==='cost'?'price':key}>
               <NativeDeclarationEditor node={node} root={root} value={present?source[key]:defaultFor(node,root)} path={[key]} label={label}
                 disabled={disabled} issues={issues} idPrefix={idPrefix} change={next=>{change(key==='consumable'&&next===false?{...replaceDefinitionGroup(source,['consumableType','consumableSubtype'],{}),[key]:next}:{...source,[key]:next});}}/>
               {!required&&present&&resolved.default===undefined&&<button type="button" className="link danger schema-remove-optional" aria-label={'Remover '+label} onClick={()=>{change(replaceDefinitionGroup(source,[key],{}));}}>Remover</button>}

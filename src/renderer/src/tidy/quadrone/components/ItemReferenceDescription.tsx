@@ -70,17 +70,19 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
     seen.add(part.reference.id);
     return button(part.reference, part.text, i);
   });
-  const renderLine = (paragraph: string) => {
+  const richText = (paragraph: string) => {
     let offset = 0;
     const actions = inlineRolls(paragraph).filter(action => !rollMarkers || rollMarkers.has(action.marker)).map(action => {
       const before = paragraph.slice(offset, action.offset);
       offset = action.offset + action.marker.length;
-      return <Fragment key={action.offset}>{<InlineSheetProse value={before} renderText={prose}/>}
+      return <Fragment key={action.offset}>{prose(before)}
         {rollDescription ? <InlineRollButton key={action.marker} action={action} request={rollDescription} /> : action.label}
       </Fragment>;
     });
-    return <>{actions}<InlineSheetProse value={paragraph.slice(offset)} renderText={prose}/></>;
+    return <>{actions}{prose(paragraph.slice(offset))}</>;
   };
+  const renderLine = (paragraph: string) => <InlineSheetProse value={paragraph} renderText={richText}
+    protectedRanges={inlineRolls(paragraph).map(action => ({ start: action.offset, end: action.offset + action.marker.length }))}/>;
   for (const part of descriptionReferences(text, conditions ?? [])) if (part.reference) seen.add(part.reference.id);
   const remaining = conditions?.filter(condition => !seen.has(condition.id)) ?? [];
 

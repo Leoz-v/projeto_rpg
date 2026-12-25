@@ -1,12 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import { CollapsibleSheetDescription } from './components/CollapsibleSheetDescription';
+import { ItemReferenceDescription } from './components/ItemReferenceDescription';
 import { formatProse } from './components/SheetProseEditor';
-import { SheetProse, plainSheetProse } from './components/SheetProse';
+import { SheetProse, plainSheetProse, InlineSheetProse } from './components/SheetProse';
 it('renders safe presentation primitives and copies without syntax', () => {
   const value = '# Lore\n\n**Bold** and *italic*\n- First\n- Second\n1. One\n2. Two\n<img src=x onerror=x> @UUID[x]';
   const html = renderToStaticMarkup(createElement(SheetProse, { value }));
-  expect(html).toContain('<h5');
+  expect(html).toContain('<h4');
   expect(html).toContain('<strong>Bold</strong>');
   expect(html).toContain('<em>italic</em>');
   expect(html).toContain('<ul><li>First</li><li>Second</li></ul>');
@@ -20,4 +22,46 @@ it('formats selected text and selected lines without HTML', () => {
   expect(formatProse('one two', 4, 7, 'bold')).toEqual({ value:'one **two**', start:6,end:9 });
   expect(formatProse('One\nTwo', 0, 7, 'bullet').value).toBe('- One\n- Two');
   expect(formatProse('- One\n- Two', 0, 11, 'numbered').value).toBe('1. One\n2. Two');
+});
+
+it('renders richer blocks and keeps selected text formatting reversible', () => {
+  const value = '## Subtítulo\n\n***Ambos*** e ~~riscado~~\n> Citação\n> Continua\n---\n4. Quatro\n6. Seis';
+  const html = renderToStaticMarkup(createElement(SheetProse, {value}));
+  expect(html).toContain('<h5');
+  expect(html).toContain('<strong><em>Ambos</em></strong>');
+  expect(html).toContain('<s>riscado</s>');
+  expect(html).toContain('<blockquote>Citação');
+  expect(html).toContain('<hr');
+  expect(html).toContain('<li value="4">Quatro</li><li value="6">Seis</li>');
+  expect(plainSheetProse(value)).toContain('Ambos e riscado\nCitação');
+  expect(formatProse('**texto**',2,7,'bold').value).toBe('texto');
+  expect(formatProse('One\nTwo',0,4,'quote').value).toBe('> One\nTwo');
+  expect(formatProse('## Name',0,7,'paragraph').value).toBe('Name');
+});
+
+it('preserves authorized inline rolls inside rich formatting and never activates unknown markers', () => {
+  const allowed = '[[/r 1d6]]{*Teste*}';
+  const unknown = '[[/r 1d8]]{Outro}';
+  const text = '**Dano ' + allowed + '** e ' + unknown;
+  const html = renderToStaticMarkup(createElement(ItemReferenceDescription, {
+    text, rollDescription: async () => null, rollMarkers: new Set([allowed]),
+  }));
+  expect(html).toContain('<strong>Dano ');
+  expect(html).toContain('Rolar: *Teste* (1d6)');
+  expect(html).not.toContain('Rolar: Outro');
+  expect(html).toContain(unknown);
+  const protectedText = '**Olá ' + allowed + '**';
+  const range = { start: protectedText.indexOf(allowed), end: protectedText.indexOf(allowed) + allowed.length };
+  expect(renderToStaticMarkup(createElement(InlineSheetProse, {value:protectedText, protectedRanges:[range]}))).toBe('<strong>Olá '+allowed+'</strong>');
+});
+
+it('keeps description actions visible when collapsed and always shows the active editor', () => {
+  const section = {label:'Descrição não identificada', defaultOpen:false, children:'Texto', controls:createElement('button',null,'Copiar')};
+  const closed = renderToStaticMarkup(createElement(CollapsibleSheetDescription, section));
+  expect(closed).toContain('aria-expanded="false"');
+  expect(closed).toContain('Copiar');
+  expect(closed).not.toContain('Texto');
+  const editing = renderToStaticMarkup(createElement(CollapsibleSheetDescription, {...section, editing:true}));
+  expect(editing).toContain('aria-expanded="true"');
+  expect(editing).toContain('Texto');
 });
