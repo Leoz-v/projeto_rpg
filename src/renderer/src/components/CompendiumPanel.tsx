@@ -42,7 +42,7 @@ const SOURCE_OPTIONS = [
   ['srd', 'SRD 5.2.1'],
   ['campaign', 'Campanha'],
   ['homebrew', 'Homebrew publicado'],
-  ['studio', 'Todos os livros ativos'],
+  ['studio', 'Livros e conteúdo importado'],
 ] as const satisfies readonly (readonly [CompendiumQuery['source'], string])[];
 
 const SPELL_SCHOOL_OPTIONS: readonly (readonly [CompendiumSpellSchool, string])[] = [
@@ -800,8 +800,8 @@ function Library({
 
           <ul className="compendium-results unlist" aria-label="Entradas do compêndio">
             {data.entries.map(entry => {
-              const origin = entry.source === 'srd' ? 'srd' : entry.studioRevision ? 'book' : 'homebrew';
-              const badgeText = origin === 'srd' ? 'SRD' : origin === 'book' ? 'Livro' : 'Homebrew';
+              const origin = entry.source === 'srd' ? 'srd' : entry.studioRevision || entry.imported ? 'book' : 'homebrew';
+              const badgeText = (origin === 'srd' ? 'SRD' : origin === 'book' ? (entry.studioRevision?'Livro':'Importado') : 'Homebrew')+(entry.campaignEdited?' · Editado':'');
               const thumb = entry.tokenImage ?? entry.image;
               const quickFacts = entry.facts.slice(0, 2).join(' · ');
 

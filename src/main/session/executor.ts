@@ -570,6 +570,8 @@ export class HostSession extends SessionContext {
         return mutateItemDefinition(this, role, intent);
       case 'monster.edit_variant':
       case 'content.create':
+      case 'content.override':
+      case 'content.clone':
       case 'content.enable_package':
       case 'content.disable_package':
       case 'content.import_batch':

@@ -22,18 +22,34 @@ describe('browseCompendium', () => {
     const revisions = new WeakMap<object, string>();
     entries.forEach((entry, i) => { revisions.set(entry.definition, i < 28 ? first : second); });
     const browse = (query: CompendiumQuery) => browseCompendium(srd, catalog, query, entries, def => revisions.get(def));
-    expect(browse({ ...all, source: 'homebrew' }).entries).toMatchObject([{ name: 'Frasco editado' }]);
+    expect(browse({ ...all, source: 'homebrew' }).entries).toEqual([]);
+    expect(browse({...all,source:'studio',query:'Frasco editado'}).entries).toMatchObject([{name:'Frasco editado',imported:true,campaignEdited:true,studioRevision:first}]);
     expect(browse({ ...all, source: 'campaign' }).total).toBe(31);
     const books = { ...all, source: 'studio', category: 'items', query: 'frasco' } as const;
-    expect(browse(books).total).toBe(30);
+    expect(browse(books).total).toBe(31);
     const page = browse({ ...books, studioRevision: first, page: 1 });
-    expect(page.total).toBe(27);
-    expect(page.entries).toHaveLength(3);
+    expect(page.total).toBe(28);
+    expect(page.entries).toHaveLength(4);
     expect(page.entries.every(entry => entry.studioRevision === first)).toBe(true);
     expect(browse({ ...books, studioRevision: second }).total).toBe(3);
     expect(browse({ ...books, studioRevision: 'c'.repeat(64) }).total).toBe(0);
     expect(CompendiumQuerySchema.safeParse({ ...all, studioRevision: first }).success).toBe(false);
     expect(CompendiumQuerySchema.safeParse({ ...books, studioRevision: 'bad' }).success).toBe(false);
+  });
+
+  it('keeps edited SRD entries in their original pack and excludes imported publications from Homebrew',()=>{
+    const fire=srd.spells.find(row=>row.id==='fire_bolt');
+    if(!fire)throw new Error('Missing Fire Bolt');
+    const catalog=ContentCatalogSchema.parse({[id]:{id,kind:'spell',status:'published',revision:1,origin:{kind:'srd'},definition:{...fire,name:'Fire Bolt Local',range:'75 feet'}}});
+    const query={...all,query:'fire bolt',category:'spells'} as const;
+    expect(browseCompendium(srd,catalog,query).entries).toMatchObject([{id:fire.id,name:'Fire Bolt Local',source:'srd',campaignEdited:true,pack:'spells'}]);
+    expect(browseCompendium(srd,catalog,{...query,source:'srd'}).total).toBe(1);
+    expect(browseCompendium(srd,catalog,{...query,source:'campaign'}).total).toBe(1);
+    expect(browseCompendium(srd,catalog,{...query,source:'homebrew'}).total).toBe(0);
+    expect(browseCompendium(srd,undefined,query).entries).toMatchObject([{name:'Fire Bolt'}]);
+    const imported=ContentCatalogSchema.parse({[id]:{id,kind:'spell',status:'published',revision:1,definition:{...fire,id:'homebrew_cst_legacy',name:'Imported example'}}});
+    expect(browseCompendium(srd,imported,{...all,source:'studio',query:'Imported example'}).entries).toMatchObject([{imported:true,name:'Imported example'}]);
+    expect(browseCompendium(srd,imported,{...all,source:'homebrew',query:'Imported example'}).total).toBe(0);
   });
 
   it('filters declared loot classification and mundane rarity without reclassifying ordinary equipment', () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SpellReferenceDefinitionActions } from '../../../components/content/SpellReferenceDefinitionActions';
+import { SpellReferenceDefinitionActions } from '../../../components/content/CatalogDefinitionActions';
 import { createPortal } from 'react-dom';
 import { DocumentSheetDialog } from '../applications/Dialogs';
 import { ClassPreparationPanel } from '../tabs/SpellbookTab';

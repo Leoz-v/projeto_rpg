@@ -257,9 +257,9 @@ test('GM edits a published spell from the character reference, while the player 
     return person.page.getByRole('dialog',{name,exact:true});
   };
   const playerRef=await open(player,'Rito editável');
-  await expect(playerRef.getByRole('button',{name:'Editar definição da campanha',exact:true})).toHaveCount(0);
+  await expect(playerRef.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);
   const gmRef=await open(gm,'Rito editável');
-  await gmRef.getByRole('button',{name:'Editar definição da campanha',exact:true}).click();
+  await gmRef.getByRole('button',{name:'Editar entrada',exact:true}).click();
   const edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
   await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toBeEnabled();
   await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('90');
@@ -269,7 +269,7 @@ test('GM edits a published spell from the character reference, while the player 
   await expect(playerRef).toContainText('90 ft');
 });
 
-test('GM can create an editable SRD spell copy without replacing the original grant', async ({hostedTable:{gm}}) => {
+test('GM directly edits an SRD spell and clones its effective definition without replacing the original grant', async ({hostedTable:{gm}}) => {
   const characterId=await createCharacter(gm,'elf-wizard-7','Lia');
   await gm.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
   const sheet=gm.page.getByRole('dialog',{name:'Lia',exact:true});
@@ -277,17 +277,28 @@ test('GM can create an editable SRD spell copy without replacing the original gr
   await sheet.getByRole('button',{name:'Menu da magia: Fire Bolt',exact:true}).click();
   await gm.page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
   const ref=gm.page.getByRole('dialog',{name:'Fire Bolt',exact:true});
-  await ref.getByRole('button',{name:'Criar cópia editável',exact:true}).click();
-  await confirm(gm,'Criar cópia','Criar uma cópia editável da magia?');
-  const edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
+  await ref.getByRole('button',{name:'Editar entrada',exact:true}).click();
+  let edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
   await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toBeEnabled();
   await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('75');
   await edit.getByRole('button',{name:'Salvar',exact:true}).click();
+  await confirm(gm,'Salvar','Salvar a mudança no conteúdo publicado?');
+  await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.kind==='spell'&&row.definition.id==='fire_bolt')).toMatchObject({
+    status:'published',origin:{kind:'srd'},definition:{id:'fire_bolt',range:'75 feet'},
+  });
+  await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('75');
+  await gm.page.getByRole('dialog',{name:'Fire Bolt',exact:true}).filter({has:edit}).getByRole('button',{name:'Fechar ficha',exact:true}).click();
+  await ref.getByRole('button',{name:'Clonar para homebrew',exact:true}).click();
+  await confirm(gm,'Clonar','Clonar a entrada para homebrew?');
+  edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
+  await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('75');
+  await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('85');
+  await edit.getByRole('button',{name:'Salvar',exact:true}).click();
   await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.kind==='spell'&&row.definition.name==='Fire Bolt (cópia)')).toMatchObject({
-    status:'draft',definition:{range:'75 feet'},
+    status:'draft',definition:{range:'85 feet'},
   });
   const actor=await gm.page.evaluate(id=>(window as unknown as {vtt:VttApi}).vtt.characterSheet(id),characterId);
-  expect(actor.ok&&actor.value.spellDetails?.fire_bolt?.range).toBe('120 feet');
+  expect(actor.ok&&actor.value.spellDetails?.fire_bolt?.range).toBe('75 feet');
 });
 
 test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {

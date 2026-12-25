@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { MonsterBlockView, TableView } from '../../../../shared/ipc';
-import type { ContentRecord, Intent } from '../../../../shared/protocol';
+import type { ContentPayload, ContentRecord, Intent } from '../../../../shared/protocol';
 import { confirmAction, confirmThen } from '../../store/confirm';
 import { TidyItemSheet, TidyNpcSheet } from '../../tidy';
 import type { ContentEditorKind } from './content-kinds';
@@ -69,7 +69,10 @@ export function affectedCharacters(state: TableView['state'], definitionId: stri
   return Object.values(state.characters).filter(c => JSON.stringify(c.steps).includes(needle)).map(c => c.name);
 }
 
-export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details' }: { initialTab?: DefinitionTab; view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void }) {
+export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details', catalogBase, onCatalogSaved, sourceLabel }: {
+  initialTab?: DefinitionTab; view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void;
+  catalogBase?: ContentPayload; onCatalogSaved?: () => void; sourceLabel?: string;
+}) {
   // Só as alterações locais e a revisão em que começaram; sem elas, a tela mostra a versão do Host.
   const [edit, setEdit] = useState<{ value: JsonValue; base: number; artwork?: string|null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -127,7 +130,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
         if (!(await confirmAction({title:'Salvar a arte publicada?',detail:'Todos na mesa recebem a nova imagem; as regras não mudam.',action:'Salvar'}))) return;
       } else if (published && record.kind === 'item') {
         // As cópias do item na mesa se ajustam à mecânica nova (nota 0248): o mestre vê o que muda antes.
-        const preview = await window.vtt.previewItemEdit({ contentId: record.id, definition: result.payload.definition });
+        const preview = await window.vtt.previewItemEdit(catalogBase ? { sourceItemId: record.definition.id, definition: result.payload.definition } : { contentId: record.id, definition: result.payload.definition });
         if (!preview.ok) { setError(preview.error.message); return; }
         if (preview.value.problem) { setError(preview.value.problem); return; }
         const owners = preview.value.owners;
@@ -140,8 +143,10 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
         const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
         if (!(await confirmAction({ title: 'Salvar a mudança no conteúdo publicado?', detail: `Todos na mesa recebem a versão nova.${who}`, action: 'Salvar' }))) return;
       }
-      const problem = await submit({ kind: 'content.update', data: { id: record.id, expectedRevision: edit.base, content: result.payload, ...(edit.artwork === undefined ? {} : { artwork: edit.artwork }) } });
-      if (problem) setError(problem); else setEdit(null);
+      const artworkPatch=edit.artwork===undefined?{}:{artwork:edit.artwork};
+      const problem = await submit(catalogBase ? {kind:'content.override',data:{expected:catalogBase,content:result.payload,...artworkPatch}} :
+        { kind: 'content.update', data: { id: record.id, expectedRevision: edit.base, content: result.payload, ...artworkPatch } });
+      if (problem) setError(problem); else {setEdit(null); if(catalogBase)onCatalogSaved?.();}
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Falha ao salvar a definição.');
     } finally { pending.current = false; setBusy(false); }
@@ -149,7 +154,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
 
   const controls = <>
     <div className="content-editor-bar row">
-      <strong>{published ? 'No compêndio da campanha' : 'Rascunho'} · revisão {record.revision}{dirty ? ' · alterações não salvas' : ''}</strong>
+      <strong>{catalogBase ? 'Edição local da entrada original' : published ? 'No compêndio da campanha' : 'Rascunho'}{catalogBase ? '' : ' · revisão '+String(record.revision)}{dirty ? ' · alterações não salvas' : ''}</strong>
       <button type="button" className={native ? "button button-primary" : undefined} disabled={busy || !dirty || !result.ok || conflict} onClick={() => { void save(); }}>{busy ? 'Salvando…' : 'Salvar'}</button>
       <button type="button" className={native ? "button button-secondary" : "secondary"} disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
       {!published && <button type="button" className={native ? "button button-secondary" : "secondary"} disabled={busy || dirty || !result.ok}
@@ -184,7 +189,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
   const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
     ...(typeof object.description === 'string' ? { description: object.description } : {}),
     ...(artwork ? {image:'vtt-asset://'+artwork} : {}),
-    ...(record.kind === 'spell' ? { spellHeader: { ...projected.spellHeader, publication: record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho' } } : {}) };
+    ...(record.kind === 'spell' ? { spellHeader: { ...projected.spellHeader, publication: sourceLabel ?? (record.origin?.kind==='srd'?'SRD 5.2.1 · Editado na campanha':record.origin?.kind==='studio'?record.origin.title+' · Editado na campanha':record.definition.id.startsWith('homebrew_cst_')?'Importado':record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho') } } : {}) };
   const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
   const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || groups.some(group => group.tab === tab));
   const fields = {kind: record.kind, root, draft, change, disabled: busy || conflict, issues, idPrefix};

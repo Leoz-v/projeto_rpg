@@ -13,8 +13,8 @@ import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { buildRollTableFile, MAX_ROLL_TABLE_FILE_BYTES, MAX_ROLL_TABLES, readRollTableFile, type RollTableFile, RollTableFileError } from '../shared/roll-tables';
 import { HostTableRequestSchema, JoinTableRequestSchema, WindowDisplayPatchSchema } from '../shared/ipc-schemas';
-import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
-import { ContentKindSchema, contentDefinitionProblem, DraftItemDefinitionSchema, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { CraftChoiceSchema, CreatureSchema, ItemSchema } from 'rules-engine/schemas';
+import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { captureConsole, describeError, ErrorLog } from './diagnostics';
 import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
@@ -183,11 +183,14 @@ let compendium: Compendium | undefined;
 const studioResolver = new StudioPackageResolver();
 function lookupSpellPublication(catalog: Compendium): (id: string) => string | undefined {
   const state = table?.view()?.state;
-  const published = new Set(Object.values(state?.content ?? {}).filter(record=>record.kind==='spell'&&record.status==='published').map(record=>record.definition.id));
+  const published = new Map(Object.values(state?.content ?? {}).filter(record=>record.kind==='spell'&&record.status==='published').map(record=>[record.definition.id,record]));
   const effective = new Map(catalog.spells.map(spell=>[spell.id,spell]));
   const core = new Set((compendium ??= loadSrdCompendium()).spells.map(spell=>spell.id));
   return id => {
-    if (published.has(id)) return 'Homebrew';
+    const record=published.get(id);
+    if(record?.origin?.kind==='srd')return 'SRD 5.2.1 · Editado na campanha';
+    if(record?.origin?.kind==='studio')return record.origin.title+' · Editado na campanha';
+    if(record)return id.startsWith('homebrew_cst_')?'Importado':'Homebrew';
     const spell=effective.get(id);
     const revision=spell && studioResolver.revisionOf(spell);
     if (revision) return state?.compendiumPackages?.find(pkg=>pkg.revision===revision)?.title;
@@ -352,6 +355,7 @@ async function openJsonFile(title: string, maxBytes: number): Promise<{ text: st
 
 async function exportHomebrew(table: TableController, contentIds: readonly string[]): Promise<number | null> {
   const records = pickRecords(gmState(table).content, contentIds);
+  if(records.some(record=>record.origin))throw new TableError('Clone as entradas editadas do catálogo antes de exportá-las como homebrew.');
   return await saveJsonFile('Exportar homebrew', 'homebrew', buildHomebrewFile(records, app.getVersion(), new Date())) ? records.length : null;
 }
 
@@ -750,12 +754,12 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.contentTemplates, (payload) => contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)));
   handle(IpcChannel.contentTemplate, (payload) => {
     const { kind, id } = parse(z.strictObject({ kind: ContentKindSchema, id: z.string().max(100) }), payload);
-    return contentTemplate(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), kind, id);
+    return contentTemplate(getCompendium(), kind, id);
   });
   handle(IpcChannel.previewMonsterBlock, (payload) => {
     // A definição em edição: inválida ou grande demais vira `null`, como um bloco que não existe.
     const creature = CreatureSchema.safeParse(payload);
-    if (!creature.success || contentDefinitionProblem(creature.data) !== undefined) return null;
+    if (!creature.success || contentDefinitionProblem(creature.data, true) !== undefined) return null;
     const catalog = getCompendium();
     return presentMonsterBlock(creature.data, catalog.spells, catalog.items, undefined, creature.data.cr, catalog.classes);
   });
@@ -808,14 +812,19 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return importStudioEntries(table, entries);
   });
   handle(IpcChannel.previewItemEdit, (payload): ItemEditPreview => {
-    const { contentId, definition } = parse(z.strictObject({ contentId: UuidSchema, definition: z.unknown() }), payload);
-    const view = table.view();
-    const record = view?.info.role === 'gm' ? view.state.content?.[contentId] : undefined;
-    if (!view || record?.kind !== 'item' || record.status !== 'published') throw new TableError('Item publicado não encontrado');
-    const item = DraftItemDefinitionSchema.safeParse(definition);
-    if (!item.success) return { owners: [], problem: item.error.issues[0]?.message ?? 'Definição inválida' };
-    if (item.data.id !== record.definition.id) return { owners: [], problem: 'Identificador e tipo do conteúdo são imutáveis' };
-    const impact = publishedItemImpact(view.state, record.definition, { ...record, definition: item.data }, getCompendium);
+    const request = parse(z.union([z.strictObject({contentId: UuidSchema, definition:z.unknown()}),z.strictObject({sourceItemId:z.string().min(1).max(100),definition:z.unknown()})]),payload);
+    const view=table.view();
+    if(!view||view.info.role!=='gm')throw new TableError('Item publicado não encontrado');
+    const record='contentId' in request?view.state.content?.[request.contentId]:undefined;
+    const source='sourceItemId' in request?getCompendium(view.state).items.find(row=>row.id===request.sourceItemId):record?.kind==='item'&&record.status==='published'?record.definition:undefined;
+    if(!source)throw new TableError('Item publicado não encontrado');
+    const item=ItemSchema.safeParse(request.definition);
+    if(!item.success)return {owners:[],problem:'Definição inválida'};
+    const problem=contentDefinitionProblem(item.data,true);
+    if(problem)return {owners:[],problem};
+    if(item.data.id!==source.id)return {owners:[],problem:'Identificador e tipo do conteúdo são imutáveis'};
+    const prospective=record?.kind==='item'?{...record,definition:item.data}:{id:randomUUID(),kind:'item' as const,status:'published' as const,revision:1,origin:{kind:'srd' as const},definition:item.data};
+    const impact=publishedItemImpact(view.state,source,prospective,getCompendium);
     return { owners: impact.owners, problem: impact.problem };
   });
   handle(IpcChannel.monsterBlock, (payload) => {

@@ -11,7 +11,7 @@ import { useContentRefs } from './ContentWorkspace';
 import { isObject, type JsonValue } from './schema-form';
 import { NativeDefinitionPreview, supplementalDefinitionFields, definitionGroups, definitionShape } from './NativeDefinitionFields';
 import { withReferences } from './references';
-import { SpellReferenceDefinitionActions } from './SpellReferenceDefinitionActions';
+import { CatalogDefinitionActions } from './CatalogDefinitionActions';
 import type { TidyItemSheetProps } from '../../tidy';
 
 export type SheetTarget =
@@ -215,12 +215,25 @@ export function CompendiumEntrySheet({
   const preview = useMemo(() => loaded.kind === 'item' ? nativeReferencePreview(loaded.payload, refs) : undefined, [loaded, refs]);
   if (loaded.kind === 'loading') return null;
 
+  const entry=target.origin==='compendium'?target.entry:undefined;
+  const record=entry?Object.values(view.state.content??{}).find(row=>row.status==='published'&&row.kind===entry.contentKind&&row.definition.id===entry.id):undefined;
+  const publication=target.origin==='studio'?target.detail.sourcePack:
+    record?.origin?.kind==='srd'?'SRD 5.2.1 · Editado na campanha':
+    record?.origin?.kind==='studio'?record.origin.title+' · Editado na campanha':
+    (view.state.compendiumPackages?.find(pkg=>pkg.revision===entry?.studioRevision)?.title??entry?.sourceTitle??
+      (entry?.source==='srd'?'SRD 5.2.1':entry?.imported?'Importado':'Homebrew'))+(entry?.campaignEdited?' · Editado na campanha':'');
+  const action=isGm&&entry?.contentKind&&(loaded.kind==='npc'?!!loaded.block:!!loaded.payload)
+    ? <CatalogDefinitionActions kind={entry.contentKind} definitionId={entry.id} sourceLabel={publication}/> : undefined;
   return createPortal(
     <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
       {loaded.kind === 'npc' ? (
-        <TidyNpcSheet block={loaded.block} isGm={isGm} onClose={onClose} />
+        <TidyNpcSheet block={loaded.block} isGm={isGm} onClose={onClose} catalogDefinitionAction={action} />
       ) : (
-        <TidyItemSheet item={loaded.data.subtype === 'spell' ? {...loaded.data, spellHeader:{...loaded.data.spellHeader,publication:target.origin==='studio' ? target.detail.sourcePack : view.state.compendiumPackages?.find(pkg=>pkg.revision===target.entry.studioRevision)?.title ?? (target.entry.source==='srd'?'SRD 5.2.1':'Homebrew')}} : loaded.data} canEdit={false} referenceDefinitionAction={isGm && target.origin === "compendium" && loaded.payload?.kind === "spell" ? <SpellReferenceDefinitionActions spellId={loaded.payload.definition.id}/> : undefined} shareDescription={target.origin === 'compendium' && loaded.payload && ['item','spell','feat'].includes(loaded.payload.kind) ? () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(loaded.data) } }) : undefined} {...(preview ? { definitionPreview: preview } : {})} onClose={onClose} />
+        <TidyItemSheet item={loaded.data.subtype==='spell'?{...loaded.data,spellHeader:{...loaded.data.spellHeader,publication}}:loaded.data}
+          canEdit={false} referenceDefinitionAction={action}
+          shareDescription={target.origin==='compendium'&&loaded.payload&&['item','spell','feat'].includes(loaded.payload.kind)
+            ? ()=>sendIntent({kind:'chat.message',data:{text:itemSheetChatMessage(loaded.data)}}) : undefined}
+          {...(preview?{definitionPreview:preview}:{})} onClose={onClose}/>
       )}
     </TidySettingsScope>,
     document.body,

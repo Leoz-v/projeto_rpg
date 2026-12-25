@@ -10,28 +10,32 @@ export const COMPENDIUM_LIST = {
 const cache = new WeakMap<Compendium, WeakMap<ContentCatalog, Compendium>>();
 const packageCache = new WeakMap<Compendium, WeakMap<readonly ContentPayload[], Compendium>>();
 
-function append(base: Compendium, payloads: readonly ContentPayload[]): Compendium {
+function append(base: Compendium, payloads: readonly ContentPayload[], replace = new Set<string>()): Compendium {
   if (!payloads.length) return base;
   const result: Compendium = { ...base };
-  const lists: Partial<Record<(typeof COMPENDIUM_LIST)[ContentKind], { list: { id: string }[]; ids: Set<string> }>> = {};
+  const lists: Partial<Record<(typeof COMPENDIUM_LIST)[ContentKind], { list: { id: string }[]; ids: Map<string, number> }>> = {};
   for (const record of payloads) {
     const key = COMPENDIUM_LIST[record.kind];
     let target = lists[key];
     if (!target) {
       const list: { id: string }[] = [...base[key]];
-      target = { list, ids: new Set(list.map(entry => entry.id)) };
+      target = { list, ids: new Map(list.map((entry,index) => [entry.id,index])) };
       lists[key] = target;
     }
-    if (target.ids.has(record.definition.id)) continue;
-    target.ids.add(record.definition.id);
+    const existing = target.ids.get(record.definition.id);
+    if (existing !== undefined) {
+      if (replace.has(record.kind + ':' + record.definition.id)) target.list[existing] = record.definition;
+      continue;
+    }
+    target.ids.set(record.definition.id,target.list.length);
     target.list.push(record.definition);
   }
   for (const [key, target] of Object.entries(lists)) Object.assign(result, { [key]: target.list });
   return result;
 }
 
-/** SRD precede homebrew publicado, que precede a versão imutável do pacote.
- * Assim uma edição existente da campanha nunca é sobrescrita ao habilitar a origem. */
+/** Revisões locais explícitas substituem a entrada original; conteúdo publicado
+ * precede a versão imutável do pacote. Nunca altera os dados de origem. */
 export function campaignCompendium(base: Compendium, catalog: ContentCatalog | undefined, packages: readonly ContentPayload[] = []): Compendium {
   let campaign = base;
   if (catalog) {
@@ -40,7 +44,8 @@ export function campaignCompendium(base: Compendium, catalog: ContentCatalog | u
     const known = catalogs.get(catalog);
     if (known) campaign = known;
     else {
-      campaign = append(base, Object.values(catalog).filter(record => record.status === 'published'));
+      const published = Object.values(catalog).filter(record => record.status === 'published');
+      campaign = append(base, published, new Set(published.filter(record=>record.origin?.kind==='srd').map(record=>record.kind+':'+record.definition.id)));
       catalogs.set(catalog, campaign);
     }
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SpellReferenceDefinitionActions } from '../../../components/content/SpellReferenceDefinitionActions';
+import { SpellReferenceDefinitionActions } from '../../../components/content/CatalogDefinitionActions';
 import type { MonsterSpellEntry, SessionToken, CreatureData } from '../host-api';
 import type { TidyTheme } from '../types';
 import { TidyItemSheet } from '../sheets/TidyItemSheet';

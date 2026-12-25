@@ -98,6 +98,7 @@ export interface TidyNpcSheetProps {
   actorEffectsPanel?: ((options: { draft?: Creature; change: (next: Creature) => void; disabled: boolean; unlocked: boolean; active: boolean; theme: TidyTheme }) => ReactNode) | null;
   /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
   editorPanel?: ReactNode;
+  catalogDefinitionAction?: ReactNode;
   definitionEdit?: NpcDefinitionEdit;
   portraitEdit?: { choose: (mapArtwork?: boolean) => Promise<string | null>; remove: (mapArtwork?: boolean) => Promise<string | null> };
   loadSpellCatalog?: LoadNpcSpellCatalog;
@@ -163,6 +164,7 @@ function NpcSheetInstance({
   actorEffectsPanel,
   conditionTokens = {},
   editorPanel,
+  catalogDefinitionAction,
   definitionEdit,
   portraitEdit,
   loadSpellCatalog,
@@ -942,6 +944,7 @@ function NpcSheetInstance({
               label="Seções do monstro" tabContext={sheetCtx} />
             </div>
           </header>
+          {catalogDefinitionAction}
 
           <div className="sheet-body">
             <div className="main-content">

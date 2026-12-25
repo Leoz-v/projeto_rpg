@@ -39,8 +39,13 @@ export type ContentPayloadInput = { [K in ContentKind]: { kind: K; definition: C
 
 export const CONTENT_STATUSES = ['draft', 'published'] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
-export type ContentRecord = ContentPayload & { id: string; status: ContentStatus; revision: number; artwork?: string };
-export type ContentRecordInput = ContentPayloadInput & { id: string; status: ContentStatus; revision: number; artwork?: string };
+export const ContentOriginSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('srd') }),
+  z.strictObject({ kind: z.literal('studio'), namespace: z.string().min(1).max(600), revision: Sha256Schema, title: z.string().min(1).max(500) }),
+]);
+export type ContentOrigin = z.infer<typeof ContentOriginSchema>;
+export type ContentRecord = ContentPayload & { id: string; status: ContentStatus; revision: number; artwork?: string; origin?: ContentOrigin };
+export type ContentRecordInput = ContentPayloadInput & { id: string; status: ContentStatus; revision: number; artwork?: string; origin?: ContentOrigin };
 
 /** Limites medidos no SRD: a maior classe tem ~136 KB e o maior item ~10 KB. */
 export const MAX_CONTENT_ENTRIES = 1000;
@@ -81,8 +86,8 @@ export function contentDiceProblem(value: unknown): string | undefined {
 }
 
 /** Os problemas gerais de uma definição homebrew (id, tamanho e dados), sem olhar as referências. */
-export function contentDefinitionProblem(definition: { id: string }): string | undefined {
-  if (!definition.id.startsWith(HOMEBREW_ID_PREFIX)) return `O identificador deve começar com ${HOMEBREW_ID_PREFIX}`;
+export function contentDefinitionProblem(definition: { id: string }, catalogId = false): string | undefined {
+  if (!catalogId && !definition.id.startsWith(HOMEBREW_ID_PREFIX)) return `O identificador deve começar com ${HOMEBREW_ID_PREFIX}`;
   if (JSON.stringify(definition).length > MAX_CONTENT_ENTRY_SIZE) return 'Definição acima do tamanho máximo';
   return contentDiceProblem(definition);
 }
@@ -106,27 +111,35 @@ const RawContentPayloadSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('hazard'), definition: payloadSchemas.hazard }),
   z.strictObject({ kind: z.literal('affliction'), definition: payloadSchemas.affliction }),
 ]).superRefine((payload, ctx) => {
-  const problem = contentDefinitionProblem(payload.definition);
+  const problem = contentDefinitionProblem(payload.definition, true);
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['definition'] });
 });
 
 /** Um tipo de conteúdo com a definição validada pelo schema do motor e pelas travas gerais. */
-export const ContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema;
+export const EditableContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema;
+export const ContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema.superRefine((payload, ctx) => {
+  if (!payload.definition.id.startsWith(HOMEBREW_ID_PREFIX)) ctx.addIssue({code:'custom',message:'O identificador deve começar com ' + HOMEBREW_ID_PREFIX,path:['definition']});
+});
 
 const RecordMetaSchema = z.strictObject({
   id: UuidSchema,
   status: z.enum(CONTENT_STATUSES),
   revision: z.int().positive().max(MAX_CONTENT_REVISION),
   artwork: Sha256Schema.optional(),
+  origin: ContentOriginSchema.optional(),
 });
 
 export const ContentRecordSchema: z.ZodType<ContentRecord, ContentRecordInput> = z
   .unknown()
   .transform((value, ctx): ContentRecord => {
     const source = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
-    const meta = RecordMetaSchema.safeParse({ id: source.id, status: source.status, revision: source.revision, ...(source.artwork === undefined ? {} : { artwork: source.artwork }) });
-    const payload = RawContentPayloadSchema.safeParse({ kind: source.kind, definition: source.definition });
-    const extra = Object.keys(source).filter(key => !['id', 'status', 'revision', 'kind', 'definition', 'artwork'].includes(key));
+    const meta = RecordMetaSchema.safeParse({ id: source.id, status: source.status, revision: source.revision, ...(source.artwork === undefined ? {} : { artwork: source.artwork }), ...(source.origin === undefined ? {} : {origin:source.origin}) });
+    const payload = (meta.success && meta.data.origin ? EditableContentPayloadSchema : ContentPayloadSchema).safeParse({ kind: source.kind, definition: source.definition });
+    if (meta.success && meta.data.origin && meta.data.status !== 'published') {
+      ctx.addIssue({code:'custom',message:'Revisões de catálogo são publicadas',path:['status']});
+      return z.NEVER;
+    }
+    const extra = Object.keys(source).filter(key => !['id', 'status', 'revision', 'kind', 'definition', 'artwork', 'origin'].includes(key));
     if (!meta.success || !payload.success || extra.length > 0) {
       for (const issue of [...(meta.error?.issues ?? []), ...(payload.error?.issues ?? [])]) {
         ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
