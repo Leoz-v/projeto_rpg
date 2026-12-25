@@ -13,7 +13,7 @@ export function CollapsibleSheetDescription({ label, children, controls, default
   const [expanded, setExpanded] = useState(defaultOpen);
   const id = useId();
   const open = expanded || editing;
-  return <section className="tidy-description-section" aria-label={label}>
+  return <section className="tidy-description-section" aria-label={'Seção: ' + label}>
     <header className="title-underlined">
       <div className="flexrow tidy-description-heading">
         <h4 className="font-title-small color-text-gold flex1">
