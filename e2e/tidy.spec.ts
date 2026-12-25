@@ -201,5 +201,45 @@ test('owned spell header distinguishes the original circle, school, class lists 
   await expect(spell.locator('.spell-classes')).toContainText('Wizard');
   await expect(spell.locator('.spell-classes')).toContainText('Sorcerer');
   await expect(spell.locator('.tidy-spell-source .pill')).toHaveText('Wizard');
+  await expect(spell.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
   await spell.screenshot({path:info.outputPath('owned-spell-header.png')});
+});
+
+test('spell reference changes preparation through the native revisioned selection and stays live', async ({hostedTable:{gm}}) => {
+  const {page}=gm;
+  const send=async(intent:Intent)=>{
+    const result=await page.evaluate(request=>(window as unknown as {vtt:VttApi}).vtt.sendIntent(request),intent);
+    expect(result,intent.kind).toMatchObject({ok:true,value:{status:'applied'}});
+  };
+  await send({kind:'character.create',data:{name:'Elara'}});
+  await expect.poll(async()=>Object.values((await stateOf(gm)).characters).find(entry=>entry.name==='Elara')?.id).toBeTruthy();
+  const actor=Object.values((await stateOf(gm)).characters).find(entry=>entry.name==='Elara');
+  if(!actor)throw new Error('Elara não encontrada');
+  const fixture=JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/elf-wizard-7.json','utf8')) as {character:unknown};
+  const {baseScores,steps}=CharacterSchema.parse(fixture.character);
+  await send({kind:'character.update',data:{characterId:actor.id,baseScores,steps}});
+  const result=await page.evaluate(id=>(window as unknown as {vtt:VttApi}).vtt.characterSheet(id),actor.id);
+  if(!result.ok||!result.value.sheet)throw new Error('Ficha indisponível');
+  const wizard=result.value.sheet.spellcasting.classes.find(entry=>entry.classId==='wizard');
+  if(!wizard)throw new Error('Mago não encontrado');
+  const initial=['magic_missile',...wizard.spells.filter(id=>id!=='magic_missile')].slice(0,wizard.preparedSpells);
+  const replacement=wizard.spells.find(id=>!initial.includes(id));
+  if(!replacement)throw new Error('Magia alternativa ausente');
+  await send({kind:'spell.prepare_wizard',data:{characterId:actor.id,expectedRevision:0,spellIds:initial}});
+  await page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Elara',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Elara',exact:true});
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  await sheet.locator('.tidy-tab[data-tab="spellbook"]').getByRole('button',{name:'Menu da magia: Magic Missile',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
+  const spell=page.getByRole('dialog',{name:'Magic Missile',exact:true});
+  const prepare=spell.getByRole('button',{name:'Alterar preparação da magia',exact:true});
+  await expect(prepare).toHaveAttribute('aria-pressed','true');
+  await prepare.click();
+  const dialog=page.getByRole('dialog',{name:'Preparar magias',exact:true});
+  await dialog.getByRole('checkbox',{name:'Magic Missile',exact:true}).uncheck();
+  await dialog.getByRole('checkbox',{name:result.value.names[replacement],exact:true}).check();
+  await dialog.getByRole('button',{name:'Salvar preparação',exact:true}).click();
+  await expect.poll(async()=>((await stateOf(gm)).characters[actor.id]?.wizardPreparation?.spellIds??[]).includes(replacement)).toBe(true);
+  await dialog.getByRole('button',{name:'Fechar',exact:true}).click();
+  await expect(prepare).toHaveAttribute('aria-pressed','false');
 });

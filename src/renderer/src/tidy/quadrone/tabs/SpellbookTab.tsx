@@ -276,7 +276,7 @@ interface ClassPreparationProps {
   previous: ClassPreparation | undefined;
   children: (controls: PreparationControls) => ReactNode;
 }
-function ClassPreparationPanel(props: ClassPreparationProps) {
+export function ClassPreparationPanel(props: ClassPreparationProps) {
   const { ctx, caster, previous } = props;
   const allowed = ctx.view.state.combat === null && (!previous || previous.canChange || ctx.isGm);
   const key = JSON.stringify([ctx.character.id, previous?.revision, caster.spells, caster.preparedSpells, caster.preparedSpellIds, allowed]);

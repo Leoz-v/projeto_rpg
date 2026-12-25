@@ -1,35 +1,41 @@
 import { useState } from 'react';
-import type { MonsterSpellEntry } from '../host-api';
+import type { MonsterSpellEntry, SessionToken, CreatureData } from '../host-api';
 import type { TidyTheme } from '../types';
 import { TidyItemSheet } from '../sheets/TidyItemSheet';
 import { npcSpellReference } from './npc-spell-presentation';
-import { npcSpellRows } from './NpcStatblockTables';
+import { npcSpellRows, npcUseInfo, spellUse } from './NpcStatblockTables';
 import { SectionAssignmentPicker } from './SectionAssignmentAction';
 import type { ItemTableControls } from './TidyItemTable';
+import { legendaryPools, LEGENDARY_ACTIONS_ID } from './NpcLegendaries';
 import { assignedSection } from '../features/custom-item-sections';
 
 type ItemProps = Parameters<typeof TidyItemSheet>[0];
 
-export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescription, onClose, controls }: {
+export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescription, onClose, controls, statblockControls, uses, creature }: {
   entry: MonsterSpellEntry; sheetId: string; theme: TidyTheme; api: ItemProps['api'];
   rollDescription?: ItemProps['rollDescription']; onClose: () => void; controls: ItemTableControls;
+  statblockControls?: ItemTableControls; uses?: SessionToken['uses']; creature?: CreatureData | undefined;
 }) {
   const item = npcSpellReference(entry, sheetId);
 
-  const [chooseSection, setChooseSection] = useState(false);
+  const [chooseSection, setChooseSection] = useState<'spellbook'|'statblock'|null>(null);
   const row = npcSpellRows([entry])[0];
   const assignmentId = row ? 'spell:' + row.key : undefined;
   const current = assignmentId ? assignedSection(controls.customSections.assignments, assignmentId) : undefined;
   const section = current ?? (row?.multi ? 'Conjuração múltipla' : item.reference?.defaultSection ?? 'Padrão');
-  const live = item.reference ? { ...item, reference: { ...item.reference, assignmentId,
-    sidebar: [...item.reference.sidebar, { title: 'Seções', rows: [{ label: 'Magias', value: section }] }] } } : item;
+  const statblockSection = assignmentId && statblockControls ? assignedSection(statblockControls.customSections.assignments, assignmentId) : undefined;
+  const limited = spellUse(entry);
+  const balance = limited ? npcUseInfo(limited.limit, limited.id, uses) : undefined;
+  const legendary = creature && entry.activation==='legendary' ? legendaryPools(creature,uses).find(pool=>pool.id===LEGENDARY_ACTIONS_ID) : undefined;
+  const live = item.reference ? { ...item, spellHeader: {...item.spellHeader, ...(balance ? {uses: {available:balance.available,max:balance.max,recovery:balance.recovery}} : {}), ...(legendary ? {sharedUses:{available:legendary.remaining,max:legendary.max,recovery:'Ações lendárias · por rodada'}} : {})}, reference: { ...item.reference, assignmentId,
+    sidebar: [...item.reference.sidebar, { title: 'Seções', rows: [{ label: 'Magias', value: section }, ...(statblockControls ? [{label:'Ações',value:statblockSection??'Padrão'}] : [])] }] } } : item;
   return <>
     <TidyItemSheet item={live} canEdit={false} api={api} themeParent={{ id: sheetId, documentName: 'Actor', type: 'npc' }}
       onClose={onClose} rollDescription={rollDescription} referenceEditor={assignmentId ? {
-        onExit: () => setChooseSection(false), controls: <button type="button" className="button button-secondary"
-          onClick={() => setChooseSection(true)}>Escolher seção.</button>,
+        onExit: () => setChooseSection(null), controls: <><button type="button" className="button button-secondary"
+          onClick={() => setChooseSection('spellbook')}>Escolher seção.</button>{statblockControls && <button type="button" className="button button-secondary" onClick={()=>setChooseSection('statblock')}>Escolher seção de ações…</button>}</>,
       } : undefined} />
-    {chooseSection && assignmentId && <SectionAssignmentPicker controls={controls} id={assignmentId} name={row?.name ?? item.name}
-      initialTheme={theme} onClose={() => setChooseSection(false)} />}
+    {chooseSection && assignmentId && <SectionAssignmentPicker controls={chooseSection==='statblock' && statblockControls ? statblockControls : controls} id={assignmentId} name={row?.name ?? item.name}
+      initialTheme={theme} onClose={() => setChooseSection(null)} />}
   </>;
 }

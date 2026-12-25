@@ -13,3 +13,14 @@ A projeção local `SpellPresentation.classNames` resolve as listas declaradas p
 ## Validação
 
 Testes de projeção e fluxo Electron cobrem a ficha do Compêndio, o rascunho com arte publicada, a referência de personagem e a referência de NPC com círculo efetivo diferente.
+
+
+## Complemento — referências vivas e estados do cabeçalho
+
+A referência de personagem mantém uma identidade explícita de magia e origem, normalizando somente o sufixo de círculo das seções de classe. Ela reprojeta a ficha atual a cada atualização; perder a origem exata não troca silenciosamente para uma concessão diferente. Favoritos sem origem única permanecem neutros. A referência de NPC conserva o vínculo com a ação ou uso real e acompanha o bloco e os gastos atuais.
+
+O preparo usa o mesmo painel e a mesma revisão do Mago/Druida que a aba Magias. A alteração não é uma simples escrita de booleano: respeita a lista completa, o limite, o combate, descanso e a autorização do Host. A moldura usa as cores Quadrone de métodos comprovados (pacto, à vontade, limitado); não chama de inata uma concessão sem essa informação. O círculo e os usos de Pacto provêm da progressão de classe e da reserva separada real. Usos limitados de concessões e NPCs mostram saldo e recuperação; a reserva lendária é compartilhada e aparece separadamente da reserva da própria magia.
+
+A publicação é projetada localmente a partir da definição efetiva: SRD 5.2.1, Homebrew publicado ou título da revisão ativa do pacote. A referência não confunde a lista de classes do catálogo, a origem do ator e a publicação. A seção de ações e a de magias são preferências independentes, reutilizando a organização existente; fonte de item é nomeada quando o dado a declara. Compartilhar descrição usa o cartão nativo de magia.
+
+Limites intencionais: os desenhos das oito escolas continuam os Game-icons licenciados do projeto; o Tidy usa ícones do sistema D&D que não estão distribuídos em seu repositório. Não se introduzem documentos Foundry de magia vinculada, identificadores de cópia, recuperação arbitrária ou aviso de antimagia sem estado autoritativo. Não se inventa uma origem de conjuração nem um recurso por item; as reservas reais pertencem ao personagem, NPC ou item concedente. Nenhuma mudança no protocolo de rede ou schema do motor.

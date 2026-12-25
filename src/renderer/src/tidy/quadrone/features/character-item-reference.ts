@@ -12,14 +12,58 @@ function sectionRows(fields: readonly (readonly [string, string | undefined])[])
 }
 const abilityLabel = (id: string) => Object.hasOwn(ABILITY_LABEL, id) ? ABILITY_LABEL[id as Ability].long : id;
 
+/** A class section can have a circle suffix; a grant's name may contain colons. */
+export function canonicalSpellSource(key: string | undefined): string | undefined {
+  if (!key?.startsWith('spell:class:')) return key;
+  return key.split(':').slice(0,3).join(':');
+}
+function ownedSpellRows(ctx: TidyCharacterContext, id: string): SpellbookRow[] {
+  return spellbookSections(ctx.sheet.spellcasting, ctx.sheetView.names, '', 'all', 'name', ctx.sheetView.spellDetails)
+    .flatMap(section => section.rows.filter(row => row.id === id).map(row => ({ ...row, sourceKey: 'spell:' + section.key, sourceLabel: section.title })));
+}
+/** Do not silently replace an expired source with another copy of the same spell. */
+export function refreshSpellReference(ctx: TidyCharacterContext, item: TidyItemSheetData): TidyItemSheetData | null {
+  const identity = item.reference?.spellIdentity;
+  if (!identity) return item;
+  const rows = ownedSpellRows(ctx, identity.id);
+  const matches = identity.sourceKey ? rows.filter(row => canonicalSpellSource(row.sourceKey) === identity.sourceKey) : rows;
+  if (!matches.length) return null;
+  if (matches.length === 1 && identity.sourceKey) {
+    const updated=spellItemReference(ctx,matches[0]!);
+    if(identity.grantSources && JSON.stringify(updated.reference?.spellIdentity?.grantSources)!==JSON.stringify(identity.grantSources))return null;
+    return updated;
+  }
+  // A pinned reference without a unique source must stay source-neutral.
+  if (!identity.sourceKey) return pinnedSpellReference(ctx, identity.id, rows[0]?.name ?? item.name, true);
+  return null;
+}
+const recoveryLabel = (period: string): string => ({ short_rest: 'Descanso curto ou longo', long_rest: 'Descanso longo', short_rest_one: '1 por descanso curto', turn_start: 'Início do turno' } as Record<string,string>)[period] ?? period;
+function spellResource(ctx: TidyCharacterContext, id: string): { available: number; max: number; recovery: string } | undefined {
+  for (const raw of ctx.sheet.resources ?? []) {
+    if (typeof raw !== 'object' || raw === null || !('id' in raw) || raw.id !== 'spell_' + id || !('max' in raw) || typeof raw.max !== 'number' || !('recharge' in raw) || typeof raw.recharge !== 'string') continue;
+    return { available: Math.max(0, raw.max - (ctx.character.resourcesSpent['spell_' + id] ?? 0)), max: raw.max, recovery: recoveryLabel(raw.recharge) };
+  }
+  return undefined;
+}
+
 export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow, section?: string): TidyItemSheetData {
   const { sheet, sheetView } = ctx;
   const meta = sheetView.spellDetails?.[row.id];
   const level = row.level ?? meta?.level;
   const levelLabel = level === undefined ? undefined : level === 0 ? 'Truque' : level + 'º círculo';
-  const source = row.sourceKey?.split(':');
+  const sourceKey = canonicalSpellSource(row.sourceKey);
+  const source = sourceKey?.split(':');
   const klass = source?.[0] === 'spell' && source[1] === 'class'
     ? sheet.spellcasting.classes.find(entry => entry.classId === source[2]) : undefined;
+  const grantSource = sourceKey?.startsWith('spell:grant:') ? sourceKey.slice('spell:grant:'.length) : undefined;
+  const grants = grantSource ? sheet.spellcasting.granted?.filter(g => g.spellId === row.id && g.source.name === grantSource) ?? [] : [];
+  const pact = klass && level !== undefined && level > 0 && ctx.sheetView.pactClassIds?.includes(klass.classId) ? sheet.spellcasting.pactSlots : undefined;
+  const grantSources=grantSource ? [...new Set(grants.map(grant=>JSON.stringify([grant.source.kind??'',grant.source.id??grant.source.name])))].sort() : undefined;
+  const sourceItem = grants.length===1 && grants[0]?.source.kind==='item' ? grants[0].source.name : undefined;
+  const grantMethod = grants.length && grants.every(g=>g.uses==='at_will') ? 'atwill' : grants.length && grants.every(g=>typeof g.uses==='object' && g.uses!==null) ? 'limited' : undefined;
+  const method = pact ? 'pact' : grantMethod ?? (klass ? 'spell' : undefined);
+  const uses = pact ? { available: Math.max(0, pact.count - (ctx.character.spellSlotsSpent?.pact ?? 0)), max:pact.count, recovery:'Descanso curto ou longo' }
+    : grantMethod === 'limited' ? spellResource(ctx,row.id) : undefined;
   const saves = Array.from(new Set(meta?.resolutions?.flatMap(r => r.saveAbility ? [r.saveAbility] : []) ?? []));
   const offense = saves.map(ability => ({ value: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(ability) }));
   const preparations = row.level === 0 || row.alwaysPrepared || row.prepared !== undefined ? spellPreparationPresentation(row).label : undefined;
@@ -27,9 +71,10 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     ['Alvo', meta?.target], ['Componentes', meta?.components], ['Duração', meta?.duration]]);
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
   return {
-    id: JSON.stringify(['spell-reference', ctx.character.id, row.id, row.sourceKey]),
+    id: JSON.stringify(['spell-reference', ctx.character.id, row.id, sourceKey]),
     name: row.name, subtype: 'spell', image: meta?.image ?? null,
     inlineRollSource: { kind: 'spell', spellId: row.id },
+    spellHeader: { publication: meta?.publication, method, pactCircle: pact?.level, sourceItem, preparation: row.alwaysPrepared ? undefined : row.prepared, uses },
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
     details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
@@ -37,8 +82,8 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
       id: `${row.id}:resolution:${index}`, name: part.label ?? (part.kind === 'save' ? 'Salvaguarda' : humanizeId(part.kind)),
       type: part.kind, activation: meta.castingTime, ...(part.saveAbility ? { save: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(part.saveAbility) } : {}),
     })),
-    reference: { conditionReferences: meta?.conditionReferences, preparation: preparations, preparationClass: spellPreparationClass(row.sourceKey ?? '', row),
-      assignmentId: 'spell:' + row.id, defaultSection: levelLabel, source: row.sourceLabel, sidebar: [
+    reference: { spellIdentity: { id: row.id, sourceKey, grantSources }, conditionReferences: meta?.conditionReferences, preparation: preparations, preparationClass: spellPreparationClass(row.sourceKey ?? '', row),
+      assignmentId: 'spell:' + row.id, defaultSection: levelLabel, source: klass ? ctx.sheetView.names?.[klass.classId] ?? row.sourceLabel : row.sourceLabel, sidebar: [
       ...(fields.length ? [{ title: 'Magia', rows: fields }] : []),
       ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []),
       ...(offense.length ? [{ title: 'Ataque / Dano', rows: offense }] : []),
@@ -47,10 +92,9 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
   };
 }
 
-export function pinnedSpellReference(ctx: TidyCharacterContext, id: string, name: string): TidyItemSheetData {
-  const rows = spellbookSections(ctx.sheet.spellcasting, ctx.sheetView.names, '', 'all', 'name', ctx.sheetView.spellDetails)
-    .flatMap(section => section.rows.filter(row => row.id === id).map(row => ({ ...row, sourceKey: 'spell:' + section.key, sourceLabel: section.title })));
-  return spellItemReference(ctx, rows.length === 1 ? rows[0]! : {
+export function pinnedSpellReference(ctx: TidyCharacterContext, id: string, name: string, neutral = false): TidyItemSheetData {
+  const rows = ownedSpellRows(ctx,id);
+  return spellItemReference(ctx, !neutral && rows.length === 1 ? rows[0]! : {
     id, name, castable: false, prepared: undefined, level: ctx.sheetView.spellDetails?.[id]?.level, ritual: undefined, concentration: undefined,
   });
 }

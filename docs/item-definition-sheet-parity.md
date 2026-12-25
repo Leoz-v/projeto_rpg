@@ -60,7 +60,7 @@ Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`,
 
 ## Cabeçalho de magia (0368)
 
-A ficha de definição e as referências de PC/NPC compartilham retrato editável no rascunho, emblema da escola, círculo base e efetivo do bloco, listas reais de classe e origem separada. Os controles de conjuração, atividades e efeitos da definição seguem o modelo nativo, não os documentos do Foundry.
+A ficha de definição e as referências de PC/NPC compartilham retrato editável no rascunho, emblema da escola, círculo base e efetivo do bloco, listas reais de classe e origem separada. As referências acompanham o estado vivo, exibem publicação, métodos de conjuração, reserva de Pacto e usos/recuperação, e permitem preparar na janela por meio da seleção revisionada existente. As seções de ações e magias são independentes. Os símbolos licenciados do projeto substituem os glifos externos do D&D; não há documento Foundry vinculado nem antimagia autoritativa. Os controles de conjuração, atividades e efeitos da definição seguem o modelo nativo, não os documentos do Foundry.
 
 ## Limites gerais
 

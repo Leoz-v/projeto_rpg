@@ -394,7 +394,7 @@ export interface ProjetoRpgDerivedSheet {
       cantrips: readonly string[];
       spells: readonly string[];
     }[];
-    granted: readonly { spellId: string; source: { name: string }; alwaysPrepared?: true; uses?: 'slot' | 'at_will' | { slots?: boolean } }[];
+    granted: readonly { spellId: string; source: { name: string; kind?: string; id?: string }; alwaysPrepared?: true; uses?: 'slot' | 'at_will' | { slots?: boolean } }[];
     concentration: readonly string[];
     slots: readonly number[];
     /** Separate host-derived Pact Magic pool; never merge it into shared slots. */
@@ -441,6 +441,7 @@ export interface TidyConditionReference {
 export interface TidySpellPresentation {
   level?: number;
   classNames?: readonly string[];
+  publication?: string;
   ritual?: boolean;
   concentration?: boolean;
   image?: string | null;
@@ -475,6 +476,7 @@ export interface TidyProgressionSource {
 }
 export interface SpellClassChoice { classId: string; ability: Ability; modes: readonly ('free'|'slots'|'ritual')[] }
 export interface CharacterSheetView {
+  pactClassIds?: readonly string[];
   spellClassChoices?: Readonly<Record<string,readonly SpellClassChoice[]>>;
   sheet: ProjetoRpgDerivedSheet | null;
   names: Record<string, string>;
@@ -798,11 +800,22 @@ export interface TidyItemSheetData {
   activities?: readonly TidyItemActivity[];
   advancements?: readonly TidyItemAdvancement[];
   effects?: readonly TidyItemEffect[];
+  /** Pure presentation of the resolved spell source; never a casting authority. */
+  spellHeader?: {
+    publication?: string | undefined;
+    method?: 'spell' | 'pact' | 'atwill' | 'limited' | undefined;
+    preparation?: boolean | undefined;
+    pactCircle?: number | undefined;
+    sourceItem?: string | undefined;
+    uses?: { available?: number | undefined; max: number; recovery: string } | undefined;
+    sharedUses?: { available?: number | undefined; max: number; recovery: string } | undefined;
+  };
   /** Snapshot for a read-only character rule reference, not a mutable inventory item. */
   reference?: {
     conditionReferences?: readonly TidyConditionReference[];
     preparation?: string;
     preparationClass?: 'druid' | 'wizard' | undefined;
+    spellIdentity?: { id: string; sourceKey?: string | undefined; grantSources?: readonly string[] | undefined };
     assignmentId?: string;
     defaultSection?: string | undefined;
     source?: string;

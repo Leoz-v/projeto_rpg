@@ -1127,7 +1127,7 @@ function NpcSheetInstance({
         finally { resourcePending.current = false; setResourceBusy(false); }
       }} />}
     {viewedSpell && typeof document !== 'undefined' && createPortal(
-      <NpcSpellReferenceWindow key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls}
+      <NpcSpellReferenceWindow key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls} statblockControls={statblockControls} uses={resourceUses} creature={creature??undefined}
         api={api} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',
           data: { tokenId, spellId: viewedSpell.spellId, ...(viewedSpell.action?.id ? { actionId: viewedSpell.action.id } : {}), marker } }) : undefined}
         onClose={() => setSpellReference(null)} />, document.body)}

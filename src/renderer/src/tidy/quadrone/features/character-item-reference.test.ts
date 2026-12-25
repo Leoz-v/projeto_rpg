@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TidyCharacterContext } from '../types';
-import { spellItemReference, featureItemReference, canConfigureItemReference } from './character-item-reference';
+import { spellItemReference, featureItemReference, canConfigureItemReference, refreshSpellReference } from './character-item-reference';
 import type { SpellbookRow } from '../spellbook';
 
 const row: SpellbookRow = { id: 'entangle', name:'Entangle', level:1, concentration:true, ritual:false, castable:false, prepared:false,
@@ -42,4 +42,27 @@ it('offers edit controls only for a current character-owned reference',()=>{
   expect(canConfigureItemReference({...owned,canEdit:false},reference)).toBe(false);
   expect(canConfigureItemReference({...owned,sheet:{...owned.sheet,features:[]}},reference)).toBe(false);
   expect(canConfigureItemReference({...owned,sheet:{...owned.sheet,features:[feature,feature]}},reference)).toBe(false);
+});
+
+
+it('refreshes the exact class source and refuses to substitute a remaining grant',()=>{
+  const initial = {...ctx, sheetView:{...ctx.sheetView,names:{entangle:'Entangle',druid:'Druid'}}, sheet:{...ctx.sheet,spellcasting:{
+    ...ctx.sheet.spellcasting,classes:[{classId:'druid',spells:['entangle'],cantrips:[],preparedSpellIds:[],saveDc:{total:15}}],granted:[],castable:[],concentration:[],
+  }}} as unknown as TidyCharacterContext;
+  const old = spellItemReference(initial,{...row,sourceKey:'spell:class:druid:1'});
+  const changed={...initial,sheetView:{...initial.sheetView,spellDetails:{entangle:{...initial.sheetView.spellDetails?.entangle,image:'vtt-asset://new',school:'illusion'}}},sheet:{...initial.sheet,spellcasting:{...initial.sheet.spellcasting,classes:[{...initial.sheet.spellcasting.classes[0]!,preparedSpellIds:['entangle']}]}}};
+  expect(refreshSpellReference(changed,old)).toMatchObject({image:'vtt-asset://new',details:{school:'illusion'},spellHeader:{preparation:true},reference:{spellIdentity:{id:'entangle',sourceKey:'spell:class:druid'}}});
+  const lost={...changed,sheet:{...changed.sheet,spellcasting:{...changed.sheet.spellcasting,classes:[],granted:[{spellId:'entangle',source:{name:'Grant'},uses:'at_will' as const}]}}};
+  expect(refreshSpellReference(lost,old)).toBeNull();
+});
+
+it('uses actual pact pool for a pact class and limited resources only for the matching grant',()=>{
+  const configured = {...ctx,character:{...ctx.character,spellSlotsSpent:{pact:1,byLevel:{}},resourcesSpent:{spell_entangle:1}},
+    sheetView:{...ctx.sheetView,pactClassIds:['druid'],names:{entangle:'Entangle',druid:'Druid'}},sheet:{...ctx.sheet,spellcasting:{...ctx.sheet.spellcasting,pactSlots:{count:2,level:3},granted:[{spellId:'entangle',source:{name:'Gift',kind:'item',id:'gift'},uses:{slots:false}}]},resources:[{id:'spell_entangle',max:3,recharge:'long_rest'}]}} as unknown as TidyCharacterContext;
+  expect(spellItemReference(configured,row).spellHeader).toMatchObject({method:'pact',pactCircle:3,uses:{available:1,max:2}});
+  expect(spellItemReference(configured,{...row,sourceKey:'spell:grant:Gift',sourceLabel:'Gift'}).spellHeader).toMatchObject({method:'limited',sourceItem:'Gift',uses:{available:2,max:3,recovery:'Descanso longo'}});
+  expect(spellItemReference(configured,{...row,sourceKey:'spell:grant:Other',sourceLabel:'Other'}).spellHeader?.uses).toBeUndefined();
+  const gift=spellItemReference(configured,{...row,sourceKey:'spell:grant:Gift',sourceLabel:'Gift'});
+  const replaced={...configured,sheet:{...configured.sheet,spellcasting:{...configured.sheet.spellcasting,castable:[],concentration:[],classes:[],granted:[{spellId:'entangle',source:{name:'Gift',kind:'feat',id:'different'},uses:'at_will' as const}]}}};
+  expect(refreshSpellReference(replaced,gift)).toBeNull();
 });

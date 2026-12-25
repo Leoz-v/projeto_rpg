@@ -97,7 +97,7 @@ export function npcUseInfo(limit: MonsterUseLimit, id: string, uses?: Uses) {
   const text = 'recharge' in limit
     ? 'Recarga ' + (limit.recharge === 6 ? '6' : limit.recharge + '–6') + (available === 0 ? ' · gasta' : '')
     : (available ?? '—') + '/' + max + ' ' + (PER_LABEL[limit.per] ?? limit.per);
-  return { max, spent, available, text };
+  return { max, spent, available, text, recovery: 'recharge' in limit ? 'Recarga '+(limit.recharge===6?'6':limit.recharge+'–6') : PER_LABEL[limit.per] ?? limit.per };
 }
 
 export type NpcFeature = CreatureTrait | CreatureAction;
@@ -324,7 +324,7 @@ function spellSections(spells: readonly MonsterSpellEntry[]) {
   }
   return [...groups.values()].sort((a, b) => (a.rows[0]?.multi ? 99 : a.rows[0]?.level ?? 0) - (b.rows[0]?.multi ? 99 : b.rows[0]?.level ?? 0));
 }
-function spellUse(entry: MonsterSpellEntry) {
+export function spellUse(entry: MonsterSpellEntry) {
   return entry.action ? (entry.action.limit ? { id: entry.action.id, limit: entry.action.limit } : undefined)
     : entry.use ? { id: entry.use.id, limit: { per: 'day', count: entry.use.perDay } as MonsterUseLimit } : undefined;
 }

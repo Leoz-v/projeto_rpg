@@ -49,7 +49,8 @@ export function itemSubtitle(item:TidyItemSheetData, fallback:string):string {
     const school=itemSchool(raw(item,'school'));
     const identity=[typeof level==='number'?(level===0?'Truque':String(level)+'º círculo'):undefined,school?.label].filter(Boolean).join(' · ');
     const cast=typeof base==='number'&&typeof actual==='number'&&actual>base?' (conjurada no '+String(actual)+'º círculo)':'';
-    return identity?identity+cast:item.subtitle??fallback;
+    const pact = item.spellHeader?.pactCircle;
+    return identity?identity+cast+(pact !== undefined ? ' (Pacto: '+String(pact)+'º círculo)' : ''):item.subtitle??fallback;
   }
   if(item.subtitle)return item.subtitle;
   if(item.customKind)return fallback;

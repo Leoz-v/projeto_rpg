@@ -80,6 +80,7 @@ export interface TidyItemSheetProps {
   renderActivityControls?: (activity: TidyItemActivity) => ReactNode;
   /** Edit local organization without granting permission to mutate a compendium definition. */
   referenceEditor?: { controls: ReactNode; onExit: () => void } | undefined;
+  referencePreparation?: ReactNode;
   floating?: boolean;
   onClose: () => void;
   api?: ProjetoRpgTidyApi;
@@ -180,6 +181,7 @@ function ItemSheetInstance({
   onUseActivity,
   renderActivityControls,
   referenceEditor,
+  referencePreparation,
   floating = false,
   onClose,
   api = tidy5eProjetoRpgApi,
@@ -269,6 +271,12 @@ function ItemSheetInstance({
     catch { setCopyStatus('Não foi possível copiar o nome.'); }
   };
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
+  const renderReferenceBlock = (group: NonNullable<TidyItemSheetData['reference']>['sidebar'][number]) => <section key={group.title} className="tidy-item-reference-block" aria-label={group.title}>
+            <h4>{group.title}</h4>
+            <dl>{group.rows.map(({ label, value }, index) => <div key={label ?? index}>
+              {label && <dt>{label}: </dt>}<dd>{value}</dd>
+            </div>)}</dl>
+          </section>;
   const headerIdentity = <>
         <div className="item-name-wrapper flexrow">
           {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
@@ -315,7 +323,7 @@ function ItemSheetInstance({
       onClose={onClose}
     >
       <aside className="sidebar theme-dark">
-        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity}
+        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} spellMethod={item.spellHeader?.method}
           {...(isSpell && nativeUnlocked && nativeDefinitionEditor?.onChooseArtwork ? { onEdit: nativeDefinitionEditor.onChooseArtwork, editDisabled: nativeDefinitionEditor.disabled } : {})} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
         {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
@@ -329,16 +337,12 @@ function ItemSheetInstance({
         </ul>
         {/* Sidebar.svelte: portrait, item state, subtype block, offense, and section assignment. */}
         {item.reference && <div className="tidy-item-reference-summary">
-          {item.reference.preparation && <div className="pill tidy-item-reference-pill"><i className="fa-solid fa-book" aria-hidden="true" /> {item.reference.preparation}</div>}
-          {item.reference.sidebar.map(group => <section key={group.title} className="tidy-item-reference-block" aria-label={group.title}>
-            <h4>{group.title}</h4>
-            <dl>{group.rows.map(({ label, value }, index) => <div key={label ?? index}>
-              {label && <dt>{label}: </dt>}<dd>{value}</dd>
-            </div>)}</dl>
-          </section>)}
+          {referencePreparation ?? (item.reference.preparation && <div className="pill tidy-item-reference-pill"><i className="fa-solid fa-book" aria-hidden="true" /> {item.reference.preparation}</div>)}
+          {item.reference.sidebar.filter(group => !isSpell || group.title !== 'Seções').map(renderReferenceBlock)}
           {isSpell && item.reference.source && !item.reference.sidebar.some(group => group.rows.some(row => row.label === 'Origem')) && <section className="tidy-spell-source" aria-label="Origem da magia">
-            <h4>Origem</h4><ul className="pills stacked"><li className="pill centered">{item.reference.source}</li></ul>
+            <h4>{item.spellHeader?.sourceItem ? 'Item de origem' : 'Origem'}</h4><ul className="pills stacked"><li className="pill centered">{item.reference.source}</li></ul>
           </section>}
+          {item.reference.sidebar.filter(group => isSpell && group.title === 'Seções').map(renderReferenceBlock)}
           {referenceUnlocked && <div className="tidy-item-reference-editor" role="group" aria-label="Edição da referência">{referenceEditor?.controls}</div>}
         </div>}
         <ItemPresentationSidebar item={item} />
@@ -346,12 +350,15 @@ function ItemSheetInstance({
       </aside>
 
       <main ref={contentRef} className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
+        {isSpell && item.spellHeader?.publication && <div className="tidy-spell-publication" title="Publicação">{item.spellHeader.publication}</div>}
         {isSpell ? <div className="sheet-header tidy-spell-header">
           <div className="identity-info">{headerIdentity}</div>
           {!nativeUnlocked && !referenceUnlocked && !unlocked && <SpellSchoolEmblem item={item}/>}
         </div> : headerIdentity}
         <div className="item-header-summary">
           <ItemPresentationUses item={item}/>
+          {isSpell && item.spellHeader?.uses && <div className="tidy-spell-resources" aria-label="Usos da magia" title={item.spellHeader.uses.recovery}><i className="fas fa-bolt color-text-gold" aria-hidden="true"/><span className="font-data-medium">{item.spellHeader.uses.available ?? '—'}/{item.spellHeader.uses.max}</span><span className="font-label-medium">{item.spellHeader.uses.recovery}</span></div>}
+          {isSpell && item.spellHeader?.sharedUses && <div className="tidy-spell-resources" aria-label="Reserva compartilhada" title={item.spellHeader.sharedUses.recovery}><i className="fas fa-bolt color-text-gold" aria-hidden="true"/><span className="font-data-medium">{item.spellHeader.sharedUses.available ?? '—'}/{item.spellHeader.sharedUses.max}</span><span className="font-label-medium">{item.spellHeader.sharedUses.recovery}</span></div>}
           {item.price && (
             <ItemHeaderSummary field="price" label="Valor" onJump={detailsAvailable ? jumpTo : undefined}>
               <i className="fas fa-coins color-text-gold" />

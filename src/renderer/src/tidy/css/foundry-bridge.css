@@ -2171,3 +2171,20 @@
 .tidy5e-sheet .inventory-row-summary-stats { flex-wrap:wrap; align-items:center; gap:.35rem .7rem; color:var(--t5e-color-text-lighter); font-size:var(--font-size-12); }
 .tidy5e-sheet .inventory-row-summary-stats > button { flex:0 0 auto; }
 .tidy5e-sheet .inventory-row-summary .tidy-sheet-prose { color:var(--t5e-color-text-default); overflow-wrap:anywhere; }
+
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-publication {
+  color: var(--t5e-color-text-lighter);
+  font: var(--t5e-font-label-medium);
+  margin-block-end: var(--t5e-size-1x);
+  overflow-wrap: anywhere;
+}
+.tidy5e-sheet.application.quadrone.item.spell .item-image-container.spell-method:not(.method-spell) {
+  --filigree-border-color: oklch(from var(--t5e-method-color) calc(l * 1.2) calc(c * .88) h);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-resources { flex-wrap: wrap; white-space: normal; }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header:not(:has(.school)) { grid-template-columns: minmax(0,1fr); }
+
+.tidy5e-sheet .tidy-spell-preparation { display:flex; justify-content:space-between; gap:.25rem; width:100%; }
+.tidy5e-sheet .tidy-spell-preparation-switch { border-radius:1rem; padding:0 .25rem; background:var(--t5e-component-field-border); }
+.tidy5e-sheet .tidy-spell-preparation[aria-pressed="true"] .tidy-spell-preparation-switch { background:var(--t5e-color-spellcasting-spell); color:white; }
+.tidy5e-sheet .tidy-spell-preparation-list { display:grid; gap:.35rem; max-height:40vh; overflow:auto; }

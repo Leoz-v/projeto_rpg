@@ -34,6 +34,7 @@ test('the player browses the SRD by name, source and category without editing to
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
   await expect(casting).toContainText('Duração');
+  await expect(fireballSheet.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
   const identity = fireballSheet.locator('.tidy-spell-header');
   await expect(identity.locator('.subtitle')).toHaveText('3º círculo · Evocação');
   await expect(identity.locator('.school .tidy-item-school-icon')).toBeVisible();
