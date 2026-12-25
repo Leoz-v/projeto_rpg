@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { isPackagePath, STUDIO_COLLECTIONS, StudioAutomationSchema, StudioManifestSchema, StudioPackRecordsSchema, StudioSupplementsSchema } from '../../shared/compendium-studio';
+import { STUDIO_TARGET_SCHEMA, StudioContractSchema } from '../../shared/studio-contract';
 import { guardProgram } from './fixtures/reactions';
 import { inspectStudioPackage, installStudioAssets, readStudioPackage } from './reader';
 import { sha256Hex } from '../assets/store';
@@ -118,6 +119,23 @@ describe('prévia de pacote Compendium Studio', () => {
     expect(library.namespace).toBe('loose:prism_tools');
     expect(preview.packs.find(pack => pack.id === 'spells')?.total).toBe(0);
     expect(preview.importable).toBe(1);
+  });
+
+  it('mantém os contratos anteriores e importa componentes textuais sem inventar consumo', async () => {
+    const previous = 'projeto-rpg/schemas@bd0ff64dac0e7565e6cf3ad5a326c968b6299a12';
+    for (const targetSchema of [STUDIO_TARGET_SCHEMA, previous]) {
+      expect(StudioContractSchema.safeParse({ version: 1, targetSchema, namespace: 'loose:fixture' }).success).toBe(true);
+    }
+    const root = await copyFixture();
+    await mutate(root, 'packs/spells.json', StudioPackRecordsSchema, records => {
+      const spell = records[0];
+      if (!spell) throw new Error('Missing spell');
+      spell.components = { verbal: true, somatic: false, material: 'One candle, consumed' };
+    });
+    const { entries } = await readStudioPackage(join(root, 'manifest.json'));
+    const spell = entries.find(entry => entry.kind === 'spell')?.definition;
+    expect(spell).toMatchObject({ components: { material: 'One candle, consumed' } });
+    expect(spell).not.toHaveProperty('materialRequirements');
   });
 
   it('recusa revisão de schema desconhecida antes de abrir arquivos da coleção', async () => {

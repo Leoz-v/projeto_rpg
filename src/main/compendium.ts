@@ -1,6 +1,7 @@
 import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
 import type { MonsterEnvironmentRow } from '../shared/roll-tables';
-import { SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { planSpellMaterials, materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { consumableTypeOf, lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
 import { type EffectTargets, npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
@@ -70,8 +71,9 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
           const choices = npcItemSpellChoices(item, spell.id, spell.level);
           return choices.length ? [{ spellId: spell.id, name: spell.name, choices }] : [];
         }) } : undefined;
-        const basic = { ...variantRef, healing, defense, ...(restoration ? { restoration: true } : {}), ...(saveBonus ? { saveBonus } : {}), ...(passive ? { passive: true } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
-        if (healing || restoration || defense || saveBonus || passive || charged || casting?.spells.length) capabilities.push(basic);
+        const activities = [...itemActivities(item, variantId)];
+        const basic = { ...variantRef, healing, defense, ...(activities.length ? { activities, ...(item.activation === 'attuned' ? { requiresAttunement: true } : {}) } : {}), ...(restoration ? { restoration: true } : {}), ...(saveBonus ? { saveBonus } : {}), ...(passive ? { passive: true } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
+        if (activities.length || healing || restoration || defense || saveBonus || passive || charged || casting?.spells.length) capabilities.push(basic);
         const bases = item.kind === 'magic_item' && (item.base?.kind === 'weapon' || item.base?.kind === 'armor') ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
         for (const baseItemId of bases) {
           const baseRef = baseItemId === undefined ? {} : { baseItemId };
@@ -88,7 +90,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
           const weapon = definition.weapon;
           capabilities.push({ ...variantRef, ...baseRef, healing: false, defense: false, weapon: {
             versatile: !!weapon.versatileDice,
-            ...(weapon.attackKind === 'melee' ? { reach: weapon.properties.includes('reach') ? 10 : 5 } : {}),
+            ...(weapon.attackKind === 'melee' ? { reach: weaponReach(weapon) } : {}),
             ...(weapon.range ? { range: weapon.range } : {}),
             ...(weapon.ammunition ? { ammunition: weapon.ammunition } : {}),
             ...(weapon.properties.includes('thrown') ? { thrown: true } : {}),
@@ -101,16 +103,23 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
         }
         return capabilities;
       });
-      const npc = npcCapabilities.length ? { npcCapabilities } : {};
+      const lootType = lootTypeOf(item);
+      const loot = lootType && (item.kind === 'gear' || item.kind === 'magic_item')
+        ? { lootType, ...(item.lootSubtype ? { lootSubtype: item.lootSubtype } : {}) } : {};
+      const consumableType = consumableTypeOf(item);
+      const consumable = consumableType && (item.kind === 'gear' || item.kind === 'magic_item')
+        ? { consumableType, ...(item.consumableSubtype ? { consumableSubtype: item.consumableSubtype } : {}) } : {};
+      const npc = { ...(npcCapabilities.length ? { npcCapabilities } : {}), ...(!materialDefinitionAllowed(item) ? { activityMaterialIneligible: true as const } : {}) };
       if (item.kind !== 'magic_item') {
         const gear = item.kind === 'gear' ? item : undefined;
         const mount = gear?.mount;
         return {
-          ...npc,
+          ...npc, ...loot, ...consumable,
+          ...(gear?.rarity ? { rarity: [gear.rarity] } : {}),
           id: item.id,
           name: item.name,
           kind: item.kind,
-          ...(item.kind === 'tool' ? { tool: { id: item.id, name: item.name, ability: item.ability, utilize: item.utilize } } : {}),
+          ...(item.kind === 'tool' ? { tool: { id: item.id, name: item.name, ability: item.ability, utilize: item.utilize, ...(item.checkBonus === undefined ? {} : { checkBonus: item.checkBonus }) } } : {}),
           attunement: item.activation === 'attuned',
           variants: [],
           bases: [],
@@ -122,7 +131,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const rarities = item.rarity ? [item.rarity] : item.variants.map((v) => v.rarity);
       const rarity = [...new Set(rarities)].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
       return {
-        ...npc,
+        ...npc, ...loot, ...consumable,
         id: item.id,
         name: item.name,
         kind: item.kind,
@@ -159,6 +168,8 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);
     if (!spell) return [];
+    const exemption = npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note);
+    const materialPlan = planSpellMaterials(exemption ? [] : spell.materialRequirements ?? [], token?.form || token?.shift ? undefined : token?.npcInventory?.inventory, id => items.find(item => item.id === id));
     return [
       {
         spellId: s.spellId,
@@ -166,8 +177,8 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
         level: s.level ?? spell.level,
         concentration: spell.concentration && !s.noConcentration,
         structured: spell.resolution.length > 0,
-        presentation: presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier,
-          exemption: npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note) }),
+        presentation: { ...presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier, exemption }),
+          ...(token && materialPlan.statuses.length ? { materialSupplies: materialPlan.statuses, ...(materialPlan.problem ? { materialProblem: materialPlan.problem } : {}) } : {}) },
         effectPreview: {
           parts: resolveSpellParts(spell, { slotLevel: s.level ?? spell.level, characterLevel: 1, modifier: s.modifier }),
           initialParts: initialSpellPartIndices(spell),

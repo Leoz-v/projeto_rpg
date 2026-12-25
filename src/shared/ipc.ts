@@ -3,8 +3,8 @@ import type { HomebrewImport } from './homebrew-file';
 import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
 import type { StudioReview, StudioImportResult, StudioPreview, StudioInstalledPackage, StudioLibraryQuery, StudioLibraryPage, StudioLibrarySelection, StudioLibraryDetail, StudioLibraryDetailQuery, StudioReferenceRequest, StudioActivation, StudioRevisionPreview } from './compendium-studio';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences, WindowDisplay, WindowDisplayPatch } from './ipc-schemas';
-import type { CraftPlan, Creature, DerivedSheet, InventoryLine } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
+import type { CraftPlan, Creature, DerivedSheet, InventoryLine, SpellMaterialStatus } from 'rules-engine';
+import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, LootType, ConsumableType, ConsumableSubtype, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
 import type { z } from 'zod';
@@ -154,6 +154,7 @@ export interface MonsterSummary {
 /** Um item do compêndio, para o inventário. Item mágico genérico: escolher `variants` e `bases`. */
 export interface GroupInventoryRow {
   id: string;
+  image?: string;
   name: string;
   quantity: number;
   kind?: 'weapon' | 'equipment' | 'tool' | 'consumable' | 'container';
@@ -188,6 +189,7 @@ export interface NpcToolDefinition {
   name: string;
   ability: Ability;
   utilize: string;
+  checkBonus?: number;
 }
 export interface NpcToolEntry extends NpcToolDefinition {
   checkAbility: Ability;
@@ -201,12 +203,17 @@ export interface ItemSummary {
   name: string;
   kind: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';
   tool?: NpcToolDefinition;
-  /** Raridades possíveis (as das variantes, em ordem), só para itens mágicos. */
+  lootType?: LootType;
+  lootSubtype?: string;
+  consumableType?: ConsumableType;
+  consumableSubtype?: ConsumableSubtype;
+  /** Raridades possíveis (as das variantes, em ordem) ou raridade narrativa do saque. */
   rarity?: string[];
   attunement: boolean;
   attunementBy?: string;
+  activityMaterialIneligible?: true;
   /** Capacidades de NPC estritamente suportadas, por variante. */
-  npcCapabilities?: { variantId?: string; baseItemId?: string; healing?: boolean; restoration?: boolean; defense?: boolean; saveBonus?: boolean; passive?: boolean; charges?: { max: number; regain?: string }; casting?: { requiresAttunement: boolean; requiresEquipped: boolean; requiresSpellcaster?: boolean; spells: { spellId: string; name: string; choices: { charges: number; level: number }[] }[] }; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
+  npcCapabilities?: { activities?: ItemActivity[]; requiresAttunement?: boolean; variantId?: string; baseItemId?: string; healing?: boolean; restoration?: boolean; defense?: boolean; saveBonus?: boolean; passive?: boolean; charges?: { max: number; regain?: string }; casting?: { requiresAttunement: boolean; requiresEquipped: boolean; requiresSpellcaster?: boolean; spells: { spellId: string; name: string; choices: { charges: number; level: number }[] }[] }; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
   /** `spells`: as magias que cabem, na variante de um pergaminho (nota 0076). */
   variants: { id: string; name: string; spells?: { id: string; name: string }[] }[];
   bases: { id: string; name: string }[];
@@ -227,8 +234,8 @@ export interface NpcDamageReductionView {
 }
 
 /** Identity of the block inputs, independent of HP and spent resources. */
-export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size'>): string {
-  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size]);
+export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size' | 'npcInventory'>): string {
+  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size, token.npcInventory?.revision]);
 }
 
 export interface NpcResolvedBlock {
@@ -368,6 +375,7 @@ export interface ImportedAsset {
 /** Definições do compêndio de uma entrada válida do inventário, indexadas por instanceId. */
 export interface InventoryItemDetail {
   image?: string;
+  copyDescription?: string;
   definition: Item;
   base?: Item;
   variantId?: string;
@@ -395,9 +403,13 @@ export interface SpellPresentation {
   duration?: string;
   target?: string;
   materials?: string;
+  materialRequirements?: readonly NonNullable<Spell['materialRequirements']>[number][];
+  materialSupplies?: readonly SpellMaterialStatus[];
+  materialProblem?: string;
   componentNote?: string;
   damageTypes?: readonly string[];
   body?: string;
+  chatDescription?: string;
   conditionReferences?: readonly SheetConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
 }

@@ -196,7 +196,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
     const inspect = check ? () => ctx.setDetail({ title: name, stat: check, signedTotal: true }) : undefined;
     const canRoll = canEdit && visible && !!check && !!ctx.roller;
     rows.set(id, { id, type: 'tool', name, icon: 'tool',
-      subtitle: tool.level === 'expertise' ? 'Especialização' : tool.level === 'proficient' ? 'Proficiente' : 'Sem proficiência',
+      subtitle: tool.level === 'expertise' ? 'Especialização' : tool.level === 'proficient' ? 'Proficiente' : tool.level === 'half' ? 'Meia proficiência' : 'Sem proficiência',
       referenceText: toolReference(tool, sheetView.inventoryDetails, check),
       use: canRoll ? () => ctx.roller?.roll({ kind: 'tool', toolId: tool.id }) : undefined,
       inspect,

@@ -1,5 +1,5 @@
 import { ActiveStudioPackagesSchema } from './studio-packages';
-import { InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
+import { EquipmentGrantSchema, EquipmentChoiceLockSchema, InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
 import { MonsterEnvironmentsSchema, RollTablesSchema } from '../roll-tables';
@@ -297,7 +297,7 @@ const SaveFailureFields = {
   /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
   /** `destroy`: a falha destrói o alvo (a fenda dos talismãs, a Mace of Disruption; nota 0147). */
   item: z
-    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
+    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), origin: z.strictObject({ creatureType: CreatureTypeSchema.optional(), magical: z.boolean().optional() }).optional(), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
     .refine((i) => i.conditions.length > 0 || i.destroy === true, { message: 'condições ou destroy' })
     .optional(),
   /** A forma da magia `entryId` (Polymorph; nota 0124). */
@@ -918,9 +918,11 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('item_used'),
     ...entryBase,
+    activityUses: z.strictObject({ available: z.int().nonnegative(), max: z.int().positive() }).optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     itemName: LabelSchema,
+    costs: z.array(z.strictObject({ label: LabelSchema, amount: z.int().positive(), left: z.int().nonnegative() })).max(8).optional(),
     /** Unidades que restam. */
     left: z.int().nonnegative(),
     duration: LabelSchema.optional(),
@@ -995,6 +997,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('dawn'),
     ...entryBase,
+    activityRecovery: z.array(z.string().max(600)).max(200).optional(),
     items: z
       .array(
         z.strictObject({
@@ -1852,7 +1855,15 @@ export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetN
 export const WizardPreparationIdsSchema = z.array(IdSchema).max(100).refine(ids => new Set(ids).size === ids.length, 'magia repetida');
 export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparationIdsSchema, revision: z.int().positive(), canChange: z.boolean() });
 
+export const EquipmentClaimSchema = z.strictObject({
+  key: z.string().min(1).max(500),
+  sourceName: z.string().min(1).max(100),
+  grant: EquipmentGrantSchema,
+  choices: z.array(EquipmentChoiceLockSchema).max(20),
+  at: z.int().nonnegative(),
+});
 export const SessionCharacterSchema = z.strictObject({
+  equipmentClaims: z.array(EquipmentClaimSchema).max(200).refine(rows => new Set(rows.map(row => row.key)).size === rows.length).optional(),
   id: UuidSchema,
   diceFinish: SharedDieFinishSchema.optional(),
   diceStyles: ActorDiceStylesSchema.optional(),
@@ -2142,7 +2153,7 @@ export const AreaTemplateSchema = z.strictObject({
   area: AreaSchema,
   at: GridPointSchema,
   fromTokenId: UuidSchema.optional(),
-  source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
+  source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, activityId: IdSchema.optional() }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
   targets: z.array(UuidSchema).max(500),
   lasting: z.boolean(),
   /** Host-only cast mechanics for automatic saves, retained for the template lifetime. */

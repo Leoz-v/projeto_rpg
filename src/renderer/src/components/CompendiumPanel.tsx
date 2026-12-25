@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import type { CreatureType, Rarity, Size } from 'rules-engine/schemas';
+import { CONSUMABLE_SUBTYPES, type ConsumableType, type ConsumableSubtype, type CreatureType, type LootType, type Rarity, type Size } from 'rules-engine/schemas';
 import {
   COMPENDIUM_PAGE_SIZE,
   COMPENDIUM_QUERY_LIMIT,
@@ -13,6 +13,8 @@ import {
   type CompendiumSort,
   type CompendiumSpellSchool,
 } from '../../../shared/compendium-browser';
+import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../shared/consumable-presentation';
+import { LOOT_TYPE_LABEL } from '../../../shared/loot-presentation';
 import type { TableView } from '../../../shared/ipc';
 import type { ActiveStudioPackage } from '../../../shared/protocol/studio-packages';
 import { publishedContent } from '../../../shared/protocol';
@@ -94,6 +96,8 @@ const ITEM_KIND_OPTIONS: readonly (readonly [CompendiumItemKind, string])[] = [
   ['gear', 'Equipamento'],
   ['tool', 'Ferramenta'],
   ['magic_item', 'Item mágico'],
+  ['loot', 'Saque'],
+  ['consumable', 'Consumível'],
 ];
 
 const RARITY_OPTIONS: readonly (readonly [Rarity, string])[] = [
@@ -219,6 +223,9 @@ function Library({
   const [creatureSize, setCreatureSize] = useState<Size | ''>('');
   const [crBucket, setCrBucket] = useState<CompendiumCrBucket | ''>('');
   const [itemKind, setItemKind] = useState<CompendiumItemKind | ''>('');
+  const [itemLootType, setItemLootType] = useState<LootType | ''>('');
+  const [itemConsumableType, setItemConsumableType] = useState<ConsumableType | ''>('');
+  const [itemConsumableSubtype, setItemConsumableSubtype] = useState<ConsumableSubtype | ''>('');
   const [itemRarity, setItemRarity] = useState<Rarity | ''>('');
   const [itemAttunement, setItemAttunement] = useState(false);
 
@@ -265,6 +272,9 @@ function Library({
     ...(activeCat === 'creatures' && creatureSize !== '' ? { creatureSize } : {}),
     ...(activeCat === 'creatures' && crBucket !== '' ? { crBucket } : {}),
     ...(activeCat === 'items' && itemKind !== '' ? { itemKind } : {}),
+    ...(activeCat === 'items' && itemLootType !== '' ? { itemLootType } : {}),
+    ...(activeCat === 'items' && itemConsumableType !== '' ? { itemConsumableType } : {}),
+    ...(activeCat === 'items' && itemConsumableSubtype !== '' ? { itemConsumableSubtype } : {}),
     ...(activeCat === 'items' && itemRarity !== '' ? { itemRarity } : {}),
     ...(activeCat === 'items' && itemAttunement ? { itemAttunement: true } : {}),
   };
@@ -304,6 +314,9 @@ function Library({
     setCrBucket('');
     setItemKind('');
     setItemRarity('');
+    setItemLootType('');
+    setItemConsumableType('');
+    setItemConsumableSubtype('');
     setItemAttunement(false);
     setSort('name_asc');
   }
@@ -351,7 +364,7 @@ function Library({
       : activeCat === 'creatures'
         ? Number(creatureType !== '') + Number(creatureSize !== '') + Number(crBucket !== '')
         : activeCat === 'items'
-          ? Number(itemKind !== '') + Number(itemRarity !== '') + Number(itemAttunement)
+          ? Number(itemKind !== '') + Number(itemLootType !== '') + Number(itemConsumableType !== '') + Number(itemConsumableSubtype !== '') + Number(itemRarity !== '') + Number(itemAttunement)
           : 0);
 
   const supportsAdvancedFilters = activeCat === 'spells' || activeCat === 'creatures' || activeCat === 'items';
@@ -630,6 +643,27 @@ function Library({
                           {ITEM_KIND_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </select>
                       </label>
+                      <label>
+                        Tipo de saque
+                        <select aria-label="Tipo de saque" value={itemLootType} onChange={event => { setItemLootType(event.target.value as LootType | ''); setPage(0); }}>
+                          <option value="">Todas</option>
+                          {Object.entries(LOOT_TYPE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        Tipo de consumível
+                        <select aria-label="Tipo de consumível" value={itemConsumableType} onChange={event => { setItemConsumableType(event.target.value as ConsumableType | ''); setItemConsumableSubtype(''); setPage(0); }}>
+                          <option value="">Todos</option>
+                          {Object.entries(CONSUMABLE_TYPE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      </label>
+                      {itemConsumableType && CONSUMABLE_SUBTYPES[itemConsumableType]?.length ? <label>
+                        Subtipo de consumível
+                        <select aria-label="Subtipo de consumível" value={itemConsumableSubtype} onChange={event => { setItemConsumableSubtype(event.target.value as ConsumableSubtype | ''); setPage(0); }}>
+                          <option value="">Todos</option>
+                          {CONSUMABLE_SUBTYPES[itemConsumableType].map(value => <option key={value} value={value}>{CONSUMABLE_SUBTYPE_LABEL[value]}</option>)}
+                        </select>
+                      </label> : null}
                       <label>
                         Raridade
                         <select

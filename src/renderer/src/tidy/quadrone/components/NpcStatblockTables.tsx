@@ -1,4 +1,5 @@
 import type { ProjetoRpgTidyApi } from '../ProjetoRpgTidyApi';
+import { SpellMaterialSupplies } from './SpellMaterialSupplies';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet } from '../sheets/TidyItemSheet';
 import { GameIcon } from './GameIcon';
@@ -378,7 +379,9 @@ function NpcCastingDialog({ row, resources, sharedLegendary, theme, onCast, onCl
   const valid = choices.length > 0 && choices.every(Boolean) && choices.filter(spell => spell?.replaces).length <= 1;
   const use = spellUse(entry);
   const info = use ? npcUseInfo(use.limit, use.id, resources.uses) : undefined;
-  const available = npcSpellAvailable(row, resources, sharedLegendary) && !resources.pending && valid;
+  const materialProblems = choices.flatMap(spell => spell?.presentation?.materialProblem ? [spell.presentation.materialProblem] : []);
+  const materials = choices.flatMap(spell => spell?.presentation?.materialSupplies ?? []);
+  const available = npcSpellAvailable(row, resources, sharedLegendary) && !resources.pending && valid && materialProblems.length === 0;
   return <InlineSpellCasting spellName={row.name} theme={theme} onClose={onClose}>
     {({ onCancel, onDone, onPendingChange }) => <div className="stack npc-casting-options">
       <p>{entry.action?.name ?? 'Conjuração do bloco'} · {info?.text ?? (entry.activation === 'legendary' ? 'Ação lendária' : 'À vontade')}</p>
@@ -392,6 +395,7 @@ function NpcCastingDialog({ row, resources, sharedLegendary, theme, onCast, onCl
       {single && resources.renderSpellTargets && <Fragment key={single.spellId}>{resources.renderSpellTargets({ entry: single, effectsRef, onImmediateChange: setImmediate })}</Fragment>}
       {row.multi && onInspect && <div className="flexrow npc-spell-choice-links">{row.entries.map(spell => <button type="button" className="button button-secondary" key={spell.spellId} onClick={() => onInspect(spell)}>Ver {spell.name}</button>)}</div>}
       {choices.some(spell => spell?.concentration) && resources.concentration && <p role="status">Esta conjuração pode substituir a concentração em {resources.concentration.name}.</p>}
+      <SpellMaterialSupplies rows={materials} problem={materialProblems.join(' · ') || undefined} />
       {resources.castBlocked && <p role="status">{resources.castBlocked}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="flexrow">
@@ -501,6 +505,7 @@ function NpcSpellRow({ row, resources, onCast, columns, spellActions, sharedLege
         onClick={() => spellActions.inspect(spell)}>Ver {spell.name}</button>)}</div>}
     </div> : <>
       {entry.note && <p className="font-label-medium">{entry.note}</p>}
+      <SpellMaterialSupplies rows={meta?.materialSupplies ?? []} problem={meta?.materialProblem} />
       <ItemReferenceDescription text={meta?.body ?? (entry.structured ? 'Resolução pelo Host; escolha os alvos no fluxo de combate.' : 'Resolução manual pelo mestre.')} conditions={meta?.conditionReferences} />
     </>}
     actionWidthRems={actionWidth}

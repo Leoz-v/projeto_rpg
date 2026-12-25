@@ -1,17 +1,25 @@
 import { confirmThen } from '../store/confirm';
+import { sendIntent } from '../store/table';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
-import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
+import { TidyItemSheet, TidySettingsScope, itemSheetChatMessage, type TidyItemSheetData } from '../tidy';
+import { npcItemCapabilities, npcItemSheetData, npcNamedActivityProblem, type NpcItemCatalog } from './npc-item-activities';
 import { useTargetChoice } from './marked-targets';
+import { IdentificationControls } from './InventoryIdentificationControls';
 import { ContainerInspector } from './ContainerInspector';
 import { actorThemeParent, containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';
 import { ActorTransferPanel } from './ActorTransferPanel';
 import { npcTransferEndpoint } from './actor-transfer-intent';
-import type { Inventory, InventoryEntry } from 'rules-engine';
+import type { Creature, Inventory, InventoryEntry, ItemActivity } from 'rules-engine/schemas';
+import { activityUsesAvailable } from 'rules-engine/item-use';
+import { availableMonsterUses } from 'rules-engine/monster-uses';
+import { eligibleActivityMaterial } from 'rules-engine/item-activity-costs';
+import { npcActivityFeatures } from 'rules-engine/npc-activity-costs';
+import { activityDescription } from './item-activity-presentation';
+import { affordableUseCharges } from './activity-resources';
 import { CONTAINER_RULES } from 'rules-engine/containers';
 import type { ItemSummary, TableView } from '../../../shared/ipc';
-import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type Token } from '../../../shared/protocol';
+import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type InventoryIdentificationHolder, type Token } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
 import { NPC_CONTAINER_SECTION, type NpcInventoryPanelOptions } from '../tidy/quadrone/components/NpcGearTable';
 import { ItemsActionBar, FavoriteAction, TidyItemTable, TidyItemRow, matchesItem, sortItems, type ItemColumn, type ItemTableControls } from '../tidy/quadrone/components/TidyItemTable';
@@ -90,6 +98,7 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
 
 interface ItemRowProps {
   entry: InventoryEntry;
+  activityContext?: { inventory: Inventory; creature?: Creature | undefined; uses: Token['uses']; catalog: ReadonlyMap<string, ItemSummary | null> } | undefined;
   name: string;
   editable: boolean;
   configure: boolean;
@@ -110,7 +119,53 @@ interface ItemRowProps {
   suppliedCatalog?: ItemSummary | null | undefined;
 }
 
-function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
+function NpcNamedActivity({ activity, entry, catalog, targets, canUse, isGm, busy, run, activityContext }: { activity: ItemActivity; entry: InventoryEntry; catalog: ItemSummary | null | undefined; targets: Token[]; canUse: boolean; isGm: boolean; busy: boolean; run: Run; activityContext: ItemRowProps['activityContext'] }) {
+  const [chosen, setChosen] = useState<string[]>(['self']);
+  const [charges, setCharges] = useState(activity.use.charges ?? 1);
+  const { chargeInfo } = npcItemCapabilities(entry, catalog);
+  const options = affordableUseCharges(activity.use.charges, activity.use.maxCharges, chargeInfo ? Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)) : 0);
+  const problem = npcNamedActivityProblem(activity, entry, catalog);
+  const features = activityContext?.creature ? npcActivityFeatures(activityContext.creature) : [];
+  const costs = (activity.costs ?? []).map(cost => {
+    if (cost.kind === 'material') {
+      const material = activityContext?.catalog.get(cost.itemId);
+      const available = material && !material.activityMaterialIneligible ? activityContext?.inventory.items.filter(row => row.itemId === cost.itemId && eligibleActivityMaterial(row, entry.instanceId)).reduce((sum, row) => sum + row.quantity, 0) ?? 0 : 0;
+      return { label: material?.name ?? cost.itemId, amount: cost.quantity, available };
+    }
+    if (cost.kind === 'resource') {
+      const feature = features.find(row => row.id === cost.resourceId);
+      const available = feature?.limit && activityContext ? availableMonsterUses({ id: feature.id, limit: feature.limit }, activityContext.uses) : 0;
+      return { label: feature?.name ?? cost.resourceId, amount: cost.amount, available };
+    }
+    return { label: 'Espaços de magia não existem na ficha de NPC', amount: cost.quantity, available: 0 };
+  });
+  const unavailable = costs.some(cost => cost.available < cost.amount);
+  const available = activityUsesAvailable(activity, entry);
+  const picked = chosen.filter(id => id === 'self' || targets.some(target => target.id === id));
+  const select = (id: string, checked: boolean) => { setChosen(previous => activity.use.targets === 'one' ? [id] : checked ? [...previous.filter(value => value !== id), id] : previous.filter(value => value !== id)); };
+  return <div className="stack">
+    <strong>{activity.name}</strong>
+    <p className="hint">{activityDescription(activity)}</p>
+    {problem && <p className="hint">{problem}</p>}
+    {costs.length > 0 && <ul aria-label="Custos da atividade">{costs.map((cost, index) => <li key={index} className={cost.available < cost.amount ? 'error' : 'hint'}>{cost.label}: {cost.amount} · Disponíveis: {cost.available}</li>)}</ul>}
+    {activity.uses && <p>Usos da atividade: {available}/{activity.uses.max}</p>}
+    {activity.uses && isGm && <label>Usos disponíveis<input type="number" aria-label="Usos disponíveis da atividade" min={0} max={activity.uses.max} defaultValue={available} key={String(available)} disabled={busy}
+      onBlur={event => { const value = event.currentTarget.valueAsNumber; if (activity.uses && Number.isSafeInteger(value) && value >= 0 && value <= activity.uses.max && value !== available) void run({ kind: 'activity.uses', instanceId: entry.instanceId, activityId: activity.id, available: value, expectedAvailable: available }); }} /></label>}
+    {canUse && <form className="stack" onSubmit={event => {
+      event.preventDefault();
+      if (problem || unavailable || busy || !picked.length || (activity.use.charges !== undefined && !options.includes(charges))) return;
+      void run({ kind: 'activity.use', instanceId: entry.instanceId, activityId: activity.id, self: picked.includes('self'), targetTokenIds: picked.filter(id => id !== 'self'), ...(activity.use.maxCharges === undefined ? {} : { charges }) });
+    }}>
+      <fieldset><legend>Alvos da atividade</legend>
+        {[{ id: 'self', name: 'Em si' }, ...targets].map(target => <label key={target.id} className="check"><input type={activity.use.targets === 'one' ? 'radio' : 'checkbox'} name={'npc-activity-' + entry.instanceId + '-' + activity.id} checked={picked.includes(target.id)} onChange={event => { select(target.id, event.target.checked); }} />{target.name}</label>)}
+      </fieldset>
+      {activity.use.maxCharges !== undefined && <label>Cargas<select value={charges} onChange={event => { setCharges(Number(event.target.value)); }}>{options.map(option => <option key={option} value={option}>{option}</option>)}</select></label>}
+      <button type="submit" disabled={busy || !!problem || unavailable || !picked.length || (activity.use.charges !== undefined && !options.includes(charges))}>Usar atividade</button>
+    </form>}
+  </div>;
+}
+
+function ItemRow({ entry, activityContext, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -129,7 +184,7 @@ function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, sav
     return () => { alive = false; };
   }, [expanded, entry.itemId, suppliedCatalog]);
   const definition = suppliedCatalog === undefined ? catalog : suppliedCatalog;
-  const { capability, scrollSpell, chargeInfo } = npcItemCapabilities(entry, definition);
+  const { capability, scrollSpell, chargeInfo, named } = npcItemCapabilities(entry, definition);
   const show = (id: string): boolean => mode === undefined || mode === id;
   const fixedSpell = mode?.startsWith('spell:') ? mode.slice(6) : undefined;
   const [scrollAbility, setScrollAbility] = useState<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>(scrollPermission?.ability ?? 'int');
@@ -147,6 +202,7 @@ function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, sav
   const weaponMode = capability?.weapon?.reach === undefined ? 'ranged' : capability.weapon.range ? attackMode : 'melee';
   const actionControls = <>
       {lookupError ? <p role="alert">{lookupError}</p> : definition === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved && !passiveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {named.filter(activity => show('use:' + activity.id)).map(activity => <NpcNamedActivity key={activity.id} activity={activity} entry={entry} catalog={definition} activityContext={activityContext} targets={targets} canUse={canUse} isGm={isGm} busy={busy} run={run}/>)}
       {show('scroll') && scrollSpell && <div className="stack">
         <p>Pergaminho: {scrollSpell.name} · {scrollPermission ? `Elegibilidade confirmada pelo mestre; círculo máximo ${scrollPermission.maxLevel}` : 'Elegibilidade ainda não confirmada'}.</p>
         {isGm && configure && <form className="stack" onSubmit={event => {
@@ -244,7 +300,7 @@ function ItemRow({ entry, name, editable, configure, canUse, isGm, approved, sav
     {(canUse || (isGm && configure)) && (mode === undefined
       ? <details onToggle={event => { setExpanded(event.currentTarget.open); }}><summary>Ações do item</summary>{actionControls}</details>
       : actionControls)}
-    {show('instance') && editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
+    {show('instance') && editable && <form className="row" data-item-field="quantity" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
       <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={event => { setQuantity(event.target.value); }} /></label>
       <label className="check"><input type="checkbox" checked={equipped} onChange={event => { setEquipped(event.target.checked); }} />Equipado</label>
       <label className="check"><input type="checkbox" checked={attuned} onChange={event => { setAttuned(event.target.checked); }} />Sintonizado</label>
@@ -264,9 +320,10 @@ function CurrencyEditor({ currency, run, busy }: { currency: Inventory['currency
   </form>;
 }
 
-function Containers({ inventory, label, editable, busy, run, tokenId, scope, error, controls, onDragContainer, onDragStoredItem, onDragOverDestination, onDragLeaveDestination, onDropDestination, dragOver }: {
+function Containers({ inventory, label, editable, busy, run, tokenId, scope, error, controls, identificationOwner, onDragContainer, onDragStoredItem, onDragOverDestination, onDragLeaveDestination, onDropDestination, dragOver }: {
   inventory: Inventory; label: (entry: InventoryEntry) => string; editable: boolean; busy: boolean; run: Run; controls: ItemTableControls;
   tokenId: string; scope: { campaignId: string; playerId: string }; error: string | null;
+  identificationOwner?: InventoryIdentificationHolder | undefined;
   onDragContainer: (event: DragEvent<HTMLElement>, container: NonNullable<Inventory['containers']>[number]) => void;
   onDragStoredItem: (event: DragEvent<HTMLElement>, container: NonNullable<Inventory['containers']>[number], item: InventoryEntry) => void;
   onDragOverDestination: (event: DragEvent<HTMLElement>, destinationId: string) => void;
@@ -287,7 +344,7 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   const [expandedContainers, setExpandedContainers] = useState<ReadonlySet<string>>(new Set());
   const active = useTabPanelActive();
   if (!active && inspectingId !== null) setInspectingId(null);
-  const inspecting = active && !controls.collapsed.has(NPC_CONTAINER_SECTION) && !controls.layout.sections.hidden.includes(NPC_CONTAINER_SECTION) ? containers.find(c => c.shell.instanceId === inspectingId && matchesItem(controls.search, label(c.shell), c.shell.itemId, ...c.items.map(item => label(item)))) : undefined;
+  const inspecting = active && !controls.collapsed.has(NPC_CONTAINER_SECTION) && !controls.layout.sections.hidden.includes(NPC_CONTAINER_SECTION) ? containers.find(c => c.shell.instanceId === inspectingId && matchesItem(controls.search, label(c.shell), ...c.items.map(item => label(item)))) : undefined;
   if (inspectingId && !inspecting) setInspectingId(null);
   const [parent, setParent] = useState('');
   const sourceStock = source === '' ? inventory : containers.find(c => c.shell.instanceId === source);
@@ -324,7 +381,7 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
             onClick={() => void run({ kind: 'container.close', containerId: c.shell.instanceId })}><i className="fas fa-box" /></TooltipButton>}
         </>} /></div>} />
     {inspecting && <ContainerInspector key={JSON.stringify([tokenId, inspecting.shell.instanceId])}
-      scope={scope} inventory={inventory} sourceId={inspecting.shell.instanceId}
+      scope={scope} inventory={inventory} sourceId={inspecting.shell.instanceId} identificationOwner={identificationOwner}
       themeParent={inventoryContainerThemeParent(themeOwner, inspecting.shell.instanceId, containers)} editable={editable} busy={busy} error={error}
       onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
       onTransfer={data => { void run({ kind: 'container.transfer', ...data }); }}
@@ -362,29 +419,43 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   </section>;
 }
 
-function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }: {
+function NpcItemInspector({ row, run, tokenId, revision, scope, content, packages, error, initialTab, onTabChange, onClose }: {
   row: Omit<ItemRowProps, 'run'>;
   run: Run;
   tokenId: string;
   revision: number;
   scope: { campaignId: string; playerId: string };
+  content: TableView['state']['content'];
+  packages: TableView['state']['compendiumPackages'];
   error: string | null;
+  initialTab: string;
+  onTabChange: (id: string) => void;
   onClose: () => void;
 }) {
-  const [catalog, setCatalog] = useState<ItemSummary | null | undefined>(undefined);
+  const [catalog, setCatalog] = useState<NpcItemCatalog | null | undefined>(undefined);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const concealed = !row.isGm && row.entry.identification?.identified === false;
   useEffect(() => {
+    if (concealed) return;
     let alive = true;
-    void window.vtt.searchItems('id:' + row.entry.itemId).then(result => {
+    const local = Object.values(content ?? {}).find(record => record.status === 'published' && record.kind === 'item' && record.definition.id === row.entry.itemId);
+    const template = local ? Promise.resolve(local) : window.vtt.contentTemplate({ kind: 'item', id: row.entry.itemId }).then(result => result.ok ? result.value : null);
+    void Promise.all([
+      window.vtt.searchItems('id:' + row.entry.itemId), template,
+    ]).then(([result, payload]) => {
       if (!alive) return;
-      setCatalog(result.ok ? result.value.find(item => item.id === row.entry.itemId) ?? null : null);
+      const summary = result.ok ? result.value.find(item => item.id === row.entry.itemId) : undefined;
+      const definition = payload?.kind === 'item' && payload.definition.id === row.entry.itemId ? payload.definition : undefined;
+      setCatalog(summary ? { ...summary, ...(definition ? { definition } : {}) } : null);
       setLookupError(result.ok ? null : result.error.message);
     }, (cause: unknown) => {
       if (alive) { setCatalog(null); setLookupError(String(cause)); }
     });
     return () => { alive = false; };
-  }, [row.entry.itemId]);
-  const item = npcItemSheetData(tokenId, row.entry, row.name, catalog);
+  }, [row.entry.itemId, concealed, content, packages]);
+  const item = npcItemSheetData(tokenId, concealed ? { ...row.entry, appearance: undefined } : row.entry, row.name, concealed ? undefined : catalog);
+  if (row.entry.identification?.identified === false) item.identified = false;
+  if (concealed && row.entry.identification) item.description = row.entry.identification.description;
   type Activity = NonNullable<TidyItemSheetData['activities']>[number];
   const controls = (mode: string) => <div className="stack">
     {error && <p className="error" role="alert">{error}</p>}
@@ -393,10 +464,13 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }
       key={JSON.stringify([revision, mode])} {...row} run={run} mode={mode} suppliedCatalog={catalog} onInspect={undefined} />}
   </div>;
   const extra = {
-    instancePanel: controls('instance'),
-    renderActivityControls: (activity: Activity) => row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll')) ? controls(activity.id) : null,
+    canCustomizeCopy: row.isGm && row.entry.identification?.identified !== false,
+    ...(concealed ? { supportedTabs: ['description'] as const } : {}),
+    ...((row.canUse || row.isGm) && (concealed || catalog?.definition) ? { shareDescription: () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(item, row.entry.identification) } }) } : {}),
+    instanceDetails: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,
+    renderActivityControls: (activity: Activity) => !concealed && (row.canUse || (row.isGm && row.configure && (activity.id === 'attack' || activity.id === 'scroll' || activity.id.startsWith('use:')))) ? controls(activity.id) : null,
   };
-  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
+  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} initialTab={initialTab} onTabChange={onTabChange} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }
 
 const inventoryColumns: readonly ItemColumn[] = [{ key: 'quantity', label: 'Qtd.', widthRems: 5, priority: 1 }];
@@ -433,8 +507,13 @@ function useNpcInventoryCatalog(items: readonly InventoryEntry[], content: Table
   return catalog;
 }
 
-export function NpcInventoryPanel({ token, view, controls: baseControls, unlocked, draftDisabled, theme, reference }: {
-  token: Token; view: TableView;
+export function NpcInventoryPanel({ token, view, creature, controls: baseControls, unlocked, draftDisabled, theme, reference, inspection, ownerEditing, onOwnerEditingChange, onInspect, onInspectTab }: {
+  token: Token; view: TableView; creature?: Creature | undefined;
+  inspection: { instanceId: string; tab: string } | null;
+  ownerEditing: boolean;
+  onOwnerEditingChange: (editing: boolean) => void;
+  onInspect: (id: string | null) => void;
+  onInspectTab: (id: string) => void;
 } & NpcInventoryPanelOptions) {
   const inventory = token.npcInventory?.inventory ?? empty();
   const revision = token.npcInventory?.revision ?? 0;
@@ -442,7 +521,6 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
   const isGm = view.info.role === 'gm';
   const controlled = (isGm || token.ownerIds.includes(view.info.playerId)) && !token.form && !token.shift && token.summon === null;
   const editable = active && controlled && !view.state.combat;
-  const [ownerEditing, setOwnerEditing] = useState(false);
   const configure = editable && (isGm ? unlocked && !draftDisabled : ownerEditing);
   const controls = { ...baseControls, canConfigure: configure };
   const [filter, setFilter] = useState<NpcInventoryFilter>('all');
@@ -457,7 +535,8 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
   const canUse = active && controlled && !token.dead && token.hp !== null && !unlocked && !ownerEditing;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const inspectedId = inspection?.instanceId ?? null;
+  const setInspectedId = onInspect;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
   const [menusEnabled] = useTidySetting('useContextMenu');
@@ -468,18 +547,18 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     latest.current = { tokenId: token.id, revision, active, editable, configure, controlled, canUse, isGm };
     return () => { latest.current = { ...latest.current, active: false }; };
   }, [token.id, revision, active, editable, configure, controlled, canUse, isGm]);
-  if (!active && inspectedId !== null) setInspectedId(null);
   if (!active && expanded.size > 0) setExpanded(new Set());
   if (!configure && showAdd) setShowAdd(false);
   if (!configure && chosenSection !== undefined) setChosenSection(undefined);
   if (!active && configurePins) setConfigurePins(false);
-  if (!editable && ownerEditing) setOwnerEditing(false);
-  const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
+  useEffect(() => { if (!editable && ownerEditing) onOwnerEditingChange(false); }, [editable, ownerEditing, onOwnerEditingChange]);
+  const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])], isGm);
   const catalog = useNpcInventoryCatalog(inventory.items, view.state.content, view.state.compendiumPackages);
+  const visibleDefinition = (entry: InventoryEntry) => !isGm && entry.identification?.identified === false ? undefined : catalog.get(entry.itemId);
   const armorEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.armorId);
   const shieldEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.shieldId);
-  const sections = npcInventorySections(inventory.items, entry => catalog.get(entry.itemId)?.kind, label, controls, filter);
-  const allSections = npcInventorySections(inventory.items, entry => catalog.get(entry.itemId)?.kind, label, { ...controls, search: '' }, 'all');
+  const sections = npcInventorySections(inventory.items, entry => visibleDefinition(entry)?.kind, label, controls, filter);
+  const allSections = npcInventorySections(inventory.items, entry => visibleDefinition(entry)?.kind, label, { ...controls, search: '' }, 'all');
   const visibleSections = controls.orderSections(sections);
   const visibleRows = visibleSections.flatMap(section => controls.collapsed.has(section.key) ? [] : section.rows);
   const visibleRef = useRef({ rows: visibleRows, inventory, active, controlled, menusEnabled, favorites, favoriteIds, configure });
@@ -523,8 +602,8 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
   const run: Run = async action => {
     const now = latest.current;
     if (!now.active || now.tokenId !== token.id || now.revision !== revision || pending.current) return false;
-    const use = action.kind === 'use.heal' || action.kind === 'use.restore' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read';
-    const permitted = use ? now.canUse : action.kind === 'item.charges' ? now.isGm && now.controlled :
+    const use = action.kind === 'activity.use' || action.kind === 'use.heal' || action.kind === 'use.restore' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read';
+    const permitted = use ? now.canUse : (action.kind === 'item.charges' || action.kind === 'activity.uses') ? now.isGm && now.controlled :
       action.kind === 'update' || action.kind === 'currency' ? now.editable : now.configure;
     if (!permitted) return false;
     pending.current = true; setBusy(true); setError(null);
@@ -571,11 +650,11 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     proficient: token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false,
     loadout: token.npcInventory?.armorLoadout,
     scrollPermission: token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId),
-    targets, busy,
+    targets, busy, activityContext: { inventory, creature, uses: token.uses, catalog },
   });
   const inspected = active && controlled ? inventory.items.find(entry => entry.instanceId === inspectedId &&
     (visibleRows.some(row => row.instanceId === entry.instanceId) || visiblePins.some(row => row.entry.instanceId === entry.instanceId))) : undefined;
-  if (inspectedId !== null && !inspected) setInspectedId(null);
+  useEffect(() => { if (inspectedId !== null && !inspected) setInspectedId(null); }, [inspectedId, inspected, setInspectedId]);
   const sectionEntry = chosenSection ? visibleRows.find(entry => npcInventoryItemKey(entry) === chosenSection) : undefined;
   if (chosenSection && !sectionEntry) setChosenSection(undefined);
   const inspect = (entry: InventoryEntry) => { if (latest.current.active && latest.current.controlled && revision === latest.current.revision) setInspectedId(entry.instanceId); };
@@ -586,10 +665,10 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     return next;
   }); };
   const equipable = (entry: InventoryEntry) => {
-    const kind = catalog.get(entry.itemId)?.kind;
-    return entry.equipped || kind === 'weapon' || kind === 'armor' || kind === 'magic_item';
+    const kind = visibleDefinition(entry)?.kind;
+    return entry.equipped || kind === 'weapon' || kind === 'armor' || kind === 'magic_item' || npcItemCapabilities(entry, visibleDefinition(entry)).named.some(activity => activity.activation === 'equipped');
   };
-  const attuneable = (entry: InventoryEntry) => entry.attuned || catalog.get(entry.itemId)?.attunement === true;
+  const attuneable = (entry: InventoryEntry) => entry.attuned || visibleDefinition(entry)?.attunement === true;
   const update = (entry: InventoryEntry, quantity = entry.quantity, equipped = entry.equipped, attuned = entry.attuned) =>
     run({ kind: 'update', instanceId: entry.instanceId, quantity, equipped, attuned });
   const rowKeys = (entry: InventoryEntry) => controls.actionKeys('inventory', [
@@ -616,7 +695,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     <section className="npc-instance-inventory flexcol" data-npc-instance-inventory="">
     <div className="flexrow npc-inventory-heading">
       <h3 className="font-label-medium flex1">Inventário da instância</h3>
-      {!isGm && editable && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={ownerEditing ? 'Concluir edição do inventário' : 'Editar inventário'} aria-pressed={ownerEditing} onClick={() => { setOwnerEditing(value => !value); }}>
+      {!isGm && editable && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={ownerEditing ? 'Concluir edição do inventário' : 'Editar inventário'} aria-pressed={ownerEditing} onClick={() => { onOwnerEditingChange(!ownerEditing); }}>
         <i className={ownerEditing ? 'fas fa-lock-open' : 'fas fa-lock'} aria-hidden="true" /></TooltipButton>}
       {configure && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Adicionar item do compêndio" aria-expanded={showAdd} disabled={busy}
         onClick={() => { setShowAdd(value => !value); }}><i className="fas fa-plus" aria-hidden="true" /></TooltipButton>}
@@ -630,7 +709,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
         const id = npcInventoryItemKey(entry);
         const preference = preferences.find(pin => pin.id === id);
         const name = label(entry);
-        const charges = npcItemCapabilities(entry, catalog.get(entry.itemId)).chargeInfo;
+        const charges = npcItemCapabilities(entry, visibleDefinition(entry)).chargeInfo;
         return <div key={id} className="flexcol"><label><input type="checkbox" checked={!!preference} onChange={() => { togglePin(entry, !!preference); }} /> {name}</label>
           {preference && <div className="flexrow"><input aria-label={'Apelido de ' + name} value={preference.alias ?? ''} maxLength={128} onChange={event => { updatePin(id, { alias: event.target.value }); }} />
             <select aria-label={'Contador de ' + name} value={preference.resource ?? 'default'} onChange={event => { updatePin(id, { resource: event.target.value === 'none' ? 'none' : event.target.value === 'quantity' ? 'quantity' : event.target.value === 'limited-uses' ? 'limited-uses' : 'default' }); }}>
@@ -646,7 +725,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     {visiblePins.length > 0 && <ReorderList {...reorder.list}><div className="sheet-pins" data-tidy-sheet-part="npc-inventory-pins">
       {visiblePins.map(({ pin, entry }, index) => {
         const name = label(entry);
-        const chargeInfo = npcItemCapabilities(entry, catalog.get(entry.itemId)).chargeInfo;
+        const chargeInfo = npcItemCapabilities(entry, visibleDefinition(entry)).chargeInfo;
         const uses = chargeInfo ? String(Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0))) + '/' + String(chargeInfo.max) : undefined;
         const counter = pinCounter(pin, { defaultValue: uses ?? entry.quantity, quantity: entry.quantity, uses });
         const menu = (event: Parameters<typeof openMenu>[0]) => {
@@ -662,7 +741,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
             if (next && next.pin.id !== pin.id) { event.preventDefault(); movePin(pin.id, next.pin.id, event.key === 'ArrowUp' ? 'before' : 'after'); }
           }}>
           <div className="pin-document-image"><TooltipButton type="button" className="tidy-table-row-use-button" aria-label={'Abrir item fixado: ' + name}
-            onClick={() => { inspect(entry); }}><GameIcon name={catalog.get(entry.itemId)?.kind ?? 'gear'} /><span className="roll-prompt"><i className="fas fa-book-open" /></span></TooltipButton></div>
+            onClick={() => { inspect(entry); }}><GameIcon name={visibleDefinition(entry)?.kind ?? 'gear'} /><span className="roll-prompt"><i className="fas fa-book-open" /></span></TooltipButton></div>
           <div className="pin-details"><div className="pin-name-container flexrow"><button type="button" className="button button-borderless font-label-medium pin-name truncate flex1" onClick={() => { inspect(entry); }}>{pin.alias?.trim() || name}</button></div>
             {counter !== undefined && <div className="pin-counter"><span className="font-data-medium">{counter}</span></div>}</div>
           <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Desafixar item: ' + name} onClick={() => { togglePin(entry, true); }}><i className="fas fa-thumbtack" /></TooltipButton>
@@ -672,19 +751,19 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
     {visibleSections.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
     {controls.orderSections([...sections.map(section => ({ key: section.key, section })), ...(filter === 'all' && containerEntries.length ? [{ key: NPC_CONTAINER_SECTION, section: undefined }] : [])]).map(({ key, section }) => {
       if (!section) return <Containers key={key} inventory={inventory} label={label} editable={configure} busy={busy} run={run} controls={controls}
-        tokenId={token.id} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} error={error}
+        tokenId={token.id} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} error={error} identificationOwner={isGm && controlled ? { kind: 'npc', id: token.id, revision } : undefined}
         onDragContainer={(event, container) => { startDrag(event, { tokenId: token.id, revision, instanceId: container.shell.instanceId, sourceId: container.parentId, quantity: 1, kind: 'container' }); }}
         onDragStoredItem={(event, container, entry) => { startDrag(event, { tokenId: token.id, revision, instanceId: entry.instanceId, sourceId: container.shell.instanceId, quantity: entry.quantity, kind: 'item' }); }}
         onDragOverDestination={onDragOverDestination} onDragLeaveDestination={onDragLeaveDestination} onDropDestination={onDropDestination} dragOver={dragOver} />;
       const entries = section.rows;
       const width = getRowActionWidthRems(entries, rowKeys);
-      const columns = entries.some(entry => npcItemCapabilities(entry, catalog.get(entry.itemId)).chargeInfo)
+      const columns = entries.some(entry => npcItemCapabilities(entry, visibleDefinition(entry)).chargeInfo)
         ? [...inventoryColumns, { key: 'uses', label: 'Usos', widthRems: 4, priority: 2 }] : inventoryColumns;
       return <TidyItemTable key={key} title={section.title} sectionKey={section.key} rows={entries}
         controls={controls} columns={columns} actionWidthRems={width}
         renderRow={(entry, visible) => {
           const name = label(entry);
-          const definition = catalog.get(entry.itemId);
+          const definition = visibleDefinition(entry);
           const kind = definition?.kind ?? 'other';
           const id = npcInventoryItemKey(entry);
           const chargeInfo = npcItemCapabilities(entry, definition).chargeInfo;
@@ -704,7 +783,7 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
             onChooseSection: configure ? () => { if (current()?.configure) setChosenSection(id); } : undefined,
             onDelete: configure ? () => { if (current()?.configure) remove(entry); } : undefined,
           }), theme); } : undefined;
-          return <TidyItemRow key={entry.instanceId} id={entry.instanceId} name={name} kind={kind} icon={kind === 'other' ? 'gear' : kind} image={definition?.image}
+          return <TidyItemRow key={entry.instanceId} id={entry.instanceId} name={name} kind={kind} icon={kind === 'other' ? 'gear' : kind} image={(!isGm && entry.identification?.identified === false) ? undefined : entry.appearance?.artwork ? `vtt-asset://${entry.appearance.artwork}` : definition?.image} subtitle={entry.identification?.identified === false ? 'Não identificado' : undefined}
             equipped={entry.equipped} expanded={open} onExpand={() => { toggle(entry); }} onOpen={() => { inspect(entry); }} onContextMenu={contextMenu}
             onDragStart={configure && !entry.equipped && !entry.attuned && !entry.pact && containerEntries.length > 0 ? event => {
               if (!current()?.configure) { event.preventDefault(); return; }
@@ -731,12 +810,12 @@ export function NpcInventoryPanel({ token, view, controls: baseControls, unlocke
               remove: () => <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Remover item: ' + name} disabled={busy} onClick={() => { remove(entry); }}><i className="fas fa-trash" /></TooltipButton>,
               menu: () => <TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de ' + name} onClick={contextMenu}><i className="fas fa-ellipsis-vertical" /></TidyMenuButton>,
             }} />}
-            summary={open && <div className="tidy5e-embedded-panel"><ItemRow key={JSON.stringify([revision, entry.instanceId])} {...rowProps(entry)} run={run} suppliedCatalog={definition} /></div>} />;
+            summary={open && <div className="tidy5e-embedded-panel">{!isGm && entry.identification?.identified === false ? <p>{entry.identification.description || 'Item não identificado.'}</p> : <ItemRow key={JSON.stringify([revision, entry.instanceId])} {...rowProps(entry)} run={run} suppliedCatalog={definition} />}</div>} />;
         }} />;
     })}
     {inspected && <NpcItemInspector key={JSON.stringify([token.id, inspected.instanceId, inspected.itemId, inspected.variantId, inspected.baseItemId, inspected.spellId])}
-      row={rowProps(inspected)} run={run} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
-      error={error} onClose={() => { setInspectedId(null); }} />}
+      row={rowProps(inspected)} run={run} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} content={view.state.content} packages={view.state.compendiumPackages}
+      error={error} initialTab={inspection?.tab ?? 'description'} onTabChange={onInspectTab} onClose={() => { setInspectedId(null); }} />}
     {sectionEntry && configure && <SectionAssignmentPicker controls={controls} id={npcInventoryItemKey(sectionEntry)} name={label(sectionEntry)} initialTheme={theme}
       isAvailable={() => !!currentEntry(sectionEntry)?.configure} onClose={() => { setChosenSection(undefined); }} />}
     </section>

@@ -1,5 +1,6 @@
+import { EquipmentGrantSchema, EquipmentChoiceLockSchema } from 'rules-engine/schemas';
 import { ActiveStudioPackageSchema } from './studio-packages';
-import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, ItemAppearanceSchema, ToolProficiencyOverrideSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { EffectUseSchema, MapEffectDataSchema } from '../map-effect';
@@ -101,6 +102,8 @@ const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('armor.select'), loadout: z.strictObject({ armorId: InstanceIdSchema.nullable(), shieldId: InstanceIdSchema.nullable(), armorTrained: z.boolean().optional(), shieldTrained: z.boolean().optional() }).nullable() }),
   z.strictObject({ kind: z.literal('weapon.proficiency'), instanceId: InstanceIdSchema, proficient: z.boolean() }),
   z.strictObject({ kind: z.literal('weapon.attack'), instanceId: InstanceIdSchema, targetTokenId: UuidSchema, twoHanded: z.boolean(), mode: z.enum(['melee', 'ranged']).optional(), advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
+  z.strictObject({ kind: z.literal('activity.use'), instanceId: InstanceIdSchema, activityId: IdSchema, self: z.boolean(), targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS), charges: z.int().min(1).max(10).optional() }),
+  z.strictObject({ kind: z.literal('activity.uses'), instanceId: InstanceIdSchema, activityId: IdSchema, expectedAvailable: z.int().min(0).max(1000), available: z.int().min(0).max(1000) }),
   z.strictObject({ kind: z.literal('use.heal'), instanceId: InstanceIdSchema }),
   z.strictObject({ kind: z.literal('use.restore'), instanceId: InstanceIdSchema }),
   z.strictObject({ kind: z.literal('save.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
@@ -146,7 +149,24 @@ const CharacterWeaponAttackSchema = z.strictObject({
   mastery: WeaponMasterySchema.optional(),
 });
 
+export const InventoryIdentificationHolderSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('character'), id: UuidSchema }),
+  z.strictObject({ kind: z.literal('npc'), id: UuidSchema, revision: z.int().positive() }),
+  z.strictObject({ kind: z.literal('group'), id: UuidSchema, revision: z.int().positive() }),
+  z.strictObject({ kind: z.literal('vehicle'), id: UuidSchema, revision: z.int().positive() }),
+  z.strictObject({ kind: z.literal('encounter'), id: UuidSchema, revision: z.int().positive() }),
+]);
+export type InventoryIdentificationHolder = z.infer<typeof InventoryIdentificationHolderSchema>;
+
 export const IntentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('inventory.appearance'), data: z.strictObject({
+    holder: InventoryIdentificationHolderSchema, instanceId: InstanceIdSchema,
+    appearance: ItemAppearanceSchema.nullable(), expectedAppearance: ItemAppearanceSchema.nullable(),
+  }) }),
+  z.strictObject({ kind: z.literal('inventory.identification'), data: z.strictObject({
+    holder: InventoryIdentificationHolderSchema, instanceId: InstanceIdSchema,
+    identification: ItemIdentificationSchema, expectedIdentification: ItemIdentificationSchema.nullable(),
+  }) }),
   z.strictObject({ kind: z.literal('item_definition.revise'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive(), patch: PublishedItemMetadataPatchSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.fork'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('item_definition.create'), data: z.strictObject({ definition: DraftItemDefinitionSchema }) }),
@@ -163,7 +183,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine(entries => entries.reduce((sum, entry) => sum + JSON.stringify(entry.definition).length, 0) <= MAX_CONTENT_TOTAL_SIZE,
         'Pacote acima do limite de conteúdo homebrew'),
   }) }),
-  z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema, artwork: Sha256Schema.nullable().optional() }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('content.publish_batch'), data: z.strictObject({
     entries: z.array(z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() })).min(1).max(MAX_CONTENT_ENTRIES),
@@ -363,6 +383,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       })
       .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined || d.portrait !== undefined, { message: 'nada para alterar' }),
   }),
+  z.strictObject({ kind: z.literal('character.equipment_claim'), data: z.strictObject({ characterId: UuidSchema, key: z.string().min(1).max(500), expected: EquipmentGrantSchema, choices: z.array(EquipmentChoiceLockSchema).max(20) }) }),
   z.strictObject({ kind: z.literal('spell.prepare_wizard'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
   z.strictObject({ kind: z.literal('spell.prepare_druid'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
   z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
@@ -385,6 +406,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       itemId: IdSchema,
       baseItemId: IdSchema.optional(),
       variantId: IdSchema.optional(),
+      identification: ItemIdentificationSchema.optional(),
       /** A magia, num pergaminho (nota 0076). */
       spellId: IdSchema.optional(),
       quantity: QuantitySchema.optional(),
@@ -411,10 +433,19 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         equipped: z.boolean().optional(),
         attuned: z.boolean().optional(),
         quantity: QuantitySchema.optional(),
+        identification: ItemIdentificationSchema.optional(),
+        expectedIdentification: ItemIdentificationSchema.nullable().optional(),
+        trainingOverride: z.boolean().nullable().optional(),
+        expectedTrainingOverride: z.boolean().nullable().optional(),
+        toolProficiencyOverride: ToolProficiencyOverrideSchema.nullable().optional(),
+        expectedToolProficiencyOverride: ToolProficiencyOverrideSchema.nullable().optional(),
         /** Vincula a arma ao pacto (`true`, desfazendo o vínculo anterior) ou desfaz (nota 0104). */
         pact: z.boolean().optional(),
       })
-      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined, { message: 'nada para alterar' }),
+      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined || d.identification !== undefined || d.trainingOverride !== undefined || d.toolProficiencyOverride !== undefined, { message: 'nada para alterar' })
+      .refine(d => (d.identification !== undefined) === (d.expectedIdentification !== undefined), { message: 'Informe a identificação anterior' })
+      .refine(d => (d.trainingOverride !== undefined) === (d.expectedTrainingOverride !== undefined), { message: 'Informe o treinamento anterior' })
+      .refine(d => (d.toolProficiencyOverride !== undefined) === (d.expectedToolProficiencyOverride !== undefined), { message: 'Informe a proficiência anterior' }),
   }),
   z.strictObject({
     kind: z.literal('feature.use'),
@@ -456,12 +487,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('item.charges'),
     data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, change: z.enum(['spend', 'restore']), amount: z.int().min(1).max(50) }),
   }),
+  z.strictObject({ kind: z.literal('item.activityUses'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, activityId: IdSchema, expectedAvailable: z.int().min(0).max(1000), available: z.int().min(0).max(1000) }) }),
   z.strictObject({ kind: z.literal('items.dawn'), data: z.strictObject({}) }),
   z.strictObject({
     kind: z.literal('item.use'),
     data: z.strictObject({
       characterId: UuidSchema,
       instanceId: InstanceIdSchema,
+      activityId: IdSchema.optional(),
       /** Quem usa também é alvo (beber a poção), com ou sem token no mapa. */
       self: z.boolean(),
       targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS),
@@ -724,7 +757,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       mapId: UuidSchema,
       at: z.strictObject({ x: z.number().min(-1).max(1001), y: z.number().min(-1).max(1001) }),
       fromTokenId: UuidSchema.optional(),
-      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
+      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, activityId: IdSchema.optional() }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
       area: AreaSchema.optional(),
       label: LabelSchema.optional(),
     }),

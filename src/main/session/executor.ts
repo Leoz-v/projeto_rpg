@@ -1,3 +1,4 @@
+import { setActivityUses } from './activity-uses';
 import { describeError } from '../diagnostics';
 import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDefeat } from './combat-dock';
 import { areaRestSeconds, currentHitPoints, InvalidCampaignDice, isDying, previousTurn } from 'rules-engine';
@@ -12,6 +13,7 @@ import { sharedDiceOps } from './shared-dice';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { postChecks } from './roll-advantage';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
+import { claimEquipment } from './equipment-grants';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateNpcPublicBiography, updateCharacter, updateItem } from './characters';
 import { mutatePin } from './pins';
 import { mutateJournal, mutateNpcJournal } from './journal';
@@ -20,6 +22,7 @@ import { mutateRollTables } from './roll-tables';
 import { generateEncounterEntry, setMonsterEnvironments } from './encounter-generator';
 import { generateTreasureEntry, giveTreasure } from './treasure';
 import { mutateContainer } from './containers';
+import { setInventoryIdentification, setInventoryAppearance } from './inventory-identification';
 import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
 import { mutateVehicle } from './vehicles';
@@ -374,6 +377,8 @@ export class HostSession extends SessionContext {
         return removeToken(this, playerId, this.token(intent.data.tokenId));
       case 'character.create':
         return createCharacter(this, playerId, role, intent.data);
+      case 'character.equipment_claim':
+        return claimEquipment(this, playerId, role, intent.data);
       case 'character.update':
         return updateCharacter(this, playerId, role, intent.data);
       case 'spell.class_source':
@@ -407,6 +412,10 @@ export class HostSession extends SessionContext {
         return addItem(this, playerId, role, intent.data);
       case 'inventory.remove':
         return removeItem(this, playerId, role, intent.data);
+      case 'inventory.appearance':
+        return setInventoryAppearance(this, playerId, role, intent.data);
+      case 'inventory.identification':
+        return setInventoryIdentification(this, role, intent.data);
       case 'inventory.update':
         return updateItem(this, playerId, role, intent.data);
       case 'feature.use':
@@ -415,6 +424,8 @@ export class HostSession extends SessionContext {
         return readScroll(this, playerId, role, intent.data);
       case 'item.cast':
         return castFromItem(this, playerId, role, intent.data);
+      case 'item.activityUses':
+        return setActivityUses(this, playerId, role, intent.data);
       case 'item.charges':
         return changeCharges(this, playerId, role, intent.data);
       case 'items.dawn':

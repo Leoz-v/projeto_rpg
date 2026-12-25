@@ -43,7 +43,7 @@ import { requireCombatTargets } from './combat-targets';
 
 /** Teste d20 a partir da ficha: modificador, Vantagem/Desvantagem e regras do d20 vêm do motor; o dado, do RNG do Host. */
 export function prepareSheetD20(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.d20'>) {
-  const requested = data.target.kind === 'tool' && (data.target.ability !== undefined || data.target.skill !== undefined) ? data.target : undefined;
+  const requested = data.target.kind === 'tool' && (data.target.instanceId !== undefined || data.target.ability !== undefined || data.target.skill !== undefined) ? data.target : undefined;
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId, requested);
   // O ritmo da viagem nos testes de perícia de quem viaja (nota 0134).
   const skill = data.target.kind === 'skill' || data.target.kind === 'tool' ? data.target.skill : undefined;
@@ -61,7 +61,7 @@ export function rollFromSheet(
   const result = rollD20(roll.input, ctx.deps.rng);
   const { target } = data;
   const attack = target.kind === 'attack' ? sheet.attacks.find((a) => a.instanceId === target.instanceId) : undefined;
-  const tool = target.kind === 'tool' ? sheet.toolChecks.find((t) => t.toolId === target.toolId) : undefined;
+  const tool = target.kind === 'tool' ? sheet.toolChecks.find((t) => t.toolId === target.toolId && t.instanceId === target.instanceId) : undefined;
   const label = attack?.name ?? tool?.name;
   return {
     kind: 'd20_roll',

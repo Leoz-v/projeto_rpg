@@ -1,7 +1,8 @@
 import type { Effect } from 'rules-engine/schemas';
 import type { SessionAdjustment } from '../../../shared/protocol';
 import { describeEffect } from './effect-forms';
-import { CONDITION_LABEL, humanizeId } from './sheet-labels';
+import { CONDITION_LABEL } from './sheet-labels';
+import { effectParameters, effectTypeLabel } from './effect-presentation';
 
 export interface EffectSummaryChange {
   key: string;
@@ -34,16 +35,14 @@ const MODES: Record<string, { label: string; icon: string }> = {
  * Keep all parameters (including predicates and scaling) even for effect types not explicitly styled. */
 export function summarizeEffectChanges(effects: readonly Effect[]): EffectSummaryChange[] {
   return effects.map(effect => {
-    const { type, ...parameters } = effect;
+    const { type } = effect;
     const mode = Object.hasOwn(MODES, type) ? MODES[type] : undefined;
     return {
       key: type,
       name: describeEffect(effect),
-      mode: mode?.label ?? humanizeId(type),
+      mode: mode?.label ?? effectTypeLabel(type),
       ...(mode ? { icon: mode.icon } : {}),
-      value: Object.entries(parameters).map(([key, value]) =>
-        key + ': ' + (typeof value === 'string' ? value : JSON.stringify(value))
-      ).join('\n') || '—',
+      value: effectParameters(effect) || '—',
     };
   });
 }
@@ -70,4 +69,13 @@ export function adjustmentSummaryPills(adjustment: SessionAdjustment): EffectSum
     if (effect.type === 'condition') pills.push({ label: 'Condição declarada: ' + CONDITION_LABEL[effect.condition] });
   }
   return pills.filter((pill, i) => pills.findIndex(other => other.label === pill.label) === i);
+}
+
+/** Read-only item rows use the same semantic labels as actor adjustment summaries. */
+export function projectEffectDescriptions(effects: readonly Effect[]) {
+  return effects.map((effect, index) => ({
+    id: String(index),
+    name: describeEffect(effect),
+    ...(effectParameters(effect) ? { summary: effectParameters(effect) } : {}),
+  }));
 }

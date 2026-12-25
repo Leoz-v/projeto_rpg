@@ -269,6 +269,8 @@ export interface VisionProfile {
 }
 
 export interface InventoryLine {
+  unidentifiedDescription?: string;
+  activities?: readonly { id: string; quantity: number; activation: 'carried' | 'equipped' | 'attuned' }[];
   instanceId: string;
   name: string;
   kind?: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item';
@@ -403,7 +405,7 @@ export interface ProjetoRpgDerivedSheet {
   };
   features: readonly {
     source: { id: string; name: string; kind?: string };
-    feature: { id: string; name: string; description: string };
+    feature: { id: string; name: string; description: string; chatDescription?: string | undefined };
   }[];
   feats: readonly { source: { name: string } }[];
   pending?: readonly { source: { name: string }; choiceId: string; count: number }[];
@@ -449,9 +451,13 @@ export interface TidySpellPresentation {
   roll?: string;
   duration?: string;
   materials?: string;
+  materialRequirements?: readonly { itemId: string; quantity: number; costGp: number; consumed: boolean }[];
+  materialSupplies?: readonly { itemId: string; label: string; quantity: number; available: number; costGp: number; consumed: boolean }[];
+  materialProblem?: string;
   componentNote?: string;
   damageTypes?: readonly string[];
   body?: string;
+  chatDescription?: string;
   conditionReferences?: readonly TidyConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
 }
@@ -475,7 +481,7 @@ export interface CharacterSheetView {
   spellDetails?: Readonly<Record<string, TidySpellPresentation>>;
   featureConditionReferences?: Readonly<Record<string, readonly TidyConditionReference[]>>;
   /** Existing optional Host definition projection, used only for presentation. */
-  inventoryDetails?: Readonly<Record<string, { definition: unknown; image?: string }>>;
+  inventoryDetails?: Readonly<Record<string, { definition: unknown; image?: string; copyDescription?: string }>>;
   progressionSources?: readonly TidyProgressionSource[];
 }
 
@@ -1100,14 +1106,15 @@ export interface TidyActorLimitedData {
 
 export interface TidyToolCheckStat extends Stat {
   toolId: string;
+  instanceId?: string | undefined;
   name: string;
   ability: Ability;
   skill?: Skill | undefined;
-  toolProficiency: 'none' | 'proficient' | 'expertise';
+  toolProficiency: 'none' | 'half' | 'proficient' | 'expertise';
   utilize: string;
 }
 
-export type ToolCheckTarget = { kind: 'tool'; toolId: string; ability?: Ability | undefined; skill?: Skill | undefined };
+export type ToolCheckTarget = { kind: 'tool'; toolId: string; instanceId?: string | undefined; ability?: Ability | undefined; skill?: Skill | undefined };
 
 export type SheetRollTarget =
   | ToolCheckTarget

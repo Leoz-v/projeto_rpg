@@ -5,6 +5,37 @@
     gap: 0.5rem;
   }
 
+  /* Shared longform reading structure for items, biographies and journals. */
+  .tidy-sheet-prose {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    > :first-child { margin-top: 0; }
+    > :last-child { margin-bottom: 0; }
+    p { margin: 0 0 0.55rem; }
+    h4, h5, h6 { margin: 0.8rem 0 0.3rem; }
+    blockquote { margin: 0.45rem 0 0.7rem; padding: 0.35rem 0.7rem; border-inline-start: 2px solid var(--t5e-color-palette-gold, #a68b53); font-style: italic; white-space: pre-wrap; }
+    hr { margin: 0.65rem 0; }
+    ul, ol { margin: 0.35rem 0 0.65rem; padding-inline-start: 1.4rem; }
+    ul { list-style-type: disc; }
+    ol { list-style-type: decimal; }
+    li + li { margin-top: 0.2rem; }
+  }
+
+  .tidy-prose-editor { gap: 0.25rem; width: 100%; }
+  .tidy-prose-toolbar { flex-wrap: wrap; gap: 0.2rem; }
+  .tidy-prose-preview-toggle { margin-inline-start: auto; }
+  .tidy-prose-preview { padding: 0.65rem; border: 1px solid var(--t5e-color-palette-gold, #a68b53); border-radius: 4px; }
+  .tidy-description-section { min-width: 0; }
+  .tidy-description-heading { gap: 0.35rem; }
+  .tidy-description-toggle { text-align: start; align-items: center; gap: 0.4rem; width: 100%; }
+  .tidy-description-toggle:disabled { opacity: 1; }
+  .tidy-description-content { padding: 0.4rem 0 0.65rem; overflow-wrap: anywhere; }
+  .tidy-copy-appearance {
+    border-top: 1px solid var(--t5e-color-palette-gold, #a68b53);
+    padding-top: 0.5rem;
+    summary { font-weight: 600; cursor: pointer; }
+  }
+
   /* Embedded content names, we can't inherit the styles */
   p > .embed-name {
     font-style: italic;

@@ -36,6 +36,28 @@ describe('browseCompendium', () => {
     expect(CompendiumQuerySchema.safeParse({ ...books, studioRevision: 'bad' }).success).toBe(false);
   });
 
+  it('filters declared loot classification and mundane rarity without reclassifying ordinary equipment', () => {
+    const catalog = ContentCatalogSchema.parse({
+      [id]: { id, kind: 'item', status: 'published', revision: 1, definition: { id: 'homebrew_flask', name: 'Frasco de jade', kind: 'gear', lootType: 'gem', lootSubtype: 'Lapidação antiga', rarity: 'rare' } },
+    });
+    const magic = ContentPayloadSchema.parse({ kind: 'item', definition: { id: 'homebrew_magic_art', name: 'Medalha', kind: 'magic_item', category: 'wondrous', lootType: 'art', rarity: 'uncommon' } });
+    expect(browseCompendium(srd, catalog, { ...all, category: 'items', itemKind: 'loot', itemLootType: 'gem', itemRarity: 'rare', query: 'lapidacao' }, [magic]).entries)
+      .toMatchObject([{ id: 'homebrew_flask', kind: 'Saque · Gema', facts: ['Lapidação antiga'] }]);
+    expect(browseCompendium(srd, catalog, { ...all, category: 'items', itemKind: 'magic_item', itemLootType: 'art' }, [magic]).entries)
+      .toMatchObject([{ id: 'homebrew_magic_art', kind: 'Saque · Objeto de arte' }]);
+    expect(browseCompendium(srd, undefined, { ...all, category: 'items', itemKind: 'loot', itemLootType: 'junk' }).total).toBe(100);
+    expect(browseCompendium(srd, undefined, { ...all, category: 'items', itemKind: 'loot', query: 'rope' }).entries.some(entry => entry.id === 'rope')).toBe(false);
+  });
+
+  it('combines consumable categories and subtypes for source and campaign entries', () => {
+    const published = ContentCatalogSchema.parse({ [id]: { id, kind:'item', status:'published', revision:1, definition:{ id:'homebrew_arrow', name:'Flecha especial', kind:'gear', consumable:true, consumableType:'ammo', consumableSubtype:'arrow' } } });
+    const query = { ...all, category:'items', itemKind:'consumable', itemConsumableType:'ammo', itemConsumableSubtype:'arrow' } as const;
+    expect(browseCompendium(srd,published,query).entries).toEqual(expect.arrayContaining([expect.objectContaining({id:'arrows'}),expect.objectContaining({id:'homebrew_arrow',kind:'Consumível · Munição',facts:['Flecha']})]));
+    expect(browseCompendium(srd,published,{...query,source:'homebrew'}).total).toBe(1);
+    expect(browseCompendium(srd,published,{...query,itemConsumableSubtype:'contact'}).total).toBe(0);
+    expect(browseCompendium(srd,published,{...all,category:'items',itemKind:'consumable',itemConsumableType:'food',query:'rations'}).entries).toMatchObject([{id:'rations',kind:'Consumível · Provisão / Comida'}]);
+    expect(browseCompendium(srd,published,{...all,category:'items',itemKind:'consumable',itemConsumableType:'potion',query:'potion of healing'}).entries).toMatchObject([{id:'potion_of_healing'}]);
+  });
   it('combines accent-insensitive queries, source and category', () => {
     const published = publication('Frasco do Dragão', 1);
     const query = { ...all, query: 'DRAGAO frasco', category: 'items', source: 'campaign' } as const;

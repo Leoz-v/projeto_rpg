@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AbilitySchema, DamageSchema, DiceSchema, FeetSchema, IdSchema, TextSchema, WeaponMasterySchema, WeaponPropertySchema } from './common';
 import { EffectSchema } from './effect';
-import { ItemUseSchema } from './item-use';
+import { ItemActivitiesSchema, ItemUseSchema } from './item-use';
 import { SummonSchema } from './summon';
 
 /**
@@ -29,6 +29,8 @@ const itemBase = {
   id: IdSchema,
   name: TextSchema,
   description: z.string().optional(),
+  /** Texto opcional para compartilhar no chat; não é uma ação nem uma regra. */
+  chatDescription: z.string().max(2000).optional(),
   weight: z.number().nonnegative().optional(),
   cost: CostSchema.optional(),
   /** Vendido em lote: `weight` e `cost` valem para este número de unidades (ex.: 20 flechas). */
@@ -40,6 +42,9 @@ const itemBase = {
 export const WeaponRangeSchema = z
   .strictObject({ normal: FeetSchema.positive(), long: FeetSchema.positive() })
   .refine((r) => r.long >= r.normal, { message: 'alcance longo menor que o normal' });
+
+/** Alcance explícito de uma arma corpo a corpo, em pés (inclui qualquer propriedade reach). */
+export const WeaponReachSchema = FeetSchema.positive().max(500);
 
 export const WeaponSchema = z
   .strictObject({
@@ -53,6 +58,7 @@ export const WeaponSchema = z
     versatileDice: DiceSchema.optional(),
     /** Alcance, obrigatório com `range` ou `thrown`. */
     range: WeaponRangeSchema.optional(),
+    reach: WeaponReachSchema.optional(),
     mastery: WeaponMasterySchema,
     /** Munição usada, obrigatória com a propriedade `ammunition` (id de item). */
     ammunition: IdSchema.optional(),
@@ -68,11 +74,19 @@ export const WeaponSchema = z
     if ((has('range') || has('thrown')) !== (w.range !== undefined)) {
       ctx.addIssue({ code: 'custom', path: ['range'], message: 'range exige (e é exigido por) range ou thrown' });
     }
+    if (w.reach !== undefined && w.attackKind !== 'melee') {
+      ctx.addIssue({ code: 'custom', path: ['reach'], message: 'Alcance corpo a corpo exige arma corpo a corpo' });
+    }
     if (has('ammunition') !== (w.ammunition !== undefined)) {
       ctx.addIssue({ code: 'custom', path: ['ammunition'], message: 'ammunition exige (e é exigido por) a propriedade ammunition' });
     }
   });
 export type Weapon = z.infer<typeof WeaponSchema>;
+
+/** Um valor declarado substitui o alcance padrão de 5 ft (10 ft com reach). */
+export function weaponReach(weapon: Pick<Weapon, 'attackKind' | 'properties' | 'reach'>): number {
+  return weapon.attackKind === 'melee' ? weapon.reach ?? (weapon.properties.includes('reach') ? 10 : 5) : 0;
+}
 
 /**
  * Armadura e escudo. A CA vem dos efeitos (`set_base_ac` para armaduras,
@@ -91,12 +105,16 @@ export type Armor = z.infer<typeof ArmorSchema>;
  * Ferramenta. Cada variante (um jogo, um instrumento) exige proficiência
  * própria e é um item à parte; o id é o mesmo usado em `grant_proficiency`.
  */
+/** Bônus próprio do teste desta ferramenta, nunca um efeito global nem fórmula arbitrária. */
+export const ToolCheckBonusSchema = z.int().min(-20).max(20);
+
 export const ToolSchema = z.strictObject({
   ...itemBase,
   kind: z.literal('tool'),
   category: z.enum(['artisan', 'gaming_set', 'musical_instrument', 'other']),
   /** Atributo dos testes feitos com a ferramenta. */
   ability: AbilitySchema,
+  checkBonus: ToolCheckBonusSchema.optional(),
   /** Usos com a ação Utilize e suas CDs, como publicados. */
   utilize: TextSchema,
   /** O que a ferramenta permite fabricar, como publicado (nomes de item ou categorias). */
@@ -104,14 +122,48 @@ export const ToolSchema = z.strictObject({
 });
 export type Tool = z.infer<typeof ToolSchema>;
 
+export const RaritySchema = z.enum(['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact']);
+export type Rarity = z.infer<typeof RaritySchema>;
+
+/** Classificação narrativa de saque; não muda o tipo físico nem os efeitos. */
+export const LootTypeSchema = z.enum(['art', 'gear', 'gem', 'junk', 'material', 'resource', 'trade', 'treasure']);
+export type LootType = z.infer<typeof LootTypeSchema>;
+const lootFields = {
+  lootType: LootTypeSchema.optional(),
+  lootSubtype: z.string().trim().min(1).max(100).optional(),
+};
+
+/** Taxonomia narrativa de consumíveis (Tidy/5e); não altera a mecânica de uso. */
+export const ConsumableTypeSchema = z.enum(['ammo', 'potion', 'poison', 'food', 'scroll', 'wand', 'rod', 'trinket', 'wondrous']);
+export type ConsumableType = z.infer<typeof ConsumableTypeSchema>;
+export const ConsumableSubtypeSchema = z.enum(['arrow', 'crossbowBolt', 'energyCell', 'firearmBullet', 'slingBullet', 'blowgunNeedle', 'contact', 'ingested', 'inhaled', 'injury']);
+export type ConsumableSubtype = z.infer<typeof ConsumableSubtypeSchema>;
+export const CONSUMABLE_SUBTYPES: Partial<Record<ConsumableType, readonly ConsumableSubtype[]>> = {
+  ammo: ['arrow', 'crossbowBolt', 'energyCell', 'firearmBullet', 'slingBullet', 'blowgunNeedle'],
+  poison: ['contact', 'ingested', 'inhaled', 'injury'],
+};
+const consumableFields = {
+  consumableType: ConsumableTypeSchema.optional(),
+  consumableSubtype: ConsumableSubtypeSchema.optional(),
+};
+function validateConsumableType(item: { consumable: boolean; consumableType?: ConsumableType | undefined; consumableSubtype?: ConsumableSubtype | undefined; lootType?: LootType | undefined; trinket?: number | undefined }, ctx: z.RefinementCtx) {
+  if (item.consumableType !== undefined && (!item.consumable || item.lootType || item.trinket !== undefined)) ctx.addIssue({ code: 'custom', path: ['consumableType'], message: 'Categoria exige item consumível que não seja saque' });
+  if (item.consumableSubtype !== undefined && (!item.consumableType || !CONSUMABLE_SUBTYPES[item.consumableType]?.includes(item.consumableSubtype))) ctx.addIssue({ code: 'custom', path: ['consumableSubtype'], message: 'Subtipo incompatível com a categoria de consumível' });
+}
+
 /** Qualquer outro item: equipamento de aventura, poção, item maravilhoso. */
 export const GearSchema = z.strictObject({
   ...itemBase,
   kind: z.literal('gear'),
+  ...lootFields,
+  ...consumableFields,
+  /** Raridade narrativa de um saque mundano, sem transformá-lo em item mágico. */
+  rarity: RaritySchema.optional(),
   /** Consumido ao usar (poções, pergaminhos, munição). */
   consumable: z.boolean().default(false),
   /** O que acontece ao usar (nota 0074). */
   use: ItemUseSchema.optional(),
+  activities: ItemActivitiesSchema.optional(),
   /** Foco de conjuração: arcano (Feiticeiro, Bruxo, Mago), druídico (Druida, Patrulheiro) ou símbolo sagrado (Clérigo, Paladino). */
   focus: z.enum(['arcane', 'druidic', 'holy_symbol']).optional(),
   /** Conteúdo de um pacote (Explorer's Pack etc.), em unidades. */
@@ -137,13 +189,21 @@ export const GearSchema = z.strictObject({
   service: z.strictObject({ per: z.enum(['day', 'mile']).optional() }).optional(),
   /** Bugiganga (nota 0131): a linha da tabela Trinkets, de 1 a 100 (o 00 do d100). */
   trinket: z.int().min(1).max(100).optional(),
+}).superRefine((item, ctx) => {
+  validateConsumableType(item, ctx);
+  if (item.consumableType && (item.service || item.mount || item.vehicle)) ctx.addIssue({ code: 'custom', path: ['consumableType'], message: 'Serviços, montarias e veículos não são consumíveis físicos' });
+  const loot = item.lootType !== undefined || item.trinket !== undefined;
+  if (!loot && item.lootSubtype !== undefined) ctx.addIssue({ code: 'custom', path: ['lootSubtype'], message: 'Subtipo exige uma classificação de saque' });
+  if (!loot && item.rarity !== undefined) ctx.addIssue({ code: 'custom', path: ['rarity'], message: 'Raridade mundana exige uma classificação de saque' });
+  if (loot && (item.service || item.mount || item.vehicle)) ctx.addIssue({ code: 'custom', path: ['lootType'], message: 'Serviços, montarias e veículos não são saque físico' });
+  if (item.activities?.some(a => a.use.charges !== undefined)) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Equipamento comum não tem cargas' });
+  if (item.activation !== 'attuned' && item.activities?.some(a => a.activation === 'attuned')) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Atividade exige sintonização, mas o item não a permite' });
+  if (item.service && item.activities?.length) ctx.addIssue({ code: 'custom', path: ['activities'], message: 'Serviço não entra no inventário' });
 });
 export type Gear = z.infer<typeof GearSchema>;
 
 // --- Itens mágicos ----------------------------------------------------------
 
-export const RaritySchema = z.enum(['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact']);
-export type Rarity = z.infer<typeof RaritySchema>;
 
 export const MagicItemCategorySchema = z.enum(['armor', 'weapon', 'wondrous', 'potion', 'ring', 'rod', 'scroll', 'staff', 'wand']);
 
@@ -180,6 +240,7 @@ export const MagicVariantSchema = z.strictObject({
   effects: z.array(EffectSchema).default([]),
   /** O uso desta variante, no lugar do uso do item. */
   use: ItemUseSchema.optional(),
+  activities: ItemActivitiesSchema.optional(),
   /** Pergaminho de magia (nota 0076): o círculo, a CD e o bônus de ataque. A magia fica na entrada do inventário. */
   scroll: z.strictObject({ level: z.int().min(0).max(9), saveDc: z.int().min(1).max(40), attackBonus: z.int().min(0).max(20) }).optional(),
   /** A invocação desta variante, no lugar da do item (as Figurines of Wondrous Power; nota 0119). */
@@ -209,6 +270,8 @@ export const MagicItemSchema = z
   .strictObject({
     ...itemBase,
     kind: z.literal('magic_item'),
+    ...lootFields,
+    ...consumableFields,
     category: MagicItemCategorySchema,
     /** Ausente quando a raridade vem da variante. */
     rarity: RaritySchema.optional(),
@@ -238,10 +301,25 @@ export const MagicItemSchema = z
     consumable: z.boolean().default(false),
     /** O que acontece ao usar (nota 0074). */
     use: ItemUseSchema.optional(),
+    activities: ItemActivitiesSchema.optional(),
     /** As criaturas que o item invoca (nota 0119). Num item com cargas, cada invocação gasta uma; num consumível, uma unidade. */
     summon: SummonSchema.optional(),
   })
   .superRefine((m, ctx) => {
+    validateConsumableType(m, ctx);
+    if (m.consumableType && (m.base || m.category === 'weapon' || m.category === 'armor')) ctx.addIssue({ code: 'custom', path: ['consumableType'], message: 'Classificação de consumível exige item independente de arma ou armadura' });
+    if (m.lootType && (m.category !== 'wondrous' || m.base || m.consumable)) ctx.addIssue({ code: 'custom', path: ['lootType'], message: 'Saque mágico deve ser um item maravilhoso sem base nem consumo' });
+    if (m.lootSubtype && !m.lootType) ctx.addIssue({ code: 'custom', path: ['lootSubtype'], message: 'Subtipo exige uma classificação de saque' });
+    for (const [index, activity] of (m.activities ?? []).entries()) {
+      if (activity.activation === 'attuned' && !m.attunement) ctx.addIssue({ code: 'custom', path: ['activities',index,'activation'], message: 'Item não permite sintonização' });
+      if (activity.use.charges !== undefined && (!m.charges || (activity.use.maxCharges ?? activity.use.charges) > m.charges.max)) ctx.addIssue({ code: 'custom', path: ['activities',index,'use','charges'], message: 'Custo acima da reserva de cargas do item' });
+    }
+    for (const [variantIndex, variant] of m.variants.entries()) {
+      for (const [index, activity] of (variant.activities ?? []).entries()) {
+        if (activity.activation === 'attuned' && !m.attunement) ctx.addIssue({ code: 'custom', path: ['variants',variantIndex,'activities',index,'activation'], message: 'Item não permite sintonização' });
+        if (activity.use.charges !== undefined && (!m.charges || (activity.use.maxCharges ?? activity.use.charges) > m.charges.max)) ctx.addIssue({ code: 'custom', path: ['variants',variantIndex,'activities',index,'use','charges'], message: 'Custo acima da reserva de cargas do item' });
+      }
+    }
     if ((m.rarity === undefined) === (m.variants.length === 0)) {
       ctx.addIssue({ code: 'custom', path: ['rarity'], message: 'raridade no item ou nas variantes (exatamente um)' });
     }
@@ -261,3 +339,18 @@ export const ItemSchema = z.discriminatedUnion('kind', [WeaponSchema, ArmorSchem
 export type Item = z.infer<typeof ItemSchema>;
 /** Item como escrito no JSON, antes dos valores padrão. */
 export type ItemInput = z.input<typeof ItemSchema>;
+
+/** Bugigangas antigas já eram saque, sem precisar reclassificar o catálogo. */
+export function lootTypeOf(item: Item | undefined): LootType | undefined {
+  if (item?.kind === 'gear') return item.lootType ?? (item.trinket === undefined ? undefined : 'junk');
+  if (item?.kind === 'magic_item') return item.lootType;
+  return undefined;
+}
+
+/** A categoria mágica antiga continua sendo válida sem migração de campanhas. */
+export function consumableTypeOf(item: Item | undefined): ConsumableType | undefined {
+  if (!item || (item.kind !== 'gear' && item.kind !== 'magic_item') || !item.consumable || lootTypeOf(item)) return undefined;
+  if (item.consumableType) return item.consumableType;
+  if (item.kind === 'magic_item' && (item.category === 'potion' || item.category === 'scroll' || item.category === 'wand' || item.category === 'rod' || item.category === 'wondrous')) return item.category;
+  return undefined;
+}

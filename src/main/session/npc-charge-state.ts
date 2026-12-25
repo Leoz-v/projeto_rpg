@@ -1,6 +1,6 @@
 import { recordedDiceTerms } from './damage-playback';
-import { availableCharges, chargedItem, lastChargeOutcome, rollDice, usedItemName, type Inventory, type InventoryEntry } from 'rules-engine';
-import { type ChatEntry, type PatchOp, toPointer } from '../../shared/protocol';
+import { activityUsesAfterRecovery, availableCharges, chargedItem, lastChargeOutcome, rollDice, usedItemName, type Inventory, type InventoryEntry } from 'rules-engine';
+import { type ChatEntry, type PatchOp, type Token, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 import { validateTransferredInventory } from './inventory-transfer';
 import type { createEnvironmentRollBudget } from './environment-rolls';
@@ -64,15 +64,45 @@ export function npcDawnChargeRecovery(ctx: SessionContext, playerId: string, bud
       const roll = budget.roll(result);
       rolls.push(roll ? { ...roll, ...recordedDiceTerms(result.expression, result.rolls) } : undefined);
     }
+    const activityNotes = recoverNpcActivities(ctx, inventory, 'dawn');
+    if (activityNotes.length) changed = true;
+    // Preserve each charge roll's index before appending activity notes.
+    notes.push(...activityNotes);
     if (changed) {
       ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'npcInventory'), value: { ...previous, revision: previous.revision + 1, inventory: validateTransferredInventory(inventory) } });
       for (let offset = 0; offset < notes.length; offset += 50) {
         const inventoryRolls = rolls.slice(offset, offset + 50).filter(roll => roll !== undefined);
         ops.push(ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id,
-          monsterName: token.name, actionName: 'Cargas ao amanhecer', privateInventory: true,
+          monsterName: token.name, actionName: activityNotes.length ? 'Cargas e usos ao amanhecer' : 'Cargas ao amanhecer', privateInventory: true,
           notes: notes.slice(offset, offset + 50), ...(inventoryRolls.length ? { inventoryRolls } : {}) }));
       }
     }
   }
+  return ops;
+}
+
+/** O mesmo cálculo de recuperação das cópias de personagens, sem saldo fictício. */
+function recoverNpcActivities(ctx: SessionContext, inventory: Inventory, kind: 'short' | 'long' | 'dawn'): string[] {
+  const notes: string[] = [];
+  const recover = (entry: InventoryEntry): InventoryEntry => {
+    const item = ctx.deps.item(entry.itemId);
+    if (!item || !entry.activityUsesSpent || ctx.deps.itemProblems(entry).length) return entry;
+    const result = activityUsesAfterRecovery(item, entry, kind);
+    notes.push(...result.recovered.map(row => (item.name + ': ' + row.name + ' +' + String(row.amount) + ' (' + String(row.available) + '/' + String(row.max) + ')').slice(0, 200)));
+    return result.entry;
+  };
+  inventory.items = inventory.items.map(recover);
+  if (inventory.containers) inventory.containers = inventory.containers.map(container => ({ ...container, shell: recover(container.shell), items: container.items.map(recover) }));
+  return notes;
+}
+
+export function npcRestActivityRecovery(ctx: SessionContext, playerId: string, token: Token, kind: 'short' | 'long'): PatchOp[] {
+  const previous = token.npcInventory;
+  if (!previous || token.characterId !== null || token.monsterId === null || token.summon !== null) return [];
+  const inventory = structuredClone(previous.inventory);
+  const notes = recoverNpcActivities(ctx, inventory, kind);
+  if (!notes.length) return [];
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'npcInventory'), value: { ...previous, revision: previous.revision + 1, inventory: validateTransferredInventory(inventory) } }];
+  for (let offset = 0; offset < notes.length; offset += 50) ops.push(ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: 'Usos recuperados no descanso', privateInventory: true, notes: notes.slice(offset, offset + 50) }));
   return ops;
 }

@@ -1,3 +1,7 @@
+import { CONSUMABLE_SUBTYPE_LABEL, CONSUMABLE_TYPE_LABEL } from '../../../../shared/consumable-presentation';
+import { SKILL_LABEL } from '../sheet-labels';
+import { variantKey, type JsonSchema } from './schema-form';
+
 /**
  * Rótulos em pt-BR do formulário gerado do schema (nota 0234). O que não está
  * aqui aparece com o identificador legível ("flat bonus"); a lista cresce com
@@ -10,7 +14,7 @@ const FIELDS: Record<string, string> = {
   effect: 'Efeito', effects: 'Efeitos', feature: 'Característica', featId: 'Talento', count: 'Quantidade',
   options: 'Opções', pick: 'Escolher', from: 'Entre', ability: 'Atributo', abilities: 'Atributos', amount: 'Quantidade',
   max: 'Máximo', type: 'Tipo', target: 'Alvo', value: 'Valor', damageType: 'Tipo de dano', condition: 'Condição',
-  sense: 'Sentido', range: 'Alcance (ft)', when: 'Quando', note: 'Observação', uses: 'Usos', recharge: 'Recarga',
+  sense: 'Sentido', range: 'Alcance (ft)', when: 'Quando', note: 'Observação', uses: 'Usos', recovery: 'Recuperação', recharge: 'Recarga',
   spellId: 'Magia', categories: 'Categorias', category: 'Categoria', mode: 'Modo', dice: 'Dados', bonus: 'Bônus',
   base: 'Base', dexCap: 'Limite de DES', skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
   per: 'Recupera em', label: 'Rótulo', reminder: 'Lembrete', on: 'Momento', radius: 'Raio (ft)', resource: 'Recurso',
@@ -23,8 +27,9 @@ const FIELDS: Record<string, string> = {
   lists: 'Listas de magias', maxLevel: 'Nível máximo', classId: 'Classe', school: 'Escola', ritual: 'Ritual',
   group: 'Grupo', requires: 'Exige', boost: 'Reforço', limits: 'Limites', maxCr: 'ND máximo', fly: 'Voo',
   castingTime: 'Tempo de conjuração', components: 'Componentes', verbal: 'Verbal', somatic: 'Somático', material: 'Material',
+  materialRequirements: 'Suprimentos materiais', costGp: 'Valor mínimo do lote (PO)', consumed: 'Consumido ao conjurar',
   duration: 'Duração', concentration: 'Concentração', classes: 'Classes', cantripUpgrade: 'Melhoria do truque',
-  reaction: 'Reação', resolution: 'Partes da resolução', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
+  reaction: 'Reação', resolution: 'Partes da resolução', parts: 'Partes da atividade', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
   spellIds: 'Magias', rangeFeet: 'Alcance (ft)', length: 'Comprimento (ft)', width: 'Largura (ft)', height: 'Altura (ft)',
   size: 'Tamanho', origin: 'Origem',
   animation: 'Animação no mapa', motion: 'Movimento', look: 'Aparência de', color: 'Cor',
@@ -33,9 +38,11 @@ const FIELDS: Record<string, string> = {
   languages: 'Idiomas', telepathy: 'Telepatia (ft)', gear: 'Equipamento', cr: 'Nível de desafio', xp: 'XP', lairXp: 'XP no covil',
   notes: 'Notas', traits: 'Traços', legendaryActionUses: 'Ações lendárias por rodada', lairCount: 'No covil', actions: 'Ações',
   walk: 'Caminhada (ft)', swim: 'Natação (ft)', climb: 'Escalada (ft)', burrow: 'Escavação (ft)', hover: 'Flutuar',
-  itemId: 'Item', quantity: 'Quantidade', becomes: 'Pode se tornar', limit: 'Limite de usos', toHit: 'Bônus de ataque',
+  itemId: 'Item', baseItemId: 'Item base', variantId: 'Variante', currency: 'Moedas', items: 'Equipamento', quantity: 'Quantidade', becomes: 'Pode se tornar', limit: 'Limite de usos', toHit: 'Bônus de ataque',
   reach: 'Alcance corpo a corpo (ft)', longRange: 'Alcance longo (ft)', dc: 'CD', activation: 'Ativação', attackKind: 'Tipo de ataque',
-  onHitConditions: 'Condições ao acertar', onFailConditions: 'Condições na falha', onSuccess: 'No sucesso', spells: 'Magias',
+  damage: 'Dano', healing: 'Cura', perSlot: 'Por círculo adicional', addModifier: 'Somar modificador de conjuração',
+  onFailEffects: 'Efeitos na falha', conditionsEnd: 'Fim das condições', conditionChoice: 'Escolher condição', temporary: 'Pontos de vida temporários',
+  endConditions: 'Condições removidas', onHitConditions: 'Condições ao acertar', onFailConditions: 'Condições na falha', onSuccess: 'No sucesso', spells: 'Magias',
   multiattack: 'Ataques múltiplos', damageTypes: 'Tipos de dano', conditions: 'Condições',
   severity: 'Gravidade', trigger: 'Gatilho', targets: 'Alvo', resets: 'Volta a valer', notice: 'Só avisa ao disparar',
   hits: 'Vezes que o dano entra', failNote: 'Na falha, também', tiers: 'Faixas de nível', every: 'Repete', apply: 'Efeito',
@@ -49,14 +56,23 @@ const FIELDS: Record<string, string> = {
   recuperation: 'Recuperação', endedBy: 'Magias que acabam', ointment: 'Pomada', doses: 'Doses', spread: 'Contágio',
   successes: 'Sucessos para acabar', exhaustionSteps: 'Exaustão por falha', immuneAfter: 'Imune depois', days: 'Dias', at: 'Quando',
   // Itens (nota 0248)
+  chatDescription: 'Descrição de Chat',
+  consumableType: 'Categoria de consumível', consumableSubtype: 'Subtipo de consumível',
+  lootType: 'Categoria de saque', lootSubtype: 'Subtipo de saque', trinket: 'Entrada na tabela de bugigangas',
   attunement: 'Sintonização', rarity: 'Raridade', charges: 'Cargas', variants: 'Variantes', casting: 'Conjuração pelo item',
-  consumable: 'Consumível', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
+  consumable: 'Consumível', activities: 'Atividades de uso', costs: 'Custos adicionais', resourceId: 'Identificador do recurso', time: 'Tempo de ativação', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
+  checkBonus: 'Bônus próprio de teste',
   mastery: 'Maestria', ammunition: 'Munição', versatileDice: 'Dano com duas mãos', regain: 'Recuperação',
   regainDice: 'Dados recuperados ao amanhecer', lastCharge: 'Ao gastar a última carga', scroll: 'Pergaminho',
 };
 
 const VALUES: Record<string, string> = {
+  ...CONSUMABLE_TYPE_LABEL, ...CONSUMABLE_SUBTYPE_LABEL,
   // Itens (nota 0248)
+  art: 'Objeto de arte', gem: 'Gema', junk: 'Bugiganga', trade: 'Mercadoria', treasure: 'Tesouro',
+  skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
+  proficient: 'Proficiente', expertise: 'Especialização',
+  material: 'Material do inventário', spell_slot: 'Espaço de magia', pact_slot: 'Espaço de Pacto',
   carried: 'Carregado', equipped: 'Equipado', attuned: 'Sintonizado', weapon: 'Arma', armor: 'Armadura', gear: 'Equipamento',
   magic_item: 'Item mágico', common: 'Comum', uncommon: 'Incomum', rare: 'Raro', very_rare: 'Muito raro', artifact: 'Artefato',
   wondrous: 'Item maravilhoso', potion: 'Poção', ring: 'Anel', rod: 'Bastão', staff: 'Cajado', wand: 'Varinha',
@@ -68,7 +84,7 @@ const VALUES: Record<string, string> = {
   // Efeitos mais comuns
   flat_bonus: 'Bônus fixo', set_base_ac: 'CA base', advantage: 'Vantagem', disadvantage: 'Desvantagem',
   resistance: 'Resistência', vulnerability: 'Vulnerabilidade', immunity: 'Imunidade', grant_proficiency: 'Proficiência concedida',
-  grant_spell: 'Magia concedida', grant_sense: 'Sentido', grant_speed: 'Deslocamento extra', set_minimum_score: 'Valor mínimo de atributo',
+  equipment: 'Concessão de equipamento', grant_spell: 'Magia concedida', grant_sense: 'Sentido', grant_speed: 'Deslocamento extra', set_minimum_score: 'Valor mínimo de atributo',
   condition: 'Condição', half_proficiency: 'Meia proficiência', resource: 'Recurso', feature_use: 'Uso de característica',
   reminder: 'Lembrete', d20_rule: 'Regra do d20', d20_bonus: 'Bônus no d20', extra_damage: 'Dano extra',
   damage_reduction: 'Redução de dano', crit_range: 'Margem de crítico', rest_recovery: 'Recuperação no descanso',
@@ -100,13 +116,13 @@ const VALUES: Record<string, string> = {
   projectile: 'Projétil', missiles: 'Vários projéteis em curva', arrow_shot: 'Flecha', blade: 'Lâmina', impact_only: 'Só o impacto',
   no_animation: 'Sem animação',
   // Ações de criatura
-  text: 'Texto', reaction: 'Reação', action: 'Ação', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
+  text: 'Texto', reaction: 'Reação', action: 'Ação', bonus: 'Ação bônus', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
   // Perigos, maldições e contágios
   hazard: 'Perigo', environment: 'Ambiente', fear: 'Medo', mental_stress: 'Estresse mental', need: 'Necessidade',
   fall: 'Queda', exhaustion: 'Exaustão', ongoing: 'Contínuo', note: 'Aviso', curse: 'Maldição', contagion: 'Contágio',
   burning: 'Em chamas', suffocating: 'Sufocando', dehydration: 'Desidratação', malnutrition: 'Desnutrição', suffocation: 'Sufocamento',
   creature: 'Quem a dispara', dawn: 'Amanhecer', contact: 'Contato', always: 'Sempre', unless_underwater: 'Fora d’água',
-  none: 'Nada', short: 'Curto', long: 'Longo', turn: 'Turno', minute: 'Minuto', hour: 'Hora', day: 'Dia',
+  manual: 'Manual', none: 'Nada', short: 'Curto', long: 'Longo', turn: 'Turno', minute: 'Minuto', hour: 'Hora', day: 'Dia',
   // Áreas
   sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone', line: 'Linha', cube: 'Cubo', emanation: 'Emanação', point: 'Ponto', self: 'Você',
   // Descansos e sentidos
@@ -122,5 +138,16 @@ export const fieldLabel = (key: string): string => FIELDS[key] ?? humanize(key);
 /** O rótulo de um valor fixo (tipo de efeito, enum). */
 export const valueLabel = (value: unknown): string => {
   const text = String(value);
-  return VALUES[text] ?? humanize(text);
+  return VALUES[text] ?? (Object.hasOwn(SKILL_LABEL,text) ? SKILL_LABEL[text as keyof typeof SKILL_LABEL] : undefined) ?? humanize(text);
 };
+
+/** Distinguish the native categories of a discriminated effect without
+ * displaying six indistinguishable proficiency options. */
+export function variantLabel(variant: JsonSchema, discriminator: string | undefined, index: number): string {
+  if (variant.title) return variant.title;
+  const key = variantKey(variant, discriminator, index);
+  const category = variant.properties?.category?.const;
+  return key === 'grant_proficiency' && typeof category === 'string'
+    ? valueLabel(key) + ': ' + valueLabel(category)
+    : valueLabel(key);
+}

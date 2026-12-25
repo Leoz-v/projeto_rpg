@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { adjustmentEnabled, isToggleableAdjustment } from '../../shared/adjustment-state';
-import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
+import { validWizardPreparation, hasActivityUses, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed, EMPTY_INVENTORY, type InventoryEntry } from './context';
 import { cancelCharacterRoll } from './roll-requests';
@@ -191,13 +191,15 @@ export function inventoryEntry(ctx: SessionContext, character: SessionCharacter,
  */
 export function addItem(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inventory.add'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
+  if (data.identification !== undefined) ctx.requireGm(role);
   const problems = ctx.deps.itemProblems(data);
   if (problems.length > 0) throw violation(problems[0] ?? 'Item inválido');
   const quantity = data.quantity ?? 1;
   const items = character.inventory.items;
+  const separate = hasActivityUses(ctx.deps.item(data.itemId), data.variantId);
   // Cada item com cargas é uma entrada: duas varinhas não dividem as cargas.
-  const same = chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
-    (e) => e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
+  const same = separate || data.identification !== undefined || chargedItem(ctx.deps.item(data.itemId)) ? -1 : items.findIndex(
+    (e) => e.identification === undefined && e.appearance === undefined && e.trainingOverride === undefined && e.toolProficiencyOverride === undefined && e.itemId === data.itemId && e.baseItemId === data.baseItemId && e.variantId === data.variantId && e.spellId === data.spellId && !e.equipped && !e.attuned,
   );
   const existing = items[same];
   if (existing) {
@@ -205,10 +207,11 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
     if (total > MAX_ITEM_QUANTITY) throw violation(`No máximo ${MAX_ITEM_QUANTITY} unidades por item`);
     return [{ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items', String(same), 'quantity'), value: total }];
   }
-  if (items.length + (character.inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0) >= MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
+  if (items.length + (character.inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0) + (separate ? quantity : 1) > MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
   const entry: InventoryEntry = {
     instanceId: ctx.deps.newId(),
     itemId: data.itemId,
+    ...(data.identification === undefined ? {} : { identification: data.identification }),
     ...(data.baseItemId !== undefined ? { baseItemId: data.baseItemId } : {}),
     ...(data.variantId !== undefined ? { variantId: data.variantId } : {}),
     ...(data.spellId !== undefined ? { spellId: data.spellId } : {}),
@@ -216,7 +219,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
     equipped: false,
     attuned: false,
   };
-  return [{ op: 'add', path: toPointer('characters', character.id, 'inventory', 'items', '-'), value: entry }];
+  return Array.from({ length: separate ? quantity : 1 }, (_, index): PatchOp => ({ op: 'add', path: toPointer('characters', character.id, 'inventory', 'items', '-'), value: separate ? { ...entry, quantity: 1, instanceId: index === 0 ? entry.instanceId : ctx.deps.newId() } : entry }));
 }
 
 /** Tira `quantity` unidades (padrão: a entrada inteira). */
@@ -235,11 +238,39 @@ export function removeItem(ctx: SessionContext, playerId: string, role: Role, da
  */
 export function updateItem(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inventory.update'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
-  const { index } = inventoryEntry(ctx, character, data.instanceId);
+  const { entry, index } = inventoryEntry(ctx, character, data.instanceId);
   const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
   const ops: PatchOp[] = [];
+  if (data.identification !== undefined) {
+    ctx.requireGm(role);
+    if (!isDeepStrictEqual(entry.identification ?? null, data.expectedIdentification)) throw violation('A identificação mudou. Revise antes de salvar.');
+    ops.push({ op: entry.identification ? 'replace' : 'add', path: path + '/identification', value: data.identification });
+  }
+  if (data.trainingOverride !== undefined) {
+    ctx.requireGm(role);
+    if ((entry.trainingOverride ?? null) !== data.expectedTrainingOverride) throw violation('O treinamento mudou; revise antes de salvar.');
+    if (data.trainingOverride === null) {
+      if (entry.trainingOverride !== undefined) ops.push({ op: 'remove', path: path + '/trainingOverride' });
+    } else {
+      const item = ctx.deps.item(entry.itemId);
+      const physicalKind = item?.kind === 'magic_item' ? item.base?.kind : item?.kind;
+      if ((physicalKind !== 'weapon' && physicalKind !== 'armor') || ctx.deps.itemProblems(entry).length) throw violation('Apenas uma arma, armadura ou escudo válido possui treinamento próprio.');
+      ops.push({ op: entry.trainingOverride === undefined ? 'add' : 'replace', path: path + '/trainingOverride', value: data.trainingOverride });
+    }
+  }
+  if (data.toolProficiencyOverride !== undefined) {
+    ctx.requireGm(role);
+    if ((entry.toolProficiencyOverride ?? null) !== data.expectedToolProficiencyOverride) throw violation('A proficiência mudou; revise antes de salvar.');
+    if (data.toolProficiencyOverride === null) {
+      if (entry.toolProficiencyOverride !== undefined) ops.push({ op: 'remove', path: path + '/toolProficiencyOverride' });
+    } else {
+      if (ctx.deps.item(entry.itemId)?.kind !== 'tool' || ctx.deps.itemProblems(entry).length) throw violation('Apenas uma ferramenta válida possui proficiência de ferramenta.');
+      ops.push({ op: entry.toolProficiencyOverride === undefined ? 'add' : 'replace', path: path + '/toolProficiencyOverride', value: data.toolProficiencyOverride });
+    }
+  }
   if (data.equipped !== undefined) ops.push({ op: 'replace', path: `${path}/equipped`, value: data.equipped });
   if (data.attuned !== undefined) ops.push({ op: 'replace', path: `${path}/attuned`, value: data.attuned });
+  if (data.quantity !== undefined && data.quantity !== 1 && hasActivityUses(ctx.deps.item(entry.itemId), entry.variantId)) throw violation('Cada cópia tem seus próprios usos');
   if (data.quantity !== undefined) ops.push({ op: 'replace', path: `${path}/quantity`, value: data.quantity });
   if (data.pact !== undefined) ops.push(...pactOps(ctx, character, data.instanceId, data.pact));
   return withCharacterExploredOps(ctx, character.id, ops);

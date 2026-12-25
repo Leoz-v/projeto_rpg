@@ -1,6 +1,7 @@
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
+import { consumableTypeOf, lootTypeOf } from 'rules-engine/schemas';
 import {
   CONTENT_KIND_LABEL,
   HomebrewRestoreConditionSchema,
@@ -82,6 +83,8 @@ const ITEM_KIND_GROUPS: readonly { label: string; options: readonly (readonly [H
     label: 'Equipamento e ferramentas',
     options: [
       ['gear', 'Equipamento simples'],
+      ['loot', 'Saque mundano (gema, arte, mercadoria…)'],
+      ['magic-loot', 'Saque mágico'],
       ['tool', 'Ferramenta mundana'],
     ],
   },
@@ -101,6 +104,8 @@ const ITEM_KIND_GROUPS: readonly { label: string; options: readonly (readonly [H
   {
     label: 'Poções e consumíveis',
     options: [
+      ['consumable', 'Consumível mundano'],
+      ['magic-consumable', 'Consumível mágico'],
       ['healing', 'Poção mágica de cura'],
       ['restoration', 'Poção de restauração'],
       ['slot-recovery', 'Poção de recuperação de espaço de magia'],
@@ -162,6 +167,8 @@ async function sendIntentResult(intent: Intent): Promise<TidyItemDefinitionSaveR
 
 function itemModelHint(kind: HomebrewItemKind): string | null {
   switch (kind) {
+    case 'consumable': case 'magic-consumable': return 'Escolha a categoria, subtipo e atividades de uso na ficha nativa de regras.';
+    case 'loot': case 'magic-loot': return 'Escolha a categoria, subtipo, raridade e preço na ficha nativa de regras.';
     case 'weapon': return 'Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.';
     case 'armor-light':
     case 'armor-medium':
@@ -367,6 +374,7 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
               <label className="stack">
                 Tipo inicial
                 <select
+                  aria-label="Tipo inicial"
                   value={itemKind}
                   disabled={disabled}
                   onChange={event => {
@@ -572,7 +580,7 @@ export function HomebrewWindow({
   const itemSheetRecord = itemDraftRecord ?? (selectedItemId ? publishedItemsMap[selectedItemId] : undefined);
   const openContentRecord = openContentId ? view.state.content?.[openContentId] : undefined;
   const openContentEditor = openContentRecord ? contentEditorOf(openContentRecord.kind) : undefined;
-  const isItemRulesEdit = openContentRecord?.kind === 'item' && openContentRecord.status === 'published';
+  const isItemRulesEdit = openContentRecord?.kind === 'item';
   const showContentSheet = Boolean(openContentRecord && openContentEditor && (openContentRecord.kind !== 'item' || isItemRulesEdit));
   const hasOpenSheet = Boolean(itemSheetRecord || showContentSheet);
 
@@ -624,7 +632,7 @@ export function HomebrewWindow({
   }
 
   function openRecordEditor(record: ContentRecord) {
-    if (record.kind === 'item') {
+    if (record.kind === 'item' && !(record.status === 'draft' && (lootTypeOf(record.definition) || record.definition.kind === 'gear' && consumableTypeOf(record.definition) || record.definition.kind === 'magic_item' && record.definition.consumableType))) {
       setEditPublishedItem(false);
       setSelectedItemId(record.id);
     } else {
@@ -841,7 +849,8 @@ export function HomebrewWindow({
                                   if (isItem) {
                                     if (isDraft) {
                                       items.push(
-                                        { id: 'detail', label: 'Detalhes (editar ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { setEditPublishedItem(false); setSelectedItemId(record.id); } },
+                                        { id: 'detail', label: 'Detalhes (editar ficha)', icon: 'book-open', disabled: sheetBusy, onSelect: () => { openRecordEditor(record); } },
+                                        { id: 'rules', label: 'Editar regras', icon: 'gear', disabled: sheetBusy, onSelect: () => { setOpenContentId(record.id); } },
                                         {
                                           id: 'publish', label: 'Publicar', icon: 'upload', disabled: sheetBusy || !itemPublishValid || atItemPublishLimit,
                                           onSelect: () => {
@@ -934,12 +943,13 @@ export function HomebrewWindow({
                                           className="secondary small"
                                           disabled={sheetBusy}
                                           aria-label={`Editar ficha: ${record.definition.name}`}
-                                          onClick={() => {
-                                            setEditPublishedItem(false);
-                                            setSelectedItemId(record.id);
-                                          }}
+                                          onClick={() => { openRecordEditor(record); }}
                                         >
                                           Editar ficha
+                                        </button>
+                                        <button type="button" className="secondary small" disabled={sheetBusy}
+                                          aria-label={`Editar regras: ${record.definition.name}`} onClick={() => { setOpenContentId(record.id); }}>
+                                          Editar regras
                                         </button>
                                         <button
                                           type="button"

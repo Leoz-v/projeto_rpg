@@ -12,10 +12,11 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 
 type Coin = typeof COINS[number];
 const locationId = (value: string): string | null => value === ROOT ? null : value;
 
-export function ContainerManager({ character, sheet, state, canEdit, scope, inheritCharacterTheme = false }: {
+export function ContainerManager({ character, sheet, state, canEdit, scope, isGm = false, inheritCharacterTheme = false }: {
   character: SessionCharacter; sheet: DerivedSheet; state: SessionState; canEdit: boolean;
   scope: { campaignId: string; playerId: string };
   inheritCharacterTheme?: boolean;
+  isGm?: boolean;
 }) {
   const containers = sheet.containers ?? [];
   const stored = character.inventory.containers ?? [];
@@ -150,7 +151,8 @@ export function ContainerManager({ character, sheet, state, canEdit, scope, inhe
       </>}
     </fieldset>}
     {inspecting && <ContainerInspector key={inspecting.id}
-    scope={scope} inventory={character.inventory} sourceId={inspecting.id}
+    scope={scope} inventory={character.inventory} sourceId={inspecting.id} identificationOwner={isGm ? { kind: 'character', id: character.id } : undefined}
+    appearanceOwner={canEdit ? { kind: 'character', id: character.id } : undefined}
     themeParent={inheritCharacterTheme ? inventoryContainerThemeParent(themeOwner, inspecting.id, stored) : undefined} editable={editable} busy={busy} error={error}
     onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
     onTransfer={data => { void run({ kind: 'container.transfer', data: { characterId: character.id, ...data } }); }}

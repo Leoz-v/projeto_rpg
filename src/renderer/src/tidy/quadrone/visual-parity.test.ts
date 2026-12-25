@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { TidyTabs } from './components/TidyTabs';
 import { tabPanelAttributes } from './components/TidyPersistentTab';
 import { applyTabConfiguration, toTabConfiguration } from './settings/sheet-configuration';
+import { itemSheetTabs } from './sheets/item/item-tab-presentation';
 
 const source = (path: string): string =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -30,7 +31,15 @@ describe('Quadrone visual compatibility', () => {
       expect(source('./components/useActorTabs.ts')).toContain('...extensions.filter(');
     } else {
       expect(tabs).toContain('tabs={tabs}');
-      expect(sheet).toMatch(/const tabs = useConfiguredTabs\(\[\.\.\.builtInTabs, \.\.\.(?:customTabs|availableCustomTabs)/);
+      if (name === 'TidyItemSheet') {
+        // Native definitions and owned copies share the configured order, but
+        // the editor must keep its required fields accessible. The item helper
+        // gets the capability-filtered list, including registered extensions.
+        expect(sheet).toContain('[...builtInTabs, ...customTabs.filter(');
+        expect(sheet).toContain('itemSheetTabs(availableTabs, effectiveTabConfiguration(');
+      } else {
+        expect(sheet).toMatch(/const tabs = useConfiguredTabs\(\[\.\.\.builtInTabs, \.\.\.(?:customTabs|availableCustomTabs)/);
+      }
     }
   });
 
@@ -58,11 +67,13 @@ describe('Quadrone visual compatibility', () => {
   it('renders configured order without hidden tabs or unknown definitions', () => {
     const definitions = [{id:'details',title:'Details'},{id:'extension',title:'Extension'},{id:'effects',title:'Effects'}];
     const config = toTabConfiguration([{...definitions[1]!,show:true},{...definitions[0]!,show:true},{...definitions[2]!,show:false},{id:'unavailable',title:'Unavailable',show:true}]);
-    const markup = renderToStaticMarkup(createElement(TidyTabs,{tabs:applyTabConfiguration(definitions,config),selectedTabId:'extension',onTabSelected:()=>{},cssClass:'item-tabs',label:'Sheet tabs'}));
-    expect(markup.indexOf('data-tab="extension"')).toBeLessThan(markup.indexOf('data-tab="details"'));
-    expect(markup).not.toContain('data-tab="effects"');
-    expect(markup).not.toContain('data-tab="unavailable"');
-    expect(markup).toContain('aria-selected="true"');
+    for (const tabs of [applyTabConfiguration(definitions,config), itemSheetTabs(definitions,config,{editMode:false,requireDetails:false})]) {
+      const markup = renderToStaticMarkup(createElement(TidyTabs,{tabs,selectedTabId:'extension',onTabSelected:()=>{},cssClass:'item-tabs',label:'Sheet tabs'}));
+      expect(markup.indexOf('data-tab="extension"')).toBeLessThan(markup.indexOf('data-tab="details"'));
+      expect(markup).not.toContain('data-tab="effects"');
+      expect(markup).not.toContain('data-tab="unavailable"');
+      expect(markup).toContain('aria-selected="true"');
+    }
   });
 
   it('preserves native panel selectors and hides inactive retained panels', () => {

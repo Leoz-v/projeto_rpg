@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryEntry } from 'rules-engine';
+import { ItemSchema } from 'rules-engine/schemas';
 import type { ItemSummary } from '../../../shared/ipc';
-import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
+import { npcItemCapabilities, npcItemSheetData, type NpcItemCatalog } from './npc-item-activities';
 
 const entry: InventoryEntry = { instanceId: 'one', itemId: 'wand', variantId: 'a', baseItemId: 'staff', quantity: 1, equipped: true, attuned: true };
 const catalog: ItemSummary = {
@@ -13,6 +14,13 @@ const catalog: ItemSummary = {
   ],
 };
 describe('NPC item sheet activity metadata', () => {
+  it('uses the actual exact catalog definition in an NPC item sheet, including loot and alternate chat prose', () => {
+    const gem = ItemSchema.parse({ id: 'gem', name: 'Gem', kind: 'gear', lootType: 'gem', lootSubtype: 'Jade', rarity: 'rare', description: 'Detailed gem', chatDescription: 'Short gem', weight: 2 });
+    const owned = { ...entry, itemId: 'gem', variantId: undefined, baseItemId: undefined, quantity: 3 };
+    const metadata: NpcItemCatalog = { id: 'gem', name: 'Gem', kind: 'gear', attunement: false, variants: [], bases: [], definition: gem };
+    expect(npcItemSheetData('npc', owned, 'Gem', metadata)).toMatchObject({ subtype: 'loot', description: 'Detailed gem', chatDescription: 'Short gem', quantity: 3, weight: 2, rarity: 'rare', details: { lootType: 'gem', lootSubtype: 'Jade' } });
+    expect(npcItemSheetData('npc', owned, 'Gem', { ...metadata, id: 'other' }).chatDescription).toBeUndefined();
+  });
   it('uses only the exact variant and base, with live charges and stable instance identity', () => {
     const item = npcItemSheetData('npc-one', { ...entry, chargesSpent: 3 }, 'Wand', catalog);
     expect(item.activities?.map(row => row.id)).toEqual(['spell:fireball']);

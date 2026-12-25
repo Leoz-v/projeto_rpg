@@ -1,3 +1,4 @@
+import { InlineSheetProse, SheetProse } from './SheetProse';
 import { Fragment, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import type { TidyConditionReference } from '../host-api';
 import { descriptionReferences } from '../features/description-references';
@@ -49,7 +50,6 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
   }, [selected]);
 
   const seen = new Set<string>();
-  const paragraphs = text.trim().split(/\n+/).map(paragraph => paragraph.trim()).filter(Boolean);
   const show = (event: MouseEvent<HTMLButtonElement>, reference: TidyConditionReference) => {
     triggerRef.current = event.currentTarget;
     setOpenId(reference.id);
@@ -70,7 +70,7 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
     seen.add(part.reference.id);
     return button(part.reference, part.text, i);
   });
-  const content = paragraphs.map((paragraph, index) => {
+  const richText = (paragraph: string) => {
     let offset = 0;
     const actions = inlineRolls(paragraph).filter(action => !rollMarkers || rollMarkers.has(action.marker)).map(action => {
       const before = paragraph.slice(offset, action.offset);
@@ -79,12 +79,15 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
         {rollDescription ? <InlineRollButton key={action.marker} action={action} request={rollDescription} /> : action.label}
       </Fragment>;
     });
-    return <p key={index}>{actions}{prose(paragraph.slice(offset))}</p>;
-  });
+    return <>{actions}{prose(paragraph.slice(offset))}</>;
+  };
+  const renderLine = (paragraph: string) => <InlineSheetProse value={paragraph} renderText={richText}
+    protectedRanges={inlineRolls(paragraph).map(action => ({ start: action.offset, end: action.offset + action.marker.length }))}/>;
+  for (const part of descriptionReferences(text, conditions ?? [])) if (part.reference) seen.add(part.reference.id);
   const remaining = conditions?.filter(condition => !seen.has(condition.id)) ?? [];
 
   return <>
-    {content.length ? content : 'Sem descrição cadastrada.'}
+    {text.trim() ? <SheetProse value={text} renderLine={renderLine}/> : 'Sem descrição cadastrada.'}
     {remaining.length > 0 && <div className="tidy-condition-references"><span>Condições: </span>
       {remaining.map(reference => button(reference, reference.name, reference.id))}
     </div>}

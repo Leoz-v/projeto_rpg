@@ -5,6 +5,8 @@ import { ContainerManager } from './ContainerManager';
 import { writeContainerDrag } from './container-drag';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
+import { CONSUMABLE_TYPE_LABEL } from '../../../shared/consumable-presentation';
+import { LOOT_TYPE_LABEL } from '../../../shared/loot-presentation';
 import type { ItemSummary } from '../../../shared/ipc';
 import { MAX_SERVICE_UNITS, type SessionCharacter, type SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -42,7 +44,7 @@ const RARITY: Record<string, string> = {
 const KIND: Record<ItemSummary['kind'], string> = { weapon: 'arma', armor: 'armadura', tool: 'ferramenta', gear: 'equipamento', magic_item: 'item mágico' };
 
 /** Itens que fazem sentido vestir ou empunhar. */
-const canEquip = (line: InventoryLine): boolean => line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item';
+const canEquip = (line: InventoryLine): boolean => line.kind === 'weapon' || line.kind === 'armor' || line.kind === 'magic_item' || line.activities?.some(a => a.activation === 'equipped') === true;
 
 function useItemSearch(query: string): ItemSummary[] {
   const [found, setFound] = useState<{ query: string; results: ItemSummary[] }>({ query: '', results: [] });
@@ -99,13 +101,16 @@ function Coins({ character, canEdit, onError }: { character: SessionCharacter; c
   );
 }
 
-function AddItem({ character, onError }: { character: SessionCharacter; onError: (m: string | null) => void }) {
+function AddItem({ character, onError, isGm }: { character: SessionCharacter; onError: (m: string | null) => void; isGm: boolean }) {
   const [query, setQuery] = useState('');
   const [item, setItem] = useState<ItemSummary | null>(null);
   const [variantId, setVariantId] = useState('');
   const [baseId, setBaseId] = useState('');
   const [spellId, setSpellId] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [conceal, setConceal] = useState(false);
+  const [alias, setAlias] = useState('Item não identificado');
+  const [alternateDescription, setAlternateDescription] = useState('');
   const results = useItemSearch(item ? '' : query);
   // Pergaminho: as magias do círculo da variante; a primeira vale até escolher outra.
   const spells = item?.variants.find((v) => v.id === variantId)?.spells ?? [];
@@ -116,11 +121,12 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
     setVariantId(found.variants[0]?.id ?? '');
     setBaseId(found.bases[0]?.id ?? '');
     setQuantity(1);
+    setConceal(false); setAlias('Item não identificado'); setAlternateDescription('');
   };
 
   const add = (e: SyntheticEvent): void => {
     e.preventDefault();
-    if (!item) return;
+    if (!item || (isGm && conceal && !item.service && !alias.trim())) return;
     // Serviço (nota 0130): paga em vez de guardar.
     if (item.service) {
       void sendIntent({ kind: 'inventory.pay', data: { characterId: character.id, itemId: item.id, quantity: Math.min(MAX_SERVICE_UNITS, quantity) } }).then((refused) => {
@@ -141,6 +147,7 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
         ...(scrollSpell ? { spellId: scrollSpell.id } : {}),
         ...(item.bases.length > 1 ? { baseItemId: baseId } : {}),
         ...(quantity > 1 ? { quantity } : {}),
+        ...(isGm && conceal ? { identification: { identified: false, name: alias.trim(), description: alternateDescription } } : {}),
       },
     }).then((refused) => {
       onError(refused);
@@ -156,7 +163,7 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
       {item ? (
         <div className="chosen">
           <span>
-            {item.name} <span className="hint">({[KIND[item.kind], ...(item.rarity ?? []).map((r) => RARITY[r] ?? r)].join(', ')})</span>
+            {item.name} <span className="hint">({[item.lootType ? LOOT_TYPE_LABEL[item.lootType] : item.consumableType ? CONSUMABLE_TYPE_LABEL[item.consumableType] : KIND[item.kind], ...(item.rarity ?? []).map((r) => RARITY[r] ?? r)].join(', ')})</span>
           </span>
           <button
             type="button"
@@ -202,6 +209,11 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
           ))}
         </ul>
       )}
+      {item && isGm && !item.service && <div className="stack">
+        <label className="check"><input type="checkbox" checked={conceal} onChange={event => { setConceal(event.target.checked); }} /> Adicionar como não identificado</label>
+        {conceal && <><label>Nome não identificado<input required maxLength={100} value={alias} onChange={event => { setAlias(event.target.value); }} /></label>
+          <label>Descrição não identificada<textarea rows={3} maxLength={4000} value={alternateDescription} onChange={event => { setAlternateDescription(event.target.value); }} /></label></>}
+      </div>}
       {item && (
         <div className="row">
           {item.variants.length > 0 && (
@@ -317,7 +329,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
       <InventoryLoad load={sheet.inventoryLoad} />
       {isGm && <EncumbranceRuleControl character={character} />}
       <Coins character={character} canEdit={canEdit} onError={setError} />
-      <ContainerManager key={character.id} inheritCharacterTheme={inheritCharacterTheme} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} />
+      <ContainerManager key={character.id} inheritCharacterTheme={inheritCharacterTheme} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} isGm={isGm} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
       ) : (
@@ -465,7 +477,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
           {error}
         </p>
       )}
-      {canEdit && <AddItem character={character} onError={setError} />}
+      {canEdit && <AddItem character={character} onError={setError} isGm={isGm} />}
       {canEdit && (
         <div className="row">
           <TrinketButton characterId={id} onError={setError} />

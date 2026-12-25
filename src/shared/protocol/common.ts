@@ -171,7 +171,7 @@ export type CreatureTarget = z.infer<typeof CreatureTargetSchema>;
 export const SheetRollTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
-  z.strictObject({ kind: z.literal('tool'), toolId: IdSchema, ability: AbilitySchema.optional(), skill: SkillSchema.optional() }),
+  z.strictObject({ kind: z.literal('tool'), toolId: IdSchema, instanceId: z.string().min(1).max(64).optional(), ability: AbilitySchema.optional(), skill: SkillSchema.optional() }),
   z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('initiative') }),
   z.strictObject({ kind: z.literal('death_save') }),

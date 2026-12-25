@@ -10,7 +10,10 @@ export { completeItem, completeRolledItems, generateTreasure, type ItemRef, item
 export { SUGGESTED_ENVIRONMENTS } from './monster-environments';
 export { type D20RollInput, type D20RollResult, type D20Step, rollD20 } from './d20';
 export { cellDistanceFeet, distanceFeet, FEET_PER_SQUARE, type Footprint, type GridCell, sizeAtMost, SPACE_FEET, spaceSquares } from './space';
-export { isConsumed, itemSaveApplies, itemSaveDc, itemUse, itemUseDamages, itemUseOptions, usedItemName } from './item-use';
+export * from './item-activity-costs';
+export * from './spell-materials';
+export { npcActivityFeatures, planNpcActivityCosts, npcActivityUnsupported } from './npc-activity-costs';
+export { activityUsesAvailable, activityUsesAfterRecovery, hasActivityUses, isConsumed, itemActivities, itemActivityProblem, itemSaveApplies, itemSaveDc, itemUse, itemUseDamages, itemUseOptions, usedItemName } from './item-use';
 export { availableCharges, type ChargedItem, chargedItem, type ItemCaster, itemCaster, itemMagicProblems, itemSpellCosts, itemSpellLevel, lastChargeOutcome } from './item-charges';
 export { type Scroll, scrollOf, type ScrollReading, scrollReading, scrollSpells } from './scrolls';
 export { type AppliedRider, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, type RiderTarget, type SheetRiderOption, sneakAttackAllowed } from './attack-riders';

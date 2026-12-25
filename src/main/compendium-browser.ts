@@ -1,5 +1,7 @@
 import { type Compendium, DAMAGE_NAME } from 'rules-engine';
-import type { CreatureType, Item, Rarity, Size } from 'rules-engine/schemas';
+import { consumableTypeOf, lootTypeOf, type ConsumableType, type ConsumableSubtype, type LootType, type CreatureType, type Item, type Rarity, type Size } from 'rules-engine/schemas';
+import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../shared/consumable-presentation';
+import { LOOT_TYPE_LABEL } from '../shared/loot-presentation';
 import {
   COMPENDIUM_PAGE_SIZE,
   type CompendiumCrBucket,
@@ -32,6 +34,11 @@ interface EntryMeta {
   creatureSizes?: readonly Size[];
   cr?: number;
   itemKind?: CompendiumItemKind;
+  itemLootType?: LootType;
+  itemConsumable?: boolean;
+  itemConsumableType?: ConsumableType;
+  itemConsumableSubtype?: ConsumableSubtype;
+  lootSubtype?: string;
   itemRarities?: readonly Rarity[];
   itemAttunement?: boolean;
 }
@@ -39,7 +46,7 @@ interface EntryMeta {
 type BuiltEntry = { entry: CompendiumEntry; meta: EntryMeta };
 
 function itemRarities(item: Item): Rarity[] {
-  if (item.kind !== 'magic_item') return [];
+  if (item.kind !== 'magic_item') return item.kind === 'gear' && item.rarity ? [item.rarity] : [];
   const set = new Set<Rarity>();
   if (item.rarity) set.add(item.rarity);
   for (const variant of item.variants) set.add(variant.rarity);
@@ -53,15 +60,26 @@ function presentItem(item: Item, source: CompendiumEntry['source'], studioRevisi
   if (item.cost) facts.push(`${item.cost.amount.toLocaleString('pt-BR')} ${coins[item.cost.coin]}`);
   if (item.weight !== undefined) facts.push(`${item.weight.toLocaleString('pt-BR')} lb`);
   const rarities = itemRarities(item);
+  const loot = lootTypeOf(item);
+  const subtype = item.kind === 'gear' || item.kind === 'magic_item' ? item.lootSubtype : undefined;
+  if (loot && subtype) facts.push(subtype);
+  const consumable = !loot && (item.kind === 'gear' || item.kind === 'magic_item') && item.consumable;
+  const consumableType = consumableTypeOf(item);
+  const consumableSubtype = item.kind === 'gear' || item.kind === 'magic_item' ? item.consumableSubtype : undefined;
+  if (consumableType && consumableSubtype) facts.push(CONSUMABLE_SUBTYPE_LABEL[consumableSubtype]);
   return {
     entry: {
-      id: item.id, name: item.name, contentKind: 'item', category: 'items', source, kind: itemKinds[item.kind], facts,
+      id: item.id, name: item.name, contentKind: 'item', category: 'items', source, kind: loot ? 'Saque · ' + LOOT_TYPE_LABEL[loot] : consumable ? ('Consumível' + (consumableType ? ' · ' + CONSUMABLE_TYPE_LABEL[consumableType] : '')) : itemKinds[item.kind], facts,
       pack: source === 'campaign' ? 'published-items' : item.kind === 'magic_item' ? 'magic-items' : 'equipment',
       ...(studioRevision ? { studioRevision } : {}),
       ...(item.description ? { description: item.description } : {}),
     },
     meta: {
       itemKind: item.kind,
+      itemConsumable: consumable,
+      ...(consumableType ? { itemConsumableType: consumableType } : {}),
+      ...(consumableType && consumableSubtype ? { itemConsumableSubtype: consumableSubtype } : {}),
+      ...(loot ? { itemLootType: loot, ...(subtype ? { lootSubtype: subtype } : {}) } : {}),
       itemRarities: rarities,
       itemAttunement: item.kind === 'magic_item' && Boolean(item.attunement),
     },
@@ -141,7 +159,7 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' });
 type IndexedEntry = { entry: CompendiumEntry; meta: EntryMeta; name: string; searchable: string };
 const index = ({ entry, meta }: BuiltEntry): IndexedEntry => ({
   entry, meta, name: searchKey(entry.name),
-  searchable: searchKey(`${entry.name} ${entry.kind} ${entry.id.replaceAll('_', ' ')}`),
+  searchable: searchKey(`${entry.name} ${entry.kind} ${entry.id.replaceAll('_', ' ')} ${meta.lootSubtype ?? ''}`),
 });
 const srdIndex = new WeakMap<Compendium, IndexedEntry[]>();
 const campaignIndex = new WeakMap<Compendium, IndexedEntry[]>();
@@ -196,7 +214,10 @@ export function browseCompendium(srd: Compendium, catalog: ContentCatalog | unde
       && (options.creatureType === undefined || meta.creatureType === options.creatureType)
       && (options.creatureSize === undefined || Boolean(meta.creatureSizes?.includes(options.creatureSize)))
       && (options.crBucket === undefined || matchesCrBucket(meta.cr, options.crBucket))
-      && (options.itemKind === undefined || meta.itemKind === options.itemKind)
+      && (options.itemKind === undefined || (options.itemKind === 'loot' ? meta.itemLootType !== undefined : options.itemKind === 'consumable' ? meta.itemConsumable === true : meta.itemKind === options.itemKind))
+      && (options.itemLootType === undefined || meta.itemLootType === options.itemLootType)
+      && (options.itemConsumableType === undefined || meta.itemConsumableType === options.itemConsumableType)
+      && (options.itemConsumableSubtype === undefined || meta.itemConsumableSubtype === options.itemConsumableSubtype)
       && (options.itemRarity === undefined || Boolean(meta.itemRarities?.includes(options.itemRarity)))
       && (options.itemAttunement === undefined || meta.itemAttunement === options.itemAttunement)
       && terms.every(term => searchable.includes(term)))

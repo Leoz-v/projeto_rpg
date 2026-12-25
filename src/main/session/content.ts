@@ -1,12 +1,14 @@
+import { inventoryEntryProblems } from 'rules-engine';
 import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-packages';
 import { isDeepStrictEqual } from 'node:util';
-import { type Compendium, type Grant, type Item, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, type Item, loadSrdCompendium, materialDefinitionAllowed, monsterSpells, resolveCreature, spellMaterialDefinitionProblem } from 'rules-engine';
 import {
   contentCatalogProblem, contentDefinitionProblem, MAX_CONTENT_REVISION, toPointer,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
 } from '../../shared/protocol';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
+import { sniffImageMime } from '../assets/store';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
 import { recordExploredOps } from './fog';
 import { studioRevisionMigration } from '../compendium-studio/revision-change';
@@ -60,6 +62,17 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
   switch (payload.kind) {
     case 'item': {
       const item = payload.definition;
+      const activities = item.kind === 'gear' || item.kind === 'magic_item' ? [
+        ...(item.activities ?? []), ...(item.kind === 'magic_item' ? item.variants.flatMap(variant => variant.activities ?? []) : []),
+      ] : [];
+      for (const activity of activities) {
+        for (const cost of activity.costs ?? []) {
+          if (cost.kind !== 'material') continue;
+          const material = cost.itemId === item.id ? item : compendium.items.find(known => known.id === cost.itemId);
+          if (!material) return 'Material inexistente: ' + cost.itemId;
+          if (!materialDefinitionAllowed(material)) return 'Material não consumível por esta atividade: ' + material.name;
+        }
+      }
       if (item.kind === 'magic_item') {
         const spell = item.casting?.spells.find(entry => !compendium.spells.some(known => known.id === entry.spellId));
         if (spell) return `Magia inexistente: ${spell.spellId}`;
@@ -116,6 +129,10 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
     case 'spell': {
       // As classes da lista e as criaturas invocadas (nota 0239).
       const spell = payload.definition;
+      for (const requirement of spell.materialRequirements ?? []) {
+        const problem = spellMaterialDefinitionProblem(requirement, compendium.items.find(item => item.id === requirement.itemId));
+        if (problem) return problem;
+      }
       const cls = spell.classes.find(id => !compendium.classes.some(known => known.id === id));
       if (cls) return `Classe inexistente: ${cls}`;
       const creature = spell.summon?.options.find(option => resolveCreature(compendium.creatures, [spell, ...compendium.spells], option.monsterId) === undefined);
@@ -141,6 +158,10 @@ function allGrants(grants: readonly Grant[]): Grant[] {
 function grantReferenceProblem(compendium: Compendium, grants: readonly Grant[], ownClassId?: string): string | undefined {
   const isClass = (id: string) => id === ownClassId || compendium.classes.some(cls => cls.id === id);
   for (const grant of allGrants(grants)) {
+    if (grant.kind === 'equipment') for (const entry of grant.items) {
+      const problem = inventoryEntryProblems(entry, compendium)[0];
+      if (problem) return grant.name + ': ' + problem;
+    }
     if (grant.kind === 'feat' && !compendium.feats.some(feat => feat.id === grant.featId)) return `Talento inexistente: ${grant.featId}`;
     if (grant.kind === 'choice') {
       const options = grant.options;
@@ -364,8 +385,14 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       if (payload.kind !== current.kind || payload.definition.id !== current.definition.id) {
         throw violation('Identificador e tipo do conteúdo são imutáveis');
       }
-      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1 };
-      if (current.status !== 'published') return writeContent(ctx, record);
+      const artwork = intent.data.artwork === undefined ? current.artwork : intent.data.artwork ?? undefined;
+      if (intent.data.artwork) {
+        const bytes = ctx.deps.readAsset?.(intent.data.artwork);
+        if (!bytes || !sniffImageMime(bytes)) throw violation('Arte da definição inválida ou ausente no Host');
+      }
+      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1, ...(artwork ? { artwork } : {}) };
+      // A edição apenas visual não modifica regras, inventários ou escolhas.
+      if (current.status !== 'published' || isDeepStrictEqual(current.definition, payload.definition)) return writeContent(ctx, record);
       const problem = contentReferenceProblem(sessionCompendium(ctx), payload);
       if (problem) throw violation(problem);
       if (current.kind !== 'item' || payload.kind !== 'item') return writeContent(ctx, record);

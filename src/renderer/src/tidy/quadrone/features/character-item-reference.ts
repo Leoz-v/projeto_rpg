@@ -1,3 +1,4 @@
+import { materialSupplyText } from '../components/SpellMaterialSupplies';
 import type { Ability, TidyItemSheetData } from '../host-api';
 import { ABILITY_LABEL, humanizeId } from '../labels';
 import { spellDescription, spellbookSections, spellPreparationPresentation, spellPreparationClass, type SpellbookRow } from '../spellbook';
@@ -25,6 +26,7 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
   const preparations = row.level === 0 || row.alwaysPrepared || row.prepared !== undefined ? spellPreparationPresentation(row).label : undefined;
   const fields = sectionRows([['Tempo de conjuração', meta?.castingTime], ['Alcance', meta?.range],
     ['Alvo', meta?.target], ['Componentes', meta?.components], ['Duração', meta?.duration]]);
+  const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
   return {
     id: JSON.stringify(['spell-reference', ctx.character.id, row.id, row.sourceKey]),
     name: row.name, subtype: 'spell', image: meta?.image ?? null,
@@ -32,7 +34,7 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     subtitle: [levelLabel, school].filter(Boolean).join(' · '),
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
     details: { level, school: meta?.school, castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration,
-      components: meta?.components, materials: meta?.materials, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
+      components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
       id: `${row.id}:resolution:${index}`, name: part.label ?? (part.kind === 'save' ? 'Salvaguarda' : humanizeId(part.kind)),
       type: part.kind, activation: meta.castingTime, ...(part.saveAbility ? { save: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(part.saveAbility) } : {}),
@@ -40,6 +42,7 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     reference: { conditionReferences: meta?.conditionReferences, preparation: preparations, preparationClass: spellPreparationClass(row.sourceKey ?? '', row),
       assignmentId: 'spell:' + row.id, defaultSection: levelLabel, source: row.sourceLabel, sidebar: [
       ...(fields.length ? [{ title: 'Magia', rows: fields }] : []),
+      ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []),
       ...(offense.length ? [{ title: 'Ataque / Dano', rows: offense }] : []),
       ...(section ? [{ title: 'Seções', rows: [{ label: 'Magias', value: section }] }] : []),
     ] },

@@ -4,6 +4,7 @@ import { TidyVehicleSheet, type TidyVehicleSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_REGISTERED_VEHICLES, type Intent, type RegisteredVehicle } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
+import { StockIdentification } from './InventoryIdentificationControls';
 import { useInventoryLabels } from './inventory-labels';
 import { vehicleOccupantRoleIntent } from './tidy-vehicle-role';
 
@@ -133,13 +134,14 @@ function VehicleCargo({ vehicle, view, action }: PanelProps) {
   const [coinQuantity, setCoinQuantity] = useState('1');
   const character = vehicle.occupants.some((o) => o.characterId === characterId) ? view.state.characters[characterId] : undefined;
   const source = direction === 'load' ? character?.inventory : vehicle.cargo;
-  const labelItem = useInventoryLabels(source?.items ?? []);
+  const labelItem = useInventoryLabels(source?.items ?? [], true);
   const items = (source?.items ?? []).filter((e) => !e.equipped && !e.attuned && !e.pact);
   const selected = items.find((e) => e.instanceId === itemId);
   const editable = !!character && !view.state.combat && !character.form && !busy;
   const base = { vehicleId: vehicle.id, expectedRevision: vehicle.revision, characterId, direction };
   return <section className="stack">
     {error && <p role="alert" className="error">{error}</p>}
+    <StockIdentification holder={{ kind: 'vehicle', id: vehicle.id, revision: vehicle.revision }} entries={vehicle.cargo.items} disabled={busy}/>
     <h3>Transferências de carga</h3>
     <p className="hint">Carga: {fmt(vehicle.cargoWeight)}{vehicle.cargoUnknown ? '+' : ''} / {fmt(vehicle.cargoTons * 2000)} lb. Apenas inventário principal dos ocupantes.</p>
     <p className="hint">Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>
@@ -173,7 +175,7 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
   const crew = vehicle.occupants.filter((o) => o.role === 'crew').length + vehicle.hiredCrew;
   const linked = view.state.travel?.vehicleId === vehicle.id;
   const ready = vehicle.hp > 0 && crew >= vehicle.crewRequired && vehicle.cargoUnknown === 0 && vehicle.cargoWeight <= vehicle.cargoTons * 2000;
-  const labelItem = useInventoryLabels(vehicle.cargo.items);
+  const labelItem = useInventoryLabels(vehicle.cargo.items, gm);
   const data: TidyVehicleSheetData = {
     id: vehicle.id, name: vehicle.name, vehicleType: vehicle.typeName,
     ac: vehicle.ac, hp: { value: vehicle.hp, max: vehicle.hpMax },
@@ -185,7 +187,7 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
       const c = view.state.characters[o.characterId];
       return c ? [{ id: c.id, name: c.name, role: o.role, ...(o.station ? { station: o.station } : {}) }] : [];
     }),
-    cargo: vehicle.cargo.items.map((e) => ({ id: e.instanceId, name: labelItem(e), quantity: e.quantity })),
+    cargo: vehicle.cargo.items.map((e) => ({ id: e.instanceId, name: labelItem(e), quantity: e.quantity, ...((gm || e.identification?.identified !== false) && e.appearance?.artwork ? { image: `vtt-asset://${e.appearance.artwork}` } : {}) })),
   };
   const extra = {
     hiredCrew: vehicle.hiredCrew, supportsEffects: false,

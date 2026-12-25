@@ -8,6 +8,7 @@ import { confirmThen } from '../store/confirm';
 import { CoinSplit, EncounterTransfers, type useEncounterAction } from './EncounterManagement';
 import { ItemPicker } from './ItemPicker';
 import { useCompendiumDropTarget } from './CompendiumSheetDrop';
+import { IdentificationControls } from './InventoryIdentificationControls';
 import { useInventoryLabels } from './inventory-labels';
 import { TidyItemSheet } from '../tidy';
 import { toTidyItemSheetData } from './tidy-item';
@@ -36,7 +37,7 @@ const validQuantity = (raw: string) => /^\d+$/.test(raw) && Number.isSafeInteger
 
 function useStock(encounter: SavedEncounter, view: TableView) {
   const [loaded,setLoaded] = useState<EncounterInventorySnapshot | null>(null);
-  const label = useInventoryLabels(encounter.inventory.items);
+  const label = useInventoryLabels(encounter.inventory.items, true);
   const catalogRevision = JSON.stringify([view.state.compendiumPackages?.map(p=>p.revision),Object.values(view.state.content??{}).map(r=>[r.id,r.revision,r.status])]);
   const campaignId = view.state.campaign.id, playerId = view.info.playerId, id = encounter.id, revision = encounter.revision;
   useEffect(()=>{
@@ -121,6 +122,8 @@ export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty
   const shown = reference ? rows.find(row=>row.id===reference) : undefined;
   const referenceItem = shown && toTidyItemSheetData(encounter.id,shown.line,shown.detail,undefined);
   if (referenceItem && !shown.price) delete referenceItem.price;
+  const referenceEntry = encounter.inventory.items.find(entry => entry.instanceId === shown?.id);
+  if (referenceItem && referenceEntry?.identification?.identified === false) referenceItem.identified = false;
   return <div className="tab-right-column encounter-treasure-tab" ref={setNodeRef} id={'compendium-target:'+dropId} data-compendium-frame="" data-compendium-recipient-kind="encounter" data-compendium-recipient-id={encounter.id} data-compendium-minimized={!active||disabled} data-compendium-over={isOver||undefined}>
     <ItemsActionBar controls={controls} sectionKeys={sections.map(s=>s.key)} configSections={allSections.map(s=>({key:s.key,label:s.title}))} placeholder="Buscar no tesouro" disableCollapse={!!controls.search.trim()} configTab="encounter-inventory">
       <TooltipButton title="Mostrar apenas itens fixados na lista pessoal" type="button" className="button button-secondary" aria-pressed={pinnedOnly} onClick={()=>{setPinnedOnly(v=>!v);}}><i className="fas fa-thumbtack"/> Fixados</TooltipButton>
@@ -168,6 +171,6 @@ export function EncounterTreasureTab({ encounter, view, action, blocked, onDirty
       {moneyDraft&&<button type="button" disabled={action.busy} onClick={()=>{setMoneyDraft(null);}}>Descartar</button>}
       {moneyConflict&&<p role="alert">Saque alterado; descarte o rascunho.</p>}
     </form>
-    {active&&referenceItem&&createPortal(<TidyItemSheet key={referenceItem.id} item={referenceItem} canEdit={false} onClose={()=>{setReference(null);}}/>,document.body)}
+    {active&&referenceItem&&createPortal(<TidyItemSheet key={referenceItem.id} item={referenceItem} canEdit={false} canCustomizeCopy={!!referenceEntry && referenceEntry.identification?.identified !== false} instanceDetails={referenceEntry && <IdentificationControls entry={referenceEntry} holder={{kind:'encounter',id:encounter.id,revision:encounter.revision}} disabled={disabled}/>} onClose={()=>{setReference(null);}}/>,document.body)}
   </div>;
 }

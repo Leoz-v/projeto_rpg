@@ -1,3 +1,4 @@
+import { nameOf } from '../sheet-labels';
 import type { JsonSchema } from './schema-form';
 
 /**
@@ -20,7 +21,7 @@ export interface ContentRefs {
 export const EMPTY_REFS: ContentRefs = { classes: [], spells: [], feats: [], creatures: [], items: [], species: [] };
 
 /** O campo de um identificador e a lista que ele cita. */
-const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures', itemId: 'items' };
+const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures', itemId: 'items', baseItemId: 'items', ammunition: 'items' };
 /** As listas de identificadores: as listas de magias, as classes de uma magia. */
 const MULTIPLE: Readonly<Record<string, keyof ContentRefs>> = {
   lists: 'classes', classes: 'classes', spellIds: 'spells', endedBy: 'spells', monsters: 'creatures', immuneSpecies: 'species',
@@ -42,7 +43,23 @@ export function withReferences(schema: JsonSchema, refs: ContentRefs): JsonSchem
     if (!choice) { choice = referenceChoice(refs[list]); choices.set(list, choice); }
     return choice;
   };
-  const property = (key: string, node: JsonSchema): JsonSchema => {
+  const itemNames = Object.fromEntries(refs.items.map(item => [item.id,item.name]));
+  const weaponNames = {...itemNames,simple:nameOf('simple',{}),martial:nameOf('martial',{})};
+  const armorNames = Object.fromEntries(['light','medium','heavy','shield','self'].map(id=>[id,id==='self'?'Este item':nameOf(id,{})]));
+  const property = (key: string, node: JsonSchema, parent: JsonSchema): JsonSchema => {
+    if (key === 'id' && parent.properties?.type?.const === 'grant_proficiency') {
+      const category = parent.properties.category?.const;
+      if (category === 'tool' || category === 'weapon' || category === 'armor') {
+        // Proficiencies may reference free/native IDs. Keep the input valid
+        // and resolve the actual catalogue name without narrowing the schema.
+        const names = category === 'armor' ? armorNames : category === 'weapon' ? weaponNames : itemNames;
+        return {...node, referenceNames:names};
+      }
+    }
+    if (key === 'ids' && parent.properties?.kind?.enum?.includes('weapon') && parent.properties.categories) {
+      const choice = choiceOf('items');
+      if (choice && node.type === 'array') return {...node,items:choice};
+    }
     const single = SINGLE[key];
     if (single && isString(node)) return choiceOf(single) ?? node;
     const multiple = MULTIPLE[key];
@@ -55,7 +72,7 @@ export function withReferences(schema: JsonSchema, refs: ContentRefs): JsonSchem
   };
   const walk = (node: JsonSchema): JsonSchema => {
     const next: JsonSchema = { ...node };
-    if (node.properties) next.properties = Object.fromEntries(Object.entries(node.properties).map(([key, child]) => [key, property(key, child)]));
+    if (node.properties) next.properties = Object.fromEntries(Object.entries(node.properties).map(([key, child]) => [key, property(key, child, node)]));
     if (typeof node.items === 'object') next.items = walk(node.items);
     if (node.prefixItems) next.prefixItems = node.prefixItems.map(walk);
     if (node.oneOf) next.oneOf = node.oneOf.map(walk);

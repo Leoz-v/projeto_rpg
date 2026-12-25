@@ -364,7 +364,7 @@ export function applyConditionPart(
     label: string;
     spellOf: { entryId: string; part: number };
     conditions: readonly Condition[];
-    timing: ReturnType<typeof conditionTiming>;
+    timing: ReturnType<typeof conditionTiming> & { origin?: ConditionOrigin };
     targets: Token[];
   },
 ): PatchOp[] {

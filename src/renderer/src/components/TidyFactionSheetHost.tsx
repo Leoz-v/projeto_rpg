@@ -1,5 +1,8 @@
 import { confirmThen } from '../store/confirm';
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { TidyItemSheet } from '../tidy/quadrone/sheets/TidyItemSheet';
+import type { TidyItemSheetData } from '../tidy/quadrone/host-api';
 import { TidyFactionSheet, type TidyFactionSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_FACTIONS, MAX_COMBATANTS, type Intent, type RegisteredFaction, type FactionRelation } from '../../../shared/protocol';
@@ -179,11 +182,49 @@ function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOp
   </section>;
 }
 
+/** Renome is a native faction membership, not an inventory item or a modifier. */
+function RenownSheet({ faction, member, name, gm, action, onClose }: {
+  faction: RegisteredFaction; member: RegisteredFaction['members'][number]; name: string; gm: boolean; action: Action; onClose:()=>void;
+}) {
+  const [stored,setStored]=useState<{revision:number;rank:string;renown:number}|null>(null);
+  const draft=stored??{revision:faction.revision,rank:member.rank,renown:member.renown};
+  const conflict=draft.revision!==faction.revision;
+  const valid=Number.isSafeInteger(draft.renown)&&draft.renown>=0&&draft.renown<=10000&&draft.rank.length<=100;
+  const blocked=action.busy||conflict;
+  const close=()=>{
+    if(action.busy)return;
+    if(stored)confirmThen({title:'Descartar alterações de renome?',action:'Descartar',danger:true},onClose);
+    else onClose();
+  };
+  const save=()=>{
+    if(!gm||!stored||blocked||!valid)return;
+    const details=detailsOf(faction);
+    void action.run({kind:'faction.update',data:{factionId:faction.id,expectedRevision:draft.revision,...details,members:details.members.map(entry=>entry.characterId===member.characterId?{...entry,rank:draft.rank,renown:draft.renown}:entry)}}).then(error=>{if(error===null)setStored(null);});
+  };
+  const item:TidyItemSheetData={id:faction.id+':'+member.characterId,name:'Renome: '+name,subtype:'renown',subtitle:faction.name,description:faction.description,
+    details:{organization:faction.name,renownLevel:member.renown,rank:member.rank||undefined}};
+  const controls=<div className="flexcol">
+    {action.error&&<p role="alert">{action.error}</p>}
+    {conflict&&<p role="alert">O cadastro da facção mudou. Descarte o rascunho.</p>}
+    {stored&&<div className="flexrow"><button type="button" disabled={blocked||!valid} onClick={save}>Salvar renome</button><button type="button" disabled={action.busy} onClick={()=> { setStored(null); }}>Descartar</button></div>}
+  </div>;
+  const fields=<fieldset disabled={blocked} className="flexcol">
+    <label>Facção<input readOnly value={faction.name}/></label>
+    <label>Patente<input maxLength={100} value={draft.rank} onChange={e=> { setStored({...draft,rank:e.target.value}); }}/></label>
+    <label>Renome<input type="number" min={0} max={10000} step={1} value={Number.isFinite(draft.renown)?draft.renown:''} onChange={e=> { setStored({...draft,renown:e.target.valueAsNumber}); }}/></label>
+  </fieldset>;
+  return <TidyItemSheet item={item} onClose={close} supportedTabs={['description','details']}
+    {...(gm?{nativeDefinitionEditor:{label:'Editar renome',name:item.name,nameReadOnly:true,initiallyUnlocked:false,disabled:blocked,onNameChange:()=>{},controls,panels:{description:<p>Descrição da facção: {faction.description||'Sem descrição cadastrada.'}</p>,details:fields}}}:{})}/>;
+}
+
 export function TidyFactionSheetHost({ faction, view, onOpenMember, onOpenFaction, onClose }: {
   faction: RegisteredFaction; view: TableView; onOpenMember: (id: string) => void; onOpenFaction: (id: string) => void; onClose: () => void;
 }) {
   const gm = view.info.role === 'gm';
   const action = useFactionAction();
+  const [renownId,setRenownId]=useState<string|null>(null);
+  const member=faction.members.find(entry=>entry.characterId===renownId);
+  const character=member?view.state.characters[member.characterId]:undefined;
   const data: TidyFactionSheetData = {
     id: faction.id, name: faction.name, motto: faction.motto, description: faction.description,
     members: faction.members.flatMap((member) => {
@@ -195,5 +236,6 @@ export function TidyFactionSheetHost({ faction, view, onOpenMember, onOpenFactio
     managementPanel: gm ? <FactionEditor faction={faction} view={view} action={action} /> : undefined,
     relationshipsPanel: <FactionRelations faction={faction} view={view} action={action} onOpen={onOpenFaction} />,
   };
-  return <TidyFactionSheet {...{ floating: true }} faction={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...panels} />;
+  return <><TidyFactionSheet {...{ floating: true }} faction={data} isGm={gm} onOpenMember={onOpenMember} onOpenRenown={setRenownId} onClose={onClose} {...panels} />
+    {member&&character&&createPortal(<RenownSheet key={faction.id+':'+member.characterId} faction={faction} member={member} name={character.name} gm={gm} action={action} onClose={()=> { setRenownId(null); }}/>,document.body)}</>;
 }

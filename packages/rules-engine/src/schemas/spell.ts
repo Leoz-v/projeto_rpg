@@ -324,6 +324,16 @@ const InterceptionSchema = z.strictObject({
   kind: z.literal('damage_interception'), damageTypes: InterceptionElementsSchema, die: InterceptionDieSchema,
 });
 
+/** Material físico explícito do catálogo. Preço mínimo do lote, não moeda
+ * gasta na conjuração; o texto da magia continua sendo a referência. */
+export const SpellMaterialRequirementSchema = z.strictObject({
+  itemId: IdSchema,
+  quantity: z.int().min(1).max(9999).default(1),
+  costGp: z.number().min(0).max(1000000).multipleOf(0.01).default(0),
+  consumed: z.boolean().default(false),
+});
+export type SpellMaterialRequirement = z.infer<typeof SpellMaterialRequirementSchema>;
+
 export const SpellSchema = z
   .strictObject({
     id: IdSchema,
@@ -338,12 +348,15 @@ export const SpellSchema = z
       somatic: z.boolean(),
       material: z.string().min(1).optional(),
     }),
+    /** Somente componentes explicitamente vinculados ao estoque são automáticos. */
+    materialRequirements: z.array(SpellMaterialRequirementSchema).max(8).optional(),
     duration: TextSchema,
     concentration: z.boolean().default(false),
     ritual: z.boolean().default(false),
     /** Classes cuja lista inclui a magia. */
     classes: z.array(IdSchema).default([]),
     description: TextSchema,
+    chatDescription: z.string().max(2000).optional(),
     /**
      * Melhoria do truque nos níveis 5, 11 e 17 do personagem: `damage`
      * multiplica os dados de dano (1d10, 2d10, 3d10, 4d10) e `count`, os
@@ -369,6 +382,11 @@ export const SpellSchema = z
     shape: ShapeSchema.optional(),
   })
   .superRefine((spell, ctx) => {
+    if (spell.materialRequirements?.length && !spell.components.material)
+      ctx.addIssue({ code: 'custom', path: ['materialRequirements'], message: 'Suprimentos exigem componente material' });
+    if (spell.materialRequirements && new Set(spell.materialRequirements.map(row => row.itemId)).size !== spell.materialRequirements.length)
+      ctx.addIssue({ code: 'custom', path: ['materialRequirements'], message: 'Suprimento de magia repetido' });
+
     if (spell.reaction?.kind === 'successful_roll_interrupt' && (!isReactionCastingTime(spell.castingTime) ||
         spell.level !== 1 || spell.range !== '60 ft' || spell.duration !== 'Instantaneous' || spell.concentration ||
         spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape || spell.cantripUpgrade)) {

@@ -9,7 +9,32 @@ import { IdSchema } from './common';
 /** Limite padrão de itens sintonizados; efeitos `attunement_slots` aumentam (validado no motor). */
 export const MAX_ATTUNED_ITEMS = 3;
 
+/** Aparência narrativa escolhida pelo mestre, independente da definição e das regras. */
+export const ItemIdentificationSchema = z.strictObject({
+  identified: z.boolean(),
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(4000),
+});
+export type ItemIdentification = z.infer<typeof ItemIdentificationSchema>;
+
+/** Aparência declarada da cópia identificada, sem modificar a definição. */
+export const ItemAppearanceSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100).optional(),
+  description: z.string().max(4000).optional(),
+  artwork: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).refine(value => Object.keys(value).length > 0, 'Personalização vazia');
+export type ItemAppearance = z.infer<typeof ItemAppearanceSchema>;
+
+export const ToolProficiencyOverrideSchema = z.enum(["none", "half", "proficient", "expertise"]);
+export type ToolProficiencyOverride = z.infer<typeof ToolProficiencyOverrideSchema>;
+
 export const InventoryEntrySchema = z.strictObject({
+  identification: ItemIdentificationSchema.optional(),
+  appearance: ItemAppearanceSchema.optional(),
+  /** Treinamento excepcional desta entrada de arma/armadura, definido pelo mestre. Ausente: herda da ficha. */
+  trainingOverride: z.boolean().optional(),
+  /** Nível excepcional de uma ferramenta, ausente para herdar da ficha. */
+  toolProficiencyOverride: ToolProficiencyOverrideSchema.optional(),
   /** Identifica esta cópia do item (duas espadas longas são duas entradas). */
   instanceId: z.string().min(1).max(64),
   itemId: IdSchema,
@@ -26,6 +51,7 @@ export const InventoryEntrySchema = z.strictObject({
   scribed: z.strictObject({ saveDc: z.int().min(1).max(40), attackBonus: z.int().min(-5).max(30) }).optional(),
   /** Cargas gastas desta cópia (nota 0075); ausente, nenhuma. */
   chargesSpent: z.int().nonnegative().max(1000).optional(),
+  activityUsesSpent: z.record(IdSchema, z.int().nonnegative().max(1000)).refine(rows => Object.keys(rows).length <= 20).optional(),
   /** A arma vinculada ao pacto (Pact of the Blade; nota 0104): só uma por inventário. */
   pact: z.literal(true).optional(),
 });

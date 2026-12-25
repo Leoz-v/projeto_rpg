@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react';
+import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../../../shared/consumable-presentation';
+import { ABILITY_LABEL, damageLabel } from '../../labels';
 import type { TidyItemSheetData, TidyItemSubtype } from '../../host-api';
 
 export interface ItemDetailFieldSpec {
@@ -32,6 +34,7 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
     { key: 'versatile', label: 'Dano Versátil', kind: 'text', placeholder: '1d10' },
     { key: 'rangeNormal', label: 'Alcance Normal (ft)', kind: 'number' },
     { key: 'rangeLong', label: 'Alcance Longo (ft)', kind: 'number' },
+    { key: 'rangeReach', label: 'Alcance Corpo a Corpo (ft)', kind: 'number' },
     { key: 'mastery', label: 'Maestria de Arma', kind: 'text', placeholder: 'Sap / Vex / Topple' },
     { key: 'magicalBonus', label: 'Bônus Mágico', kind: 'number' },
     { key: 'proficient', label: 'Proficiente', kind: 'boolean' },
@@ -58,6 +61,7 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
     { key: 'duration', label: 'Duração', kind: 'text', placeholder: 'Instantânea' },
     { key: 'components', label: 'Componentes', kind: 'text', placeholder: 'V, S, M' },
     { key: 'materials', label: 'Componente Material', kind: 'text' },
+    { key: 'materialSupply', label: 'Suprimentos', kind: 'text' },
     { key: 'concentration', label: 'Concentração', kind: 'boolean' },
     { key: 'ritual', label: 'Ritual', kind: 'boolean' },
     {
@@ -99,15 +103,10 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       key: 'consumableType',
       label: 'Tipo de Consumível',
       kind: 'select',
-      options: [
-        { value: 'potion', label: 'Poção' },
-        { value: 'scroll', label: 'Pergaminho' },
-        { value: 'wand', label: 'Varinha' },
-        { value: 'ammo', label: 'Munição' },
-        { value: 'poison', label: 'Veneno' },
-        { value: 'food', label: 'Provisão / Comida' },
-      ],
+      options: Object.entries(CONSUMABLE_TYPE_LABEL).map(([value, label]) => ({ value, label })),
     },
+    { key: 'consumableSubtype', label: 'Subtipo de Consumível', kind: 'select',
+      options: Object.entries(CONSUMABLE_SUBTYPE_LABEL).map(([value, label]) => ({ value, label })) },
     { key: 'usesValue', label: 'Usos Restantes', kind: 'number' },
     { key: 'usesMax', label: 'Usos Máximos', kind: 'number' },
     { key: 'recovery', label: 'Recuperação', kind: 'text', placeholder: 'Nenhum / Amanhecer' },
@@ -202,7 +201,7 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       ],
     },
     { key: 'ability', label: 'Atributo Padrão', kind: 'text', placeholder: 'DES / INT / SAB' },
-    { key: 'bonus', label: 'Bônus Adicional', kind: 'text' },
+    { key: 'bonus', label: 'Bônus próprio de teste', kind: 'number' },
   ],
   loot: [
     {
@@ -210,13 +209,18 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       label: 'Categoria de Saque',
       kind: 'select',
       options: [
-        { value: 'treasure', label: 'Tesouro' },
+        { value: 'art', label: 'Objeto de arte' },
+        { value: 'gear', label: 'Equipamento' },
         { value: 'gem', label: 'Gema' },
-        { value: 'art', label: 'Objeto de Arte' },
-        { value: 'trade', label: 'Mercadoria' },
         { value: 'junk', label: 'Bugiganga' },
+        { value: 'material', label: 'Material' },
+        { value: 'resource', label: 'Recurso' },
+        { value: 'trade', label: 'Mercadoria' },
+        { value: 'treasure', label: 'Tesouro' },
       ],
     },
+    { key: 'lootSubtype', label: 'Subtipo de Saque', kind: 'text' },
+    { key: 'magicalLoot', label: 'Item mágico', kind: 'boolean' },
     { key: 'origin', label: 'Origem / Procedência', kind: 'text' },
   ],
   facility: [
@@ -234,9 +238,9 @@ export const ITEM_SUBTYPE_FIELDS: Record<TidyItemSubtype, readonly ItemDetailFie
       label: 'Tamanho',
       kind: 'select',
       options: [
-        { value: 'cramped', label: 'Apertada (4 q.)' },
-        { value: 'roomy', label: 'Espaçosa (16 q.)' },
-        { value: 'vast', label: 'Vasta (36 q.)' },
+        { value: 'cramped', label: 'Apertada' },
+        { value: 'roomy', label: 'Espaçosa' },
+        { value: 'vast', label: 'Vasta' },
       ],
     },
     { key: 'minLevel', label: 'Nível Mínimo', kind: 'number' },
@@ -260,7 +264,7 @@ type DetailGroup = { label: string; keys: readonly string[]; split?: { label: st
 export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]> = {
   weapon: [
     { label: 'Detalhes da arma', keys: ['weaponType', 'proficient', 'mastery', 'magicalBonus'] },
-    { label: 'Alcance', keys: ['rangeNormal', 'rangeLong'], split: { label: 'Distância', keys: ['rangeNormal', 'rangeLong'] } },
+    { label: 'Alcance', keys: ['rangeNormal', 'rangeLong', 'rangeReach'], split: { label: 'Distância', keys: ['rangeNormal', 'rangeLong', 'rangeReach'] } },
     { label: 'Dano', keys: ['damage', 'damageType'] },
     { label: 'Versátil', keys: ['versatile'] },
   ],
@@ -269,11 +273,11 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
       split: { label: 'Armadura', keys: ['baseAc', 'maxDex', 'strengthReq'] } },
   ],
   spell: [
-    { label: 'Detalhes da magia', keys: ['level', 'school', 'components', 'materials', 'ritual', 'preparationMethod'] },
+    { label: 'Detalhes da magia', keys: ['level', 'school', 'components', 'materials', 'materialSupply', 'ritual', 'preparationMethod'] },
     { label: 'Conjuração', keys: ['castingTime', 'range', 'duration', 'concentration'] },
   ],
   consumable: [
-    { label: 'Detalhes do consumível', keys: ['consumableType'] },
+    { label: 'Detalhes do consumível', keys: ['consumableType', 'consumableSubtype'] },
     { label: 'Usos', keys: ['usesValue', 'usesMax', 'autoDestroy'], split: { label: 'Usos limitados', keys: ['usesValue', 'usesMax'] } },
     { label: 'Recuperação', keys: ['recovery'] },
   ],
@@ -286,7 +290,7 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
     { label: 'Propriedades da ferramenta', keys: ['toolType', 'ability', 'bonus'] },
   ],
   loot: [
-    { label: 'Detalhes do saque', keys: ['lootType', 'origin'] },
+    { label: 'Detalhes do saque', keys: ['lootType', 'lootSubtype', 'magicalLoot', 'origin'] },
   ],
   class: [
     { label: 'Detalhes da classe', keys: ['hitDie', 'levels'] },
@@ -317,9 +321,23 @@ export const ITEM_DETAIL_GROUPS: Record<TidyItemSubtype, readonly DetailGroup[]>
 };
 
 const PHYSICAL_SUBTYPES = new Set<TidyItemSubtype>(['weapon', 'equipment', 'consumable', 'tool', 'loot']);
+const EXTRA_NATIVE_LABELS: Readonly<Record<string,string>> = {
+  ammunition:'Munição', baseItemId:'Item base', magicCategory:'Categoria mágica', usesMax:'Cargas máximas',
+  recovery:'Recuperação', shieldBonus:'Bônus de CA', saveDc:'CD', attackBonus:'Bônus de ataque',
+  classes:'Classes', area:'Área', movement:'Outros deslocamentos', senses:'Outros sentidos',
+  utilize:'Utilizar', craft:'Fabricação', scrollLevel:'Círculo do pergaminho', trinket:'Entrada na tabela de bugigangas',
+};
+const isKnown = (value: unknown) => value !== undefined && value !== '';
+export function visibleItemDetailGroups(subtype:TidyItemSubtype,details:Readonly<Record<string,unknown>>,knownOnly:boolean):DetailGroup[] {
+  return ITEM_DETAIL_GROUPS[subtype].map(group=>{
+    const keys = group.keys.filter(key=>!knownOnly||isKnown(details[key]));
+    const splitKeys = group.split?.keys.filter(key=>keys.includes(key));
+    return {label:group.label,keys,...(group.split&&splitKeys?.length?{split:{label:group.split.label,keys:splitKeys}}:{})};
+  }).filter(group=>group.keys.length);
+}
 type PhysicalSummary = Pick<TidyItemSheetData, 'quantity' | 'weight' | 'price' | 'rarity'>;
 
-export function physicalDetailRows(subtype: TidyItemSubtype, summary: PhysicalSummary | undefined): readonly { label: string; value: string }[] {
+export function physicalDetailRows(subtype: TidyItemSubtype, summary: PhysicalSummary | undefined, knownOnly = false): readonly { label: string; value: string }[] {
   if (!PHYSICAL_SUBTYPES.has(subtype) || !summary) return [];
   const { quantity, weight, price, rarity } = summary;
   return [
@@ -327,7 +345,7 @@ export function physicalDetailRows(subtype: TidyItemSubtype, summary: PhysicalSu
     { label: 'Peso', value: weight === undefined ? '—' : weight + ' lb' },
     { label: 'Valor', value: price === undefined ? '—' : price.value + ' ' + price.denomination },
     { label: 'Raridade', value: rarity ?? '—' },
-  ];
+  ].filter(row=>!knownOnly||row.value!=='—');
 }
 
 export interface ItemSubtypeDetailsProps {
@@ -338,13 +356,15 @@ export interface ItemSubtypeDetailsProps {
   onChangeDetail?: (key: string, value: string | number | boolean) => void;
   /** A kind outside the subtypes: only `details`, read-only, under this label. */
   customKind?: string;
+  /** Native definition previews omit unavailable instance/Foundry fields. */
+  knownOnly?: boolean;
 }
 
-export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail, physicalSummary, customKind }: ItemSubtypeDetailsProps) {
+export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail, physicalSummary, customKind, knownOnly = false }: ItemSubtypeDetailsProps) {
   const id = useId();
   const fields = ITEM_SUBTYPE_FIELDS[subtype];
-  const groups = ITEM_DETAIL_GROUPS[subtype];
-  const physicalRows = physicalDetailRows(subtype, physicalSummary);
+  const groups = visibleItemDetailGroups(subtype,details,knownOnly);
+  const physicalRows = physicalDetailRows(subtype, physicalSummary,knownOnly);
   const canEdit = editable && onChangeDetail !== undefined;
   const knownKeys = new Set(fields.map(field => field.key));
   const extraEntries = Object.entries(details).filter(([key, value]) => !knownKeys.has(key) && value !== undefined && value !== '');
@@ -356,7 +376,9 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
     let control: ReactNode;
     if (!canEdit) {
       const label = raw === undefined || raw === '' ? '—' : field.kind === 'boolean' && typeof raw === 'boolean'
-        ? (raw ? 'Sim' : 'Não') : field.options?.find(option => option.value === raw)?.label ?? String(raw);
+        ? (raw ? 'Sim' : 'Não') : field.options?.find(option => option.value === raw)?.label ?? (
+          field.key==='ability' && typeof raw==='string' && Object.hasOwn(ABILITY_LABEL,raw) ? ABILITY_LABEL[raw as keyof typeof ABILITY_LABEL].long :
+          field.key==='damageType' && typeof raw==='string' ? damageLabel(raw) : String(raw));
       control = <span className="font-data-medium color-text-default">{label}</span>;
     } else if (field.kind === 'boolean') {
       control = <input id={inputId} type="checkbox" checked={raw === true} onChange={event => change(event.target.checked)} />;
@@ -382,7 +404,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
   const byKey = (key: string) => fields.find(field => field.key === key);
   const renderKeys = (keys: readonly string[]) => keys.map(key => { const field = byKey(key); return field ? renderField(field) : null; });
   const extras = extraEntries.map(([key, val]) => <div key={key} className="form-group">
-    <label className="color-text-lighter">{key}</label>
+    <label className="color-text-lighter">{knownOnly?EXTRA_NATIVE_LABELS[key]??key:key}</label>
     <div className="form-fields"><span className="font-data-medium color-text-default">{typeof val === 'boolean' ? (val ? 'Sim' : 'Não') : String(val)}</span></div>
   </div>);
 
@@ -390,7 +412,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
     const rows = Object.entries(details).filter(([, value]) => value !== undefined && value !== '');
     return <div className="flexcol" data-tidy-sheet-part="item-subtype-details">
       <fieldset><legend>{customKind}</legend>{rows.map(([key, val]) => <div key={key} className="form-group">
-        <label className="color-text-lighter">{key}</label>
+        <label className="color-text-lighter">{knownOnly?EXTRA_NATIVE_LABELS[key]??key:key}</label>
         <div className="form-fields"><span className="font-data-medium color-text-default">{typeof val === 'boolean' ? (val ? 'Sim' : 'Não') : String(val)}</span></div>
       </div>)}</fieldset>
     </div>;
@@ -398,7 +420,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
 
   return <div className="flexcol" data-tidy-sheet-part="item-subtype-details" data-item-subtype={subtype}>
     {physicalRows.length > 0 && <fieldset data-tidy-sheet-part="physical-item-summary" disabled>
-      {physicalRows.map(row => <div key={row.label} className="form-group">
+      {physicalRows.map(row => <div key={row.label} className="form-group" data-item-field={row.label==='Valor'?'price':row.label==='Peso'?'weight':row.label==='Quantidade'?'quantity':undefined}>
         <label>{row.label}</label>
         <div className="form-fields"><span className="font-data-medium color-text-default">{row.value}</span></div>
       </div>)}
@@ -422,7 +444,7 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
           return field ? renderField(field) : null;
         })}
       </fieldset>)}
-      {renderKeys(fields.filter(field => !groups.some(group => group.keys.includes(field.key))).map(field => field.key))}
+      {renderKeys(fields.filter(field => !ITEM_DETAIL_GROUPS[subtype].some(group => group.keys.includes(field.key)) && (!knownOnly || isKnown(details[field.key]))).map(field => field.key))}
     </> : <fieldset disabled={!canEdit}>{fields.map(field => renderField(field))}</fieldset>}
     {extras.length > 0 && <fieldset><legend>Dados adicionais</legend>{extras}</fieldset>}
   </div>;

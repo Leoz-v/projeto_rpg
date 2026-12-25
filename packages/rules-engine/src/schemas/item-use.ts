@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, EffectDiceSchema, SizeSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, EffectDiceSchema, IdSchema, SizeSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
@@ -110,3 +110,48 @@ export const ItemUseSchema = z.strictObject({
   maxCharges: z.int().min(2).max(10).optional(),
 });
 export type ItemUse = z.infer<typeof ItemUseSchema>;
+
+/** Custos adicionais, sempre retirados das reservas nativas de quem usa. */
+export const ItemActivityCostSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('material'), itemId: IdSchema, quantity: z.int().min(1).max(99) }),
+  z.strictObject({ kind: z.literal('spell_slot'), level: z.int().min(1).max(9), quantity: z.int().min(1).max(10) }),
+  z.strictObject({ kind: z.literal('pact_slot'), quantity: z.int().min(1).max(10) }),
+  z.strictObject({ kind: z.literal('resource'), resourceId: IdSchema, amount: z.int().min(1).max(20) }),
+]);
+export type ItemActivityCost = z.infer<typeof ItemActivityCostSchema>;
+const activityCostKey = (cost: ItemActivityCost): string => cost.kind === 'material' ? 'item:' + cost.itemId
+  : cost.kind === 'resource' ? 'resource:' + cost.resourceId : cost.kind === 'spell_slot' ? 'slot:' + String(cost.level) : 'pact';
+export const ItemActivityCostsSchema = z.array(ItemActivityCostSchema).max(8)
+  .refine(costs => new Set(costs.map(activityCostKey)).size === costs.length, { message: 'Reserva repetida; combine os custos' });
+
+export const ItemActivityUsesSchema = z.strictObject({
+  max: z.int().min(1).max(1000),
+  recovery: z.enum(['short_rest', 'long_rest', 'dawn', 'manual']),
+  /** Ausente: recupera todos os usos. */
+  amount: z.int().min(1).max(1000).optional(),
+}).refine(rule => rule.amount === undefined || rule.amount <= rule.max, { message: 'A recuperação não pode exceder o máximo' });
+export type ItemActivityUses = z.infer<typeof ItemActivityUsesSchema>;
+
+/** Uma atividade selecionável de uso, resolvida pelo mesmo motor dos itens.
+ * O tempo é informação da ação; a mesa não automatiza economia de ações aqui. */
+export const ItemActivitySchema = z.strictObject({
+  id: IdSchema,
+  name: TextSchema,
+  activation: z.enum(['carried', 'equipped', 'attuned']).default('carried'),
+  time: z.enum(['action', 'bonus', 'reaction', 'minute', 'hour', 'special']).optional(),
+  quantity: z.int().min(0).max(99).default(0),
+  costs: ItemActivityCostsSchema.optional(),
+  uses: ItemActivityUsesSchema.optional(),
+  use: ItemUseSchema,
+}).superRefine((activity, ctx) => {
+  if (activity.uses && activity.quantity > 0) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Usos independentes pertencem a uma cópia reutilizável' });
+  if (activity.quantity > 0 && activity.use.charges !== undefined) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Escolha consumo de unidades ou de cargas' });
+  if (activity.use.maxCharges !== undefined && (activity.use.charges === undefined || activity.use.maxCharges < activity.use.charges)) ctx.addIssue({ code: 'custom', path: ['use','maxCharges'], message: 'Custo máximo exige custo mínimo válido' });
+  if (activity.use.parts.some(part => part.kind === 'permanent' || part.kind === 'buff')) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Efeitos permanentes ou bônus temporários usam os perfis nativos existentes' });
+  if (activity.use.parts.filter(part => part.kind === 'table').length > 1) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Apenas uma tabela por atividade' });
+  if (activity.use.parts.filter(part => part.kind === 'recover_slot').length > 1) ctx.addIssue({ code: 'custom', path: ['use','parts'], message: 'Apenas uma recuperação de espaço por atividade' });
+});
+export type ItemActivity = z.infer<typeof ItemActivitySchema>;
+export const ItemActivitiesSchema = z.array(ItemActivitySchema).max(20)
+  .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, { message: 'Identificador de atividade repetido' })
+  .refine(rows => !rows.some(row => row.uses !== undefined) || rows.every(row => row.quantity <= 1), { message: 'Uma cópia com usos independentes não permite consumo de múltiplas unidades' });

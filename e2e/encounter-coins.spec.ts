@@ -85,6 +85,11 @@ test('treasure is a single categorized inventory with references, pins, quantity
   await row.getByRole('button',{name:'Abrir ficha: Rope'}).click();
   const detail=page.getByRole('dialog',{name:'Rope',exact:true});
   await expect(detail).toBeVisible();
+  await detail.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await detail.getByLabel('Item identificado', { exact: true }).uncheck();
+  await detail.getByLabel('Nome não identificado', { exact: true }).fill('Corda misteriosa');
+  await detail.getByRole('button', { name: 'Salvar identificação' }).click();
+  await expect.poll(async()=>(await source())?.inventory.items.find(i=>i.itemId==='rope')?.identification?.identified).toBe(false);
   await detail.getByRole('button',{name:'Fechar ficha'}).click();
   await row.getByRole('button',{name:'Fixar Rope'}).click();
   await expect(tab.getByLabel('Itens fixados')).toContainText('Rope');
@@ -97,7 +102,7 @@ test('treasure is a single categorized inventory with references, pins, quantity
   await tab.getByRole('combobox',{name:'Personagem',exact:true}).selectOption({label:'Lia'});
   await tab.getByRole('button',{name:'Transferir item'}).click();
   await expect.poll(async()=>(await source())?.inventory.items.find(i=>i.itemId==='rope')?.quantity).toBe(4);
-  expect(Object.values((await stateOf(gm)).characters)[0]?.inventory.items.some(i=>i.itemId==='rope'&&i.quantity===1)).toBe(true);
+  expect(Object.values((await stateOf(gm)).characters)[0]?.inventory.items.some(i=>i.itemId==='rope'&&i.quantity===1&&i.identification?.name==='Corda misteriosa')).toBe(true);
 });
 
 test('GM drops compendium items directly onto the selected encounter treasure tab', async ({hostedTable:{gm}})=>{

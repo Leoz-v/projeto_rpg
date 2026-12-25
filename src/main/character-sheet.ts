@@ -1,4 +1,4 @@
-import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
+import { type Character, type Compendium, crLabel, deriveSheet, itemActivities, planActivityCosts, planSpellMaterials, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
@@ -88,7 +88,19 @@ function referencedIds(sheet: DerivedSheet): string[] {
   for (const g of sheet.spellcasting.granted) ids.push(g.spellId);
   ids.push(...sheet.spellcasting.castable.map((spell) => spell.spellId));
   ids.push(...sheet.weaponMasteries, ...sheet.knownForms.map((f) => f.monsterId), sheet.form?.monsterId);
-  for (const p of sheet.pending) if (p.options.pick !== 'option') ids.push(...p.candidates);
+  for (const offer of sheet.equipmentGrants ?? []) for (const item of offer.grant.items) ids.push(item.itemId, item.baseItemId, item.spellId);
+  const grantRefs = (grants: readonly Grant[]): void => {
+    for (const grant of grants) {
+      if (grant.kind === 'equipment') for (const item of grant.items) ids.push(item.itemId, item.baseItemId, item.spellId);
+      if (grant.kind === 'choice' && grant.options.pick === 'option') for (const option of grant.options.options) {
+        grantRefs(option.grants); for (const level of option.levels) grantRefs(level.grants);
+      }
+    }
+  };
+  for (const p of sheet.pending) {
+    if (p.options.pick !== 'option') ids.push(...p.candidates);
+    else for (const option of p.options.options) grantRefs(option.grants);
+  }
   return ids.filter((id): id is string => id !== undefined);
 }
 
@@ -136,7 +148,8 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).
   const chosen = record.steps.flatMap((step) => step.selections.flatMap((sel) => [sel.source.id, ...sel.picks]));
-  for (const id of [...referencedIds(sheet), ...chosen]) {
+  const claimedItemIds = (record.equipmentClaims ?? []).flatMap(claim => claim.grant.items.flatMap(item => [item.itemId, item.baseItemId, item.spellId].filter((id): id is string => id !== undefined)));
+  for (const id of [...referencedIds(sheet), ...chosen, ...claimedItemIds]) {
     const name = index.names.get(id);
     if (name !== undefined) names[id] = name;
   }
@@ -157,7 +170,11 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   ]);
   const spellDetails: Record<string, SpellPresentation> = {};
   for (const spell of compendium.spells) {
-    if (spellIds.has(spell.id)) spellDetails[spell.id] = presentSpell(spell, true);
+    if (spellIds.has(spell.id)) {
+      const plan = planSpellMaterials(spell.materialRequirements ?? [], record.form && !record.form.keepItems ? undefined : record.inventory, id => compendium.items.find(item => item.id === id));
+      spellDetails[spell.id] = { ...presentSpell(spell, true),
+        ...(plan.statuses.length ? { materialSupplies: plan.statuses, ...(plan.problem ? { materialProblem: plan.problem } : {}) } : {}) };
+    }
   }
   for (const id of spellIds) {
     const description = index.details.get(`spell:${id}`);
@@ -175,13 +192,27 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
     const base = baseId === undefined ? undefined : definitions.get(baseId);
     inventoryDetails.set(line.instanceId, {
       definition,
+      ...(entry.appearance?.artwork ? { image: `vtt-asset://${entry.appearance.artwork}` } : {}),
+      ...(entry.appearance?.description === undefined ? {} : { copyDescription: entry.appearance.description }),
       ...(base === undefined ? {} : { base }),
       ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
     });
   }
+  const inventory = sheet.inventory.map(line => {
+    const definition = definitions.get(line.itemId);
+    const entry = entries.get(line.instanceId);
+    if (!line.activities || !entry || !definition) return line;
+    const declared = itemActivities(definition, entry.variantId);
+    return { ...line, activities: line.activities.map(activity => {
+      const costs = declared.find(row => row.id === activity.id)?.costs;
+      if (!costs?.length) return activity;
+      const plan = planActivityCosts(costs, entry.instanceId, record.inventory, sheet, record.spellSlotsSpent, record.resourcesSpent, id => definitions.get(id));
+      return { ...activity, costs: plan.statuses, problem: activity.problem ?? plan.problem };
+    }) };
+  });
   const progression = progressionSources(record, sheet, compendium);
   const featureReferences = featureConditionReferences(sheet);
-  return { sheet, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
+  return { sheet: { ...sheet, inventory }, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */
@@ -206,4 +237,39 @@ export function creationOptions(compendium: Compendium): CreationOptions {
     originFeats: byName(compendium.feats.filter((f) => f.category === 'origin')).map((f) => ({ id: f.id, name: f.name })),
     tools: byName(compendium.items.filter((i) => i.kind === 'tool')).map((t) => ({ id: t.id, name: t.name })),
   };
+}
+
+
+/** Apresentação Tidy de itens não identificados. Não altera cálculos, ações
+ * autoritativas ou a definição compartilhada pelo catálogo. Não é uma barreira
+ * de privacidade de rede: o cliente ainda deriva regras a partir do inventário. */
+export function presentItemIdentification(view: CharacterSheetView, record: SessionCharacter): CharacterSheetView {
+  const concealed = new Map([...record.inventory.items, ...(record.inventory.containers ?? []).flatMap(container => [container.shell, ...container.items])].flatMap(entry =>
+    entry.identification?.identified === false ? [[entry.instanceId, entry.identification] as const] : []));
+  if (!view.sheet || !concealed.size) return view;
+  const inventory = view.sheet.inventory.map(line => {
+    const appearance = concealed.get(line.instanceId);
+    if (!appearance) return line;
+    return {
+      instanceId: line.instanceId, itemId: line.itemId, name: appearance.name,
+      unidentifiedDescription: appearance.description, quantity: line.quantity, kind: line.kind,
+      equipped: line.equipped, attuned: line.attuned, requiresAttunement: false, active: line.active,
+      unitWeight: line.unitWeight, totalWeight: line.totalWeight,
+    };
+  });
+  const inventoryDetails = view.inventoryDetails && Object.fromEntries(Object.entries(view.inventoryDetails).filter(([id]) => !concealed.has(id)));
+  const attacks = view.sheet.attacks.map(attack => {
+    const appearance = concealed.get(attack.instanceId);
+    return appearance ? { ...attack, name: appearance.name } : attack;
+  });
+  const containers = view.sheet.containers?.map(container => {
+    const appearance = concealed.get(container.id);
+    return { ...container, ...(appearance ? { name: appearance.name, description: appearance.description } : {}),
+      items: container.items.map(item => {
+        const presentation = concealed.get(item.id);
+        return presentation ? { ...item, name: presentation.name } : item;
+      }),
+    };
+  });
+  return { ...view, sheet: { ...view.sheet, inventory, attacks, ...(containers ? { containers } : {}) }, ...(inventoryDetails ? { inventoryDetails } : {}) };
 }

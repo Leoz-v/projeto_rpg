@@ -1,12 +1,15 @@
-import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
+import { projectEffectDescriptions } from './actor-effect-summary';
+import { definitionActivity } from './item-activity-presentation';
+import { AbilitySchema, DamageTypeSchema, consumableTypeOf, lootTypeOf, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from '../tidy';
 import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
+import { weaponReach } from "rules-engine/schemas";
 import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, HomebrewRestorationSchema, homebrewRestoration, type HomebrewRestoration, HomebrewSlotRecoverySchema, homebrewSlotRecovery, HomebrewWeaponOilBonusSchema, HOMEBREW_WEAPON_OIL_DURATION, homebrewWeaponOil, HomebrewSummonCreatureSchema, homebrewSummon, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewCombatDiceSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery' | 'weapon-oil' | 'summon';
+export type HomebrewItemKind = 'gear' | 'consumable' | 'magic-consumable' | 'loot' | 'magic-loot' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery' | 'weapon-oil' | 'summon';
 
 export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
   return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
@@ -19,6 +22,14 @@ export function ammunitionOptions(): readonly string[] {
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1,
   restoration: HomebrewRestoration = { kind: 'restore', conditions: ['poisoned'] }, recoveryMaxLevel = 3, weaponOilBonus = 1): Item {
+  if (kind === 'consumable' || kind === 'magic-consumable') return DraftItemDefinitionSchema.parse({
+    id, name: name.trim(), activation: 'carried', consumable: true, consumableType: 'trinket',
+    ...(kind === 'consumable' ? { kind: 'gear' } : { kind: 'magic_item', category: 'wondrous', rarity: 'common' }),
+  });
+  if (kind === 'loot' || kind === 'magic-loot') return DraftItemDefinitionSchema.parse({
+    id, name: name.trim(), activation: 'carried', lootType: 'treasure',
+    ...(kind === 'loot' ? { kind: 'gear' } : { kind: 'magic_item', category: 'wondrous', rarity: 'common' }),
+  });
   if (kind === 'summon') return PublishedItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'wondrous', rarity: 'rare', activation: 'carried', consumable: true,
     summon: { options: [{ monsterId: HomebrewSummonCreatureSchema.parse(baseItemId ?? 'owl'), count: 1 }],
@@ -147,11 +158,12 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const buff = homebrewTimedBuff(item);
   const casting = homebrewChargedCasting(item);
   const combat = homebrewCombat(item);
-  return {
+  const projected: TidyItemSheetData = {
     id: record.id, name: item.name,
     subtype: item.kind === 'weapon' || magic?.category === 'weapon' ? 'weapon' : item.kind === 'tool' ? 'tool'
       : (item.kind === 'gear' || item.kind === 'magic_item') && item.consumable ? 'consumable' : 'equipment',
     ...(item.description === undefined ? {} : { description: item.description }),
+    ...(item.chatDescription === undefined ? {} : { chatDescription: item.chatDescription }),
     ...(item.weight === undefined ? {} : { weight: item.weight }),
     ...(item.cost === undefined ? {} : { price: { value: item.cost.amount, denomination: item.cost.coin } }),
     ...(item.kind === 'weapon' ? {
@@ -162,6 +174,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         ...(item.versatileDice === undefined ? {} : { versatile: item.versatileDice }),
         ...(item.ammunition === undefined ? {} : { ammunition: item.ammunition }),
         ...(item.range === undefined ? {} : { rangeNormal: item.range.normal, rangeLong: item.range.long }),
+        ...(item.attackKind === "melee" ? { rangeReach: weaponReach(item) } : {}),
       },
     } : {}),
     ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
@@ -207,11 +220,28 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     ...(buff ? { activities: [buffActivity(buff)] } : {}),
     ...(advancement ? { advancements: projectAdvancement(advancement) } : {}),
     effects: buff ? projectPassiveEffects(buff.effects) : armorBonus === undefined
-      ? passive === undefined ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) })) : projectPassiveEffects(passive)
+      ? passive === undefined ? projectEffectDescriptions(item.effects) : projectPassiveEffects(passive)
       : [{ id: 'ac', name: 'Bônus de CA', configuration: {
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],
   };
+  const consumableType = consumableTypeOf(item);
+  if (consumableType && (item.kind === 'gear' || item.kind === 'magic_item')) {
+    projected.subtype = 'consumable';
+    projected.details = { ...projected.details, consumableType, consumableSubtype: item.consumableSubtype };
+  }
+  const lootType = lootTypeOf(item);
+  if (lootType && (item.kind === 'gear' || item.kind === 'magic_item')) {
+    projected.subtype = 'loot';
+    projected.details = { ...projected.details, lootType, lootSubtype: item.lootSubtype, magicalLoot: item.kind === 'magic_item',
+      ...(item.kind === 'gear' && item.trinket !== undefined ? { trinket: item.trinket } : {}) };
+    if (item.rarity !== undefined) projected.rarity = item.rarity;
+  }
+  const named = item.kind === 'gear' || item.kind === 'magic_item' ? [
+    ...(item.activities ?? []).map(activity => definitionActivity(activity)),
+    ...(item.kind === 'magic_item' ? item.variants.flatMap(variant => (variant.activities ?? []).map(activity => definitionActivity(activity, variant))) : []),
+  ] : [];
+  return named.length ? { ...projected, activities: [...(projected.activities ?? []), ...named] } : projected;
 }
 
 function buffActivity(buff: HomebrewTimedBuff): NonNullable<TidyItemSheetData['activities']>[number] {
@@ -307,6 +337,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     const parsed = z.strictObject({
       name: z.string().trim().min(1).max(200).optional(),
       description: z.string().max(12000).optional(),
+      chatDescription: z.string().max(2000).optional(),
       details: z.strictObject({
         baseItemId: z.literal(magic.baseItemId).optional(),
         magicalBonus: HomebrewArmorBonusSchema,
@@ -329,7 +360,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
   if (tool && details !== undefined) {
     if (activities !== undefined || effects !== undefined || advancements !== undefined) return { ok: false, message: 'Edite somente os detalhes da ferramenta.' };
     const native = parseToolDetails(tool, details);
-    if (!native) return { ok: false, message: 'Categoria ou atributo da ferramenta inválidos; bônus arbitrários não são suportados.' };
+    if (!native) return { ok: false, message: 'Categoria, atributo ou bônus da ferramenta inválidos (bônus inteiro de -20 a +20).' };
     automation = { tool: native };
   }
   const armor = homebrewArmor(record.definition);

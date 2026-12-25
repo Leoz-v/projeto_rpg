@@ -258,6 +258,10 @@ describe('Native tool definitions', () => {
     expect(save({ toolType: 'game' })).toMatchObject({ ok: true, intent: { data: { patch: { tool: { category: 'gaming_set', ability: 'dex' } } } } });
     expect(save({ ability: 'invalid' }).ok).toBe(false);
     expect(save({ bonus: '+99' }).ok).toBe(false);
+    expect(save({ bonus: 21 }).ok).toBe(false);
+    expect(save({ bonus: 2.5 }).ok).toBe(false);
+    expect(save({ bonus: -2 })).toMatchObject({ ok: true, intent: { data: { patch: { tool: { checkBonus: -2 } } } } });
+    expect(toTidyDefinition({ ...record, definition: { ...record.definition, checkBonus: 3 } } as typeof record)).toMatchObject({ details: { bonus: 3 } });
   });
 });
 

@@ -1,7 +1,8 @@
-import { availableMonsterUses, currentHitPoints, applyHitPointChange, abilityModifier, hitDieHealing, npcHitDice, exhaustionAfterLongRest, lockedExhaustion, MIN_HP_TO_REST, monsterUsesAfterRest, type Creature, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterSpells, monsterUsesAtTurnStart, pendingRecharges, RECHARGE_DIE, withMonsterUse } from 'rules-engine';
+import { availableMonsterUses, currentHitPoints, applyHitPointChange, abilityModifier, hitDieHealing, npcHitDice, exhaustionAfterLongRest, lockedExhaustion, MIN_HP_TO_REST, monsterUsesAfterRest, npcActivityFeatures, type Creature, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterSpells, monsterUsesAtTurnStart, pendingRecharges, RECHARGE_DIE, withMonsterUse } from 'rules-engine';
 import { type IntentData, NO_MONSTER_USES, type PatchOp, type Role, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
 import { healingBlocked } from './monster-damage';
+import { npcRestActivityRecovery } from './npc-charge-state';
 import { recordedDiceTerms } from './damage-playback';
 
 /** Usos limitados e recarga dos monstros (nota 0064). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -13,12 +14,10 @@ function creatureOfToken(ctx: SessionContext, token: Token): Creature {
 }
 
 /** Ações, traços e magias por dia do bloco, onde os limites de uso ficam. */
-const featuresOf = (ctx: SessionContext, creature: Creature): LimitedFeature[] => [
-  ...creature.actions,
-  ...creature.traits,
-  ...(creature.legendaryActionUses ? [{ id: LEGENDARY_ACTIONS_ID, name: 'Ações Lendárias', limit: { per: 'round', ...creature.legendaryActionUses } }] : []),
-  ...monsterSpells(creature).flatMap((s): LimitedFeature[] => (s.use ? [{ id: s.use.id, name: ctx.deps.spell(s.spellId)?.name ?? s.spellId, limit: { per: 'day', count: s.use.perDay } }] : [])),
-];
+const featuresOf = (ctx: SessionContext, creature: Creature): LimitedFeature[] => {
+  const spellNames = new Map(monsterSpells(creature).flatMap(spell => spell.use ? [[spell.use.id, ctx.deps.spell(spell.spellId)?.name ?? spell.spellId] as const] : []));
+  return npcActivityFeatures(creature).map(feature => ({ ...feature, name: spellNames.get(feature.id) ?? feature.name }));
+};
 
 const setSpent = (token: Token, spent: Record<string, number>): PatchOp => ({ op: 'replace', path: toPointer('tokens', token.id, 'uses', 'spent'), value: spent });
 
@@ -67,7 +66,7 @@ export function restMonster(ctx: SessionContext, playerId: string, data: IntentD
   if (ctx.current.combat) throw violation('Não dá para descansar durante o combate');
   if (token.summon !== null || token.form || token.shift || !token.hp) throw violation('Descanso indisponível para este token');
   if (token.dead || currentHitPoints(token.hp.max, token.hp) < MIN_HP_TO_REST) throw violation('O monstro precisa de pelo menos 1 PV para descansar');
-  const ops: PatchOp[] = [setSpent(token, monsterUsesAfterRest(featuresOf(ctx, creature), token.uses.spent, kind))];
+  const ops: PatchOp[] = [setSpent(token, monsterUsesAfterRest(featuresOf(ctx, creature), token.uses.spent, kind)), ...npcRestActivityRecovery(ctx, playerId, token, kind)];
   if (data.hitDice) {
     const spent = token.npcHitDiceSpent ?? 0;
     const pool = npcHitDice(creature.hp.formula, spent);

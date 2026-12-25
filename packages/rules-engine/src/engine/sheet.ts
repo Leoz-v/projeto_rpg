@@ -12,7 +12,7 @@ import {
 import type { Character, GmAdjustment } from '../schemas/character';
 import type { BonusValue, Effect } from '../schemas/effect';
 import { type Inventory, type InventoryEntry, MAX_ATTUNED_ITEMS } from '../schemas/inventory';
-import type { Item, Tool, Weapon } from '../schemas/item';
+import { weaponReach, type Item, type Tool, type Weapon } from '../schemas/item';
 import type { Compendium } from '../srd';
 import { resolveBuild, type SourcedEffect } from './build';
 import { type ConditionRoll, conditionDefenses, conditionSource, effectiveConditions, ownRollConditions, SPEED_ZERO_CONDITIONS } from './conditions';
@@ -23,7 +23,7 @@ import { addDice } from './spells';
 import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './feature-uses';
 import { resolveDamageReactions, resolveRollReactions } from './damage-reactions';
 import { resolveSelfInspirations } from './inspiration';
-import { itemUse, itemUseOptions } from './item-use';
+import { activityUsesAvailable, itemActivities, itemActivityProblem, itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
 import { deriveInventoryLoad, inventoryUnitWeight, encumbranceSpeedPenalty } from './carrying';
@@ -107,8 +107,6 @@ const UNARMORED_BASE_AC = 10;
 const ARMOR_TRAINING_RULE = RULE('armor_training', 'Treinamento com armadura');
 const PASSIVE_BASE = 10;
 const PASSIVE_ADVANTAGE = 5;
-const DEFAULT_REACH = 5;
-const REACH_BONUS = 5;
 const HEAVY_WEAPON_MINIMUM = 13;
 const HEAVY_ARMOR_SPEED_PENALTY = 10;
 const SPELL_DC_BASE = 8;
@@ -169,6 +167,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   const classIds = build.classes.map((c) => c.classId);
   const spellcaster = classIds.some((id) => find(compendium.classes, id)?.spellcasting !== undefined);
   const entries = resolveInventory(inventory, compendium, { classIds, spellcaster }, issues);
+  const trainingOverride = new Map(entries.map(({ entry }) => [entry.instanceId, entry.trainingOverride]));
   const worn = melded ? [] : entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category !== 'shield');
   const shields = melded ? [] : entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category === 'shield');
   if (worn.length > 1) issues.push({ severity: 'error', code: 'multiple_armor', message: 'Só é possível vestir uma armadura por vez.' });
@@ -242,10 +241,10 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     proficiencyEffects.some(({ effect }) => effect.type === 'grant_proficiency' && effect.category === category && effect.id === id);
   /** Treinado com a armadura/escudo desta entrada: pela categoria, ou pelo próprio item (`id: self`). */
   const trainedWith = (instanceId: string, category: 'light' | 'medium' | 'heavy' | 'shield'): boolean =>
-    has('armor', category) ||
+    trainingOverride.get(instanceId) ?? (has('armor', category) ||
     proficiencyEffects.some(
       ({ effect, refKey }) => effect.type === 'grant_proficiency' && effect.category === 'armor' && effect.id === 'self' && refKey === `item:${instanceId}`,
-    );
+    ));
 
   const shieldTrained = shields.every(({ entry }) => trainedWith(entry.instanceId, 'shield'));
   if (shields.length && !shieldTrained) {
@@ -672,38 +671,50 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   };
   // Testes de ferramenta (SRD 5.2.1, Proficiency / Tools). A perícia é
   // escolhida pela mesa, não inferida a partir do nome ou da ação de Utilize.
-  const toolStat = (tool: Tool, ability: Ability = tool.ability, skill?: Skill): ToolCheckStat => {
-    const toolProficiency = proficiencyLevel('tool', tool.id);
+  const toolStat = (tool: Tool, ability: Ability = tool.ability, skill?: Skill, entry?: InventoryEntry, explicit = false): ToolCheckStat => {
+    const toolProficiency = entry?.toolProficiencyOverride ?? proficiencyLevel('tool', tool.id);
     const skillProficiency = skill === undefined ? 'none' : proficiencyLevel('skill', skill);
-    const proficiency: ProficiencyLevel = toolProficiency === 'expertise' || skillProficiency === 'expertise'
-      ? 'expertise' : toolProficiency !== 'none' || skillProficiency !== 'none' ? 'proficient' : 'none';
-    const multiplier = proficiency === 'expertise' ? 2 : proficiency === 'proficient' ? 1 : 0;
+    const toolTrained = toolProficiency === 'proficient' || toolProficiency === 'expertise';
+    const proficiency: ToolCheckStat['proficiency'] = toolProficiency === 'expertise' || skillProficiency === 'expertise'
+      ? 'expertise' : toolTrained || skillProficiency !== 'none' ? 'proficient' : toolProficiency === 'half' ? 'half' : 'none';
+    const multiplier = proficiency === 'expertise' ? 2 : proficiency === 'proficient' ? 1 : proficiency === 'half' ? 0.5 : 0;
     const half = skill !== undefined && multiplier === 0 ? halfProficiency[0] : undefined;
     const targets = [`check.${ability}`, ...(skill === undefined ? [] : [`skill.${skill}`])];
     const parts: Contribution[] = [
       { label: `Modificador de ${ABILITY_NAME[ability]}`, value: mod(ability) },
-      ...(multiplier ? [{ label: multiplier === 2 ? 'Especialização' : 'Proficiência', value: pb * multiplier }] : []),
+      ...(multiplier ? [{ label: multiplier === 2 ? 'Especialização' : multiplier === 0.5 ? 'Meia proficiência' : 'Proficiência', value: Math.floor(pb * multiplier) }] : []),
       ...(half ? [{ label: labelOf(half), value: Math.floor(pb / 2), source: half.source }] : []),
+      ...(tool.checkBonus === undefined ? [] : [{ label: "Bônus da ferramenta", value: tool.checkBonus }]),
       ...bonuses(targets),
       ...exhaustionPart(),
     ];
-    const extra = toolProficiency !== 'none' && skillProficiency !== 'none'
+    const extra = toolTrained && skillProficiency !== 'none'
       ? [{ kind: 'advantage' as const, source: RULE('tool_and_skill', 'Proficiência em ferramenta e perícia') }] : [];
-    const roll = rollState(targets, undefined, extra, ['check.all', ...(multiplier ? ['check.proficient'] : [])], { kind: 'check', ability, ...(skill === undefined ? {} : { skill }) });
-    return { toolId: tool.id, name: tool.name, ability, ...(skill === undefined ? {} : { skill }), proficiency, toolProficiency, utilize: tool.utilize, ...stat(parts), roll };
+    const roll = rollState(targets, undefined, extra, ['check.all', ...(multiplier >= 1 ? ['check.proficient'] : [])], { kind: 'check', ability, ...(skill === undefined ? {} : { skill }) });
+    return { toolId: tool.id, ...(explicit && entry ? { instanceId: entry.instanceId } : {}), name: tool.name, ability, ...(skill === undefined ? {} : { skill }), proficiency, toolProficiency, utilize: tool.utilize, ...stat(parts), roll };
   };
-  const toolIds = new Set([
-    ...proficiencies.tools.map((tool) => tool.id),
-    ...(melded ? [] : entries.filter(({ item }) => item.kind === 'tool').map(({ item }) => item.id)),
-  ]);
+  const ownedTools = new Map<string, InventoryEntry[]>();
+  if (!melded) for (const { item, entry } of entries) {
+    if (item.kind !== 'tool' || entry.identification?.identified === false) continue;
+    const copies = ownedTools.get(item.id) ?? [];
+    copies.push(entry);
+    ownedTools.set(item.id, copies);
+  }
+  const toolIds = new Set([...proficiencies.tools.map(tool => tool.id), ...ownedTools.keys()]);
   const toolChecks: ToolCheckStat[] = [];
   for (const id of toolIds) {
     const tool = find(compendium.items, id);
     if (tool?.kind !== 'tool') continue;
-    toolChecks.push(toolStat(tool));
+    const copies = ownedTools.get(id) ?? [];
+    // O teste genérico usa a primeira entrada identificada; uma rolagem da
+    // ficha do item sempre seleciona a própria entrada, sem herdar de outra cópia.
+    toolChecks.push(toolStat(tool, tool.ability, undefined, copies[0]));
+    for (const copy of copies) toolChecks.push(toolStat(tool, tool.ability, undefined, copy, true));
     if (requestedToolCheck?.toolId === id &&
       (requestedToolCheck.skill !== undefined || (requestedToolCheck.ability !== undefined && requestedToolCheck.ability !== tool.ability))) {
-      toolChecks.push(toolStat(tool, requestedToolCheck.ability, requestedToolCheck.skill));
+      const explicit = requestedToolCheck.instanceId !== undefined;
+      const copy = explicit ? copies.find(entry => entry.instanceId === requestedToolCheck.instanceId) : copies[0];
+      if (!explicit || copy) toolChecks.push(toolStat(tool, requestedToolCheck.ability, requestedToolCheck.skill, copy, explicit));
     }
   }
   const weaponMasteries = [...new Set(effectsOf('weapon_mastery').map(({ effect }) => effect.weaponId))];
@@ -821,7 +832,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     // O maior modificador entre os permitidos; empate fica com o primeiro (o atributo normal da arma).
     const ability = replacing ?? allowed.reduce((best, a) => (mod(a) > mod(best) ? a : best));
     // Toda criatura é proficiente com o Ataque Desarmado (SRD 5.2.1, "Unarmed Strike").
-    const proficient = unarmed || pact !== undefined || weaponProficient(weapon, instanceId);
+    const proficient = unarmed || (trainingOverride.get(instanceId) ?? (pact !== undefined || weaponProficient(weapon, instanceId)));
     const attackCtx: RollContext = {
       attack: { kind: weapon.attackKind, properties: weapon.properties, category: weapon.category, weaponId: weapon.id, twoHanded: weapon.properties.includes('two_handed'), ability },
     };
@@ -873,8 +884,8 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       versatileDice: weapon.versatileDice,
       versatileDieMinimum: versatileCtx ? dieMinimum(versatileCtx) : undefined,
       range: weapon.range,
-      reach: weapon.attackKind === 'melee' ? DEFAULT_REACH + (weapon.properties.includes('reach') ? REACH_BONUS : 0) : 0,
-      ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: weaponMasteries.includes(weapon.id) } }),
+      reach: weaponReach(weapon),
+      ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: trainingOverride.get(instanceId) !== false && weaponMasteries.includes(weapon.id) } }),
       light: weapon.properties.includes('light'),
       ...(pact ? { pact: true } : {}),
       ...(otherTypes.length > 0 ? { damageTypes: otherTypes } : {}),
@@ -888,7 +899,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
   // Na forma, os ataques são os do bloco, pelo token (nota 0121).
   const attacks = form ? [] : [
     ...entries.flatMap(({ entry, item, magic }) =>
-      entry.equipped && item.kind === 'weapon' ? [attackFor(item, entry.instanceId, magic ? `${magic.name} (${item.name})` : item.name)] : [],
+      entry.equipped && item.kind === 'weapon' ? [attackFor(item, entry.instanceId, entry.appearance?.name ?? (magic ? `${magic.name} (${item.name})` : item.name))] : [],
     ),
     // O Ataque Desarmado de todos (nota 0083): soco, chute, cabeçada.
     attackFor(UNARMED_STRIKE, UNARMED_INSTANCE_ID, UNARMED_STRIKE.name, true),
@@ -1000,11 +1011,18 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     const scroll = scrollOf(item, entry.variantId);
     const use = item && r ? itemUse(item, entry.variantId) : undefined;
     const summon = item && r ? itemSummon(item, entry.variantId) : undefined;
+    const named = item && r ? itemActivities(item, entry.variantId).map(activity => ({
+      id: activity.id, name: activity.name, activation: activity.activation, time: activity.time, quantity: activity.quantity,
+      problem: itemActivityProblem(item, entry, activity),
+      ...(activity.uses ? { uses: { ...activity.uses, available: activityUsesAvailable(activity, entry) } } : {}),
+      use: { targets: activity.use.targets, options: itemUseOptions(activity.use), area: activity.use.area, charges: activity.use.charges, maxCharges: activity.use.maxCharges },
+    })) : [];
+
     const active = r === undefined ? false : r.magic ? magicActive(r.magic, entry) : isItemActive(r.item.activation, entry);
     return {
       instanceId: entry.instanceId,
       itemId: entry.itemId,
-      name: r?.magic ? `${r.magic.name}${base}` : (item?.name ?? entry.itemId),
+      name: entry.appearance?.name ?? (r?.magic ? `${r.magic.name}${base}` : (item?.name ?? entry.itemId)),
       kind: r?.item.kind,
       quantity: entry.quantity,
       ...(unitWeight === undefined ? {} : { unitWeight, totalWeight: unitWeight * entry.quantity }),
@@ -1012,6 +1030,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
       attuned: entry.attuned,
       requiresAttunement: magicItem?.attunement !== undefined || item?.activation === 'attuned',
       active,
+      ...(named.length ? { activities: named } : {}),
       ...(scroll ? { scroll: scrollLine(entry) } : {}),
       ...(r && charged ? { charges: chargesLine(charged, entry) } : {}),
       // Sem cargas, as magias que custam 0 (nota 0115).
@@ -1239,6 +1258,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     containers,
     complete: build.pending.length === 0 && errors.length === 0,
     pending: build.pending,
+    ...(build.equipmentGrants.length ? { equipmentGrants: build.equipmentGrants } : {}),
     issues,
     levelUp: build.levelUp,
     inventory: inventoryLines,

@@ -132,7 +132,8 @@ export function DawnBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 
     <li className="entry slot-event">
       {header}
       <p>Amanheceu.</p>
-      {entry.items.length === 0 && <p className="hint">Nenhum item tinha cargas a recuperar.</p>}
+      {entry.items.length === 0 && !entry.activityRecovery?.length && <p className="hint">Nenhum item tinha cargas a recuperar.</p>}
+      {entry.activityRecovery?.map((note, i) => <p key={i} className="hint">{note}</p>)}
       {entry.items.map((r, i) => (
         <p key={i} className="hint">
           {r.itemName}, de {r.characterName}: {r.dice} = {r.rolled} ({r.available}/{r.max})

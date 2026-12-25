@@ -462,7 +462,7 @@ function VehicleSheetInstance({
                       ) : (
                         vehicle.cargo.map((item) => (
                           <div key={item.id} className={`tidy-table-row secondary-inventory-row${item.equipped ? ' equipped' : ''}`}>
-                            <span className="tidy-table-cell primary item-label font-label-medium"><span className="cell-name">{item.name}</span></span>
+                            <span className="tidy-table-cell primary item-label font-label-medium">{item.image && <img className="item-image" src={item.image} alt="" />}<span className="cell-name">{item.name}</span></span>
                             <span className="tidy-table-cell secondary-quantity-column font-data-medium color-text-lighter">×{item.quantity}</span>
                           </div>
                         ))

@@ -1,23 +1,38 @@
-import { humanizeId } from '../../labels';
+import { useId, useRef, useState } from 'react';
+import { GameIcon } from '../../components/GameIcon';
+import { TooltipButton } from '../../tooltips/TooltipButton';
+import { itemRarityLabel } from './item-presentation';
 
 interface ItemArtworkProps {
   image?: string | null;
   name: string;
   icon: string;
   rarity?: string;
+  gameIcon?: string;
 }
 
 // Quadrone ItemImageBorder geometry; same decorative frame as upstream.
-export function ItemArtwork({ image, name, icon, rarity }: ItemArtworkProps) {
+export function ItemArtwork(props: ItemArtworkProps) {
+  return <ItemArtworkInstance key={props.image ?? ''} {...props}/>;
+}
+
+function ItemArtworkInstance({ image, name, icon, rarity, gameIcon }: ItemArtworkProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [failed, setFailed] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const [viewerFailed, setViewerFailed] = useState(false);
+  const close = () => { dialog.current?.close(); setViewing(false); };
+  const open = () => { setViewerFailed(false); dialog.current?.showModal(); setViewing(true); };
   const rarityClass = rarity ? ` rarity ${rarity.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : '';
   return (
     <div>
       <div className={`item-image-container${rarityClass}`}>
-        {image ? (
-          <img className="item-image" src={image} alt={name} />
+        {image && !failed ? (
+          <button type="button" className="item-image tidy-item-artwork-button" aria-label={`Ver arte de ${name}`} onClick={open}><img src={image} alt={name} onError={() => setFailed(true)}/></button>
         ) : (
           <div className="item-image item-artwork-placeholder" role="img" aria-label={name}>
-            <i className={icon} aria-hidden="true" />
+            {gameIcon ? <GameIcon name={gameIcon}/> : <i className={icon} aria-hidden="true" />}
           </div>
         )}
         <div className="item-image-border" aria-hidden="true">
@@ -34,9 +49,15 @@ export function ItemArtwork({ image, name, icon, rarity }: ItemArtworkProps) {
           </svg>
         </div>
       </div>
+      <dialog ref={dialog} className="tidy-portrait-popout" aria-labelledby={titleId} onClose={() => setViewing(false)}
+        onCancel={e => { e.preventDefault(); e.stopPropagation(); close(); }}
+        onKeyDown={e => { if(e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
+        <div className="flexrow"><h2 id={titleId} className="flex1">{name}</h2><TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Fechar arte" title="Fechar arte" onClick={close}><i className="fas fa-times"/></TooltipButton></div>
+        {viewing && image && (viewerFailed ? <p role="alert">Não foi possível carregar a arte.</p> : <img src={image} alt={name} onError={() => setViewerFailed(true)}/>)}
+      </dialog>
       {rarity && (
         <div className="item-rarity-container">
-          <div className={`item-rarity-text${rarityClass}`}>{humanizeId(rarity)}</div>
+          <div className={`item-rarity-text${rarityClass}`}>{itemRarityLabel(rarity)}</div>
         </div>
       )}
     </div>

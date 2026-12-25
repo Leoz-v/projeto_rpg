@@ -159,7 +159,7 @@ export function spellDescription(details: Readonly<Record<string, string>> | und
 export function spellChatMessage(row: Pick<SpellbookRow, 'name' | 'level'>, metadata: TidySpellPresentation | undefined, description: string | undefined): string {
   const level = row.level === undefined ? '' : row.level === 0 ? 'Truque' : row.level + 'º círculo';
   const timing = [level, metadata?.castingTime, metadata?.range, metadata?.components].filter(Boolean).join(' · ');
-  return itemDescriptionChatMessage(`Magia: ${row.name}`, timing, description);
+  return itemDescriptionChatMessage(`Magia: ${row.name}`, timing, metadata?.chatDescription?.trim() || description);
 }
 
 /** Do not conflate a preparation draft, availability, or granted spells

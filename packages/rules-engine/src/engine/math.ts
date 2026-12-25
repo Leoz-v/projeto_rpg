@@ -67,7 +67,7 @@ export interface MonsterToolData extends MonsterSkillData {
 
 /** A tool and a related skill never grant two proficiency bonuses (SRD).
  * Published skill totals cannot establish training or be reused for a different ability. */
-export function monsterToolBreakdown(creature: MonsterToolData, tool: { id: string; ability: Ability },
+export function monsterToolBreakdown(creature: MonsterToolData, tool: { id: string; ability: Ability; checkBonus?: number | undefined },
   choice: { ability?: Ability | undefined; skill?: Skill | undefined } = {}, proficiencyCr = creature.cr) {
   const training = creature.toolTraining?.find(row => row.toolId === tool.id);
   const ability = choice.ability ?? training?.ability ?? tool.ability;
@@ -76,7 +76,7 @@ export function monsterToolBreakdown(creature: MonsterToolData, tool: { id: stri
   const multiplier = Math.max(toolProficiency, skillProficiency);
   const base = abilityModifier(creature.abilities[ability]);
   const proficiency = Math.floor(monsterProficiencyBonus(proficiencyCr) * multiplier);
-  return { ability, base, proficiency, multiplier, toolProficiency, skillProficiency, total: base + proficiency,
+  return { ability, base, proficiency, multiplier, toolProficiency, skillProficiency, checkBonus: tool.checkBonus ?? 0, total: base + proficiency + (tool.checkBonus ?? 0),
     advantage: toolProficiency >= 1 && skillProficiency >= 1 };
 }
 

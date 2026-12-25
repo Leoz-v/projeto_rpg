@@ -1,16 +1,20 @@
 import { confirmThen } from '../../../store/confirm';
 import { ItemReferenceDescription } from '../components/ItemReferenceDescription';
-import { useConfiguredTabs } from '../settings/sheet-configuration';
+import { effectiveTabConfiguration } from '../settings/sheet-configuration';
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
+import { EnrichedNpcDescription, plainNpcDescription } from '../components/NpcBiography';
 import { DescriptionControls } from '../components/DescriptionControls';
+import { CollapsibleSheetDescription } from '../components/CollapsibleSheetDescription';
+import { SheetProseEditor } from '../components/SheetProseEditor';
 import { TidyContextMenuProvider } from '../context-menu/FloatingContextMenu';
 import { ItemEffectsTab } from './item/ItemEffectsTab';
 import type { TidyItemActivity, TidyItemSheetData, TidyItemSubtype } from '../host-api';
 import { ItemAdvancementTab } from './item/ItemAdvancementTab';
 import { ItemActivitiesTab } from './item/ItemActivitiesTab';
-import { humanizeId } from '../labels';
+import { ItemPresentationSidebar, ItemPresentationSubtitle, ItemPresentationUses, ItemPropertyPills } from './item/ItemPresentation';
+import { itemArtworkIcon } from './item/item-presentation';
 import { useTidyTheme } from '../theme/engine';
 import type { EmbeddedThemeParent } from '../theme/types';
 import { useId } from 'react';
@@ -18,14 +22,37 @@ import type { TidyTheme } from '../types';
 import { SheetWindow } from './SheetWindow';
 import { ItemArtwork } from './item/ItemArtwork';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
-import { useTidySettingsStore } from '../settings/store';
+import { useTidySettings, useTidySettingsStore } from '../settings/store';
 import { ItemSubtypeDetails } from './item/ItemSubtypeDetails';
+import { itemSheetTabs } from './item/item-tab-presentation';
 import { TidyTabs } from '../components/TidyTabs';
 import type { ProjetoRpgTabDefinition } from '../ProjetoRpgTidyApi';
 
 import { definitionDraftStatus, definitionSaveRequest, stageDefinitionPatch, type DefinitionDraft, type TidyItemDefinitionCommit } from './item-definition-save';
 
+/** Host-owned native definition editing. Never reverse-map a derived preview. */
+export interface NativeItemDefinitionEditor {
+  label: string;
+  disabled: boolean;
+  controls: ReactNode;
+  name: string;
+  nameError?: string;
+  /** Live native records can start locked or have an immutable display name. */
+  initiallyUnlocked?: boolean;
+  nameReadOnly?: boolean;
+  artworkControls?: ReactNode;
+  counts?: Partial<Record<'activities' | 'advancement' | 'effects', number>>;
+  onNameChange: (name: string) => void;
+  panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
+  /** Truthful native progression/activities summaries for preview mode. */
+  previews?: Partial<Record<'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
+  selectedTab?: { id: 'description' | 'details' | 'activities' | 'advancement' | 'effects'; request: number };
+}
+
 export interface TidyItemSheetProps {
+  nativeDefinitionEditor?: NativeItemDefinitionEditor;
+  /** Read-only host declarations (e.g. native class progression), not editor controls. */
+  definitionPreview?: Pick<NativeItemDefinitionEditor, 'previews' | 'counts'>;
   /** Explicit Host-confirmed parent for embedded appearance. */
   themeParent?: EmbeddedThemeParent;
   item: TidyItemSheetData;
@@ -35,11 +62,18 @@ export interface TidyItemSheetProps {
   definitionCommit?: TidyItemDefinitionCommit;
   /** Host-owned instance controls; the definition can remain read-only. */
   instancePanel?: ReactNode;
+  /** Owned-copy controls belong to Details, with a safe fallback for concealed copies. */
+  instanceDetails?: ReactNode;
+  canCustomizeCopy?: boolean;
   /** Native progression controls, separate from editable compendium definitions. */
   advancementPanel?: ReactNode;
-  initialTab?: 'description' | 'advancement';
+  initialTab?: ItemTabId;
+  onTabChange?: (id: ItemTabId) => void;
+  /** Native records expose only the tabs present in their domain. */
+  supportedTabs?: readonly ('description' | 'details' | 'activities' | 'advancement' | 'effects')[];
   rollMarkers?: ReadonlySet<string> | undefined;
   rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
+  shareDescription?: (() => Promise<string | null>) | undefined;
   onUseActivity?: (activityId: string) => void;
   /** Optional row-level host controls (targets, resource costs, rolls). Independent of definition editing. */
   renderActivityControls?: (activity: TidyItemActivity) => ReactNode;
@@ -75,7 +109,7 @@ const SUBTYPE_META: Record<TidyItemSubtype, { label: string; icon: string; hasAd
  */
 export function TidyItemSheet(props: TidyItemSheetProps) {
   const { scope } = useTidySettingsStore();
-  const key = JSON.stringify([scope?.campaignId, scope?.playerId, props.item.id, props.item.subtype, props.canEdit ?? false, props.definitionCommit !== undefined]);
+  const key = JSON.stringify([scope?.campaignId, scope?.playerId, props.item.id, props.nativeDefinitionEditor ? "native-definition" : props.item.subtype, props.canEdit ?? false, props.definitionCommit !== undefined]);
   return <TidyContextMenuProvider key={key}>{props.definitionCommit ? <AuthoritativeItemSheet {...props} definitionCommit={props.definitionCommit} /> : <ItemSheetInstance {...props} />}</TidyContextMenuProvider>;
 }
 
@@ -129,13 +163,18 @@ function AuthoritativeItemSheet({ definitionCommit, ...props }: TidyItemSheetPro
 }
 
 function ItemSheetInstance({
-  item,themeParent,
+  item,themeParent, nativeDefinitionEditor, definitionPreview,
   canEdit = false,
   onChange,
   instancePanel,
+  instanceDetails,
+  canCustomizeCopy = false,
   advancementPanel,
   initialTab = 'description',
+  onTabChange,
+  supportedTabs,
   rollDescription,
+  shareDescription,
   rollMarkers,
   onUseActivity,
   renderActivityControls,
@@ -146,10 +185,27 @@ function ItemSheetInstance({
   definitionStatusPanel,
 }: TidyItemSheetProps & { definitionStatusPanel?: ReactNode }) {
   useTidyExtensions(api);
-  const [activeTab, setActiveTab] = useState<ItemTabId>(initialTab === 'advancement' && (SUBTYPE_META[item.subtype].hasAdvancement || !!item.advancements?.length || advancementPanel != null) ? 'advancement' : 'description');
+  const [activeTab, setActiveTab] = useState<ItemTabId>(initialTab);
+  const [jump, setJump] = useState<{ field: 'price' | 'weight' | 'quantity' | 'appearance'; serial: number } | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const contentRef = useRef<HTMLElement>(null);
+  const [copyStatus, setCopyStatus] = useState('');
+  const [handledRequest, setHandledRequest] = useState<number | undefined>();
+  const requested = nativeDefinitionEditor?.selectedTab;
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
-  const [editMode, setUnlocked] = useState(false);
+  const [editMode, setUnlocked] = useState(nativeDefinitionEditor !== undefined && nativeDefinitionEditor.initiallyUnlocked !== false);
+  if (requested && requested.request !== handledRequest) { setHandledRequest(requested.request); setActiveTab(requested.id); setUnlocked(true); }
+  const nativeUnlocked = !!nativeDefinitionEditor && editMode;
   const [descriptionCopyError,setDescriptionCopyError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const shareBusy = useRef(false);
+  async function share(): Promise<void> {
+    if (!shareDescription || shareBusy.current) return;
+    shareBusy.current = true; setSharing(true); setDescriptionCopyError(null);
+    try { setDescriptionCopyError(await shareDescription()); }
+    catch (error) { setDescriptionCopyError(error instanceof Error ? error.message : String(error)); }
+    finally { shareBusy.current = false; setSharing(false); }
+  }
   const unlocked = canEdit && onChange !== undefined && editMode;
   const referenceUnlocked = !!referenceEditor && editMode;
   const sheetElementId=useId();
@@ -158,9 +214,9 @@ function ItemSheetInstance({
 
   const meta = item.customKind ? { ...SUBTYPE_META[item.subtype], ...item.customKind } : SUBTYPE_META[item.subtype];
   const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
-  const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null);
+  const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null || nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null);
 
-  const sheetCtx = { sheetKind: 'item' as const, item, canEdit, unlocked };
+  const sheetCtx = { sheetKind: 'item' as const, item, canEdit: canEdit || !!nativeDefinitionEditor, unlocked: unlocked || nativeUnlocked };
   const headerControls = api
     .getRegisteredHeaderControls()
     .filter((c) => extensionEnabled(c.id, c.visible, sheetCtx));
@@ -170,13 +226,46 @@ function ItemSheetInstance({
   const builtInTabs: ProjetoRpgTabDefinition[] = [
     { id: 'description', title: 'Descrição', iconClass: 'fas fa-book-open' },
     { id: 'details', title: 'Detalhes', iconClass: 'fas fa-sliders' },
-    { id: 'activities', title: 'Atividades', iconClass: 'fas fa-dice-d20', itemCount: () => item.activities?.length ?? 0 },
-    ...(showAdvancement ? [{ id: 'advancement', title: 'Progressão', iconClass: 'fas fa-arrow-up-right-dots', itemCount: () => item.advancements?.length ?? 0 }] : []),
-    { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt', itemCount: () => item.effects?.length ?? 0 },
+    { id: 'activities', title: 'Atividades', iconClass: 'fas fa-dice-d20', itemCount: () => nativeDefinitionEditor?.counts?.activities ?? definitionPreview?.counts?.activities ?? item.activities?.length ?? 0 },
+    ...(showAdvancement ? [{ id: 'advancement', title: 'Progressão', iconClass: 'fas fa-arrow-up-right-dots', itemCount: () => nativeDefinitionEditor?.counts?.advancement ?? definitionPreview?.counts?.advancement ?? item.advancements?.length ?? 0 }] : []),
+    { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt', itemCount: () => nativeDefinitionEditor?.counts?.effects ?? definitionPreview?.counts?.effects ?? item.effects?.length ?? 0 },
   ];
-  const tabs = useConfiguredTabs([...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))], { documentName: 'Item', type: item.subtype, id: item.id });
+  const availableTabs = (nativeDefinitionEditor
+    ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']])
+    : [...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))])
+    .filter(tab => !supportedTabs || supportedTabs.some(id => id === tab.id))
+    .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' ||
+      !builtInTabs.some(builtIn=>builtIn.id===tab.id) ||
+      !!definitionPreview.previews?.[tab.id as keyof NonNullable<typeof definitionPreview.previews>]);
+  const tabs = itemSheetTabs(availableTabs, effectiveTabConfiguration(useTidySettings(), { documentName: 'Item', type: item.subtype, id: item.id }), {
+    editMode: nativeUnlocked, requireDetails: showDetails || instanceDetails != null,
+  });
   const selectedTab = tabs.some(tab => tab.id === activeTab) ? activeTab : tabs[0]?.id ?? 'description';
   if (activeTab !== selectedTab) setActiveTab(selectedTab);
+  const detailsAvailable = availableTabs.some(tab => tab.id === 'details');
+  const jumpTo = (field: 'price' | 'weight' | 'quantity' | 'appearance') => {
+    if (!detailsAvailable) return;
+    setShowDetails(true);
+    setActiveTab('details');
+    onTabChange?.('details');
+    setJump(previous => ({ field, serial: (previous?.serial ?? 0) + 1 }));
+  };
+  useEffect(() => {
+    if (!jump || selectedTab !== 'details') return;
+    const root = contentRef.current;
+    const panel = root?.querySelector<HTMLElement>('[data-tab-contents-for="details"]');
+    const field = panel?.querySelector<HTMLElement>(jump.field === 'appearance' ? '.tidy-copy-appearance' : '[data-item-field="' + jump.field + '"]') ?? panel;
+    if (!field) return;
+    if (field instanceof HTMLDetailsElement) field.open = true;
+    field.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    const focus = field.querySelector<HTMLElement>('input:not(:disabled),select:not(:disabled),button:not(:disabled)') ?? field;
+    if (focus === field) focus.tabIndex = -1;
+    focus.focus({ preventScroll: true });
+  }, [jump, selectedTab, nativeUnlocked]);
+  const copyName = async () => {
+    try { await navigator.clipboard.writeText(item.name); setCopyStatus('Nome copiado.'); }
+    catch { setCopyStatus('Não foi possível copiar o nome.'); }
+  };
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
 
   return (
@@ -194,8 +283,8 @@ function ItemSheetInstance({
       onToggleTheme={() => {
         setTheme((t) => (t === 'theme-dark' ? 'theme-light' : 'theme-dark'));
       }}
-      canEdit={canEdit && onChange !== undefined || !!referenceEditor}
-      unlocked={item.reference ? referenceUnlocked : unlocked}
+      canEdit={canEdit && onChange !== undefined || !!referenceEditor || !!nativeDefinitionEditor}
+      unlocked={item.reference ? referenceUnlocked : unlocked || nativeUnlocked}
       editInSidebar={!!item.reference}
       onToggleUnlocked={() => {
         if (editMode) referenceEditor?.onExit();
@@ -206,7 +295,9 @@ function ItemSheetInstance({
       onClose={onClose}
     >
       <aside className="sidebar theme-dark">
-        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} rarity={item.rarity} />
+        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} />
+        {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
+        {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
           {item.equipped !== undefined && (
             <li className="pill centered"><i className={item.equipped ? 'fas fa-hand-fist' : 'far fa-hand'} /> {item.equipped ? 'Equipado' : 'Desequipado'}</li>
@@ -226,131 +317,111 @@ function ItemSheetInstance({
           </section>)}
           {referenceUnlocked && <div className="tidy-item-reference-editor" role="group" aria-label="Edição da referência">{referenceEditor?.controls}</div>}
         </div>}
-        {item.properties && item.properties.length > 0 && (
-          <div>
-            <h4>Propriedades</h4>
-            <ul className="pills stacked">
-              {item.properties.map((prop) => (
-                <li key={prop} className="pill centered">{humanizeId(prop)}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <ItemPresentationSidebar item={item} />
+        <ItemPropertyPills properties={item.properties}/>
       </aside>
 
-      <main className="item-content">
+      <main ref={contentRef} className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
         <div className="item-name-wrapper flexrow">
-          {unlocked && onChange ? (
+          {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
+              aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}
+              onChange={e => nativeDefinitionEditor.onNameChange(e.target.value)} />
+          ) : unlocked && onChange ? (
             <input type="text" className="document-name" aria-label="Nome do item"
               value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
           ) : (
-            <h1 className="document-name" title={item.name}>{item.name}</h1>
+            <h1 className="document-name" aria-label={item.name}><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
           )}
         </div>
-        <div className="subtitle">{item.subtitle || meta.label}{item.reference?.source && <span> · {item.reference.source}</span>}</div>
+        <span className="sr-only" role="status">{copyStatus}</span>
+        {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
+        <div className="subtitle">{item.identified === false && <span className="color-text-gold">Não identificado · </span>}<ItemPresentationSubtitle item={item} fallback={meta.label}/>{item.reference?.source && <span> · {item.reference.source}</span>}</div>
         <div className="item-header-summary">
+          <ItemPresentationUses item={item}/>
           {item.price && (
-            <div className="item-price" title="Valor">
+            <ItemHeaderSummary field="price" label="Valor" onJump={detailsAvailable ? jumpTo : undefined}>
               <i className="fas fa-coins color-text-gold" />
               <span className="font-data-medium">{item.price.value}</span>
               <span className="item-price-denomination font-label-medium color-text-lighter">{item.price.denomination}</span>
-            </div>
+            </ItemHeaderSummary>
           )}
           {item.weight !== undefined && (
-            <div className="item-weight" title="Peso">
+            <ItemHeaderSummary field="weight" label="Peso" onJump={detailsAvailable ? jumpTo : undefined}>
               <i className="fas fa-weight-hanging color-text-gold" />
               <span className="font-data-medium">{item.weight}</span>
               <span className="font-label-medium color-text-lighter">lb</span>
-            </div>
+            </ItemHeaderSummary>
           )}
           {item.quantity !== undefined && (
-            <div className="item-quantity" title="Quantidade">
+            <ItemHeaderSummary field="quantity" label="Quantidade" onJump={detailsAvailable ? jumpTo : undefined}>
               <i className="fas fa-boxes-stacked color-text-gold" />
               <span className="font-data-medium">{item.quantity}</span>
-            </div>
+            </ItemHeaderSummary>
           )}
         </div>
-          <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={setActiveTab}
+          <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={id => { setShowDetails(false); setJump(null); setActiveTab(id); onTabChange?.(id); }}
             cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference} />
         <hr className="golden-fade" />
         {definitionStatusPanel}
+        {nativeDefinitionEditor?.controls}
         <div className="tidy-tab-contents">
             <TidyPersistentTab active={selectedTab === 'description'} available={tabs.some(tab => tab.id === 'description')}>
               <div {...tabPanelAttributes('description', selectedTab === 'description', 'tidy-tab description')}>
                 <div className={`tab-content item-descriptions${item.reference ? ' tidy-item-reference-description' : ''}`}>
-                  {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
                   {descriptionCopyError && <p role="alert">{descriptionCopyError}</p>}
-                  <div>
-                    <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
-                        <span className="flex1">Descrição</span>
-                        <DescriptionControls label="Descrição" value={item.description ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
-                          onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
-                      </h4>
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.description != null ? <><div className="flexrow">
+                    <span className="flex1" />
+                    <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={plainNpcDescription(item.description ?? '')}
+                      theme={theme} active={selectedTab==='description'} onError={setDescriptionCopyError}/>
+                  </div>{nativeDefinitionEditor.panels.description}</> : <><CollapsibleSheetDescription label="Descrição" editing={unlocked} controls={<>
+                        {shareDescription && !unlocked && <button type="button" className="button button-borderless button-icon-only" title="Enviar descrição visível ao chat (usa o texto alternativo quando definido)" aria-label="Compartilhar descrição no chat" disabled={sharing || selectedTab !== 'description'} onClick={() => { void share(); }}><i className="fas fa-comment" aria-hidden="true"/></button>}
+                        <DescriptionControls label="Descrição" value={item.description ?? ''} plainText={plainNpcDescription(item.description ?? '')} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                          onEdit={(canEdit && onChange && !unlocked) || (nativeDefinitionEditor && !nativeUnlocked) ? () => setUnlocked(true) : undefined} />
+                      </>}>
                     {unlocked && onChange ? (
-                      <textarea
-                        rows={8}
-                        className="item-description-editor"
-                        value={item.description ?? ''}
-                        onChange={(e) => {
-                          onChange({ description: e.target.value });
-                        }}
-                      />
+                      <SheetProseEditor aria-label="Descrição" rows={8} className="item-description-editor" value={item.description ?? ''} onValueChange={description => onChange({ description })}/>
                     ) : (
                       <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
                         {item.reference || rollDescription
                           ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
-                          : item.description?.trim() ? item.description : 'Sem descrição cadastrada.'}
+                          : item.description?.trim() ? <EnrichedNpcDescription value={item.description}/> : 'Sem descrição cadastrada.'}
                       </div>
                     )}
-                  </div>
+                  </CollapsibleSheetDescription>
 
                   {(unlocked || (item.unidentifiedDescription && item.unidentifiedDescription.trim() !== '')) && (
-                    <div>
-                      <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
-                        <span className="flex1">Descrição Não-Identificada</span>
-                        <DescriptionControls label="Descrição Não-Identificada" value={item.unidentifiedDescription ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                    <CollapsibleSheetDescription label="Descrição Não-Identificada" defaultOpen={false} editing={unlocked} controls={<>
+                        <DescriptionControls label="Descrição Não-Identificada" value={item.unidentifiedDescription ?? ''} plainText={plainNpcDescription(item.unidentifiedDescription ?? '')} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
-                      </h4>
+                      </>}>
                       {unlocked && onChange ? (
-                        <textarea
-                          rows={3}
-                          className="item-description-editor"
-                          value={item.unidentifiedDescription ?? ''}
-                          onChange={(e) => {
-                            onChange({ unidentifiedDescription: e.target.value });
-                          }}
-                        />
+                        <SheetProseEditor aria-label="Descrição Não-Identificada" rows={3} className="item-description-editor" value={item.unidentifiedDescription ?? ''} onValueChange={unidentifiedDescription => onChange({ unidentifiedDescription })}/>
                       ) : (
                         <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
-                          {item.unidentifiedDescription}
+                          {item.unidentifiedDescription && <EnrichedNpcDescription value={item.unidentifiedDescription}/>}
                         </div>
                       )}
-                    </div>
+                    </CollapsibleSheetDescription>
                   )}
 
                   {(unlocked || (item.chatDescription && item.chatDescription.trim() !== '')) && (
-                    <div>
-                      <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
-                        <span className="flex1">Descrição de Chat</span>
-                        <DescriptionControls label="Descrição de Chat" value={item.chatDescription ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                    <CollapsibleSheetDescription label="Descrição de Chat" defaultOpen={false} editing={unlocked} controls={<>
+                        <DescriptionControls label="Descrição de Chat" value={item.chatDescription ?? ''} plainText={plainNpcDescription(item.chatDescription ?? '')} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
                           onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
-                      </h4>
+                      </>}>
                       {unlocked && onChange ? (
-                        <textarea
-                          rows={2}
-                          className="item-description-editor"
-                          value={item.chatDescription ?? ''}
-                          onChange={(e) => {
-                            onChange({ chatDescription: e.target.value });
-                          }}
-                        />
+                        <SheetProseEditor aria-label="Descrição de Chat" rows={2} className="item-description-editor" value={item.chatDescription ?? ''} onValueChange={chatDescription => onChange({ chatDescription })}/>
                       ) : (
                         <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
-                          {item.chatDescription}
+                          {item.chatDescription && <EnrichedNpcDescription value={item.chatDescription}/>}
                         </div>
                       )}
-                    </div>
-                  )}
+                    </CollapsibleSheetDescription>
+                  )}</>}
+                  {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
+                  {!detailsAvailable && instanceDetails != null && <div className="tidy-owned-details">{instanceDetails}</div>}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -358,9 +429,11 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'details'} available={tabs.some(tab => tab.id === 'details')}>
               <div {...tabPanelAttributes('details', selectedTab === 'details', 'tidy-tab details')}>
                 <div className="tab-content">
-                  <ItemSubtypeDetails
+                  {instanceDetails != null && <div className="tidy-owned-details">{instanceDetails}</div>}
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <><ItemSubtypeDetails
                     subtype={item.subtype}
                     physicalSummary={item}
+                    knownOnly={!!nativeDefinitionEditor || !!definitionPreview || instanceDetails != null}
                     details={item.details ?? {}}
                     {...(item.customKind ? { customKind: item.customKind.label } : {})}
                     editable={unlocked && canEdit && onChange !== undefined}
@@ -371,22 +444,24 @@ function ItemSheetInstance({
                           }
                         : undefined
                     }
-                  />
+                  />{nativeDefinitionEditor?.previews?.details ?? definitionPreview?.previews?.details}</>}
                 </div>
               </div>
             </TidyPersistentTab>
 
             <TidyPersistentTab active={selectedTab === 'activities'} available={tabs.some(tab => tab.id === 'activities')}>
-              <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
+              {nativeDefinitionEditor?.panels.activities != null || definitionPreview?.previews?.activities != null ? <div {...tabPanelAttributes('activities', selectedTab === 'activities', 'tidy-tab activities')}><div className="tab-content">
+                {nativeUnlocked ? nativeDefinitionEditor?.panels.activities : nativeDefinitionEditor?.previews?.activities ?? definitionPreview?.previews?.activities}
+              </div></div> : <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
                 unlocked={unlocked} theme={theme} onChange={onChange} onUseActivity={onUseActivity}
-                renderActivityControls={renderActivityControls} />
+                renderActivityControls={renderActivityControls} />}
             </TidyPersistentTab>
 
             <TidyPersistentTab active={selectedTab === 'advancement'} available={tabs.some(tab => tab.id === 'advancement')}>
               <div {...tabPanelAttributes('advancement', selectedTab === 'advancement', 'tidy-tab advancement')}>
                 <div className="tab-content">
                   {advancementPanel != null && <div className="tidy5e-embedded-panel">{advancementPanel}</div>}
-                  <ItemAdvancementTab itemId={item.id} subtype={item.subtype} hitDie={item.details?.hitDie} entries={item.advancements ?? []} unlocked={unlocked} theme={theme} onChange={onChange} />
+                  {nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null ? nativeUnlocked ? nativeDefinitionEditor?.panels.advancement : nativeDefinitionEditor?.previews?.advancement ?? definitionPreview?.previews?.advancement : <ItemAdvancementTab itemId={item.id} subtype={item.subtype} hitDie={item.details?.hitDie} entries={item.advancements ?? []} unlocked={unlocked} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -394,7 +469,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'effects'} available={tabs.some(tab => tab.id === 'effects')}>
               <div {...tabPanelAttributes('effects', selectedTab === 'effects', 'tidy-tab effects')}>
                 <div className="tab-content">
-                  <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />
+                  {nativeDefinitionEditor?.panels.effects != null || definitionPreview?.previews?.effects != null ? nativeUnlocked ? nativeDefinitionEditor?.panels.effects : nativeDefinitionEditor?.previews?.effects ?? definitionPreview?.previews?.effects : <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -412,4 +487,14 @@ function ItemSheetInstance({
       </main>
     </SheetWindow>
   );
+}
+
+/** Header facts are navigable only when the authorized details tab exists. */
+function ItemHeaderSummary({ field, label, onJump, children }: {
+  field: 'price' | 'weight' | 'quantity'; label: string; onJump: ((field: 'price' | 'weight' | 'quantity') => void) | undefined; children: ReactNode;
+}) {
+  const className = 'item-' + field;
+  return onJump ? <button type="button" className={className + ' unbutton tidy-item-header-link'} title={'Ver ' + label.toLowerCase() + ' nos detalhes'}
+    aria-label={'Ver ' + label.toLowerCase() + ' nos detalhes'} onClick={() => onJump(field)}>{children}</button>
+    : <div className={className} title={label}>{children}</div>;
 }

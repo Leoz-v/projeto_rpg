@@ -1,3 +1,4 @@
+import type { ActivityCostStatus } from './item-activity-costs';
 import type { ContainerView } from './containers';
 import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
@@ -7,7 +8,7 @@ import type { SummonView } from './summons';
 import type { Ability, CreatureType, DamageType, Condition, Sense, Size, Skill, WeaponMastery } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
 import type { Area } from '../schemas/area';
-import type { ChoiceOptions, Feature } from '../schemas/source';
+import type { ChoiceOptions, EquipmentGrant, EquipmentChoiceLock, Feature } from '../schemas/source';
 import type { SourceKindSchema } from '../schemas/character';
 import type { Effect, MetamagicOption, ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
 import type { VisionProfile } from './vision';
@@ -91,6 +92,7 @@ export interface SkillStat extends RollStat {
 export interface ToolCheckTarget {
   kind: 'tool';
   toolId: string;
+  instanceId?: string | undefined;
   ability?: Ability | undefined;
   skill?: Skill | undefined;
 }
@@ -98,11 +100,12 @@ export interface ToolCheckTarget {
 /** Teste calculado da ferramenta, com a conta e as regras do d20. */
 export interface ToolCheckStat extends RollStat {
   toolId: string;
+  instanceId?: string | undefined;
   name: string;
   ability: Ability;
   skill?: Skill | undefined;
-  proficiency: ProficiencyLevel;
-  toolProficiency: ProficiencyLevel;
+  proficiency: ProficiencyLevel | 'half';
+  toolProficiency: ProficiencyLevel | 'half';
   utilize: string;
 }
 
@@ -226,7 +229,21 @@ export interface LevelUpOption {
 }
 
 /** Uma entrada do inventário como a ficha mostra. */
+export interface InventoryActivityLine {
+  uses?: { max: number; available: number; recovery: 'short_rest' | 'long_rest' | 'dawn' | 'manual'; amount?: number | undefined } | undefined;
+  costs?: ActivityCostStatus[] | undefined;
+  id: string;
+  name: string;
+  activation: 'carried' | 'equipped' | 'attuned';
+  time?: 'action' | 'bonus' | 'reaction' | 'minute' | 'hour' | 'special' | undefined;
+  quantity: number;
+  problem?: string | undefined;
+  use: NonNullable<InventoryLine['use']>;
+}
 export interface InventoryLine {
+  activities?: InventoryActivityLine[];
+  /** Presente apenas na apresentação narrativa não identificada. */
+  unidentifiedDescription?: string;
   instanceId: string;
   itemId: string;
   /** Nome exibido: variante e item base ("Weapon, +1 (Longsword)"), ou o nome do item. */
@@ -352,7 +369,16 @@ export interface InventoryLoad {
   status: 'within' | 'overloaded' | 'unknown';
 }
 
+export interface EquipmentGrantOffer {
+  key: string;
+  source: SourceLabel;
+  grant: EquipmentGrant;
+  choices: EquipmentChoiceLock[];
+  level: number;
+}
+
 export interface DerivedSheet {
+  equipmentGrants?: EquipmentGrantOffer[];
   containers?: ContainerView[];
   /** Sem escolhas pendentes nem erros. */
   complete: boolean;

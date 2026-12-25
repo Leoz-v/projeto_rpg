@@ -10,6 +10,7 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
   const metadata = {
     ...(patch.name === undefined ? {} : { name: patch.name }),
     ...(patch.description === undefined ? {} : { description: patch.description }),
+    ...(patch.chatDescription === undefined ? {} : { chatDescription: patch.chatDescription }),
   };
   let candidate: unknown = { ...item, ...metadata };
   if (patch.details !== undefined) {
@@ -18,6 +19,7 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
     const weaponType = d.weaponType;
     if (d.ammunition !== undefined && d.ammunition !== item.ammunition) throw violation('A munição base é imutável');
     if (item.ammunition !== undefined && weaponType?.endsWith('M')) throw violation('Arma de munição deve ser à distância');
+    if (d.rangeReach !== undefined && (weaponType ? weaponType.endsWith('R') : item.attackKind === 'ranged')) throw violation('Alcance corpo a corpo exige arma corpo a corpo');
     const range = d.rangeNormal !== undefined || d.rangeLong !== undefined
       ? { normal: d.rangeNormal ?? item.range?.normal, long: d.rangeLong ?? item.range?.long }
       : item.range;
@@ -30,6 +32,7 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       damage: { dice: d.damage ?? item.damage.dice, type: d.damageType ?? item.damage.type },
       versatileDice: d.versatile ?? item.versatileDice,
       range,
+      reach: weaponType?.endsWith('R') ? undefined : d.rangeReach ?? item.reach,
       mastery: d.mastery ?? item.mastery,
     };
   }
@@ -40,7 +43,7 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
     }
     if (patch.tool !== undefined) {
       if (homebrewTool(item) === undefined) throw violation('A definição não possui uma ferramenta editável');
-      candidate = { ...item, ...metadata, category: patch.tool.category, ability: patch.tool.ability };
+      candidate = { ...item, ...metadata, category: patch.tool.category, ability: patch.tool.ability, ...(patch.tool.checkBonus === undefined ? {} : { checkBonus: patch.tool.checkBonus }) };
     } else if (patch.armor !== undefined) {
       const previous = homebrewArmor(item);
       const armor = patch.armor;
@@ -110,7 +113,7 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
     const itemId = 'homebrew_' + id.replaceAll('-', '');
     if (records[id] || contentIdProblem(ctx, 'item', itemId)) throw violation('Identificador de item já existe');
     const definition = DraftItemDefinitionSchema.parse({ ...current.definition, id: itemId });
-    return writeContent(ctx, { id, kind: 'item', status: 'draft', revision: 1, definition });
+    return writeContent(ctx, { id, kind: 'item', status: 'draft', revision: 1, definition, ...(current.artwork ? { artwork: current.artwork } : {}) });
   }
   if (intent.kind === 'item_definition.create') {
     const definition = intent.data.definition;

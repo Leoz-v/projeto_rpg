@@ -8,6 +8,7 @@ import { TidyGroupSheet, TidySettingsScope, type TidyGroupSheetData, type TidyGr
 import type { TableView } from '../../../shared/ipc';
 import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
+import { StockIdentification } from './InventoryIdentificationControls';
 import { useInventoryLabels } from './inventory-labels';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
@@ -106,13 +107,14 @@ function GroupStock({ group, view, busy, run }: {
   const [coinQuantity, setCoinQuantity] = useState('1');
   const character = group.memberIds.includes(member) ? view.state.characters[member] : undefined;
   const source = direction === 'deposit' ? character?.inventory : group.inventory;
-  const itemLabel = useInventoryLabels(source?.items ?? []);
+  const itemLabel = useInventoryLabels(source?.items ?? [], true);
   const items = (source?.items ?? []).filter((entry) => !entry.equipped && !entry.attuned && !entry.pact);
   const selected = items.find((entry) => entry.instanceId === item);
   const amount = /^\d+$/.test(quantity) ? Number(quantity) : NaN;
   const coins = /^\d+$/.test(coinQuantity) ? Number(coinQuantity) : NaN;
   const editable = !!character && !view.state.combat && !character.form && !busy;
   return <div className="stack">
+    <StockIdentification holder={{ kind: 'group', id: group.id, revision: group.revision }} entries={group.inventory.items} disabled={busy}/>
     <h3>Transferências de estoque</h3>
     <p className="hint">Estoque coletivo não atribuído a um portador. Apenas itens do inventário principal; fora de combate e transformação.</p>
     <div className="row">
@@ -177,7 +179,7 @@ function GroupHostInstance({ group, view, onOpenMember, onClose }: GroupHostProp
     const c = view.state.characters[id];
     return c ? [projectGroupMember(c, canOpenFullCharacter(view, c), sheets?.get(id))] : [];
   });
-  const itemLabel = useInventoryLabels(group.inventory.items);
+  const itemLabel = useInventoryLabels(group.inventory.items, gm);
   const inventory = snapshot?.inventory.items ?? group.inventory.items.map(entry => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity }));
   const averageLevel = groupAverageLevel(group.memberIds, sheets);
   const data: TidyGroupSheetData = {

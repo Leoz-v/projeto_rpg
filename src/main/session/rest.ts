@@ -1,3 +1,4 @@
+import { recoverActivityUses } from './activity-uses';
 import { recordedDiceTerms } from './damage-playback';
 import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, halvedHitDieHealing, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest, wanedPenalty } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, type SessionCharacter, type SharedDieFlick, toPointer } from '../../shared/protocol';
@@ -75,12 +76,15 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
       result.ops.push({ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: after });
     }
     result.recovered.push(...back);
+    const activityRecovery = recoverActivityUses(ctx, character, rest.kind);
+    result.ops.push(...activityRecovery.ops);
     // O que a ficha devolve além do normal (Tireless, Resourceful; nota 0112).
     const extra = restRecovery(character, sheet?.restRecovery ?? [], rest.kind, result.ops);
     result.ops.push(...extra.ops);
     result.recovered.push(...extra.recovered);
     ops.push(...result.ops);
     if (rest.kind === 'long' || result.recovered.length > 0) notes.push(`${character.name}: ${result.recovered.length > 0 ? result.recovered.join(', ') : 'nada a recuperar'}`);
+    notes.push(...activityRecovery.notes.map(note => character.name + ': ' + note));
   }
   // A hora do dado de inspiração passou (nota 0079).
   const expired = expireInspirations(ctx);
@@ -89,7 +93,7 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
     { op: 'replace', path: '/rest', value: null },
     ...ops,
     ...expired.ops,
-    ctx.appendChat({ kind: 'rest', ...ctx.entryBase(playerId), event: 'finished', rest: rest.kind, characters: characters.map((c) => ({ characterId: c.id, name: c.name })), notes: notes.slice(0, 50) }),
+    ctx.appendChat({ kind: 'rest', ...ctx.entryBase(playerId), event: 'finished', rest: rest.kind, characters: characters.map((c) => ({ characterId: c.id, name: c.name })), notes: notes.slice(0, 50).map(note => note.slice(0, 200)) }),
   ];
   if (rest.kind !== 'long') return finished;
   // As salvaguardas para combater os contágios e a possessão, depois do descanso (nota 0133).

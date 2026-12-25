@@ -1,3 +1,4 @@
+import { effectChangeCondition, effectTargetLabel, effectTypeLabel } from '../../../../components/effect-presentation';
 import { confirmAction } from '../../../../store/confirm';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -133,7 +134,7 @@ export function ItemEffectsTab(props: Props) {
               </div>}
             </div>
             {open && <div className="editor-rendered-content" data-tidy-sheet-part="effect-summary">
-              {entry.summary && <p>{entry.summary}</p>}
+              {entry.summary && <p style={{ whiteSpace: 'pre-line' }}>{entry.summary}</p>}
               {config && <>
                 <p>Tipo: {EFFECT_KINDS[config.kind] ?? config.kind}</p>
                 {config.description && <p className="user-select-text">{config.description}</p>}
@@ -144,12 +145,12 @@ export function ItemEffectsTab(props: Props) {
                   <colgroup><col style={{width:'50%'}}/><col style={{width:'20%'}}/><col style={{width:'30%'}}/></colgroup>
                   <thead><tr><th scope="col">Atributo</th><th scope="col">Tipo</th><th scope="col">Valor</th></tr></thead>
                   <tbody>{config.changes.map((row,index) => <tr key={row.id+':'+index}>
-                    <td title={row.key} className="break-word"><span className="effect-label flexcol"><span className="effect-change-name font-label-small color-text-gold-emphasis">{row.key}</span></span></td>
-                    <td><span className="effect-change-mode-label font-label-medium">{row.type}</span></td>
-                    <td className="break-word" title={row.value}>{row.value}
+                    <td className="break-word"><span className="effect-label flexcol"><span className="effect-change-name font-label-small color-text-gold-emphasis">{effectTargetLabel(row.key)}</span></span></td>
+                    <td><span className="effect-change-mode-label font-label-medium">{effectTypeLabel(row.type)}</span></td>
+                    <td className="break-word">{row.value === 'true' ? 'Sim' : row.value === 'false' ? 'Não' : row.value}
                       {row.priority !== undefined && <div className="font-default-small">Prioridade: {row.priority}</div>}
                       {row.replacement && <div className="font-default-small">Substituição: {row.replacement}</div>}
-                      {row.conditions && <div className="font-default-small">Condições: {row.conditions}</div>}
+                      {row.conditions && <div className="font-default-small">Condições: {effectChangeCondition(row.conditions)}</div>}
                     </td>
                   </tr>)}</tbody>
                 </table>}

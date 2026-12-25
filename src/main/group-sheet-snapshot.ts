@@ -1,7 +1,7 @@
 import type { Compendium } from 'rules-engine';
 import type { GroupSheetSnapshot, TableView } from '../shared/ipc';
 import type { PartyGroup } from '../shared/protocol';
-import { characterSheet } from './character-sheet';
+import { characterSheet, presentItemIdentification } from './character-sheet';
 import { groupInventoryView } from './group-inventory';
 
 /** Derive only the authorized group members from the same table snapshot as
@@ -12,7 +12,8 @@ export function groupSheetSnapshot(view: TableView, group: PartyGroup, compendiu
     const character = view.state.characters[id];
     if (!character || (view.info.role !== 'gm' && character.ownerId !== view.info.playerId)) continue;
     try {
-      const snapshot = characterSheet(character, compendium);
+      const full = characterSheet(character, compendium);
+      const snapshot = view.info.role === 'gm' ? full : presentItemIdentification(full, character);
       if (snapshot.sheet) members.push({ id, snapshot });
     } catch (error) {
       console.warn('Ficha de membro do grupo indisponível', error);
@@ -20,6 +21,6 @@ export function groupSheetSnapshot(view: TableView, group: PartyGroup, compendiu
   }
   return {
     campaignId: view.state.campaign.id, playerId: view.info.playerId, role: view.info.role,
-    groupId: group.id, viewRevision: view.rev, inventory: groupInventoryView(group, compendium), members,
+    groupId: group.id, viewRevision: view.rev, inventory: groupInventoryView(group, compendium, view.info.role === 'gm'), members,
   };
 }

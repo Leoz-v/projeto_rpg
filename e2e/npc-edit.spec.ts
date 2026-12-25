@@ -313,6 +313,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items).toEqual(expect.arrayContaining([
     expect.objectContaining({ itemId: 'dagger', quantity: 1 }),
   ]));
+  await expect(ownerInventory.getByRole('button', { name: 'Concluir edição do inventário', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await ownerInventory.getByRole('button', { name: 'Remover item: Dagger' }).click();
   await player.page.getByRole('alertdialog').getByRole('button', { name: 'Remover', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items).toEqual([

@@ -4,12 +4,13 @@ import type { PartyGroup } from '../shared/protocol';
 
 /** Resolve collective stock against the campaign compendium without assigning
  * it to a synthetic character. Invalid/unresolved entries remain visible. */
-export function groupInventoryView(group: Pick<PartyGroup, 'inventory' | 'revision'>, compendium: Compendium): GroupInventoryView {
+export function groupInventoryView(group: Pick<PartyGroup, 'inventory' | 'revision'>, compendium: Compendium, reveal = true): GroupInventoryView {
   const resolved = new Map(resolveInventory(group.inventory, compendium, { classIds: [], spellcaster: false }, []).map(row => [row.entry.instanceId, row]));
   const spells = new Map(compendium.spells.map(spell => [spell.id, spell.name]));
   const items = group.inventory.items.map((entry): GroupInventoryRow => {
     const row = resolved.get(entry.instanceId);
-    if (!row) return { id: entry.instanceId, name: entry.itemId.replaceAll('_', ' '), quantity: entry.quantity };
+    if (!reveal && entry.identification?.identified === false) return { id: entry.instanceId, name: entry.identification.name, quantity: entry.quantity };
+    if (!row) return { id: entry.instanceId, name: entry.appearance?.name ?? entry.itemId.replaceAll('_', ' '), quantity: entry.quantity };
     const definition = row.magic?.item ?? row.item;
     const magic = definition.kind === 'magic_item' ? definition : undefined;
     const variant = magic?.variants.find(v => v.id === entry.variantId);
@@ -22,7 +23,8 @@ export function groupInventoryView(group: Pick<PartyGroup, 'inventory' | 'revisi
       : ((definition.kind === 'gear' || definition.kind === 'magic_item') && definition.consumable) || entry.spellId !== undefined ? 'consumable' : 'equipment';
     const name = [row.magic?.name ?? definition.name, row.magic && row.item.id !== definition.id ? row.item.name : undefined,
       entry.spellId === undefined ? undefined : spells.get(entry.spellId) ?? entry.spellId].filter(Boolean).join(' · ');
-    return { id: entry.instanceId, name, quantity: entry.quantity, kind,
+    return { id: entry.instanceId, name: entry.appearance?.name ?? name, quantity: entry.quantity, kind,
+      ...(entry.appearance?.artwork ? { image: `vtt-asset://${entry.appearance.artwork}` } : {}),
       ...(weight === undefined ? {} : { weight }),
       ...(cost === undefined ? {} : { price: { value: cost.amount / (definition.perPurchase ?? 1), denomination: cost.coin } }),
       ...(rarity === undefined ? {} : { rarity }),

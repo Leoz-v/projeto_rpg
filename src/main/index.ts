@@ -28,11 +28,11 @@ import { StudioReviewSchema, type StudioReview, StudioLibraryQuerySchema, Studio
 import { StudioLibrary } from './db/studio-library';
 import { StudioPackageResolver } from './compendium-studio/resolver';
 import { studioRevisionMigration, studioRevisionSummary } from './compendium-studio/revision-change';
-import { artworkUrl, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
+import { artworkUrl, campaignArtworkLookup, decorateCharacterArtwork, decorateItems, decorateMonsters, decorateMonsterArtwork, decorateNpcDefenses, decorateSpellCatalog, type ArtworkLookup } from './compendium-studio/presentation';
 import { ActiveStudioPackagesSchema } from '../shared/protocol/studio-packages';
 import { runStudioBackup, runStudioInstall, runStudioPreview, runStudioPrepare } from './compendium-studio/preview-runner';
 import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
-import { characterSheet, creationOptions } from './character-sheet';
+import { characterSheet, creationOptions, presentItemIdentification } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { encounterInventorySnapshot } from './encounter-inventory';
 import { browseCompendium } from './compendium-browser';
@@ -181,7 +181,7 @@ function handle<T>(channel: string, run: (payload: unknown, event: IpcMainInvoke
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
 const studioResolver = new StudioPackageResolver();
-const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return (kind, id, name) => studioResolver.artwork(state, kind, id, name); };
+const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return campaignArtworkLookup(state?.content, (kind, id, name) => studioResolver.artwork(state, kind, id, name)); };
 const getCompendium = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined = table?.view()?.state): Compendium =>
   campaignCompendium(compendium ??= loadSrdCompendium(), state?.content, studioResolver.entries(state));
 
@@ -896,9 +896,11 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return groupSheetSnapshot(view, group, getCompendium(view.state));
   });
   handle(IpcChannel.characterSheet, (payload) => {
-    const record = table.view()?.state.characters[parse(UuidSchema, payload)];
+    const view = table.view();
+    const record = view?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
-    return decorateCharacterArtwork(characterSheet(record, getCompendium()), lookupArtwork());
+    const sheet = characterSheet(record, getCompendium());
+    return decorateCharacterArtwork(view.info.role === 'gm' ? sheet : presentItemIdentification(sheet, record), lookupArtwork());
   });
 }
 

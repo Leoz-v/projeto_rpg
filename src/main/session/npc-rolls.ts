@@ -26,7 +26,8 @@ export function resolveNpcD20(ctx: SessionContext, token: Token, target: NpcRoll
     const roll: ConditionRoll = { kind: 'check', ability: check.ability, ...(target.skill === undefined ? {} : { skill: target.skill }), proficient: check.multiplier > 0 };
     const synergy = check.advantage ? [{ name: 'Proficiência em ferramenta e perícia', effects: [{ type: 'advantage' as const, target: ('check.' + check.ability) as `check.${typeof check.ability}` }] }] : [];
     const parts = [{ label: 'Modificador do atributo', value: check.base },
-      ...(check.multiplier ? [{ label: check.multiplier === 2 ? 'Especialização' : 'Proficiência', value: check.proficiency }] : [])];
+      ...(check.multiplier ? [{ label: check.multiplier === 2 ? 'Especialização' : 'Proficiência', value: check.proficiency }] : []),
+      ...(tool.checkBonus === undefined ? [] : [{ label: 'Bônus da ferramenta', value: check.checkBonus }])];
     return creatureD20({ label: 'Ferramenta', modifier: check.total, parts }, ctx.conditionsOf(token), roll, declared,
       [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), 'check'), ...synergy], monsterTraitRoll(ctx, token, roll));
   }

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { type Intent, itemDrafts, publishedItems, type SessionState, WORLD_UNITS_PER_CELL } from '../src/shared/protocol';
@@ -73,6 +74,191 @@ async function openItemActivities(player: Person, inventory: Locator, rowName: s
   await dialog.getByRole('tab').and(dialog.locator('[data-tab-id="activities"]')).click();
   return dialog.getByRole('tabpanel').and(dialog.locator('[data-tab="activities"]'));
 }
+
+test('GM reveals an unidentified inventory instance in the native item sheet', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  const identification = { identified: false, name: 'Anel antigo', description: 'Forjado em metal escuro.' };
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'ring_of_protection', identification } });
+  const instanceId = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'ring_of_protection')?.instanceId;
+  expect(instanceId).toBeDefined();
+  const inventory = await openInventory(player, 'Thorin');
+  const unknown = tidyRow(inventory, 'Anel antigo');
+  await expect(unknown).toBeVisible();
+  await expect(tidyRow(inventory, 'Ring of Protection')).toHaveCount(0);
+  await unknown.locator('button.item-name').click();
+  await unknown.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const playerDialog = player.page.getByRole('dialog', { name: 'Anel antigo', exact: true });
+  await expect(playerDialog).toContainText('Forjado em metal escuro.');
+  await expect(playerDialog).not.toContainText('Ring of Protection');
+  await expect(playerDialog.getByRole('button', { name: 'Salvar identificação' })).toHaveCount(0);
+  const gmInventory = await openInventory(gm, 'Thorin');
+  const known = tidyRow(gmInventory, 'Ring of Protection');
+  await known.locator('button.item-name').click();
+  await known.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const gmDialog = gm.page.getByRole('dialog', { name: 'Ring of Protection', exact: true });
+  await gmDialog.getByRole('button', { name: 'Compartilhar descrição no chat' }).click();
+  await expect.poll(async () => (await stateOf(player)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Anel antigo\n\nForjado em metal escuro.' });
+  await gmDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await gmDialog.getByLabel('Item identificado', { exact: true }).check();
+  await gmDialog.getByRole('button', { name: 'Salvar identificação', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)?.identification?.identified).toBe(true);
+  await expect(tidyRow(inventory, 'Ring of Protection')).toBeVisible();
+  await expect(player.page.getByRole('dialog', { name: 'Ring of Protection', exact: true })).toBeVisible();
+  expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instanceId)).toMatchObject({ itemId: 'ring_of_protection', quantity: 1 });
+});
+
+test('GM customizes identified inventory copy artwork and formatted prose', async ({ table: {gm, player} }, info) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(gm,{kind:'inventory.add',data:{characterId:id,itemId:'rope'}});
+  const inventory = await openInventory(gm,'Thorin');
+  const row = tidyRow(inventory,'Rope');
+  await row.locator('button.item-name').click();
+  await row.getByRole('button',{name:'Abrir ficha do item',exact:true}).first().click();
+  const dialog = gm.page.getByRole('dialog',{name:'Rope',exact:true});
+  await dialog.getByRole('button',{name:'Copiar nome: Rope'}).click();
+  await expect.poll(async()=>gm.app.evaluate(({clipboard})=>clipboard.readText())).toBe('Rope');
+  await dialog.getByRole('button',{name:'Ver peso nos detalhes'}).click();
+  await expect(dialog.locator('[data-item-field="weight"]')).toBeFocused();
+  await dialog.getByRole('button',{name:'Ver quantidade nos detalhes'}).click();
+  await expect(dialog.getByRole('tab',{name:'Detalhes',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(dialog.getByRole('spinbutton',{name:'Quantidade',exact:true})).toBeFocused();
+  await dialog.getByRole('button',{name:'Personalizar cópia'}).click();
+  const file = info.outputPath('copy.png');
+  const png = await gm.app.evaluate(({nativeImage})=>nativeImage.createFromBitmap(Buffer.from([255,0,0,255,0,255,0,255]),{width:2,height:1}).toPNG().toString('base64'));
+  await writeFile(file,Buffer.from(png,'base64'));
+  await gm.app.evaluate(({dialog},path)=>{dialog.showOpenDialog=()=>Promise.resolve({canceled:false,filePaths:[path]});},file);
+  await dialog.getByRole('button',{name:'Escolher arte da cópia'}).click();
+  await dialog.getByLabel('Nome da cópia').fill('Corda ilustrada');
+  const description = dialog.getByLabel('Descrição da cópia');
+  await description.fill('# História\nTrançada à mão.\n- Fibra escura');
+  await description.evaluate((node:HTMLTextAreaElement)=>{ const start=node.value.indexOf('Trançada'); node.setSelectionRange(start,start+'Trançada'.length); });
+  await dialog.locator('.tidy-copy-appearance').getByRole('toolbar',{name:'Formatação'}).getByRole('button',{name:'Negrito'}).click();
+  await expect(description).toHaveValue('# História\n**Trançada** à mão.\n- Fibra escura');
+  await dialog.getByRole('button',{name:'Salvar aparência'}).click();
+  await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.artwork).toMatch(/^[0-9a-f]{64}$/);
+  const playerInventory = await openInventory(player,'Thorin');
+  const personalized = tidyRow(playerInventory,'Corda ilustrada');
+  await personalized.locator('button.item-name').click();
+  await personalized.getByRole('button',{name:'Abrir ficha do item',exact:true}).first().click();
+  const playerDialog = player.page.getByRole('dialog',{name:'Corda ilustrada',exact:true});
+  await expect(playerDialog.locator('.tidy-sheet-prose strong')).toHaveText('Trançada');
+  await expect(playerDialog.locator('.tidy-sheet-prose li')).toHaveText('Fibra escura');
+  await expect.poll(async()=>playerDialog.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
+  await playerDialog.getByRole('button',{name:'Personalizar cópia'}).click();
+  await expect(playerDialog.getByRole('button',{name:'Salvar identificação'})).toHaveCount(0);
+  await playerDialog.getByLabel('Nome da cópia').fill('Corda da Ana');
+  const playerFile=info.outputPath('owner-copy.png');
+  const playerPng=await player.app.evaluate(({nativeImage})=>nativeImage.createFromBitmap(Buffer.from([0,0,255,255,255,0,0,255,0,255,0,255]),{width:3,height:1}).toPNG().toString('base64'));
+  await writeFile(playerFile,Buffer.from(playerPng,'base64'));
+  await player.app.evaluate(({dialog},path)=>{dialog.showOpenDialog=()=>Promise.resolve({canceled:false,filePaths:[path]});},playerFile);
+  await playerDialog.getByRole('button',{name:'Escolher arte da cópia'}).click();
+  await playerDialog.getByRole('button',{name:'Salvar aparência'}).click();
+  await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.name).toBe('Corda da Ana');
+  const ownerSheet = player.page.getByRole('dialog',{name:'Corda da Ana',exact:true});
+  await expect.poll(async()=>ownerSheet.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(3);
+  await expect.poll(async()=>gm.page.getByRole('dialog',{name:'Corda da Ana',exact:true}).locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(3);
+  if (process.env.E2E_CAPTURE_ITEM_SHEET === '1') {
+    await ownerSheet.screenshot({path:info.outputPath('identified-copy-details.png')});
+    await ownerSheet.getByRole('tab',{name:'Descrição',exact:true}).click();
+    await ownerSheet.screenshot({path:info.outputPath('identified-copy-sheet.png')});
+  }
+});
+
+test('native spellbook shows declared material supply and consumes it on cast', async ({ table: {gm, player} }) => {
+  const characterId = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  const spellId = 'homebrew_candle_rite';
+  await send(gm,{kind:'content.create',data:{content:{kind:'spell',definition:{
+    id:spellId,name:'Rito de velas',level:1,school:'divination',castingTime:'Action',range:'Self',
+    components:{verbal:true,somatic:false,material:'Duas velas'},duration:'Instantaneous',concentration:false,ritual:false,
+    description:'As velas são gastas.',classes:[],resolution:[],materialRequirements:[{itemId:'candle',quantity:2,costGp:0,consumed:true}],
+  }}}});
+  const record = Object.values((await stateOf(gm)).content ?? {}).find(row=>row.definition.id===spellId);
+  if (!record) throw new Error('Missing spell draft');
+  await send(gm,{kind:'content.publish',data:{id:record.id,expectedRevision:record.revision}});
+  await send(gm,{kind:'adjustment.add',data:{characterId,name:'Rito de velas',effects:[{type:'grant_spell',spellId,ability:'int',uses:'slot'}]}});
+  await player.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
+  const actor = player.page.getByRole('dialog',{name:'Lia',exact:true});
+  await actor.locator('button[data-tab="spellbook"]').click();
+  const spellbook = actor.locator('.tidy-tab[data-tab="spellbook"]');
+  await spellbook.getByRole('button',{name:'Opções de conjuração: Rito de velas',exact:true}).click();
+  const cast=player.page.getByRole('dialog',{name:'Rito de velas',exact:true});
+  await expect(cast.getByRole('region',{name:'Suprimentos materiais'})).toContainText('0/2');
+  await expect(cast.getByRole('button',{name:'Conjurar',exact:true})).toBeDisabled();
+  await send(gm,{kind:'inventory.add',data:{characterId,itemId:'candle',quantity:3}});
+  await expect(cast.getByRole('region',{name:'Suprimentos materiais'})).toContainText('3/2');
+  await cast.getByLabel('Como conjurar').selectOption('slot-1');
+  await cast.getByRole('button',{name:'Conjurar',exact:true}).click();
+  await expect.poll(async()=> (await stateOf(gm)).characters[characterId]?.inventory.items.find(item=>item.itemId==='candle')?.quantity).toBe(1);
+  expect((await stateOf(gm)).characters[characterId]?.spellSlotsSpent.byLevel[1]).toBe(1);
+});
+
+test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'longsword' } });
+  const inventory = await openInventory(player, 'Thorin');
+  const sword = tidyRow(inventory, 'Longsword');
+  await sword.getByRole('checkbox', { name: 'equipado', exact: true }).click();
+  const instanceId = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'longsword')?.instanceId;
+  if (!instanceId) throw new Error('Missing sword');
+  const attack = async () => {
+    const result = await player.page.evaluate(characterId => (window as unknown as { vtt: VttApi }).vtt.characterSheet(characterId), id);
+    return result.ok ? result.value.sheet?.attacks.find(row => row.instanceId === instanceId) : undefined;
+  };
+  await expect.poll(attack).toMatchObject({ proficient: true });
+  const before = await attack();
+  if (!before) throw new Error('Missing attack');
+  await sword.locator('button.item-name').click();
+  await sword.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const playerDialog = player.page.getByRole('dialog', { name: 'Longsword', exact: true });
+  await playerDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await expect(playerDialog.getByLabel('Treinamento nesta instância')).toHaveCount(0);
+  const gmInventory = await openInventory(gm, 'Thorin');
+  const gmSword = tidyRow(gmInventory, 'Longsword');
+  await gmSword.locator('button.item-name').click();
+  await gmSword.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const gmDialog = gm.page.getByRole('dialog', { name: 'Longsword', exact: true });
+  await gmDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await gmDialog.getByLabel('Treinamento nesta instância').selectOption('untrained');
+  await expect.poll(attack).toMatchObject({ proficient: false, mastery: { available: false }, attack: { total: before.attack.total - 3 } });
+  await gmDialog.getByLabel('Treinamento nesta instância').selectOption('inherit');
+  await expect.poll(attack).toMatchObject({ proficient: true, attack: { total: before.attack.total } });
+});
+
+test('native tool sheet applies a GM proficiency override and rolls the exact copy', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'thieves_tools' } });
+  const name = "Thieves' Tools";
+  const gmInventory = await openInventory(gm, 'Thorin');
+  const gmRow = tidyRow(gmInventory, name);
+  await gmRow.locator('button.item-name').click();
+  await gmRow.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const gmDialog = gm.page.getByRole('dialog', { name, exact: true });
+  await gmDialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await gmDialog.getByLabel('Proficiência nesta ferramenta').selectOption('expertise');
+  const instance = () => stateOf(gm).then(state => state.characters[id]?.inventory.items.find(item => item.itemId === 'thieves_tools'));
+  await expect.poll(instance).toMatchObject({ toolProficiencyOverride: 'expertise' });
+  const entry = await instance();
+  if (!entry) throw new Error('missing tool instance');
+  const inv = await openInventory(player, 'Thorin');
+  const row = tidyRow(inv, name);
+  await row.locator('button.item-name').click();
+  await row.getByRole('button', { name: 'Abrir ficha do item', exact: true }).first().click();
+  const dialog = player.page.getByRole('dialog', { name, exact: true });
+  await dialog.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await expect(dialog.getByLabel('Proficiência nesta ferramenta')).toHaveCount(0);
+  const check = await player.page.evaluate(async ({ id, instanceId }) => {
+    const result = await (window as unknown as { vtt: VttApi }).vtt.characterSheet(id);
+    return result.ok ? result.value.sheet?.toolChecks.find(check => check.instanceId === instanceId) : undefined;
+  }, { id, instanceId: entry.instanceId });
+  if (!check) throw new Error('missing derived tool');
+  expect(check.toolProficiency).toBe('expertise');
+  await dialog.getByRole('button', { name: /Testar esta ferramenta/ }).click();
+  const roller = player.page.getByRole('dialog', { name: 'Teste de ' + name, exact: true });
+  await roller.getByRole('button', { name: 'Rolar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(item => item.kind === 'd20_roll')).toMatchObject({
+    target: { kind: 'tool', toolId: 'thieves_tools', instanceId: entry.instanceId }, modifier: check.total,
+  });
+});
 
 test('native item attack activity targets a token and the Host resolves the attack', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
@@ -536,4 +722,74 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await confirm(gm, 'Copiar');
   await expect.poll(async () => itemDrafts0(await stateOf(gm))).toMatchObject({ revision: 1, definition: { name: 'Corda final' } });
   expect(itemDrafts0(await stateOf(player))).toBeUndefined();
+});
+
+test('named item activities share one item and charge the configured quantity', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(gm, { kind: 'content.create', data: { content: { kind: 'item', definition: {
+    id: 'homebrew_field_kit', name: 'Kit de campo', kind: 'gear', activation: 'carried', effects: [], contents: [], consumable: false,
+    activities: [
+      { id: 'bandage', name: 'Curativo', time: 'action', activation: 'equipped', quantity: 2, costs: [{ kind: 'material', itemId: 'rope', quantity: 2 }, { kind: 'resource', resourceId: 'second_wind', amount: 1 }], use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'check', name: 'Revisar', time: 'bonus', activation: 'carried', quantity: 0, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+    ],
+  } } } });
+  const draft = itemDrafts0(await stateOf(gm));
+  if (!draft) throw new Error('Missing item draft');
+  await send(gm, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } });
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'homebrew_field_kit', quantity: 3 } });
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'rope', quantity: 3 } });
+  await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 20 } } });
+  const inventory = await openInventory(player, 'Thorin');
+  await tidyRow(inventory, 'Kit de campo').getByRole('checkbox', { name: 'equipado', exact: true }).click();
+  await expect(tidyRow(inventory, 'Kit de campo').getByRole('checkbox', { name: 'equipado', exact: true })).toBeChecked();
+  const activities = await openItemActivities(player, inventory, 'Kit de campo');
+  const bandage = activities.locator('[data-activity-id="use:bandage"]');
+  const check = activities.locator('[data-activity-id="use:check"]');
+  await expect(bandage).toContainText('Curativo');
+  await expect(check).toContainText('Revisar');
+  await bandage.getByRole('button', { name: 'Usar Curativo' }).click();
+  await expect(bandage).toContainText('Consome 2 unidade(s)');
+  await expect(bandage.getByLabel('Custos da atividade')).toContainText('Rope: 2');
+  await expect(bandage.getByLabel('Custos da atividade')).toContainText('Second Wind: 1');
+  await bandage.getByRole('button', { name: 'Confirmar uso' }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'homebrew_field_kit')?.quantity).toBe(1);
+  await expect(bandage.getByRole('button', { name: 'Usar atividade' })).toBeDisabled();
+  await check.getByRole('button', { name: 'Usar Revisar' }).click();
+  await check.getByRole('button', { name: 'Confirmar uso' }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.filter(entry => entry.kind === 'item_used').length).toBe(2);
+  expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'homebrew_field_kit')?.quantity).toBe(1);
+  expect((await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'rope')?.quantity).toBe(1);
+  expect((await stateOf(gm)).characters[id]?.resourcesSpent.second_wind).toBe(1);
+});
+
+
+test('independent activity uses refresh after the configured rest', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(gm, { kind: 'content.create', data: { content: { kind: 'item', definition: {
+    id: 'homebrew_recovery_kit', name: 'Kit de recuperação', kind: 'gear', activation: 'carried', effects: [], contents: [], consumable: false,
+    activities: [
+      { id: 'restore', name: 'Restaurar', activation: 'carried', quantity: 0, uses: { max: 1, recovery: 'short_rest' }, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+      { id: 'reserve', name: 'Reserva', activation: 'carried', quantity: 0, uses: { max: 2, recovery: 'dawn' }, use: { targets: 'one', parts: [{ kind: 'heal', dice: '1d4' }] } },
+    ],
+  } } } });
+  const draft = itemDrafts0(await stateOf(gm));
+  if (!draft) throw new Error('Missing item draft');
+  await send(gm, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } });
+  await send(gm, { kind: 'inventory.add', data: { characterId: id, itemId: 'homebrew_recovery_kit' } });
+  await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 10 } } });
+  const inventory = await openInventory(player, 'Thorin');
+  const activities = await openItemActivities(player, inventory, 'Kit de recuperação');
+  const restore = activities.locator('[data-activity-id="use:restore"]');
+  const reserve = activities.locator('[data-activity-id="use:reserve"]');
+  await expect(restore).toContainText('1/1');
+  await expect(reserve).toContainText('2/2');
+  await restore.getByRole('button', { name: 'Usar Restaurar' }).click();
+  await restore.getByRole('button', { name: 'Confirmar uso' }).click();
+  await expect(restore).toContainText('0/1');
+  await expect(restore.getByRole('button', { name: 'Usar atividade' })).toBeDisabled();
+  await expect(reserve).toContainText('2/2');
+  await send(gm, { kind: 'rest.start', data: { kind: 'short', characterIds: [id] } });
+  await send(gm, { kind: 'rest.finish', data: {} });
+  await expect(restore).toContainText('1/1');
+  await expect(restore.getByRole('button', { name: 'Usar atividade' })).toBeEnabled();
 });
