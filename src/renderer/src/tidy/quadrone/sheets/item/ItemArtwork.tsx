@@ -9,6 +9,8 @@ interface ItemArtworkProps {
   icon: string;
   rarity?: string;
   gameIcon?: string;
+  onEdit?: () => void;
+  editDisabled?: boolean;
 }
 
 // Quadrone ItemImageBorder geometry; same decorative frame as upstream.
@@ -16,7 +18,7 @@ export function ItemArtwork(props: ItemArtworkProps) {
   return <ItemArtworkInstance key={props.image ?? ''} {...props}/>;
 }
 
-function ItemArtworkInstance({ image, name, icon, rarity, gameIcon }: ItemArtworkProps) {
+function ItemArtworkInstance({ image, name, icon, rarity, gameIcon, onEdit, editDisabled }: ItemArtworkProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [failed, setFailed] = useState(false);
@@ -28,7 +30,12 @@ function ItemArtworkInstance({ image, name, icon, rarity, gameIcon }: ItemArtwor
   return (
     <div>
       <div className={`item-image-container${rarityClass}`}>
-        {image && !failed ? (
+        {onEdit ? (
+          <button type="button" className={`item-image tidy-item-artwork-button tidy-item-artwork-edit${image && !failed ? '' : ' item-artwork-placeholder'}`} aria-label={`Editar arte de ${name}`} title="Editar arte" disabled={editDisabled} onClick={onEdit}>
+            {image && !failed ? <img src={image} alt={name} onError={() => setFailed(true)}/> : gameIcon ? <GameIcon name={gameIcon}/> : <i className={icon} aria-hidden="true"/>}
+            <i className="fas fa-pen tidy-item-artwork-edit-icon" aria-hidden="true"/>
+          </button>
+        ) : image && !failed ? (
           <button type="button" className="item-image tidy-item-artwork-button" aria-label={`Ver arte de ${name}`} onClick={open}><img src={image} alt={name} onError={() => setFailed(true)}/></button>
         ) : (
           <div className="item-image item-artwork-placeholder" role="img" aria-label={name}>

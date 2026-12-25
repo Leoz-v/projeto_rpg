@@ -34,7 +34,15 @@ test('the player browses the SRD by name, source and category without editing to
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
   await expect(casting).toContainText('Duração');
-  await expect(fireballSheet.locator('.tidy-item-school-icon')).toBeVisible();
+  const identity = fireballSheet.locator('.tidy-spell-header');
+  await expect(identity.locator('.subtitle')).toHaveText('3º círculo · Evocação');
+  await expect(identity.locator('.school .tidy-item-school-icon')).toBeVisible();
+  await expect(identity.getByRole('img', { name: 'Evocação' })).toBeVisible();
+  await expect(fireballSheet.locator('.spell-classes')).toContainText('Wizard');
+  await expect(fireballSheet.locator('.item-image-container [role="img"]')).toBeVisible();
+  const nameRect = await identity.locator('.identity-info').boundingBox();
+  const iconRect = await identity.locator('.school').boundingBox();
+  expect(nameRect && iconRect && nameRect.x + nameRect.width <= iconRect.x + 1).toBe(true);
   const rangeTip = casting.getByText('Alcance', { exact: true }).locator('../..');
   await rangeTip.focus();
   await expect(rangeTip).toBeFocused();

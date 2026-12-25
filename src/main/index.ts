@@ -741,7 +741,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const creature = CreatureSchema.safeParse(payload);
     if (!creature.success || contentDefinitionProblem(creature.data) !== undefined) return null;
     const catalog = getCompendium();
-    return presentMonsterBlock(creature.data, catalog.spells, catalog.items);
+    return presentMonsterBlock(creature.data, catalog.spells, catalog.items, undefined, creature.data.cr, catalog.classes);
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));

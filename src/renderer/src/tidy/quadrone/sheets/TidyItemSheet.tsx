@@ -13,7 +13,7 @@ import { ItemEffectsTab } from './item/ItemEffectsTab';
 import type { TidyItemActivity, TidyItemSheetData, TidyItemSubtype } from '../host-api';
 import { ItemAdvancementTab } from './item/ItemAdvancementTab';
 import { ItemActivitiesTab } from './item/ItemActivitiesTab';
-import { ItemPresentationSidebar, ItemPresentationSubtitle, ItemPresentationUses, ItemPropertyPills } from './item/ItemPresentation';
+import { ItemPresentationSidebar, ItemPresentationSubtitle, ItemPresentationUses, ItemPropertyPills, SpellSchoolEmblem, SpellClassList } from './item/ItemPresentation';
 import { itemArtworkIcon } from './item/item-presentation';
 import { useTidyTheme } from '../theme/engine';
 import type { EmbeddedThemeParent } from '../theme/types';
@@ -41,6 +41,7 @@ export interface NativeItemDefinitionEditor {
   initiallyUnlocked?: boolean;
   nameReadOnly?: boolean;
   artworkControls?: ReactNode;
+  onChooseArtwork?: () => void;
   counts?: Partial<Record<'activities' | 'advancement' | 'effects', number>>;
   onNameChange: (name: string) => void;
   panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
@@ -213,6 +214,7 @@ function ItemSheetInstance({
   useTidyTheme(themeTarget);
 
   const meta = item.customKind ? { ...SUBTYPE_META[item.subtype], ...item.customKind } : SUBTYPE_META[item.subtype];
+  const isSpell = item.subtype === 'spell' && !item.customKind;
   const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
   const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null || nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null);
 
@@ -267,6 +269,24 @@ function ItemSheetInstance({
     catch { setCopyStatus('Não foi possível copiar o nome.'); }
   };
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
+  const headerIdentity = <>
+        <div className="item-name-wrapper flexrow">
+          {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
+              aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}
+              onChange={e => nativeDefinitionEditor.onNameChange(e.target.value)} />
+          ) : unlocked && onChange ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
+          ) : (
+            <h1 className="document-name" aria-label={item.name}><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
+          )}
+        </div>
+        <span className="sr-only" role="status">{copyStatus}</span>
+        {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
+        <div className="subtitle">{item.identified === false && <span className="color-text-gold">Não identificado · </span>}<ItemPresentationSubtitle item={item} fallback={meta.label}/>{!isSpell && item.reference?.source && <span> · {item.reference.source}</span>}</div>
+  </>;
 
   return (
     <SheetWindow
@@ -295,7 +315,8 @@ function ItemSheetInstance({
       onClose={onClose}
     >
       <aside className="sidebar theme-dark">
-        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} />
+        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity}
+          {...(isSpell && nativeUnlocked && nativeDefinitionEditor?.onChooseArtwork ? { onEdit: nativeDefinitionEditor.onChooseArtwork, editDisabled: nativeDefinitionEditor.disabled } : {})} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
         {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
@@ -315,6 +336,9 @@ function ItemSheetInstance({
               {label && <dt>{label}: </dt>}<dd>{value}</dd>
             </div>)}</dl>
           </section>)}
+          {isSpell && item.reference.source && !item.reference.sidebar.some(group => group.rows.some(row => row.label === 'Origem')) && <section className="tidy-spell-source" aria-label="Origem da magia">
+            <h4>Origem</h4><ul className="pills stacked"><li className="pill centered">{item.reference.source}</li></ul>
+          </section>}
           {referenceUnlocked && <div className="tidy-item-reference-editor" role="group" aria-label="Edição da referência">{referenceEditor?.controls}</div>}
         </div>}
         <ItemPresentationSidebar item={item} />
@@ -322,22 +346,10 @@ function ItemSheetInstance({
       </aside>
 
       <main ref={contentRef} className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
-        <div className="item-name-wrapper flexrow">
-          {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
-            <input type="text" className="document-name" aria-label="Nome do item"
-              disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
-              aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}
-              onChange={e => nativeDefinitionEditor.onNameChange(e.target.value)} />
-          ) : unlocked && onChange ? (
-            <input type="text" className="document-name" aria-label="Nome do item"
-              value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
-          ) : (
-            <h1 className="document-name" aria-label={item.name}><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
-          )}
-        </div>
-        <span className="sr-only" role="status">{copyStatus}</span>
-        {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
-        <div className="subtitle">{item.identified === false && <span className="color-text-gold">Não identificado · </span>}<ItemPresentationSubtitle item={item} fallback={meta.label}/>{item.reference?.source && <span> · {item.reference.source}</span>}</div>
+        {isSpell ? <div className="sheet-header tidy-spell-header">
+          <div className="identity-info">{headerIdentity}</div>
+          {!nativeUnlocked && !referenceUnlocked && !unlocked && <SpellSchoolEmblem item={item}/>}
+        </div> : headerIdentity}
         <div className="item-header-summary">
           <ItemPresentationUses item={item}/>
           {item.price && (
@@ -361,6 +373,7 @@ function ItemSheetInstance({
             </ItemHeaderSummary>
           )}
         </div>
+        {isSpell && <SpellClassList item={item}/>}
           <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={id => { setShowDetails(false); setJump(null); setActiveTab(id); onTabChange?.(id); }}
             cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference} />
         <hr className="golden-fade" />

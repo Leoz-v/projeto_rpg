@@ -199,6 +199,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
       <button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{void chooseArtwork();}}>{artwork?'Trocar arte':'Escolher arte'}</button>
       {artwork&&<button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{stageArtwork(null);}}>Remover arte própria</button>}
     </div>,
+    ...(record.kind === 'spell' ? { onChooseArtwork: () => { if (!fields.disabled) void chooseArtwork(); } } : {}),
     disabled: fields.disabled, name: typeof object.name === 'string' ? object.name : '', counts,
     ...(nameError ? { nameError } : {}),
     onNameChange: name => { if (!fields.disabled) change({...object, name}); },

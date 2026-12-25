@@ -175,3 +175,31 @@ test('configuration rows reorder by pointer and keyboard and cancel on Escape', 
   await labels.nth(1).press('Alt+ArrowUp');
   await expect(labels).toHaveText(original);
 });
+
+test('owned spell header distinguishes the original circle, school, class lists and casting source', async ({ hostedTable: { gm } }, info) => {
+  const { page } = gm;
+  const send = async (intent: Intent) => {
+    const result = await page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
+    expect(result, intent.kind).toMatchObject({ ok: true, value: { status: 'applied' } });
+  };
+  await send({ kind: 'character.create', data: { name: 'Elara' } });
+  await expect.poll(async()=>Object.values((await stateOf(gm)).characters).find(entry=>entry.name==='Elara')?.id).toBeTruthy();
+  const actor = Object.values((await stateOf(gm)).characters).find(entry => entry.name === 'Elara');
+  if (!actor) throw new Error('Elara não encontrada');
+  const fixture = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/elf-wizard-7.json', 'utf8')) as { character: unknown };
+  const { baseScores, steps } = CharacterSchema.parse(fixture.character);
+  await send({ kind: 'character.update', data: { characterId: actor.id, baseScores, steps } });
+  await page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Elara', exact: true }).click();
+  const sheet=page.getByRole('dialog',{name:'Elara',exact:true});
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  const book=sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  await book.getByRole('button',{name:'Menu da magia: Fire Bolt',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
+  const spell=page.getByRole('dialog',{name:'Fire Bolt',exact:true});
+  await expect(spell.locator('.tidy-spell-header .subtitle')).toHaveText('Truque · Evocação');
+  await expect(spell.locator('.school .tidy-item-school-icon')).toBeVisible();
+  await expect(spell.locator('.spell-classes')).toContainText('Wizard');
+  await expect(spell.locator('.spell-classes')).toContainText('Sorcerer');
+  await expect(spell.locator('.tidy-spell-source .pill')).toHaveText('Wizard');
+  await spell.screenshot({path:info.outputPath('owned-spell-header.png')});
+});

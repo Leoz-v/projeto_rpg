@@ -8,7 +8,7 @@ const row: SpellbookRow = { id: 'entangle', name:'Entangle', level:1, concentrat
 const source = { id:'circle_of_the_land', name:'Circle of the Land', kind:'subclass' };
 const ctx = {
   character:{id:'aria', resourcesSpent:{wild_shape:1}},
-  sheetView:{spellDetails:{entangle:{body:'Plain description', castingTime:'Action', range:'90 ft', components:'V, S',
+  sheetView:{spellDetails:{entangle:{body:'Plain description', school:'conjuration', level:1, classNames:['Druid','Ranger'], castingTime:'Action', range:'90 ft', components:'V, S',
     duration:'Concentration, up to 1 minute', target:'Cube', resolutions:[{kind:'save',saveAbility:'str'}]}}, details:{entangle:'Condensed description'}},
   sheet:{spellcasting:{classes:[{classId:'druid',saveDc:{total:15}},{classId:'wizard',saveDc:{total:17}}]},
     resources:[{id:'wild_shape',name:'Wild Shape',max:2,recharge:'short_rest_one'}],
@@ -19,6 +19,7 @@ describe('standalone character references',()=>{
     const result = spellItemReference(ctx,row,'1º círculo');
     expect(result.reference?.preparation).toBe('Não preparada');
     expect(result.description).toBe('Plain description');
+    expect(result.details).toMatchObject({ level: 1, school:'conjuration', classes: 'Druid, Ranger' });
     expect(result.reference?.sidebar.flatMap(g=>g.rows).map(r=>r.value)).toContain('CD 15 · Força');
     expect(result.reference?.sidebar.flatMap(g=>g.rows).map(r=>r.value)).toContain('V, S');
     const grant = spellItemReference(ctx,{...row,sourceKey:'spell:grant:wizard',prepared:undefined});

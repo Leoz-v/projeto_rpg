@@ -172,7 +172,7 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   for (const spell of compendium.spells) {
     if (spellIds.has(spell.id)) {
       const plan = planSpellMaterials(spell.materialRequirements ?? [], record.form && !record.form.keepItems ? undefined : record.inventory, id => compendium.items.find(item => item.id === id));
-      spellDetails[spell.id] = { ...presentSpell(spell, true),
+      spellDetails[spell.id] = { ...presentSpell(spell, true, undefined, compendium.classes),
         ...(plan.statuses.length ? { materialSupplies: plan.statuses, ...(plan.problem ? { materialProblem: plan.problem } : {}) } : {}) };
     }
   }

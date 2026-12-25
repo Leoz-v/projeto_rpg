@@ -17,7 +17,6 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
   const meta = sheetView.spellDetails?.[row.id];
   const level = row.level ?? meta?.level;
   const levelLabel = level === undefined ? undefined : level === 0 ? 'Truque' : level + 'º círculo';
-  const school = meta?.school && humanizeId(meta.school);
   const source = row.sourceKey?.split(':');
   const klass = source?.[0] === 'spell' && source[1] === 'class'
     ? sheet.spellcasting.classes.find(entry => entry.classId === source[2]) : undefined;
@@ -31,9 +30,8 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     id: JSON.stringify(['spell-reference', ctx.character.id, row.id, row.sourceKey]),
     name: row.name, subtype: 'spell', image: meta?.image ?? null,
     inlineRollSource: { kind: 'spell', spellId: row.id },
-    subtitle: [levelLabel, school].filter(Boolean).join(' · '),
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
-    details: { level, school: meta?.school, castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration,
+    details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
       id: `${row.id}:resolution:${index}`, name: part.label ?? (part.kind === 'save' ? 'Salvaguarda' : humanizeId(part.kind)),

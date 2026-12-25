@@ -28,6 +28,9 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await gm.page.getByText('Ver detalhes', { exact: true }).click();
   const details = gm.page.getByRole('dialog', { name: 'Fireball', exact: true });
   await expect(details).toBeVisible();
+  await expect(details.locator('.tidy-spell-header .subtitle')).toHaveText('3º círculo · Evocação (conjurada no 4º círculo)');
+  await expect(details.locator('.school .tidy-item-school-icon')).toBeVisible();
+  await expect(details.locator('.spell-classes')).toContainText('Wizard');
   await details.getByRole('button', { name: 'Fechar ficha' }).click();
   await row.getByRole('button', { name: /Opções de conjuração: Fireball/ }).click();
   const casting = gm.page.getByRole('dialog', { name: 'Fireball', exact: true });

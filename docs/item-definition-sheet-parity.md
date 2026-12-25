@@ -58,6 +58,10 @@ Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`,
 - O compartilhamento usa cartão de regras no chat, com título, formatação segura e expansão da descrição. O inventário apresenta classificação, raridade e descrição visíveis da cópia, sem expor a definição oculta; reservas independentes e cargas continuam distintas. Revelar um item pode mudar sua seção sem fechar sua ficha.
 - Não há novo schema, protocolo, licença ou alteração de permissões.
 
+## Cabeçalho de magia (0368)
+
+A ficha de definição e as referências de PC/NPC compartilham retrato editável no rascunho, emblema da escola, círculo base e efetivo do bloco, listas reais de classe e origem separada. Os controles de conjuração, atividades e efeitos da definição seguem o modelo nativo, não os documentos do Foundry.
+
 ## Limites gerais
 
 Não há paridade literal com o Foundry: enriquecimento por UUID/documento, documentos de atividades/efeitos/avanços com flags e macros arbitrárias não são trocados por campos fictícios. O override de ferramenta e teste da cópia identificada no inventário principal estão disponíveis (0355). O NPC conserva seus controles próprios de proficiência e equipamento. A identificação narrativa da instância (notas 0347–0348) já permite nome/descrição alternativos e revelação pelo mestre em personagens, NPCs, recipientes e estoques coletivos; não é sigilo de protocolo. A ficha de definição não substitui as operações reais de inventário, preparação de magia, recursos consumidos e cálculo da ficha. Mantêm-se as limitações da importação de conteúdo e do formato portátil de regras descritas na nota 0345. Essas diferenças são de modelo do VTT, não controles esquecidos.

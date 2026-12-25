@@ -43,10 +43,17 @@ export function itemDetailText(subtype:TidyItemSheetData['subtype'],key:string,v
 function detail(item:TidyItemSheetData,key:string){return itemDetailText(item.subtype,key,raw(item,key));}
 const magicCategory:Readonly<Record<string,string>>={armor:'Armadura mágica',weapon:'Arma mágica',wondrous:'Item maravilhoso',potion:'Poção',ring:'Anel',rod:'Bastão',scroll:'Pergaminho',staff:'Cajado',wand:'Varinha'};
 export function itemSubtitle(item:TidyItemSheetData, fallback:string):string {
+  if(item.subtype==='spell'&&!item.customKind) {
+    const actual=raw(item,'level'), base=raw(item,'baseLevel');
+    const level=typeof base==='number'?base:actual;
+    const school=itemSchool(raw(item,'school'));
+    const identity=[typeof level==='number'?(level===0?'Truque':String(level)+'º círculo'):undefined,school?.label].filter(Boolean).join(' · ');
+    const cast=typeof base==='number'&&typeof actual==='number'&&actual>base?' (conjurada no '+String(actual)+'º círculo)':'';
+    return identity?identity+cast:item.subtitle??fallback;
+  }
   if(item.subtitle)return item.subtitle;
   if(item.customKind)return fallback;
   switch(item.subtype){
-    case 'spell': {const level=raw(item,'level'),school=itemSchool(raw(item,'school'));return typeof level==='number'?(level===0?'Truque':String(level)+'º círculo')+(school?' · '+school.label:''):school?.label??fallback;}
     case 'weapon':return detail(item,'weaponType')??(magicCategory[String(raw(item,'magicCategory')??'')]??fallback);
     case 'equipment':return detail(item,'armorType')??(magicCategory[String(raw(item,'magicCategory')??'')]??fallback);
     case 'consumable':return detail(item,'consumableType')??(magicCategory[String(raw(item,'magicCategory')??'')]??fallback);

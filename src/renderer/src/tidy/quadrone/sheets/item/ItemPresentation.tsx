@@ -34,10 +34,21 @@ export function ItemPresentationSidebar({ item }: { item: TidyItemSheetData }) {
 }
 
 export function ItemPresentationSubtitle({ item, fallback }: { item: TidyItemSheetData; fallback: string }) {
-  const school = item.subtype === 'spell' ? itemSchool(item.details?.school) : undefined;
-  return <>{school && <TidyTooltip content={school.label} accessibleDescription={school.label} focusable><GameIcon name={school.key} className="tidy-item-school-icon"/></TidyTooltip>} {itemSubtitle(item, fallback)}
-    {!item.reference && item.subtype === 'spell' && item.details?.classes && <div className="spell-classes">{item.details.classes}</div>}
-  </>;
+  return <>{itemSubtitle(item, fallback)}</>;
+}
+
+/** SpellSheet.svelte keeps the large school emblem beside the identity, not
+ * inline with the subtitle. The icon uses the existing themed native SVG. */
+export function SpellSchoolEmblem({ item }: { item: TidyItemSheetData }) {
+  const school = itemSchool(item.details?.school);
+  if (!school) return null;
+  return <div className="school"><TidyTooltip content={school.label} accessibleDescription={school.label} focusable>
+    <span role="img" aria-label={school.label}><GameIcon name={school.key} className="tidy-item-school-icon"/></span>
+  </TidyTooltip></div>;
+}
+export function SpellClassList({ item }: { item: TidyItemSheetData }) {
+  const classes = item.details?.classes;
+  return typeof classes === 'string' && classes.trim() ? <div className="spell-classes" aria-label="Listas de classe"><span className="spell-class-names">{classes}</span></div> : null;
 }
 
 export function ItemPresentationUses({ item }: { item: TidyItemSheetData }) {

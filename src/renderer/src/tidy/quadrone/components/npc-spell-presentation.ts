@@ -65,9 +65,8 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
   return {
     id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
-    subtitle: [level, meta?.school ? humanizeId(meta.school) : undefined].filter(Boolean).join(' • '),
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
-    details: { level: entry.level, school: meta?.school, castingTime: npcSpellTime(entry), range: meta?.range,
+    details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range,
       components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
       id: entry.spellId + ':' + String(index), name: part.label ?? humanizeId(part.kind), type: part.kind,

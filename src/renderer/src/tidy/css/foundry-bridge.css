@@ -2139,7 +2139,27 @@
 .tidy5e-sheet .tidy-item-fact { display: flex; flex-direction: column; gap: .125rem; text-align: center; overflow-wrap: anywhere; }
 .tidy5e-sheet .tidy-item-fact > span { font-size: .7rem; color: var(--t5e-color-text-lighter); }
 .tidy5e-sheet .tidy-item-fact > strong { font-size: .85rem; }
-.tidy5e-sheet .tidy-item-school-icon { width: 1rem; height: 1rem; vertical-align: middle; }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--t5e-size-2x);
+}
+.tidy5e-sheet.application.quadrone.item.spell {
+  --sidebar-width: clamp(7.5rem, 25vw, 10rem);
+}
+.tidy5e-sheet.application.quadrone.item.spell.reference-item {
+  width: min(620px, 95vw);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header .identity-info { min-width: 0; }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header .school { color: var(--t5e-color-gold); }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-item-school-icon { width: 2.5rem; height: 2.5rem; display: block; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-classes {
+  margin-block-start: var(--t5e-size-1x); color: var(--t5e-color-text-lighter); overflow-wrap: anywhere;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-source .pill { overflow-wrap: anywhere; }
+.tidy5e-sheet.application.quadrone.item.spell .item-header-summary:empty { display: none; }
+.tidy5e-sheet .tidy-item-artwork-button.tidy-item-artwork-edit { position: relative; cursor: pointer; }
+.tidy5e-sheet .tidy-item-artwork-edit .tidy-item-artwork-edit-icon {
+  position: absolute; right: .35rem; bottom: .35rem; padding: .3rem; border-radius: 50%; color: #edc47c; background: #242424; font-size: .75rem;
+}
 .tidy5e-sheet .tidy-item-artwork-button { border: 0; padding: 0; background: transparent; cursor: zoom-in; }
 .tidy5e-sheet .tidy-item-artwork-button img { width: 100%; height: 100%; object-fit: contain; }
 .tidy5e-sheet .item-artwork-placeholder svg { width: 60%; height: 60%; }

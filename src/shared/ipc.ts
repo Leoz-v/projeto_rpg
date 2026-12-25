@@ -391,6 +391,8 @@ export interface SheetConditionReference {
 
 export interface SpellPresentation {
   image?: string;
+  /** Declared catalog class lists, independent of the actor's source. */
+  classNames?: readonly string[];
   /** Definição usada somente para pré-visualizar escolhas; o Host recalcula a magia. */
   definition?: Spell;
   level: number;

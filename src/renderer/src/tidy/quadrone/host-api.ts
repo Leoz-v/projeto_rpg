@@ -440,6 +440,7 @@ export interface TidyConditionReference {
 /** Optional compendium presentation metadata; no inferred rules values. */
 export interface TidySpellPresentation {
   level?: number;
+  classNames?: readonly string[];
   ritual?: boolean;
   concentration?: boolean;
   image?: string | null;
