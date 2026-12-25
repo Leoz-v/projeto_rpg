@@ -36,6 +36,8 @@ describe('Studio spell compilation', () => {
     const [die, grant] = p.steps;
     const compile = (raw: unknown) => compileStudioSpell(spell, 'signal', raw, {});
     expect(compile(p).spell.reaction).toEqual({ kind: 'successful_roll_interrupt' });
+    expect(compileStudioSpell({...spell,range:'60 feet'}, 'signal', p, {}).spell.reaction).toEqual({kind:'successful_roll_interrupt'});
+    expect(compileStudioSpell({...spell,range:'60 feet (special)'}, 'signal', p, {}).review.mode).toBe('manual');
     for (const change of [
       { trigger: { ...p.trigger, outcome: 'failure' } }, { steps: [die] },
       { steps: [{ ...die, keep: 'higher' }, grant] }, { steps: [{ ...die, preserveOtherModifiers: false }, grant] },

@@ -43,6 +43,10 @@ describe('checking the options', () => {
     expect(checkMetamagic({...spell('fireball'),castingTime:'1 action'},{options:['quickened']},ctx({castLevel:3}))).toMatchObject({ok:true});
     expect(checkMetamagic({...spell('fireball'),castingTime:'1 bonus action'},{options:['quickened']},ctx({castLevel:3}))).toMatchObject({ok:false});
   });
+  it.each(['1 mi','5 m','2 km','1.5 miles'])('recognizes imported distance units %s', range => {
+    expect(checkMetamagic({...spell('fireball'),range},{options:['distant']},ctx({castLevel:3})))
+      .toMatchObject({ok:true,notes:['Metamagic: distant spell (1)','distant spell: alcance dobrado ('+range+')']});
+  });
   it('supports a singular foot without translating the native range', () => {
     expect(checkMetamagic({...spell('fireball'),range:'1 foot'},{options:['distant']},ctx({castLevel:3})))
       .toMatchObject({ok:true,notes:['Metamagic: distant spell (1)','distant spell: alcance de 2 ft']});

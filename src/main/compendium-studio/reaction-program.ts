@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { IdSchema, InterceptionDieSchema, InterceptionElementsSchema, isReactionCastingTime, SpellPartSchema, type Spell } from 'rules-engine/schemas';
+import { IdSchema, InterceptionDieSchema, InterceptionElementsSchema, isReactionCastingTime, exactSpellRangeFeet, SpellPartSchema, type Spell } from 'rules-engine/schemas';
 
 export const ProgramHeader = z.strictObject({
   version: z.literal(1), spellId: z.string().min(1).max(200),
@@ -151,7 +151,7 @@ export function projectReaction(spell: Spell, program: z.infer<typeof ReactionPr
     return { ...spell, reaction: { kind: 'successful_roll_interrupt' } };
   }
   if (first.op === 'saving_throw' || first.op === 'branch') {
-    if (spell.range !== '60 ft' || spell.resolution.length) return;
+    if (exactSpellRangeFeet(spell.range) !== 60 || spell.resolution.length) return;
     return { ...spell, reaction: { kind: 'counterspell', ...(first.op === 'branch' ? { method: 'ability_check' } : {}) } };
   }
   if (!immunity || immunity.op !== 'grant_spell_damage_immunity' || spell.reaction || spell.duration !== '1 round' || spell.range !== 'Self') return;

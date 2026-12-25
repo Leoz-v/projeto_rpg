@@ -95,7 +95,7 @@ function optionCheck(option: MetamagicOption, name: string, spell: Spell, reques
       if (/^touch$/i.test(range)) return { notes: [`${name}: alcance de 30 ft`] };
       const feet = spellRangeFeet(range);
       if (feet !== undefined) return { notes: [`${name}: alcance de ${feet * 2} ft`] };
-      if (/mile/i.test(range)) return { notes: [`${name}: alcance dobrado (${range})`] };
+      if (/^\d+(?:\.\d+)?\s*(?:mi|miles?|m|met(?:er|re)s?|km|kilomet(?:er|re)s?)$/i.test(range)) return { notes: [`${name}: alcance dobrado (${range})`] };
       return { error: `${name}: o alcance de ${spell.name} (${range}) não dobra` };
     }
     case 'extended': {

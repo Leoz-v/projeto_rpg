@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCastingField, changeCastingAmount, changeCastingUnit, changeCastingCondition, changeDurationLimit } from './spell-casting-fields';
+import { parseCastingField, changeCastingAmount, changeCastingUnit, changeCastingCondition, changeDurationLimit, changeDurationConcentration } from './spell-casting-fields';
 
 describe('native spell casting controls', () => {
   it.each([
@@ -32,8 +32,8 @@ describe('native spell casting controls', () => {
     expect(changeCastingCondition('Reaction, when hit', 'when falling')).toBe('Reaction, when falling');
     expect(changeCastingCondition('Reaction, when hit', '')).toBe('Reaction');
     expect(changeCastingCondition('Reaction', 'when hit')).toBe('Reaction, when hit');
-    expect(changeCastingCondition('1 reaction (when hit)', 'when hit (by magic)')).toBe('1 reaction, when hit (by magic)');
-    expect(changeCastingUnit('castingTime', '1 reaction (when hit)', 'action')).toBe('Action, when hit');
+    expect(changeCastingCondition('1 reaction (when hit)', 'when hit (by magic)')).toBe('1 reaction (when hit (by magic))');
+    expect(changeCastingUnit('castingTime', '1 reaction (when hit)', 'action')).toBe('Action (when hit)');
   });
 
   it('generates canonical engine strings only when an explicit edit is made', () => {
@@ -44,9 +44,41 @@ describe('native spell casting controls', () => {
     expect(changeDurationLimit('1 minute', true)).toBe('Up to 1 minute');
   });
 
+  it('recognizes Studio unit abbreviations and preserves them on edits', () => {
+    for (const [value,unit,expected] of [
+      ['1 mi','mile','2 mi'],['1.5 m','meter','2 m'],['3 km','kilometer','2 km'],
+      ['4 meters','meter','2 meters'],['2 kilometres','kilometer','2 kilometres'],
+    ] as const) {
+      expect(parseCastingField('range',value)?.unit).toBe(unit);
+      expect(changeCastingAmount('range',value,2)).toBe(expected);
+    }
+    expect(changeCastingUnit('castingTime','1 minute','month')).toBe('1 month');
+  });
+
+  it('edits balanced conditions on numeric, special and nested expressions without loss', () => {
+    expect(parseCastingField('castingTime','1 minute (only at night)')).toMatchObject({unit:'minute',amount:1,condition:'only at night'});
+    expect(changeCastingAmount('castingTime','1 minute (only at night)',2)).toBe('2 minutes (only at night)');
+    expect(parseCastingField('castingTime','1 reaction (when hit (by a weapon))')?.condition).toBe('when hit (by a weapon)');
+    expect(changeCastingCondition('1 reaction (when hit (by a weapon))','when hit (by a spell)')).toBe('1 reaction (when hit (by a spell))');
+    expect(changeCastingUnit('castingTime','1 minute (only at night)','hour')).toBe('1 hour (only at night)');
+    expect(changeCastingCondition('Special','in a dream','duration')).toBe('Special (in a dream)');
+    expect(changeCastingCondition('Self (10-foot radius)','within a circle','range')).toBe('Self (within a circle)');
+    expect(parseCastingField('castingTime','Action (first) or 8 hours (second)')).toBeUndefined();
+  });
+
+  it('synchronizes concentration on explicit flag edits only', () => {
+    expect(changeDurationConcentration('1 hour',true)).toBe('Concentration, up to 1 hour');
+    expect(changeDurationConcentration('Concentration up to 10 minutes',false)).toBe('Up to 10 minutes');
+    expect(changeDurationConcentration('Concentration, up to 10 minutes',true)).toBe('Concentration, up to 10 minutes');
+    expect(changeDurationConcentration('Concentration, 1 hour',false)).toBe('1 hour');
+    expect(changeDurationConcentration('Until dispelled',true)).toBe('Until dispelled');
+    expect(changeDurationConcentration('até o amanhecer',true)).toBe('até o amanhecer');
+    expect(changeDurationConcentration('1 minute (while singing)',true)).toBe('Concentration, up to 1 minute (while singing)');
+  });
+
   it('does not coerce complex or foreign-language imported values', () => {
     expect(parseCastingField('castingTime', 'Action (Overgrowth) or 8 hours (Enrichment)')).toBeUndefined();
-    expect(parseCastingField('range', 'Self (15-foot cone)')).toBeUndefined();
+    expect(parseCastingField('range', 'Self (15-foot cone)')?.condition).toBe('15-foot cone');
     expect(parseCastingField('duration', 'até o amanhecer')).toBeUndefined();
     expect(changeCastingAmount('duration', 'até o amanhecer', 10)).toBe('até o amanhecer');
   });

@@ -17,3 +17,12 @@ Migrar todo o catálogo para campos de quantidade/unidade ou traduzir as strings
 ## Validação
 
 Testes cobrem leitura sem alteração, edição de quantidade/unidade, condições tradicionais/importadas, textos complexos livres e os formatos reconhecidos pelo motor. O cenário Electron salva uma magia com reação importada, edita o gatilho, alcance e duração, conserva a descrição original, salva texto complexo e retorna aos seletores, verificando as revisões do Host.
+
+
+## Revisão da paridade
+
+Os seletores também reconhecem as abreviações de distância mi, m e km do Studio (incluindo quantidades fracionárias), meses e anos de conjuração, condições em conjurações temporizadas e em alcance/duração especial. Parênteses aninhados equilibrados mantêm o texto e o delimitador; alternativas de conjuração e fórmulas dinâmicas permanecem em texto personalizado. A mudança explícita do checkbox de concentração sincroniza a expressão temporal reconhecida; o modelo booleano continua autoritativo. Duração instantânea exata não exige concentração, e a tela não reescreve descrições livres ou registros importados ao abrir.
+
+Os validadores de reação e a compilação de programas Studio usam a igualdade de alcance numérico exato em pés: 60 ft e 60 feet são indistinguíveis mecanicamente, mas qualificadores, alternativas e outras unidades de distância não liberam a automação restrita. Metamagia de alcance reconhece também as unidades abreviadas, sem traduzir a definição. A forma persistida do schema e o protocolo permanecem iguais.
+
+A conferência do catálogo local encontrou 338/339 tempos, 339/339 alcances e 339/339 durações SRD em controles próprios. No pacote exportado de 392 magias, são 392/392, 391/392 e 389/392 respectivamente. Apenas uma conjuração alternativa SRD e quatro expressões dinâmicas importadas ainda exigem texto personalizado; isso é intencional.

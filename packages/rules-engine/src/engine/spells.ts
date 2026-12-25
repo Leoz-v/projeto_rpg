@@ -7,9 +7,9 @@ import type { Rng } from './dice';
 // SRD uses "feet", while portable compendia also use "ft". The editor
 // uses the singular "foot" for a quantity of one. Keep the actual text intact.
 export function spellRangeFeet(range: string): number | undefined {
-  const match = /^(\d+)\s*(?:feet|foot|ft)\b/i.exec(range.trim());
+  const match = /^(\d+(?:\.\d+)?)\s*(?:feet|foot|ft)\b/i.exec(range.trim());
   const feet = match ? Number(match[1]) : undefined;
-  return feet !== undefined && Number.isSafeInteger(feet) && feet > 0 ? feet : undefined;
+  return feet !== undefined && Number.isFinite(feet) && feet > 0 && feet <= Number.MAX_SAFE_INTEGER ? feet : undefined;
 }
 
 type PartOf<K extends SpellPart['kind']> = Extract<SpellPart, { kind: K }>;

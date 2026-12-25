@@ -334,6 +334,14 @@ export const SpellMaterialRequirementSchema = z.strictObject({
 });
 export type SpellMaterialRequirement = z.infer<typeof SpellMaterialRequirementSchema>;
 
+/** Exact numeric range in feet, without a condition or alternative target.
+ * The SRD and Studio use different spellings of the same native unit. */
+export function exactSpellRangeFeet(value: string): number | undefined {
+  const match = /^(\d+(?:\.\d+)?)\s*(?:feet|foot|ft)$/i.exec(value.trim());
+  const amount = match ? Number(match[1]) : undefined;
+  return amount !== undefined && Number.isFinite(amount) && amount > 0 && amount <= Number.MAX_SAFE_INTEGER ? amount : undefined;
+}
+
 export const SpellSchema = z
   .strictObject({
     id: IdSchema,
@@ -388,11 +396,11 @@ export const SpellSchema = z
       ctx.addIssue({ code: 'custom', path: ['materialRequirements'], message: 'Suprimento de magia repetido' });
 
     if (spell.reaction?.kind === 'successful_roll_interrupt' && (!isReactionCastingTime(spell.castingTime) ||
-        spell.level !== 1 || spell.range !== '60 ft' || spell.duration !== 'Instantaneous' || spell.concentration ||
+        spell.level !== 1 || exactSpellRangeFeet(spell.range) !== 60 || spell.duration !== 'Instantaneous' || spell.concentration ||
         spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape || spell.cantripUpgrade)) {
       ctx.addIssue({ code: 'custom', message: 'Interrupção de sucesso requer reação instantânea de 1º círculo a 60 ft, sem partes adicionais' });
     }
-    if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || (spell.reaction.method === 'ability_check' && (spell.range !== '60 ft' || spell.cantripUpgrade)) || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
+    if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || (spell.reaction.method === 'ability_check' && (exactSpellRangeFeet(spell.range) !== 60 || spell.cantripUpgrade)) || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
       ctx.addIssue({ code: 'custom', message: 'Counterspell requer conjuração de reação instantânea de 3º círculo, sem partes adicionais' });
     }
     if (spell.reaction?.kind === 'damage_interception' && (!isReactionCastingTime(spell.castingTime) ||

@@ -282,6 +282,31 @@ test('spell casting selectors edit canonical native strings and preserve importe
   await editor.getByLabel('Tempo de conjuração — quantidade',{exact:true}).fill('10');
   await editor.getByRole('button',{name:'Salvar',exact:true}).click();
   await expect.poll(record).toMatchObject({revision:4,definition:{castingTime:'10 minutes',range:'Touch'}});
+  await editor.getByLabel('Condição de conjuração',{exact:true}).fill('only at night (during a new moon)');
+  await editor.getByLabel('Alcance',{exact:true}).selectOption('custom');
+  await editor.getByLabel('Alcance — texto original',{exact:true}).fill('1 mi');
+  await editor.getByLabel('Alcance',{exact:true}).selectOption('mile');
+  await editor.getByLabel('Alcance — quantidade',{exact:true}).fill('2');
+  await editor.getByRole('checkbox',{name:'Concentração',exact:true}).uncheck();
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:5,definition:{
+    castingTime:'10 minutes (only at night (during a new moon))',range:'2 mi',duration:'Up to 5 minutes',concentration:false
+  }});
+  await editor.getByRole('checkbox',{name:'Concentração',exact:true}).check();
+  await editor.getByLabel('Duração',{exact:true}).selectOption('special');
+  await editor.getByLabel('Condição de duração',{exact:true}).fill('until the ritual ends');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:6,definition:{duration:'Special (until the ritual ends)',concentration:true}});
+  await editor.getByLabel('Duração',{exact:true}).selectOption('instant');
+  // An explicit switch to Instantaneous should not retain a concentration flag.
+  // The authored qualifier is retained until the author removes it.
+  await editor.getByLabel('Condição de duração',{exact:true}).fill('');
+  await expect(editor.getByRole('checkbox',{name:'Concentração',exact:true})).not.toBeChecked();
+  await expect(editor.getByRole('checkbox',{name:'Concentração',exact:true})).toBeDisabled();
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:7,definition:{duration:'Instantaneous',concentration:false}});
+
+
   await editor.getByRole('region',{name:'Conjuração',exact:true}).scrollIntoViewIfNeeded();
   await sheet.screenshot({path:info.outputPath('spell-casting-selectors.png')});
 });
