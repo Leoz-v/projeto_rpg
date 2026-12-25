@@ -1,8 +1,9 @@
+import { spellActivityLabel } from '../sheets/item/activity-table-presentation';
 import { resolveSpellParts } from 'rules-engine/spells';
 import { spellDamageRows } from './spell-damage-presentation';
 import { materialSupplyText } from '../components/SpellMaterialSupplies';
 import type { Ability, TidyItemSheetData } from '../host-api';
-import { ABILITY_LABEL, humanizeId } from '../labels';
+import { ABILITY_LABEL } from '../labels';
 import { spellDescription, spellbookSections, spellPreparationPresentation, spellPreparationClass, type SpellbookRow } from '../spellbook';
 import type { TidyCharacterContext } from '../types';
 import { activitiesForFeature, featureActivityRows, featureColumnCells, isWildShapeFeature } from './feature-presentation';
@@ -86,10 +87,10 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     inlineRollSource: { kind: 'spell', spellId: row.id },
     spellHeader: { publication: meta?.publication, method, pactCircle: pact?.level, sourceItem, preparation: row.alwaysPrepared ? undefined : row.prepared, uses },
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
-    details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration,
+    details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration, target:meta?.target,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
-      id: `${row.id}:resolution:${index}`, name: part.label ?? (part.kind === 'save' ? 'Salvaguarda' : humanizeId(part.kind)),
+      id: `${row.id}:resolution:${index}`, name: part.label ?? spellActivityLabel(part.kind),
       type: part.kind, activation: meta.castingTime, ...(part.saveAbility ? { save: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(part.saveAbility) } : {}),
     })),
     reference: { spellIdentity: { id: row.id, sourceKey, grantSources }, conditionReferences: meta?.conditionReferences, preparation: preparations, preparationClass: spellPreparationClass(row.sourceKey ?? '', row),

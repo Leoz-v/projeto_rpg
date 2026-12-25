@@ -1,3 +1,4 @@
+import { spellActivityLabel } from '../sheets/item/activity-table-presentation';
 import { spellDamageRows } from '../features/spell-damage-presentation';
 import { materialSupplyText } from './SpellMaterialSupplies';
 import type { MonsterSpellEntry, TidyItemSheetData } from '../host-api';
@@ -69,10 +70,10 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
     spellHeader: { publication: meta?.publication, method: entry.use || entry.action?.limit ? 'limited' : !entry.action ? 'atwill' : undefined },
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
-    details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range,
+    details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range, target:meta?.target,
       components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
-      id: entry.spellId + ':' + String(index), name: part.label ?? humanizeId(part.kind), type: part.kind,
+      id: entry.spellId + ':' + String(index), name: part.label ?? spellActivityLabel(part.kind), type: part.kind,
       activation: npcSpellTime(entry), ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
     })),
     reference: { conditionReferences: meta?.conditionReferences, defaultSection: level, source: entry.action?.name ?? 'Conjuração NPC',

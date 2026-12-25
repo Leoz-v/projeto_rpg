@@ -2304,3 +2304,126 @@
 .tidy5e-sheet.application.quadrone.item.spell .tidy-tabs.item-tabs [aria-selected="true"] {
   color: var(--t5e-color-text-default);
 }
+
+/* Spell details mirror ItemSpellDetailsTab: gold legends, aligned labels,
+   compact component grid, and native data only. */
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-section { min-width: 0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-section > header h3 {
+  margin:0;
+  font: var(--t5e-font-title-small);
+  color: var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-body { display:flex; flex-direction:column; gap:.4rem; padding-block-start:.4rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls {
+  display:flex;flex-direction:column;gap:.4rem; margin:0;padding:0;border:0;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row > .schema-field,
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-value,
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-row {
+  display:grid;grid-template-columns:minmax(6rem,36%) minmax(0,1fr);gap:.25rem .55rem;align-items:center;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row .schema-field > label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-value > span:first-child,
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-input label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-row > span {
+  font:var(--t5e-font-label-medium);
+  color:var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row :is(input,select),
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-input input {
+  min-width:0;width:100%;height:1.9rem;min-height:1.9rem;
+  font:var(--t5e-font-default-medium);
+  background-color:var(--t5e-component-field-background);
+  border:1px solid var(--t5e-component-field-border);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row .schema-error { grid-column:2; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-read-value {
+  min-height:1.9rem;display:flex;align-items:center;
+  padding:.2rem .45rem;overflow-wrap:anywhere;
+  border:1px solid var(--t5e-component-field-border);border-radius:3px;
+  font:var(--t5e-font-default-medium);color:var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-group { margin-block:.25rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-grid,
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks > .row {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 6rem),1fr));gap:.4rem .55rem;align-items:center;margin-block-start:.35rem;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-grid label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks label {
+ display:flex;align-items:center;gap:.3rem;white-space:normal;font:var(--t5e-font-default-medium);min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-grid input[type=checkbox] { margin:0;flex:0 0 auto; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks {
+ margin:.2rem 0;padding:.3rem 0;border:0;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks legend { font:var(--t5e-font-label-medium);color:var(--t5e-color-text-lighter);padding:0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-field { min-width:0;display:flex;flex-direction:column;gap:.25rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-row button { justify-self:end;min-height:1.6rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-option-preview { overflow-wrap:anywhere; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-activities-layout {display:flex;flex-direction:column;gap:.75rem;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .spell-activity-heading { display:flex;align-items:center;gap:.4rem;font:inherit; white-space:nowrap; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .native-declaration-row {
+ min-height:2rem;padding:0;gap:.25rem;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .definition-declaration-name {
+ display:flex;align-items:center;gap:.35rem;text-align:start;padding:0;
+ font:var(--t5e-font-default-medium);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .spell-activity-icon {
+ display:grid;place-items:center;flex:0 0 2rem;height:2rem;
+ color:white;background:var(--t5e-color-gold);border-radius:2px;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .spell-activity-icon svg { width:1.8rem;height:1.8rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .native-declaration-row > button:last-child { min-width:1.5rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-advanced-activities { border-top:1px solid var(--t5e-component-field-border);padding-block-start:.4rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-advanced-activities > summary { cursor:pointer;font:var(--t5e-font-label-medium);color:var(--t5e-color-text-lighter); }
+.tidy5e-sheet.application.quadrone.item.spell .spell-advanced-body {padding:.4rem 0;display:flex;flex-direction:column;gap:.35rem;}
+
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox] {
+  --checkbox-size:1rem;appearance:none;box-sizing:border-box;width:1rem;height:1rem;min-width:1rem;min-height:1rem;max-width:1rem;max-height:1rem;
+  margin:0;padding:0;display:inline-grid;place-content:center;flex:0 0 1rem;
+  border:1px solid var(--t5e-component-field-border);border-radius:2px;
+  background:var(--t5e-component-field-background);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:checked {
+  background:var(--t5e-theme-color-default);border-color:var(--t5e-theme-color-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]::before { content:none; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:checked::after { content:'✓';font-family:Arial,sans-serif;font-size:.85rem;line-height:1;color:white;font-weight:700; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:focus-visible { outline:var(--t5e-outline-field-focus); }
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:disabled { opacity:.7; }
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2rem .35rem;padding:.35rem .4rem;
+}
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar:not(:has(> button:nth-of-type(3))) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar strong { grid-column:1/-1; }
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar > button { min-width:0;min-height:1.5rem;padding:.15rem .25rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-requirements {display:flex;flex-direction:column;gap:.3rem;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-header {display:flex;align-items:center;justify-content:space-between;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-row {margin:0;padding:.25rem .4rem .35rem;min-width:0;border:1px solid var(--t5e-component-field-border);border-radius:3px;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-item {display:flex;align-items:end;gap:.25rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-item > .schema-field {flex:1;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-item :is(input,select) {width:100%;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers {display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1fr) minmax(0,1fr);gap:.45rem;align-items:end;margin-block-start:.25rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers .schema-field { min-width:0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers input[type=number] {width:100%;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers .check {display:flex;align-items:center;gap:.25rem;min-height:1.9rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-read-value ul { list-style:none;display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin:0;padding:0; }
+
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .item-table-body[hidden] { display:none; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name {
+  display:flex;align-items:center;justify-content:flex-start;text-align:start;width:100%;padding:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name .cell-text {
+  flex:1;min-width:0;text-align:start;align-items:flex-start;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name .cell-name {
+  font-weight:var(--font-weight-default);text-align:start;
+}

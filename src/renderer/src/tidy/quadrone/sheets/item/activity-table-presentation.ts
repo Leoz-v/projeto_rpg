@@ -1,10 +1,13 @@
+import { activityTypeLabel } from './definition-editing';
 import type { TidyItemActivity, TidyItemEffect } from '../../host-api';
 import { availableEffectDefinitions } from './activity-configuration';
 
 /** Local theme-tinted icon fallbacks; the host does not project native activity images. */
 export function activityIcon(type: string): string {
   switch (type) {
-    case 'attack': case 'damage': return 'weapon';
+    case 'attack': case 'weapon_attack': case 'damage': return 'weapon';
+    case 'save': return 'abjuration';
+    case 'heal': return 'feature';
     case 'cast': return 'spell';
     case 'enchant': return 'enchantment';
     case 'summon': return 'conjuration';
@@ -13,6 +16,11 @@ export function activityIcon(type: string): string {
     case 'order': return 'gear';
     default: return 'feature';
   }
+}
+
+/** Generated labels are UI; an authored activity label is kept verbatim. */
+export function spellActivityLabel(type:string):string {
+  return ({weapon_attack:'Ataque com arma',buff:'Benefício',condition:'Condição',revive:'Reviver',cure:'Remover condição'} as Record<string,string>)[type]??activityTypeLabel(type);
 }
 
 /** Read-only direct declarations; never apply effects or infer target eligibility. */

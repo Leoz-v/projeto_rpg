@@ -35,6 +35,7 @@ const widthStyle = (width: number): CSSProperties => ({ '--tidy-table-column-wid
 
 interface Props {
   itemId: string;
+  compactSpell?: boolean;
   entries: readonly TidyItemActivity[];
   effects?: readonly TidyItemEffect[];
   unlocked: boolean;
@@ -48,7 +49,7 @@ interface Props {
  * executable controls and display strings, not Foundry Activity documents. */
 export function ItemActivitiesTab(props: Props) {
   const panel = useTabPanelAttributes('activities');
-  const { itemId, entries, effects = [], unlocked, theme, onChange, onUseActivity, renderActivityControls } = props;
+  const { itemId, entries, effects = [], unlocked, theme, onChange, onUseActivity, renderActivityControls, compactSpell=false } = props;
   const panelActive = useTabPanelActive();
   const activeRef = useRef(panelActive);
   activeRef.current = panelActive;
@@ -61,6 +62,7 @@ export function ItemActivitiesTab(props: Props) {
   const [activeSelection, setActiveSelection] = useState<{ itemId: string; id: string } | undefined>();
   const active = activeSelection?.itemId === itemId ? activeSelection.id : undefined;
   const [error, setError] = useState('');
+  const [spellTableOpen,setSpellTableOpen]=useState(true);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const toggleSummary = (id: string) => setExpanded(previous => {
     const next = new Set(previous);
@@ -129,15 +131,15 @@ export function ItemActivitiesTab(props: Props) {
       {!entries.length ? <>
         {editable ? add : <div className="empty-state-container">Nenhuma atividade configurada neste item.</div>}
         {editor}
-      </> : <section className="tidy-table" data-tidy-sheet-part="activity-table">
+      </> : <section className={`tidy-table${compactSpell?" spell-native-activities":""}`} data-tidy-sheet-part="activity-table">
         <header className="tidy-table-header-row theme-dark" data-tidy-sheet-part="table-header-row">
-          <div className="tidy-table-header-cell header-label-cell primary"><h3>Atividades</h3></div>
-          {columns.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
+          <div className="tidy-table-header-cell header-label-cell primary"><h3>{compactSpell?<button type="button" className="unbutton spell-activity-heading" aria-expanded={spellTableOpen} onClick={()=>setSpellTableOpen(v=>!v)}><i className={'fas fa-chevron-'+(spellTableOpen?'down':'right')} aria-hidden="true"/> Atividades <span className="table-header-count">{entries.length}</span></button>:<>Atividades</>}</h3></div>
+          {(!compactSpell?columns:[]).map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
           {actionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>
             {editable && <button type="button" className="tidy-table-button button button-borderless button-icon-only" title="Criar atividade" aria-label="Criar atividade" onClick={() => edit()}><i className="fas fa-plus" aria-hidden="true" /></button>}
           </div>}
         </header>
-        <div className="item-table-body">
+        <div className="item-table-body" hidden={compactSpell&&!spellTableOpen}>
           {editing && !editing.entry && editor}
           {entries.map((entry,index) => {
             // Host render callbacks must return React elements, not invoke hooks.
@@ -172,9 +174,9 @@ export function ItemActivitiesTab(props: Props) {
             const usage = activityUsesLabel(entry.uses);
             const configurationLabels = activityConfigurationLabels(entry.configuration ? {...entry.configuration, appliedEffects: []} : undefined, effects);
             const linkedEffects = activityEffectRows(entry, effects);
-            const hiddenUses = !!usage && !columns.some(col => col.key === 'uses');
-            const hiddenTime = !!entry.activation && !columns.some(col => col.key === 'time');
-            const hiddenFormula = !!entry.damage && !columns.some(col => col.key === 'formulas');
+            const hiddenUses = !!usage && (compactSpell || !columns.some(col => col.key === 'uses'));
+            const hiddenTime = !!entry.activation && (compactSpell || !columns.some(col => col.key === 'time'));
+            const hiddenFormula = !!entry.damage && (compactSpell || !columns.some(col => col.key === 'formulas'));
             const hasDetails = configurable || !!(entry.description || entry.save || configurationLabels.length || linkedEffects.length || hiddenUses || hiddenTime || hiddenFormula || entry.type === 'forward' || referenced);
             const open = hasDetails && expanded.has(entry.id);
             const data: Record<string, string | undefined> = { time: entry.activation, formulas: entry.damage, uses: usage?.text };
@@ -185,20 +187,20 @@ export function ItemActivitiesTab(props: Props) {
                 reorder.keyboard(event,entry.id);
               }}>
                 <div className="highlight" />
-                <button type="button" className="tidy-table-row-use-button" aria-label={'Usar ' + entry.name} disabled={!use} onClick={use}
+                {compactSpell&&!use?<span className="spell-activity-icon">{entry.type==='heal'?<i className="fas fa-heart" aria-hidden="true"/>:<GameIcon name={activityIcon(entry.type)}/>}</span>:<button type="button" className="tidy-table-row-use-button" aria-label={'Usar ' + entry.name} disabled={!use} onClick={use}
                   aria-expanded={hasControls ? active === entry.id : undefined}>
                   <GameIcon name={activityIcon(entry.type)} className="item-image" />
                   <span className="roll-prompt"><i className="fas fa-dice-d20" aria-hidden="true" /></span>
-                </button>
+                </button>}
                 <div className="tidy-table-cell primary item-label text-cell">
                   {hasDetails ? <button type="button" className="item-name" aria-expanded={open} onClick={() => toggleSummary(entry.id)}>
-                    <span className="cell-text"><span className="cell-name">{entry.name}</span><span className="cell-context">{activityTypeLabel(entry.type)}</span></span>
+                    <span className="cell-text"><span className="cell-name">{entry.name}</span>{!compactSpell&&<span className="cell-context">{activityTypeLabel(entry.type)}</span>}</span>
                     <span className={'row-detail-expand-indicator ' + (open ? 'expanded' : 'collapsed')}><i className="fas fa-angle-right expand-indicator" aria-hidden="true"/></span>
-                  </button> : <span className="item-name"><span className="cell-text"><span className="cell-name">{entry.name}</span><span className="cell-context">{activityTypeLabel(entry.type)}</span></span></span>}
+                  </button> : <span className="item-name"><span className="cell-text"><span className="cell-name">{entry.name}</span>{!compactSpell&&<span className="cell-context">{activityTypeLabel(entry.type)}</span>}</span></span>}
                   {!unique && <span className="color-text-disabled" title="Identificador ausente ou duplicado">Identificador indisponível</span>}
                   {entry.type === 'forward' && !valid && <span title="Atividade vinculada indisponível." className="color-text-disabled"><i className="fas fa-unlink" aria-hidden="true"/><span className="sr-only">Atividade vinculada indisponível.</span></span>}
                 </div>
-                {columns.map(column => <div key={column.key} className={'tidy-table-cell' + (column.key === 'uses' ? ' inline-uses' : '')} data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>
+                {(!compactSpell?columns:[]).map(column => <div key={column.key} className={'tidy-table-cell' + (column.key === 'uses' ? ' inline-uses' : '')} data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>
                   <span className={data[column.key] ? 'truncate' : 'color-text-disabled'} title={column.key === 'uses' ? usage?.title : data[column.key]}>{data[column.key] || '—'}</span>
                 </div>)}
                 {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>

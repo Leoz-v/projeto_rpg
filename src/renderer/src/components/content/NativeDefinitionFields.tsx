@@ -1,6 +1,7 @@
 import { CONSUMABLE_SUBTYPES, type ConsumableType } from 'rules-engine/schemas';
 import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../shared/consumable-presentation';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { SpellDefinitionDetails, SpellDefinitionActivities } from './SpellDefinitionTabs';
 import { DirectItemField, ItemCostFields, ItemRangeFields, ItemDamageFields, ItemProperties, changePhysicalItemField, itemFieldRelevant, DIRECT_ITEM_FIELDS } from './PhysicalItemFields';
 import { SheetProse } from '../../tidy/quadrone/components/SheetProse';
 import { SheetProseEditor } from '../../tidy/quadrone/components/SheetProseEditor';
@@ -24,7 +25,7 @@ const GROUPS: Partial<Record<ContentKind, readonly Group[]>> = {
   feat: [group('Características do talento', 'details', 'category', 'repeatable'), group('Pré-requisitos', 'details', 'prerequisite'), group('Concessões do talento', 'advancement', 'grants')],
   class: [group('Dados da classe', 'details', 'hitDie', 'primaryAbilities', 'primaryAbilityMode'), group('Conjuração', 'details', 'spellcasting'), group('Primeira classe e multiclasse', 'advancement', 'startingGrants', 'multiclassGrants'), LEVELS],
   subclass: [group('Classe de origem', 'details', 'classId'), LEVELS],
-  spell: [group('Detalhes da magia', 'details', 'level', 'school', 'classes'), group('Conjuração', 'details', 'castingTime', 'range', 'duration', 'components', 'concentration', 'ritual'), group('Suprimentos materiais', 'details', 'materialRequirements'), group('Resolução', 'activities', 'resolution', 'reaction', 'cantripUpgrade'), group('Área e apresentação no mapa', 'activities', 'area', 'animation'), group('Invocação e transformação', 'activities', 'summon', 'shape')],
+  spell: [group('Detalhes da magia', 'details', 'level', 'school', 'classes'), group('Conjuração', 'details', 'castingTime', 'range', 'duration', 'components', 'concentration', 'ritual'), group('Suprimentos materiais', 'details', 'materialRequirements'), group('Resolução', 'activities', 'resolution', 'reaction', 'cantripUpgrade'), group('Alvos e área', 'details', 'area'), group('Apresentação no mapa', 'activities', 'animation'), group('Invocação e transformação', 'activities', 'summon', 'shape')],
   item: [group('Dados físicos', 'details', 'weight', 'cost', 'perPurchase', 'rarity'), group('Classificação', 'details', 'category', 'lootType', 'lootSubtype', 'trinket', 'consumable', 'consumableType', 'consumableSubtype'), group('Arma e combate', 'details', 'attackKind', 'damage', 'properties', 'mastery', 'range', 'reach', 'ammunition', 'versatileDice', 'strength'), group('Ferramenta e utilização', 'details', 'ability', 'checkBonus', 'utilize', 'craft', 'focus'), group('Conteúdo e base', 'details', 'contents', 'mount', 'vehicle', 'service', 'base', 'variants'), group('Usos e conjuração', 'activities', 'use', 'activities', 'charges', 'casting', 'summon'), group('Ativação e efeitos', 'effects', 'activation', 'attunement', 'effects')],
 };
 
@@ -135,6 +136,8 @@ function NativeDescription({field='description',value,change,remove,disabled,iss
 export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,idPrefix,tab}: Props) {
   const shape=definitionShape(root,draft);
   const source=isObject(draft)?draft:{};
+  if(kind==='spell'&&tab==='details')return <SpellDefinitionDetails {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
+  if(kind==='spell'&&tab==='activities')return <SpellDefinitionActivities {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
   const physical=kind==='item';
   const groups=definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>physical&&tab==='details'?{...entry,fields:entry.fields.filter(key=>itemFieldRelevant(source,key)||issues.has(key))}:entry).filter(entry=>entry.fields.length);
   const variants=variantsOf(root,root);
@@ -208,14 +211,18 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
 /** Details already shown in the item header/sidebar need not be repeated. */
 export function supplementalDefinitionFields(kind: ContentKind): readonly string[] {
   if(kind === 'item') return ['perPurchase','ammunition','utilize','craft','focus','contents','mount','vehicle','service','trinket','base','variants'];
+  if(kind === 'spell') return ['level','school','classes','components','materialRequirements','concentration','ritual','castingTime','range','duration','area'];
   if(kind === 'class') return ['spellcasting'];
   if(kind === 'feat') return ['prerequisite'];
   return [];
 }
 
 export function NativeDefinitionPreview({kind,root,draft,tab,include}: Pick<Props,'kind'|'root'|'draft'|'tab'> & {include?: readonly string[]}) {
+  const previewId=useId();
   const shape=definitionShape(root,draft);
   const source=isObject(draft)?draft:{};
+  if(kind==='spell'&&tab==='details')return <SpellDefinitionDetails {...{shape,root,source}} change={()=>{}} disabled issues={new Map()} idPrefix={previewId} preview/>;
+  if(kind==='spell'&&tab==='activities')return <SpellDefinitionActivities {...{shape,root,source}} change={()=>{}} disabled issues={new Map()} idPrefix={previewId} preview/>;
   return <div className="tidy-table-container">{definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>({ ...entry, fields:entry.fields.filter(key=>(!include||include.includes(key))&&source[key]!==undefined&&(!include||!Array.isArray(source[key])||source[key].length>0)) })).filter(entry=>entry.fields.length>0).map(entry=>{
     if(entry.fields[0]==='levels'&&shape.properties?.levels) return <LevelProgression key={entry.title} node={shape.properties.levels} root={root} value={source.levels} change={()=>{}} disabled issues={new Map()} idPrefix="preview" preview/>;
     return <section className="tidy-table" key={entry.title}><header className="tidy-table-header-row theme-dark"><div className="tidy-table-header-cell header-label-cell primary"><h3>{entry.title}</h3></div></header>

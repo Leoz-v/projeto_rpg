@@ -23,6 +23,7 @@ import { SheetWindow } from './SheetWindow';
 import { ItemArtwork } from './item/ItemArtwork';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { useTidySettings, useTidySettingsStore } from '../settings/store';
+import { SpellReferenceDetails } from './item/SpellDetailsLayout';
 import { ItemSubtypeDetails } from './item/ItemSubtypeDetails';
 import { itemSheetTabs } from './item/item-tab-presentation';
 import { TidyTabs } from '../components/TidyTabs';
@@ -461,7 +462,7 @@ function ItemSheetInstance({
               <div {...tabPanelAttributes('details', selectedTab === 'details', 'tidy-tab details')}>
                 <div className="tab-content">
                   {instanceDetails != null && <div className="tidy-owned-details">{instanceDetails}</div>}
-                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <><ItemSubtypeDetails
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : isSpell && !unlocked ? (nativeDefinitionEditor?.previews?.details ?? definitionPreview?.previews?.details ?? <SpellReferenceDetails item={item}/>) : <><ItemSubtypeDetails
                     subtype={item.subtype}
                     physicalSummary={item}
                     knownOnly={!!nativeDefinitionEditor || !!definitionPreview || instanceDetails != null}
@@ -485,7 +486,7 @@ function ItemSheetInstance({
                 {nativeUnlocked ? nativeDefinitionEditor?.panels.activities : nativeDefinitionEditor?.previews?.activities ?? definitionPreview?.previews?.activities}
               </div></div> : <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
                 unlocked={unlocked} theme={theme} onChange={onChange} onUseActivity={onUseActivity}
-                renderActivityControls={renderActivityControls} />}
+                renderActivityControls={renderActivityControls} compactSpell={isSpell} />}
             </TidyPersistentTab>
 
             <TidyPersistentTab active={selectedTab === 'advancement'} available={tabs.some(tab => tab.id === 'advancement')}>

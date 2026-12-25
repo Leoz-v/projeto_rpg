@@ -54,8 +54,15 @@ test('the player browses the SRD by name, source and category without editing to
   await rangeTip.focus();
   await expect(rangeTip).toBeFocused();
   await expect(player.page.getByRole('tooltip')).toContainText('Alcance declarado');
+  await fireballSheet.getByRole('tab', {name:'Detalhes',exact:true}).click();
+  await expect(fireballSheet.getByRole('combobox',{name:'Círculo da magia'})).toBeDisabled();
+  await fireballSheet.screenshot({path:info.outputPath('spell-details-read-only-light.png')});
   await fireballSheet.getByRole('tab', { name: /^Atividades/ }).click();
-  await expect(fireballSheet.getByRole('heading', { name: 'Resolução', exact: true })).toBeVisible();
+  await expect(fireballSheet.getByRole('heading', { name: /^Atividades 1$/ })).toBeVisible();
+  await expect(fireballSheet.getByRole('region',{name:'Partes da resolução',exact:true}).getByRole('button',{name:'Salvaguarda',exact:true})).toBeVisible();
+  await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-light.png')});
+  await fireballSheet.getByTitle('Mudar para tema escuro').click();
+  await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
   await library.getByLabel('Categoria').selectOption('creatures');

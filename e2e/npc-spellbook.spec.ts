@@ -36,6 +36,11 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.locator('.spell-method-text')).toHaveText('Usos limitados');
   await expect(details.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('9d6 Fogo');
   await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
+  await details.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await expect(details.getByRole('region',{name:'Detalhes da magia',exact:true})).toContainText('4º círculo');
+  await details.screenshot({path:testInfo.outputPath('npc-spell-details-dark.png')});
+  await details.getByRole('tab',{name:/^Atividades/}).click();
+  await details.screenshot({path:testInfo.outputPath('npc-spell-activities-dark.png')});
   await details.getByRole('button', { name: 'Fechar ficha' }).click();
   await row.getByRole('button', { name: /Opções de conjuração: Fireball/ }).click();
   const casting = gm.page.getByRole('dialog', { name: 'Fireball', exact: true });
