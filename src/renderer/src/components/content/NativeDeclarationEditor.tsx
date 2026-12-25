@@ -123,20 +123,20 @@ function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path
   </fieldset>;
 }
 
-export function DeclarationSummary({value,node,root}: {value:JsonValue;node:JsonSchema|undefined;root:JsonSchema}) {
+export function DeclarationSummary({value,node,root,field}: {value:JsonValue;node:JsonSchema|undefined;root:JsonSchema;field?:string}) {
   const shape=node&&resolve(node,root);
   if(Array.isArray(value)) {
     const child=shape&&itemsOf(shape);
     if(!value.length) return <span>—</span>;
-    return <ul>{value.map((entry,index)=><li key={index}><DeclarationSummary value={entry} node={shape?.prefixItems?.[index]??child} root={root}/></li>)}</ul>;
+    return <ul>{value.map((entry,index)=><li key={index}><DeclarationSummary value={entry} node={shape?.prefixItems?.[index]??child} root={root} {...(field?{field}:{})}/></li>)}</ul>;
   }
   if(isObject(value)) {
     const union=shape&&variantsOf(shape,root);
     const unionShape=union?.length?union[variantIndex(union,objectVariants(shape??{},root)?.discriminator,value)]:undefined;
     const props=unionShape?.properties??shape?.properties;
-    return <dl className="definition-summary">{declarationSummaryEntries(value).map(([key,entry])=><div key={key}><dt>{declarationSummaryLabel(value,key)}</dt><dd><DeclarationSummary value={entry} node={props?.[key]} root={root}/></dd></div>)}</dl>;
+    return <dl className="definition-summary">{declarationSummaryEntries(value).map(([key,entry])=><div key={key}><dt>{declarationSummaryLabel(value,key)}</dt><dd><DeclarationSummary value={entry} node={props?.[key]} root={root} field={key}/></dd></div>)}</dl>;
   }
-  return <span>{declarationValueLabel(value,node,root)}</span>;
+  return <span>{declarationValueLabel(value,node,root,field)}</span>;
 }
 
 /** Expandable Quadrone rows for nested grants, effects, spell parts, options,

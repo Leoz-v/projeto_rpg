@@ -224,7 +224,7 @@ export function NativeDefinitionPreview({kind,root,draft,tab,include}: Pick<Prop
         if(value===undefined) return null;
         const node=shape.properties?.[key];
         if(node&&(TABLE_FIELDS.has(key)||isDeclarationList(node,root))) return <DeclarationTable key={key} node={node} root={root} value={value} path={[key]} change={()=>{}} disabled issues={new Map()} idPrefix="preview" preview/>;
-        return <div key={key} className="definition-preview-field"><strong>{fieldLabel(key)}</strong><DeclarationSummary value={value} node={node} root={root}/></div>;
+        return <div key={key} className="definition-preview-field"><strong>{fieldLabel(key)}</strong><DeclarationSummary value={value} node={node} root={root} field={key}/></div>;
       })}</div>
     </section>;
   })}</div>;

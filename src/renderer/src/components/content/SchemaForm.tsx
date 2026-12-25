@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { fieldLabel, valueLabel, variantLabel } from './labels';
+import { fieldLabel, fieldValueLabel, valueLabel, variantLabel } from './labels';
 import {
-  defaultFor, discriminatorOf, isColor, isNullable, isObject, isRecord, itemsOf, type JsonObject, type JsonSchema, type JsonValue, type Path,
+  defaultFor, discriminatorOf, finiteTargetOptions, isColor, isNullable, isObject, isRecord, itemsOf, type JsonObject, type JsonSchema, type JsonValue, type Path,
   pathKey, resolve, switchVariant, variantIndex, variantsOf,
 } from './schema-form';
 
@@ -48,6 +48,8 @@ export function itemSummary(value: JsonValue | undefined, index: number): string
 export function SchemaField(props: FieldProps): ReactNode {
   const node = resolve(props.node, props.root);
   if (node.const !== undefined) return null;
+  const targets = props.path.at(-1) === 'target' ? finiteTargetOptions(node, props.root) : undefined;
+  if (targets) return <EnumField {...props} node={{ ...node, enum: targets }} />;
   if (variantsOf(node, props.root).length > 0) return <UnionField {...props} node={node} />;
   if (node.enum) return <EnumField {...props} node={node} />;
   const type = Array.isArray(node.type) ? node.type[0] : node.type;
@@ -107,8 +109,8 @@ function EnumField({ node, value, onChange, path, label, issues, idPrefix }: Fie
     <label htmlFor={id}>{label}</label>
     <select id={id} value={current >= 0 ? String(current) : ''} onChange={e => { onChange(options[Number(e.target.value)] as JsonValue); }}
       aria-invalid={messages ? true : undefined} aria-describedby={messages ? `${id}-error` : undefined}>
-      {current < 0 && <option value="" disabled>Escolha…</option>}
-      {options.map((option, i) => <option key={String(option)} value={i}>{typeof option==='string'&&node.referenceNames&&Object.hasOwn(node.referenceNames,option)?node.referenceNames[option]:valueLabel(option)}</option>)}
+      {current < 0 && <option value="" disabled>{value !== undefined && value !== null && value !== '' ? 'Opção não reconhecida: ' + (typeof value === 'string' ? value : JSON.stringify(value)) : 'Escolha…'}</option>}
+      {options.map((option, i) => <option key={String(option)} value={i}>{typeof option==='string'&&node.referenceNames&&Object.hasOwn(node.referenceNames,option)?node.referenceNames[option]:fieldValueLabel(String(path[path.length - 1]), option, options)}</option>)}
     </select>
     <Errors id={`${id}-error`} messages={messages} />
   </div>;
@@ -248,7 +250,7 @@ function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix
   }
 
   // Lista de opções fixas (os tamanhos, as classes de uma magia): caixas de seleção.
-  const fixed = fixedOptions(items, root);
+  const fixed = fixedOptions(items, root, String(path.at(-1)));
   if (fixed) {
     const known = new Set(fixed.map(option => option.value));
     const missing = list.filter(entry => !known.has(entry));
@@ -302,8 +304,8 @@ const MAX_CHECKS = 24;
 interface FixedOption { value: JsonValue; label: string }
 
 /** As opções fixas dos itens de uma lista: um enum, ou uma união de constantes com nome (as referências). */
-function fixedOptions(items: JsonSchema, root: JsonSchema): FixedOption[] | undefined {
-  if (items.enum) return items.enum.map(option => ({ value: option as JsonValue, label: valueLabel(option) }));
+function fixedOptions(items: JsonSchema, root: JsonSchema, field: string): FixedOption[] | undefined {
+  if (items.enum) return items.enum.map(option => ({ value: option as JsonValue, label: fieldValueLabel(field, option, items.enum) }));
   const variants = variantsOf(items, root);
   if (variants.length === 0 || !variants.every(v => v.const !== undefined)) return undefined;
   return variants.map(v => ({ value: v.const as JsonValue, label: v.title ?? valueLabel(v.const) }));

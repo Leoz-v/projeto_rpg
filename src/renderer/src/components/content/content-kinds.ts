@@ -4,6 +4,7 @@ import {
 } from 'rules-engine/schemas';
 import { ItemSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
+import { editorErrorMap, localizedIssues } from './editor-validation';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
 import { toTidyDefinition } from '../tidy-definition';
@@ -77,8 +78,8 @@ export const SPECIES_EDITOR: ContentEditorKind = {
   words: { new: 'Nova espécie', published: 'Publicadas', this: 'esta espécie' },
   jsonSchema: () => jsonSchemaOf('species', SpeciesSchema),
   validate: (value) => {
-    const parsed = SpeciesSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'species', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = SpeciesSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'species', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, description: '', creatureType: 'humanoid', sizes: ['medium'], speed: 30, levels: [] }),
   project: (value) => {
@@ -119,8 +120,8 @@ export const BACKGROUND_EDITOR: ContentEditorKind = {
   words: { new: 'Novo antecedente', published: 'Publicados', this: 'este antecedente' },
   jsonSchema: () => jsonSchemaOf('background', BackgroundSchema),
   validate: (value) => {
-    const parsed = BackgroundSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'background', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = BackgroundSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'background', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, description: '', abilityOptions: ['str', 'dex', 'con'], levels: [] }),
   project: (value, refs) => {
@@ -166,8 +167,8 @@ export const FEAT_EDITOR: ContentEditorKind = {
   words: { new: 'Novo talento', published: 'Publicados', this: 'este talento' },
   jsonSchema: () => jsonSchemaOf('feat', FeatSchema),
   validate: (value) => {
-    const parsed = FeatSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'feat', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = FeatSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'feat', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, description: '', category: 'general', repeatable: false, grants: [] }),
   project: (value) => {
@@ -197,8 +198,8 @@ export const CLASS_EDITOR: ContentEditorKind = {
   words: { new: 'Nova classe', published: 'Publicadas', this: 'esta classe' },
   jsonSchema: () => jsonSchemaOf('class', ClassSchema),
   validate: (value) => {
-    const parsed = ClassSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'class', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = ClassSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'class', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({
     id, name, description: '', hitDie: 8, primaryAbilities: ['str'], primaryAbilityMode: 'all', startingGrants: [], multiclassGrants: [], levels: [],
@@ -230,8 +231,8 @@ export const SUBCLASS_EDITOR: ContentEditorKind = {
   words: { new: 'Nova subclasse', published: 'Publicadas', this: 'esta subclasse' },
   jsonSchema: () => jsonSchemaOf('subclass', SubclassSchema),
   validate: (value) => {
-    const parsed = SubclassSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'subclass', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = SubclassSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'subclass', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, description: '', classId: 'fighter', levels: [] }),
   project: (value, refs) => {
@@ -276,8 +277,8 @@ export const SPELL_EDITOR: ContentEditorKind = {
   words: { new: 'Nova magia', published: 'Publicadas', this: 'esta magia' },
   jsonSchema: () => jsonSchemaOf('spell', SpellSchema),
   validate: (value) => {
-    const parsed = SpellSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'spell', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = SpellSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'spell', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({
     id, name, level: 1, school: 'evocation', castingTime: 'Action', range: '60 feet', components: { verbal: true, somatic: true },
@@ -323,8 +324,8 @@ export const CREATURE_EDITOR: ContentEditorKind = {
   words: { new: 'Nova criatura', published: 'Publicadas', this: 'esta criatura' },
   jsonSchema: () => jsonSchemaOf('creature', CreatureSchema),
   validate: (value) => {
-    const parsed = CreatureSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'creature', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = CreatureSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'creature', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({
     id, name, size: ['medium'], type: 'humanoid', ac: 10, initiative: 0, hp: { average: 4, formula: '1d8' }, speed: { walk: 30 },
@@ -355,8 +356,8 @@ export const TRAP_EDITOR: ContentEditorKind = {
   words: { new: 'Nova armadilha', published: 'Publicadas', this: 'esta armadilha' },
   jsonSchema: () => jsonSchemaOf('trap', TrapSchema),
   validate: (value) => {
-    const parsed = TrapSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'trap', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = TrapSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'trap', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({
     id, name, severity: 'Nuisance Trap (Levels 1-4)', levels: '1-4', trigger: 'Uma criatura pisa na placa de pressão.', duration: 'Instantaneous',
@@ -382,8 +383,8 @@ export const HAZARD_EDITOR: ContentEditorKind = {
   words: { new: 'Novo perigo', published: 'Publicados', this: 'este perigo' },
   jsonSchema: () => jsonSchemaOf('hazard', HazardSchema),
   validate: (value) => {
-    const parsed = HazardSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'hazard', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = HazardSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'hazard', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, group: 'hazard', apply: { kind: 'note' }, description: name }),
   project: (value) => {
@@ -404,8 +405,8 @@ export const AFFLICTION_EDITOR: ContentEditorKind = {
   words: { new: 'Nova maldição ou contágio', published: 'Publicados', this: 'esta maldição ou contágio' },
   jsonSchema: () => jsonSchemaOf('affliction', AfflictionSchema),
   validate: (value) => {
-    const parsed = AfflictionSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'affliction', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = AfflictionSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'affliction', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, kind: 'curse', immuneSpecies: [], symptoms: { conditions: [] }, endedBy: ['remove_curse'], notes: [], description: name }),
   project: (value) => {
@@ -435,8 +436,8 @@ export const ITEM_EDITOR: ContentEditorKind = {
   words: { new: 'Novo item', published: 'Publicados', this: 'este item' },
   jsonSchema: () => jsonSchemaOf('item', ItemSchema),
   validate: (value) => {
-    const parsed = ItemSchema.safeParse(value);
-    return parsed.success ? { ok: true, payload: { kind: 'item', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+    const parsed = ItemSchema.safeParse(value, { error: editorErrorMap });
+    return parsed.success ? { ok: true, payload: { kind: 'item', definition: parsed.data } } : { ok: false, issues: localizedIssues(parsed.error.issues) };
   },
   blank: (id, name) => ({ id, name, kind: 'gear', weight: 0, description: name }),
   project: (value, refs) => {
