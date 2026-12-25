@@ -118,7 +118,7 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await dialog.getByRole('button',{name:'Ver quantidade nos detalhes'}).click();
   await expect(dialog.getByRole('tab',{name:'Detalhes',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(dialog.getByRole('spinbutton',{name:'Quantidade',exact:true})).toBeFocused();
-  await dialog.getByText('Aparência da cópia',{exact:true}).click();
+  await dialog.getByRole('button',{name:'Personalizar cópia'}).click();
   const file = info.outputPath('copy.png');
   const png = await gm.app.evaluate(({nativeImage})=>nativeImage.createFromBitmap(Buffer.from([255,0,0,255,0,255,0,255]),{width:2,height:1}).toPNG().toString('base64'));
   await writeFile(file,Buffer.from(png,'base64'));
@@ -128,7 +128,7 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   const description = dialog.getByLabel('Descrição da cópia');
   await description.fill('# História\nTrançada à mão.\n- Fibra escura');
   await description.evaluate((node:HTMLTextAreaElement)=>{ const start=node.value.indexOf('Trançada'); node.setSelectionRange(start,start+'Trançada'.length); });
-  await dialog.getByRole('toolbar',{name:'Formatação'}).getByRole('button',{name:'Negrito'}).click();
+  await dialog.locator('.tidy-copy-appearance').getByRole('toolbar',{name:'Formatação'}).getByRole('button',{name:'Negrito'}).click();
   await expect(description).toHaveValue('# História\n**Trançada** à mão.\n- Fibra escura');
   await dialog.getByRole('button',{name:'Salvar aparência'}).click();
   await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.artwork).toMatch(/^[0-9a-f]{64}$/);
@@ -140,8 +140,8 @@ test('GM customizes identified inventory copy artwork and formatted prose', asyn
   await expect(playerDialog.locator('.tidy-sheet-prose strong')).toHaveText('Trançada');
   await expect(playerDialog.locator('.tidy-sheet-prose li')).toHaveText('Fibra escura');
   await expect.poll(async()=>playerDialog.locator('.item-image-container img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
-  await playerDialog.getByRole('button',{name:'Ver quantidade nos detalhes'}).click();
-  await playerDialog.getByText('Aparência da cópia',{exact:true}).click();
+  await playerDialog.getByRole('button',{name:'Personalizar cópia'}).click();
+  await expect(playerDialog.getByRole('button',{name:'Salvar identificação'})).toHaveCount(0);
   await playerDialog.getByLabel('Nome da cópia').fill('Corda da Ana');
   await playerDialog.getByRole('button',{name:'Salvar aparência'}).click();
   await expect.poll(async()=> (await stateOf(gm)).characters[id]?.inventory.items.find(entry=>entry.itemId==='rope')?.appearance?.name).toBe('Corda da Ana');

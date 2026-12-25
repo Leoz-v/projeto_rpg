@@ -578,6 +578,7 @@
 .tidy5e-sheet.application.quadrone.item {
   .tidy-item-header-link, .tidy-item-name-copy { color: inherit; font: inherit; cursor: pointer; text-align: start; }
   .tidy-item-header-link:hover, .tidy-item-name-copy:hover { color: var(--t5e-color-text-gold-emphasis); }
+  .tidy-item-customize-copy { width: 100%; margin-block: 0.25rem; font-size: var(--font-size-12); }
   .tidy-owned-details { display: flex; flex-direction: column; gap: 0.75rem; margin-block-end: 0.75rem; }
   .tidy-owned-instance-fields { padding: 0.5rem 0.75rem; }
   [data-item-field]:focus-within, [data-item-field]:focus-visible { outline: 1px solid var(--t5e-color-gold); outline-offset: 2px; }

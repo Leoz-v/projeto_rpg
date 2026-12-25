@@ -458,6 +458,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, content, package
       key={JSON.stringify([revision, mode])} {...row} run={run} mode={mode} suppliedCatalog={catalog} onInspect={undefined} />}
   </div>;
   const extra = {
+    canCustomizeCopy: row.isGm && row.entry.identification?.identified !== false,
     ...(concealed ? { supportedTabs: ['description'] as const } : {}),
     ...((row.canUse || row.isGm) && (concealed || catalog?.definition) ? { shareDescription: () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(item, row.entry.identification) } }) } : {}),
     instanceDetails: concealed ? <p className="hint">Item não identificado. O mestre pode revelar seus detalhes.</p> : <>{controls('instance')}{row.isGm && <IdentificationControls entry={row.entry} holder={{ kind: 'npc', id: tokenId, revision }} disabled={row.busy}/>}</>,

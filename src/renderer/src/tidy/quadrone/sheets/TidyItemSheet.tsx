@@ -1,6 +1,6 @@
 import { confirmThen } from '../../../store/confirm';
 import { ItemReferenceDescription } from '../components/ItemReferenceDescription';
-import { configuredTabRows, effectiveTabConfiguration } from '../settings/sheet-configuration';
+import { effectiveTabConfiguration } from '../settings/sheet-configuration';
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
@@ -24,6 +24,7 @@ import { ItemArtwork } from './item/ItemArtwork';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { useTidySettings, useTidySettingsStore } from '../settings/store';
 import { ItemSubtypeDetails } from './item/ItemSubtypeDetails';
+import { itemSheetTabs } from './item/item-tab-presentation';
 import { TidyTabs } from '../components/TidyTabs';
 import type { ProjetoRpgTabDefinition } from '../ProjetoRpgTidyApi';
 
@@ -63,6 +64,7 @@ export interface TidyItemSheetProps {
   instancePanel?: ReactNode;
   /** Owned-copy controls belong to Details, with a safe fallback for concealed copies. */
   instanceDetails?: ReactNode;
+  canCustomizeCopy?: boolean;
   /** Native progression controls, separate from editable compendium definitions. */
   advancementPanel?: ReactNode;
   initialTab?: 'description' | 'details' | 'advancement';
@@ -165,6 +167,7 @@ function ItemSheetInstance({
   onChange,
   instancePanel,
   instanceDetails,
+  canCustomizeCopy = false,
   advancementPanel,
   initialTab = 'description',
   supportedTabs,
@@ -181,7 +184,7 @@ function ItemSheetInstance({
 }: TidyItemSheetProps & { definitionStatusPanel?: ReactNode }) {
   useTidyExtensions(api);
   const [activeTab, setActiveTab] = useState<ItemTabId>(initialTab);
-  const [jump, setJump] = useState<{ field: 'price' | 'weight' | 'quantity'; serial: number } | null>(null);
+  const [jump, setJump] = useState<{ field: 'price' | 'weight' | 'quantity' | 'appearance'; serial: number } | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
   const [copyStatus, setCopyStatus] = useState('');
@@ -232,15 +235,13 @@ function ItemSheetInstance({
     .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' ||
       !builtInTabs.some(builtIn=>builtIn.id===tab.id) ||
       !!definitionPreview.previews?.[tab.id as keyof NonNullable<typeof definitionPreview.previews>]);
-  const rows = configuredTabRows(availableTabs, effectiveTabConfiguration(useTidySettings(), { documentName: 'Item', type: item.subtype, id: item.id }));
-  // Edit mode keeps every required field reachable, including validation links.
-  // Preview respects visibility preferences; a header jump can reveal Details temporarily.
-  const visibleTabs = rows.filter(tab => nativeUnlocked || tab.show || (tab.id === 'details' && (showDetails || instanceDetails != null)));
-  const tabs = visibleTabs.length ? visibleTabs : rows.slice(0, 1);
+  const tabs = itemSheetTabs(availableTabs, effectiveTabConfiguration(useTidySettings(), { documentName: 'Item', type: item.subtype, id: item.id }), {
+    editMode: nativeUnlocked, requireDetails: showDetails || instanceDetails != null,
+  });
   const selectedTab = tabs.some(tab => tab.id === activeTab) ? activeTab : tabs[0]?.id ?? 'description';
   if (activeTab !== selectedTab) setActiveTab(selectedTab);
   const detailsAvailable = availableTabs.some(tab => tab.id === 'details');
-  const jumpTo = (field: 'price' | 'weight' | 'quantity') => {
+  const jumpTo = (field: 'price' | 'weight' | 'quantity' | 'appearance') => {
     if (!detailsAvailable) return;
     setShowDetails(true);
     setActiveTab('details');
@@ -250,8 +251,9 @@ function ItemSheetInstance({
     if (!jump || selectedTab !== 'details') return;
     const root = contentRef.current;
     const panel = root?.querySelector<HTMLElement>('[data-tab-contents-for="details"]');
-    const field = panel?.querySelector<HTMLElement>('[data-item-field="' + jump.field + '"]') ?? panel;
+    const field = panel?.querySelector<HTMLElement>(jump.field === 'appearance' ? '.tidy-copy-appearance' : '[data-item-field="' + jump.field + '"]') ?? panel;
     if (!field) return;
+    if (field instanceof HTMLDetailsElement) field.open = true;
     field.scrollIntoView({ block: 'nearest', behavior: 'auto' });
     const focus = field.querySelector<HTMLElement>('input:not(:disabled),select:not(:disabled),button:not(:disabled)') ?? field;
     if (focus === field) focus.tabIndex = -1;
@@ -292,6 +294,7 @@ function ItemSheetInstance({
       <aside className="sidebar theme-dark">
         <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
+        {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
           {item.equipped !== undefined && (
             <li className="pill centered"><i className={item.equipped ? 'fas fa-hand-fist' : 'far fa-hand'} /> {item.equipped ? 'Equipado' : 'Desequipado'}</li>
@@ -326,7 +329,7 @@ function ItemSheetInstance({
             <input type="text" className="document-name" aria-label="Nome do item"
               value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
           ) : (
-            <h1 className="document-name"><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
+            <h1 className="document-name" aria-label={item.name}><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
           )}
         </div>
         <span className="sr-only" role="status">{copyStatus}</span>

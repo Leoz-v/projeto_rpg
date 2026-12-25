@@ -190,6 +190,7 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
     data: { characterId: ctx.character.id, source: { kind: 'inventory', instanceId: derived.instanceId, itemId: metadata.definition.id }, marker },
   }) : undefined;
   const extra = {
+    canCustomizeCopy: ctx.canEdit && original !== undefined && original.identification?.identified !== false,
     ...(ctx.canEdit ? { shareDescription: () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(item, original?.identification) } }) } : {}),
     rollDescription,
     rollMarkers,
