@@ -1,0 +1,79 @@
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { TableView } from '../../../../shared/ipc';
+import type { ContentKind, ContentPayload, ContentRecord } from '../../../../shared/protocol';
+import { useTable, tableSnapshot } from '../../store/table';
+import { confirmAction } from '../../store/confirm';
+import { ContentSheet, useContentRefs } from './ContentWorkspace';
+import { newContentId, contentEditorOf } from './content-kinds';
+
+/** Edit the campaign's effective definition, or clone it as a new private draft. */
+export function CatalogDefinitionActions({ kind, definitionId, sourceLabel }: {kind:ContentKind;definitionId:string;sourceLabel?:string}) {
+  const table=useTable();
+  if(table.status!=='table'||table.view.info.role!=='gm')return null;
+  const {view}=table;
+  return <DefinitionAccess key={JSON.stringify([view.state.campaign.id,view.info.playerId,kind,definitionId])}
+    view={view} kind={kind} definitionId={definitionId} sourceLabel={sourceLabel}/>;
+}
+
+export function SpellReferenceDefinitionActions({spellId}:{spellId:string}) {
+  return <CatalogDefinitionActions kind="spell" definitionId={spellId}/>;
+}
+
+function DefinitionAccess({view,kind,definitionId,sourceLabel}:{view:TableView;kind:ContentKind;definitionId:string;sourceLabel?:string|undefined}) {
+  const [target,setTarget]=useState<{id:string;base?:ContentPayload}>();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const pending=useRef(false);
+  const records=Object.values(view.state.content??{});
+  const source=records.find(row=>row.kind===kind&&row.definition.id===definitionId&&row.status==='published');
+  const editor=contentEditorOf(kind);
+  // Hold the original view while editing. A concurrent first revision must
+  // trigger the Host conflict check rather than remounting/discarding the draft.
+  const base=target?.base;
+  const selected:ContentRecord|undefined=base?{...base,id:'catalog:'+kind+':'+base.definition.id,status:'published',revision:0}:
+    target?records.find(row=>row.kind===kind&&row.definition.id===target.id):undefined;
+  const refs=useContentRefs(view.state.content,selected!==undefined,(view.state.compendiumPackages??[]).map(pkg=>pkg.revision).join(','));
+  const stillGm=()=>{
+    const table=tableSnapshot();
+    return table.status==='table'&&table.view.info.role==='gm'&&table.view.state.campaign.id===view.state.campaign.id&&table.view.info.playerId===view.info.playerId;
+  };
+  if(!editor)return null;
+
+  async function openEdit(){
+    if(pending.current||!stillGm())return;
+    if(source){setTarget({id:source.definition.id});return;}
+    pending.current=true;setBusy(true);setError('');
+    try {
+      const result=await window.vtt.contentTemplate({kind,id:definitionId});
+      if(!result.ok){setError(result.error.message);return;}
+      if(result.value?.kind!==kind){setError('Definição indisponível para edição.');return;}
+      if(stillGm())setTarget({id:definitionId,base:result.value});
+    } catch(cause){setError(cause instanceof Error?cause.message:'Falha ao abrir definição.');}
+    finally{pending.current=false;setBusy(false);}
+  }
+
+  async function clone(){
+    if(pending.current||!stillGm())return;
+    pending.current=true;setBusy(true);setError('');
+    try{
+      if(!await confirmAction({title:'Clonar a entrada para homebrew?',detail:'Cria um rascunho separado com novo identificador. A entrada de origem e todas as referências existentes permanecem intactas.',action:'Clonar'})||!stillGm())return;
+      const id=newContentId();
+      const result=await window.vtt.sendIntent({kind:'content.clone',data:{kind,sourceId:definitionId,id}});
+      if(!result.ok){setError(result.error.message);return;}
+      if(result.value.status!=='applied'){setError(result.value.status==='rejected'?result.value.message:'Aguardando confirmação do Host.');return;}
+      if(stillGm())setTarget({id});
+    }catch(cause){setError(cause instanceof Error?cause.message:'Falha ao clonar entrada.');}
+    finally{pending.current=false;setBusy(false);}
+  }
+  return <section className="tidy-item-reference-editor" aria-label="Definição do compêndio">
+    <button type="button" className="button button-secondary" disabled={busy||!!target} onClick={()=>{void openEdit();}}>Editar entrada</button>
+    <button type="button" className="button button-secondary" disabled={busy||!!target} onClick={()=>{void clone();}}>Clonar para homebrew</button>
+    <p className="hint">Editar mantém a identidade e vale nesta campanha. Clonar cria uma nova entrada.</p>
+    {error&&<p role="alert" className="error">{error}</p>}
+    {target&&!selected&&<><p role="status">Aguardando a definição do Host.</p><button type="button" className="button button-secondary" onClick={()=>{setTarget(undefined);}}>Fechar</button></>}
+    {selected&&createPortal(<ContentSheet key={selected.id} view={view} record={selected} editor={editor} refs={refs}
+      {...(base?{catalogBase:base,onCatalogSaved:()=>{setTarget({id:definitionId});},sourceLabel:sourceLabel??'Catálogo · Edição local'}:{})}
+      onClose={()=>{setTarget(undefined);}}/>,document.body)}
+  </section>;
+}

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { expect, openTool, test } from './support/app';
+import { confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
 test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }, info) => {
@@ -64,6 +64,8 @@ test('the player browses the SRD by name, source and category without editing to
   await fireballSheet.getByTitle('Mudar para tema escuro').click();
   await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
+  await expect(fireballSheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toHaveCount(0);
+  await expect(fireballSheet.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
   await library.getByLabel('Categoria').selectOption('creatures');
   await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
@@ -78,6 +80,50 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(player.page.getByRole('button', { name: 'Homebrew', exact: true })).toHaveCount(0);
 });
 
+
+test('GM receives edit and clone actions on a catalog spell sheet', async ({hostedTable:{gm}}) => {
+  await openTool(gm,'Compêndio');
+  const library=gm.page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByRole('button',{name:'Ver todas as entradas'}).click();
+  await library.getByLabel('Buscar no compêndio').fill('fireball');
+  await library.getByLabel('Categoria').selectOption('spells');
+  const card=library.getByRole('list',{name:'Entradas do compêndio'}).locator('.compendium-sheet-card').filter({has:gm.page.getByText('Fireball',{exact:true})});
+  await card.dblclick();
+  const sheet=gm.page.getByRole('dialog',{name:'Fireball',exact:true});
+  await expect(sheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toBeVisible();
+  await expect(sheet.getByRole('button',{name:'Editar entrada',exact:true})).toBeVisible();
+  await expect(sheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
+});
+
+test('editing an SRD item in the Compendium preserves the existing inventory instance', async ({hostedTable:{gm}})=>{
+  const send=async(intent:Intent)=>{
+    const result=await gm.page.evaluate(i=>(window as unknown as {vtt:VttApi}).vtt.sendIntent(i),intent);
+    expect(result.ok&&result.value.status==='applied').toBe(true);
+  };
+  await send({kind:'character.create',data:{name:'Catalog item owner'}});
+  const characterId=Object.values((await stateOf(gm)).characters).find(row=>row.name==='Catalog item owner')?.id;
+  if(!characterId)throw new Error('Character missing');
+  await send({kind:'inventory.add',data:{characterId,itemId:'longsword'}});
+  const before=(await stateOf(gm)).characters[characterId]?.inventory.items.find(row=>row.itemId==='longsword');
+  expect(before).toBeDefined();
+  await openTool(gm,'Compêndio');
+  const library=gm.page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByRole('button',{name:'Ver todas as entradas'}).click();
+  await library.getByLabel('Buscar no compêndio').fill('longsword');
+  await library.getByLabel('Categoria').selectOption('items');
+  const card=library.getByRole('list',{name:'Entradas do compêndio'}).locator('.compendium-sheet-card').filter({has:gm.page.getByText('Longsword',{exact:true})});
+  await card.dblclick();
+  await gm.page.getByRole('dialog',{name:'Longsword',exact:true}).getByRole('button',{name:'Editar entrada',exact:true}).click();
+  const edit=gm.page.getByRole('region',{name:'Editar item',exact:true});
+  const editor=gm.page.getByRole('dialog',{name:'Longsword',exact:true}).filter({has:edit});
+  await editor.getByLabel('Nome do item',{exact:true}).fill('Longsword local');
+  await edit.getByRole('button',{name:'Salvar',exact:true}).click();
+  await confirm(gm,'Salvar','Salvar a mudança no item publicado?');
+  await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.kind==='item'&&row.definition.id==='longsword')).toMatchObject({
+    origin:{kind:'srd'},status:'published',definition:{name:'Longsword local',id:'longsword'},
+  });
+  expect((await stateOf(gm)).characters[characterId]?.inventory.items.find(row=>row.itemId==='longsword')).toMatchObject({instanceId:before?.instanceId,quantity:before?.quantity});
+});
 
 async function pointerDrag(source: Locator, target: Locator) {
   await source.scrollIntoViewIfNeeded();

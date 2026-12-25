@@ -39,7 +39,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const pending = useRef(false);
   if (view.info.role !== 'gm') return null;
   const drafts = itemDrafts(view.state);
-  const published = publishedItems(view.state);
+  const published = Object.fromEntries(Object.entries(publishedItems(view.state)).filter(([id])=>!view.state.content?.[id]?.origin));
   const draft = selectedId ? drafts[selectedId] : undefined;
   const record = draft ?? (selectedId ? published[selectedId] : undefined);
   const rules = rulesId ? view.state.content?.[rulesId] : undefined;

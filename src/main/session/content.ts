@@ -3,10 +3,10 @@ import { ActiveStudioPackagesSchema } from '../../shared/protocol/studio-package
 import { isDeepStrictEqual } from 'node:util';
 import { type Compendium, type Grant, type Item, loadSrdCompendium, materialDefinitionAllowed, monsterSpells, resolveCreature, spellMaterialDefinitionProblem } from 'rules-engine';
 import {
-  contentCatalogProblem, contentDefinitionProblem, MAX_CONTENT_REVISION, toPointer,
-  type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
+  contentCatalogProblem, contentDefinitionProblem, ContentPayloadSchema, MAX_CONTENT_REVISION, toPointer,
+  type ContentKind, type ContentPayload, type ContentOrigin, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
 } from '../../shared/protocol';
-import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
+import { campaignCompendium, COMPENDIUM_LIST, contentTemplate } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
 import { sniffImageMime } from '../assets/store';
 import { type ItemEditImpact, itemEditImpact } from './item-edit';
@@ -14,7 +14,7 @@ import { recordExploredOps } from './fog';
 import { studioRevisionMigration } from '../compendium-studio/revision-change';
 import { studioDependencyProblem } from '../compendium-studio/dependency-locks';
 
-type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
+type ContentIntent = Extract<Intent, { kind: 'content.enable_package' | 'content.disable_package' | 'content.create' | 'content.override' | 'content.clone' | 'content.import_batch' | 'content.update' | 'content.publish' | 'content.publish_batch' | 'content.remove' | 'monster.edit_variant' }>;
 
 const srdIds = new Map<ContentKind, Set<string>>();
 
@@ -379,6 +379,45 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       if (problem) throw violation(problem);
       return writeContent(ctx, { ...payload, id: ctx.deps.newId(), status: 'draft', revision: 1 });
     }
+    case 'content.clone': {
+      const {kind,sourceId,id}=intent.data;
+      const catalog=sessionCompendium(ctx);
+      const source=contentTemplate(catalog,kind,sourceId);
+      if(!source)throw violation('Entrada publicada indisponível');
+      const problem=contentIdProblem(ctx,kind,id);
+      if(problem || contentTemplate(catalog,kind,id))throw violation(problem ?? 'Identificador já existe no catálogo');
+      const validated=ContentPayloadSchema.safeParse({...source,definition:{...source.definition,id,name:source.definition.name+' (cópia)'}});
+      if(!validated.success)throw violation(validated.error.issues[0]?.message??'Cópia inválida');
+      const existing=Object.values(ctx.current.content??{}).find(row=>row.status==='published'&&row.kind===kind&&row.definition.id===sourceId);
+      const artwork=existing?.artwork??ctx.deps.packageArtwork?.(ctx.current,kind,sourceId)?.image;
+      return writeContent(ctx,{...validated.data,id:ctx.deps.newId(),status:'draft',revision:1,...(artwork?{artwork}:{})});
+    }
+    case 'content.override': {
+      const {expected,content}=intent.data;
+      const {kind,definition}=content;
+      if(expected.kind!==kind||expected.definition.id!==definition.id)throw violation('Identificador e tipo do conteúdo são imutáveis');
+      if(Object.values(ctx.current.content??{}).some(row=>row.kind===kind&&row.definition.id===definition.id))throw violation('A entrada já tem uma revisão na campanha; reabra a ficha.');
+      let base=contentTemplate(loadSrdCompendium(),kind,definition.id);
+      let origin:ContentOrigin|undefined=base?{kind:'srd'}:undefined;
+      if(!base) for(const pkg of ctx.current.compendiumPackages??[]) {
+        const found=ctx.deps.packageEntries?.({compendiumPackages:[pkg]}).find(row=>row.kind===kind&&row.definition.id===definition.id);
+        if(found){base=found;origin={kind:'studio',namespace:pkg.namespace,revision:pkg.revision,title:pkg.title};break;}
+      }
+      if(!base||!origin||!isDeepStrictEqual(JSON.parse(JSON.stringify(base)),JSON.parse(JSON.stringify(expected))))throw violation('A definição original mudou ou não está disponível; reabra a ficha.');
+      if(intent.data.artwork){const bytes=ctx.deps.readAsset?.(intent.data.artwork);if(!bytes||!sniffImageMime(bytes))throw violation('Arte da definição inválida ou ausente no Host');}
+      const artwork=intent.data.artwork===undefined?ctx.deps.packageArtwork?.(ctx.current,kind,definition.id)?.image:intent.data.artwork??undefined;
+      const record:ContentRecord={...content,id:ctx.deps.newId(),status:'published',revision:1,origin,...(artwork?{artwork}:{})};
+      const next={...ctx.current,content:{...ctx.current.content,[record.id]:record}};
+      const prospective=ctx.deps.compendium?.(next)??campaignCompendium(loadSrdCompendium(),next.content);
+      const problem=contentReferenceProblem(prospective,content);
+      if(problem)throw violation(problem);
+      if(record.kind==='item'&&base.kind==='item'){
+        const impact=publishedItemImpact(ctx.current,base.definition,record,ctx.deps.compendium);
+        if(impact.problem)throw violation(impact.problem);
+        return [...writeContent(ctx,record),...impact.ops];
+      }
+      return writeContent(ctx,record);
+    }
     case 'content.update': {
       const current = expectedContent(ctx, intent.data.id, intent.data.expectedRevision);
       const payload = intent.data.content;
@@ -390,7 +429,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         const bytes = ctx.deps.readAsset?.(intent.data.artwork);
         if (!bytes || !sniffImageMime(bytes)) throw violation('Arte da definição inválida ou ausente no Host');
       }
-      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1, ...(artwork ? { artwork } : {}) };
+      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1, ...(current.origin ? {origin:current.origin} : {}), ...(artwork ? { artwork } : {}) };
       // A edição apenas visual não modifica regras, inventários ou escolhas.
       if (current.status !== 'published' || isDeepStrictEqual(current.definition, payload.definition)) return writeContent(ctx, record);
       const problem = contentReferenceProblem(sessionCompendium(ctx), payload);

@@ -167,44 +167,59 @@ const campaignIndex = new WeakMap<Compendium, IndexedEntry[]>();
 /** Apenas conteúdo publicado entra no índice da campanha. Rascunhos nunca chegam a esta consulta. */
 export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery,
   packages: readonly ContentPayload[] = [], revisionOf?: (definition: object) => string | undefined): CompendiumPage {
-  let official = srdIndex.get(srd);
-  if (!official) {
-    official = presentLists(srd, 'srd', new Map(srd.classes.map(entry => [entry.id, entry.name]))).map(index);
-    srdIndex.set(srd, official);
-  }
   const campaign = campaignCompendium(srd, catalog, packages);
-  let custom = campaignIndex.get(campaign);
-  if (!custom) {
-    // O compêndio da campanha acrescenta o conteúdo publicado depois das entradas do SRD.
-    const lists: Lists = {
-      items: campaign.items.slice(srd.items.length),
-      species: campaign.species.slice(srd.species.length),
-      backgrounds: campaign.backgrounds.slice(srd.backgrounds.length),
-      feats: campaign.feats.slice(srd.feats.length),
-      classes: campaign.classes.slice(srd.classes.length),
-      subclasses: campaign.subclasses.slice(srd.subclasses.length),
-      spells: campaign.spells.slice(srd.spells.length),
-      creatures: campaign.creatures.slice(srd.creatures.length),
-      traps: campaign.traps.slice(srd.traps.length),
-      hazards: campaign.hazards.slice(srd.hazards.length),
-      afflictions: campaign.afflictions.slice(srd.afflictions.length),
-    };
-    custom = presentLists(lists, 'campaign', new Map(campaign.classes.map(entry => [entry.id, entry.name])), revisionOf).map(index);
-    campaignIndex.set(campaign, custom);
+  const published = new Map(Object.values(catalog??{}).filter(row=>row.status==='published').map(row=>[row.kind+':'+row.definition.id,row]));
+  const hasSrdEdits = [...published.values()].some(row=>row.origin?.kind==='srd');
+  let activeRevisions: Map<string,string|undefined>|undefined;
+  const decorate = ({entry,meta}:BuiltEntry):BuiltEntry => {
+    const key=(entry.contentKind??'')+':'+entry.id;
+    const record=published.get(key);
+    const origin=record?.origin;
+    activeRevisions??=new Map(packages.map(row=>[row.kind+':'+row.definition.id,revisionOf?.(row.definition)]));
+    const revision=activeRevisions.get(key)??(origin?.kind==='studio'?origin.revision:entry.studioRevision);
+    const imported=!!revision||activeRevisions.has(key)||entry.id.startsWith('homebrew_cst_');
+    return {meta,entry:{...entry,...(imported?{imported:true}:{}),...(revision?{studioRevision:revision}:{}),
+      ...(origin||record&&activeRevisions.has(key)?{campaignEdited:true}:{}),...(origin?.kind==='studio'?{sourceTitle:origin.title}:{}),
+    }};
+  };
+  const split = (official:boolean):Lists => ({
+    items: official?campaign.items.slice(0,srd.items.length):campaign.items.slice(srd.items.length),
+    species: official?campaign.species.slice(0,srd.species.length):campaign.species.slice(srd.species.length),
+    backgrounds: official?campaign.backgrounds.slice(0,srd.backgrounds.length):campaign.backgrounds.slice(srd.backgrounds.length),
+    feats: official?campaign.feats.slice(0,srd.feats.length):campaign.feats.slice(srd.feats.length),
+    classes: official?campaign.classes.slice(0,srd.classes.length):campaign.classes.slice(srd.classes.length),
+    subclasses: official?campaign.subclasses.slice(0,srd.subclasses.length):campaign.subclasses.slice(srd.subclasses.length),
+    spells: official?campaign.spells.slice(0,srd.spells.length):campaign.spells.slice(srd.spells.length),
+    creatures: official?campaign.creatures.slice(0,srd.creatures.length):campaign.creatures.slice(srd.creatures.length),
+    traps: official?campaign.traps.slice(0,srd.traps.length):campaign.traps.slice(srd.traps.length),
+    hazards: official?campaign.hazards.slice(0,srd.hazards.length):campaign.hazards.slice(srd.hazards.length),
+    afflictions: official?campaign.afflictions.slice(0,srd.afflictions.length):campaign.afflictions.slice(srd.afflictions.length),
+  });
+  const classNames=new Map(campaign.classes.map(entry=>[entry.id,entry.name]));
+  const officialKey=hasSrdEdits?campaign:srd;
+  let official=srdIndex.get(officialKey);
+  if(!official){
+    official=presentLists(hasSrdEdits?split(true):srd,'srd',classNames).map(decorate).map(index);
+    srdIndex.set(officialKey,official);
+  }
+  let custom=campaignIndex.get(campaign);
+  if(!custom){
+    custom=presentLists(split(false),'campaign',classNames,revisionOf).map(decorate).map(index);
+    campaignIndex.set(campaign,custom);
   }
   const entries = [...official, ...custom];
   const packCounts: Partial<Record<CompendiumPackId, number>> = {};
   for (const { entry: { pack } } of entries) packCounts[pack] = (packCounts[pack] ?? 0) + 1;
-  const source = options.source === 'srd' ? official : options.source === 'all' ? entries : custom;
+  const source = options.source === 'srd' ? official : options.source === 'all' ? entries : options.source === 'campaign' ? [...official.filter(row=>row.entry.campaignEdited),...custom] : custom;
   const query = searchKey(options.query).trim();
   const terms = query.split(/\s+/).filter(Boolean);
   const sort = options.sort ?? 'name_asc';
 
   const results = source
     .filter(({ entry, meta, searchable }) => (!options.pack || entry.pack === options.pack)
-      && (options.source !== 'studio' || (entry.studioRevision !== undefined &&
+      && (options.source !== 'studio' || (entry.imported === true &&
         (!options.studioRevision || entry.studioRevision === options.studioRevision)))
-      && (options.source !== 'homebrew' || !entry.studioRevision)
+      && (options.source !== 'homebrew' || !entry.imported)
       && (options.category === 'all' || entry.category === options.category)
       && (options.spellLevel === undefined || meta.spellLevel === options.spellLevel)
       && (options.spellSchool === undefined || meta.spellSchool === options.spellSchool)

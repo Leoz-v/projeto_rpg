@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { SpellComponentGrid, SpellDetailSection, SpellDetailValue } from '../../tidy/quadrone/sheets/item/SpellDetailsLayout';
 import { SchemaField } from './SchemaForm';
+import { SpellCastingField } from './SpellCastingFields';
+import { changeDurationConcentration } from '../../spell-casting-fields';
 import { DeclarationSummary, DeclarationTable, NativeDeclarationEditor } from './NativeDeclarationEditor';
 import { initialDeclaration } from './declaration-layout';
 import { fieldLabel } from './labels';
@@ -69,7 +71,7 @@ export function SpellDefinitionDetails(props:Props) {
   const requirements=Array.isArray(source.materialRequirements)?source.materialRequirements:[];
   const field=(key:string,label=fieldLabel(key))=>{const node=shape.properties?.[key];return node?<div className="spell-schema-row" data-item-field={key}><SchemaField node={node} root={root} value={source[key]} path={[key]} label={label} issues={issues} idPrefix={idPrefix} onChange={next=> { change({...source,[key]:next}); }}/></div>:null;};
   const check=(key:'verbal'|'somatic',label:string)=><label><input type="checkbox" checked={components[key]===true} onChange={e=> { change({...source,components:{...components,[key]:e.target.checked}}); }}/>{label}</label>;
-  const flag=(key:'concentration'|'ritual',label:string)=><label><input type="checkbox" checked={source[key]===true} onChange={e=> { change({...source,[key]:e.target.checked}); }}/>{label}</label>;
+  const flag=(key:'concentration'|'ritual',label:string)=><label title={key==='concentration'&&source.duration==='Instantaneous'?'Escolha uma duração não instantânea para exigir concentração.':undefined}><input type="checkbox" disabled={key==='concentration'&&source.duration==='Instantaneous'&&source.concentration!==true} checked={source[key]===true} onChange={e=> { const checked=e.target.checked; change({...source,[key]:checked,...(key==='concentration'&&typeof source.duration==='string'?{duration:changeDurationConcentration(source.duration,checked)}:{})}); }}/>{label}</label>;
   const materialToggle=(on:boolean)=>{
     if(!on&&requirements.length)return;
     const next={...components};
@@ -97,7 +99,7 @@ export function SpellDefinitionDetails(props:Props) {
       {preview&&Array.isArray(source.classes)&&source.classes.length>0&&shape.properties?.classes&&<SpellDetailValue label="Classes" value={<DeclarationSummary value={source.classes} node={shape.properties.classes} root={root} field="classes"/>}/>}
     </SpellDetailSection>
     <SpellDetailSection title="Conjuração">
-      <fieldset disabled={locked} className="spell-field-controls">{field('castingTime','Tempo de conjuração')}{field('range','Alcance')}{field('duration','Duração')}</fieldset>
+      <fieldset disabled={locked} className="spell-field-controls">{(['castingTime','range','duration'] as const).map(key=><SpellCastingField key={key} field={key} label={key==='range'?'Alcance':fieldLabel(key)} id={idPrefix+'-'+key} value={typeof source[key]==='string'?source[key]:''} change={next=> { change({...source,[key]:next,...(key==='duration'&&next==='Instantaneous'?{concentration:false}:{})}); }} disabled={locked} preview={preview} concentration={source.concentration===true} issues={issues.get(key)}/>)}</fieldset>
     </SpellDetailSection>
     {(!preview||source.area!==undefined)&&<SpellDetailSection title="Alvos e área"><OptionalSpellField {...props} field="area"/></SpellDetailSection>}
     {extra.length>0&&<SpellDetailSection title="Outros detalhes">{extra.map(key=><OptionalSpellField key={key} {...props} field={key}/>)}</SpellDetailSection>}

@@ -227,6 +227,18 @@ describe('CreatureSchema', () => {
 });
 
 describe('SpellSchema', () => {
+  it('validates exact native feet aliases for reaction ranges without accepting qualified ranges', () => {
+    const base={id:'reaction_test',name:'Reaction test',level:1,school:'evocation',castingTime:'1 reaction',
+      duration:'Instantaneous',components:{verbal:true,somatic:false},description:'Test.',reaction:{kind:'successful_roll_interrupt'}};
+    for (const range of ['60 ft','60 feet','60 foot','60.0 ft']) {
+      expect(SpellSchema.safeParse({...base,range}).success).toBe(true);
+      expect(SpellSchema.safeParse({...base,level:3,range,reaction:{kind:'counterspell',method:'ability_check'}}).success).toBe(true);
+    }
+    for (const range of ['30 feet','60 miles','60 feet (special)','60 ft or farther']) {
+      expect(SpellSchema.safeParse({...base,range}).success).toBe(false);
+    }
+  });
+
   it('accepts a look for the map, in any part, and nothing else in it (note 0278)', () => {
     const base = { id: 'spark', name: 'Spark', level: 0, school: 'evocation', castingTime: 'Action', range: '30 feet', components: { verbal: true, somatic: true }, duration: 'Instantaneous', description: 'A spark.' };
     for (const animation of [{}, { motion: 'missiles' }, { look: 'fire' }, { color: '#12aBff' }, { motion: 'no_animation', look: 'cold', color: '#000000' }]) {

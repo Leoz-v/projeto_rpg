@@ -6,12 +6,29 @@ export function areaRestSeconds(kind: 'short' | 'long'): number {
   return (kind === 'long' ? 8 : 1) * 3600;
 }
 
-/** Só interpreta durações numéricas simples e inequívocas; o resto fica manual. */
-export function areaDurationSeconds(duration: string): number | undefined {
-  const match = /^(?:concentration,\s*)?(?:up to\s+)?(\d+)\s+(round|second|minute|hour|day)s?$/i.exec(duration.trim());
-  if (!match) return undefined;
-  const unit = match[2]?.toLowerCase();
-  const multiplier = unit === 'round' ? AREA_ROUND_SECONDS : unit === 'second' ? 1 : unit === 'minute' ? 60 : unit === 'hour' ? 3600 : 86400;
-  const seconds = Number(match[1]) * multiplier;
-  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
+const SECONDS_PER_UNIT: Readonly<Record<string, number>> = {
+  round: AREA_ROUND_SECONDS, second: 1, minute: 60, hour: 3600, day: 86400, week: 604800,
+};
+
+/** Interpretação comum para Metamagia e áreas: só durações numéricas
+ * inequívocas, positivas e expressáveis em segundos inteiros. Meses/anos,
+ * condições especiais e fórmulas dependem da mesa. A notação decimal é
+ * avaliada exatamente, sem arredondar a expiração nem alterar o texto salvo. */
+export function fixedDurationSeconds(duration: string): number | undefined {
+  const match = /^(?:concentration(?:,\s*|\s+))?(?:up to\s+)?(\d+)(?:\.(\d+))?\s+(round|second|minute|hour|day|week)s?$/i.exec(duration.trim());
+  if (!match?.[1] || !match[3]) return undefined;
+  const integer = match[1].replace(/^0+/, '') || '0';
+  const fraction = (match[2] ?? '').replace(/0+$/, '');
+  // Bound BigInt conversion of input: safe integer seconds and fixed units.
+  if (integer.length > 16 || fraction.length > 16) return undefined;
+  const multiplier = SECONDS_PER_UNIT[match[3].toLowerCase()];
+  if (multiplier === undefined) return undefined;
+  const denominator = 10n ** BigInt(fraction.length);
+  const numerator = BigInt(integer + fraction) * BigInt(multiplier);
+  if (numerator % denominator !== 0n) return undefined;
+  const seconds = numerator / denominator;
+  return seconds > 0n && seconds <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(seconds) : undefined;
 }
+
+/** A API de duração de áreas mantém o contrato de segundos inteiros. */
+export const areaDurationSeconds = fixedDurationSeconds;

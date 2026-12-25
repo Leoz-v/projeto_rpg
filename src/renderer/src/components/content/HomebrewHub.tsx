@@ -539,7 +539,7 @@ export function HomebrewWindow({
     (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','),
   );
 
-  const allRecords = useMemo(() => Object.values(view.state.content ?? {}), [view.state.content]);
+  const allRecords = useMemo(() => Object.values(view.state.content ?? {}).filter(record=>!record.origin), [view.state.content]);
   const allDrafts = useMemo(() => allRecords.filter(record => record.status === 'draft'), [allRecords]);
   const allPublished = useMemo(() => allRecords.filter(record => record.status === 'published'), [allRecords]);
 
@@ -903,7 +903,7 @@ export function HomebrewWindow({
                                     <strong>{record.definition.name}</strong>
                                     <div className="homebrew-item-meta">
                                       <span className={`status-pill ${isDraft ? 'draft' : 'published'}`}>
-                                        {isDraft ? 'Rascunho' : 'Publicado'}
+                                        {record.definition.id.startsWith('homebrew_cst_') ? 'Importado · ' : ''}{isDraft ? 'Rascunho' : 'Publicado'}
                                       </span>
                                       <span>revisão {record.revision}</span>
                                       {isItem && isDraft && !itemPublishValid && (

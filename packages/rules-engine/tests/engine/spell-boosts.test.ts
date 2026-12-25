@@ -39,6 +39,13 @@ describe('spell_boost schema', () => {
 });
 
 describe('applySpellBoosts', () => {
+  it('applies existing range boosts to imported ft values', () => {
+    const s = {...spell('eldritch_blast'), range:'120 ft'};
+    const parts=resolveSpellParts(s,{characterLevel:1,modifier:3});
+    expect(applySpellBoosts(s,parts,[boost({}, {kind:'range',feet:150})],{classIds:[]}).notes)
+      .toEqual(['Reforço: alcance +150 ft (270 ft)']);
+  });
+
   it('adds the modifier to every damage roll (Agonizing Blast: each beam)', () => {
     const result = cast('eldritch_blast', { level: 5, boosts: [boost({ spellId: 'eldritch_blast' }, { kind: 'damage', value: 4, once: false })] });
     expect(result.parts[0]).toMatchObject({ kind: 'attack', count: 2 });

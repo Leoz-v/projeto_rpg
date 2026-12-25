@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SpellReferenceDefinitionActions } from '../../../components/content/CatalogDefinitionActions';
 import { createPortal } from 'react-dom';
 import { DocumentSheetDialog } from '../applications/Dialogs';
 import { ClassPreparationPanel } from '../tabs/SpellbookTab';
@@ -48,6 +49,7 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
   return <>
     <TidyItemSheet item={live} themeParent={{ id: ctx.character.id, documentName: 'Actor', type: 'character' }}
       api={ctx.api} rollDescription={rollDescription} shareDescription={share} canEdit={false} onClose={onClose}
+      referenceDefinitionAction={spellId && ctx.isGm ? <SpellReferenceDefinitionActions spellId={spellId}/> : undefined}
       onReferenceSection={editable && assignmentId ? setChangeSection : undefined}
       referencePreparation={preparation !== undefined && caster ? <button type="button" className="pill tidy-item-reference-pill tidy-spell-preparation" aria-label="Alterar preparação da magia" aria-pressed={preparation} aria-haspopup="dialog" disabled={!canPrepare}
         title={canPrepare ? 'Alterar seleção de magias preparadas' : 'Preparação indisponível'} onClick={()=>setPreparing(true)}>
@@ -59,7 +61,7 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
           <button type="button" className="button button-secondary" onClick={() => setChangeSection('sheet')}>Escolher seção…</button>
           {spellId && <button type="button" className="button button-secondary" onClick={()=>setChangeSection('actions')}>Escolher seção de ações…</button>}
           {preparationClass && <button type="button" className="button button-secondary" aria-label="Editar preparação na aba Magias" onClick={onOpenPreparation}>Preparar magias</button>}
-          <p className="hint">Compêndio: somente leitura.</p>
+          <p className="hint">A organização da referência não altera a definição da magia.</p>
         </>,
       } : undefined} />
     {changeSection && editable && assignmentId && <SectionAssignmentPicker controls={changeSection==='actions'?actions:controls} id={assignmentId} name={current.name}

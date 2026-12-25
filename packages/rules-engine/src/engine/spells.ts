@@ -4,6 +4,14 @@ import { isReactionCastingTime, type Spell, type SpellPart } from '../schemas/sp
 import type { SheetSpellBoost } from './types';
 import type { Rng } from './dice';
 
+// SRD uses "feet", while portable compendia also use "ft". The editor
+// uses the singular "foot" for a quantity of one. Keep the actual text intact.
+export function spellRangeFeet(range: string): number | undefined {
+  const match = /^(\d+(?:\.\d+)?)\s*(?:feet|foot|ft)\b/i.exec(range.trim());
+  const feet = match ? Number(match[1]) : undefined;
+  return feet !== undefined && Number.isFinite(feet) && feet > 0 && feet <= Number.MAX_SAFE_INTEGER ? feet : undefined;
+}
+
 type PartOf<K extends SpellPart['kind']> = Extract<SpellPart, { kind: K }>;
 
 /**
@@ -386,8 +394,8 @@ export function applySpellBoosts(spell: Spell, parts: readonly ResolvedSpellPart
       }
       case 'range': {
         // Só magias com alcance de 10 ft ou mais (Eldritch Spear, Improved Elemental Fury).
-        const feet = /^(\d+) feet/.exec(spell.range);
-        if (bonus.feet > 0 && feet && Number(feet[1]) >= 10) notes.push(`${name}: alcance +${bonus.feet} ft (${Number(feet[1]) + bonus.feet} ft)`);
+        const feet = spellRangeFeet(spell.range);
+        if (bonus.feet > 0 && feet !== undefined && feet >= 10) notes.push(`${name}: alcance +${bonus.feet} ft (${feet + bonus.feet} ft)`);
         break;
       }
       case 'note':

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { AbilitySchema, AreaSchema, DamageTypeSchema, SpellSchema, type Spell } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, DamageTypeSchema, exactSpellRangeFeet, SpellSchema, type Spell } from 'rules-engine/schemas';
 import { DAMAGE_NAME } from 'rules-engine';
 import { resolveSpellParts } from 'rules-engine/spells';
 import { MAX_CONTENT_DICE, MAX_CONTENT_FLAT, contentDefinitionProblem } from '../../shared/protocol/content';
@@ -89,7 +89,7 @@ function project(spell: Spell, program: Program): unknown {
   if (trigger.event === 'damage_applied') {
     if (!('reaction' in cost) || area || upgrade || step.op !== 'saving_throw' || step.target !== 'event.source' ||
         !capabilitiesMatch(program, ['damage_retaliation'])) return;
-    if (spell.range !== String(trigger.source.rangeFeet) + ' ft') return;
+    if (exactSpellRangeFeet(spell.range) !== trigger.source.rangeFeet) return;
     // O Studio também envia o rótulo e a contagem explícita de uma criatura.
     const existing = spell.resolution[0];
     const single = existing?.kind === 'save' && existing.count?.base === 1 && existing.count.perSlot === undefined;
@@ -97,7 +97,7 @@ function project(spell: Spell, program: Program): unknown {
       resolution: [{ kind: 'save', ability: step.ability, onSuccess: step.onSuccess, damage: step.damage,
         ...(single ? { count: { base: 1 } } : {}), ...(existing?.label ? { label: existing.label } : {}) }] };
   }
-  if ('reaction' in cost || spell.reaction || spell.castingTime.toLowerCase() !== ('action' in cost ? '1 action' : '1 bonus action')) return;
+  if ('reaction' in cost || spell.reaction || spell.castingTime.trim().toLowerCase().replace(/^1\s+/, '') !== ('action' in cost ? 'action' : 'bonus action')) return;
   if (step.op === 'teleport') {
     if (!capabilitiesMatch(program, ['teleport']) || spell.range !== 'Self' || spell.area || area || upgrade) return;
     return { ...spell, resolution: [{ kind: 'teleport', subject: 'self', distanceFeet: step.destination.withinFeet,

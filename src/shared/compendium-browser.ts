@@ -56,6 +56,9 @@ export type CompendiumQuery = z.infer<typeof CompendiumQuerySchema>;
 
 export interface CompendiumEntry {
   studioRevision?: string;
+  imported?: boolean;
+  campaignEdited?: boolean;
+  sourceTitle?: string;
   contentKind?: ContentKind;
   image?: string;
   tokenImage?: string;

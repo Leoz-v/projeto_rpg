@@ -4,7 +4,7 @@ import { BackgroundSchema, CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
-  ContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
+  ContentPayloadSchema, EditableContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
   type ContentPayload, type SessionCharacter, type SessionState, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
@@ -76,6 +76,53 @@ describe('native definition artwork', () => {
     expect(applied(session.handle(GM.playerId,update(3,null)))).toBe(true);
     expect(records()[0]?.artwork).toBeUndefined();
     expect(sessionAssets(session.viewFor(ANA.playerId)).has(image)).toBe(false);
+  });
+});
+
+describe('campaign catalog editing and cloning', () => {
+  it('accepts shipped native definitions as editing bases, without relaxing the homebrew create schema',()=>{
+    const issues=Object.entries(COMPENDIUM_LIST).flatMap(([kind,key])=>compendium[key].flatMap(definition=>{
+      const checked=EditableContentPayloadSchema.safeParse({kind,definition});
+      return checked.success?[]:[{kind,id:definition.id,issue:checked.error.issues[0]?.message}];
+    }));
+    expect(issues).toEqual([]);
+  });
+  it.each(Object.entries(COMPENDIUM_LIST))('stores a same-identity local revision of native %s', (kind,key)=>{
+    const initial=compendium[key][0];
+    if(!initial)throw new Error('Empty native catalog: '+kind);
+    const expected=EditableContentPayloadSchema.parse({kind,definition:initial});
+    const content=EditableContentPayloadSchema.parse({kind,definition:{...initial,name:initial.name+' local'}});
+    const {session,records}=table();
+    const result=session.handle(GM.playerId,{kind:'content.override',data:{expected,content}});
+    expect(result.result,reason(result)).toMatchObject({status:'applied'});
+    expect(records()[0]).toMatchObject({origin:{kind:'srd'},definition:{id:initial.id,name:initial.name+' local'}});
+    expect(campaignCompendium(compendium,session.state.content)[key].filter(row=>row.id===initial.id)).toMatchObject([{name:initial.name+' local'}]);
+  });
+
+
+  it('edits a shipped spell with the original identity, protects authority and rejects a stale first edit', () => {
+    const spell=compendium.spells.find(row=>row.id==='fire_bolt');
+    if(!spell)throw new Error('Missing Fire Bolt');
+    const {session,records}=table();
+    const base={kind:'spell',definition:spell} as const;
+    const edit:Intent={kind:'content.override',data:{expected:base,content:{kind:'spell',definition:{...spell,range:'75 feet'}}}};
+    expect(reason(session.handle(ANA.playerId,edit))).toBeDefined();
+    expect(applied(session.handle(GM.playerId,edit))).toBe(true);
+    const record=records()[0];
+    if(!record)throw new Error('Missing campaign revision');
+    expect(record).toMatchObject({origin:{kind:'srd'},status:'published',revision:1,definition:{id:'fire_bolt',range:'75 feet'}});
+    expect(ContentRecordSchema.safeParse(record).success).toBe(true);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    expect(campaignCompendium(compendium,session.viewFor(ANA.playerId).content).spells.filter(row=>row.id==='fire_bolt')).toMatchObject([{range:'75 feet'}]);
+    expect(spell.range).toBe('120 feet');
+    expect(reason(session.handle(GM.playerId,edit))).toBeDefined();
+    expect(applied(session.handle(GM.playerId,{kind:'content.update',data:{id:record.id,expectedRevision:1,content:{kind:'spell',definition:{...spell,range:'90 feet'}}}}))).toBe(true);
+    expect(records()[0]).toMatchObject({origin:{kind:'srd'},definition:{range:'90 feet'},revision:2});
+    expect(ContentPayloadSchema.safeParse(base).success).toBe(false);
+    expect(reason(session.handle(GM.playerId,{kind:'content.override',data:{expected:{kind:'spell',definition:{...spell,id:'nonexistent'}},content:{kind:'spell',definition:{...spell,id:'nonexistent'}}}}))).toBeDefined();
+    expect(applied(session.handle(GM.playerId,{kind:'content.clone',data:{kind:'spell',sourceId:'fire_bolt',id:'homebrew_fire_copy'}}))).toBe(true);
+    expect(records().find(row=>row.status==='draft')).toMatchObject({definition:{id:'homebrew_fire_copy',range:'90 feet'}});
+    expect(Object.values(session.viewFor(ANA.playerId).content??{})).toHaveLength(1);
   });
 });
 
@@ -640,6 +687,27 @@ describe('publicação atômica de dependências cíclicas', () => {
 });
 
 describe('pacotes de campanha ativos', () => {
+  it('keeps an edited imported spell in the campaign across a package update and disable',()=>{
+    const old='a'.repeat(64),next='b'.repeat(64);
+    const pkg=(revision:string)=>({revision,namespace:'fixture:imported',title:'Imported Book',version:revision.slice(0,1),records:1,bytes:200,shards:[revision]});
+    const spell=compendium.spells.find(row=>row.id==='fire_bolt');
+    if(!spell)throw new Error('Missing Fire Bolt');
+    const original={kind:'spell',definition:{...spell,id:'homebrew_cst_'+'c'.repeat(64),range:'60 feet'}} as const;
+    const newer={...original,definition:{...original.definition,range:'120 feet'}};
+    const entries=(state:Pick<SessionState,'compendiumPackages'>)=> (state.compendiumPackages??[]).flatMap(row=>row.revision===old?[original]:[newer]);
+    const image='d'.repeat(64);
+    const {session,records}=table({packageEntries:entries,packageArtwork:state=>state.compendiumPackages?.length?{image}:undefined,compendium:state=>campaignCompendium(compendium,state.content,entries(state))});
+    expect(applied(session.handle(GM.playerId,{kind:'content.enable_package',data:{package:pkg(old)}}))).toBe(true);
+    expect(applied(session.handle(GM.playerId,{kind:'content.override',data:{expected:original,content:{...original,definition:{...original.definition,range:'75 feet'}}}}))).toBe(true);
+    expect(records()[0]).toMatchObject({origin:{kind:'studio',namespace:pkg(old).namespace,title:pkg(old).title,revision:old},definition:{range:'75 feet'},artwork:image});
+    expect(applied(session.handle(GM.playerId,{kind:'content.enable_package',data:{package:pkg(next),expectedRevision:old}}))).toBe(true);
+    expect(session.deps.compendium?.(session.state).spells.find(row=>row.id===original.definition.id)?.range).toBe('75 feet');
+    expect(applied(session.handle(GM.playerId,{kind:'content.disable_package',data:{revision:next}}))).toBe(true);
+    expect(session.deps.compendium?.(session.state).spells.find(row=>row.id===original.definition.id)?.range).toBe('75 feet');
+    expect(records()[0]?.artwork).toBe(image);
+    expect(applied(session.handle(GM.playerId,{kind:'content.clone',data:{kind:'spell',sourceId:original.definition.id,id:'homebrew_imported_copy'}}))).toBe(true);
+    expect(records().find(row=>row.status==='draft')).toMatchObject({artwork:image,definition:{id:'homebrew_imported_copy',range:'75 feet'}});
+  });
   it('ativa sem homebrew, rejeita jogadores e impede desativar uma regra usada por rascunho', () => {
     const revision = 'a'.repeat(64);
     const pkg = { revision, namespace: 'fixture:module', title: 'Fixture', version: '1', records: 1, bytes: 200, shards: ['b'.repeat(64)] };

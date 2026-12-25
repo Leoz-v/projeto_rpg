@@ -642,7 +642,7 @@ export interface VttApi {
   applyStudioReference(request: StudioReferenceRequest): Promise<IpcResult<null>>;
   importStudioSelection(selection: StudioLibrarySelection): Promise<IpcResult<StudioImportResult>>;
   /** O que a mecânica nova de um item publicado muda nas cópias da mesa (nota 0248), sem alterar nada. Só o mestre. */
-  previewItemEdit(request: { contentId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
+  previewItemEdit(request: { contentId: string; definition: unknown } | { sourceItemId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Escolhe e guarda um áudio para os efeitos (nota 0290); `name` vem do arquivo. `null` se o usuário cancelou. Só o mestre. */

@@ -241,6 +241,91 @@ test('spell material rows edit real stock requirements without losing the compon
   await expect(editor.getByRole('checkbox',{name:'Material',exact:true})).toBeEnabled();
 });
 
+test('spell casting selectors edit canonical native strings and preserve imported conditions', async ({ hostedTable: { gm } }, info) => {
+  const result=await gm.page.evaluate(()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
+    kind:'content.create',data:{content:{kind:'spell',definition:{id:'homebrew_casting_controls',name:'Rito das estrelas',level:1,school:'evocation',
+      castingTime:'1 reaction (when a star falls)',range:'60 ft',duration:'Concentration up to 10 minutes',
+      concentration:true,ritual:false,components:{verbal:true,somatic:false},classes:['wizard'],description:'The imported original prose.',resolution:[]}}}
+  }));
+  expect(result).toMatchObject({ok:true,value:{status:'applied'}});
+  await openTool(gm,'Compêndio');
+  await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
+  const hub=gm.page.getByRole('dialog',{name:'Homebrew',exact:true});
+  await hub.getByRole('button',{name:'Editar: Rito das estrelas',exact:true}).click();
+  const sheet=gm.page.getByRole('dialog',{name:'Rito das estrelas',exact:true});
+  const editor=sheet.getByRole('region',{name:'Editar magia',exact:true});
+  await expect(editor.getByLabel('Tempo de conjuração',{exact:true})).toHaveValue('reaction');
+  await expect(editor.getByLabel('Gatilho da reação',{exact:true})).toHaveValue('when a star falls');
+  await expect(editor.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('60');
+  await expect(editor.getByLabel('Duração — quantidade',{exact:true})).toHaveValue('10');
+  await expect(editor.getByRole('checkbox',{name:'Até',exact:true})).toBeChecked();
+  await editor.getByRole('region',{name:'Conjuração',exact:true}).scrollIntoViewIfNeeded();
+  await sheet.screenshot({path:info.outputPath('spell-reaction-selectors.png')});
+  await editor.getByLabel('Duração — quantidade',{exact:true}).fill('5');
+  await editor.getByLabel('Alcance — quantidade',{exact:true}).fill('30');
+  await editor.getByLabel('Gatilho da reação',{exact:true}).fill('when the target falls');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  const record=async()=>Object.values((await stateOf(gm)).content??{}).find(entry=>entry.definition.id==='homebrew_casting_controls');
+  await expect.poll(record).toMatchObject({revision:2,definition:{
+    castingTime:'1 reaction (when the target falls)',range:'30 ft',duration:'Concentration up to 5 minutes',
+    description:'The imported original prose.',concentration:true
+  }});
+  await editor.getByLabel('Tempo de conjuração',{exact:true}).selectOption('custom');
+  await editor.getByLabel('Tempo de conjuração — texto original',{exact:true}).fill('Action (Overgrowth) or 8 hours (Enrichment)');
+  await editor.getByLabel('Alcance',{exact:true}).selectOption('touch');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:3,definition:{
+    castingTime:'Action (Overgrowth) or 8 hours (Enrichment)',range:'Touch',duration:'Concentration up to 5 minutes'
+  }});
+  await expect(editor.getByLabel('Tempo de conjuração — texto original',{exact:true})).toHaveValue('Action (Overgrowth) or 8 hours (Enrichment)');
+  await editor.getByLabel('Tempo de conjuração',{exact:true}).selectOption('minute');
+  await editor.getByLabel('Tempo de conjuração — quantidade',{exact:true}).fill('10');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:4,definition:{castingTime:'10 minutes',range:'Touch'}});
+  await editor.getByLabel('Condição de conjuração',{exact:true}).fill('only at night (during a new moon)');
+  await editor.getByLabel('Alcance',{exact:true}).selectOption('custom');
+  await editor.getByLabel('Alcance — texto original',{exact:true}).fill('1 mi');
+  await editor.getByLabel('Alcance',{exact:true}).selectOption('mile');
+  await editor.getByLabel('Alcance — quantidade',{exact:true}).fill('2');
+  await editor.getByRole('checkbox',{name:'Concentração',exact:true}).uncheck();
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:5,definition:{
+    castingTime:'10 minutes (only at night (during a new moon))',range:'2 mi',duration:'Up to 5 minutes',concentration:false
+  }});
+  await editor.getByRole('checkbox',{name:'Concentração',exact:true}).check();
+  await editor.getByLabel('Duração',{exact:true}).selectOption('special');
+  await editor.getByLabel('Condição de duração',{exact:true}).fill('until the ritual ends');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:6,definition:{duration:'Special (until the ritual ends)',concentration:true}});
+  await editor.getByLabel('Duração',{exact:true}).selectOption('instant');
+  // An explicit switch to Instantaneous should not retain a concentration flag.
+  // The authored qualifier is retained until the author removes it.
+  await editor.getByLabel('Condição de duração',{exact:true}).fill('');
+  await expect(editor.getByRole('checkbox',{name:'Concentração',exact:true})).not.toBeChecked();
+  await expect(editor.getByRole('checkbox',{name:'Concentração',exact:true})).toBeDisabled();
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:7,definition:{duration:'Instantaneous',concentration:false}});
+  const rangeQuantity=editor.getByLabel('Alcance — quantidade',{exact:true});
+  await rangeQuantity.clear();
+  await expect(rangeQuantity).toHaveValue('');
+  await rangeQuantity.fill('0.0000002');
+  expect(await rangeQuantity.evaluate(el=>(el as HTMLInputElement).checkValidity())).toBe(true);
+  await editor.getByLabel('Duração',{exact:true}).selectOption('minute');
+  await editor.getByLabel('Duração — quantidade',{exact:true}).fill('1.5');
+  await editor.getByLabel('Tempo de conjuração — quantidade',{exact:true}).fill('0.5');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(record).toMatchObject({revision:8,definition:{
+    castingTime:'0.5 minutes (only at night (during a new moon))',
+    range:'0.0000002 mi',duration:'1.5 minutes',concentration:false
+  }});
+  await expect(editor.getByLabel('Alcance',{exact:true})).toHaveValue('mile');
+
+
+
+  await editor.getByRole('region',{name:'Conjuração',exact:true}).scrollIntoViewIfNeeded();
+  await sheet.screenshot({path:info.outputPath('spell-casting-selectors.png')});
+});
+
 test('GM edits a feat description and a real native grant, then publishes the definition', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();

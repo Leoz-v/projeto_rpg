@@ -195,6 +195,112 @@ test('native spellbook shows declared material supply and consumes it on cast', 
   expect((await stateOf(gm)).characters[characterId]?.spellSlotsSpent.byLevel[1]).toBe(1);
 });
 
+test('imported spell timing is consistent in spellbook filters and Actions', async ({ table: {gm, player} }) => {
+  const characterId = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  const cases = [
+    ['action', '1 action', 'Ação'],
+    ['bonus', '1 bonus action (after hitting)', 'Ação bônus'],
+    ['reaction', '1 reaction (when hit (by a spell), or falling)', 'Reação'],
+  ] as const;
+  for (const [kind, castingTime] of cases) {
+    const spellId = 'homebrew_timing_' + kind;
+    await send(gm, {kind:'content.create',data:{content:{kind:'spell',definition:{
+      id:spellId,name:'Tempo ' + kind,level:1,school:'divination',castingTime,range:'Self',
+      components:{verbal:true,somatic:false},duration:'Instantaneous',concentration:false,ritual:false,
+      description:'Original condition text.',classes:[],resolution:[],
+    }}}});
+    const record = Object.values((await stateOf(gm)).content ?? {}).find(row => row.definition.id===spellId);
+    if (!record) throw new Error('Missing spell draft: ' + spellId);
+    await send(gm,{kind:'content.publish',data:{id:record.id,expectedRevision:record.revision}});
+    await send(gm,{kind:'adjustment.add',data:{characterId,name:'Tempo ' + kind,effects:[{type:'grant_spell',spellId,ability:'int',uses:'at_will'}]}});
+  }
+  await player.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
+  const sheet = player.page.getByRole('dialog',{name:'Lia',exact:true});
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  const book = sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  const filters = book.getByRole('group',{name:'Filtrar tipo de magia'});
+  for (const [kind,,label] of cases) {
+    await filters.getByRole('button',{name:label,exact:true}).click();
+    for (const [other] of cases) {
+      const row = book.locator('[data-item-id="homebrew_timing_' + other + '"]');
+      if (kind === other) await expect(row).toBeVisible();
+      else await expect(row).toHaveCount(0);
+    }
+    await filters.getByRole('button',{name:'Todas',exact:true}).click();
+  }
+  await expect(book.getByLabel('Reação (when hit (by a spell), or falling)',{exact:true})).toBeVisible();
+  await sheet.locator('button[data-tab="actions"]').click();
+  const actions = sheet.locator('.tidy-tab[data-tab="actions"]');
+  for (const [kind] of cases) {
+    await expect(actions.locator('[data-tidy-section-key="spell:activation:' + kind + '"] [data-item-id="homebrew_timing_' + kind + '"]')).toBeVisible();
+  }
+});
+
+test('GM edits a published spell from the character reference, while the player cannot', async ({table:{gm,player}}) => {
+  const characterId=await createCharacter(player,'elf-wizard-7','Lia');
+  const spellId='homebrew_reference_edit';
+  await send(gm,{kind:'content.create',data:{content:{kind:'spell',definition:{
+    id:spellId,name:'Rito editável',level:1,school:'divination',castingTime:'1 action',range:'60 ft',
+    components:{verbal:true,somatic:false},duration:'Instantaneous',concentration:false,ritual:false,
+    description:'Original.',classes:[],resolution:[],
+  }}}});
+  const record=Object.values((await stateOf(gm)).content??{}).find(row=>row.definition.id===spellId);
+  if(!record)throw new Error('Missing spell draft');
+  await send(gm,{kind:'content.publish',data:{id:record.id,expectedRevision:record.revision}});
+  await send(gm,{kind:'adjustment.add',data:{characterId,name:'Rito editável',effects:[{type:'grant_spell',spellId,ability:'int',uses:'at_will'}]}});
+  const open=async(person:Person,name:string)=>{
+    await person.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
+    const sheet=person.page.getByRole('dialog',{name:'Lia',exact:true});
+    await sheet.locator('button[data-tab="spellbook"]').click();
+    await sheet.getByRole('button',{name:'Menu da magia: '+name,exact:true}).click();
+    await person.page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
+    return person.page.getByRole('dialog',{name,exact:true});
+  };
+  const playerRef=await open(player,'Rito editável');
+  await expect(playerRef.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);
+  const gmRef=await open(gm,'Rito editável');
+  await gmRef.getByRole('button',{name:'Editar entrada',exact:true}).click();
+  const edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
+  await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toBeEnabled();
+  await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('90');
+  await edit.getByRole('button',{name:'Salvar',exact:true}).click();
+  await confirm(gm,'Salvar','Salvar a mudança no conteúdo publicado?');
+  await expect.poll(async()=>(await stateOf(gm)).content?.[record.id]?.definition).toMatchObject({range:'90 ft'});
+  await expect(playerRef).toContainText('90 ft');
+});
+
+test('GM directly edits an SRD spell and clones its effective definition without replacing the original grant', async ({hostedTable:{gm}}) => {
+  const characterId=await createCharacter(gm,'elf-wizard-7','Lia');
+  await gm.page.getByRole('region',{name:'Personagens'}).getByRole('button',{name:'Lia',exact:true}).click();
+  const sheet=gm.page.getByRole('dialog',{name:'Lia',exact:true});
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  await sheet.getByRole('button',{name:'Menu da magia: Fire Bolt',exact:true}).click();
+  await gm.page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
+  const ref=gm.page.getByRole('dialog',{name:'Fire Bolt',exact:true});
+  await ref.getByRole('button',{name:'Editar entrada',exact:true}).click();
+  let edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
+  await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toBeEnabled();
+  await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('75');
+  await edit.getByRole('button',{name:'Salvar',exact:true}).click();
+  await confirm(gm,'Salvar','Salvar a mudança no conteúdo publicado?');
+  await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.kind==='spell'&&row.definition.id==='fire_bolt')).toMatchObject({
+    status:'published',origin:{kind:'srd'},definition:{id:'fire_bolt',range:'75 feet'},
+  });
+  await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('75');
+  await gm.page.getByRole('dialog',{name:'Fire Bolt',exact:true}).filter({has:edit}).getByRole('button',{name:'Fechar ficha',exact:true}).click();
+  await ref.getByRole('button',{name:'Clonar para homebrew',exact:true}).click();
+  await confirm(gm,'Clonar','Clonar a entrada para homebrew?');
+  edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
+  await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('75');
+  await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('85');
+  await edit.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.kind==='spell'&&row.definition.name==='Fire Bolt (cópia)')).toMatchObject({
+    status:'draft',definition:{range:'85 feet'},
+  });
+  const actor=await gm.page.evaluate(id=>(window as unknown as {vtt:VttApi}).vtt.characterSheet(id),characterId);
+  expect(actor.ok&&actor.value.spellDetails?.fire_bolt?.range).toBe('75 feet');
+});
+
 test('GM overrides training in the item sheet and the Host changes the actual attack', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'longsword' } });

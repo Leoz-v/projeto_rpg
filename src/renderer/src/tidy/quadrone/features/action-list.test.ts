@@ -21,6 +21,11 @@ describe('native action list projection', () => {
   });
   it('recognizes native activation labels, not duration or mixed casting times', () => {
     expect(spellActivation('Action')).toBe('action');
+    expect(spellActivation('1 action')).toBe('action');
+    expect(spellActivation('1 bonus action (after hitting a target)')).toBe('bonus');
+    expect(spellActivation('1 reaction (when hit (by a weapon))')).toBe('reaction');
+    expect(spellActivation('1 reaction (when hit or when falling)')).toBe('reaction');
+    expect(spellActivation('Action, or 8 hours')).toBe('other');
     expect(spellActivation('Bonus Action, which you take immediately after hitting a target')).toBe('bonus');
     expect(spellActivation('Reaction, which you take when you are hit')).toBe('reaction');
     expect(spellActivation('Action (Overgrowth) or 8 hours (Enrichment)')).toBe('other');
@@ -36,7 +41,7 @@ describe('native action list projection', () => {
       { key: 'spell:class:b', title: 'Class B', rows: [row('shield', 1)] },
       { key: 'custom:spell:utility', title: 'Utility', rows: [row('misty', 2)] },
     ];
-    const presentation = { light: { castingTime: 'Action' }, shield: { castingTime: 'Reaction' }, misty: { castingTime: 'Bonus Action' } };
+    const presentation = { light: { castingTime: '1 action' }, shield: { castingTime: '1 reaction (when hit)' }, misty: { castingTime: '1 bonus action' } };
     const options = { limitToCantrips: false, hasCastableList: true, search: '' };
     const result = actionSpellSections(sections, presentation, options);
     expect(result.map(s => s.key)).toEqual(['spell:activation:action', 'spell:activation:reaction', 'spell:activation:other', 'custom:spell:utility']);
@@ -49,8 +54,8 @@ describe('native action list projection', () => {
 
 describe('advanced action presentation preferences',()=>{
   it('recognizes only explicit minute-or-longer casting-time labels',()=>{
-    for(const value of ['1 minute','10 minutes','1 hour','8 hours','1 day'])expect(longSpellCastingTime(value)).toBe(true);
-    for(const value of ['Action','Reaction','1 action or 8 hours','1 minute or action','unknown',undefined])expect(longSpellCastingTime(value)).toBe(false);
+    for(const value of ['1 minute','10 minutes','1 hour','8 hours','1 day','0.5 hours','1 week','1 month','1 year','1 minute (only at night)','10 rounds','60 seconds'])expect(longSpellCastingTime(value)).toBe(true);
+    for(const value of ['Action','Reaction','0.5 minutes','1 round','30 seconds','1 action or 8 hours','1 minute or action','unknown',undefined])expect(longSpellCastingTime(value)).toBe(false);
   });
   it('filters long known casts without altering other spells or granting castability',()=>{
     const row=(id:string,castable=true):SpellbookRow=>({id,name:id,level:1,castable,ritual:false,concentration:false,prepared:undefined});

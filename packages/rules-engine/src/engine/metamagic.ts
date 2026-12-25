@@ -2,8 +2,9 @@ import type { DamageType } from '../schemas/common';
 import type { MetamagicOption } from '../schemas/effect';
 import type { Spell } from '../schemas/spell';
 import type { Rng, ScoredDie } from './dice';
+import { fixedDurationSeconds } from './area-duration';
 import type { DamageGroup } from './sheet-roll';
-import { type ResolvedSpellPart, type SpellBoostCast, spellMatches } from './spells';
+import { type ResolvedSpellPart, type SpellBoostCast, spellMatches, spellRangeFeet } from './spells';
 import type { SheetMetamagic, SheetOverchannel } from './types';
 
 /**
@@ -57,20 +58,18 @@ const fail = (error: string): { ok: false; error: string } => ({ ok: false, erro
 
 /** A duração em minutos ("Concentration, up to 10 minutes" → 10), ou `undefined` (instantânea, até ser dissipada, especial). */
 export function durationMinutes(duration: string): number | undefined {
-  const match = /(\d+)\s*(round|minute|hour|day)s?/i.exec(duration);
-  if (!match) return undefined;
-  const amount = Number(match[1]);
-  const unit = (match[2] ?? '').toLowerCase();
-  const perUnit: Record<string, number> = { round: 0.1, minute: 1, hour: 60, day: 1440 };
-  return amount * (perUnit[unit] ?? 0);
+  const seconds = fixedDurationSeconds(duration);
+  return seconds === undefined ? undefined : seconds / 60;
 }
 
-const MAX_EXTENDED_MINUTES = 24 * 60;
+const MAX_EXTENDED_SECONDS = 24 * 3600;
 
-function minutesLabel(minutes: number): string {
-  if (minutes % 1440 === 0) return `${minutes / 1440} dia(s)`;
-  if (minutes % 60 === 0) return `${minutes / 60} hora(s)`;
-  return `${minutes} minuto(s)`;
+function durationLabel(seconds: number): string {
+  if (seconds % 86400 === 0) return String(seconds / 86400) + ' dia(s)';
+  if (seconds % 3600 === 0) return String(seconds / 3600) + ' hora(s)';
+  if (seconds % 60 === 0) return String(seconds / 60) + ' minuto(s)';
+  const minutes = Math.floor(seconds / 60);
+  return String(minutes) + ' minuto(s) e ' + String(seconds % 60) + ' segundo(s)';
 }
 
 /** Os tipos de dano das partes estruturadas da magia (os à escolha também). */
@@ -93,21 +92,22 @@ function optionCheck(option: MetamagicOption, name: string, spell: Spell, reques
     case 'distant': {
       const range = spell.range.trim();
       if (/^touch$/i.test(range)) return { notes: [`${name}: alcance de 30 ft`] };
-      const feet = /^(\d+)\s*feet/i.exec(range);
-      if (feet) return { notes: [`${name}: alcance de ${Number(feet[1]) * 2} ft`] };
-      if (/mile/i.test(range)) return { notes: [`${name}: alcance dobrado (${range})`] };
+      const feet = spellRangeFeet(range);
+      if (feet !== undefined) return { notes: [`${name}: alcance de ${feet * 2} ft`] };
+      if (/^\d+(?:\.\d+)?\s*(?:mi|miles?|m|met(?:er|re)s?|km|kilomet(?:er|re)s?)$/i.test(range)) return { notes: [`${name}: alcance dobrado (${range})`] };
       return { error: `${name}: o alcance de ${spell.name} (${range}) não dobra` };
     }
     case 'extended': {
-      const minutes = durationMinutes(spell.duration);
-      if (minutes === undefined || minutes < 1) return { error: `${name}: ${spell.name} dura menos de 1 minuto` };
-      if (minutes >= MAX_EXTENDED_MINUTES) return { error: `${name}: ${spell.name} já dura 24 horas ou mais` };
-      const notes = [`${name}: dura ${minutesLabel(Math.min(MAX_EXTENDED_MINUTES, minutes * 2))}`];
+      const seconds = fixedDurationSeconds(spell.duration);
+      if (seconds === undefined && !/^instantaneous$/i.test(spell.duration.trim())) return { error: name + ': duração de ' + spell.name + ' não é numérica e inequívoca' };
+      if (seconds === undefined || seconds < 60) return { error: `${name}: ${spell.name} dura menos de 1 minuto` };
+      if (seconds >= MAX_EXTENDED_SECONDS) return { error: `${name}: ${spell.name} já dura 24 horas ou mais` };
+      const notes = [`${name}: dura ${durationLabel(Math.min(MAX_EXTENDED_SECONDS, seconds * 2))}`];
       if (spell.concentration) notes.push(`${name}: Vantagem nas salvaguardas para manter a Concentração`);
       return { notes };
     }
     case 'quickened':
-      if (spell.castingTime.trim() !== 'Action') return { error: `${name}: o tempo de conjuração de ${spell.name} não é uma ação` };
+      if (!/^(?:1\s+)?action$/i.test(spell.castingTime.trim())) return { error: `${name}: o tempo de conjuração de ${spell.name} não é uma ação` };
       return { notes: [`${name}: conjurada como Ação Bônus; nenhuma outra magia de 1º círculo ou mais neste turno`] };
     case 'subtle':
       return { notes: [`${name}: sem componentes Verbais, Somáticos ou Materiais (menos os consumidos ou com custo)`] };
