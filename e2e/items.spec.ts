@@ -575,7 +575,7 @@ test('a spell scroll: the player picks the spell when adding it and reads it', a
   await expect(drawer).toHaveAttribute('aria-expanded', 'false');
 
   const scroll = tidyRow(inventory, 'Spell Scroll (Level 3): Fireball');
-  await scroll.getByRole('button', { name: 'ler' }).click();
+  await scroll.getByRole('button', { name: 'ler', exact: true }).click();
   await expect(scroll).toHaveCount(0);
   await expect(chat(gm)).toContainText('Fireball');
   await expect(chat(gm)).toContainText('por item');
