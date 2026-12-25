@@ -184,7 +184,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
   const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
     ...(typeof object.description === 'string' ? { description: object.description } : {}),
     ...(artwork ? {image:'vtt-asset://'+artwork} : {}),
-    ...(record.kind === 'spell' ? { spellHeader: { publication: record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho' } } : {}) };
+    ...(record.kind === 'spell' ? { spellHeader: { ...projected.spellHeader, publication: record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho' } } : {}) };
   const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
   const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || groups.some(group => group.tab === tab));
   const fields = {kind: record.kind, root, draft, change, disabled: busy || conflict, issues, idPrefix};

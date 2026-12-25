@@ -1,3 +1,5 @@
+import { resolveSpellParts } from 'rules-engine/spells';
+import { spellDamageRows } from './spell-damage-presentation';
 import { materialSupplyText } from '../components/SpellMaterialSupplies';
 import type { Ability, TidyItemSheetData } from '../host-api';
 import { ABILITY_LABEL, humanizeId } from '../labels';
@@ -65,7 +67,15 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
   const uses = pact ? { available: Math.max(0, pact.count - (ctx.character.spellSlotsSpent?.pact ?? 0)), max:pact.count, recovery:'Descanso curto ou longo' }
     : grantMethod === 'limited' ? spellResource(ctx,row.id) : undefined;
   const saves = Array.from(new Set(meta?.resolutions?.flatMap(r => r.saveAbility ? [r.saveAbility] : []) ?? []));
-  const offense = saves.map(ability => ({ value: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(ability) }));
+  const modifier = klass ? sheet.abilities?.[klass.ability]?.modifier : undefined;
+  const parts = meta?.definition && modifier !== undefined
+    ? resolveSpellParts(meta.definition, { slotLevel: pact?.level ?? meta.definition.level, characterLevel: sheet.level, modifier }) : undefined;
+  const damage = parts?.flatMap(part => 'damage' in part ? spellDamageRows(part.damage) : []) ?? [];
+  const offense = [
+    ...(klass?.attack && meta?.resolutions?.some(part=>part.kind==='attack') ? [{ value: `Ataque ${klass.attack.total >= 0 ? '+' : ''}${klass.attack.total}` }] : []),
+    ...saves.map(ability => ({ value: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(ability) })),
+    ...damage,
+  ];
   const preparations = row.level === 0 || row.alwaysPrepared || row.prepared !== undefined ? spellPreparationPresentation(row).label : undefined;
   const fields = sectionRows([['Tempo de conjuração', meta?.castingTime], ['Alcance', meta?.range],
     ['Alvo', meta?.target], ['Componentes', meta?.components], ['Duração', meta?.duration]]);

@@ -34,6 +34,8 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
   await expect(details.getByLabel('Usos da magia')).toContainText('2/2');
   await expect(details.locator('.spell-method-text')).toHaveText('Usos limitados');
+  await expect(details.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('9d6 Fogo');
+  await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
   await details.getByRole('button', { name: 'Fechar ficha' }).click();
   await row.getByRole('button', { name: /Opções de conjuração: Fireball/ }).click();
   const casting = gm.page.getByRole('dialog', { name: 'Fireball', exact: true });
@@ -166,12 +168,11 @@ test('NPC spellbook settings honor row order and shared reference section assign
   await row.getByRole('button', { name: 'Menu da magia: Fireball' }).click();
   await gm.page.getByText('Ver detalhes', { exact: true }).click();
   const details = gm.page.getByRole('dialog', { name: 'Fireball', exact: true });
-  await details.getByTitle(/Alternar para Modo Edi/).click();
-  await details.getByRole('button', { name: 'Escolher seção.', exact: true }).click();
+  await details.getByRole('button', { name: 'Alterar seção: Magias', exact: true }).click();
   const select = gm.page.getByRole('dialog', { name: /Escolher se/ });
   await select.getByRole('textbox', { name: /Nome da nova se/ }).fill('Ofensivas');
   await select.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await details.getByRole('button', { name: 'Escolher seção de ações…', exact:true }).click();
+  await details.getByRole('button', { name: 'Alterar seção: Ações', exact:true }).click();
   await select.getByRole('textbox', { name: /Nome da nova se/ }).fill('Ações de magia');
   await select.getByRole('button', { name:'Salvar', exact:true }).click();
   await expect(details.getByRole('region',{name:'Seções',exact:true})).toContainText('Ações de magia');

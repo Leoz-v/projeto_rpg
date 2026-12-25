@@ -1,3 +1,4 @@
+import { spellDamageRows } from '../../tidy/quadrone/features/spell-damage-presentation';
 import {
   AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
@@ -300,6 +301,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
       id: text(source.id) ?? 'homebrew_spell',
       name: text(source.name) ?? 'Magia sem nome',
       subtype: 'spell',
+      spellHeader: { baseDamage: spell.resolution?.flatMap(part => 'damage' in part ? spellDamageRows(part.damage) : []) },
       ...(description ? { description } : {}),
       ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
       details: {

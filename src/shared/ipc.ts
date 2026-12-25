@@ -411,6 +411,8 @@ export interface SpellPresentation {
   materialProblem?: string;
   componentNote?: string;
   damageTypes?: readonly string[];
+  /** Damage components resolved at the NPC block's effective circle. */
+  npcDamage?: readonly { dice: string; type: DamageType | DamageType[] }[];
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly SheetConditionReference[];

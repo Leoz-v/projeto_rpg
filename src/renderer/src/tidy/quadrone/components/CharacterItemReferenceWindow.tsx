@@ -48,6 +48,7 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
   return <>
     <TidyItemSheet item={live} themeParent={{ id: ctx.character.id, documentName: 'Actor', type: 'character' }}
       api={ctx.api} rollDescription={rollDescription} shareDescription={share} canEdit={false} onClose={onClose}
+      onReferenceSection={editable && assignmentId ? setChangeSection : undefined}
       referencePreparation={preparation !== undefined && caster ? <button type="button" className="pill tidy-item-reference-pill tidy-spell-preparation" aria-label="Alterar preparação da magia" aria-pressed={preparation} aria-haspopup="dialog" disabled={!canPrepare}
         title={canPrepare ? 'Alterar seleção de magias preparadas' : 'Preparação indisponível'} onClick={()=>setPreparing(true)}>
         <i className={preparation?'fas fa-book':'fas fa-book-open'} aria-hidden="true"/><span>{preparation?'Preparada':'Não preparada'}</span><span className="tidy-spell-preparation-switch" aria-hidden="true">{preparation?'✓':'×'}</span>

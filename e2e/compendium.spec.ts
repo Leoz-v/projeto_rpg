@@ -5,7 +5,7 @@ import type { Intent } from '../src/shared/protocol';
 import { expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
-test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }) => {
+test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }, info) => {
   await openTool(player, 'Compêndio');
   const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   const results = library.getByRole('list', { name: 'Entradas do compêndio' });
@@ -31,6 +31,12 @@ test('the player browses the SRD by name, source and category without editing to
   await fireball.dblclick();
   const fireballSheet = player.page.getByRole('dialog', { name: 'Fireball', exact: true });
   await expect(fireballSheet).toBeVisible();
+  await expect(fireballSheet.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('8d6 Fogo');
+  expect((await fireballSheet.boundingBox())?.width).toBeLessThanOrEqual(621);
+  await fireballSheet.screenshot({path:info.outputPath('compendium-spell-dark.png')});
+  await fireballSheet.getByTitle('Mudar para tema claro').click();
+  await expect(fireballSheet).toHaveClass(/theme-light/);
+  await fireballSheet.screenshot({path:info.outputPath('compendium-spell-light.png')});
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
   await expect(casting).toContainText('Duração');

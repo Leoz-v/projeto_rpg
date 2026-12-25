@@ -31,9 +31,9 @@ export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescri
     sidebar: [...item.reference.sidebar, { title: 'Seções', rows: [{ label: 'Magias', value: section }, ...(statblockControls ? [{label:'Ações',value:statblockSection??'Padrão'}] : [])] }] } } : item;
   return <>
     <TidyItemSheet item={live} canEdit={false} api={api} themeParent={{ id: sheetId, documentName: 'Actor', type: 'npc' }}
-      onClose={onClose} rollDescription={rollDescription} referenceEditor={assignmentId ? {
+      onClose={onClose} rollDescription={rollDescription} onReferenceSection={assignmentId && controls.canConfigure ? kind=>setChooseSection(kind==='actions'?'statblock':'spellbook') : undefined} referenceEditor={assignmentId && controls.canConfigure ? {
         onExit: () => setChooseSection(null), controls: <><button type="button" className="button button-secondary"
-          onClick={() => setChooseSection('spellbook')}>Escolher seção.</button>{statblockControls && <button type="button" className="button button-secondary" onClick={()=>setChooseSection('statblock')}>Escolher seção de ações…</button>}</>,
+          onClick={() => setChooseSection('spellbook')}>Escolher seção.</button>{statblockControls?.canConfigure && <button type="button" className="button button-secondary" onClick={()=>setChooseSection('statblock')}>Escolher seção de ações…</button>}</>,
       } : undefined} />
     {chooseSection && assignmentId && <SectionAssignmentPicker controls={chooseSection==='statblock' && statblockControls ? statblockControls : controls} id={assignmentId} name={row?.name ?? item.name}
       initialTheme={theme} onClose={() => setChooseSection(null)} />}

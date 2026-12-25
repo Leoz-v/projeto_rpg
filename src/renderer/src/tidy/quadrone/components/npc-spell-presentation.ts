@@ -1,3 +1,4 @@
+import { spellDamageRows } from '../features/spell-damage-presentation';
 import { materialSupplyText } from './SpellMaterialSupplies';
 import type { MonsterSpellEntry, TidyItemSheetData } from '../host-api';
 import { ABILITY_LABEL, humanizeId, signed } from '../labels';
@@ -55,12 +56,13 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
   const meta = entry.presentation;
   const level = entry.level === 0 ? 'Truque' : String(entry.level) + 'º círculo';
   const fields: [string, string | undefined][] = [
-    ['Tempo', npcSpellTime(entry)], ['Alcance', meta?.range], ['Alvo', meta?.target],
+    ['Tempo de conjuração', npcSpellTime(entry)], ['Alcance', meta?.range], ['Alvo', meta?.target],
     ['Componentes', meta?.components], ['Ressalva de componentes', meta?.componentNote], ['Duração', meta?.duration],
     ['Origem', entry.action?.name], ['Observação do bloco', entry.note],
   ];
   const rows = fields.flatMap(([label, value]) => value ? [{ label, value }] : []);
   const roll = npcSpellRoll(entry);
+  const offense = [...(roll === '-' ? [] : [{value:roll}]), ...spellDamageRows(meta?.npcDamage ?? [])];
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
   return {
     id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
@@ -74,6 +76,6 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
       activation: npcSpellTime(entry), ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
     })),
     reference: { conditionReferences: meta?.conditionReferences, defaultSection: level, source: entry.action?.name ?? 'Conjuração NPC',
-      sidebar: [{ title: 'Magia', rows }, ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []), ...(roll === '-' ? [] : [{ title: 'Ataque / CD do bloco', rows: [{ value: roll }] }])] },
+      sidebar: [{ title: 'Magia', rows }, ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []), ...(offense.length ? [{ title: 'Ataque / Dano', rows: offense }] : [])] },
   };
 }

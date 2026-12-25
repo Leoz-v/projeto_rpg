@@ -52,6 +52,7 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
     duration: spell.duration, body: spell.description,
     ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
     ...(damageTypes.length ? { damageTypes } : {}),
+    ...(npc ? { npcDamage: parts.flatMap(part => 'damage' in part ? part.damage.map(({dice,type})=>({dice,type})) : []) } : {}),
     ...(conditions.length ? { conditionReferences: conditions } : {}),
     ...(target !== undefined ? { target } : {}),
     ...(material ? { materials: material, ...(spell.materialRequirements?.length ? { materialRequirements: spell.materialRequirements } : {}) } : {}),

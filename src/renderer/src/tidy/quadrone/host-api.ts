@@ -439,6 +439,8 @@ export interface TidyConditionReference {
 
 /** Optional compendium presentation metadata; no inferred rules values. */
 export interface TidySpellPresentation {
+  definition?: import('rules-engine/schemas').Spell;
+  npcDamage?: readonly {dice:string;type:import('rules-engine/schemas').DamageType | import('rules-engine/schemas').DamageType[]}[];
   level?: number;
   classNames?: readonly string[];
   publication?: string;
@@ -803,6 +805,8 @@ export interface TidyItemSheetData {
   /** Pure presentation of the resolved spell source; never a casting authority. */
   spellHeader?: {
     publication?: string | undefined;
+    /** Base spell damage for a definition without an actor. */
+    baseDamage?: readonly {value:string}[] | undefined;
     method?: 'spell' | 'pact' | 'atwill' | 'limited' | undefined;
     preparation?: boolean | undefined;
     pactCircle?: number | undefined;

@@ -64,6 +64,7 @@ test('spell portrait is editable in the draft and opens artwork in the published
   await expect(draft.locator('.spell-classes')).toContainText('Wizard');
   await draft.getByRole('button',{name:'Editar arte de Luz colorida'}).click();
   await expect(draft.locator('.item-image-container img')).toBeVisible();
+  await draft.screenshot({path:info.outputPath('spell-draft.png')});
   await draft.getByRole('button',{name:'Salvar',exact:true}).click();
   await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(entry=>entry.definition.id==='homebrew_portrait_spell')?.artwork).toMatch(/^[0-9a-f]{64}$/);
   await draft.getByRole('button',{name:'Publicar',exact:true}).click();
@@ -80,6 +81,7 @@ test('spell portrait is editable in the draft and opens artwork in the published
   await expect(sheet.locator('.spell-classes')).toContainText('Wizard');
   const image=sheet.getByRole('button',{name:'Ver arte de Luz colorida'});
   await expect.poll(async()=>image.locator('img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
+  await sheet.screenshot({path:info.outputPath('spell-published-artwork.png')});
   await image.click();
   const portrait=sheet.locator('dialog.tidy-portrait-popout');
   await expect(portrait).toBeVisible();
