@@ -39,6 +39,8 @@ export interface SheetWindowProps {
   extensionApi?: ProjetoRpgTidyApi;
   controlContext?: unknown;
   extraHeaderActions?: ReactNode;
+  /** Item publication or other read-only metadata alongside the window controls. */
+  itemHeaderLabel?: ReactNode;
   errorBanner?: string | null;
   onDismissError?: () => void;
   onClose: () => void;
@@ -70,7 +72,7 @@ export function SheetWindow({
   headerControls = [],
   extensionApi,
   controlContext,
-  extraHeaderActions,
+  extraHeaderActions, itemHeaderLabel,
   errorBanner,
   onDismissError,
   onClose,
@@ -127,6 +129,7 @@ export function SheetWindow({
                 )}
               </>
             )}
+            {itemLayout && itemHeaderLabel}
           </div>
 
           <div className="window-controls">

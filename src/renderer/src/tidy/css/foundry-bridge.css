@@ -1736,7 +1736,7 @@
   height: min(650px, 92vh);
   --sidebar-width: clamp(6.6rem, 25vw, 8.5rem);
 }
-.tidy5e-sheet.application.quadrone.item.reference-item.theme-dark .item-content {
+.tidy5e-sheet.application.quadrone.item.reference-item:not(.spell).theme-dark .item-content {
   background: var(--t5e-component-card-dark-darker);
 }
 .tidy5e-sheet.application.quadrone.item.reference-item .document-name,
@@ -2139,7 +2139,27 @@
 .tidy5e-sheet .tidy-item-fact { display: flex; flex-direction: column; gap: .125rem; text-align: center; overflow-wrap: anywhere; }
 .tidy5e-sheet .tidy-item-fact > span { font-size: .7rem; color: var(--t5e-color-text-lighter); }
 .tidy5e-sheet .tidy-item-fact > strong { font-size: .85rem; }
-.tidy5e-sheet .tidy-item-school-icon { width: 1rem; height: 1rem; vertical-align: middle; }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--t5e-size-2x);
+}
+.tidy5e-sheet.application.quadrone.item.spell {
+  --sidebar-width: clamp(7.5rem, 25vw, 10rem);
+}
+.tidy5e-sheet.application.quadrone.item.spell.reference-item {
+  width: min(620px, 95vw);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header .identity-info { min-width: 0; }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header .school { color: var(--t5e-color-gold); }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-item-school-icon { width: 2.5rem; height: 2.5rem; display: block; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-classes {
+  margin-block-start: var(--t5e-size-1x); color: var(--t5e-color-text-lighter); overflow-wrap: anywhere;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-source .pill { overflow-wrap: anywhere; }
+.tidy5e-sheet.application.quadrone.item.spell .item-header-summary:empty { display: none; }
+.tidy5e-sheet .tidy-item-artwork-button.tidy-item-artwork-edit { position: relative; cursor: pointer; }
+.tidy5e-sheet .tidy-item-artwork-edit .tidy-item-artwork-edit-icon {
+  position: absolute; right: .35rem; bottom: .35rem; padding: .3rem; border-radius: 50%; color: #edc47c; background: #242424; font-size: .75rem;
+}
 .tidy5e-sheet .tidy-item-artwork-button { border: 0; padding: 0; background: transparent; cursor: zoom-in; }
 .tidy5e-sheet .tidy-item-artwork-button img { width: 100%; height: 100%; object-fit: contain; }
 .tidy5e-sheet .item-artwork-placeholder svg { width: 60%; height: 60%; }
@@ -2151,3 +2171,259 @@
 .tidy5e-sheet .inventory-row-summary-stats { flex-wrap:wrap; align-items:center; gap:.35rem .7rem; color:var(--t5e-color-text-lighter); font-size:var(--font-size-12); }
 .tidy5e-sheet .inventory-row-summary-stats > button { flex:0 0 auto; }
 .tidy5e-sheet .inventory-row-summary .tidy-sheet-prose { color:var(--t5e-color-text-default); overflow-wrap:anywhere; }
+
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-publication {
+  color: var(--t5e-color-text-lighter);
+  font: var(--t5e-font-label-medium);
+  margin-block-end: var(--t5e-size-1x);
+  overflow-wrap: anywhere;
+}
+.tidy5e-sheet.application.quadrone.item.spell .item-image-container.spell-method:not(.method-spell) {
+  --filigree-border-color: oklch(from var(--t5e-method-color) calc(l * 1.2) calc(c * .88) h);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-resources { flex-wrap: wrap; white-space: normal; }
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header:not(:has(.school)) { grid-template-columns: minmax(0,1fr); }
+
+.tidy5e-sheet .tidy-spell-preparation { display:flex; justify-content:space-between; gap:.25rem; width:100%; }
+.tidy5e-sheet .tidy-spell-preparation-switch { border-radius:1rem; padding:0 .25rem; background:var(--t5e-component-field-border); }
+.tidy5e-sheet .tidy-spell-preparation[aria-pressed="true"] .tidy-spell-preparation-switch { background:var(--t5e-color-spellcasting-spell); color:white; }
+.tidy5e-sheet .tidy-spell-preparation-list { display:grid; gap:.35rem; max-height:40vh; overflow:auto; }
+
+/* SpellBlock, Sidebar and SpellSheet: keep the original vertical rhythm and
+   compact inline facts in every native spell window, including dark themes. */
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header .document-name {
+  color: var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-header .subtitle {
+  font: var(--t5e-font-title-small);
+  color: var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-classes {
+  margin-block-start: var(--t5e-size-2x);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-facts h4,
+.tidy5e-sheet.application.quadrone.item.spell .tidy-item-reference-block h4 {
+  color: var(--t5e-color-text-default);
+  font: var(--t5e-font-label-medium);
+  margin-block-end: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-facts dl > div + div {
+  margin-block-start: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-facts dt,
+.tidy5e-sheet.application.quadrone.item.spell .inline-spell-fact > span {
+  font: var(--t5e-font-label-small);
+  color: var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-facts dd,
+.tidy5e-sheet.application.quadrone.item.spell .inline-spell-fact > strong {
+  font: var(--t5e-font-default-small);
+  font-weight: var(--font-weight-label);
+  color: var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-facts .materials {
+  font-weight: var(--font-weight-default);
+  font-style: italic;
+  color: var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet.application.quadrone.item.spell .inline-spell-fact {
+  display: block;
+  text-align: start;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-section-pills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-section-pills .pill {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: .2rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-section-pills .pill:hover:not(button) {
+  cursor: default;
+}
+.tidy5e-sheet.application.quadrone.item.spell hr.golden-fade {
+  border: 0;
+  height: 1px;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-item-artwork-button img {
+  object-fit: cover;
+  object-position: top center;
+}
+
+.tidy5e-sheet.application.quadrone.item.spell .inline-spell-fact > span::after { content: ': '; }
+.tidy5e-sheet.application.quadrone.item.spell > .window-header .window-header-left {
+  gap: clamp(.75rem, 4vw, 1.4rem);
+  flex: 1;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-spell-publication {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .header-over-sidebar .item-reference-lock + i { display: none; }
+.tidy5e-sheet.application.quadrone.item.spell .header-over-sidebar .item-reference-lock {
+  min-width: 1.7rem;
+  border: 1px solid var(--t5e-component-field-border);
+  border-radius: 1rem;
+  padding: .1rem .3rem;
+}
+
+/* Spell definitions and owned spell references share the same window proportions. */
+.tidy5e-sheet.application.quadrone.item.spell.item-layout {
+  width: min(620px, 95vw);
+  height: min(620px, 92vh);
+  min-width: 0;
+  min-height: 0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-tabs.item-tabs .tab-title-count {
+  background: none;
+  border: 0;
+  color: inherit;
+  min-width: auto;
+  padding: 0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .item-descriptions .tidy-sheet-prose {
+  font: var(--t5e-font-default-longform);
+  line-height: 1.45;
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-item-reference-block[aria-label="Ataque / Dano"] dl > div + div {
+  margin-block-start: .2rem;
+}
+
+.tidy5e-sheet.application.quadrone.item.spell .sidebar.theme-dark .tidy-item-reference-block[aria-label="Ataque / Dano"] dd {
+  color: var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .tidy-item-reference-description h4,
+.tidy5e-sheet.application.quadrone.item.spell .tidy-tabs.item-tabs [aria-selected="true"] {
+  color: var(--t5e-color-text-default);
+}
+
+/* Spell details mirror ItemSpellDetailsTab: gold legends, aligned labels,
+   compact component grid, and native data only. */
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-section { min-width: 0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-section > header h3 {
+  margin:0;
+  font: var(--t5e-font-title-small);
+  color: var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-body { display:flex; flex-direction:column; gap:.4rem; padding-block-start:.4rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls {
+  display:flex;flex-direction:column;gap:.4rem; margin:0;padding:0;border:0;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row > .schema-field,
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-value,
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-row {
+  display:grid;grid-template-columns:minmax(6rem,36%) minmax(0,1fr);gap:.25rem .55rem;align-items:center;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row .schema-field > label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-value > span:first-child,
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-input label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-row > span {
+  font:var(--t5e-font-label-medium);
+  color:var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row :is(input,select),
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-input input {
+  min-width:0;width:100%;height:1.9rem;min-height:1.9rem;
+  font:var(--t5e-font-default-medium);
+  background-color:var(--t5e-component-field-background);
+  border:1px solid var(--t5e-component-field-border);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-schema-row .schema-error { grid-column:2; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-read-value {
+  min-height:1.9rem;display:flex;align-items:center;
+  padding:.2rem .45rem;overflow-wrap:anywhere;
+  border:1px solid var(--t5e-component-field-border);border-radius:3px;
+  font:var(--t5e-font-default-medium);color:var(--t5e-color-text-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-group { margin-block:.25rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-grid,
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks > .row {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 6rem),1fr));gap:.4rem .55rem;align-items:center;margin-block-start:.35rem;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-grid label,
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks label {
+ display:flex;align-items:center;gap:.3rem;white-space:normal;font:var(--t5e-font-default-medium);min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-component-grid input[type=checkbox] { margin:0;flex:0 0 auto; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks {
+ margin:.2rem 0;padding:.3rem 0;border:0;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-field-controls .schema-checks legend { font:var(--t5e-font-label-medium);color:var(--t5e-color-text-lighter);padding:0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-field { min-width:0;display:flex;flex-direction:column;gap:.25rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-optional-row button { justify-self:end;min-height:1.6rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-option-preview { overflow-wrap:anywhere; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-activities-layout {display:flex;flex-direction:column;gap:.75rem;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .spell-activity-heading { display:flex;align-items:center;gap:.4rem;font:inherit; white-space:nowrap; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .native-declaration-row {
+ min-height:2rem;padding:0;gap:.25rem;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .definition-declaration-name {
+ display:flex;align-items:center;gap:.35rem;text-align:start;padding:0;
+ font:var(--t5e-font-default-medium);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .spell-activity-icon {
+ display:grid;place-items:center;flex:0 0 2rem;height:2rem;
+ color:white;background:var(--t5e-color-gold);border-radius:2px;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .spell-activity-icon svg { width:1.8rem;height:1.8rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .native-declaration-row > button:last-child { min-width:1.5rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-advanced-activities { border-top:1px solid var(--t5e-component-field-border);padding-block-start:.4rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-advanced-activities > summary { cursor:pointer;font:var(--t5e-font-label-medium);color:var(--t5e-color-text-lighter); }
+.tidy5e-sheet.application.quadrone.item.spell .spell-advanced-body {padding:.4rem 0;display:flex;flex-direction:column;gap:.35rem;}
+
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox] {
+  --checkbox-size:1rem;appearance:none;box-sizing:border-box;width:1rem;height:1rem;min-width:1rem;min-height:1rem;max-width:1rem;max-height:1rem;
+  margin:0;padding:0;display:inline-grid;place-content:center;flex:0 0 1rem;
+  border:1px solid var(--t5e-component-field-border);border-radius:2px;
+  background:var(--t5e-component-field-background);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:checked {
+  background:var(--t5e-theme-color-default);border-color:var(--t5e-theme-color-default);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]::before { content:none; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:checked::after { content:'✓';font-family:Arial,sans-serif;font-size:.85rem;line-height:1;color:white;font-weight:700; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:focus-visible { outline:var(--t5e-outline-field-focus); }
+.tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:disabled { opacity:.7; }
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2rem .35rem;padding:.35rem .4rem;
+}
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar:not(:has(> button:nth-of-type(3))) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar strong { grid-column:1/-1; }
+.tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar > button { min-width:0;min-height:1.5rem;padding:.15rem .25rem; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-requirements {display:flex;flex-direction:column;gap:.3rem;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-header {display:flex;align-items:center;justify-content:space-between;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-row {margin:0;padding:.25rem .4rem .35rem;min-width:0;border:1px solid var(--t5e-component-field-border);border-radius:3px;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-item {display:flex;align-items:end;gap:.25rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-item > .schema-field {flex:1;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-item :is(input,select) {width:100%;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers {display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1fr) minmax(0,1fr);gap:.45rem;align-items:end;margin-block-start:.25rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers .schema-field { min-width:0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers input[type=number] {width:100%;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-material-numbers .check {display:flex;align-items:center;gap:.25rem;min-height:1.9rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-detail-read-value ul { list-style:none;display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin:0;padding:0; }
+
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .item-table-body[hidden] { display:none; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name {
+  display:flex;align-items:center;justify-content:flex-start;text-align:start;width:100%;padding:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name .cell-text {
+  flex:1;min-width:0;text-align:start;align-items:flex-start;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name .cell-name {
+  font-weight:var(--font-weight-default);text-align:start;
+}

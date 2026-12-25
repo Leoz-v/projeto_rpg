@@ -9,6 +9,9 @@ interface ItemArtworkProps {
   icon: string;
   rarity?: string;
   gameIcon?: string;
+  onEdit?: () => void;
+  editDisabled?: boolean;
+  spellMethod?: 'spell' | 'pact' | 'atwill' | 'limited' | undefined;
 }
 
 // Quadrone ItemImageBorder geometry; same decorative frame as upstream.
@@ -16,7 +19,7 @@ export function ItemArtwork(props: ItemArtworkProps) {
   return <ItemArtworkInstance key={props.image ?? ''} {...props}/>;
 }
 
-function ItemArtworkInstance({ image, name, icon, rarity, gameIcon }: ItemArtworkProps) {
+function ItemArtworkInstance({ image, name, icon, rarity, gameIcon, onEdit, editDisabled, spellMethod }: ItemArtworkProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [failed, setFailed] = useState(false);
@@ -27,8 +30,13 @@ function ItemArtworkInstance({ image, name, icon, rarity, gameIcon }: ItemArtwor
   const rarityClass = rarity ? ` rarity ${rarity.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : '';
   return (
     <div>
-      <div className={`item-image-container${rarityClass}`}>
-        {image && !failed ? (
+      <div className={`item-image-container${rarityClass}${spellMethod ? " spell-method method-"+(spellMethod === "limited" ? "innate" : spellMethod) : ""}`}>
+        {onEdit ? (
+          <button type="button" className={`item-image tidy-item-artwork-button tidy-item-artwork-edit${image && !failed ? '' : ' item-artwork-placeholder'}`} aria-label={`Editar arte de ${name}`} title="Editar arte" disabled={editDisabled} onClick={onEdit}>
+            {image && !failed ? <img src={image} alt={name} onError={() => setFailed(true)}/> : gameIcon ? <GameIcon name={gameIcon}/> : <i className={icon} aria-hidden="true"/>}
+            <i className="fas fa-pen tidy-item-artwork-edit-icon" aria-hidden="true"/>
+          </button>
+        ) : image && !failed ? (
           <button type="button" className="item-image tidy-item-artwork-button" aria-label={`Ver arte de ${name}`} onClick={open}><img src={image} alt={name} onError={() => setFailed(true)}/></button>
         ) : (
           <div className="item-image item-artwork-placeholder" role="img" aria-label={name}>
@@ -55,6 +63,7 @@ function ItemArtworkInstance({ image, name, icon, rarity, gameIcon }: ItemArtwor
         <div className="flexrow"><h2 id={titleId} className="flex1">{name}</h2><TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Fechar arte" title="Fechar arte" onClick={close}><i className="fas fa-times"/></TooltipButton></div>
         {viewing && image && (viewerFailed ? <p role="alert">Não foi possível carregar a arte.</p> : <img src={image} alt={name} onError={() => setViewerFailed(true)}/>)}
       </dialog>
+      {spellMethod && spellMethod !== 'spell' && <div className={`spell-method-text spell-method method-${spellMethod === 'limited' ? 'innate' : spellMethod}`}>{spellMethod === 'pact' ? 'Magia de Pacto' : spellMethod === 'atwill' ? 'À vontade' : 'Usos limitados'}</div>}
       {rarity && (
         <div className="item-rarity-container">
           <div className={`item-rarity-text${rarityClass}`}>{itemRarityLabel(rarity)}</div>

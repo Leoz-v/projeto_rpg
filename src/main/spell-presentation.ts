@@ -27,7 +27,8 @@ export function npcComponentExemption(description: string | undefined, note: str
   return undefined;
 }
 
-export function presentSpell(spell: Spell, includeDefinition = false, npc?: { level: number; modifier: number; exemption?: SpellComponentExemption }): SpellPresentation {
+export function presentSpell(spell: Spell, includeDefinition = false, npc?: { level: number; modifier: number; exemption?: SpellComponentExemption },
+  classes: readonly { id: string; name: string }[] = []): SpellPresentation {
   const { level, ritual, concentration, school, castingTime, range } = spell;
   const material = npc?.exemption ? undefined : spell.components.material;
   const components = npc?.exemption === 'all' ? 'Sem' : [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', material ? 'M' : ''].filter(Boolean).join(', ');
@@ -46,10 +47,12 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
     'damage' in part ? part.damage.flatMap(damage => Array.isArray(damage.type) ? damage.type : [damage.type]) : []))];
   return {
     level, ritual, concentration, school, castingTime, range, components,
+    classNames: [...new Set(spell.classes.map(id => classes.find(entry => entry.id === id)?.name ?? id))],
     ...(includeDefinition ? { definition: spell } : {}),
     duration: spell.duration, body: spell.description,
     ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
     ...(damageTypes.length ? { damageTypes } : {}),
+    ...(npc ? { npcDamage: parts.flatMap(part => 'damage' in part ? part.damage.map(({dice,type})=>({dice,type})) : []) } : {}),
     ...(conditions.length ? { conditionReferences: conditions } : {}),
     ...(target !== undefined ? { target } : {}),
     ...(material ? { materials: material, ...(spell.materialRequirements?.length ? { materialRequirements: spell.materialRequirements } : {}) } : {}),

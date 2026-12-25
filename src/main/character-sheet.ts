@@ -172,7 +172,7 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   for (const spell of compendium.spells) {
     if (spellIds.has(spell.id)) {
       const plan = planSpellMaterials(spell.materialRequirements ?? [], record.form && !record.form.keepItems ? undefined : record.inventory, id => compendium.items.find(item => item.id === id));
-      spellDetails[spell.id] = { ...presentSpell(spell, true),
+      spellDetails[spell.id] = { ...presentSpell(spell, true, undefined, compendium.classes),
         ...(plan.statuses.length ? { materialSupplies: plan.statuses, ...(plan.problem ? { materialProblem: plan.problem } : {}) } : {}) };
     }
   }
@@ -212,7 +212,7 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   });
   const progression = progressionSources(record, sheet, compendium);
   const featureReferences = featureConditionReferences(sheet);
-  return { sheet: { ...sheet, inventory }, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
+  return { sheet: { ...sheet, inventory }, names, details, pactClassIds: compendium.classes.filter(c => c.spellcasting?.progression === 'pact' && sheet.spellcasting.classes.some(entry => entry.classId === c.id)).map(c => c.id), ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

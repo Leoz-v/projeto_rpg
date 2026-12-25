@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { GameIcon } from '../../tidy/quadrone/components/GameIcon';
+import { activityIcon } from '../../tidy/quadrone/sheets/item/activity-table-presentation';
 import { useTabPanelActive } from '../../tidy/quadrone/components/TidyPersistentTab';
 import { useTidyContextMenu, type ContextMenuItem } from '../../tidy/quadrone/context-menu/FloatingContextMenu';
 import { TidyMenuButton } from '../../tidy/quadrone/context-menu/TidyMenuButton';
@@ -141,7 +143,7 @@ export function DeclarationSummary({value,node,root,field}: {value:JsonValue;nod
 
 /** Expandable Quadrone rows for nested grants, effects, spell parts, options,
  * and item declarations; no Foundry advancement or activity is fabricated. */
-export function DeclarationTable({node,root,value,change,disabled,issues,idPrefix,path,preview=false}: DeclarationProps & {preview?:boolean}) {
+export function DeclarationTable({node,root,value,change,disabled,issues,idPrefix,path,preview=false,spellActivities=false}: DeclarationProps & {preview?:boolean;spellActivities?:boolean}) {
   const list=Array.isArray(value)?value:EMPTY_DECLARATIONS;
   const schema=resolve(node,root);
   const child=itemsOf(schema);
@@ -151,6 +153,7 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
   const [expanded,setExpanded]=useState<number|null>(null);
   const [adding,setAdding]=useState(false);
   const [epoch,setEpoch]=useState(0);
+  const [tableOpen,setTableOpen]=useState(true);
   const active=useTabPanelActive();
   const {openMenu}=useTidyContextMenu();
   const {useContextMenu}=useTidySettings();
@@ -180,19 +183,19 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
     if(!editable||full) return;
     change([...list,seed(initialDeclaration(variant,root),path)]);setExpanded(list.length);setAdding(false);
   };
-  return <section className="tidy-table declaration-table" aria-label={title}>
+  return <section className={`tidy-table declaration-table${spellActivities?' spell-native-activities':''}`} aria-label={title}>
     <header className="tidy-table-header-row theme-dark">
-      <div className="tidy-table-header-cell header-label-cell primary"><h3>{title} <span className="table-header-count">{list.length}</span></h3></div>
+      <div className="tidy-table-header-cell header-label-cell primary"><h3>{spellActivities?<button type="button" className="unbutton spell-activity-heading" aria-expanded={tableOpen} onClick={()=> { setTableOpen(v=>!v); }}><i className={'fas fa-chevron-'+(tableOpen?'down':'right')} aria-hidden="true"/> Atividades <span className="table-header-count">{list.length}</span></button>:<>{title} <span className="table-header-count">{list.length}</span></>}</h3></div>
       {!preview&&<TooltipButton type="button" className="button button-borderless button-icon-only" title={'Adicionar em '+title} aria-label={'Adicionar em '+title}
-        disabled={!editable||!child||full} onClick={()=>{if(!child)return;if(choices)setAdding(v=>!v);else add(child);}}><i className="fas fa-plus" aria-hidden="true"/></TooltipButton>}
+        disabled={!editable||!child||full} onClick={()=>{if(!child)return;setTableOpen(true);if(choices)setAdding(v=>!v);else add(child);}}><i className="fas fa-plus" aria-hidden="true"/></TooltipButton>}
     </header>
-    {adding&&editable&&choices&&!full&&<div className="definition-create-row">
+    {tableOpen&&adding&&editable&&choices&&!full&&<div className="definition-create-row">
       <label>Tipo a adicionar<select aria-label="Tipo a adicionar" value="" onChange={e=>{const variant=choices.variants[Number(e.target.value)];if(e.target.value!==''&&variant)add(variant);}}>
         <option value="">Escolha…</option>{choices.variants.map((variant,i)=><option key={i} value={i}>{variantLabel(variant,choices.discriminator,i)}</option>)}
       </select></label>
       <TooltipButton type="button" className="button button-borderless button-icon-only" title="Cancelar inclusão" aria-label="Cancelar inclusão" onClick={()=>{setAdding(false);}}><i className="fas fa-xmark" aria-hidden="true"/></TooltipButton>
     </div>}
-    <div className="item-table-body">
+    {tableOpen&&<div className="item-table-body">
       {!list.length&&<p className="empty-state-container">Nenhum item.</p>}
       {list.map((row,index)=>{
         const invalid=[...issues.keys()].some(issue=>issue===key+'.'+String(index)||issue.startsWith(key+'.'+String(index)+'.'));
@@ -207,25 +210,26 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
           {id:'down',label:'Descer',icon:'fas fa-arrow-down',disabled:index===list.length-1,onSelect:()=>{mutate('move',index,row,1);}},
           {id:'remove',label:'Remover',icon:'fas fa-trash',group:'danger',danger:true,onSelect:()=>{mutate('remove',index,row);}},
         ];
-        const menu=(event:Parameters<typeof openMenu>[0])=>{if(current.current.editable&&current.current.list===list)openMenu(event,actions);};
+        const menu=(event:Parameters<typeof openMenu>[0])=>{if(current.current.list!==list)return;if(current.current.editable)openMenu(event,actions);else if(preview&&spellActivities)openMenu(event,[{id:'inspect',label:'Ver configuração',icon:'fas fa-eye',onSelect:()=> { setExpanded(index); }}]);};
         return <div className="tidy-table-row-container" key={String(epoch)+':'+String(index)}>
-          <div className="tidy-table-row definition-level-row native-declaration-row" onContextMenu={editable&&useContextMenu?menu:undefined}>
+          <div className="tidy-table-row definition-level-row native-declaration-row" onContextMenu={(editable||preview&&spellActivities)&&useContextMenu?menu:undefined}>
             <button type="button" className="unbutton primary item-label text-cell definition-declaration-name" aria-label={label} aria-invalid={invalid||undefined} aria-expanded={open} onClick={()=>{setExpanded(open?null:index);}}>
-              <i className={declarationIcon(row)+' definition-declaration-icon'} aria-hidden="true"/>
-              <span className="definition-declaration-text"><span>{label}</span>{invalid&&<span className="color-text-warning"> · com erro</span>}{badges.length>0&&<span className="font-default-small color-text-lighter definition-declaration-meta">{badges.join(' · ')}</span>}</span><i className={'fas fa-angle-'+(open?'down':'right')} aria-hidden="true"/>
+              {spellActivities?<span className="spell-activity-icon">{isObject(row)&&row.kind==='heal'?<i className="fas fa-heart" aria-hidden="true"/>:<GameIcon name={activityIcon(isObject(row)&&typeof row.kind==='string'?row.kind:'')}/>}</span>:<i className={declarationIcon(row)+' definition-declaration-icon'} aria-hidden="true"/>}
+              <span className="definition-declaration-text"><span>{label}</span>{invalid&&<span className="color-text-warning"> · com erro</span>}{badges.length>0&&!spellActivities&&<span className="font-default-small color-text-lighter definition-declaration-meta">{badges.join(' · ')}</span>}</span>{!spellActivities&&<i className={'fas fa-angle-'+(open?'down':'right')} aria-hidden="true"/>}
             </button>
             {!preview&&<>
-              <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Subir '+label} title="Subir" disabled={!editable||index===0} onClick={()=>{mutate('move',index,row,-1);}}><i className="fas fa-arrow-up" aria-hidden="true"/></TooltipButton>
+              {(!spellActivities||!useContextMenu)&&<><TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Subir '+label} title="Subir" disabled={!editable||index===0} onClick={()=>{mutate('move',index,row,-1);}}><i className="fas fa-arrow-up" aria-hidden="true"/></TooltipButton>
               <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Descer '+label} title="Descer" disabled={!editable||index===list.length-1} onClick={()=>{mutate('move',index,row,1);}}><i className="fas fa-arrow-down" aria-hidden="true"/></TooltipButton>
-              <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Remover '+label} title="Remover" disabled={!editable} onClick={()=>{mutate('remove',index,row);}}><i className="fas fa-trash" aria-hidden="true"/></TooltipButton>
+              <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Remover '+label} title="Remover" disabled={!editable} onClick={()=>{mutate('remove',index,row);}}><i className="fas fa-trash" aria-hidden="true"/></TooltipButton></>}
               {useContextMenu?<TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de '+label} title="Opções" disabled={!editable} onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>:duplicable&&<TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Duplicar '+label} title="Duplicar" disabled={!editable} onClick={()=>{mutate('duplicate',index,row);}}><i className="fas fa-copy" aria-hidden="true"/></TooltipButton>}
             </>}
+            {preview&&spellActivities&&useContextMenu&&<TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de '+label} title="Opções" onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}
           </div>
           {open&&<div className="definition-level-fields">{preview?<DeclarationSummary value={row} node={child} root={root}/>:child&&<NativeDeclarationEditor node={child} root={root} value={row} path={[...path,index]} label={label} bare disabled={disabled} issues={issues} idPrefix={idPrefix}
             change={next=>{if(editable)change(list.map((old,i)=>i===index?next:old));}}/>}</div>}
         </div>;
       })}
-    </div>
+    </div>}
     <FieldErrors issues={issues} path={path} idPrefix={idPrefix}/>
   </section>;
 }

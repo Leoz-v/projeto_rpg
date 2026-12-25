@@ -94,6 +94,7 @@ describe('monsterBlock', () => {
       presentation: { level: 3, school: 'evocation', resolutions: [{ kind: 'save', saveAbility: 'dex' }] },
     });
     expect(entry?.presentation?.body).toContain('Fire damage');
+    expect(entry?.presentation?.classNames).toEqual(expect.arrayContaining(['Sorcerer', 'Wizard']));
     expect(entry?.presentation?.definition).toBeUndefined();
   });
   it('projects explicit component exceptions and structured target counts', () => {

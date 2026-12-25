@@ -13,7 +13,7 @@ import { ItemEffectsTab } from './item/ItemEffectsTab';
 import type { TidyItemActivity, TidyItemSheetData, TidyItemSubtype } from '../host-api';
 import { ItemAdvancementTab } from './item/ItemAdvancementTab';
 import { ItemActivitiesTab } from './item/ItemActivitiesTab';
-import { ItemPresentationSidebar, ItemPresentationSubtitle, ItemPresentationUses, ItemPropertyPills } from './item/ItemPresentation';
+import { ItemPresentationSidebar, ItemPresentationSubtitle, ItemPresentationUses, ItemPropertyPills, SpellSchoolEmblem, SpellClassList } from './item/ItemPresentation';
 import { itemArtworkIcon } from './item/item-presentation';
 import { useTidyTheme } from '../theme/engine';
 import type { EmbeddedThemeParent } from '../theme/types';
@@ -23,6 +23,7 @@ import { SheetWindow } from './SheetWindow';
 import { ItemArtwork } from './item/ItemArtwork';
 import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
 import { useTidySettings, useTidySettingsStore } from '../settings/store';
+import { SpellReferenceDetails } from './item/SpellDetailsLayout';
 import { ItemSubtypeDetails } from './item/ItemSubtypeDetails';
 import { itemSheetTabs } from './item/item-tab-presentation';
 import { TidyTabs } from '../components/TidyTabs';
@@ -41,6 +42,7 @@ export interface NativeItemDefinitionEditor {
   initiallyUnlocked?: boolean;
   nameReadOnly?: boolean;
   artworkControls?: ReactNode;
+  onChooseArtwork?: () => void;
   counts?: Partial<Record<'activities' | 'advancement' | 'effects', number>>;
   onNameChange: (name: string) => void;
   panels: Partial<Record<'description' | 'details' | 'activities' | 'advancement' | 'effects', ReactNode>>;
@@ -79,6 +81,9 @@ export interface TidyItemSheetProps {
   renderActivityControls?: (activity: TidyItemActivity) => ReactNode;
   /** Edit local organization without granting permission to mutate a compendium definition. */
   referenceEditor?: { controls: ReactNode; onExit: () => void } | undefined;
+  referencePreparation?: ReactNode;
+  /** Direct Quadrone sidebar section controls; authority stays in the reference owner. */
+  onReferenceSection?: (kind: 'sheet' | 'actions') => void;
   floating?: boolean;
   onClose: () => void;
   api?: ProjetoRpgTidyApi;
@@ -179,6 +184,8 @@ function ItemSheetInstance({
   onUseActivity,
   renderActivityControls,
   referenceEditor,
+  referencePreparation,
+  onReferenceSection,
   floating = false,
   onClose,
   api = tidy5eProjetoRpgApi,
@@ -213,6 +220,7 @@ function ItemSheetInstance({
   useTidyTheme(themeTarget);
 
   const meta = item.customKind ? { ...SUBTYPE_META[item.subtype], ...item.customKind } : SUBTYPE_META[item.subtype];
+  const isSpell = item.subtype === 'spell' && !item.customKind;
   const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
   const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null || nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null);
 
@@ -267,6 +275,37 @@ function ItemSheetInstance({
     catch { setCopyStatus('Não foi possível copiar o nome.'); }
   };
   const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
+  const renderReferenceBlock = (group: NonNullable<TidyItemSheetData['reference']>['sidebar'][number]) => {
+    const spellFacts = isSpell && group.title === 'Magia';
+    const sections = isSpell && group.title === 'Seções';
+    return <section key={group.title} className={`tidy-item-reference-block${spellFacts ? ' tidy-spell-facts' : ''}`} aria-label={group.title}>
+      <h4>{group.title}</h4>
+      {sections ? <ul className="pills stacked tidy-spell-section-pills">{group.rows.map(({label,value},index) => <li key={label ?? index}>
+        {onReferenceSection ? <button type="button" className="pill interactive centered" aria-label={`Alterar seção: ${label ?? value}`} onClick={()=>onReferenceSection(label === 'Ações' ? 'actions' : 'sheet')}><span className="text-normal">{label}</span> <strong>{value}</strong></button>
+          : <span className="pill centered"><span className="text-normal">{label}</span> <strong>{value}</strong></span>}
+      </li>)}</ul> : <dl>{group.rows.map(({ label, value }, index) => <div key={label ?? index}>
+        {label && <dt>{label}: </dt>}<dd>{value}{spellFacts && label === 'Componentes' && typeof item.details?.materials === 'string' && item.details.materials && <> <em className="materials">({item.details.materials})</em></>}{spellFacts && label === 'Tempo de conjuração' && item.details?.ritual === true && !/ritual/i.test(value) ? ', Ritual' : ''}{spellFacts && label === 'Duração' && item.details?.concentration === true && !/concentra/i.test(value) ? ' · Concentração' : ''}</dd>
+      </div>)}</dl>}
+    </section>;
+  };
+  const headerIdentity = <>
+        <div className="item-name-wrapper flexrow">
+          {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
+              aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}
+              onChange={e => nativeDefinitionEditor.onNameChange(e.target.value)} />
+          ) : unlocked && onChange ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
+          ) : (
+            <h1 className="document-name" aria-label={item.name}><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
+          )}
+        </div>
+        <span className="sr-only" role="status">{copyStatus}</span>
+        {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
+        <div className="subtitle">{item.identified === false && <span className="color-text-gold">Não identificado · </span>}<ItemPresentationSubtitle item={item} fallback={meta.label}/>{!isSpell && item.reference?.source && <span> · {item.reference.source}</span>}</div>
+  </>;
 
   return (
     <SheetWindow
@@ -285,7 +324,8 @@ function ItemSheetInstance({
       }}
       canEdit={canEdit && onChange !== undefined || !!referenceEditor || !!nativeDefinitionEditor}
       unlocked={item.reference ? referenceUnlocked : unlocked || nativeUnlocked}
-      editInSidebar={!!item.reference}
+      editInSidebar={!!item.reference || isSpell}
+      itemHeaderLabel={isSpell && item.spellHeader?.publication ? <div className="tidy-spell-publication" title={item.spellHeader.publication}>{item.spellHeader.publication}</div> : undefined}
       onToggleUnlocked={() => {
         if (editMode) referenceEditor?.onExit();
         setUnlocked((u) => !u);
@@ -295,7 +335,8 @@ function ItemSheetInstance({
       onClose={onClose}
     >
       <aside className="sidebar theme-dark">
-        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} />
+        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} spellMethod={item.spellHeader?.method}
+          {...(isSpell && nativeUnlocked && nativeDefinitionEditor?.onChooseArtwork ? { onEdit: nativeDefinitionEditor.onChooseArtwork, editDisabled: nativeDefinitionEditor.disabled } : {})} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
         {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
@@ -308,38 +349,28 @@ function ItemSheetInstance({
         </ul>
         {/* Sidebar.svelte: portrait, item state, subtype block, offense, and section assignment. */}
         {item.reference && <div className="tidy-item-reference-summary">
-          {item.reference.preparation && <div className="pill tidy-item-reference-pill"><i className="fa-solid fa-book" aria-hidden="true" /> {item.reference.preparation}</div>}
-          {item.reference.sidebar.map(group => <section key={group.title} className="tidy-item-reference-block" aria-label={group.title}>
-            <h4>{group.title}</h4>
-            <dl>{group.rows.map(({ label, value }, index) => <div key={label ?? index}>
-              {label && <dt>{label}: </dt>}<dd>{value}</dd>
-            </div>)}</dl>
-          </section>)}
+          {referencePreparation ?? (item.reference.preparation && <div className="pill tidy-item-reference-pill"><i className="fa-solid fa-book" aria-hidden="true" /> {item.reference.preparation}</div>)}
+          {item.reference.sidebar.filter(group => !isSpell || group.title !== 'Seções').map(renderReferenceBlock)}
+          {isSpell && item.reference.source && !item.reference.sidebar.some(group => group.rows.some(row => row.label === 'Origem')) && <section className="tidy-spell-source" aria-label="Origem da magia">
+            <h4>{item.spellHeader?.sourceItem ? 'Item de origem' : 'Origem'}</h4><ul className="pills stacked"><li className="pill centered">{item.reference.source}</li></ul>
+          </section>}
+          {item.reference.sidebar.filter(group => isSpell && group.title === 'Seções').map(renderReferenceBlock)}
           {referenceUnlocked && <div className="tidy-item-reference-editor" role="group" aria-label="Edição da referência">{referenceEditor?.controls}</div>}
         </div>}
         <ItemPresentationSidebar item={item} />
+        {isSpell && !item.reference && !!item.spellHeader?.baseDamage?.length && renderReferenceBlock({title:'Ataque / Dano',rows:item.spellHeader.baseDamage})}
         <ItemPropertyPills properties={item.properties}/>
       </aside>
 
       <main ref={contentRef} className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
-        <div className="item-name-wrapper flexrow">
-          {nativeUnlocked && nativeDefinitionEditor && !nativeDefinitionEditor.nameReadOnly ? (
-            <input type="text" className="document-name" aria-label="Nome do item"
-              disabled={nativeDefinitionEditor.disabled} value={nativeDefinitionEditor.name}
-              aria-invalid={nativeDefinitionEditor.nameError ? true : undefined} aria-describedby={nativeDefinitionEditor.nameError ? sheetElementId+'-name-error' : undefined}
-              onChange={e => nativeDefinitionEditor.onNameChange(e.target.value)} />
-          ) : unlocked && onChange ? (
-            <input type="text" className="document-name" aria-label="Nome do item"
-              value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
-          ) : (
-            <h1 className="document-name" aria-label={item.name}><button type="button" className="unbutton tidy-item-name-copy" title="Copiar nome do item" aria-label={'Copiar nome: ' + item.name} onClick={() => { void copyName(); }}>{item.name}</button></h1>
-          )}
-        </div>
-        <span className="sr-only" role="status">{copyStatus}</span>
-        {nativeUnlocked && nativeDefinitionEditor?.nameError && <p className="error" id={sheetElementId+'-name-error'}>{nativeDefinitionEditor.nameError}</p>}
-        <div className="subtitle">{item.identified === false && <span className="color-text-gold">Não identificado · </span>}<ItemPresentationSubtitle item={item} fallback={meta.label}/>{item.reference?.source && <span> · {item.reference.source}</span>}</div>
+        {isSpell ? <div className="sheet-header tidy-spell-header">
+          <div className="identity-info">{headerIdentity}</div>
+          {!nativeUnlocked && !referenceUnlocked && !unlocked && <SpellSchoolEmblem item={item}/>}
+        </div> : headerIdentity}
         <div className="item-header-summary">
           <ItemPresentationUses item={item}/>
+          {isSpell && item.spellHeader?.uses && <div className="tidy-spell-resources" aria-label="Usos da magia" title={item.spellHeader.uses.recovery}><i className="fas fa-bolt color-text-gold" aria-hidden="true"/><span className="font-data-medium">{item.spellHeader.uses.available ?? '—'}/{item.spellHeader.uses.max}</span><span className="font-label-medium">{item.spellHeader.uses.recovery}</span></div>}
+          {isSpell && item.spellHeader?.sharedUses && <div className="tidy-spell-resources" aria-label="Reserva compartilhada" title={item.spellHeader.sharedUses.recovery}><i className="fas fa-bolt color-text-gold" aria-hidden="true"/><span className="font-data-medium">{item.spellHeader.sharedUses.available ?? '—'}/{item.spellHeader.sharedUses.max}</span><span className="font-label-medium">{item.spellHeader.sharedUses.recovery}</span></div>}
           {item.price && (
             <ItemHeaderSummary field="price" label="Valor" onJump={detailsAvailable ? jumpTo : undefined}>
               <i className="fas fa-coins color-text-gold" />
@@ -361,8 +392,9 @@ function ItemSheetInstance({
             </ItemHeaderSummary>
           )}
         </div>
+        {isSpell && <SpellClassList item={item}/>}
           <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={id => { setShowDetails(false); setJump(null); setActiveTab(id); onTabChange?.(id); }}
-            cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference} />
+            cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference && !isSpell} />
         <hr className="golden-fade" />
         {definitionStatusPanel}
         {nativeDefinitionEditor?.controls}
@@ -430,7 +462,7 @@ function ItemSheetInstance({
               <div {...tabPanelAttributes('details', selectedTab === 'details', 'tidy-tab details')}>
                 <div className="tab-content">
                   {instanceDetails != null && <div className="tidy-owned-details">{instanceDetails}</div>}
-                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : <><ItemSubtypeDetails
+                  {nativeUnlocked && nativeDefinitionEditor?.panels.details != null ? nativeDefinitionEditor.panels.details : isSpell && !unlocked ? (nativeDefinitionEditor?.previews?.details ?? definitionPreview?.previews?.details ?? <SpellReferenceDetails item={item}/>) : <><ItemSubtypeDetails
                     subtype={item.subtype}
                     physicalSummary={item}
                     knownOnly={!!nativeDefinitionEditor || !!definitionPreview || instanceDetails != null}
@@ -454,7 +486,7 @@ function ItemSheetInstance({
                 {nativeUnlocked ? nativeDefinitionEditor?.panels.activities : nativeDefinitionEditor?.previews?.activities ?? definitionPreview?.previews?.activities}
               </div></div> : <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
                 unlocked={unlocked} theme={theme} onChange={onChange} onUseActivity={onUseActivity}
-                renderActivityControls={renderActivityControls} />}
+                renderActivityControls={renderActivityControls} compactSpell={isSpell} />}
             </TidyPersistentTab>
 
             <TidyPersistentTab active={selectedTab === 'advancement'} available={tabs.some(tab => tab.id === 'advancement')}>

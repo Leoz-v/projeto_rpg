@@ -180,10 +180,11 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
   };
   if (!editor.project) return <CreaturePreviewSheet definition={result.ok ? result.payload.definition : undefined} panel={panel} isGm onClose={close} />;
   if (!native) return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel} onClose={close} />;
-  const projected = editor.project(result.ok ? draft : record.definition as unknown as JsonValue, refs);
+  const projected = editor.project(result.ok || record.kind === 'spell' ? draft : record.definition as unknown as JsonValue, refs);
   const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
     ...(typeof object.description === 'string' ? { description: object.description } : {}),
-    ...(artwork ? {image:'vtt-asset://'+artwork} : {}) };
+    ...(artwork ? {image:'vtt-asset://'+artwork} : {}),
+    ...(record.kind === 'spell' ? { spellHeader: { ...projected.spellHeader, publication: record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho' } } : {}) };
   const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
   const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || groups.some(group => group.tab === tab));
   const fields = {kind: record.kind, root, draft, change, disabled: busy || conflict, issues, idPrefix};
@@ -199,6 +200,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
       <button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{void chooseArtwork();}}>{artwork?'Trocar arte':'Escolher arte'}</button>
       {artwork&&<button type="button" className="button button-secondary" disabled={fields.disabled} onClick={()=>{stageArtwork(null);}}>Remover arte própria</button>}
     </div>,
+    ...(record.kind === 'spell' ? { onChooseArtwork: () => { if (!fields.disabled) void chooseArtwork(); } } : {}),
     disabled: fields.disabled, name: typeof object.name === 'string' ? object.name : '', counts,
     ...(nameError ? { nameError } : {}),
     onNameChange: name => { if (!fields.disabled) change({...object, name}); },

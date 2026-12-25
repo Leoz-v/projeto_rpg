@@ -9,6 +9,9 @@ describe('native item presentation', () => {
     expect(itemArtworkIcon(spell)).toBe('evocation');
     expect(itemSubtitle(spell, 'Magia')).toBe('Truque · Evocação');
     expect(itemSchool('unknown')).toBeUndefined();
+    expect(itemSubtitle({ ...spell, subtitle: 'Truque · Evocation' }, 'Magia')).toBe('Truque · Evocação');
+    expect(itemSubtitle({ ...spell, details: { level: 4, baseLevel: 3, school: 'evocation' } }, 'Magia')).toBe('3º círculo · Evocação (conjurada no 4º círculo)');
+    expect(itemSubtitle({ ...spell, details: { level: 0, school: 'unknown' } }, 'Magia')).toBe('Truque');
   });
   it('preserves real zero values and omits absent armor facts', () => {
     const armor: TidyItemSheetData = { id: 'armor', name: 'Test', subtype: 'equipment', details: { armorType: 'heavy', baseAc: 16, maxDex: 0 } };

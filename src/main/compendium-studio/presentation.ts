@@ -2,6 +2,7 @@ import type { CharacterSheetView, ItemSummary, MonsterBlockView, MonsterSummary,
 import type { ContentCatalog, ContentKind } from '../../shared/protocol/content';
 import type { StudioArtwork } from '../../shared/protocol/studio-packages';
 
+export type SpellPublicationLookup = (id: string) => string | undefined;
 export type ArtworkLookup = (kind: ContentKind, id: string, name?: string) => StudioArtwork | undefined;
 /** Explicit published campaign artwork takes priority over packaged defaults. */
 export function campaignArtworkLookup(content: ContentCatalog | undefined, fallback: ArtworkLookup): ArtworkLookup {
@@ -16,13 +17,14 @@ export function artworkUrl(art: StudioArtwork | undefined): string | undefined {
   const hash = art?.image ?? art?.token ?? art?.variants?.[0];
   return hash ? 'vtt-asset://' + hash : undefined;
 }
-function spellArtwork(presentation: SpellPresentation | undefined, id: string, lookup: ArtworkLookup, name?: string): SpellPresentation | undefined {
+function spellArtwork(presentation: SpellPresentation | undefined, id: string, lookup: ArtworkLookup, name?: string, publicationOf?: SpellPublicationLookup): SpellPresentation | undefined {
   const image = artworkUrl(lookup('spell', id, name));
-  return presentation && image ? { ...presentation, image } : presentation;
+  const publication = publicationOf?.(id);
+  return presentation ? { ...presentation, ...(image ? {image} : {}), ...(publication ? {publication} : {}) } : undefined;
 }
-export function decorateCharacterArtwork(view: CharacterSheetView, lookup: ArtworkLookup): CharacterSheetView {
+export function decorateCharacterArtwork(view: CharacterSheetView, lookup: ArtworkLookup, publicationOf?: SpellPublicationLookup): CharacterSheetView {
   const spellDetails = view.spellDetails && Object.fromEntries(Object.entries(view.spellDetails).map(([id, spell]) => [
-    id, spellArtwork(spell, id, lookup, view.names[id]) ?? spell,
+    id, spellArtwork(spell, id, lookup, view.names[id],publicationOf) ?? spell,
   ]));
   const inventoryDetails = view.inventoryDetails && Object.fromEntries(Object.entries(view.inventoryDetails).map(([id, item]) => {
     const image = item.image ?? artworkUrl(lookup('item', item.definition.id, item.definition.name))
@@ -35,7 +37,7 @@ export function decorateCharacterArtwork(view: CharacterSheetView, lookup: Artwo
   });
   return { ...view, ...(spellDetails ? { spellDetails } : {}), ...(inventoryDetails ? { inventoryDetails } : {}), ...(progressionSources ? { progressionSources } : {}) };
 }
-export function decorateMonsterArtwork(block: MonsterBlockView | null, lookup: ArtworkLookup): MonsterBlockView | null {
+export function decorateMonsterArtwork(block: MonsterBlockView | null, lookup: ArtworkLookup, publicationOf?: SpellPublicationLookup): MonsterBlockView | null {
   if (!block) return null;
   const art = lookup('creature', block.creature.id, block.creature.name);
   const portrait = art?.image;
@@ -43,20 +45,20 @@ export function decorateMonsterArtwork(block: MonsterBlockView | null, lookup: A
   return {
     ...block, ...(portrait ? { artwork: portrait } : {}), ...(tokenArtwork ? { tokenArtwork } : {}),
     spells: block.spells.map(entry => {
-      const presentation = spellArtwork(entry.presentation, entry.spellId, lookup, entry.name);
+      const presentation = spellArtwork(entry.presentation, entry.spellId, lookup, entry.name,publicationOf);
       return presentation ? { ...entry, presentation } : entry;
     }),
   };
 }
-export function decorateNpcDefenses(defenses: NpcDefenseView | null, lookup: ArtworkLookup): NpcDefenseView | null {
+export function decorateNpcDefenses(defenses: NpcDefenseView | null, lookup: ArtworkLookup, publicationOf?: SpellPublicationLookup): NpcDefenseView | null {
   const resolved = defenses?.resolved;
   if (!defenses || !resolved) return defenses;
-  const block = decorateMonsterArtwork(resolved.block, lookup);
+  const block = decorateMonsterArtwork(resolved.block, lookup, publicationOf);
   return block ? { ...defenses, resolved: { ...resolved, block } } : defenses;
 }
-export function decorateSpellCatalog(entries: SpellCatalogEntry[], lookup: ArtworkLookup): SpellCatalogEntry[] {
+export function decorateSpellCatalog(entries: SpellCatalogEntry[], lookup: ArtworkLookup, publicationOf?: SpellPublicationLookup): SpellCatalogEntry[] {
   return entries.map(entry => {
-    const presentation = spellArtwork(entry.presentation, entry.id, lookup, entry.name);
+    const presentation = spellArtwork(entry.presentation, entry.id, lookup, entry.name,publicationOf);
     return presentation ? { ...entry, presentation } : entry;
   });
 }

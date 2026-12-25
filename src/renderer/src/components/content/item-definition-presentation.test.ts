@@ -48,6 +48,8 @@ describe('native definition presentation', () => {
     const spell = SPELL_EDITOR.project?.({ id:'test_spell',name:'Magia',level:0,school:'evocation',castingTime:'Action',range:'60 feet',duration:'Instantaneous',components:{verbal:true,somatic:false},concentration:false,ritual:false,classes:['wizard'],description:'Test',resolution:[],area:{shape:'sphere',radius:20} }, { ...EMPTY_REFS, classes: [{id:'wizard',name:'Mago'}] });
     expect(spell?.details?.classes).toBe('Mago');
     expect(spell?.details?.area).toBe('Esfera: 20 ft');
+    const unfinished = SPELL_EDITOR.project?.({id:'test_spell',name:'Magia',level:3,school:'illusion',classes:['wizard'],description:'',castingTime:''}, {...EMPTY_REFS, classes:[{id:'wizard',name:'Mago'}]});
+    expect(unfinished?.details).toMatchObject({ level:3, school:'ill', classes:'Mago' });
   });
   it('lists only explicitly granted movement and senses', () => {
     const species = SPECIES_EDITOR.project?.({ id:'test_species', name:'Espécie', description:'Test', creatureType:'humanoid', sizes:['medium'], speed:30, levels:[{level:1,grants:[{kind:'effect',effect:{type:'grant_speed',speed:'fly',value:30}},{kind:'effect',effect:{type:'grant_sense',sense:'blindsight',range:10}}]}] });

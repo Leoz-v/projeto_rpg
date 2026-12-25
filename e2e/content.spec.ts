@@ -161,7 +161,7 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
 });
 
-test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }) => {
+test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }, info) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   await createHomebrewDraft(gm, 'spell', 'Explosão', 'Fireball');
@@ -171,6 +171,12 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
 
   const sheet = gm.page.getByRole('dialog', { name: 'Explosão', exact: true });
   const editor = sheet.getByRole('region', { name: 'Editar magia' });
+  await expect(editor.getByRole('combobox',{name:'Círculo da magia'})).toHaveValue('3');
+  await expect(editor.getByRole('checkbox',{name:'Material',exact:true})).toBeChecked();
+  await expect(editor.getByLabel('Componente material',{exact:true})).toHaveValue(/bat guano/);
+  await sheet.getByTitle('Mudar para tema claro').click();
+  await expect(sheet).toHaveClass(/theme-light/);
+  await sheet.screenshot({path:info.outputPath('spell-details-editor-light.png')});
   // As classes aparecem pelo nome, não pelo identificador.
   const classes = editor.getByRole('group', { name: 'Classes', exact: true });
   await expect(classes.getByLabel('Wizard')).toBeChecked();
@@ -178,6 +184,8 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await classes.getByLabel('Cleric').check();
   // A aparência no mapa (nota 0278): os rótulos em português e o seletor de cor.
   await editor.getByRole('tab', { name: /^Atividades/ }).click();
+  await sheet.screenshot({path:info.outputPath('spell-activities-editor-light.png')});
+  await editor.getByText('Configuração adicional da magia',{exact:true}).click();
   await editor.getByRole('button', { name: 'Adicionar Animação no mapa', exact: true }).click();
   const animation = editor.getByRole('group', { name: 'Animação no mapa', exact: true });
   await animation.getByRole('button', { name: 'Adicionar Movimento', exact: true }).click();
@@ -192,6 +200,7 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await damage.getByRole('button', { name: 'Fogo', exact: true }).click();
   await damage.getByLabel('Dados', { exact: true }).fill('9d6');
   await damage.getByLabel('Somar modificador de conjuração', { exact: true }).check();
+  await sheet.screenshot({path:info.outputPath('spell-activity-expanded-light.png')});
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
     revision: 2, definition: { classes: ['cleric', 'wizard'], animation: { motion: 'impact_only', look: 'cold', color: '#00ff80' }, resolution: [{kind:'save',damage:[{dice:'9d6',type:'fire',perSlot:'1d6',addModifier:true}]}] },
@@ -199,6 +208,37 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
+});
+
+test('spell material rows edit real stock requirements without losing the component text', async ({ hostedTable: { gm } }, info) => {
+  const created=await gm.page.evaluate(()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
+    kind:'content.create',data:{content:{kind:'spell',definition:{id:'homebrew_vigilia',name:'Luz de vigília',level:1,school:'evocation',
+      castingTime:'1 minute',range:'Touch',duration:'1 hour',components:{verbal:true,somatic:true,material:'Two candles'},concentration:false,ritual:true,
+      classes:['cleric'],description:'A small light marks the vigil.',resolution:[]}}}
+  }));
+  expect(created).toMatchObject({ok:true,value:{status:'applied'}});
+  await openTool(gm,'Compêndio');
+  await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
+  const hub=gm.page.getByRole('dialog',{name:'Homebrew',exact:true});
+  await hub.getByRole('button',{name:'Editar: Luz de vigília',exact:true}).click();
+  const sheet=gm.page.getByRole('dialog',{name:'Luz de vigília',exact:true});
+  const editor=sheet.getByRole('region',{name:'Editar magia',exact:true});
+  await sheet.getByTitle('Mudar para tema claro').click();
+  await editor.getByRole('button',{name:'Vincular suprimento',exact:true}).click();
+  const row=editor.getByRole('group',{name:'Suprimento 1',exact:true});
+  await row.getByLabel('Item do estoque',{exact:true}).selectOption({label:'Candle'});
+  await row.getByLabel('Qtd.',{exact:true}).fill('2');
+  await row.getByRole('checkbox',{name:'Consumido',exact:true}).check();
+  await expect(editor.getByRole('checkbox',{name:'Material',exact:true})).toBeDisabled();
+  await expect(editor.getByLabel('Componente material',{exact:true})).toHaveValue('Two candles');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(async()=>Object.values((await stateOf(gm)).content??{}).find(entry=>entry.definition.id==='homebrew_vigilia')).toMatchObject({
+    revision:2,definition:{components:{material:'Two candles'},materialRequirements:[{itemId:'candle',quantity:2,costGp:0,consumed:true}]}
+  });
+  await editor.getByRole('region',{name:'Suprimentos materiais',exact:true}).scrollIntoViewIfNeeded();
+  await sheet.screenshot({path:info.outputPath('spell-materials-editor-light.png')});
+  await row.getByRole('button',{name:'Remover suprimento 1',exact:true}).click();
+  await expect(editor.getByRole('checkbox',{name:'Material',exact:true})).toBeEnabled();
 });
 
 test('GM edits a feat description and a real native grant, then publishes the definition', async ({ table: { gm, player } }) => {

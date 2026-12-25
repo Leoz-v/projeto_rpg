@@ -219,7 +219,7 @@ export function CompendiumEntrySheet({
       {loaded.kind === 'npc' ? (
         <TidyNpcSheet block={loaded.block} isGm={isGm} onClose={onClose} />
       ) : (
-        <TidyItemSheet item={loaded.data} canEdit={false} shareDescription={target.origin === 'compendium' && loaded.payload && ['item','spell','feat'].includes(loaded.payload.kind) ? () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(loaded.data) } }) : undefined} {...(preview ? { definitionPreview: preview } : {})} onClose={onClose} />
+        <TidyItemSheet item={loaded.data.subtype === 'spell' ? {...loaded.data, spellHeader:{...loaded.data.spellHeader,publication:target.origin==='studio' ? target.detail.sourcePack : view.state.compendiumPackages?.find(pkg=>pkg.revision===target.entry.studioRevision)?.title ?? (target.entry.source==='srd'?'SRD 5.2.1':'Homebrew')}} : loaded.data} canEdit={false} shareDescription={target.origin === 'compendium' && loaded.payload && ['item','spell','feat'].includes(loaded.payload.kind) ? () => sendIntent({ kind: 'chat.message', data: { text: itemSheetChatMessage(loaded.data) } }) : undefined} {...(preview ? { definitionPreview: preview } : {})} onClose={onClose} />
       )}
     </TidySettingsScope>,
     document.body,

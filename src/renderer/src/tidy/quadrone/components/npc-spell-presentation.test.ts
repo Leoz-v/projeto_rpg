@@ -7,13 +7,13 @@ const base: MonsterSpellEntry = {
   spellId: 'fireball', name: 'Fireball', level: 4, concentration: false, structured: true,
   use: { id: 'spell_fireball', perDay: 2 },
   casting: { ability: 'int', modifier: 3, attackBonus: 6, saveDc: 14 },
-  presentation: { level: 3, school: 'evocation', castingTime: 'Action', components: 'V, S, M', body: 'Fire spreads.', resolutions: [{ kind: 'save', saveAbility: 'dex' }] },
+  presentation: { level: 3, school: 'evocation', classNames: ['Sorcerer', 'Wizard'], castingTime: 'Action', components: 'V, S, M', body: 'Fire spreads.', resolutions: [{ kind: 'save', saveAbility: 'dex' }] },
 };
 
 describe('NPC spellbook presentation', () => {
   it('uses the actual cast level and published DC, not base spell level or PC slots', () => {
     expect(npcSpellRoll(base)).toBe('CD 14 DES');
-    expect(npcSpellReference(base, 'token')).toMatchObject({ name: 'Fireball', details: { level: 4, school: 'evocation' }, description: 'Fire spreads.' });
+    expect(npcSpellReference(base, 'token')).toMatchObject({ name: 'Fireball', details: { level: 4, baseLevel: 3, school: 'evocation', classes: 'Sorcerer, Wizard' }, description: 'Fire spreads.' });
     expect(npcSpellRoll({ ...base, casting: undefined })).toBe('-');
     expect(npcSpellRoll({ ...base, presentation: { resolutions: [{ kind: 'attack' }] } })).toBe('+6');
   });

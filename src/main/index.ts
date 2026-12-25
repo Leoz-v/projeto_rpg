@@ -181,6 +181,19 @@ function handle<T>(channel: string, run: (payload: unknown, event: IpcMainInvoke
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
 const studioResolver = new StudioPackageResolver();
+function lookupSpellPublication(catalog: Compendium): (id: string) => string | undefined {
+  const state = table?.view()?.state;
+  const published = new Set(Object.values(state?.content ?? {}).filter(record=>record.kind==='spell'&&record.status==='published').map(record=>record.definition.id));
+  const effective = new Map(catalog.spells.map(spell=>[spell.id,spell]));
+  const core = new Set((compendium ??= loadSrdCompendium()).spells.map(spell=>spell.id));
+  return id => {
+    if (published.has(id)) return 'Homebrew';
+    const spell=effective.get(id);
+    const revision=spell && studioResolver.revisionOf(spell);
+    if (revision) return state?.compendiumPackages?.find(pkg=>pkg.revision===revision)?.title;
+    return core.has(id) ? 'SRD 5.2.1' : undefined;
+  };
+}
 const lookupArtwork = (): ArtworkLookup => { const state = table?.view()?.state; return campaignArtworkLookup(state?.content, (kind, id, name) => studioResolver.artwork(state, kind, id, name)); };
 const getCompendium = (state: Pick<SessionState, 'content' | 'compendiumPackages'> | undefined = table?.view()?.state): Compendium =>
   campaignCompendium(compendium ??= loadSrdCompendium(), state?.content, studioResolver.entries(state));
@@ -729,7 +742,10 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return table.chatHistory(before, limit);
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
-  handle(IpcChannel.spellCatalog, (payload) => decorateSpellCatalog(spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)), lookupArtwork()));
+  handle(IpcChannel.spellCatalog, (payload) => {
+    const catalog = getCompendium();
+    return decorateSpellCatalog(spellCatalog(catalog, parse(z.int().min(0).max(9), payload)), lookupArtwork(), lookupSpellPublication(catalog));
+  });
   // Só o SRD: o conteúdo da campanha já está no estado da mesa (nota 0234).
   handle(IpcChannel.contentTemplates, (payload) => contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)));
   handle(IpcChannel.contentTemplate, (payload) => {
@@ -741,7 +757,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const creature = CreatureSchema.safeParse(payload);
     if (!creature.success || contentDefinitionProblem(creature.data) !== undefined) return null;
     const catalog = getCompendium();
-    return presentMonsterBlock(creature.data, catalog.spells, catalog.items);
+    return presentMonsterBlock(creature.data, catalog.spells, catalog.items, undefined, creature.data.cr, catalog.classes);
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
@@ -804,7 +820,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
-    return decorateMonsterArtwork(monsterBlock(getCompendium(), id), lookupArtwork());
+    const catalog = getCompendium();
+    return decorateMonsterArtwork(monsterBlock(catalog, id), lookupArtwork(), lookupSpellPublication(catalog));
   });
   handle(IpcChannel.npcDefenses, (payload) => {
     const id = parse(UuidSchema, payload);
@@ -812,7 +829,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const token = view?.state.tokens[id];
     if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
     const compendium = getCompendium();
-    const defenses = decorateNpcDefenses(npcDefenseView(compendium, token), lookupArtwork());
+    const defenses = decorateNpcDefenses(npcDefenseView(compendium, token), lookupArtwork(), lookupSpellPublication(compendium));
     if (!defenses?.resolved) return defenses;
     // Derive from the already-filtered local snapshot; no hidden state, RNG,
     // mutation or chat entry is available to this preview context.
@@ -899,8 +916,9 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const view = table.view();
     const record = view?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
-    const sheet = characterSheet(record, getCompendium());
-    return decorateCharacterArtwork(view.info.role === 'gm' ? sheet : presentItemIdentification(sheet, record), lookupArtwork());
+    const catalog = getCompendium();
+    const sheet = characterSheet(record, catalog);
+    return decorateCharacterArtwork(view.info.role === 'gm' ? sheet : presentItemIdentification(sheet, record), lookupArtwork(), lookupSpellPublication(catalog));
   });
 }
 

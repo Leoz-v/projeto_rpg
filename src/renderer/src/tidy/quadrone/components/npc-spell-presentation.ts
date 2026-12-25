@@ -1,3 +1,5 @@
+import { spellActivityLabel } from '../sheets/item/activity-table-presentation';
+import { spellDamageRows } from '../features/spell-damage-presentation';
 import { materialSupplyText } from './SpellMaterialSupplies';
 import type { MonsterSpellEntry, TidyItemSheetData } from '../host-api';
 import { ABILITY_LABEL, humanizeId, signed } from '../labels';
@@ -55,25 +57,26 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
   const meta = entry.presentation;
   const level = entry.level === 0 ? 'Truque' : String(entry.level) + 'º círculo';
   const fields: [string, string | undefined][] = [
-    ['Tempo', npcSpellTime(entry)], ['Alcance', meta?.range], ['Alvo', meta?.target],
+    ['Tempo de conjuração', npcSpellTime(entry)], ['Alcance', meta?.range], ['Alvo', meta?.target],
     ['Componentes', meta?.components], ['Ressalva de componentes', meta?.componentNote], ['Duração', meta?.duration],
     ['Origem', entry.action?.name], ['Observação do bloco', entry.note],
   ];
   const rows = fields.flatMap(([label, value]) => value ? [{ label, value }] : []);
   const roll = npcSpellRoll(entry);
+  const offense = [...(roll === '-' ? [] : [{value:roll}]), ...spellDamageRows(meta?.npcDamage ?? [])];
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
   return {
     id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
-    subtitle: [level, meta?.school ? humanizeId(meta.school) : undefined].filter(Boolean).join(' • '),
+    spellHeader: { publication: meta?.publication, method: entry.use || entry.action?.limit ? 'limited' : !entry.action ? 'atwill' : undefined },
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
-    details: { level: entry.level, school: meta?.school, castingTime: npcSpellTime(entry), range: meta?.range,
+    details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range, target:meta?.target,
       components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
     activities: meta?.resolutions?.map((part, index) => ({
-      id: entry.spellId + ':' + String(index), name: part.label ?? humanizeId(part.kind), type: part.kind,
+      id: entry.spellId + ':' + String(index), name: part.label ?? spellActivityLabel(part.kind), type: part.kind,
       activation: npcSpellTime(entry), ...(part.kind === 'save' && entry.casting ? { save: 'CD ' + String(entry.casting.saveDc) + (part.saveAbility ? ' • ' + humanizeId(part.saveAbility) : '') } : {}),
     })),
     reference: { conditionReferences: meta?.conditionReferences, defaultSection: level, source: entry.action?.name ?? 'Conjuração NPC',
-      sidebar: [{ title: 'Magia', rows }, ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []), ...(roll === '-' ? [] : [{ title: 'Ataque / CD do bloco', rows: [{ value: roll }] }])] },
+      sidebar: [{ title: 'Magia', rows }, ...(materialSupply ? [{ title: 'Suprimentos', rows: [{ value: materialSupply }] }] : []), ...(offense.length ? [{ title: 'Ataque / Dano', rows: offense }] : [])] },
   };
 }

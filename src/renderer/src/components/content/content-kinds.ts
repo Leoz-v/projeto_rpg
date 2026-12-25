@@ -1,3 +1,4 @@
+import { spellDamageRows } from '../../tidy/quadrone/features/spell-damage-presentation';
 import {
   AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
@@ -289,6 +290,10 @@ export const SPELL_EDITOR: ContentEditorKind = {
     const spell: Partial<Spell> = parsed.success ? parsed.data : {};
     const source = sourceOf(value);
     const description = text(source.description);
+    // Header metadata stays useful even while an unrelated draft field is invalid.
+    const level = typeof source.level === 'number' && Number.isInteger(source.level) && source.level >= 0 && source.level <= 9 ? source.level : undefined;
+    const school = typeof source.school === 'string' && Object.hasOwn(SCHOOL_CODE, source.school) ? SCHOOL_CODE[source.school as Spell['school']] : undefined;
+    const classes = Array.isArray(source.classes) ? source.classes.flatMap(id => typeof id === 'string' && id ? [refs?.classes.find(entry => entry.id === id)?.name ?? valueLabel(id)] : []) : [];
     const components = spell.components
       ? [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ')
       : undefined;
@@ -296,11 +301,12 @@ export const SPELL_EDITOR: ContentEditorKind = {
       id: text(source.id) ?? 'homebrew_spell',
       name: text(source.name) ?? 'Magia sem nome',
       subtype: 'spell',
+      spellHeader: { baseDamage: spell.resolution?.flatMap(part => 'damage' in part ? spellDamageRows(part.damage) : []) },
       ...(description ? { description } : {}),
       ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
       details: {
-        level: spell.level,
-        school: spell.school ? SCHOOL_CODE[spell.school] : undefined,
+        level,
+        school,
         castingTime: spell.castingTime,
         range: spell.range,
         duration: spell.duration,
@@ -310,7 +316,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
         concentration: spell.concentration,
         ritual: spell.ritual,
         area: spellAreaText(spell.area),
-        classes: spell.classes?.map(id => refs?.classes.find(entry => entry.id === id)?.name ?? valueLabel(id)).join(", ") || undefined,
+        classes: [...new Set(classes)].join(", ") || undefined,
       },
     };
   },

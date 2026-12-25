@@ -156,14 +156,14 @@ function defensePresentation(defenses: ReturnType<typeof creatureDefenses>['defe
 }
 
 /** Bloco inteiro de um monstro; `null` se não existe. */
-export function monsterBlock({ creatures, spells, items }: Pick<Compendium, 'creatures' | 'spells'> & Partial<Pick<Compendium, 'items'>>, monsterId: string): MonsterBlockView | null {
+export function monsterBlock({ creatures, spells, items, classes }: Pick<Compendium, 'creatures' | 'spells'> & Partial<Pick<Compendium, 'items' | 'classes'>>, monsterId: string): MonsterBlockView | null {
   // O bloco dentro de uma magia (nota 0126) também: montado pelo id.
   const creature = resolveCreature(creatures, spells, monsterId);
-  return creature ? presentMonsterBlock(creature, spells, items) : null;
+  return creature ? presentMonsterBlock(creature, spells, items, undefined, creature.cr, classes) : null;
 }
 
 /** O bloco de uma criatura qualquer, inclusive o rascunho do editor de criaturas (nota 0240). */
-export function presentMonsterBlock(creature: Creature, spells: Compendium['spells'], items: Compendium['items'] = [], token?: Token, sourceCr = creature.cr): MonsterBlockView {
+export function presentMonsterBlock(creature: Creature, spells: Compendium['spells'], items: Compendium['items'] = [], token?: Token, sourceCr = creature.cr, classes: Compendium['classes'] = []): MonsterBlockView {
   const stat = (a: keyof Creature['abilities']) => ({ modifier: abilityModifier(creature.abilities[a]), save: creatureSaveBonus(creature, a) });
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);
@@ -177,7 +177,7 @@ export function presentMonsterBlock(creature: Creature, spells: Compendium['spel
         level: s.level ?? spell.level,
         concentration: spell.concentration && !s.noConcentration,
         structured: spell.resolution.length > 0,
-        presentation: { ...presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier, exemption }),
+        presentation: { ...presentSpell(spell, false, { level: s.level ?? spell.level, modifier: s.modifier, exemption }, classes),
           ...(token && materialPlan.statuses.length ? { materialSupplies: materialPlan.statuses, ...(materialPlan.problem ? { materialProblem: materialPlan.problem } : {}) } : {}) },
         effectPreview: {
           parts: resolveSpellParts(spell, { slotLevel: s.level ?? spell.level, characterLevel: 1, modifier: s.modifier }),
@@ -291,7 +291,7 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   const missingShift = !!token.shift && !!variantBase && !shift;
   const resolved = missingForm || missingShift ? undefined : {
     key: npcBlockKey(token),
-    block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells, compendium.items, token, npcToolSourceCr(creature, token, id => resolveCreature(compendium.creatures, compendium.spells, id))),
+    block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells, compendium.items, token, npcToolSourceCr(creature, token, id => resolveCreature(compendium.creatures, compendium.spells, id)), compendium.classes),
     actions: presentMonsterActions(compendium.creatures, creature),
     ...(formLabel ? { formLabel } : {}),
   };
@@ -308,6 +308,6 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
 /** Apenas entradas do círculo solicitado, sem alterar o catálogo ou a ficha. */
 export function spellCatalog(compendium: Compendium, level: number): SpellCatalogEntry[] {
   return compendium.spells.filter(spell => spell.level === level)
-    .map(spell => ({ id: spell.id, name: spell.name, level: spell.level, castingTime: spell.castingTime, range: spell.range, description: spell.description, presentation: presentSpell(spell) }))
+    .map(spell => ({ id: spell.id, name: spell.name, level: spell.level, castingTime: spell.castingTime, range: spell.range, description: spell.description, presentation: presentSpell(spell, false, undefined, compendium.classes) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id));
 }

@@ -3,9 +3,9 @@ import { GameIcon } from '../../components/GameIcon';
 import { TidyTooltip } from '../../tooltips/TooltipPortal';
 import { itemHeaderFacts, itemProperty, itemSchool, itemSidebarFacts, itemSubtitle, type ItemFact } from './item-presentation';
 
-function Fact({ row }: { row: ItemFact }) {
+function Fact({ row, inline = false, note }: { row: ItemFact; inline?: boolean; note?: string }) {
   return <TidyTooltip content={row.hint} accessibleDescription={row.hint} focusable>
-    <span className="tidy-item-fact"><span>{row.label}</span><strong>{row.value}</strong></span>
+    <span className={`tidy-item-fact${inline ? " inline-spell-fact" : ""}`}><span>{row.label}</span><strong>{row.value}{note && <> <em className="materials">({note})</em></>}</strong></span>
   </TidyTooltip>;
 }
 
@@ -16,28 +16,36 @@ export function ItemPresentationSidebar({ item }: { item: TidyItemSheetData }) {
     if (typeof value === 'string' && value.trim()) spellRows.push({ label, value, hint });
   };
   if (item.subtype === 'spell' && !item.reference) {
-    add('Conjuração', details.castingTime, details.ritual ? 'Também pode ser conjurada como ritual.' : 'Tempo de conjuração declarado.');
+    add('Tempo de conjuração', typeof details.castingTime === 'string' && details.ritual === true && !/ritual/i.test(details.castingTime) ? details.castingTime + ', Ritual' : details.castingTime, details.ritual ? 'Também pode ser conjurada como ritual.' : 'Tempo de conjuração declarado.');
     add('Alcance', details.range, 'Alcance declarado da magia.');
     add('Alvo', details.target, 'Alvo declarado.');
     add('Área', details.area, 'Área de efeito declarada; não define quantos alvos são atingidos.');
     add('Componentes', details.components, [details.materials, 'Componentes verbais, somáticos e materiais declarados.'].filter(Boolean).join(' · '));
-    add('Material', details.materials, 'Componente material declarado.');
     add('Suprimentos', details.materialSupply, 'Componentes físicos exigidos do inventário na conjuração.');
-    add('Duração', details.duration, details.concentration ? 'Requer concentração.' : 'Duração declarada da magia.');
-    if (details.ritual === true) spellRows.push({ label: 'Ritual', value: 'Sim', hint: 'Pode ser conjurada como ritual.' });
-    if (details.concentration === true) spellRows.push({ label: 'Concentração', value: 'Sim', hint: 'Requer manter concentração.' });
+    add('Duração', typeof details.duration === 'string' && details.concentration === true && !/concentra/i.test(details.duration) ? details.duration + ' · Concentração' : details.duration, details.concentration ? 'Requer concentração.' : 'Duração declarada da magia.');
   }
   return <>
-    {spellRows.length > 0 && <section className="tidy-item-subtype-facts" aria-label="Conjuração"><h4>Conjuração</h4>{spellRows.map(row => <Fact key={row.label} row={row}/>)}</section>}
+    {spellRows.length > 0 && <section className="tidy-item-subtype-facts tidy-spell-facts" aria-label="Conjuração"><h4>Magia</h4>{spellRows.map(row => <Fact key={row.label} row={row} inline {...(row.label === "Componentes" && typeof details.materials === "string" ? {note: details.materials} : {})}/>)}</section>}
     {itemSidebarFacts(item).map(group => <section className="tidy-item-subtype-facts" key={group.title} aria-label={group.title}><h4>{group.title}</h4>{group.rows.map(row => <Fact key={row.label} row={row}/>)}</section>)}
   </>;
 }
 
 export function ItemPresentationSubtitle({ item, fallback }: { item: TidyItemSheetData; fallback: string }) {
-  const school = item.subtype === 'spell' ? itemSchool(item.details?.school) : undefined;
-  return <>{school && <TidyTooltip content={school.label} accessibleDescription={school.label} focusable><GameIcon name={school.key} className="tidy-item-school-icon"/></TidyTooltip>} {itemSubtitle(item, fallback)}
-    {!item.reference && item.subtype === 'spell' && item.details?.classes && <div className="spell-classes">{item.details.classes}</div>}
-  </>;
+  return <>{itemSubtitle(item, fallback)}</>;
+}
+
+/** SpellSheet.svelte keeps the large school emblem beside the identity, not
+ * inline with the subtitle. The icon uses the existing themed native SVG. */
+export function SpellSchoolEmblem({ item }: { item: TidyItemSheetData }) {
+  const school = itemSchool(item.details?.school);
+  if (!school) return null;
+  return <div className="school"><TidyTooltip content={school.label} accessibleDescription={school.label} focusable>
+    <span role="img" aria-label={school.label}><GameIcon name={school.key} className="tidy-item-school-icon"/></span>
+  </TidyTooltip></div>;
+}
+export function SpellClassList({ item }: { item: TidyItemSheetData }) {
+  const classes = item.details?.classes;
+  return typeof classes === 'string' && classes.trim() ? <div className="spell-classes" aria-label="Listas de classe"><span className="spell-class-names">{classes}</span></div> : null;
 }
 
 export function ItemPresentationUses({ item }: { item: TidyItemSheetData }) {

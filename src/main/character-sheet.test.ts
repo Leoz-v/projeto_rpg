@@ -71,6 +71,7 @@ describe('characterSheet', () => {
     }] }), compendium);
     expect(sheet?.spellcasting.classes[0]?.cantrips).toContain('fire_bolt');
     expect(spellDetails?.fire_bolt).toMatchObject({ level: 0, school: 'evocation', ritual: false });
+    expect(spellDetails?.fire_bolt?.classNames).toContain('Wizard');
     expect(details['fire_bolt']).toMatch(/^Truque · evocation/);
   });
 
