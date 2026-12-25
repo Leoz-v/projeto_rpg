@@ -58,9 +58,9 @@ Releitura das treze abas `Item*DetailsTab.svelte`, `ItemDescriptionsTab.svelte`,
 - O compartilhamento usa cartão de regras no chat, com título, formatação segura e expansão da descrição. O inventário apresenta classificação, raridade e descrição visíveis da cópia, sem expor a definição oculta; reservas independentes e cargas continuam distintas. Revelar um item pode mudar sua seção sem fechar sua ficha.
 - Não há novo schema, protocolo, licença ou alteração de permissões.
 
-## Cabeçalho de magia (0368)
+## Cabeçalho de magia (0368) e editor de conjuração (0369)
 
-A ficha de definição e as referências de PC/NPC compartilham retrato editável no rascunho, emblema da escola, círculo base e efetivo do bloco, listas reais de classe e origem separada. As referências acompanham o estado vivo, exibem publicação, métodos de conjuração, reserva de Pacto e usos/recuperação, e permitem preparar na janela por meio da seleção revisionada existente. As seções de ações e magias são independentes. Os símbolos licenciados do projeto substituem os glifos externos do D&D; não há documento Foundry vinculado nem antimagia autoritativa. Os controles de conjuração, atividades e efeitos da definição seguem o modelo nativo, não os documentos do Foundry.
+A ficha de definição e as referências de PC/NPC compartilham retrato editável no rascunho, emblema da escola, círculo base e efetivo do bloco, listas reais de classe e origem separada. As referências acompanham o estado vivo, exibem publicação, métodos de conjuração, reserva de Pacto e usos/recuperação, e permitem preparar na janela por meio da seleção revisionada existente. As seções de ações e magias são independentes. Os símbolos licenciados do projeto substituem os glifos externos do D&D; não há documento Foundry vinculado nem antimagia autoritativa. Os controles de conjuração, atividades e efeitos da definição seguem o modelo nativo, não os documentos do Foundry. Tempo de conjuração, alcance e duração agora usam quantidade e unidade, condição/gatilho e duração limitada em controles próprios. Texto personalizado mantém expressões não representáveis, o estoque e os componentes são os campos nativos existentes, e as strings de regras permanecem em inglês.
 
 ## Limites gerais
 

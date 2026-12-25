@@ -8,7 +8,7 @@ export function areaRestSeconds(kind: 'short' | 'long'): number {
 
 /** Só interpreta durações numéricas simples e inequívocas; o resto fica manual. */
 export function areaDurationSeconds(duration: string): number | undefined {
-  const match = /^(?:concentration,\s*)?(?:up to\s+)?(\d+)\s+(round|second|minute|hour|day)s?$/i.exec(duration.trim());
+  const match = /^(?:concentration(?:,\s*|\s+))?(?:up to\s+)?(\d+)\s+(round|second|minute|hour|day)s?$/i.exec(duration.trim());
   if (!match) return undefined;
   const unit = match[2]?.toLowerCase();
   const multiplier = unit === 'round' ? AREA_ROUND_SECONDS : unit === 'second' ? 1 : unit === 'minute' ? 60 : unit === 'hour' ? 3600 : 86400;

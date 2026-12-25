@@ -2344,6 +2344,24 @@
   border:1px solid var(--t5e-component-field-border);
 }
 .tidy5e-sheet.application.quadrone.item.spell .spell-schema-row .schema-error { grid-column:2; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-controls {
+  display:flex;flex-direction:column;gap:.3rem;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit {
+  display:flex;align-items:center;gap:.35rem;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit input[type=number] {
+  flex:0 1 4rem;width:4rem;min-width:2.6rem;text-align:center;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit select { flex:1;min-width:0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-condition {
+  display:flex;flex-direction:column;gap:.2rem;min-width:0;font:var(--t5e-font-label-medium);
+  color:var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-limit {
+  display:flex;align-items:center;gap:.35rem;font:var(--t5e-font-label-medium);
+}
+
 .tidy5e-sheet.application.quadrone.item.spell .spell-detail-read-value {
   min-height:1.9rem;display:flex;align-items:center;
   padding:.2rem .45rem;overflow-wrap:anywhere;

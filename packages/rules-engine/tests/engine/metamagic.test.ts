@@ -35,6 +35,19 @@ const errorOf = (id: string, options: MetamagicOption[], over: Partial<Metamagic
 };
 
 describe('checking the options', () => {
+  it.each(['60 feet','60 ft'])('accepts the native numeric range spelling %s', range => {
+    expect(checkMetamagic({...spell('fireball'),range},{options:['distant']},ctx({castLevel:3})))
+      .toMatchObject({ok:true,notes:['Metamagic: distant spell (1)','distant spell: alcance de 120 ft']});
+  });
+  it('recognizes both SRD and imported one-action cast strings without altering them', () => {
+    expect(checkMetamagic({...spell('fireball'),castingTime:'1 action'},{options:['quickened']},ctx({castLevel:3}))).toMatchObject({ok:true});
+    expect(checkMetamagic({...spell('fireball'),castingTime:'1 bonus action'},{options:['quickened']},ctx({castLevel:3}))).toMatchObject({ok:false});
+  });
+  it('supports a singular foot without translating the native range', () => {
+    expect(checkMetamagic({...spell('fireball'),range:'1 foot'},{options:['distant']},ctx({castLevel:3})))
+      .toMatchObject({ok:true,notes:['Metamagic: distant spell (1)','distant spell: alcance de 2 ft']});
+  });
+
   it('each option asks something of the spell', () => {
     // Careful e Heightened: uma salvaguarda (Burning Hands sim; Magic Missile não).
     expect(errorOf('burning_hands', ['careful'])).toBeUndefined();

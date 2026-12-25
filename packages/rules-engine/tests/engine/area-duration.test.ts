@@ -6,6 +6,8 @@ describe('area duration', () => {
     expect(areaDurationSeconds('1 round')).toBe(6);
     expect(areaDurationSeconds('1 minute')).toBe(60);
     expect(areaDurationSeconds('Concentration, up to 10 minutes')).toBe(600);
+    expect(areaDurationSeconds('Concentration up to 10 minutes')).toBe(600);
+    expect(areaDurationSeconds('5 seconds')).toBe(5);
     expect(areaDurationSeconds('8 hours')).toBe(28800);
   });
   it('uses the minimum game time for completed rests', () => {

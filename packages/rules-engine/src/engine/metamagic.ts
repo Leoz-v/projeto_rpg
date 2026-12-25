@@ -3,7 +3,7 @@ import type { MetamagicOption } from '../schemas/effect';
 import type { Spell } from '../schemas/spell';
 import type { Rng, ScoredDie } from './dice';
 import type { DamageGroup } from './sheet-roll';
-import { type ResolvedSpellPart, type SpellBoostCast, spellMatches } from './spells';
+import { type ResolvedSpellPart, type SpellBoostCast, spellMatches, spellRangeFeet } from './spells';
 import type { SheetMetamagic, SheetOverchannel } from './types';
 
 /**
@@ -93,8 +93,8 @@ function optionCheck(option: MetamagicOption, name: string, spell: Spell, reques
     case 'distant': {
       const range = spell.range.trim();
       if (/^touch$/i.test(range)) return { notes: [`${name}: alcance de 30 ft`] };
-      const feet = /^(\d+)\s*feet/i.exec(range);
-      if (feet) return { notes: [`${name}: alcance de ${Number(feet[1]) * 2} ft`] };
+      const feet = spellRangeFeet(range);
+      if (feet !== undefined) return { notes: [`${name}: alcance de ${feet * 2} ft`] };
       if (/mile/i.test(range)) return { notes: [`${name}: alcance dobrado (${range})`] };
       return { error: `${name}: o alcance de ${spell.name} (${range}) não dobra` };
     }
@@ -107,7 +107,7 @@ function optionCheck(option: MetamagicOption, name: string, spell: Spell, reques
       return { notes };
     }
     case 'quickened':
-      if (spell.castingTime.trim() !== 'Action') return { error: `${name}: o tempo de conjuração de ${spell.name} não é uma ação` };
+      if (!/^(?:1\s+)?action$/i.test(spell.castingTime.trim())) return { error: `${name}: o tempo de conjuração de ${spell.name} não é uma ação` };
       return { notes: [`${name}: conjurada como Ação Bônus; nenhuma outra magia de 1º círculo ou mais neste turno`] };
     case 'subtle':
       return { notes: [`${name}: sem componentes Verbais, Somáticos ou Materiais (menos os consumidos ou com custo)`] };
