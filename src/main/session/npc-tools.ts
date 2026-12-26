@@ -6,7 +6,9 @@ import type { NpcToolEntry } from '../../shared/ipc';
  * Statblock gear is a reference, not the token's actual inventory. */
 export function npcTools(creature: Creature, item: (id: string) => Item | undefined, token?: Token): { tool: Tool; held: boolean }[] {
   const held = new Set(token && token.characterId === null && !token.form && !token.shift && !token.summon
-    ? (token.npcInventory?.inventory.items ?? []).filter(entry => !entry.pact).map(entry => entry.itemId) : []);
+    ? (token.npcInventory?.inventory.items ?? [])
+      .filter(entry => !entry.pact && entry.identification?.identified !== false)
+      .map(entry => entry.itemId) : []);
   const ids = new Set([...creature.toolTraining?.map(row => row.toolId) ?? [], ...held]);
   return [...ids].flatMap(id => {
     const tool = item(id);
