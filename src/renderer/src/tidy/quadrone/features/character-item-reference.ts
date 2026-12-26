@@ -1,3 +1,7 @@
+import { characterSpellCasting } from './character-spell-casting';
+import { waysToCastFromSource } from '../../../components/sheet-availability';
+import type { DerivedSheet } from 'rules-engine';
+import type { SessionCharacter } from '../../../../../shared/protocol';
 import { spellEffectRows } from '../../../components/content/spell-effect-rows';
 import { spellAreaDescription, spellTargetParts, spellTargetText } from '../../../../../shared/spell-target-presentation';
 import { spellActivityFormula } from '../../../../../shared/spell-activity-formula';
@@ -32,7 +36,8 @@ export function canCastSpellReference(ctx: TidyCharacterContext, item:TidyItemSh
   const identity=item.reference?.spellIdentity;
   if (!identity || !ctx.canEdit || !ctx.slots.castSpellForm || ctx.sheet.spellcasting.canCast === false || !refreshSpellReference(ctx,item)) return false;
   return ownedSpellRows(ctx,identity.id).some(row => (!identity.sourceKey || canonicalSpellSource(row.sourceKey)===identity.sourceKey)
-    && canCastSpellRow(row,ctx.canEdit,true,ctx.sheet.spellcasting.canCast));
+    && canCastSpellRow(row,ctx.canEdit,true,ctx.sheet.spellcasting.canCast)
+    && waysToCastFromSource(ctx.sheet as unknown as DerivedSheet,ctx.character as unknown as SessionCharacter,identity.id,canonicalSpellSource(row.sourceKey)).length>0);
 }
 /** Do not silently replace an expired source with another copy of the same spell. */
 export function refreshSpellReference(ctx: TidyCharacterContext, item: TidyItemSheetData): TidyItemSheetData | null {
@@ -50,41 +55,25 @@ export function refreshSpellReference(ctx: TidyCharacterContext, item: TidyItemS
   if (!identity.sourceKey) return pinnedSpellReference(ctx, identity.id, rows[0]?.name ?? item.name, true);
   return null;
 }
-const recoveryLabel = (period: string): string => ({ short_rest: 'Descanso curto ou longo', long_rest: 'Descanso longo', short_rest_one: '1 por descanso curto', turn_start: 'Início do turno' } as Record<string,string>)[period] ?? period;
-function spellResource(ctx: TidyCharacterContext, id: string): { available: number; max: number; recovery: string } | undefined {
-  for (const raw of ctx.sheet.resources ?? []) {
-    if (typeof raw !== 'object' || raw === null || !('id' in raw) || raw.id !== 'spell_' + id || !('max' in raw) || typeof raw.max !== 'number' || !('recharge' in raw) || typeof raw.recharge !== 'string') continue;
-    return { available: Math.max(0, raw.max - (ctx.character.resourcesSpent['spell_' + id] ?? 0)), max: raw.max, recovery: recoveryLabel(raw.recharge) };
-  }
-  return undefined;
-}
-
 export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow, section?: string): TidyItemSheetData {
   const { sheet, sheetView } = ctx;
   const meta = sheetView.spellDetails?.[row.id];
   const level = row.level ?? meta?.level;
   const levelLabel = level === undefined ? undefined : level === 0 ? 'Truque' : level + 'º círculo';
   const sourceKey = canonicalSpellSource(row.sourceKey);
-  const source = sourceKey?.split(':');
-  const klass = source?.[0] === 'spell' && source[1] === 'class'
-    ? sheet.spellcasting.classes.find(entry => entry.classId === source[2]) : undefined;
-  const grantSource = sourceKey?.startsWith('spell:grant:') ? sourceKey.slice('spell:grant:'.length) : undefined;
-  const grants = grantSource ? sheet.spellcasting.granted?.filter(g => g.spellId === row.id && g.source.name === grantSource) ?? [] : [];
-  const pact = klass && level !== undefined && level > 0 && ctx.sheetView.pactClassIds?.includes(klass.classId) ? sheet.spellcasting.pactSlots : undefined;
-  const grantSources=grantSource ? [...new Set(grants.map(grant=>JSON.stringify([grant.source.kind??'',grant.source.id??grant.source.name])))].sort() : undefined;
-  const sourceItem = grants.length===1 && grants[0]?.source.kind==='item' ? grants[0].source.name : undefined;
-  const grantMethod = grants.length && grants.every(g=>g.uses==='at_will') ? 'atwill' : grants.length && grants.every(g=>typeof g.uses==='object' && g.uses!==null) ? 'limited' : undefined;
-  const method = pact ? 'pact' : grantMethod ?? (klass ? 'spell' : undefined);
-  const uses = pact ? { available: Math.max(0, pact.count - (ctx.character.spellSlotsSpent?.pact ?? 0)), max:pact.count, recovery:'Descanso curto ou longo' }
-    : grantMethod === 'limited' ? spellResource(ctx,row.id) : undefined;
+  const { klass, grants, pact, sourceItem, method, methodText, uses, castingProfiles, resourceRows, profile } = characterSpellCasting(ctx,row.id,sourceKey,level);
+  const grantSources = sourceKey?.startsWith('spell:grant:')
+    ? [...new Set(grants.map(grant=>JSON.stringify([grant.source.kind??'',grant.source.id??grant.source.name])))].sort() : undefined;
   const saves = Array.from(new Set(meta?.resolutions?.flatMap(r => r.saveAbility ? [r.saveAbility] : []) ?? []));
-  const modifier = klass ? sheet.abilities?.[klass.ability]?.modifier : undefined;
+  const modifier = profile ? sheet.abilities?.[profile.ability]?.modifier : undefined;
   const parts = meta?.definition && modifier !== undefined
     ? resolveSpellParts(meta.definition, { slotLevel: pact?.level ?? meta.definition.level, characterLevel: sheet.level, modifier }) : undefined;
   const damage = parts?.flatMap(part => 'damage' in part ? spellDamageRows(part.damage) : []) ?? [];
+  const attackBonus = profile?.attackBonus ?? klass?.attack?.total;
+  const saveDc = profile?.saveDc ?? klass?.saveDc?.total;
   const offense = [
-    ...(klass?.attack && meta?.resolutions?.some(part=>part.kind==='attack') ? [{ value: `Ataque ${klass.attack.total >= 0 ? '+' : ''}${klass.attack.total}` }] : []),
-    ...saves.map(ability => ({ value: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(ability) })),
+    ...(attackBonus !== undefined && meta?.resolutions?.some(part=>part.kind==='attack') ? [{ value: 'Ataque '+(attackBonus>=0?'+':'')+String(attackBonus) }] : []),
+    ...saves.map(ability => ({ value: (saveDc !== undefined ? 'CD '+String(saveDc)+' · ' : '') + abilityLabel(ability) })),
     ...damage,
   ];
   const preparations = row.level === 0 || row.alwaysPrepared || row.prepared !== undefined ? spellPreparationPresentation(row).label : undefined;
@@ -94,13 +83,13 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
   const fields = sectionRows([['Tempo de conjuração', meta?.castingTime], ['Alcance', meta?.range],
     ['Alvo', target], ['Área',area], ['Componentes', meta?.components], ['Duração', meta?.duration]]);
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
-  const usage=uses ? String(uses.available)+'/'+String(uses.max) : grantMethod==='limited'?'Usos limitados':grantMethod==='atwill'||level===0?'À vontade':klass?'Espaços':undefined;
+  const usage=uses ? String(uses.available)+'/'+String(uses.max) : method==='limited'?'Usos limitados':method==='atwill'||level===0?'À vontade':method ? 'Espaços' : undefined;
   const activities: readonly {kind:string;label?:string|undefined;saveAbility?:string|undefined;formula?:string|undefined}[] = meta?.resolutions?.length ? meta.resolutions : [{kind:'cast',label:'Conjurar magia'}];
   return {
     id: JSON.stringify(['spell-reference', ctx.character.id, row.id, sourceKey]),
     name: row.name, subtype: 'spell', image: meta?.image ?? null,
     inlineRollSource: { kind: 'spell', spellId: row.id },
-    spellHeader: { publication: meta?.publication, method, pactCircle: pact?.level, sourceItem, preparation: row.alwaysPrepared ? undefined : row.prepared, uses },
+    spellHeader: { publication: meta?.publication, method, methodText, castingProfiles, resourceRows, pactCircle: pact?.level, sourceItem, preparation: row.alwaysPrepared ? undefined : row.prepared, uses },
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
     spellTargetParts:targetParts,
     effects: spellEffectRows(meta?.definition?.resolution ?? meta?.effectDeclarations, meta?.duration, meta?.concentration),
@@ -108,7 +97,7 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
     activities: activities.map((part, index) => ({
       id: `${row.id}:resolution:${index}`, name: part.label ?? spellActivityLabel(part.kind),
-      type: part.kind, activation: meta?.castingTime, damage: parts?.[index] ? spellActivityFormula(parts[index]) : part.formula, spellUsesText:usage, ...(part.saveAbility ? { save: (klass ? `CD ${klass.saveDc.total} · ` : '') + abilityLabel(part.saveAbility) } : {}),
+      type: part.kind, activation: meta?.castingTime, damage: parts?.[index] ? spellActivityFormula(parts[index]) : part.formula, spellUsesText:usage, ...(part.saveAbility ? { save: (saveDc !== undefined ? 'CD '+String(saveDc)+' · ' : '') + abilityLabel(part.saveAbility) } : {}),
     })),
     reference: { spellIdentity: { id: row.id, sourceKey, grantSources }, conditionReferences: meta?.conditionReferences, preparation: preparations, preparationClass: spellPreparationClass(row.sourceKey ?? '', row),
       assignmentId: 'spell:' + row.id, defaultSection: levelLabel, source: klass ? ctx.sheetView.names?.[klass.classId] ?? row.sourceLabel : row.sourceLabel, sidebar: [

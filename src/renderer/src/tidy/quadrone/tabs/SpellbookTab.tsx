@@ -533,7 +533,7 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
           {description ?? 'Descrição não disponibilizada pelo Host.'}
         </>}
         afterRow={castOpen && castForm ? <InlineSpellCasting key={key} theme={ctx.theme} spellName={spell.name} onClose={onCloseCastRow}>
-          {dialog => castForm({ ctx, spellId: spell.id, ...dialog })}
+          {dialog => castForm({ ctx, spellId: spell.id, sourceKey: spell.sourceKey ?? section.key, ...dialog })}
         </InlineSpellCasting> : undefined}
         actions={<><RowActionsColumn keys={rowKeys} renderers={{
           prepare: () => preparation ? <TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only"

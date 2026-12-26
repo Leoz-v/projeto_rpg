@@ -72,7 +72,12 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
   return {
     id: JSON.stringify(['npc-spell', sheetId, entry.spellId, entry.action?.id, entry.use?.id]),
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
-    spellHeader: { publication: meta?.publication, method: entry.use || entry.action?.limit ? 'limited' : !entry.action ? 'atwill' : undefined },
+    spellHeader: {
+      publication: meta?.publication,
+      method: entry.use || entry.action?.limit || entry.activation === 'legendary' ? 'limited' : 'atwill',
+      methodText: entry.activation === 'legendary' ? 'Ação lendária' : entry.action ? 'Conjuração da ação do bloco' : entry.use ? 'Usos limitados' : 'À vontade',
+      castingProfiles: entry.casting ? [{ source: entry.action?.name ?? 'Conjuração do bloco', ability: entry.casting.ability, saveDc: entry.casting.saveDc, attackBonus: entry.casting.attackBonus }] : [],
+    },
     spellTargetParts:meta?.targetParts,
     effects: spellEffectRows(meta?.effectDeclarations ?? meta?.definition?.resolution, meta?.duration, meta?.concentration),
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',

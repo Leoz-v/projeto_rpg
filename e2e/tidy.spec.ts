@@ -206,6 +206,8 @@ test('owned spell header distinguishes the original circle, school, class lists 
   await spell.screenshot({path:info.outputPath('owned-spell-header.png')});
   await spell.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(spell.getByRole('region',{name:'Alvos',exact:true})).toContainText('1 ataque');
+  await expect(spell.getByRole('region',{name:'Fonte de conjuração',exact:true})).toContainText('Inteligência');
+  await expect(spell.getByRole('region',{name:'Usos e recuperação',exact:true})).toContainText('Truque');
   await spell.screenshot({path:info.outputPath('owned-spell-details-dark.png')});
   await spell.getByRole('tab',{name:/^Atividades/}).click();
   await spell.screenshot({path:info.outputPath('owned-spell-activities-dark.png')});
@@ -223,13 +225,32 @@ test('owned spell header distinguishes the original circle, school, class lists 
   await activities.getByRole('button',{name:'Usar Ataque',exact:true}).click();
   const cast=page.locator('.spell-casting-dialog');
   await expect(cast).toBeVisible();
+  await expect(cast.getByLabel('Classe de conjuração')).toHaveValue('wizard');
   await cast.getByRole('button',{name:'Cancelar',exact:true}).click();
   expect((await stateOf(gm)).chat.some(row=>row.kind==='spell_cast')).toBe(false);
   await activities.getByRole('button',{name:'Usar Ataque',exact:true}).click();
   await cast.getByRole('checkbox',{name:/Aguardar reações/}).check();
   await cast.getByRole('button',{name:'Conjurar',exact:true}).click();
-  await expect.poll(async()=>(await stateOf(gm)).chat.findLast(row=>row.kind==='spell_cast')).toMatchObject({kind:'spell_cast',characterId:actor.id});
-
+  await expect.poll(async()=>(await stateOf(gm)).chat.findLast(row=>row.kind==='spell_cast')).toMatchObject({kind:'spell_cast',characterId:actor.id,classId:'wizard',effect:{ability:'int'}});
+  await spell.getByRole('button',{name:'Fechar ficha'}).click();
+  // The same cantrip granted with a different ability must use that exact
+  // reference's route, even though the wizard has a higher Intelligence.
+  await send({kind:'adjustment.add',data:{characterId:actor.id,name:'Dádiva lunar',effects:[{type:'grant_spell',spellId:'fire_bolt',ability:'cha',uses:'at_will'}]}});
+  const grantRow=book.locator('[data-item-id="fire_bolt"]').filter({hasText:'Dádiva lunar'});
+  await expect(grantRow).toBeVisible();
+  await grantRow.getByRole('button',{name:'Menu da magia: Fire Bolt',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
+  const grant=page.getByRole('dialog',{name:'Fire Bolt',exact:true});
+  await grant.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await expect(grant.getByRole('region',{name:'Fonte de conjuração',exact:true})).toContainText('Carisma');
+  await expect(grant.getByRole('region',{name:'Fonte de conjuração',exact:true})).not.toContainText('Inteligência');
+  await grant.getByRole('tab',{name:/^Atividades/}).click();
+  await grant.getByRole('button',{name:'Usar Ataque',exact:true}).click();
+  await expect(cast.getByLabel('Atributo de conjuração')).toHaveValue('cha');
+  await expect(cast.getByLabel('Atributo de conjuração').locator('option')).toHaveCount(1);
+  await cast.getByRole('checkbox',{name:/Aguardar reações/}).check();
+  await cast.getByRole('button',{name:'Conjurar',exact:true}).click();
+  await expect.poll(async()=>(await stateOf(gm)).chat.findLast(row=>row.kind==='spell_cast')).toMatchObject({kind:'spell_cast',characterId:actor.id,effect:{ability:'cha'}});
 });
 
 test('spell reference changes preparation through the native revisioned selection and stays live', async ({hostedTable:{gm}}, info) => {
@@ -261,6 +282,8 @@ test('spell reference changes preparation through the native revisioned selectio
   const spell=page.getByRole('dialog',{name:'Magic Missile',exact:true});
   const prepare=spell.getByRole('button',{name:'Alterar preparação da magia',exact:true});
   await expect(prepare).toHaveAttribute('aria-pressed','true');
+  await spell.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await expect(spell.getByRole('region',{name:'Usos e recuperação',exact:true})).toContainText('Descanso longo');
   await spell.screenshot({path:info.outputPath('prepared-spell-dark.png')});
   await spell.getByTitle('Mudar para tema claro').click();
   await expect(spell).toHaveClass(/theme-light/);

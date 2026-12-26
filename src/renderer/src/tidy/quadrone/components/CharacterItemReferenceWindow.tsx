@@ -1,4 +1,5 @@
 import { InlineSpellCasting } from './InlineSpellCasting';
+import { SpellPreferredSourceControl } from './SpellPreferredSourceControl';
 import { useState } from 'react';
 import { SpellReferenceDefinitionActions } from '../../../components/content/CatalogDefinitionActions';
 import { createPortal } from 'react-dom';
@@ -65,11 +66,12 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
           <button type="button" className="button button-secondary" onClick={() => setChangeSection('sheet')}>Escolher seção…</button>
           {spellId && <button type="button" className="button button-secondary" onClick={()=>setChangeSection('actions')}>Escolher seção de ações…</button>}
           {preparationClass && <button type="button" className="button button-secondary" aria-label="Editar preparação na aba Magias" onClick={onOpenPreparation}>Preparar magias</button>}
+          {spellId && <SpellPreferredSourceControl key={spellId} ctx={ctx} spellId={spellId}/>}
           <p className="hint">A organização da referência não altera a definição da magia.</p>
         </>,
       } : undefined} />
     {casting && spellId && ctx.canEdit && ctx.slots.castSpellForm && <InlineSpellCasting key={current.id} theme={ctx.theme} spellName={current.name} onClose={()=>setCasting(false)}>
-      {dialog=>ctx.slots.castSpellForm?.({ctx,spellId,...dialog})}
+      {dialog=>ctx.slots.castSpellForm?.({ctx,spellId,sourceKey:current.reference?.spellIdentity?.sourceKey,...dialog})}
     </InlineSpellCasting>}
     {changeSection && editable && assignmentId && <SectionAssignmentPicker controls={changeSection==='actions'?actions:controls} id={assignmentId} name={current.name}
       initialTheme={ctx.theme} onClose={() => setChangeSection(null)} />}

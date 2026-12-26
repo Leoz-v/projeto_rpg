@@ -30,7 +30,13 @@ export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescri
   const limited = spellUse(entry);
   const balance = limited ? npcUseInfo(limited.limit, limited.id, uses) : undefined;
   const legendary = creature && entry.activation==='legendary' ? legendaryPools(creature,uses).find(pool=>pool.id===LEGENDARY_ACTIONS_ID) : undefined;
-  const live = item.reference ? { ...item, spellHeader: {...item.spellHeader, ...(balance ? {uses: {available:balance.available,max:balance.max,recovery:balance.recovery}} : {}), ...(legendary ? {sharedUses:{available:legendary.remaining,max:legendary.max,recovery:'Ações lendárias · por rodada'}} : {})}, reference: { ...item.reference, assignmentId,
+  const resourceRows = [
+    ...(balance ? [{label: entry.action?.name ?? 'Usos da magia', available: balance.available, max: balance.max, recovery: balance.recovery, note: entry.action ? 'Reserva da ação' : undefined}] : []),
+    ...(legendary ? [{label: 'Ações lendárias', available: legendary.remaining, max: legendary.max, recovery: 'Por rodada', note: 'Reserva compartilhada'}] : []),
+    ...(!balance && !legendary ? [entry.activation==='legendary' ? {label: 'Ações lendárias', note: 'Reserva compartilhada indisponível'} : {label: 'À vontade', note: 'Sem limite de usos declarado no bloco'}] : []),
+    ...(entry.action?.count !== undefined ? [{label: 'Conjurações por ação', note: String(entry.action.count)}] : []),
+  ];
+  const live = item.reference ? { ...item, spellHeader: {...item.spellHeader, resourceRows, ...(balance ? {uses: {available:balance.available,max:balance.max,recovery:balance.recovery}} : {}), ...(legendary ? {sharedUses:{available:legendary.remaining,max:legendary.max,recovery:'Ações lendárias · por rodada'}} : {})}, reference: { ...item.reference, assignmentId,
     sidebar: [...item.reference.sidebar, { title: 'Seções', rows: [{ label: 'Magias', value: section }, ...(statblockControls ? [{label:'Ações',value:statblockSection??'Padrão'}] : [])] }] } } : item;
   const canCast=!!(castRow&&resources&&onCast&&npcSpellAvailable(castRow,resources,legendary?.remaining)&&!resources.pending);
   const spellUsage=balance?String(balance.available??'—')+'/'+String(balance.max):legendary?String(legendary.remaining)+'/'+String(legendary.max):entry.activation==='legendary'?'Lendária':'À vontade';

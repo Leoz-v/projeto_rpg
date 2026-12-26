@@ -325,10 +325,10 @@ export function TidyCharacterSheetHost({
       spellbookCatalog: ({ ctx, level, mode, onDone }) =>
         <SpellCatalogPanel key={`${ctx.character.id}:${level}:${mode}`} characterId={ctx.character.id} level={level}
           allowGrant={mode === 'grant' && ctx.isGm && ctx.canEdit && ctx.unlocked && ctx.character.adjustments.length < MAX_ADJUSTMENTS} onDone={onDone} />,
-      castSpellForm: ({ ctx, spellId, onDone, onCancel, onPendingChange }) => {
+      castSpellForm: ({ ctx, spellId, sourceKey, onDone, onCancel, onPendingChange }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
-        return <CastSpellForm key={spellId ?? 'all'} character={character} sheet={sheet} names={ctx.sheetView.names} spellDetails={(ctx.sheetView as unknown as CharacterSheetView).spellDetails} onDone={onDone} onCancel={onCancel} onPendingChange={onPendingChange} {...(spellId === undefined ? {} : { initialSpellId: spellId })} />;
+        return <CastSpellForm key={spellId ?? 'all'} character={character} sheet={sheet} names={ctx.sheetView.names} initialSourceKey={sourceKey} initialPreferPact={sourceKey?.startsWith('spell:class:') && ctx.sheetView.pactClassIds?.includes(sourceKey.split(':')[2] ?? '')} spellDetails={(ctx.sheetView as unknown as CharacterSheetView).spellDetails} onDone={onDone} onCancel={onCancel} onPendingChange={onPendingChange} {...(spellId === undefined ? {} : { initialSpellId: spellId })} />;
       },
 
       buildPanel: (props) => {

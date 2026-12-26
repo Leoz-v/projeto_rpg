@@ -785,6 +785,19 @@ export interface TidyItemEffect {
   configuration?: TidyEffectConfiguration;
 }
 
+export interface TidySpellCastingProfile {
+  source: string;
+  ability: Ability;
+  saveDc: number;
+  attackBonus: number;
+}
+export interface TidySpellResourceRow {
+  label: string;
+  available?: number | undefined;
+  max?: number | undefined;
+  recovery?: string | undefined;
+  note?: string | undefined;
+}
 export interface TidyItemSheetData {
   inlineRollSource?: import('../../../../shared/protocol/inline-rolls').InlineRollSource;
   id: string;
@@ -824,6 +837,9 @@ export interface TidyItemSheetData {
     preparation?: boolean | undefined;
     pactCircle?: number | undefined;
     sourceItem?: string | undefined;
+    methodText?: string | undefined;
+    castingProfiles?: readonly TidySpellCastingProfile[] | undefined;
+    resourceRows?: readonly TidySpellResourceRow[] | undefined;
     uses?: { available?: number | undefined; max: number; recovery: string } | undefined;
     sharedUses?: { available?: number | undefined; max: number; recovery: string } | undefined;
   };

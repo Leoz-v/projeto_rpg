@@ -1,6 +1,7 @@
 import { SpellMaterialSupplies } from '../tidy/quadrone/components/SpellMaterialSupplies';
 import { ChatText } from './ChatText';
-import { waysToCast } from './sheet-availability';
+import { waysToCastFromSource } from './sheet-availability';
+import { spellSourceAbilities, sourceClassId } from '../../../shared/spell-source-routes';
 import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useContext, useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
@@ -40,7 +41,7 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-la
 
 const levelLabel = (level: number): string => (level === 0 ? 'truque' : `${level}º`);
 
-export function CastSpellForm({ character, sheet, names, initialSpellId, spellDetails, onDone, onCancel, onPendingChange }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string; spellDetails?: Record<string, SpellPresentation> | undefined; onDone?: (() => void) | undefined; onCancel?: (() => void) | undefined; onPendingChange?: ((pending: boolean) => void) | undefined }) {
+export function CastSpellForm({ character, sheet, names, initialSpellId, initialSourceKey, initialPreferPact, spellDetails, onDone, onCancel, onPendingChange }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string; initialSourceKey?: string | undefined; initialPreferPact?: boolean | undefined; spellDetails?: Record<string, SpellPresentation> | undefined; onDone?: (() => void) | undefined; onCancel?: (() => void) | undefined; onPendingChange?: ((pending: boolean) => void) | undefined }) {
   const castable = [...sheet.spellcasting.castable].sort((a, b) => a.level - b.level || (names[a.spellId] ?? a.spellId).localeCompare(names[b.spellId] ?? b.spellId));
   const [selectedSpellId, setSpellId] = useState(() => initialSpellId ?? '');
   const spellId = castable.some((entry) => entry.spellId === selectedSpellId) ? selectedSpellId : '';
@@ -72,14 +73,19 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
   const toggleMeta = (option: MetamagicOption): void => {
     setMetamagic(metamagic.includes(option) ? metamagic.filter((o) => o !== option) : [...metamagic, option]);
   };
-  const ways = spellId ? waysToCast(sheet, character, spellId) : [];
-  const way = ways.find((w) => w.key === wayKey) ?? ways[0];
+  const sourceKey = spellId === initialSpellId ? initialSourceKey : undefined;
+  const sourceClass = sourceClassId(sourceKey);
+  const ways = spellId ? waysToCastFromSource(sheet, character, spellId, sourceKey) : [];
+  const preferredWay = initialPreferPact && sourceClass !== undefined ? ways.find(w => w.key === 'pact') : undefined;
+  const way = ways.find((w) => w.key === wayKey) ?? preferredWay ?? ways[0];
   // Magia de duas fontes com atributos diferentes: quem conjura escolhe (sem escolha, o Host usa a de maior CD).
-  const casters = (castable.find((c) => c.spellId === spellId)?.casters ?? []).filter(c => way?.using === 'ritual' || !c.ritualOnly);
-  const caster = casters.find((c) => c.ability === ability);
   const mode = way === undefined ? undefined : typeof way.using === 'object' ? 'slots' : way.using;
-  const classOptions = spellClassOptions(sheet.spellcasting,spellId).filter(option=>mode!==undefined && option.modes.includes(mode));
-  const chosenClass = mode === undefined ? undefined : classSourceForCast(sheet.spellcasting,spellId,mode,classId || character.spellClassSources?.[spellId]);
+  const sourceAbilities = mode === undefined ? undefined : spellSourceAbilities(sheet.spellcasting, spellId, sourceKey, mode);
+  const casters = (castable.find((c) => c.spellId === spellId)?.casters ?? []).filter(c => (way?.using === 'ritual' || !c.ritualOnly) && (sourceAbilities === undefined || sourceAbilities.includes(c.ability)));
+  const caster = casters.find((c) => c.ability === ability);
+  const classOptions = spellClassOptions(sheet.spellcasting,spellId).filter(option=>mode!==undefined && option.modes.includes(mode) && (sourceClass === undefined || option.classId === sourceClass));
+  const preferredClass = sourceClass ?? (classId || character.spellClassSources?.[spellId]);
+  const chosenClass = mode === undefined || !classOptions.length ? undefined : classSourceForCast(sheet.spellcasting,spellId,mode,preferredClass);
   // Overchannel (nota 0110): com espaço de 1º até o máximo; do segundo uso, o dano em quem conjura.
   const slotLevel = way && typeof way.using === 'object' ? (way.using.slot === 'pact' ? sheet.spellcasting.pactSlots?.level : way.using.slot.level) : undefined;
   const overchannelFits = sheet.overchannel !== undefined && slotLevel !== undefined && slotLevel <= sheet.overchannel.maxSlotLevel;
@@ -116,8 +122,9 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
   const initialParts = definition ? initialSpellPartIndices(definition) : [];
   const immediate = !defer && initialParts.length > 0;
   const laterCount = previewParts.length - initialParts.length;
+  const selectedAbility = caster?.ability ?? (sourceAbilities !== undefined ? casters[0]?.ability : undefined);
   const cast = (): void => {
-    if (!way || inFlight.current || materialProblem || targetCountProblem) return;
+    if (!way || (sourceAbilities !== undefined && !chosenClass && selectedAbility === undefined) || inFlight.current || materialProblem || targetCountProblem) return;
     const effects: SpellEffectDraft[] = [];
     if (immediate) {
       for (const index of initialParts) {
@@ -135,7 +142,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
     setError(null);
     const meta = metamagic.length > 0 ? { metamagic: { options: metamagic, ...(transmuting && transmuteTo !== '' ? { damageType: transmuteTo } : {}) } } : {};
     const over = overchannel && overchannelFits ? { overchannel: true as const } : {};
-    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(chosenClass ? { classId:chosenClass.classId } : caster ? { ability: caster.ability } : {}), ...meta, ...over, ...(effects.length ? { effects } : {}) } }).then((refused) => {
+    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(chosenClass ? { classId:chosenClass.classId } : selectedAbility ? { ability: selectedAbility } : {}), ...meta, ...over, ...(effects.length ? { effects } : {}) } }).then((refused) => {
       inFlight.current = false;
       onPendingChange?.(false);
       setBusy(false);
@@ -153,7 +160,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
       setError('Não foi possível conjurar a magia.');
     });
   };
-  const castDisabled = busy || !way || !!materialProblem || targetCountProblem || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
+  const castDisabled = busy || !way || (sourceAbilities !== undefined && !chosenClass && selectedAbility === undefined) || !!materialProblem || targetCountProblem || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
   const castLabel = immediate ? 'Conjurar e resolver' : 'Conjurar';
   return (
     <form className={inDialog ? 'spell-cast-config' : 'cast-form'} onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!castDisabled) cast(); }} aria-busy={busy}>
@@ -208,12 +215,12 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
               ))}
             </select>
             </label>
-            {classOptions.length > 1 && <label className={inDialog ? 'spell-cast-field' : undefined}>
+            {classOptions.length > 0 && (classOptions.length > 1 || sourceClass !== undefined) && <label className={inDialog ? 'spell-cast-field' : undefined}>
               {inDialog && <span>Classe de conjuração</span>}
               <select aria-label="Classe de conjuração" value={chosenClass?.classId ?? ''} onChange={e=>{setClassId(e.target.value);}}>
               {classOptions.map(option=><option key={option.classId} value={option.classId}>{names[option.classId] ?? option.classId} — {ABILITY_LABEL[option.ability].long}</option>)}
             </select></label>}
-            {!chosenClass && casters.length > 1 && (
+            {!chosenClass && casters.length > 0 && (casters.length > 1 || sourceAbilities !== undefined) && (
               <label className={inDialog ? 'spell-cast-field' : undefined}>
                 {inDialog && <span>Atributo de conjuração</span>}
               <select aria-label="Atributo de conjuração" value={caster?.ability ?? casters[0]?.ability ?? ''} onChange={(e) => { setAbility(casters.find((c) => c.ability === e.target.value)?.ability ?? ''); }}>
