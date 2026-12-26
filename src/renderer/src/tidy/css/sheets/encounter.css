@@ -278,7 +278,7 @@
   .encounter-budget-fill[data-difficulty="Alta"], .encounter-budget-fill[data-difficulty="Acima de alta"] { background: #9e3945; }
   .encounter-budget-marker { position: absolute; width: 2px; top: 0; bottom: 0; background: #efc477; }
   .secondary-member-name-cell { display: flex; flex-direction: row; align-items: center; min-width: 0; }
-  .secondary-member-name-cell .secondary-actor-image { flex: 0 0 3.2rem; width: 3.2rem; height: 3.2rem; }
+  .secondary-member-name-cell .secondary-actor-image { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; }
   .secondary-member-name-cell .cell-context { white-space: normal; overflow-wrap: anywhere; }
   .encounter-edit-content { margin-bottom: 1rem; }
   .encounter-blueprint-editor { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
