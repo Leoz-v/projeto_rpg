@@ -61,12 +61,17 @@ function zoneSave(ctx: SessionContext, playerId: string, zone: Zone, tokenId: st
   if (!combat || combat.preparing || !token || turnTokenId === undefined) return [];
   const done = combat.zoneSaves ?? [];
   const current = (z: (typeof done)[number]): boolean => z.round === combat.round && z.turnTokenId === turnTokenId;
-  if (done.some((z) => current(z) && z.templateId === zone.template.id && z.tokenId === tokenId)) return [];
-  const { entry, part, partIndex } = zone;
+  const siblings = new Set(Object.values(ctx.current.templates).filter(t => {
+    const source = t.source;
+    return source && 'entryId' in source && source.entryId === zone.entry.id && source.part === zone.partIndex;
+  }).map(t => t.id));
+  const spellOf = { entryId: zone.entry.id, part: zone.partIndex };
+  if (done.some(z => current(z) && z.tokenId === tokenId &&
+    (z.spellOf ? z.spellOf.entryId === spellOf.entryId && z.spellOf.part === spellOf.part : siblings.has(z.templateId)))) return [];
+  const { entry, part } = zone;
   const effect = entry.effect;
-  const mark = ctx.replaceCombat({ ...combat, zoneSaves: [...done.filter(current), { templateId: zone.template.id, tokenId, round: combat.round, turnTokenId }].slice(-200) });
+  const mark = ctx.replaceCombat({ ...combat, zoneSaves: [...done.filter(current), { templateId: zone.template.id, spellOf, tokenId, round: combat.round, turnTokenId }].slice(-200) });
   const [condition] = part.onFailConditions;
-  const spellOf = { entryId: entry.id, part: partIndex };
   const saves = rollSaves(ctx, playerId, {
     actorName: entry.characterName,
     effect: {
@@ -102,7 +107,9 @@ export function zoneSavesAtStart(ctx: SessionContext, playerId: string, tokenId:
 export function zoneSavesOnEnter(ctx: SessionContext, playerId: string, before: Token): PatchOp[] {
   const token = ctx.current.tokens[before.id];
   if (!token || !ctx.current.combat) return [];
-  const zones = zonesOn(ctx, token.mapId).filter((z) => z.part.zone?.enter === true && inside(ctx, z.template, token) && !(before.mapId === token.mapId && inside(ctx, z.template, before)));
+  const onMap = zonesOn(ctx, token.mapId);
+  const zones = onMap.filter(z => z.part.zone?.enter === true && inside(ctx, z.template, token) &&
+    !(before.mapId === token.mapId && onMap.some(other => other.entry.id === z.entry.id && other.partIndex === z.partIndex && inside(ctx, other.template, before))));
   return ctx.inSequence(
     [],
     zones.map((z) => () => zoneSave(ctx, playerId, z, token.id, 'entrou na área')),

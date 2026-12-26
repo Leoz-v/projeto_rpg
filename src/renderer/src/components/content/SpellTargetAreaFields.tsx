@@ -43,14 +43,14 @@ function SpellTargetCounts({shape,root,source,change,disabled,issues,idPrefix,pr
             <>
               <label className="spell-target-count-toggle"><input type="checkbox" checked={!!count} onChange={e=>{update(e.currentTarget.checked?{base:1}:undefined);}}/> {mode==='targets'?'Limitar alvos':'Quantidade explícita'}</label>
               {count?<div className="spell-target-numbers">
-                <SchemaField node={{...baseNode,minimum:1}} root={root} value={count.base} path={[...path,'base']} label={modeLabel[mode]} issues={issues} idPrefix={idPrefix+'-targets'} onChange={next=>{update({...count,base:next});}}/>
-                {scalingNode&&(source.level!==0||perSlot!==undefined)&&<SchemaField node={{...scalingNode,minimum:0}} root={root} value={perSlot??0} path={[...path,'perSlot']} label="+ por círculo acima" issues={issues} idPrefix={idPrefix+'-targets'} onChange={next=>{update(next===0?without(count,'perSlot'):{...count,perSlot:next});}}/>}
+                <SchemaField node={{...baseNode,minimum:1,maximum:20}} root={root} value={count.base} path={[...path,'base']} label={modeLabel[mode]} issues={issues} idPrefix={idPrefix+'-targets'} onChange={next=>{update({...count,base:next});}}/>
+                {scalingNode&&(source.level!==0||perSlot!==undefined)&&<SchemaField node={{...scalingNode,minimum:0,maximum:20}} root={root} value={perSlot??0} path={[...path,'perSlot']} label="+ por círculo acima" issues={issues} idPrefix={idPrefix+'-targets'} onChange={next=>{update(next===0?without(count,'perSlot'):{...count,perSlot:next});}}/>}
               </div>:<p className="hint">{spellTargetText(mode,base)}</p>}
               {errors(issues,prefix)}
             </>}
         </fieldset>;
       })}</div>}
-    {!preview&&<p className="hint">Cada parte usa sua própria quantidade. Tipos de criatura, exceções e outras condições permanecem na descrição; não criam filtros automáticos.</p>}
+    {!preview&&<p className="hint">Cada parte usa sua própria quantidade, até 20 alvos/aplicações mesmo no maior círculo ou patamar. Tipos de criatura, exceções e outras condições permanecem na descrição; não criam filtros automáticos.</p>}
   </SpellDetailSection>;
 }
 function SpellAreaFields({shape,root,source,change,disabled,issues,idPrefix,preview}:Props) {
@@ -81,6 +81,7 @@ function SpellAreaFields({shape,root,source,change,disabled,issues,idPrefix,prev
           {Array.from({length:10},(_,index)=><option key={index+1} value={index+1}>{index+1}</option>)}
         </select>{errors(issues,'area.count')}</label></div>}
       </>}
+      {kind==='cylinder'&&<p className="hint">A altura é descritiva; os alvos do gabarito usam a projeção horizontal no mapa.</p>}
       {errors(issues,'area')}
     </fieldset>
     {!preview&&<p className="hint">As dimensões e formas seguem os gabaritos nativos do mapa. O número de áreas não altera a quantidade de alvos das partes da magia.</p>}

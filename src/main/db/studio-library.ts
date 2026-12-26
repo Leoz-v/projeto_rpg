@@ -4,7 +4,7 @@ import { StudioExternalReferenceSchema, type StudioReview, type StudioExternalRe
 import { studioDefinitionId } from '../compendium-studio/mapping';
 import { StudioDependencyLocksSchema, type StudioArtwork } from '../../shared/protocol/studio-packages';
 import { z } from 'zod';
-import { ContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
+import { StoredContentPayloadSchema, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE, type ContentPayload } from '../../shared/protocol/content';
 import { STUDIO_LIBRARY_PAGE_SIZE, StudioAssetPathSchema, StudioLibraryStatusSchema, type StudioInstalledPackage, type StudioLibraryPage, type StudioLibraryQuery, type StudioLibrarySelection, type StudioLibraryDetail, type StudioLibraryDetailQuery } from '../../shared/compendium-studio';
 import type { StudioLibraryPackage, StudioLibraryAsset } from '../compendium-studio/library-data';
 import { openDatabase, transaction, type Database } from './sqlite';
@@ -133,7 +133,7 @@ export class StudioLibrary {
       if (!row.success) throw new Error('Entrada indisponível na revisão selecionada.');
       const { namespace, source_pack: sourcePack, source_id: sourceId, payload } = row.data;
       const link = StudioExternalReferenceSchema.parse({ alias, kind, revision, namespace, sourcePack, sourceId });
-      const content = ContentPayloadSchema.parse(JSON.parse(payload));
+      const content = StoredContentPayloadSchema.parse(JSON.parse(payload));
       if (content.kind !== kind || content.definition.id !== studioDefinitionId(namespace, link)) {
         throw new Error('Tipo ou identidade incompatível com o vínculo.');
       }
@@ -297,7 +297,7 @@ export class StudioLibrary {
     };
     // Texto inerte; o renderer nunca injeta HTML, flags ou macros de origem.
     if (row.payload) {
-      const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
+      const payload = StoredContentPayloadSchema.parse(JSON.parse(row.payload));
       result.payload = payload;
       result.facts.push(...payloadFacts(payload));
       if (payload.kind === 'spell') {
@@ -435,7 +435,7 @@ export class StudioLibrary {
     const imageMetadata = z.object({ image: z.string().optional(), token: z.string().optional(), tokenVariants: z.array(z.string()).optional() });
     for (const raw of this.db.prepare("SELECT payload, metadata FROM studio_records WHERE revision=? AND status='ready' ORDER BY id").iterate(revision)) {
       const row = z.object({ payload: z.string(), metadata: z.string() }).parse(raw);
-      const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
+      const payload = StoredContentPayloadSchema.parse(JSON.parse(row.payload));
       const meta = imageMetadata.parse(JSON.parse(row.metadata));
       const image = meta.image && hashes.get(meta.image);
       const token = meta.token && hashes.get(meta.token);
@@ -448,7 +448,7 @@ export class StudioLibrary {
     const rows = this.db.prepare("SELECT payload FROM studio_records WHERE revision=? AND status='ready' ORDER BY id").iterate(revision);
     for (const row of rows) {
       const payload = z.object({ payload: z.string() }).parse(row).payload;
-      yield ContentPayloadSchema.parse(JSON.parse(payload));
+      yield StoredContentPayloadSchema.parse(JSON.parse(payload));
     }
   }
 
@@ -468,7 +468,7 @@ export class StudioLibrary {
       const row = PlanRow.parse(raw);
       if (row.status !== 'ready' || row.payload === null) throw new Error('Entrada sem definição nativa compatível: ' + id);
       if (row.requires_external) throw new Error('A entrada depende de pacote externo; use a ativação da revisão, não a cópia como rascunho.');
-      const payload = ContentPayloadSchema.parse(JSON.parse(row.payload));
+      const payload = StoredContentPayloadSchema.parse(JSON.parse(row.payload));
       size += JSON.stringify(payload.definition).length;
       if (size > MAX_CONTENT_TOTAL_SIZE) throw new Error('A seleção e suas dependências excedem o tamanho máximo de homebrew.');
       entries.push(payload);

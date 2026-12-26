@@ -34,6 +34,7 @@ const partLabel = { label: TextSchema.optional() };
  * ou projéteis (Scorching Ray: 3, +1). Salvaguarda, cura e condição: o
  * máximo de alvos (Hold Person: 1, +1); sem `count`, quantos a mesa marcar.
  */
+export const MAX_SPELL_TARGETS = 20;
 const partCount = { count: z.strictObject({ base: z.int().positive(), perSlot: z.int().positive().optional() }).optional() };
 const spellPartBase = { ...partLabel, damage: z.array(SpellDamageSchema).default([]), ...partCount };
 
@@ -342,7 +343,8 @@ export function exactSpellRangeFeet(value: string): number | undefined {
   return amount !== undefined && Number.isFinite(amount) && amount > 0 && amount <= Number.MAX_SAFE_INTEGER ? amount : undefined;
 }
 
-export const SpellSchema = z
+/** Estrutura legada para abrir campanhas e bibliotecas já existentes sem perda de dados. */
+export const StoredSpellSchema = z
   .strictObject({
     id: IdSchema,
     name: TextSchema,
@@ -435,6 +437,16 @@ export const SpellSchema = z
       if ('conditionsEnd' in p && p.conditionsEnd && conditions.length === 0) ctx.addIssue({ code: 'custom', message: 'duração de condição numa parte sem condição' });
     }
   });
+/** Validação de novas definições, sem impedir a recuperação/edição de conteúdo legado. */
+export const SpellSchema = StoredSpellSchema.superRefine((spell, ctx) => {
+  for (const [index, p] of spell.resolution.entries()) {
+    const maximum = ((p.count?.base ?? 1) + (p.count?.perSlot ?? 0) * (spell.level === 0 ? 0 : 9 - spell.level)) *
+      (spell.level === 0 && spell.cantripUpgrade === 'count' ? 4 : 1);
+    if (maximum > MAX_SPELL_TARGETS || (p.count?.perSlot ?? 0) > MAX_SPELL_TARGETS) {
+      ctx.addIssue({ code: 'custom', path: ['resolution', index, 'count'], message: 'Quantidade escalada excede o limite de 20 alvos/aplicações' });
+    }
+  }
+});
 export type Spell = z.infer<typeof SpellSchema>;
 
 /** Native imports use "1 reaction (...)" while the SRD uses "Reaction, ...". */

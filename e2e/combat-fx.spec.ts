@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { expect, hostCampaign, test, type Person } from './support/app';
+import { chat, expect, hostCampaign, test, type Person } from './support/app';
 import { canvas, createMap, stateOf } from './support/map';
 
 async function send(person: Person, intent: Intent): Promise<void> {
@@ -211,4 +211,49 @@ test('attacks and areas play on the 3D map too, for those who see someone in the
   if (!template) throw new Error('Missing template');
   await send(gm, { kind: 'spell.effect', data: { entryId: cast, part: 0, targetTokenIds: template.targets, templateId: template.id } });
   for (const person of [gm, player]) await expect.poll(() => played(person)).toEqual(['arrow', 'area']);
+});
+
+
+test('independent spell area buttons place and resolve simultaneous templates', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Áreas');
+  await expect(canvas(player)).toBeVisible();
+  await player.page.emulateMedia({ reducedMotion: 'reduce' });
+  const wizard = await addWizard(gm);
+  const near = await addToken(gm, 'Centro', 500, 300, { monsterId: 'commoner', hpMax: 500 });
+  const far = await addToken(gm, 'Lateral', 900, 300, { monsterId: 'commoner', hpMax: 500 });
+  const spellId = 'homebrew_multiple_areas';
+  await send(gm, { kind: 'content.create', data: { content: { kind: 'spell', definition: {
+    id: spellId, name: 'Áreas de teste', level: 1, school: 'evocation', castingTime: 'Action', range: '60 feet',
+    components: { verbal: true, somatic: true }, duration: 'Instantaneous', description: 'Multiple areas.', concentration: false, ritual: false, classes: [],
+    area: { shape: 'sphere', radius: 5, count: 2 },
+    resolution: [{ kind: 'save', ability: 'dex', onSuccess: 'half', damage: [{ dice: '1d6', type: 'fire' }], onFailConditions: [], onFailEffects: [], options: [] }],
+  } } } });
+  const draft = Object.values((await stateOf(gm)).content ?? {}).find(row => row.definition.id === spellId);
+  if (!draft) throw new Error('Missing spell draft');
+  await send(gm, { kind: 'content.publish', data: { id: draft.id, expectedRevision: draft.revision } });
+  await send(gm, { kind: 'adjustment.add', data: { characterId: wizard, name: 'Áreas de teste', effects: [{ type: 'grant_spell', spellId, ability: 'int', uses: 'at_will' }] } });
+  await send(gm, { kind: 'spell.cast', data: { characterId: wizard, spellId, using: 'free' } });
+  const entryId = (await stateOf(gm)).chat.findLast(e => e.kind === 'spell_cast')?.id ?? '';
+  const cast = chat(gm).locator('.spell-cast').filter({ hasText: 'Áreas de teste' });
+  await cast.getByRole('button', { name: 'usar…' }).click();
+  await cast.getByRole('button', { name: 'Posicionar área 1', exact: true }).click();
+  await expect(gm.page.locator('.map-areas')).toContainText('Posicionando');
+  await canvas(gm).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).templates).map(t => t.areaIndex)).toEqual([0]);
+  await expect(cast.getByRole('button', { name: 'Reposicionar área 1' })).toBeVisible();
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const source = { entryId, part: 0 };
+  // Use known grid points to assert the exact union independently of viewport scaling.
+  await send(gm, { kind: 'template.place', data: { mapId, at: { x: 5.5, y: 3.5 }, source, areaIndex: 0 } });
+  await send(gm, { kind: 'template.place', data: { mapId, at: { x: 9.5, y: 3.5 }, source, areaIndex: 1 } });
+  await expect(cast.getByText('2/2 áreas posicionadas.', { exact: false })).toBeVisible();
+  await expect(cast.getByRole('group', { name: 'Alvos', exact: true }).getByRole('checkbox', { name: 'Centro', exact: true })).toBeChecked();
+  await expect(cast.getByRole('group', { name: 'Alvos', exact: true }).getByRole('checkbox', { name: 'Lateral', exact: true })).toBeChecked();
+  await expect(cast.getByRole('group', { name: 'Alvos', exact: true }).getByRole('checkbox', { name: 'Elora', exact: true })).not.toBeChecked();
+  await expect.poll(async () => Object.values((await stateOf(player)).templates).length).toBe(2);
+  await cast.getByRole('button', { name: 'Forçar salvaguarda' }).click();
+  await expect.poll(async () => Object.keys((await stateOf(gm)).templates)).toEqual([]);
+  const save = (await stateOf(gm)).chat.findLast(e => e.kind === 'save_roll');
+  expect(save?.kind === 'save_roll' ? save.results.map(r => r.targetTokenId).sort() : []).toEqual([near, far].sort());
+  await expect.poll(() => played(player)).toEqual(['area', 'area']);
 });

@@ -451,6 +451,8 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
         if (current.status !== 'draft') throw violation('O conteúdo já foi publicado');
         const problem = contentIdProblem(ctx, current.kind, current.definition.id, current.id);
         if (problem) throw violation(problem);
+        const checked = ContentPayloadSchema.safeParse({ kind: current.kind, definition: current.definition });
+        if (!checked.success) throw violation(checked.error.issues[0]?.message ?? 'Definição inválida');
         const published: ContentRecord = { ...current, status: 'published' };
         staged[entry.id] = published;
         records.push(published);
@@ -468,6 +470,8 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       const problem = contentIdProblem(ctx, current.kind, current.definition.id, current.id)
         ?? contentReferenceProblem(sessionCompendium(ctx), current);
       if (problem) throw violation(problem);
+      const checked = ContentPayloadSchema.safeParse({ kind: current.kind, definition: current.definition });
+      if (!checked.success) throw violation(checked.error.issues[0]?.message ?? 'Definição inválida');
       return writeContent(ctx, { ...current, status: 'published' });
     }
     case 'content.remove': {

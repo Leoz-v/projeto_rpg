@@ -452,7 +452,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
         cancelAreaPlacement();
         void sendIntent({
           kind: 'template.place',
-          data: { mapId: map.id, at, ...(placing.fromTokenId !== undefined ? { fromTokenId: placing.fromTokenId } : {}), ...(placing.source ? { source: placing.source } : { area: placing.area, label: placing.label }) },
+          data: { mapId: map.id, at, ...(placing.areaIndex !== undefined ? { areaIndex: placing.areaIndex } : {}), ...(placing.fromTokenId !== undefined ? { fromTokenId: placing.fromTokenId } : {}), ...(placing.source ? { source: placing.source } : { area: placing.area, label: placing.label }) },
         }).then(setError);
       },
     });
@@ -571,7 +571,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
           )}
           {mapTemplates.map((t) => (
             <p key={t.id}>
-              {t.label} · {t.targets.length} na área{t.lifetime?.remainingSeconds !== undefined ? ` · ${t.lifetime.remainingSeconds >= 60 ? `${Math.floor(t.lifetime.remainingSeconds / 60)} min ${t.lifetime.remainingSeconds % 60} s` : `${t.lifetime.remainingSeconds} s`} restantes` : t.lasting ? ' · dura' : ''}{' '}
+              {t.label}{t.areaIndex !== undefined ? " · Área " + String(t.areaIndex + 1) : ""} · {t.targets.length} na área{t.lifetime?.remainingSeconds !== undefined ? ` · ${t.lifetime.remainingSeconds >= 60 ? `${Math.floor(t.lifetime.remainingSeconds / 60)} min ${t.lifetime.remainingSeconds % 60} s` : `${t.lifetime.remainingSeconds} s`} restantes` : t.lasting ? ' · dura' : ''}{' '}
               {(isGm || t.authorId === info.playerId) && (
                 <button type="button" className="link" onClick={() => void sendIntent({ kind: 'template.remove', data: { templateId: t.id } }).then(setError)}>
                   Tirar

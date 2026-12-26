@@ -1,7 +1,7 @@
 import { spellAreaDescription, spellTargetParts, spellTargetText } from '../../../../shared/spell-target-presentation';
 import { spellDamageRows } from '../../tidy/quadrone/features/spell-damage-presentation';
 import {
-  AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
+  AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, StoredSpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
 } from 'rules-engine/schemas';
 import { ItemSchema } from 'rules-engine/schemas';
@@ -276,7 +276,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
     duration: 'Instantaneous', concentration: false, ritual: false, classes: [], description: name, resolution: [],
   }),
   project: (value, refs) => {
-    const parsed = SpellSchema.safeParse(value);
+    const parsed = StoredSpellSchema.safeParse(value);
     const spell: Partial<Spell> = parsed.success ? parsed.data : {};
     const source = sourceOf(value);
     const description = text(source.description);

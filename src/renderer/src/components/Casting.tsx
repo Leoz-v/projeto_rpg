@@ -112,11 +112,12 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
     },
   } : undefined;
   const previewParts = preview?.effect?.parts ?? [];
+  const targetCountProblem = previewParts.some(part => part.count !== undefined && (!Number.isSafeInteger(part.count) || part.count < 1 || part.count > MAX_SAVE_TARGETS));
   const initialParts = definition ? initialSpellPartIndices(definition) : [];
   const immediate = !defer && initialParts.length > 0;
   const laterCount = previewParts.length - initialParts.length;
   const cast = (): void => {
-    if (!way || inFlight.current || materialProblem) return;
+    if (!way || inFlight.current || materialProblem || targetCountProblem) return;
     const effects: SpellEffectDraft[] = [];
     if (immediate) {
       for (const index of initialParts) {
@@ -152,7 +153,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
       setError('Não foi possível conjurar a magia.');
     });
   };
-  const castDisabled = busy || !way || !!materialProblem || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
+  const castDisabled = busy || !way || !!materialProblem || targetCountProblem || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
   const castLabel = immediate ? 'Conjurar e resolver' : 'Conjurar';
   return (
     <form className={inDialog ? 'spell-cast-config' : 'cast-form'} onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!castDisabled) cast(); }} aria-busy={busy}>
@@ -193,6 +194,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
         {definition.concentration && <span><i className="fas fa-brain" aria-hidden="true" /> Concentração</span>}
       </div>}
       <SpellMaterialSupplies rows={requiredMaterials} problem={materialProblem} />
+      {targetCountProblem && <p role="alert">Quantidade de alvos/aplicações da magia inválida (máximo 20).</p>}
       {spellId !== '' &&
         (ways.length > 0 ? (
           <>
@@ -534,7 +536,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
 }
 
 function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog = false }: Omit<SpellPartFormProps, 'part'> & { part: Exclude<SpellEffectPart, { kind: 'teleport' }> }) {
-  const slots = pickPerSlot(part) ? part.count : 0;
+  const invalidCount = part.count !== undefined && (!Number.isSafeInteger(part.count) || part.count < 1 || part.count > MAX_SAVE_TARGETS);
+  const slots = pickPerSlot(part) && !invalidCount ? part.count : 0;
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
   const mapTargets = useMarkedTargets(targets.map(t => t.id));
@@ -569,13 +572,16 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
   const withHeightened = part.kind === 'save' && entry.metamagic?.includes('heightened') === true;
   // A área no mapa (nota 0099): o gabarito desta parte marca os alvos que estão dentro.
   const area = !draftRef && !pickPerSlot(part) ? entry.effect?.area : undefined;
-  const template = state && !draftRef ? Object.values(state.templates).find((t) => t.source !== undefined && 'entryId' in t.source && t.source.entryId === entry.id && t.source.part === index) : undefined;
+  const templates = state && !draftRef ? Object.values(state.templates).filter((t) => t.source !== undefined && 'entryId' in t.source && t.source.entryId === entry.id && t.source.part === index) : [];
+  const template = templates[0];
+  const areaCount = area && 'count' in area ? area.count ?? 1 : 1;
+  const templateTargets = new Set(templates.flatMap(t => t.targets));
   // Um gabarito novo (ou posicionado de novo) troca a seleção pelos alvos dentro; depois, quem conjura ajusta.
-  const templateKey = template ? `${template.id}:${template.targets.join(',')}` : undefined;
+  const templateKey = templates.length ? templates.map(t => t.id + ':' + t.targets.join(',')).sort().join('|') : undefined;
   const [seenTemplate, setSeenTemplate] = useState<string | undefined>(undefined);
   if (templateKey !== seenTemplate) {
     setSeenTemplate(templateKey);
-    if (template) setSelected(targets.filter((t) => template.targets.includes(t.id)).map((t) => t.id));
+    if (template) setSelected(targets.filter((t) => templateTargets.has(t.id)).map((t) => t.id));
   }
   // Marcar outro alvo com o formulário aberto troca os escolhidos (nota 0310); o gabarito tem prioridade.
   const [followed, setFollowed] = useState<FollowState<true>>(() => ({ marks: mapTargets.join(','), choice: null }));
@@ -595,7 +601,7 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
   const splitPool = part.kind === 'heal' && part.split === true ? Number(part.healing) : 0;
   const splitTotal = chosen.reduce((sum, id) => sum + Number(amounts[id] ?? 0), 0);
   const ready =
-    chosen.length > 0 && chosen.length <= MAX_SAVE_TARGETS && chosen.every(id => targets.some(t => t.id === id)) &&
+    !invalidCount && chosen.length > 0 && chosen.length <= MAX_SAVE_TARGETS && chosen.every(id => targets.some(t => t.id === id)) &&
     (limit === undefined || chosen.length <= limit) &&
     (choices.length === 0 || damageType !== '') &&
     (conditionChoices.length === 0 || condition !== '') &&
@@ -629,6 +635,7 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
   const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', cure: 'Restaurar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver', weapon_attack: 'Atacar' }[part.kind];
   return (
     <div className="spell-part-form">
+      {invalidCount && <p role="alert">Quantidade de alvos/aplicações da magia inválida (máximo 20).</p>}
       {!template && <div className={inDialog ? 'spell-cast-target-heading' : undefined}>
         {inDialog && <span className="font-label-medium">Alvos · {chosen.length}{limit !== undefined ? `/${limit}` : slots > 0 ? `/${slots}` : ''}</span>}
         <button type="button" className={inDialog ? 'button button-secondary button-small' : 'link'} onClick={() => {
@@ -639,16 +646,15 @@ function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog 
       </div>}
       {area && (
         <p>
-          <button
-            type="button"
-            className="secondary small"
-            onClick={() => {
-              startAreaPlacement({ area, label: entry.spellName, source: { entryId: entry.id, part: index }, ...(casterToken !== undefined ? { fromTokenId: casterToken } : {}) });
-            }}
-          >
-            {template ? 'Posicionar a área de novo' : 'Área no mapa'}
-          </button>
-          {template && <span className="hint"> {template.targets.length} na área: marcados abaixo</span>}
+          {Array.from({ length: areaCount }, (_, areaIndex) => {
+            const placed = templates.some(t => (t.areaIndex ?? 0) === areaIndex);
+            return <button key={areaIndex} type="button" className="secondary small" onClick={() => {
+              startAreaPlacement({ area, label: entry.spellName, source: { entryId: entry.id, part: index }, ...(areaCount > 1 ? { areaIndex } : {}), ...(casterToken !== undefined ? { fromTokenId: casterToken } : {}) });
+            }}>{areaCount === 1 ? (placed ? 'Posicionar a área de novo' : 'Área no mapa') : (placed ? 'Reposicionar área ' : 'Posicionar área ') + String(areaIndex + 1)}</button>;
+          })}
+          {areaCount > 1 && <span className="hint"> {templates.length}/{areaCount} áreas posicionadas.</span>}
+          {template && <span className="hint"> {targets.filter(t => templateTargets.has(t.id)).length} na área: marcados abaixo</span>}
+          {chosen.length > MAX_SAVE_TARGETS && <span className="hint"> Selecione até {MAX_SAVE_TARGETS} alvos antes de resolver.</span>}
         </p>
       )}
       {!pickPerSlot(part) ? (

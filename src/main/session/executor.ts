@@ -81,7 +81,7 @@ import { reactToRoll } from './roll-reactions';
 import { useMetamagicAfterRoll } from './metamagic';
 import { monsterReact } from './monster-reactions';
 import { monsterAct } from './monster-actions';
-import { placeTemplate, removeTemplate, settleTemplate } from './templates';
+import { placeTemplate, removeTemplate, settleTemplate, settleSpellTemplates } from './templates';
 import { advanceAreaTime, endedAreaLifetimes } from './template-lifetimes';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
@@ -543,8 +543,10 @@ export class HostSession extends SessionContext {
       }
       case 'spell.cast':
         return castSpell(this, playerId, role, intent.data);
-      case 'spell.effect':
-        return [...useSpellEffect(this, playerId, role, intent.data), ...settleTemplate(this, intent.data.templateId)];
+      case 'spell.effect': {
+        const settled = settleSpellTemplates(this, intent.data);
+        return [...useSpellEffect(this, playerId, role, intent.data), ...settled];
+      }
       case 'spell.metamagic':
         return useMetamagicAfterRoll(this, playerId, role, intent.data);
       case 'template.place':

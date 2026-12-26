@@ -1,3 +1,5 @@
+import { MAX_SPELL_TARGETS } from 'rules-engine/schemas';
+
 /** Constantes do protocolo de rede (docs/network-protocol.md). */
 
 /** Porta padrão do Host. */
@@ -55,7 +57,7 @@ export const MAX_ADJUSTMENT_EFFECTS = 20;
 /** Limite de PV máximos de um token e de uma mudança de PV. */
 export const MAX_HIT_POINTS = 100_000;
 /** Alvos de uma salvaguarda forçada (`save.force`). */
-export const MAX_SAVE_TARGETS = 20;
+export const MAX_SAVE_TARGETS = MAX_SPELL_TARGETS;
 
 /** Criaturas de uma invocação (nota 0119): o Create Undead no 9º círculo cria seis; o Animate Dead, até onze. */
 export const MAX_SUMMONED = 20;

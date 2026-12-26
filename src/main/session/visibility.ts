@@ -558,6 +558,7 @@ function redactCombat(
   // O que cada um já usou no turno é conta do Host (e cita o token da vez, que pode ser oculto).
   const shown = { ...combat };
   delete shown.usedRiders;
+  delete shown.zoneSaves;
   if (combat.options?.shareParty) shown.options = { shareParty: true };
   else delete shown.options;
   if (shown.ping && !visible.some(c => c.tokenId === shown.ping?.tokenId)) delete shown.ping;

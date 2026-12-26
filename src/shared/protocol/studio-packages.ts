@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Sha256Schema } from './common';
-import { ContentKindSchema, ContentPayloadSchema } from './content';
+import { ContentKindSchema, StoredContentPayloadSchema } from './content';
 
 export const MAX_ACTIVE_STUDIO_PACKAGES = 16;
 export const MAX_ACTIVE_STUDIO_RECORDS = 50_000;
@@ -42,6 +42,6 @@ export type StudioArtwork = z.infer<typeof StudioArtworkSchema>;
 export const StudioShardSchema = z.strictObject({
   format: z.literal('vtt-studio-rules'), version: z.literal(1),
   revision: Sha256Schema, index: z.int().min(0).max(255),
-  entries: z.array(ContentPayloadSchema).min(1).max(MAX_ACTIVE_STUDIO_RECORDS),
+  entries: z.array(StoredContentPayloadSchema).min(1).max(MAX_ACTIVE_STUDIO_RECORDS),
   artwork: z.record(z.string().max(210), StudioArtworkSchema).optional(),
 });

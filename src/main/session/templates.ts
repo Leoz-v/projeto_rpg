@@ -36,9 +36,14 @@ export function placeTemplate(ctx: SessionContext, playerId: string, role: Role,
   if (fromCaster(origin.area) && !from) throw violation('Esta área parte de quem conjura: ponha o token no mapa');
   const shape = placeArea(origin.area, { at: data.at, ...(from ? { from: footprintOf(from) } : {}) });
   const targets = Object.values(ctx.current.tokens).filter((t) => t.mapId === map.id && !t.dead && footprintInArea(shape, footprintOf(t)));
-  const replaced = data.source !== undefined ? Object.values(ctx.current.templates).filter((t) => sameSource(t.source, data.source)) : [];
-  // Mover uma área não reinicia o relógio da conjuração.
-  const lifetime = replaced[0]?.lifetime ?? origin.lifetime;
+  const group = data.source !== undefined ? Object.values(ctx.current.templates).filter((t) => sameSource(t.source, data.source)) : [];
+  const count = data.source && 'entryId' in data.source && 'count' in origin.area ? origin.area.count ?? 1 : 1;
+  const index = data.areaIndex ?? 0;
+  if (!Number.isInteger(index) || index < 0 || index >= count) throw violation('Índice de área inválido');
+  if (count > 1 && group.some(t => t.mapId !== map.id)) throw violation('As áreas da mesma parte devem estar no mesmo mapa');
+  const replaced = group.filter(t => (t.areaIndex ?? 0) === index);
+  // Todas as áreas da parte compartilham o relógio; reposicionar não reinicia duração.
+  const lifetime = group[0]?.lifetime ?? origin.lifetime;
   const template: AreaTemplate = {
     id: ctx.deps.newId(),
     mapId: map.id,
@@ -48,12 +53,13 @@ export function placeTemplate(ctx: SessionContext, playerId: string, role: Role,
     at: data.at,
     ...(from ? { fromTokenId: from.id } : {}),
     ...(data.source ? { source: data.source } : {}),
+    ...(count > 1 ? { areaIndex: index } : {}),
     targets: targets.map((t) => t.id).slice(0, 500),
     lasting: origin.lasting,
     ...(lifetime ? { lifetime } : {}),
     ...(origin.spellZone ? { spellZone: origin.spellZone } : {}),
   };
-  // Posicionar de novo a mesma origem troca o gabarito.
+  // Posicionar de novo o mesmo índice troca somente esse gabarito.
   return [...replaced.map((t): PatchOp => ({ op: 'remove', path: toPointer('templates', t.id) })), { op: 'add', path: toPointer('templates', template.id), value: template }];
 }
 
@@ -136,6 +142,17 @@ export function removeTemplate(ctx: SessionContext, playerId: string, role: Role
   if (!template) throw violation('O gabarito já saiu');
   if (role !== 'gm' && template.authorId !== playerId) throw notAllowed('Só quem pôs o gabarito, ou o mestre, o tira');
   return [{ op: 'remove', path: toPointer('templates', templateId) }];
+}
+
+/** As áreas instantâneas da mesma parte saem juntas, sem aplicar o efeito novamente. */
+export function settleSpellTemplates(ctx: SessionContext, data: IntentData<'spell.effect'>): PatchOp[] {
+  if (data.templateId === undefined) return [];
+  const template = ctx.current.templates[data.templateId];
+  const source = { entryId: data.entryId, part: data.part };
+  if (!template || !sameSource(template.source, source)) throw violation('Gabarito não pertence a esta parte da magia');
+  return Object.values(ctx.current.templates)
+    .filter(t => !t.lasting && sameSource(t.source, source))
+    .map(t => ({ op: 'remove', path: toPointer('templates', t.id) }));
 }
 
 /** Depois de resolver o efeito com os alvos do gabarito: ele sai, se não dura. */

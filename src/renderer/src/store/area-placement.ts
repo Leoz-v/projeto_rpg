@@ -16,6 +16,7 @@ export interface AreaPlacementRequest {
   /** De quem parte (o Cone, a Linha, a Emanação). */
   fromTokenId?: string | undefined;
   source?: AreaTemplate['source'];
+  areaIndex?: number;
   /** Seleciona um destino de teleporte, não cria um gabarito persistente. */
   teleport?: {
     entryId: string;
