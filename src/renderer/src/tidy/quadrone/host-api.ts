@@ -463,6 +463,8 @@ export interface TidySpellPresentation {
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly TidyConditionReference[];
+  areaDescription?: string | undefined;
+  targetParts?: readonly import('../../../../shared/spell-target-presentation').SpellTargetPart[] | undefined;
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined; formula?: string | undefined }[];
 }
 export type ProgressionSourceKind = 'class' | 'subclass' | 'species' | 'background';
@@ -805,6 +807,7 @@ export interface TidyItemSheetData {
   advancements?: readonly TidyItemAdvancement[];
   effects?: readonly TidyItemEffect[];
   /** Pure presentation of the resolved spell source; never a casting authority. */
+  spellTargetParts?: readonly import('../../../../shared/spell-target-presentation').SpellTargetPart[] | undefined;
   spellHeader?: {
     publication?: string | undefined;
     /** Base spell damage for a definition without an actor. */

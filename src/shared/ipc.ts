@@ -1,3 +1,4 @@
+import type { SpellTargetPart } from './spell-target-presentation';
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
 import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
@@ -416,6 +417,8 @@ export interface SpellPresentation {
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly SheetConditionReference[];
+  areaDescription?: string | undefined;
+  targetParts?: readonly SpellTargetPart[] | undefined;
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined; formula?: string | undefined }[];
 }
 

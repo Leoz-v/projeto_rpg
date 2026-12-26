@@ -40,6 +40,8 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
   await details.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(details.getByRole('region',{name:'Detalhes da magia',exact:true})).toContainText('4º círculo');
+  await expect(details.getByRole('region',{name:'Alvos',exact:true})).toContainText('Alvos definidos na conjuração');
+  await expect(details.getByRole('region',{name:'Área de efeito',exact:true})).toContainText('20 ft de raio');
   await details.screenshot({path:testInfo.outputPath('npc-spell-details-dark.png')});
   await details.getByRole('tab',{name:/^Atividades/}).click();
   await details.screenshot({path:testInfo.outputPath('npc-spell-activities-dark.png')});

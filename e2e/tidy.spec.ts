@@ -205,6 +205,7 @@ test('owned spell header distinguishes the original circle, school, class lists 
   await expect(spell.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('2d10 Fogo');
   await spell.screenshot({path:info.outputPath('owned-spell-header.png')});
   await spell.getByRole('tab',{name:'Detalhes',exact:true}).click();
+  await expect(spell.getByRole('region',{name:'Alvos',exact:true})).toContainText('1 ataque');
   await spell.screenshot({path:info.outputPath('owned-spell-details-dark.png')});
   await spell.getByRole('tab',{name:/^Atividades/}).click();
   await spell.screenshot({path:info.outputPath('owned-spell-activities-dark.png')});

@@ -2445,3 +2445,11 @@
 .tidy5e-sheet.application.quadrone.item.spell .spell-native-activities .tidy-table-row-v2 .item-name .cell-name {
   font-weight:var(--font-weight-default);text-align:start;
 }
+
+.tidy5e-sheet.application.quadrone.item.spell .spell-target-parts {display:flex;flex-direction:column;gap:.35rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-target-part {border:1px solid var(--t5e-component-field-border);border-radius:3px;margin:0;padding:.3rem .45rem;min-width:0;display:flex;flex-direction:column;gap:.35rem;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-target-heading {display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-target-count-toggle {display:flex;align-items:center;gap:.4rem;}
+.tidy5e-sheet.application.quadrone.item.spell :is(.spell-target-numbers,.spell-area-dimensions) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5rem),1fr));gap:.35rem;align-items:end;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell :is(.spell-target-numbers,.spell-area-dimensions) input {width:100%;min-width:0;}
+.tidy5e-sheet.application.quadrone.item.spell .spell-area-unit {display:flex;flex-direction:column;gap:.2rem;}

@@ -1,3 +1,4 @@
+import { spellAreaDescription, spellTargetParts, spellTargetText } from '../../../../../shared/spell-target-presentation';
 import { spellActivityFormula } from '../../../../../shared/spell-activity-formula';
 import { canCastSpellRow } from '../spell-casting-row';
 import { spellActivityLabel } from '../sheets/item/activity-table-presentation';
@@ -86,8 +87,11 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     ...damage,
   ];
   const preparations = row.level === 0 || row.alwaysPrepared || row.prepared !== undefined ? spellPreparationPresentation(row).label : undefined;
+  const targetParts=meta?.definition?spellTargetParts(meta.definition.resolution,parts??resolveSpellParts(meta.definition,{slotLevel:pact?.level??meta.definition.level,characterLevel:sheet.level,modifier:0})):meta?.targetParts;
+  const area=meta?.areaDescription??(meta?.definition?spellAreaDescription(meta.definition.area):undefined);
+  const target=targetParts?.length?targetParts.map(part=>spellTargetText(part.mode,part.effective??part.base)).join(' / '):area?undefined:meta?.target;
   const fields = sectionRows([['Tempo de conjuração', meta?.castingTime], ['Alcance', meta?.range],
-    ['Alvo', meta?.target], ['Componentes', meta?.components], ['Duração', meta?.duration]]);
+    ['Alvo', target], ['Área',area], ['Componentes', meta?.components], ['Duração', meta?.duration]]);
   const materialSupply = meta?.materialSupplies?.map(materialSupplyText).join('; ');
   const usage=uses ? String(uses.available)+'/'+String(uses.max) : grantMethod==='limited'?'Usos limitados':grantMethod==='atwill'||level===0?'À vontade':klass?'Espaços':undefined;
   const activities: readonly {kind:string;label?:string|undefined;saveAbility?:string|undefined;formula?:string|undefined}[] = meta?.resolutions?.length ? meta.resolutions : [{kind:'cast',label:'Conjurar magia'}];
@@ -97,7 +101,8 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     inlineRollSource: { kind: 'spell', spellId: row.id },
     spellHeader: { publication: meta?.publication, method, pactCircle: pact?.level, sourceItem, preparation: row.alwaysPrepared ? undefined : row.prepared, uses },
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
-    details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration, target:meta?.target,
+    spellTargetParts:targetParts,
+    details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration, target, area,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
     activities: activities.map((part, index) => ({
       id: `${row.id}:resolution:${index}`, name: part.label ?? spellActivityLabel(part.kind),

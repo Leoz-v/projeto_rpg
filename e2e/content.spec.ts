@@ -835,3 +835,41 @@ test('definition editor localizes advanced choices without changing native ident
     revision: 2, definition: { name: 'Original Kit', description: 'Original source text.', effects: [{ type: 'flat_bonus', target: 'skill.sleight_of_hand', value: 2 }] },
   });
 });
+
+
+test('spell details edit per-part target counts and map template fields without losing resolution', async ({hostedTable:{gm}},info)=>{
+  await openTool(gm,'Compêndio');
+  await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
+  await createHomebrewDraft(gm,'spell','Explosão dirigida','Fireball');
+  const win=gm.page.getByRole('dialog',{name:'Homebrew',exact:true});
+  await win.getByRole('button',{name:'Editar: Explosão dirigida',exact:true}).click();
+  const sheet=gm.page.getByRole('dialog',{name:'Explosão dirigida',exact:true});
+  const editor=sheet.getByRole('region',{name:'Editar magia',exact:true});
+  const target=editor.getByRole('group',{name:'Alvos: Salvaguarda',exact:true});
+  const area=editor.getByRole('region',{name:'Área de efeito',exact:true});
+  await expect(area.getByLabel('Forma da área',{exact:true})).toHaveValue('sphere');
+  await expect(area.getByLabel('Raio (ft)',{exact:true})).toHaveValue('20');
+  await target.getByRole('checkbox',{name:'Limitar alvos',exact:true}).check();
+  await target.getByLabel('Máximo de alvos',{exact:true}).fill('3');
+  await target.getByLabel('+ por círculo acima',{exact:true}).fill('1');
+  await area.getByLabel('Quantidade de áreas',{exact:true}).selectOption('2');
+  await area.getByLabel('Forma da área',{exact:true}).selectOption('cylinder');
+  await expect(area.getByLabel('Raio (ft)',{exact:true})).toHaveValue('20');
+  await expect(area.getByLabel('Quantidade de áreas',{exact:true})).toHaveValue('2');
+  await area.getByLabel('Altura (ft)',{exact:true}).fill('30');
+  await area.getByLabel('Forma da área',{exact:true}).selectOption('line');
+  await expect(area.getByLabel('Quantidade de áreas',{exact:true})).toHaveCount(0);
+  await area.getByLabel('Comprimento (ft)',{exact:true}).fill('60');
+  await area.getByLabel('Largura (ft)',{exact:true}).fill('7');
+  await expect(editor.getByRole('button',{name:'Salvar',exact:true})).toBeDisabled();
+  await area.getByLabel('Largura (ft)',{exact:true}).fill('10');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  const record=async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.definition.name==='Explosão dirigida');
+  await expect.poll(record).toMatchObject({revision:2,definition:{area:{shape:'line',length:60,width:10},resolution:[{kind:'save',count:{base:3,perSlot:1},damage:[{dice:'8d6'}]}]}});
+  await area.scrollIntoViewIfNeeded();
+  await sheet.screenshot({path:info.outputPath('spell-target-area-editor.png')});
+  await area.getByLabel('Forma da área',{exact:true}).selectOption('');
+  await target.getByRole('checkbox',{name:'Limitar alvos',exact:true}).uncheck();
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(async()=>{const r=await record();return r?.kind==='spell'?{area:r.definition.area,count:r.definition.resolution[0]?.count}:null;}).toEqual({area:undefined,count:undefined});
+});

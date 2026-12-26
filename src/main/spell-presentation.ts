@@ -1,3 +1,4 @@
+import { spellAreaDescription, spellTargetParts } from '../shared/spell-target-presentation';
 import { spellActivityFormula } from '../shared/spell-activity-formula';
 import type { Spell } from 'rules-engine/schemas';
 import { resolveSpellParts } from 'rules-engine/spells';
@@ -56,6 +57,8 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
     ...(npc ? { npcDamage: parts.flatMap(part => 'damage' in part ? part.damage.map(({dice,type})=>({dice,type})) : []) } : {}),
     ...(conditions.length ? { conditionReferences: conditions } : {}),
     ...(target !== undefined ? { target } : {}),
+    areaDescription:spellAreaDescription(spell.area),
+    targetParts:spellTargetParts(spell.resolution,npc?parts:undefined),
     ...(material ? { materials: material, ...(spell.materialRequirements?.length ? { materialRequirements: spell.materialRequirements } : {}) } : {}),
     ...(npc?.exemption ? { componentNote: npc.exemption === 'all' ? 'O bloco dispensa todos os componentes.' : 'O bloco dispensa componentes materiais.' } : {}),
     resolutions: spell.resolution.map((part, index) => {

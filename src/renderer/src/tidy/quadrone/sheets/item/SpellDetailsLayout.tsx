@@ -1,3 +1,5 @@
+import { spellTargetText } from '../../../../../../shared/spell-target-presentation';
+import { spellActivityLabel } from './activity-table-presentation';
 import type { ReactNode } from 'react';
 import { GoldHeaderUnderline } from '../../components/GoldHeaderUnderline';
 import type { TidyItemSheetData } from '../../host-api';
@@ -39,7 +41,10 @@ export function SpellReferenceDetails({item}: {item:TidyItemSheetData}) {
       {rows([['Componentes',knownVsm?undefined:details.components],['Componente material',details.materials],['Suprimentos',details.materialSupply],['Classes',details.classes],['Método',item.spellHeader?.method==='pact'?'Magia de pacto':item.spellHeader?.method==='atwill'?'À vontade':item.spellHeader?.method==='limited'?'Usos limitados':undefined],['Origem',item.reference?.source],['Preparação',item.reference?.preparation],['Círculo do pacto',circle(item.spellHeader?.pactCircle)]])}
     </SpellDetailSection>
     <SpellDetailSection title="Conjuração">{rows([['Tempo de conjuração',details.castingTime],['Alcance',details.range],['Duração',details.duration]])}</SpellDetailSection>
-    {(details.target||details.area)&&<SpellDetailSection title="Alvos e área">{rows([['Alvo',details.target],['Área',details.area]])}</SpellDetailSection>}
+    {(item.spellTargetParts?.length||details.target)&&<SpellDetailSection title="Alvos">
+      {item.spellTargetParts?.length?item.spellTargetParts.map((part,index)=><SpellDetailValue key={index} label={part.label??spellActivityLabel(part.kind)} value={spellTargetText(part.mode,part.base)+(part.perSlot?' · +'+String(part.perSlot)+' por círculo acima':'')+(part.effective!==undefined&&part.effective!==part.base?' · Efetivo: '+spellTargetText(part.mode,part.effective):'')}/>):rows([['Alvo',details.target]])}
+    </SpellDetailSection>}
+    {details.area&&<SpellDetailSection title="Área de efeito">{rows([['Área',details.area]])}</SpellDetailSection>}
     {(item.spellHeader?.uses||item.spellHeader?.sharedUses)&&<SpellDetailSection title="Usos">{[item.spellHeader.uses,item.spellHeader.sharedUses].map((use,index)=>use&&<SpellDetailValue key={index} label={index===0?'Usos disponíveis':'Reserva compartilhada'} value={(use.available??'—')+'/'+use.max+' · '+use.recovery}/>)}</SpellDetailSection>}
   </div>;
 }

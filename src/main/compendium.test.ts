@@ -104,6 +104,9 @@ describe('monsterBlock', () => {
     expect(fireball?.presentation?.materials).toBeUndefined();
     const scorchingRay = block?.spells.find(spell => spell.spellId === 'scorching_ray');
     expect(scorchingRay?.presentation?.target).toMatch(/ataques?/);
+    expect(fireball?.presentation).toMatchObject({areaDescription:'Esfera: 20 ft de raio',targetParts:[{kind:'save',mode:'targets'}]});
+    expect(scorchingRay?.presentation?.targetParts?.[0]).toMatchObject({mode:'attacks',base:3,perSlot:1});
+    expect(scorchingRay?.presentation?.targetParts?.[0]?.effective).toBeGreaterThanOrEqual(3);
   });
 
   it('gives the whole stat block with modifiers and saves', () => {
