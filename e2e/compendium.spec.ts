@@ -28,6 +28,7 @@ test('the player browses the SRD by name, source and category without editing to
   const fireball = results.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Fireball', { exact: true }) });
   await expect(fireball).toContainText('3º círculo');
   await expect(fireball).toContainText('Evocação');
+  await expect(fireball).toContainText('Ação');
   await expect(fireball.locator('.compendium-spell-school')).toBeVisible();
   await expect(fireball.getByText('SRD', { exact: true })).toBeVisible();
   await fireball.dblclick();
@@ -51,6 +52,9 @@ test('the player browses the SRD by name, source and category without editing to
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
   await expect(casting).toContainText('Duração');
+  await expect(casting).toContainText('Ação');
+  await expect(casting).toContainText('150 ft');
+  await expect(casting).toContainText('Instantânea');
   await expect(fireballSheet.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
   const identity = fireballSheet.locator('.tidy-spell-header');
   await expect(identity.locator('.subtitle')).toHaveText('3º círculo · Evocação');

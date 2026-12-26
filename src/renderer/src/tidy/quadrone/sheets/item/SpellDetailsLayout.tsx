@@ -1,3 +1,4 @@
+import { spellCastingDisplay } from '../../../../spell-casting-fields';
 import { spellTargetText } from '../../../../../../shared/spell-target-presentation';
 import { spellActivityLabel } from './activity-table-presentation';
 import type { ReactNode } from 'react';
@@ -13,8 +14,8 @@ export function SpellDetailSection({title,children}: {title:string;children:Reac
     <div className="spell-detail-body">{children}</div>
   </section>;
 }
-export function SpellDetailValue({label,value}: {label:string;value:ReactNode}) {
-  return <div className="spell-detail-value"><span>{label}</span><div className="spell-detail-read-value">{value}</div></div>;
+export function SpellDetailValue({label,value,original}: {label:string;value:ReactNode;original?:string|undefined}) {
+  return <div className="spell-detail-value"><span>{label}</span><div className="spell-detail-read-value" title={original}>{value}</div></div>;
 }
 export function SpellComponentGrid({children}: {children:ReactNode}) {
   return <div className="spell-component-group" role="group" aria-label="Componentes da magia">
@@ -46,7 +47,12 @@ export function SpellReferenceDetails({item}: {item:TidyItemSheetData}) {
         <span>{profile.source}</span><div className="spell-detail-read-value">{ABILITY_LABEL[profile.ability].long} · CD {profile.saveDc} · Ataque {signed(profile.attackBonus)}</div>
       </div>)}
     </SpellDetailSection>}
-    <SpellDetailSection title="Conjuração">{rows([['Tempo de conjuração',details.castingTime],['Alcance',details.range],['Duração',details.duration]])}</SpellDetailSection>
+    <SpellDetailSection title="Conjuração">
+      {([['castingTime','Tempo de conjuração'],['range','Alcance'],['duration','Duração']] as const).flatMap(([key,label])=>{
+        const original=details[key];
+        return typeof original==='string'&&original ? [<SpellDetailValue key={key} label={label} original={original} value={spellCastingDisplay(key,original,{ritual:details.ritual===true,concentration:details.concentration===true})}/>] : [];
+      })}
+    </SpellDetailSection>
     {(item.spellTargetParts?.length||details.target)&&<SpellDetailSection title="Alvos">
       {item.spellTargetParts?.length?item.spellTargetParts.map((part,index)=><SpellDetailValue key={index} label={part.label??spellActivityLabel(part.kind)} value={spellTargetText(part.mode,part.base)+(part.perSlot?' · +'+String(part.perSlot)+' por círculo acima':'')+(part.effective!==undefined&&part.effective!==part.base?' · Efetivo: '+spellTargetText(part.mode,part.effective):'')}/>):rows([['Alvo',details.target]])}
     </SpellDetailSection>}

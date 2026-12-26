@@ -258,6 +258,14 @@ test('spell casting selectors edit canonical native strings and preserve importe
   const sheet=gm.page.getByRole('dialog',{name:'Rito das estrelas',exact:true});
   const editor=sheet.getByRole('region',{name:'Editar magia',exact:true});
   await expect(editor.getByLabel('Tempo de conjuração',{exact:true})).toHaveValue('reaction');
+  await expect(editor.getByLabel('Gatilho da reação',{exact:true})).toHaveAttribute('placeholder','Gatilho da reação');
+  const scroll=editor.locator('.spell-definition-scroll');
+  const footer=editor.locator('.native-definition-controls');
+  await expect(scroll).toBeVisible();
+  await editor.getByLabel('Gatilho da reação',{exact:true}).scrollIntoViewIfNeeded();
+  const bodyRect=await scroll.boundingBox();
+  const footerRect=await footer.boundingBox();
+  expect(bodyRect&&footerRect&&bodyRect.y+bodyRect.height<=footerRect.y+1).toBe(true);
   await expect(editor.getByLabel('Gatilho da reação',{exact:true})).toHaveValue('when a star falls');
   await expect(editor.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('60');
   await expect(editor.getByLabel('Duração — quantidade',{exact:true})).toHaveValue('10');

@@ -1,3 +1,4 @@
+import { spellCastingDisplay } from '../../../../spell-casting-fields';
 import { confirmAction } from '../../../../store/confirm';
 import { ReorderList, ReorderRow } from '../../features/list-reorder';
 import { useDefinitionReorder } from './use-definition-reorder';
@@ -172,7 +173,8 @@ export function ItemActivitiesTab(props: Props) {
             const hiddenFormula = !!entry.damage && !columns.some(col => col.key === 'formulas');
             const hasDetails = configurable || !!(entry.description || entry.save || configurationLabels.length || linkedEffects.length || hiddenUses || hiddenTime || hiddenFormula || entry.type === 'forward' || referenced);
             const open = hasDetails && expanded.has(entry.id);
-            const data: Record<string, string | undefined> = { time: entry.activation, formulas: entry.damage, uses: usage?.text };
+            const time=compactSpell?spellCastingDisplay('castingTime',entry.activation):entry.activation;
+            const data: Record<string, string | undefined> = { time, formulas: entry.damage, uses: usage?.text };
             const rowEditing = unique && editing?.entry?.id === entry.id;
             return <div key={unique ? entry.id : entry.id + ':' + index} className="tidy-table-row-container activity" data-item-id={itemId} data-activity-id={entry.id} data-configurable={configurable} tabIndex={-1}>
               <ReorderRow className={'tidy-table-row tidy-table-row-v2' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="activity-table-row" data-context-menu="activities" {...reorder.handlers(entry.id,entry.name)} onContextMenu={menu} onKeyDown={event=>{
@@ -194,7 +196,7 @@ export function ItemActivitiesTab(props: Props) {
                   {entry.type === 'forward' && !valid && <span title="Atividade vinculada indisponível." className="color-text-disabled"><i className="fas fa-unlink" aria-hidden="true"/><span className="sr-only">Atividade vinculada indisponível.</span></span>}
                 </div>
                 {columns.map(column => <div key={column.key} className={'tidy-table-cell' + (column.key === 'uses' ? ' inline-uses' : '')} data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}>
-                  <span className={data[column.key] ? 'truncate' : 'color-text-disabled'} title={column.key === 'uses' ? usage?.title : data[column.key]}>{data[column.key] || '—'}</span>
+                  <span className={data[column.key] ? 'truncate' : 'color-text-disabled'} title={column.key === 'uses' ? usage?.title : column.key==='time'&&compactSpell?entry.activation:data[column.key]}>{data[column.key] || '—'}</span>
                 </div>)}
                 {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={activityColumnStyle(actionWidth)}>
                   {rowEditable && <>
@@ -210,7 +212,7 @@ export function ItemActivitiesTab(props: Props) {
                 <div className="inline-wrapped-elements">
                   {configurable && <span className="tag">{activityTypeLabel(entry.type)}</span>}
                   {hiddenUses && usage && <span className="tag" title={usage.title}>Usos: {usage.text}</span>}
-                  {hiddenTime && <span className="tag">Tempo: {entry.activation}</span>}
+                  {hiddenTime && <span className="tag" title={compactSpell?entry.activation:undefined}>Tempo: {time}</span>}
                   {hiddenFormula && <span className="tag">Fórmula: {entry.damage}</span>}
                   {entry.save && <span className="tag">Salvaguarda: {entry.save}</span>}
                 </div>

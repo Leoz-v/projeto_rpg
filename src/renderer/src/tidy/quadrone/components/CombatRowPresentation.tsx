@@ -1,7 +1,7 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { damageLabel, signed } from '../labels';
-import { spellCastingTiming } from '../../../spell-casting-fields';
+import { spellCastingDisplay, spellCastingTiming } from '../../../spell-casting-fields';
 import type { WeaponAttack } from '../host-api';
 
 export const CASTING_TIMES = {
@@ -15,7 +15,7 @@ export function SpellCastingTimeCell({ time, compact = false }: { time?: string;
   const text = time?.trim();
   if (!text || text === '—') return <span className="color-text-disabled">—</span>;
   const { activation: type, conditionSuffix } = spellCastingTiming(text);
-  if (type === 'other') return <TidyTooltip content={text} renderTrigger={trigger => <span {...trigger} className="overflow-wrap-anywhere" tabIndex={0} aria-label={text}>{text}</span>} />;
+  if (type === 'other') { const display=spellCastingDisplay('castingTime',text)??text; return <TidyTooltip content={text} renderTrigger={trigger => <span {...trigger} className="overflow-wrap-anywhere" tabIndex={0} aria-label={display}>{display}</span>} />; }
   const { label, abbr } = CASTING_TIMES[type];
   const full = label + conditionSuffix;
   return <TidyTooltip content={full} renderTrigger={trigger => <span {...trigger} className="overflow-wrap-anywhere" tabIndex={0} aria-label={full}>{compact ? abbr : label}</span>} />;

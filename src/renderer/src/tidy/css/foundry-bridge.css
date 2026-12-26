@@ -2357,12 +2357,21 @@
   display:flex;flex-direction:column;gap:.3rem;min-width:0;
 }
 .tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit {
-  display:flex;align-items:center;gap:.35rem;min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:end;gap:.35rem;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit.has-amount {
+  grid-template-columns:minmax(2.75rem,38%) minmax(0,1fr);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit > div {
+  display:flex;flex-direction:column;gap:.15rem;min-width:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit > div > span {
+  font:var(--t5e-font-label-small);color:var(--t5e-color-text-lighter);
 }
 .tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit input[type=number] {
-  flex:0 1 4rem;width:4rem;min-width:2.6rem;text-align:center;
+  width:100%;min-width:0;text-align:center;
 }
-.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit select { flex:1;min-width:0; }
+.tidy5e-sheet.application.quadrone.item.spell .spell-casting-unit select { min-width:0;width:100%; }
 .tidy5e-sheet.application.quadrone.item.spell .spell-casting-condition {
   display:flex;flex-direction:column;gap:.2rem;min-width:0;font:var(--t5e-font-label-medium);
   color:var(--t5e-color-text-lighter);
@@ -2426,6 +2435,20 @@
 .tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:checked::after { content:'✓';font-family:Arial,sans-serif;font-size:.85rem;line-height:1;color:white;font-weight:700; }
 .tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:focus-visible { outline:var(--t5e-outline-field-focus); }
 .tidy5e-sheet.application.quadrone.item.spell .spell-details-layout input[type=checkbox]:disabled { opacity:.7; }
+/* Keep native draft controls visible without covering the scrolling name,
+ * tabs or fields. The original Quadrone reading area remains scrollable. */
+.tidy5e-sheet.application.quadrone.item.item-layout.spell .item-content.spell-definition-layout {
+  overflow:hidden;padding:0;min-height:0;
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-definition-scroll {
+  min-height:0;min-width:0;flex:1 1 0%;display:flex;flex-direction:column;
+  overflow-y:auto;overflow-x:hidden;
+  padding:var(--t5e-size-2x) var(--t5e-size-6x) var(--t5e-size-3x);
+}
+.tidy5e-sheet.application.quadrone.item.spell .spell-definition-layout > .native-definition-controls {
+  position:static;flex:0 0 auto;margin:0 var(--t5e-size-6x) var(--t5e-size-2x);
+  background:transparent;
+}
 .tidy5e-sheet.application.quadrone.item.spell .native-definition-controls .content-editor-bar {
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2rem .35rem;padding:.35rem .4rem;
 }

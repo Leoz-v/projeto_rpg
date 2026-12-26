@@ -11,6 +11,7 @@ import { RowExtensionActions } from '../components/RowExtensionActions';
 import { buildRowExtensionItems, characterRowCommandContext, emptyRowExtensionItems, type RowExtensionItems } from '../extensions/row-commands';
 import { resolveRowActions, getRowActionWidthRems, SPELL_ROW_ACTIONS } from '../features/row-actions';
 import { SheetPins } from '../components/SheetPins';
+import { spellCastingDisplay } from '../../../spell-casting-fields';
 import { SpellCastingTimeCell, SpellComponentsCell } from '../components/CombatRowPresentation';
 import { GameIcon } from '../components/GameIcon';
 import { FavoriteAction, ItemsActionBar, TidyItemRow, TidyItemTable, matchesItem, useItemTableControls, type ItemTableControls, type ItemColumn } from '../components/TidyItemTable';
@@ -60,6 +61,7 @@ export function SpellCellValue({ column, value, concentration, ritual, materials
   }
   if (column === 'components') return <SpellComponentsCell value={value === '—' ? '' : value} concentration={concentration} ritual={ritual} materials={materials} />;
   if (column === 'castingTime') return <SpellCastingTimeCell time={value} compact />;
+  if (column === 'range') return <span title={value}>{spellCastingDisplay('range',value)}</span>;
   return value;
 }
 

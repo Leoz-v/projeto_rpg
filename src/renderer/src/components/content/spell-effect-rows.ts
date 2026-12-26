@@ -1,3 +1,4 @@
+import { spellCastingDisplay } from '../../spell-casting-fields';
 import { EffectSchema } from 'rules-engine/schemas';
 import type { TidyItemEffect } from '../../tidy/quadrone/host-api';
 import { spellActivityLabel } from '../../tidy/quadrone/sheets/item/activity-table-presentation';
@@ -36,7 +37,7 @@ function describe(value: JsonValue, field?: string): string {
 export function spellEffectRows(resolution: unknown, duration?: string, concentration?: boolean): TidyItemEffect[] {
   if (!Array.isArray(resolution)) return [];
   const rows: TidyItemEffect[] = [];
-  const spellDuration = duration ? duration + (concentration && !/concentration/i.test(duration) ? ' · Concentração' : '') : 'Duração da magia';
+  const spellDuration = spellCastingDisplay('duration',duration,{concentration}) || 'Duração da magia';
   for (const [partIndex, raw] of resolution.entries()) {
     const part = raw as JsonValue;
     if (!isObject(part) || typeof part.kind !== 'string') continue;

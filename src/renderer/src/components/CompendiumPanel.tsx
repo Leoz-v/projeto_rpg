@@ -24,6 +24,7 @@ import { HomebrewWindow } from './content/HomebrewHub';
 import { CompendiumResultRow } from './CompendiumSheetDrop';
 import { EntryContextMenu, type ContextMenuState } from './EntryContextMenu';
 import { Icon } from './Icon';
+import { spellCastingDisplay } from '../spell-casting-fields';
 import { GameIcon } from '../tidy/quadrone/components/GameIcon';
 import { clearActiveMapDrag, startMapDrag } from './map-drag';
 
@@ -806,7 +807,7 @@ function Library({
               const thumb = entry.tokenImage ?? entry.image;
               const school = SPELL_SCHOOL_OPTIONS.find(([key]) => key === entry.spellSchool)?.[1];
               const quickFacts = entry.category === 'spells' && school
-                ? [entry.facts[0], school, entry.facts[1], entry.spellRitual ? 'Ritual' : undefined, entry.spellConcentration ? 'Concentração' : undefined].filter(Boolean).join(' · ')
+                ? [entry.facts[0], school, spellCastingDisplay('castingTime',entry.facts[1]), entry.spellRitual ? 'Ritual' : undefined, entry.spellConcentration ? 'Concentração' : undefined].filter(Boolean).join(' · ')
                 : entry.facts.slice(0, 2).join(' · ');
 
               return (

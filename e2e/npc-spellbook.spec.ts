@@ -43,6 +43,9 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.getByLabel('Usos da magia')).toContainText('2/2');
   await expect(details.locator('.spell-method-text')).toHaveText('Usos limitados');
   await expect(details.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('9d6 Fogo');
+  await expect(details.locator('.sidebar')).toContainText('Ação');
+  await expect(details.locator('.sidebar')).toContainText('150 ft');
+  await expect(details.locator('.sidebar')).toContainText('Instantânea');
   await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
   // A live published definition refreshes the already open owned reference.
   const edited=await gm.page.evaluate(async()=>{

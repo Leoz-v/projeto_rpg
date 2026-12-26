@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCastingField, changeCastingAmount, changeCastingUnit, changeCastingCondition, changeDurationLimit, changeDurationConcentration } from '../../spell-casting-fields';
+import { castingAmountText, spellCastingDisplay, parseCastingField, changeCastingAmount, changeCastingUnit, changeCastingCondition, changeDurationLimit, changeDurationConcentration } from '../../spell-casting-fields';
 
 describe('native spell casting controls', () => {
   it.each([
@@ -97,5 +97,34 @@ describe('native spell casting controls', () => {
     expect(parseCastingField('range', 'Self (15-foot cone)')?.condition).toBe('15-foot cone');
     expect(parseCastingField('duration', 'até o amanhecer')).toBeUndefined();
     expect(changeCastingAmount('duration', 'até o amanhecer', 10)).toBe('até o amanhecer');
+  });
+});
+
+describe('localized spell presentation only',()=>{
+  it.each([
+    ['castingTime','Action','Ação'],['castingTime','1 bonus action','Ação bônus'],
+    ['castingTime','Reaction, when hit','Reação, when hit'],
+    ['castingTime','1.5 hours (at night)','1,5 horas (at night)'],
+    ['castingTime','1 minute','1 minuto'],
+    ['range','150 feet','150 ft'],['range','Self (15-foot cone)','Pessoal (15-foot cone)'],
+    ['range','1.50 metres','1,50 m'],['range','0.0000002 mi','0,0000002 mi'],
+    ['duration','Instantaneous','Instantânea'],['duration','Concentration, up to 10 minutes','Concentração, até 10 minutos'],
+    ['duration','Concentration up to 1 hour','Concentração, até 1 hora'],['duration','Up to 1 round','Até 1 rodada'],
+    ['duration','Until dispelled or triggered','Até ser dissipada ou ativada'],
+    ['castingTime','Action (first) or 8 hours (second)','Action (first) or 8 hours (second)'],
+    ['duration','até o amanhecer','até o amanhecer'],
+  ] as const)('displays %s %s as %s', (field,value,expected)=>{
+    expect(spellCastingDisplay(field,value)).toBe(expected);
+    const parsed=parseCastingField(field,value);
+    if(parsed)expect(changeCastingUnit(field,value,parsed.unit)).toBe(value);
+  });
+  it('shows authoritative flags without duplicating declared text or rounding quantities',()=>{
+    expect(spellCastingDisplay('castingTime','Action',{ritual:true})).toBe('Ação, Ritual');
+    expect(spellCastingDisplay('castingTime','Action (ritual)',{ritual:true})).toBe('Ação (ritual)');
+    expect(spellCastingDisplay('duration','1 minute',{concentration:true})).toBe('1 minuto · Concentração');
+    expect(spellCastingDisplay('duration','Concentration, up to 1 minute',{concentration:true})).toBe('Concentração, até 1 minuto');
+    const parsed=parseCastingField('range','0.0000002 mi');
+    expect(parsed&&castingAmountText(parsed)).toBe('0.0000002');
+    expect(spellCastingDisplay('duration',undefined)).toBeUndefined();
   });
 });

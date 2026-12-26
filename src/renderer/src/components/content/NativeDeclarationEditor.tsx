@@ -1,6 +1,7 @@
 import { visibleItemColumns } from '../../tidy/quadrone/components/TidyItemTable';
 import { useResizeWidth } from '../../tidy/quadrone/components/QuadronePrimitives';
 import { ACTIVITY_COLUMNS, activityColumnStyle } from '../../tidy/quadrone/sheets/item/activity-columns';
+import { spellCastingDisplay } from '../../spell-casting-fields';
 import { spellActivityFormula } from '../../../../shared/spell-activity-formula';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GameIcon } from '../../tidy/quadrone/components/GameIcon';
@@ -217,7 +218,7 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
         const label=declarationTitle(row,child,root,index);
         const badges=declarationBadge(row).filter(badge=>badge!==label);
         const duplicable=!full&&canDuplicateDeclaration(row);
-        const values:Record<string,string|undefined>={uses:undefined,time:spellCastingTime,formulas:spellActivityFormula(row)};
+        const values:Record<string,string|undefined>={uses:undefined,time:spellCastingDisplay('castingTime',spellCastingTime),formulas:spellActivityFormula(row)};
         const actions:ContextMenuItem[]=[
           {id:'edit',label:'Editar configuração',icon:'fas fa-pen-to-square',onSelect:()=>{if(current.current.editable&&current.current.list===list)setExpanded(index);}},
           {id:'duplicate',label:duplicable?'Duplicar':full?'Duplicar (limite atingido)':'Duplicar (identificador vinculado)',icon:'fas fa-copy',disabled:!duplicable,onSelect:()=>{mutate('duplicate',index,row);}},
@@ -232,7 +233,7 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
               {spellActivities?<span className="spell-activity-icon">{isObject(row)&&row.kind==='heal'?<i className="fas fa-heart" aria-hidden="true"/>:<GameIcon name={activityIcon(isObject(row)&&typeof row.kind==='string'?row.kind:'')}/>}</span>:<i className={declarationIcon(row)+' definition-declaration-icon'} aria-hidden="true"/>}
               <span className="definition-declaration-text"><span>{label}</span>{invalid&&<span className="color-text-warning"> · com erro</span>}{badges.length>0&&!spellActivities&&<span className="font-default-small color-text-lighter definition-declaration-meta">{badges.join(' · ')}</span>}</span>{!spellActivities&&<i className={'fas fa-angle-'+(open?'down':'right')} aria-hidden="true"/>}
             </button>
-            {columns.map(column=><div key={column.key} className="tidy-table-cell" data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}><span className="truncate" title={values[column.key]}>{values[column.key]??'—'}</span></div>)}
+            {columns.map(column=><div key={column.key} className="tidy-table-cell" data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}><span className="truncate" title={column.key==='time'?spellCastingTime:values[column.key]}>{values[column.key]??'—'}</span></div>)}
             {wrapActions(<>{!preview&&<>
               {(!spellActivities||!useContextMenu)&&<><TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Subir '+label} title="Subir" disabled={!editable||index===0} onClick={()=>{mutate('move',index,row,-1);}}><i className="fas fa-arrow-up" aria-hidden="true"/></TooltipButton>
               <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Descer '+label} title="Descer" disabled={!editable||index===list.length-1} onClick={()=>{mutate('move',index,row,1);}}><i className="fas fa-arrow-down" aria-hidden="true"/></TooltipButton>

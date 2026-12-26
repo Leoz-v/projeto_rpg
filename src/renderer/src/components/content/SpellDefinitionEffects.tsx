@@ -1,3 +1,4 @@
+import { spellCastingDisplay } from '../../spell-casting-fields';
 import { useState } from 'react';
 import { spellActivityLabel } from '../../tidy/quadrone/sheets/item/activity-table-presentation';
 import { useTabPanelActive } from '../../tidy/quadrone/components/TidyPersistentTab';
@@ -60,7 +61,7 @@ export function SpellDefinitionEffects({ shape, root, source, change, disabled, 
         <div className="tidy-table-header-cell header-label-cell primary"><h3>Efeitos da magia</h3><span className="table-header-count">{rows.length}</span></div>
       </header>
       <div className="definition-fields-body">
-        <div className="flexrow"><strong>Duração da magia</strong><span>{typeof source.duration === 'string' ? source.duration : '—'}</span></div>
+        <div className="flexrow"><strong>Duração da magia</strong><span title={typeof source.duration==='string'?source.duration:undefined}>{typeof source.duration==='string'?spellCastingDisplay('duration',source.duration,{concentration:source.concentration===true}):'—'}</span></div>
         <p className="hint">Cada efeito pertence a uma atividade. Condições, bônus, penalidades e suas opções usam as regras nativas da magia. O término pode estar ligado à magia, a um turno ou à remoção manual, conforme a declaração.</p>
         {!eligible.length && <p className="empty-state-container">Nenhuma atividade com efeitos configuráveis.</p>}
         <div className="definition-create-row">

@@ -109,6 +109,40 @@ export function spellCastingTiming(time?:string): {
     conditionSuffix:parsed?text.slice(parsed.base.length):''};
 }
 
+/** Keep the authored decimal representation, including trailing zeroes and
+ * small quantities, in the number control and display. */
+export function castingAmountText(parsed:CastingValue):string|undefined {
+  return parsed.amount===undefined ? undefined : parsed.base.slice((parsed.prefix??'').length).split(' ')[0];
+}
+
+const DISPLAY_UNITS:Readonly<Record<string,readonly [string,string]>> = {
+  second:['segundo','segundos'], round:['rodada','rodadas'], minute:['minuto','minutos'],
+  hour:['hora','horas'], day:['dia','dias'], week:['semana','semanas'],
+  month:['mês','meses'], year:['ano','anos'], feet:['ft','ft'], mile:['mi','mi'],
+  meter:['m','m'], kilometer:['km','km'],
+};
+
+/** Localized read-only presentation. Only recognized grammar is projected;
+ * arbitrary source prose and condition suffixes stay byte-for-byte intact. */
+export function spellCastingDisplay(field:CastingField,value:string|undefined,flags?:{ritual?:boolean|undefined;concentration?:boolean|undefined}):string|undefined {
+  if(value===undefined||value==='')return value;
+  const parsed=parseCastingField(field,value);
+  let display=value;
+  if(parsed) {
+    const units=DISPLAY_UNITS[parsed.unit];
+    const quantity=castingAmountText(parsed);
+    const prefix=parsed.prefix??'';
+    const durationPrefix=/^Concentration/i.test(prefix)?(/up to/i.test(prefix)?'Concentração, até ':'Concentração, '):/up to/i.test(prefix)?'Até ':'';
+    const label=parsed.amount!==undefined&&units&&quantity!==undefined
+      ? (field==='duration'?durationPrefix:'')+quantity.replace('.',',')+' '+units[parsed.amount===1?0:1]
+      : castingOptions[field].find(option=>option.unit===parsed.unit)?.label;
+    if(label)display=label+value.slice(parsed.base.length);
+  }
+  if(field==='castingTime'&&flags?.ritual&&!/ritual/i.test(display))display+=', Ritual';
+  if(field==='duration'&&flags?.concentration&&!/concentra/i.test(display))display+=' · Concentração';
+  return display;
+}
+
 function decimalText(amount:number):string {
   const text=String(amount);
   const e=/^(\d)(?:\.(\d+))?e-(\d+)$/.exec(text);

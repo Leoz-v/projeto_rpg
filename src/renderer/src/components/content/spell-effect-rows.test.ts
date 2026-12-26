@@ -12,7 +12,7 @@ describe('native spell effect rows', () => {
     expect(effects).toHaveLength(6);
     expect(new Set(effects.map(row => row.id)).size).toBe(6);
     expect(effects.filter(row => !row.id.includes('casterEffects')).every(row => row.durationText === 'Fim do próximo turno do conjurador')).toBe(true);
-    expect(effects.find(row => row.id.includes('casterEffects'))?.durationText).toBe('1 minute · Concentração');
+    expect(effects.find(row => row.id.includes('casterEffects'))?.durationText).toBe('1 minuto · Concentração');
     expect(effects.map(row => row.sourceText)).toEqual(expect.arrayContaining([
       'Proteção · Efeitos no alvo', 'Proteção · Efeitos no conjurador', 'Proteção · Efeitos por círculo adicional',
       'Proteção · Opção: Proteção A', 'Proteção · Variante · círculo 3',
@@ -44,6 +44,6 @@ describe('native spell effect rows', () => {
     expect(spellEffectRows([{ kind: 'buff', effects: [], upcast: [], options: [] }])).toEqual([]);
     expect(spellEffectRows([{ kind: 'save', zone: {} }])[0]?.summary).toContain('Ao iniciar o turno');
     expect(spellEffectRows([{ kind: 'condition', conditions: ['prone'] }], 'Instantaneous')[0]?.durationText).toBe('Até remoção manual');
-    expect(spellEffectRows([{ kind: 'condition', conditions: ['invisible'], conditionsEnd: 'spell' }], '1 minute')[0]?.durationText).toBe('1 minute');
+    expect(spellEffectRows([{ kind: 'condition', conditions: ['invisible'], conditionsEnd: 'spell' }], '1 minute')[0]?.durationText).toBe('1 minuto');
   });
 });
