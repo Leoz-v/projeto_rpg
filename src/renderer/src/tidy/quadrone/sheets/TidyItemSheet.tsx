@@ -335,6 +335,7 @@ function ItemSheetInstance({
         setUnlocked((u) => !u);
       }}
       headerControls={headerControls}
+      extraHeaderActions={isSpell ? referenceDefinitionAction : undefined}
       controlContext={sheetCtx}
       onClose={onClose}
     >
@@ -342,7 +343,7 @@ function ItemSheetInstance({
         <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} spellMethod={item.spellHeader?.method}
           {...(isSpell && nativeUnlocked && nativeDefinitionEditor?.onChooseArtwork ? { onEdit: nativeDefinitionEditor.onChooseArtwork, editDisabled: nativeDefinitionEditor.disabled } : {})} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
-        {referenceDefinitionAction}
+        {!isSpell && referenceDefinitionAction}
         {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
           {item.equipped !== undefined && (
@@ -422,8 +423,8 @@ function ItemSheetInstance({
                     ) : (
                       <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
                         {item.reference || rollDescription
-                          ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
-                          : item.description?.trim() ? <EnrichedNpcDescription value={item.description}/> : 'Sem descrição cadastrada.'}
+                          ? <ItemReferenceDescription key={item.id} lineParagraphs={isSpell} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
+                          : item.description?.trim() ? <EnrichedNpcDescription value={item.description} lineParagraphs={isSpell}/> : 'Sem descrição cadastrada.'}
                       </div>
                     )}
                   </CollapsibleSheetDescription>
@@ -452,7 +453,7 @@ function ItemSheetInstance({
                         <SheetProseEditor aria-label="Descrição de Chat" rows={2} className="item-description-editor" value={item.chatDescription ?? ''} onValueChange={chatDescription => onChange({ chatDescription })}/>
                       ) : (
                         <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
-                          {item.chatDescription && <EnrichedNpcDescription value={item.chatDescription}/>}
+                          {item.chatDescription && <EnrichedNpcDescription value={item.chatDescription} lineParagraphs={isSpell}/>}
                         </div>
                       )}
                     </CollapsibleSheetDescription>

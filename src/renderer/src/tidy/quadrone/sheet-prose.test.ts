@@ -65,3 +65,14 @@ it('keeps description actions visible when collapsed and always shows the active
   expect(editing).toContain('aria-expanded="true"');
   expect(editing).toContain('Texto');
 });
+
+it('presents native spell lines as distinct paragraphs without changing the source or other prose', () => {
+  const value = 'First paragraph.\n**Second paragraph.**\n- One\n- Two';
+  const ordinary = renderToStaticMarkup(createElement(SheetProse, {value}));
+  const spell = renderToStaticMarkup(createElement(SheetProse, {value,lineParagraphs:true}));
+  expect((ordinary.match(/<p /g)??[]).length).toBe(1);
+  expect((spell.match(/<p /g)??[]).length).toBe(2);
+  expect(spell).toContain('<strong>Second paragraph.</strong>');
+  expect(spell).toContain('<ul><li>One</li><li>Two</li></ul>');
+  expect(plainSheetProse(value)).toContain('First paragraph.\nSecond paragraph.');
+});

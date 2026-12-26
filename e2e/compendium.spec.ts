@@ -40,6 +40,13 @@ test('the player browses the SRD by name, source and category without editing to
   await fireballSheet.screenshot({path:info.outputPath('compendium-spell-dark.png')});
   await fireballSheet.getByTitle('Mudar para tema claro').click();
   await expect(fireballSheet).toHaveClass(/theme-light/);
+  const font=await fireballSheet.locator('.tidy-sheet-prose').first().evaluate(async node => {
+    await document.fonts.ready;
+    return {family:getComputedStyle(node).fontFamily,loaded:document.fonts.check('400 13px "Signika Negative"')};
+  });
+  expect(font.family.split(',')[0]?.replace(/["']/g,'')).toBe('Signika Negative');
+  expect(font.loaded).toBe(true);
+  await expect(fireballSheet.locator('.tidy-sheet-prose > p')).toHaveCount(3);
   await fireballSheet.screenshot({path:info.outputPath('compendium-spell-light.png')});
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
@@ -74,7 +81,7 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(activity.getByRole('button',{name:/^Usar /})).toHaveCount(0);
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await expect(fireballSheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toHaveCount(0);
-  await expect(fireballSheet.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);
+  await expect(fireballSheet.getByRole('button',{name:'Ações da definição da magia',exact:true})).toHaveCount(0);
   await fireballSheet.getByRole('tab', { name: /^Efeitos/ }).click();
   await expect(fireballSheet.getByText('Nenhum efeito estruturado nesta magia.')).toBeVisible();
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
@@ -102,6 +109,12 @@ test('the player browses the SRD by name, source and category without editing to
 
 
 test('GM receives edit and clone actions on a catalog spell sheet', async ({hostedTable:{gm}}) => {
+  const state=await stateOf(gm);
+  const gmId=Object.entries(state.players).find(([,entry])=>entry.role==='gm')?.[0];
+  if(!gmId)throw new Error('Missing GM');
+  await gm.page.evaluate(({campaignId,playerId})=>{
+    localStorage.setItem('tidy5e:projeto-rpg:settings:v1:v2:'+JSON.stringify([campaignId,playerId]),JSON.stringify({useContextMenu:false}));
+  },{campaignId:state.campaign.id,playerId:gmId});
   await openTool(gm,'Compêndio');
   const library=gm.page.getByRole('region',{name:'Biblioteca do compêndio'});
   await library.getByRole('button',{name:'Ver todas as entradas'}).click();
@@ -110,8 +123,17 @@ test('GM receives edit and clone actions on a catalog spell sheet', async ({host
   const card=library.getByRole('list',{name:'Entradas do compêndio'}).locator('.compendium-sheet-card').filter({has:gm.page.getByText('Fireball',{exact:true})});
   await card.dblclick();
   const sheet=gm.page.getByRole('dialog',{name:'Fireball',exact:true});
-  await expect(sheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toBeVisible();
-  await expect(sheet.getByRole('button',{name:'Editar entrada',exact:true})).toBeVisible();
+  const trigger=sheet.getByRole('button',{name:'Ações da definição da magia',exact:true});
+  await expect(sheet.locator('.sidebar')).not.toContainText('Clonar para homebrew');
+  await expect(trigger).toBeVisible();
+  await trigger.focus();
+  await trigger.press('Enter');
+  const menu=gm.page.getByRole('menu',{name:'Ações da definição da magia',exact:true});
+  await expect(menu.getByRole('menuitem',{name:'Editar entrada',exact:true})).toBeFocused();
+  await expect(menu.getByRole('menuitem',{name:'Clonar para homebrew',exact:true})).toBeVisible();
+  await gm.page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
   await expect(sheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
 });
 

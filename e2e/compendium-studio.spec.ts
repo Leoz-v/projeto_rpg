@@ -298,7 +298,8 @@ test('first edit of an active Studio spell preserves its published SVG portrait'
   const src=await image.getAttribute('src');
   if (!src) throw new Error('Missing source portrait');
   expect(src).toMatch(/^vtt-asset:/);
-  await reference.getByRole('button',{name:'Editar entrada',exact:true}).click();
+  await reference.getByRole('button',{name:'Ações da definição da magia',exact:true}).click();
+  await gm.page.getByRole('menuitem',{name:'Editar entrada',exact:true}).click();
   const edit=gm.page.getByRole('dialog',{name:'Sample spell',exact:true}).filter({has:gm.page.getByRole('region',{name:'Editar magia',exact:true})});
   await expect(edit.locator('.item-image-container img')).toHaveAttribute('src',src);
   await edit.getByRole('button',{name:'Fechar ficha'}).click();

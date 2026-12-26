@@ -8,7 +8,7 @@ const row: SpellbookRow = { id: 'entangle', name:'Entangle', level:1, concentrat
 const source = { id:'circle_of_the_land', name:'Circle of the Land', kind:'subclass' };
 const ctx = {
   character:{id:'aria', adjustments:[], resourcesSpent:{wild_shape:1}, spellSlotsSpent:{byLevel:{},pact:0}, deathSaves:{dead:false}, conditions:{active:[]}, form:null},
-  sheetView:{spellDetails:{entangle:{body:'Plain description', school:'conjuration', level:1, classNames:['Druid','Ranger'], castingTime:'Action', range:'90 ft', components:'V, S',
+  sheetView:{spellDetails:{entangle:{body:'Plain description', chatDescription:'Alternate chat prose', school:'conjuration', level:1, classNames:['Druid','Ranger'], castingTime:'Action', range:'90 ft', components:'V, S',
     duration:'Concentration, up to 1 minute', target:'Cube', resolutions:[{kind:'save',saveAbility:'str'}]}}, details:{entangle:'Condensed description'}},
   sheet:{spellcasting:{classes:[{classId:'druid',ability:'wis',saveDc:{total:15},attack:{total:7},cantrips:[],spells:['entangle']},{classId:'wizard',ability:'int',saveDc:{total:17},attack:{total:9},cantrips:[],spells:[]}],slots:[2],granted:[],concentration:[],canCast:true,castable:[]},
     resources:[{id:'wild_shape',name:'Wild Shape',max:2,recharge:'short_rest_one'}],
@@ -19,6 +19,7 @@ describe('standalone character references',()=>{
     const result = spellItemReference(ctx,row,'1º círculo');
     expect(result.reference?.preparation).toBe('Não preparada');
     expect(result.description).toBe('Plain description');
+    expect(result.chatDescription).toBe('Alternate chat prose');
     expect(result.details).toMatchObject({ level: 1, school:'conjuration', classes: 'Druid, Ranger' });
     expect(result.reference?.sidebar.flatMap(g=>g.rows).map(r=>r.value)).toContain('CD 15 · Força');
     expect(result.reference?.sidebar.flatMap(g=>g.rows).map(r=>r.value)).toContain('V, S');

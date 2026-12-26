@@ -136,9 +136,10 @@ export function SheetWindow({
 
           <div className="window-controls">
             <ConfiguredHeaderControls controls={headerControls} target={target} context={controlContext}/>
+            {itemLayout && extraHeaderActions}
             {target&&<SheetSettingsButton doc={{...target,...themeTarget,id:sheetId!}} sheetTitle={title} controls={headerControls} api={extensionApi}/>}
 
-            {extraHeaderActions}
+            {!itemLayout && extraHeaderActions}
 
             {!editInSidebar && !editInTitle && modeToggle}
 

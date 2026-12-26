@@ -88,6 +88,7 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
     spellTargetParts:meta?.targetParts,
     effects: spellEffectRows(meta?.effectDeclarations ?? meta?.definition?.resolution, meta?.duration, meta?.concentration),
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
+    ...(meta?.chatDescription !== undefined ? { chatDescription: meta.chatDescription } : {}),
     details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range, target, area:meta?.areaDescription,
       components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
     activities: activities.map((part, index) => ({

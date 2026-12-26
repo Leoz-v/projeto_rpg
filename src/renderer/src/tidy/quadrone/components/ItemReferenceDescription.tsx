@@ -34,8 +34,9 @@ function InlineRollButton({ action, request }: { action: InlineDescriptionRoll; 
 }
 
 /** Host dictionaries replace Foundry enrichers; description content stays React text. */
-export function ItemReferenceDescription({ text, conditions, rollDescription, rollMarkers }: {
+export function ItemReferenceDescription({ text, conditions, rollDescription, rollMarkers, lineParagraphs = false }: {
   text: string;
+  lineParagraphs?: boolean;
   conditions?: readonly TidyConditionReference[];
   rollMarkers?: ReadonlySet<string> | undefined;
   rollDescription?: ((marker: string) => Promise<string | null>) | undefined;
@@ -87,7 +88,7 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
   const remaining = conditions?.filter(condition => !seen.has(condition.id)) ?? [];
 
   return <>
-    {text.trim() ? <SheetProse value={text} renderLine={renderLine}/> : 'Sem descrição cadastrada.'}
+    {text.trim() ? <SheetProse value={text} renderLine={renderLine} lineParagraphs={lineParagraphs}/> : 'Sem descrição cadastrada.'}
     {remaining.length > 0 && <div className="tidy-condition-references"><span>Condições: </span>
       {remaining.map(reference => button(reference, reference.name, reference.id))}
     </div>}

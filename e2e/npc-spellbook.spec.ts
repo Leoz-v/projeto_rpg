@@ -32,14 +32,33 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.locator('.school .tidy-item-school-icon')).toBeVisible();
   await expect(details.locator('.spell-classes')).toContainText('Wizard');
   await expect(details.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
-  await expect(details.getByRole('button',{name:'Clonar para homebrew',exact:true})).toBeVisible();
+  const definitionMenu=details.getByRole('button',{name:'Ações da definição da magia',exact:true});
+  await expect(definitionMenu).toBeVisible();
+  await expect(details.locator('.sidebar')).not.toContainText('Clonar para homebrew');
+  await definitionMenu.click();
+  await expect(gm.page.getByRole('menuitem',{name:'Clonar para homebrew',exact:true})).toBeVisible();
+  await gm.page.keyboard.press('Escape');
+  await expect(definitionMenu).toBeFocused();
   await expect(details.getByRole('button',{name:'Organizar referência',exact:true})).toBeVisible();
   await expect(details.getByLabel('Usos da magia')).toContainText('2/2');
   await expect(details.locator('.spell-method-text')).toHaveText('Usos limitados');
   await expect(details.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('9d6 Fogo');
   await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
+  // A live published definition refreshes the already open owned reference.
+  const edited=await gm.page.evaluate(async()=>{
+    const api=(window as unknown as {vtt:VttApi}).vtt;
+    const original=await api.contentTemplate({kind:'spell',id:'fireball'});
+    if(!original.ok||original.value?.kind!=='spell')throw new Error('Missing spell');
+    return api.sendIntent({kind:'content.override',data:{expected:original.value,content:{kind:'spell',definition:{...original.value.definition,chatDescription:'**Chamas no campo.**'}}}});
+  });
+  expect(edited).toMatchObject({ok:true,value:{status:'applied'}});
+  const short=details.getByRole('region',{name:'Seção: Descrição de Chat',exact:true});
+  await short.getByRole('button',{name:'Descrição de Chat',exact:true}).click();
+  await expect(short.locator('strong')).toHaveText('Chamas no campo.');
+  await details.screenshot({path:testInfo.outputPath('npc-spell-chat-description.png')});
   await details.getByRole('button',{name:'Compartilhar descrição no chat',exact:true}).click();
   await expect.poll(async () => { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('4º círculo');
+  await expect.poll(async () => { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('Chamas no campo.');
   expect((await stateOf(gm)).tokens[token.id]?.uses.spent['spell_fireball'] ?? 0).toBe(0);
   expect((await stateOf(gm)).chat.some(entry=>entry.kind==='spell_cast')).toBe(false);
   await details.getByRole('tab',{name:'Detalhes',exact:true}).click();

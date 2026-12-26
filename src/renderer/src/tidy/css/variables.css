@@ -233,8 +233,8 @@
   &,
   :where(.theme-light) {
     /* Text ------------ */
-    --t5e-font-family-longform: 'Signika', Roboto, Arial, sans-serif;
-    --t5e-font-family-forms: 'Signika', Roboto, Arial, sans-serif;
+    --t5e-font-family-longform: 'Signika Negative', 'Signika', Roboto, Arial, sans-serif;
+    --t5e-font-family-forms: 'Signika Negative', 'Signika', Roboto, Arial, sans-serif;
     /* Font weights */
     --font-weight-alternate: 400;
     --font-weight-default: 400;

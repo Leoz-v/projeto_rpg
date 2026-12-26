@@ -40,7 +40,11 @@ export function InlineSheetProse({ value, renderText = text => text, protectedRa
     : <Fragment key={i}>{renderText(text)}</Fragment>)}</>;
 }
 
-export function SheetProse({ value, renderLine }: { value: string; renderLine?: (text: string) => ReactNode }) {
+export function SheetProse({ value, renderLine, lineParagraphs = false }: {
+  value: string; renderLine?: (text: string) => ReactNode;
+  /** Native spell source text uses newline-separated paragraphs. */
+  lineParagraphs?: boolean;
+}) {
   const lines = value.split(/\r?\n/);
   const blocks: ReactNode[] = [];
   const render = renderLine ?? (text => <InlineSheetProse value={text}/>);
@@ -80,6 +84,7 @@ export function SheetProse({ value, renderLine }: { value: string; renderLine?: 
     const paragraph: string[] = [];
     while (i < lines.length && (lines[i] ?? '').trim() && (i === start || (!BLOCK_MARKER.test(lines[i] ?? '') && !divider(lines[i] ?? '')))) {
       paragraph.push(lines[i] ?? ''); i++;
+      if (lineParagraphs) break;
     }
     blocks.push(<p key={start} style={{ whiteSpace: 'pre-wrap' }}>{render(paragraph.join('\n'))}</p>);
   }

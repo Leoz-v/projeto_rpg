@@ -51,4 +51,6 @@ it('shares the same visible spell metadata from NPC rows and the reference, neve
   expect(npcSpellChatMessage(entry)).toBe('Magia: Fireball\n\n4º círculo · Bonus Action · 150 feet · V, S, M\n\nShort public prose');
   expect(npcSpellChatMessage({...entry,presentation:{...base.presentation,chatDescription:' '}})).toContain('Fire spreads.');
   expect(npcSpellChatMessage(entry)).not.toContain('Private block note');
+  expect(npcSpellReference(entry,'token').chatDescription).toBe('Short public prose');
+  expect(npcSpellReference(base,'token').chatDescription).toBeUndefined();
 });
