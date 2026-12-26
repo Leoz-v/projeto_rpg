@@ -323,6 +323,11 @@ function mergeThemeSettings(
 
 export const tidyThemeEngine = TidyThemeEngine.getInstance();
 
+export function sheetStyleClasses(settings: Pick<ThemeSettings, 'useBasicTheme' | 'useHeaderBackground'>): string {
+  const parchment = settings.useBasicTheme || !settings.useHeaderBackground;
+  return `${parchment ? ' theme-parchment' : ''}${settings.useBasicTheme ? ' theme-basic' : ''}`;
+}
+
 /**
  * React hook that initializes Theme 3.0, applies per-document CSS custom properties,
  * and re-renders when world or per-sheet theme settings change.

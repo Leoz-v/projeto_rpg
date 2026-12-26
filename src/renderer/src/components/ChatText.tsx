@@ -87,8 +87,19 @@ export const ChatMessage = memo(function ChatMessage({ text }: { text: string })
   const item = reference[1] === 'Item';
   const first = sections[0] ?? '';
   // Physical item shares always begin with prose, not mechanical metadata.
-  // Keep the first paragraph intact, including historical multi-paragraph items.
-  const metadata = !item && (sections.length > 1 || (spell && /^(Truque|\d+º círculo)( · |$)/u.test(first))) ? sections.shift() : undefined;
+  // Feature shares distinguish explicit "Origem: ..." metadata from prose while
+  // keeping historical single-line source labels intact.
+  const explicitSource = !item && !spell && /^Origem:\s+\S/u.test(first);
+  const legacyFeatureSource = !item && !spell && sections.length > 1 &&
+    !first.includes('\n') &&
+    first.length <= 80 &&
+    !/[*~`#>]/u.test(first) &&
+    !/^(?:[-+] |\d+\. )/u.test(first) &&
+    !/[.!?](?:\s|$)/u.test(first);
+  const rawMetadata = spell
+    ? (sections.length > 1 || /^(Truque|\d+º círculo)( · |$)/u.test(first) ? sections.shift() : undefined)
+    : (explicitSource || legacyFeatureSource ? sections.shift() : undefined);
+  const metadata = rawMetadata?.replace(/^Origem:\s+/u, '');
   const description = sections.join('\n\n');
   const long = description.length > 460 || description.split('\n').length > 8;
   return (

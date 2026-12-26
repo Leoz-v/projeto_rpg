@@ -25,4 +25,5 @@ it('distinguishes actual known usage from the clamped meter and describes zero a
   expect(capacityPresentation({type:'weight',value:0,max:0})).toMatchObject({percent:0,usageLabel:'Capacidade máxima zero'});
   expect(capacityPresentation({type:'weight',value:1,max:0})).toMatchObject({percent:100,status:'Acima da capacidade'});
   expect(capacityPresentation({type:'weight',value:1,max:Infinity})).toMatchObject({usageLabel:'Capacidade ilimitada',status:'Sem limite'});
+  expect(capacityPresentation({type:'weight',max:30,units:'lb'})).toMatchObject({current:'—',maximum:'30',units:'lb',label:'— / 30 lb',percent:undefined});
 });

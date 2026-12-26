@@ -1346,6 +1346,10 @@
 .tidy5e-sheet.application.quadrone.character .abilities-container:is(.abilities-size-small, .abilities-size-compact) .ability.initiative .concentration-roll-button .label {
   font-size: var(--font-size-10);
 }
+.tidy5e-sheet.application.quadrone .abilities-container-inner.flexrow > * {
+  flex: 1 1 0%;
+  min-width: 0;
+}
 .tidy5e-sheet.application.quadrone.character .abilities-container-inner {
   padding-block-end: var(--t5e-size-halfx);
 }
@@ -2095,17 +2099,17 @@
 }
 .tidy5e-sheet.application.quadrone.actor.encounter .secondary-member-name-cell {
   display: grid;
-  grid-template-columns: 3.2rem minmax(0, 1fr);
+  grid-template-columns: 2.25rem minmax(0, 1fr);
   align-items: center;
   gap: .5rem;
 }
 .tidy5e-sheet.application.quadrone.actor.encounter .secondary-member-name-cell .secondary-actor-image {
-  width: 3.2rem;
-  height: 3.2rem;
+  width: 2.25rem;
+  height: 2.25rem;
 }
-.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-vitals-container { order: 0; }
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-vitals-container { order: 2; }
 .tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .actor-details-container { order: 1; }
-.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .difficulty-block { order: 2; }
+.tidy5e-sheet.application.quadrone.actor.encounter .sheet-header-content > .difficulty-block { order: 0; }
 
 .tidy5e-sheet.quadrone.encounter .encounter-formula-row { display: flex; align-items: end; flex-wrap: wrap; gap: .4rem; padding: .25rem .5rem; }
 .tidy5e-sheet.quadrone.encounter .encounter-formula-row label { flex: 1; min-width: 7rem; }

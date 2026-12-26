@@ -201,7 +201,12 @@ export function TidyCharacterSheetHost({
       featureActivityAvailable: (ctx, id) => featureActivityAvailable(ctx.sheet as unknown as DerivedSheet,
         ctx.character as unknown as SessionCharacter, view.state, id, (ctx.sheetView as unknown as CharacterSheetView).inventoryDetails),
       wildShapeAvailable: ctx => wildShapeAvailable(ctx.sheet as unknown as DerivedSheet, ctx.character as unknown as SessionCharacter),
-      spellRowAvailable: (ctx, row) => spellRowAvailable(ctx.sheet as unknown as DerivedSheet, ctx.character as unknown as SessionCharacter, row),
+      spellRowAvailable: (ctx, row) => spellRowAvailable(
+        ctx.sheet as unknown as DerivedSheet,
+        ctx.character as unknown as SessionCharacter,
+        row,
+        (ctx.sheetView as unknown as CharacterSheetView).spellDetails,
+      ),
 
       featureActivityOptions: ({ ctx, activityIds, wildShape }) => {
         if (!ctx.canEdit) return null;

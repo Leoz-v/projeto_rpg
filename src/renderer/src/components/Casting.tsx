@@ -1,6 +1,6 @@
 import { SpellMaterialSupplies } from '../tidy/quadrone/components/SpellMaterialSupplies';
 import { ChatText } from './ChatText';
-import { waysToCastFromSource } from './sheet-availability';
+import { missingSpellMaterial, requiredSpellMaterials, waysToCastFromSource } from './sheet-availability';
 import { spellSourceAbilities, sourceClassId } from '../../../shared/spell-source-routes';
 import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
@@ -93,8 +93,8 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, initial
   const backlash = sheet.overchannel && slotLevel !== undefined ? overchannelBacklash(sheet.overchannel, overchannelUse, slotLevel) : undefined;
   // A prévia usa as mesmas funções puras do motor; o Host resolve e valida de novo.
   const materialStatus = spellDetails?.[spellId];
-  const requiredMaterials = (materialStatus?.materialSupplies ?? []).filter(row => !metamagic.includes('subtle') || row.costGp > 0 || row.consumed);
-  const missingMaterial = requiredMaterials.find(row => row.available < row.quantity);
+  const requiredMaterials = requiredSpellMaterials(materialStatus?.materialSupplies, metamagic.includes('subtle'));
+  const missingMaterial = missingSpellMaterial(materialStatus?.materialSupplies, metamagic.includes('subtle'));
   const materialProblem = missingMaterial
     ? missingMaterial.label + ': material necessário ' + String(missingMaterial.quantity) + ', disponível ' + String(missingMaterial.available)
     : undefined;

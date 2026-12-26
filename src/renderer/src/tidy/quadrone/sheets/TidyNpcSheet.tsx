@@ -255,7 +255,7 @@ function NpcSheetInstance({
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [secretRoll, setSecretRoll] = useState(false);
-  const [spellReference, setSpellReference] = useState<{ blockKey: string | undefined; entry: MonsterSpellEntry } | null>(null);
+  const [spellReference, setSpellReference] = useState<{ contextKey: string | undefined; entry: MonsterSpellEntry } | null>(null);
   const [detailTarget, setDetailTarget] = useState<NpcRollTarget | null>(null);
   const [menusEnabled] = useTidySetting('useContextMenu');
   const { openMenu, closeMenu } = useTidyContextMenu();
@@ -310,7 +310,10 @@ function NpcSheetInstance({
   const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length + (loyalty !== undefined ? 1 : 0), creature !== null);
   const spells = loadedBlock?.spells ?? [];
   const spellBlockKey = resolvedBlockKey ?? creature?.id;
-  const viewedSpell = spellReference?.blockKey === spellBlockKey && spellReference
+  const spellContextKey = token
+    ? JSON.stringify([token.id, token.monsterId, token.form, token.shift, creature?.id])
+    : creature?.id;
+  const viewedSpell = spellReference && spellReference.contextKey === spellContextKey
     ? spells.find(entry => entry.spellId === spellReference.entry.spellId && entry.action?.id === spellReference.entry.action?.id && entry.use?.id === spellReference.entry.use?.id)
     : undefined;
   const armorClass = effectiveDefenses?.ac ?? creature?.ac;
@@ -556,7 +559,7 @@ function NpcSheetInstance({
       Promise.resolve('Compartilhamento indisponível.');
   const spellActions = {
     theme,
-    inspect: (entry: MonsterSpellEntry) => setSpellReference({ blockKey: spellBlockKey, entry }),
+    inspect: (entry: MonsterSpellEntry) => setSpellReference({ contextKey: spellContextKey, entry }),
     edit: isGm && definitionEdit?.available && !unlocked ? beginSpellEdit : undefined,
     createScroll: canEdit && createSpellScroll && !unlocked ? (entry: MonsterSpellEntry) => {
       confirmThen({ title: 'Criar pergaminho de ' + entry.name + '?', detail: 'Adiciona um pergaminho do círculo original ao inventário deste NPC, sem conjurar a magia. Não é uma atividade de fabricação.', action: 'Criar pergaminho' },

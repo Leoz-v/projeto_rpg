@@ -2,7 +2,7 @@ import { SpellMaterialSupplies } from '../components/SpellMaterialSupplies';
 import { confirmAction } from '../../../store/confirm';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
-import { spellItemReference } from '../features/character-item-reference';
+import { spellItemReference, spellRowRoll } from '../features/character-item-reference';
 import { useTabPanelAttributes, useTabPanelActive } from '../components/TidyPersistentTab';
 import { applyCustomSections, appendGlobalSections } from '../features/custom-item-sections';
 import { SectionAssignmentAction, SectionAssignmentPicker } from '../components/SectionAssignmentAction';
@@ -527,7 +527,8 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
         cell={column => {
           const key = SPELL_COLUMNS.find(item => item.key === column)?.key;
           if (!key) return null;
-          return <SpellCellValue column={key} value={metadata?.[key] ?? '—'} concentration={spell.concentration} ritual={spell.ritual} materials={metadata?.materials} />;
+          const value = key === 'roll' ? (metadata?.roll ?? spellRowRoll(ctx, spell) ?? '—') : (metadata?.[key] ?? '—');
+          return <SpellCellValue column={key} value={value} concentration={spell.concentration} ritual={spell.ritual} materials={metadata?.materials} />;
         }}
         summary={<>
           {metadata?.castingTime && !description?.includes(metadata.castingTime) && <div className="font-label-medium">Tempo: {metadata.castingTime}</div>}

@@ -44,7 +44,7 @@ import { moveFavorite } from './features/favorite-order';
 import { TidySettingsScope, useTidySetting } from './settings/store';
 import { TidyContextMenuProvider, useTidyContextMenu } from './context-menu/FloatingContextMenu';
 import { cancelTidyDrags } from './features/drag-lifecycle';
-import { tidyThemeEngine, useTidyTheme } from './theme/engine';
+import { sheetStyleClasses, tidyThemeEngine, useTidyTheme } from './theme/engine';
 import { ActionsTab } from './tabs/ActionsTab';
 import { AttributesTab } from './tabs/AttributesTab';
 import { BastionTab } from './tabs/BastionTab';
@@ -482,7 +482,7 @@ function CharacterSheetInstance({
 
   const sheetElement = (
     <div
-      className={`tidy5e-sheet application quadrone actor character themed ${theme}${floating ? ' floating' : ''}`}
+      className={`tidy5e-sheet application quadrone actor character themed ${theme}${sheetStyleClasses(themeSettings)}${floating ? ' floating' : ''}`}
       data-tidy-sheet-id={characterId}
       data-tidy-theme-scope={themeScopeAttribute(scope)}
       ref={root}

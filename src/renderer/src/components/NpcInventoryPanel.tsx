@@ -385,18 +385,22 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
       themeParent={inventoryContainerThemeParent(themeOwner, inspecting.shell.instanceId, containers)} editable={editable} busy={busy} error={error}
       onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
       onTransfer={data => { void run({ kind: 'container.transfer', ...data }); }}
-      container={{
-        id: containerThemeId(themeOwner, inspecting.shell.instanceId), name: label(inspecting.shell),
-        description: 'Capacidade e transferências verificadas pelo Host. Peso atual não disponível nesta ficha.',
-        currency: inspecting.currency,
-        weightlessContents: CONTAINER_RULES[inspecting.shell.itemId]?.weightless ?? false,
-        items: [
-          ...inspecting.items.map(item => ({ id: item.instanceId, name: label(item), quantity: item.quantity })),
-          ...containers.filter(child => child.parentId === inspecting.shell.instanceId).map(child => ({
-            id: child.shell.instanceId, name: label(child.shell) + ' (recipiente)', quantity: 1,
-          })),
-        ],
-      }} />}
+      container={(() => {
+        const rule = inspecting.shell.identification?.identified === false ? undefined : CONTAINER_RULES[inspecting.shell.itemId];
+        return {
+          id: containerThemeId(themeOwner, inspecting.shell.instanceId), name: label(inspecting.shell),
+          description: 'Capacidade e transferências verificadas pelo Host. Peso atual não disponível nesta ficha.',
+          currency: inspecting.currency,
+          ...(rule?.maxWeight !== undefined ? { capacity: { type: 'weight' as const, max: rule.maxWeight, units: 'lb' } } : {}),
+          weightlessContents: rule?.weightless ?? false,
+          items: [
+            ...inspecting.items.map(item => ({ id: item.instanceId, name: label(item), quantity: item.quantity })),
+            ...containers.filter(child => child.parentId === inspecting.shell.instanceId).map(child => ({
+              id: child.shell.instanceId, name: label(child.shell) + ' (recipiente)', quantity: 1,
+            })),
+          ],
+        };
+      })()} />}
     {editable && <div className="tidy5e-embedded-panel"><details className="npc-inventory-detail"><summary>Organizar recipientes</summary><fieldset disabled={busy} className="stack">
       <div className="row"><label>Origem<select value={source} onChange={event => { setSource(event.target.value); setInstance(''); }}>{options()}</select></label>
       <label>Destino<select value={destination} onChange={event => { setDestination(event.target.value); }}>{options()}</select></label></div>

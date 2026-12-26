@@ -8,6 +8,7 @@ import type { SheetConfigurationTarget } from '../settings/sheet-configuration';
 import type { ProjetoRpgHeaderControl, ProjetoRpgTidyApi } from '../ProjetoRpgTidyApi';
 import { TidyContextMenuBoundary } from '../context-menu/FloatingContextMenu';
 import type { TidyTheme } from '../types';
+import { sheetStyleClasses, useTidyTheme } from '../theme/engine';
 import type { ThemeDocumentTarget } from '../theme/types';
 import { themeScopeAttribute } from '../persistence-scope';
 import { useTidySettingsStore } from '../settings/store';
@@ -85,6 +86,8 @@ export function SheetWindow({
   const classNames=sheetClass.split(/\s+/);
   const type=classNames.includes('container')?'container':classNames.includes('faction')?'faction':classNames[1];
   const target: SheetConfigurationTarget | undefined=sheetId&&type&&type!=='limited'&&(classNames.includes('actor')||classNames.includes('item'))?{id:sheetId,documentName:classNames.includes('item')?'Item':'Actor',type}:undefined;
+  const themeDoc: ThemeDocumentTarget | undefined = themeTarget ?? (target?.id ? { id: target.id, documentName: target.documentName, type: target.type } : undefined);
+  const themeSettings = useTidyTheme(themeDoc);
   useSheetEscape(root, floating, onClose);
   useModalFocus(root, !floating && !suspended);
 
@@ -99,7 +102,7 @@ export function SheetWindow({
 
   const windowElement = (
     <div
-      className={`tidy5e-sheet application quadrone ${sheetClass}${itemLayout ? ' item-layout' : ''} themed ${theme}${floating ? ' floating' : ''}`}
+      className={`tidy5e-sheet application quadrone ${sheetClass}${itemLayout ? ' item-layout' : ''} themed ${theme}${sheetStyleClasses(themeSettings)}${floating ? ' floating' : ''}`}
       {...(sheetId ? { 'data-tidy-sheet-id': sheetId } : {})}
       id={themeTarget?.sheetElementId}
       data-tidy-theme-scope={scope ? themeScopeAttribute(scope) : undefined}

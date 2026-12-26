@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TidyCharacterContext } from '../types';
-import { spellItemReference, featureItemReference, canConfigureItemReference, refreshSpellReference, canCastSpellReference } from './character-item-reference';
+import { spellItemReference, spellRowRoll, featureItemReference, canConfigureItemReference, refreshSpellReference, canCastSpellReference } from './character-item-reference';
 import type { SpellbookRow } from '../spellbook';
 
 const row: SpellbookRow = { id: 'entangle', name:'Entangle', level:1, concentration:true, ritual:false, castable:false, prepared:false,
@@ -28,10 +28,42 @@ describe('standalone character references',()=>{
     expect(grant.activities?.[0]?.save).toBe('Força');
   });
   it('includes actual Feature activities and balances only for the matching origin',()=>{
-    const entry = {source,feature:{id:'lands_aid',name:"Land’s Aid",description:'Existing definition'}};
-    expect(featureItemReference(ctx,entry).activities?.map(row=>row.id)).toEqual(['aid']);
-    expect(featureItemReference(ctx,entry).reference?.sidebar[0]?.rows.find(r=>r.label==='Usos')?.value).toBe('1/2');
+    const entry = {source,feature:{id:'lands_aid',name:"Land’s Aid",description:'Existing definition',chatDescription:'Custom chat summary'}};
+    const ref = featureItemReference(ctx,entry);
+    expect(ref.activities?.map(row=>row.id)).toEqual(['aid']);
+    expect(ref.chatDescription).toBe('Custom chat summary');
+    expect(ref.reference?.source).toBe('Circle of the Land');
+    expect(ref.reference?.sidebar[0]?.rows.find(r=>r.label==='Usos')?.value).toBe('1/2');
     expect(featureItemReference(ctx,{...entry,source:{...source,kind:'class'}}).activities).toEqual([]);
+  });
+  it('computes source-specific spell attack and save values while keeping ambiguous or roll-free rows empty', () => {
+    const attackCtx = {
+      ...ctx,
+      sheetView: {
+        ...ctx.sheetView,
+        spellDetails: {
+          ...ctx.sheetView.spellDetails,
+          fire_bolt: { resolutions: [{ kind: 'attack' }] },
+          light: { resolutions: [{ kind: 'utility' }] },
+        },
+      },
+      sheet: {
+        ...ctx.sheet,
+        spellcasting: {
+          ...ctx.sheet.spellcasting,
+          classes: [
+            { classId: 'druid', ability: 'wis', saveDc: { total: 15 }, attack: { total: 7 }, cantrips: ['fire_bolt'], spells: ['entangle', 'light'] },
+            { classId: 'wizard', ability: 'int', saveDc: { total: 17 }, attack: { total: 9 }, cantrips: ['fire_bolt'], spells: ['entangle'] },
+          ],
+        },
+      },
+    } as unknown as TidyCharacterContext;
+    expect(spellRowRoll(attackCtx, { id: 'fire_bolt', level: 0, sourceKey: 'spell:class:druid:0' })).toBe('+7');
+    expect(spellRowRoll(attackCtx, { id: 'fire_bolt', level: 0, sourceKey: 'spell:class:wizard:0' })).toBe('+9');
+    expect(spellRowRoll(attackCtx, { id: 'entangle', level: 1, sourceKey: 'spell:class:druid:1' })).toBe('CD 15 FOR');
+    // Ambiguous neutral source across two classes with different stats stays undefined (dash).
+    expect(spellRowRoll(attackCtx, { id: 'fire_bolt', level: 0 })).toBeUndefined();
+    expect(spellRowRoll(attackCtx, { id: 'light', level: 0, sourceKey: 'spell:class:druid:0' })).toBeUndefined();
   });
 });
 

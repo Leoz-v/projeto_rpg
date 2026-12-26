@@ -6,15 +6,23 @@ const format = (value: number) => value.toLocaleString('pt-BR', { maximumFractio
 /** Display the Host's known lower bound, never calculate capacity from rows. */
 export function capacityPresentation(capacity: ContainerCapacity) {
   const { value, max } = capacity;
-  if (!Number.isFinite(value) || value < 0 || !(max === Infinity || (Number.isFinite(max) && max >= 0))) return undefined;
+  if (!(max === Infinity || (Number.isFinite(max) && max >= 0))) return undefined;
+  if (value !== undefined && (!Number.isFinite(value) || value < 0)) return undefined;
+  const units = capacity.units ?? (capacity.type === 'weight' ? 'lb' : 'itens');
+  const maximum = max === Infinity ? '∞' : format(max);
+  if (value === undefined) {
+    const current = '—';
+    const usageLabel = max === Infinity ? 'Capacidade ilimitada' : 'Peso atual não informado';
+    const note = 'O limite máximo é conhecido, mas a carga atual não está disponível nesta ficha.';
+    return { percent: undefined, usagePercent: undefined, usageLabel, severity: 'low' as const, units, current, maximum, note, partial: true, status: undefined, empty: false,
+      label: current + ' / ' + maximum + ' ' + units };
+  }
   const partial = (capacity.unknownItems ?? 0) > 0;
   const rawPercent = max === Infinity || max === 0 ? undefined : Math.round(value / max * 100);
   const usagePercent = rawPercent !== undefined && Number.isFinite(rawPercent) ? rawPercent : undefined;
   const percent = max === Infinity ? undefined : max === 0 ? (value > 0 ? 100 : 0) : Math.min(100, rawPercent ?? 0);
   const severity = value > max ? 'exceeded' : percent === undefined || percent <= 100 / 3 ? 'low' : percent <= 200 / 3 ? 'medium' : 'high';
-  const units = capacity.units ?? (capacity.type === 'weight' ? 'lb' : 'itens');
   const current = format(value) + (partial ? '+' : '');
-  const maximum = max === Infinity ? '∞' : format(max);
   const note = partial ? (capacity.type === 'weight' ? 'Peso parcial: há entradas sem peso conhecido.' : 'Capacidade parcial: há entradas sem quantidade conhecida.') : undefined;
   const exceeded = value > max;
   const usageLabel = usagePercent !== undefined ? (partial ? 'Uso conhecido: pelo menos ' : 'Uso: ') + format(usagePercent) + '%' :

@@ -1,4 +1,4 @@
-import type { DerivedSheet, SheetFeatureUse } from 'rules-engine';
+import type { DerivedSheet, SheetFeatureUse, SpellMaterialStatus } from 'rules-engine';
 import { effectiveConditions } from 'rules-engine/conditions';
 import { isPoolUse, wearsHeavyArmor } from 'rules-engine/feature-uses';
 import { availableUses } from 'rules-engine/resources';
@@ -42,8 +42,37 @@ export function waysToCastFromSource(sheet: DerivedSheet, character: SessionChar
     return abilities === undefined || abilities.length > 0;
   });
 }
-export function spellRowAvailable(sheet: DerivedSheet, character: SessionCharacter, row: { id: string; sourceKey?: string; sourceLabel?: string }): boolean {
-  return waysToCastFromSource(sheet, character, row.id, row.sourceKey).length > 0;
+export function requiredSpellMaterials(
+  supplies: readonly SpellMaterialStatus[] | undefined,
+  subtleSpell = false,
+): readonly SpellMaterialStatus[] {
+  return (supplies ?? []).filter(row => !subtleSpell || row.costGp > 0 || row.consumed);
+}
+
+export function missingSpellMaterial(
+  supplies: readonly SpellMaterialStatus[] | undefined,
+  subtleSpell = false,
+): SpellMaterialStatus | undefined {
+  return requiredSpellMaterials(supplies, subtleSpell).find(row => row.available < row.quantity);
+}
+
+function canUseSubtleSpell(sheet: DerivedSheet, character: SessionCharacter): boolean {
+  const subtle = sheet.metamagic.options.find(option => option.option === 'subtle');
+  if (!subtle) return false;
+  const resource = sheet.resources.find(row => row.id === subtle.resourceId);
+  return !!resource && availableUses(resource.max, character.resourcesSpent, resource.id) >= subtle.cost;
+}
+
+export function spellRowAvailable(
+  sheet: DerivedSheet,
+  character: SessionCharacter,
+  row: { id: string; sourceKey?: string; sourceLabel?: string },
+  spellDetails?: CharacterSheetView['spellDetails'],
+): boolean {
+  if (waysToCastFromSource(sheet, character, row.id, row.sourceKey).length === 0) return false;
+  const supplies = spellDetails?.[row.id]?.materialSupplies;
+  if (!supplies?.length) return true;
+  return !missingSpellMaterial(supplies, canUseSubtleSpell(sheet, character));
 }
 
 function resourceBalance(sheet: DerivedSheet, character: SessionCharacter, id: string) {

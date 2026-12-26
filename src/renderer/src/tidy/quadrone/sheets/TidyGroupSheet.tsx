@@ -39,7 +39,7 @@ export interface TidyGroupSheetProps {
   bastionActions?: GroupBastionActions;
   presentationActions?: GroupPresentationActions;
   onGroupRoll?: (request: GroupRollRequest) => Promise<string | null>;
-  memberPanel?: ReactNode;
+  memberPanel?: ReactNode | ((unlocked: boolean) => ReactNode);
   inventoryPanel?: ReactNode;
   floating?: boolean;
   onClose: () => void;
@@ -164,7 +164,9 @@ function GroupSheetInstance({
                 <div className="tab-right-column">
                   <GroupMemberTables members={group.members} theme={theme} isGm={isGm}
                     onOpenMember={onOpenMember} onRemoveMember={onRemoveMember} onEmphasize={setEmphasizedMemberId} />
-                  {memberPanel && <div className="tab-content"><div className="tidy5e-embedded-panel">{memberPanel}</div></div>}
+                  {memberPanel && (typeof memberPanel === 'function'
+                    ? memberPanel(canEditPresentation && unlocked)
+                    : <div className="tab-content"><div className="tidy5e-embedded-panel">{memberPanel}</div></div>)}
                 </div>
               </div>
             </TidyPersistentTab>

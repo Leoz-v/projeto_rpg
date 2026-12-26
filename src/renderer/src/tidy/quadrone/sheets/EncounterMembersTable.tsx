@@ -72,18 +72,21 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
     </span>)}</div>}
     {!sections.length&&<div className="empty-state-container">Nenhuma criatura corresponde aos filtros.</div>}
     {sections.map(section=><TidyItemTable key={section.key} sectionKey={section.key} title={section.title} rows={section.rows} columns={shownColumns}
-      controls={controls} actionWidthRems={isGm?7.2:0} minPrimaryRems={9} className="encounter-member-table" forceOpen={!!controls.search.trim()}
+      controls={controls} actionWidthRems={isGm?8.25:0} minPrimaryRems={9} className="encounter-member-table" forceOpen={!!controls.search.trim()}
       empty={<div className="empty-state-container">Nenhuma criatura neste encontro.</div>}
       renderRow={(m,visible)=>{
         const actions=memberActions?.(m);
         const available=(key:string)=>visible.some(c=>c.key===key);
+        const hiddenColumns=controls.layout.columns.member?.hidden??[];
+        const showCompactQty=!available('quantity')&&!hiddenColumns.includes('quantity');
+        const showCompactCr=!available('cr')&&!hiddenColumns.includes('cr')&&m.crKnown!==false;
         const canOpen=!!actions?.open||(!m.planned&&!!onOpenMember);
         const buttons:Record<string,ReactNode>={
           section:<SectionAssignmentAction controls={controls} id={'member:'+memberKey(m)} name={m.name}/>,
-          pin:<TooltipButton type="button" className="button button-borderless" aria-label={(pins.isPinned(memberKey(m))?'Desafixar ':'Fixar ')+m.name} aria-pressed={pins.isPinned(memberKey(m))} title={pins.isPinned(memberKey(m))?'Desafixar criatura da lista pessoal':'Fixar criatura na lista pessoal'} onClick={()=>togglePin(m)}><i className="fas fa-thumbtack"/></TooltipButton>,
-          rollHp:actions?.rollHp&&<TooltipButton type="button" className="button button-borderless" title="Rolar PV máximos" aria-label={'Rolar PV de '+m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6"/></TooltipButton>,
-          remove:actions?.remove&&<TooltipButton type="button" className="button button-borderless" title="Retirar do encontro, sem excluir o token do mapa" aria-label={'Retirar '+m.name+' do encontro'} onClick={actions.remove}><i className="fas fa-trash"/></TooltipButton>,
-          menu:menusEnabled&&actions&&Object.values(actions).some(Boolean)&&<TidyMenuButton tooltip className="button button-borderless" aria-label={'Mais ações de '+m.name} onClick={e=>onMenu(m,e)}><i className="fas fa-ellipsis-v"/></TidyMenuButton>,
+          pin:<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={(pins.isPinned(memberKey(m))?'Desafixar ':'Fixar ')+m.name} aria-pressed={pins.isPinned(memberKey(m))} title={pins.isPinned(memberKey(m))?'Desafixar criatura da lista pessoal':'Fixar criatura na lista pessoal'} onClick={()=>togglePin(m)}><i className="fas fa-thumbtack"/></TooltipButton>,
+          rollHp:actions?.rollHp&&<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" title="Rolar PV máximos" aria-label={'Rolar PV de '+m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6"/></TooltipButton>,
+          remove:actions?.remove&&<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" title="Retirar do encontro, sem excluir o token do mapa" aria-label={'Retirar '+m.name+' do encontro'} onClick={actions.remove}><i className="fas fa-trash"/></TooltipButton>,
+          menu:menusEnabled&&actions&&Object.values(actions).some(Boolean)&&<TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only" aria-label={'Mais ações de '+m.name} onClick={e=>onMenu(m,e)}><i className="fas fa-ellipsis-v"/></TidyMenuButton>,
         };
         return <div key={m.id} className="tidy-table-row secondary-member-row" data-member-id={m.id} data-context-menu="encounter-member" tabIndex={menusEnabled?0:undefined}
           onMouseEnter={()=>onEmphasized(m.id)} onMouseLeave={()=>onEmphasized(undefined)} onFocus={()=>onEmphasized(m.id)} onBlur={()=>onEmphasized(undefined)}
@@ -93,14 +96,14 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
             <div className="item-name flexcol flex1">
               {canOpen?<TooltipButton type="button" className="unbutton cell-name font-label-medium color-text-default" title={m.planned?'Abrir referência da criatura':'Abrir ficha da criatura'} onClick={()=>open(m)}>{m.name}</TooltipButton>:<span className="cell-name font-label-medium color-text-default">{m.name}</span>}
               {m.subtitle&&<span className="cell-context color-text-gold font-label-medium">{m.subtitle}</span>}
-              {(!available('quantity')||!available('cr'))&&<span className="encounter-member-compact-meta">
-                {!available('quantity')&&<span className="secondary-quantity-column">{qty(m)}</span>}{!available('cr')&&m.crKnown!==false&&<span>ND {formatCr(m.cr)}</span>}
+              {(showCompactQty||showCompactCr)&&<span className="encounter-member-compact-meta">
+                {showCompactQty&&<span className="secondary-quantity-column">{qty(m)}</span>}{showCompactCr&&<span>ND {formatCr(m.cr)}</span>}
               </span>}
-              {!available('vitals')&&!controls.layout.columns.member?.hidden.includes('vitals')&&vitalCell(m,"encounter-vitals-column")}
+              {!available('vitals')&&!hiddenColumns.includes('vitals')&&vitalCell(m,"encounter-vitals-column")}
             </div>
           </div>
           {visible.map(c=>cell(m,c))}
-          {isGm&&<div className="tidy-table-cell encounter-row-actions" data-tidy-column-key="row-actions" style={width(7.2)}>{controls.actionKeys('member',['section','pin','rollHp','remove','menu']).map(key=>buttons[key]?<span key={key}>{buttons[key]}</span>:null)}</div>}
+          {isGm&&<div className="tidy-table-cell encounter-row-actions" data-tidy-column-key="row-actions" style={width(8.25)}>{controls.actionKeys('member',['section','pin','rollHp','remove','menu']).map(key=>buttons[key]?<span key={key}>{buttons[key]}</span>:null)}</div>}
         </div>;
       }}/>)}
   </>;
