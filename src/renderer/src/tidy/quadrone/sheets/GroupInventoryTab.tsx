@@ -51,12 +51,13 @@ function MemberInventorySidebar({ members, onOpenMember }: { members: readonly T
 
 /** GroupInventoryTab.svelte at f4e01c7. The embedded host panel owns stock
  * transfers and edits; these shared tables project only authorized snapshots. */
-export function GroupInventoryTab({ group, onOpenMember, inventoryPanel }: {
+export function GroupInventoryTab({ group, canConfigure = false, onOpenMember, inventoryPanel }: {
   group: TidyGroupSheetData;
+  canConfigure?: boolean;
   onOpenMember?: (id: string) => void;
   inventoryPanel?: ReactNode;
 }) {
-  const controls = useItemTableControls(group.id, 'inventory');
+  const controls = useItemTableControls(group.id, 'inventory', 'group', canConfigure);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const allSections = containerInventorySections(group.inventory);
   const sections = controls.orderSections(containerInventorySections(group.inventory, controls.search, controls.sort, [group.id]));

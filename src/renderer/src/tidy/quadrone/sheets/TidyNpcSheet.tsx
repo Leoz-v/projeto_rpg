@@ -266,9 +266,10 @@ function NpcSheetInstance({
     if (!unlocked) { setSpellEditRequest(null); setFeatureEditRequest(undefined); }
   }, [unlocked, closeMenu]);
   const sheetId = token?.id ?? providedBlock?.creature.id ?? 'npc';
-  const statblockControls = useItemTableControls(sheetId, 'statblock', 'npc');
-  const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc');
-  const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', !!inventoryPanel);
+  const canConfigureNpc = canControlToken && token?.id !== undefined && unlocked;
+  const statblockControls = useItemTableControls(sheetId, 'statblock', 'npc', canConfigureNpc);
+  const spellbookControls = useItemTableControls(sheetId, 'spellbook', 'npc', canConfigureNpc);
+  const inventoryControls = useItemTableControls(sheetId, 'inventory', 'npc', !!inventoryPanel && canConfigureNpc);
   const themeSettings = useTidyTheme({ id: sheetId, documentName: 'Actor', type: 'npc' });
   const setPortraitShape = (shape: PortraitShape) => {
     if (!unlocked || draftDisabled || !scope || !currentDraft()) return;
@@ -980,7 +981,7 @@ function NpcSheetInstance({
               <div className={tabSelection.contentsClass} style={tabSelection.contentsStyle}>
                 <TidyPersistentTab active={tabSelection.isTabActive('statblock')} available={tabSelection.isTabAvailable('statblock')}>
                   <div {...tabPanelAttributes('statblock', tabSelection.isTabActive('statblock'), 'tidy-tab statblock')}>
-                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, draftDisabled, theme, statblockControls, featureEditRequest) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId} controls={statblockControls} api={api}
+                    {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, draftDisabled, theme, statblockControls, featureEditRequest) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId} controls={statblockControls} canOrganizeReference={canEdit} api={api}
                       onEditFeature={isGm && definitionEdit?.available && !unlocked ? beginFeatureEdit : undefined}
                       onShareFeature={canEdit && !unlocked ? feature => { if (canUseCurrentPlay()) runAction(api.adapter.dispatch({ kind: 'chat.message', data: { text: itemDescriptionChatMessage('Característica: ' + feature.name, creature.name, feature.description) } })); } : undefined} resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
                       combatActions={canEdit && resourceUses ? combatActions : undefined} execute={runResourceAction} /> }
@@ -1135,7 +1136,7 @@ function NpcSheetInstance({
         finally { resourcePending.current = false; setResourceBusy(false); }
       }} />}
     {viewedSpell && typeof document !== 'undefined' && createPortal(
-      <NpcSpellReferenceWindow castRow={npcSpellRows(spells).find(row=>row.entries.includes(viewedSpell))} resources={resources} onCast={castSpell} key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls} statblockControls={statblockControls} uses={resourceUses} creature={creature??undefined}
+      <NpcSpellReferenceWindow castRow={npcSpellRows(spells).find(row=>row.entries.includes(viewedSpell))} resources={resources} onCast={castSpell} key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls} statblockControls={statblockControls} canOrganize={canEdit} uses={resourceUses} creature={creature??undefined}
         api={api} shareDescription={canEdit && !unlocked ? () => shareSpell(viewedSpell) : undefined} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',
           data: { tokenId, spellId: viewedSpell.spellId, ...(viewedSpell.action?.id ? { actionId: viewedSpell.action.id } : {}), marker } }) : undefined}
         onClose={() => setSpellReference(null)} />, document.body)}

@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { npcSpellAvailable, type ResourceProps, type SpellRow } from './components/NpcStatblockTables';
+import { SheetModeToggle } from './components/SheetModeToggle';
 import { sheetStyleClasses } from './theme/engine';
 import { TidyActorLimitedSheet } from './sheets/TidyActorLimitedSheet';
 
@@ -115,5 +116,61 @@ describe('Quadrone sheet parity fixes', () => {
   it('gates GroupDetails behind unlocked edit mode while keeping rest controls visible in Play mode', () => {
     expect(source('./sheets/TidyGroupSheet.tsx')).toContain("typeof memberPanel === 'function'");
     expect(source('../../components/TidyGroupSheetHost.tsx')).toContain('<div hidden={!unlocked}><GroupDetails');
+  });
+
+  it('renders a consistent top-left Quadrone sliding pill lock switch and gates SheetSettingsButton in Play mode', () => {
+    const locked = renderToStaticMarkup(createElement(SheetModeToggle, {
+      unlocked: false,
+      label: 'Alternar para Modo Edição',
+      onToggle: () => {},
+    }));
+    const unlocked = renderToStaticMarkup(createElement(SheetModeToggle, {
+      unlocked: true,
+      label: 'Alternar para Modo Jogo',
+      onToggle: () => {},
+    }));
+    expect(locked).toContain('tidy-mode-pill');
+    expect(locked).toContain('aria-pressed="false"');
+    expect(locked).toContain('aria-label="Alternar para Modo Edição"');
+    expect(locked).toContain('fa-lock');
+    expect(unlocked).toContain('tidy-mode-pill active');
+    expect(unlocked).toContain('aria-pressed="true"');
+    expect(unlocked).toContain('fa-lock-open');
+
+    const sheetWindow = source('./sheets/SheetWindow.tsx');
+    expect(sheetWindow).toContain('<SheetModeToggle');
+    expect(sheetWindow).toContain('{target && (!onToggleUnlocked || unlocked) && <SheetSettingsButton');
+    expect(source('./TidyCharacterSheet.tsx')).toContain('<SheetModeToggle');
+  });
+
+  it('enforces strict Play-mode gating across NPC, Group, Encounter, Vehicle, and Faction sheets', () => {
+    const npcSheet = source('./sheets/TidyNpcSheet.tsx');
+    expect(npcSheet).toContain('const canConfigureNpc = canControlToken && token?.id !== undefined && unlocked;');
+    expect(npcSheet).toContain("useItemTableControls(sheetId, 'spellbook', 'npc', canConfigureNpc)");
+    expect(npcSheet).toContain("useItemTableControls(sheetId, 'inventory', 'npc', !!inventoryPanel && canConfigureNpc)");
+
+    const groupSheet = source('./sheets/TidyGroupSheet.tsx');
+    expect(groupSheet).toContain('canConfigure={canEditPresentation && unlocked}');
+    expect(source('./sheets/GroupInventoryTab.tsx')).toContain("useItemTableControls(group.id, 'inventory', 'group', canConfigure)");
+
+    const encounterSheet = source('./sheets/TidyEncounterSheet.tsx');
+    expect(encounterSheet).toContain('<EncounterMembersTable encounter={encounter} isGm={isGm} unlocked={unlocked}');
+    expect(source('./sheets/EncounterMembersTable.tsx')).toContain('const canConfigure=isGm&&unlocked;');
+    expect(source('../../components/TidyEncounterSheetHost.tsx')).toContain("view.info.role === 'gm' ? { onToggleUnlocked:");
+
+    const vehicleSheet = source('./sheets/TidyVehicleSheet.tsx');
+    expect(vehicleSheet).toContain('canEdit={isGm}');
+    expect(vehicleSheet).toContain('unlocked={effectiveUnlocked}');
+    expect(vehicleSheet).toContain('const dragEnabled=crewActive&&effectiveUnlocked&&!!onSwitchMemberRole;');
+    const vehicleHost = source('../../components/TidyVehicleSheetHost.tsx');
+    expect(vehicleHost).toContain('<div hidden={!unlocked}>');
+    expect(vehicleHost).toContain('{unlocked && <StockIdentification');
+
+    const factionSheet = source('./sheets/TidyFactionSheet.tsx');
+    expect(factionSheet).toContain('canEdit={isGm}');
+    expect(factionSheet).toContain('unlocked={effectiveUnlocked}');
+    expect(factionSheet).toContain('hidden={!effectiveUnlocked}');
+    const factionHost = source('../../components/TidyFactionSheetHost.tsx');
+    expect(factionHost).toContain('gm && others.length > 0 && <div hidden={!unlocked}>');
   });
 });

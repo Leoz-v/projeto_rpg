@@ -16,13 +16,15 @@ import { useTidySettingsStore } from '../settings/store';
 export interface TidyFactionSheetProps {
   faction: TidyFactionSheetData;
   isGm?: boolean;
+  unlocked?: boolean;
+  onToggleUnlocked?: () => void;
   onOpenMember?: (memberId: string) => void;
   onOpenRenown?: (memberId: string) => void;
   onRemoveMember?: (memberId: string) => void;
   /** Authoritative editing controls supplied by the host. */
-  managementPanel?: ReactNode;
+  managementPanel?: ReactNode | ((unlocked: boolean) => ReactNode);
   /** Read-only or editable diplomatic relationships. */
-  relationshipsPanel?: ReactNode;
+  relationshipsPanel?: ReactNode | ((unlocked: boolean) => ReactNode);
   floating?: boolean;
   onClose: () => void;
   api?: ProjetoRpgTidyApi;
@@ -41,6 +43,8 @@ export function TidyFactionSheet(props: TidyFactionSheetProps) {
 function FactionSheetInstance({
   faction,
   isGm = false,
+  unlocked,
+  onToggleUnlocked,
   onOpenMember,
   onOpenRenown,
   onRemoveMember,
@@ -52,6 +56,9 @@ function FactionSheetInstance({
 }: TidyFactionSheetProps) {
   useTidyExtensions(api);
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
+  const [internalUnlocked, setInternalUnlocked] = useState(false);
+  const effectiveUnlocked = isGm && (unlocked ?? internalUnlocked);
+  const toggleUnlocked = onToggleUnlocked ?? (() => setInternalUnlocked((v) => !v));
   const { openMenu } = useTidyContextMenu();
   useTidyTheme({ id: faction.id, documentName: 'Actor', type: 'faction' });
 
@@ -72,7 +79,12 @@ function FactionSheetInstance({
     <SheetWindow
       extensionApi={api}
       floating={floating}
-      sheetClass="actor group faction"
+      sheetClass={`actor group faction ${effectiveUnlocked ? 'sheet-mode-edit' : 'sheet-mode-play'}`}
+      compactActorHeader
+      editInTitle
+      canEdit={isGm}
+      unlocked={effectiveUnlocked}
+      onToggleUnlocked={toggleUnlocked}
       sheetId={faction.id}
       title={faction.name}
       subtitle="Facção"
@@ -142,9 +154,9 @@ function FactionSheetInstance({
                               openMenu(
                                 e,
                                 buildGroupMemberContextMenu({
-                                  canEdit: isGm,
+                                  canEdit: effectiveUnlocked,
                                   onOpenSheet: onOpenMember ? () => onOpenMember(m.id) : undefined,
-                                  onRemoveMember: onRemoveMember ? () => onRemoveMember(m.id) : undefined,
+                                  onRemoveMember: effectiveUnlocked && onRemoveMember ? () => onRemoveMember(m.id) : undefined,
                                 }),
                                 theme,
                               );
@@ -179,7 +191,7 @@ function FactionSheetInstance({
                       )}
                     </div>
                   </section>
-                  {isGm && managementPanel != null && <div className="tidy5e-embedded-panel">{managementPanel}</div>}
+                  {isGm && managementPanel != null && <div className="tidy5e-embedded-panel" hidden={!effectiveUnlocked}>{typeof managementPanel === 'function' ? managementPanel(effectiveUnlocked) : managementPanel}</div>}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -198,7 +210,7 @@ function FactionSheetInstance({
 
             <TidyPersistentTab active={tabSelection.isTabActive('relationships')} available={tabSelection.isTabAvailable('relationships')}>
               <div {...tabPanelAttributes('relationships', tabSelection.isTabActive('relationships'), 'tidy-tab relationships')}>
-                <div className="tab-content">{relationshipsPanel}</div>
+                <div className="tab-content">{typeof relationshipsPanel === 'function' ? relationshipsPanel(effectiveUnlocked) : relationshipsPanel}</div>
               </div>
             </TidyPersistentTab>
 

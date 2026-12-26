@@ -137,7 +137,7 @@ function FactionEditor({ faction, view, action }: PanelProps) {
 }
 
 interface RelationDraft { otherId: string; revision: number; otherRevision: number; relation: FactionRelation | null }
-function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOpen: (id: string) => void }) {
+function FactionRelations({ faction, view, action, onOpen, unlocked }: PanelProps & { onOpen: (id: string) => void; unlocked: boolean }) {
   const { busy, error, run } = action;
   const [draft, setDraft] = useState<RelationDraft | null>(null);
   const factions = view.state.factions ?? {};
@@ -156,7 +156,7 @@ function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOp
         {' · '}{relation === undefined ? 'Não definida' : RELATION_LABEL[relation]}
       </li>;
     })}</ul>
-    {gm && others.length > 0 && <form className="stack" onSubmit={(event) => {
+    {gm && others.length > 0 && <div hidden={!unlocked}><form className="stack" onSubmit={(event) => {
       event.preventDefault();
       if (!draft || conflict || !other || busy) return;
       void run({ kind: 'faction.relation', data: {
@@ -178,7 +178,7 @@ function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOp
         <button type="submit" disabled={busy || !draft || conflict}>Salvar relação</button>
         <button type="button" disabled={busy || !draft} onClick={() => { setDraft(null); }}>Cancelar</button>
       </div>
-    </form>}
+    </form></div>}
   </section>;
 }
 
@@ -234,7 +234,7 @@ export function TidyFactionSheetHost({ faction, view, onOpenMember, onOpenFactio
   };
   const panels = {
     managementPanel: gm ? <FactionEditor faction={faction} view={view} action={action} /> : undefined,
-    relationshipsPanel: <FactionRelations faction={faction} view={view} action={action} onOpen={onOpenFaction} />,
+    relationshipsPanel: (unlocked: boolean) => <FactionRelations faction={faction} view={view} action={action} onOpen={onOpenFaction} unlocked={unlocked} />,
   };
   return <><TidyFactionSheet {...{ floating: true }} faction={data} isGm={gm} onOpenMember={onOpenMember} onOpenRenown={setRenownId} onClose={onClose} {...panels} />
     {member&&character&&createPortal(<RenownSheet key={faction.id+':'+member.characterId} faction={faction} member={member} name={character.name} gm={gm} action={action} onClose={()=> { setRenownId(null); }}/>,document.body)}</>;

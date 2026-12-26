@@ -212,7 +212,7 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onOpenRefere
   return <TidyEncounterSheet floating encounter={{ ...encounter, members, combatMembers, planned, quantitiesRolled: planned && selectedVariant.rolledQuantities !== undefined, budget, difficulty,
       ...(portrait ? { image: portrait } : {}),
       description: encounter.description }} dataWarning={error}
-    isGm={view.info.role === 'gm'} unlocked={unlocked && !!saved} {...(saved ? { onToggleUnlocked: () => { setUnlocked(value => !value); } } : {})}
+    isGm={view.info.role === 'gm'} unlocked={unlocked} {...(view.info.role === 'gm' ? { onToggleUnlocked: () => { setUnlocked(value => !value); } } : {})}
     onPlaceMembers={() => { setPlacementOpen(true); }}
     onRollQuantities={rollQuantities}
     onChoosePortrait={saved && unlocked && !dirty && !action.busy ? () => { void changePortrait(); } : undefined}

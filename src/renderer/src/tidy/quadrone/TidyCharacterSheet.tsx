@@ -1,4 +1,5 @@
 import { confirmThen } from '../../store/confirm';
+import { SheetModeToggle } from './components/SheetModeToggle';
 import { TooltipButton } from './tooltips/TooltipButton';
 import { createPortal } from 'react-dom';
 import { CharacterItemReferenceWindow } from './components/CharacterItemReferenceWindow';
@@ -497,13 +498,13 @@ function CharacterSheetInstance({
           <div className="window-header-left" title={`${record.name} (${ownerName})`}>
             <h2 id={titleId} className="window-title character-window-title">{record.name}</h2>
             {canEdit && (
-              <TooltipButton type="button" className={`header-control character-mode-toggle${unlocked ? ' active' : ''}`}
-                aria-label={unlocked ? 'Alternar para Modo Jogo' : 'Alternar para Modo Edição'}
-                aria-pressed={unlocked}
+              <SheetModeToggle
+                unlocked={unlocked}
+                className="character-mode-toggle"
+                label={unlocked ? 'Alternar para Modo Jogo' : 'Alternar para Modo Edição'}
                 title={unlocked ? 'Modo Edição — bloquear edição' : 'Modo Jogo — desbloquear edição'}
-                onClick={() => setUnlocked((value) => !value)}>
-                <i className={`fas fa-${unlocked ? 'lock-open' : 'lock'}`} />
-              </TooltipButton>
+                onToggle={() => setUnlocked((value) => !value)}
+              />
             )}
           </div>
 

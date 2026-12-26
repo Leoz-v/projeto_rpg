@@ -207,6 +207,7 @@ test('NPC spellbook settings honor row order and shared reference section assign
   await sheet.locator('button[data-tab="spellbook"]').click();
   const book = sheet.locator('.tidy-tab[data-tab="spellbook"]');
   const row = book.locator('.tidy-table-row-container').filter({ has: gm.page.locator('.cell-name', { hasText: /^Fireball$/ }) });
+  await sheet.getByTitle('Alternar para Modo Edição').click();
   await book.getByRole('button', { name: 'Configurar aba', exact: true }).click();
   const settings = gm.page.getByRole('dialog', { name: 'Configurar aba' });
   await expect(settings.locator('[data-section-key="uses"]')).toBeVisible();
@@ -215,6 +216,7 @@ test('NPC spellbook settings honor row order and shared reference section assign
   await actions.getByRole('button', { name: 'Mover para cima' }).click();
   await actions.getByRole('button', { name: 'Mover para cima' }).click();
   await settings.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
   await expect(row.locator('[data-tidy-column-key="row-actions"] > button').first()).toHaveAttribute('aria-label', 'Fixar Fireball');
   await row.getByRole('button', { name: 'Menu da magia: Fireball' }).click();
   await gm.page.getByText('Ver detalhes', { exact: true }).click();

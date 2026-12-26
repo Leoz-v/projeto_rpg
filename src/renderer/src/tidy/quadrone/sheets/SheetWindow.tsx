@@ -3,6 +3,7 @@ import '../../css/foundry-bridge.css';
 import { useSheetEscape } from './window-escape';
 import { useModalFocus } from '../overlays/modal-focus';
 import { ConfiguredHeaderControls } from '../components/ConfiguredHeaderControls';
+import { SheetModeToggle } from '../components/SheetModeToggle';
 import { SheetSettingsButton } from '../applications/SheetSettingsButton';
 import type { SheetConfigurationTarget } from '../settings/sheet-configuration';
 import type { ProjetoRpgHeaderControl, ProjetoRpgTidyApi } from '../ProjetoRpgTidyApi';
@@ -93,11 +94,13 @@ export function SheetWindow({
 
   const modeLabel = unlocked ? (modeLabels?.unlocked ?? 'Alternar para Modo Jogo') : (modeLabels?.locked ?? 'Alternar para Modo Edição');
   const modeToggle = canEdit && onToggleUnlocked && (
-    <button type="button" className={`header-control${unlocked ? ' active' : ''}${editInSidebar ? ' item-reference-lock' : ''}${compactActorHeader ? ' npc-mode-toggle' : ''}`}
-      title={modeLabel} aria-label={editInSidebar || editInTitle ? modeLabel : undefined} aria-pressed={unlocked} onClick={onToggleUnlocked}>
-      <i className={`fas fa-${unlocked ? 'lock-open' : 'lock'}`} aria-hidden="true" />
-      {!editInSidebar && !editInTitle && <span>{unlocked ? 'Edição' : 'Jogo'}</span>}
-    </button>
+    <SheetModeToggle
+      unlocked={unlocked}
+      label={modeLabel}
+      title={modeLabel}
+      className={[editInSidebar ? 'item-reference-lock' : '', compactActorHeader ? 'npc-mode-toggle' : ''].filter(Boolean).join(' ') || undefined}
+      onToggle={onToggleUnlocked}
+    />
   );
 
   const windowElement = (
@@ -126,9 +129,9 @@ export function SheetWindow({
               <>{modeToggle}{!floating && <span className="font-default-small color-text-lighter">{title}</span>}</>
             ) : (
               <>
+                {modeToggle}
                 <i className={`${iconClass} color-text-gold`} />
                 <h2 className="window-title">{title}</h2>
-                {editInTitle && modeToggle}
                 {subtitle && (
                   <span className="font-default-small color-text-lighter">({subtitle})</span>
                 )}
@@ -140,11 +143,9 @@ export function SheetWindow({
           <div className="window-controls">
             <ConfiguredHeaderControls controls={headerControls} target={target} context={controlContext}/>
             {itemLayout && extraHeaderActions}
-            {target&&<SheetSettingsButton doc={{...target,...themeTarget,id:sheetId!}} sheetTitle={title} controls={headerControls} api={extensionApi}/>}
+            {target && (!onToggleUnlocked || unlocked) && <SheetSettingsButton doc={{...target,...themeTarget,id:sheetId!}} sheetTitle={title} controls={headerControls} api={extensionApi}/>}
 
             {!itemLayout && extraHeaderActions}
-
-            {!editInSidebar && !editInTitle && modeToggle}
 
             <button
               type="button"

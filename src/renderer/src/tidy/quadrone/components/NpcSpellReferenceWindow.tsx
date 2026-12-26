@@ -12,10 +12,10 @@ import { assignedSection } from '../features/custom-item-sections';
 
 type ItemProps = Parameters<typeof TidyItemSheet>[0];
 
-export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescription, shareDescription, onClose, controls, statblockControls, uses, creature, castRow, resources, onCast }: {
+export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescription, shareDescription, onClose, controls, statblockControls, canOrganize = controls.canConfigure, uses, creature, castRow, resources, onCast }: {
   entry: MonsterSpellEntry; sheetId: string; theme: TidyTheme; api: ItemProps['api'];
   rollDescription?: ItemProps['rollDescription']; shareDescription?: ItemProps['shareDescription']; onClose: () => void; controls: ItemTableControls;
-  statblockControls?: ItemTableControls; uses?: SessionToken['uses']; creature?: CreatureData | undefined;
+  statblockControls?: ItemTableControls; canOrganize?: boolean; uses?: SessionToken['uses']; creature?: CreatureData | undefined;
   castRow?: SpellRow | undefined; resources?: ResourceProps; onCast?: Cast;
 }) {
   const item = npcSpellReference(entry, sheetId);
@@ -44,9 +44,9 @@ export function NpcSpellReferenceWindow({ entry, sheetId, theme, api, rollDescri
   return <>
     <TidyItemSheet item={{...live,activities}} onUseActivity={canCast?()=>setCasting(true):undefined} canEdit={false} api={api} themeParent={{ id: sheetId, documentName: 'Actor', type: 'npc' }}
       referenceDefinitionAction={entry.presentation?.publication ? <SpellReferenceDefinitionActions spellId={entry.spellId} sourceImage={entry.presentation.image} sourceLabel={entry.presentation.publication}/> : undefined}
-      onClose={onClose} rollDescription={rollDescription} shareDescription={shareDescription} onReferenceSection={assignmentId && controls.canConfigure ? kind=>setChooseSection(kind==='actions'?'statblock':'spellbook') : undefined} referenceEditor={assignmentId && controls.canConfigure ? {
+      onClose={onClose} rollDescription={rollDescription} shareDescription={shareDescription} onReferenceSection={assignmentId && canOrganize ? kind=>setChooseSection(kind==='actions'?'statblock':'spellbook') : undefined} referenceEditor={assignmentId && canOrganize ? {
         onExit: () => setChooseSection(null), controls: <><button type="button" className="button button-secondary"
-          onClick={() => setChooseSection('spellbook')}>Escolher seção.</button>{statblockControls?.canConfigure && <button type="button" className="button button-secondary" onClick={()=>setChooseSection('statblock')}>Escolher seção de ações…</button>}</>,
+          onClick={() => setChooseSection('spellbook')}>Escolher seção.</button>{statblockControls && <button type="button" className="button button-secondary" onClick={()=>setChooseSection('statblock')}>Escolher seção de ações…</button>}</>,
       } : undefined} />
     {casting&&castRow&&resources?.canEdit&&onCast&&<NpcCastingDialog row={castRow} resources={resources} sharedLegendary={legendary?.remaining} theme={theme} onCast={onCast} initialSpellId={entry.spellId} onClose={()=>setCasting(false)}/>}
     {chooseSection && assignmentId && <SectionAssignmentPicker controls={chooseSection==='statblock' && statblockControls ? statblockControls : controls} id={assignmentId} name={row?.name ?? item.name}
