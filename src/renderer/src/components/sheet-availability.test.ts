@@ -11,7 +11,7 @@ const wizard = {classId:'wizard',ability:'int',preparedSpellIds:[],cantrips:[],s
 const magic = (id:string, level:number, more:object) => ({spellId:id,level,slots:false,ritual:false,casters:[{ability:'wis'}],...more});
 const sheet = { spellcasting:{canCast:true,classes:[druid,wizard], slots:[2], granted:[],castable:[
   magic('entangle',1,{slots:true}), magic('guidance',0,{free:'cantrip'}), magic('detect_magic',1,{ritual:true,casters:[{ability:'int',ritualOnly:true}]}),
-]}, resources:[{id:'wild_shape',max:2}], knownForms:[{id:'wolf'}], featureUses:[] } as unknown as DerivedSheet;
+]}, metamagic:{options:[]}, resources:[{id:'wild_shape',max:2}], knownForms:[{id:'wolf'}], featureUses:[] } as unknown as DerivedSheet;
 const exhausted = {...character,spellSlotsSpent:{byLevel:{1:2},pact:0},resourcesSpent:{wild_shape:2}};
 const use = {id:'aid',name:"Land's Aid", parts:[], cost:{resourceId:'wild_shape',amount:1}} as unknown as SheetFeatureUse;
 
@@ -42,5 +42,22 @@ describe('live availability for the Tidy Host bridge',()=>{
     expect(featureActivityAvailable({...sheet,featureUses:[{...use,during:'short_rest'}]},character,state,'aid')).toBe(false);
     expect(wildShapeAvailable(sheet,character)).toBe(true);
     expect(wildShapeAvailable(sheet,exhausted)).toBe(false);
+  });
+  it('excludes spells missing required consumables and respects Subtle Spell exemptions', () => {
+    const details = (available: number, consumed = true, costGp = 0) => ({
+      entangle: { materialSupplies: [{ itemId: 'candle', label: 'Vela', quantity: 2, available, costGp, consumed }] },
+    }) as unknown as Parameters<typeof spellRowAvailable>[3];
+    expect(spellRowAvailable(sheet, character, { id: 'entangle', sourceKey: 'spell:class:druid' }, details(0))).toBe(false);
+    expect(spellRowAvailable(sheet, character, { id: 'entangle', sourceKey: 'spell:class:druid' }, details(1))).toBe(false);
+    expect(spellRowAvailable(sheet, character, { id: 'entangle', sourceKey: 'spell:class:druid' }, details(2))).toBe(true);
+    const subtleSheet = {
+      ...sheet,
+      metamagic: { options: [{ option: 'subtle', resourceId: 'sorcery_points', cost: 1 }] },
+      resources: [...sheet.resources, { id: 'sorcery_points', max: 2 }],
+    } as unknown as DerivedSheet;
+    // Subtle Spell cannot waive consumed or costly components, only ordinary non-costly/non-consumed ones.
+    expect(spellRowAvailable(subtleSheet, character, { id: 'entangle', sourceKey: 'spell:class:druid' }, details(0, true, 0))).toBe(false);
+    expect(spellRowAvailable(subtleSheet, character, { id: 'entangle', sourceKey: 'spell:class:druid' }, details(0, false, 50))).toBe(false);
+    expect(spellRowAvailable(subtleSheet, character, { id: 'entangle', sourceKey: 'spell:class:druid' }, details(0, false, 0))).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { DocumentSheetDialog } from '../applications/Dialogs';
 import { ClassPreparationPanel } from '../tabs/SpellbookTab';
 import { spellChatMessage } from '../spellbook';
+import { itemDescriptionChatMessage } from '../features/item-description-chat';
 import type { TidyItemSheetData } from '../host-api';
 import type { TidyCharacterContext } from '../types';
 import { TidyItemSheet } from '../sheets/TidyItemSheet';
@@ -49,7 +50,13 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
     ctx.adapter.dispatch({ kind: 'dice.inline_roll', data: { characterId: ctx.character.id, source, marker } }) : undefined;
   const canCast=current.subtype==='spell'&&canCastSpellReference(ctx,current);
   const preparation = current.spellHeader?.preparation;
-  const share = ctx.canEdit && spellId ? () => ctx.adapter.dispatch({ kind:'chat.message', data:{text:spellChatMessage({name:current.name,level:typeof current.details?.level==='number'?current.details.level:undefined},ctx.sheetView.spellDetails?.[spellId],current.description)} }) : undefined;
+  const share = ctx.canEdit
+    ? spellId
+      ? () => ctx.adapter.dispatch({ kind: 'chat.message', data: { text: spellChatMessage({ name: current.name, level: typeof current.details?.level === 'number' ? current.details.level : undefined }, ctx.sheetView.spellDetails?.[spellId], current.description) } })
+      : current.subtype === 'feat'
+        ? () => ctx.adapter.dispatch({ kind: 'chat.message', data: { text: itemDescriptionChatMessage(`Característica: ${current.name}`, current.reference?.source ?? current.subtitle, current.chatDescription?.trim() || current.description) } })
+        : undefined
+    : undefined;
   return <>
     <TidyItemSheet item={live} themeParent={{ id: ctx.character.id, documentName: 'Actor', type: 'character' }}
       api={ctx.api} rollDescription={rollDescription} shareDescription={share} canEdit={false} onClose={onClose}

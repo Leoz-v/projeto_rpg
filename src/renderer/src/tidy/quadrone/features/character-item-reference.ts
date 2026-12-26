@@ -11,7 +11,7 @@ import { resolveSpellParts } from 'rules-engine/spells';
 import { spellDamageRows } from './spell-damage-presentation';
 import { materialSupplyText } from '../components/SpellMaterialSupplies';
 import type { Ability, TidyItemSheetData } from '../host-api';
-import { ABILITY_LABEL } from '../labels';
+import { ABILITY_LABEL, signed } from '../labels';
 import { spellDescription, spellbookSections, spellPreparationPresentation, spellPreparationClass, type SpellbookRow } from '../spellbook';
 import type { TidyCharacterContext } from '../types';
 import { activitiesForFeature, featureActivityRows, featureColumnCells, isWildShapeFeature } from './feature-presentation';
@@ -55,6 +55,27 @@ export function refreshSpellReference(ctx: TidyCharacterContext, item: TidyItemS
   if (!identity.sourceKey) return pinnedSpellReference(ctx, identity.id, rows[0]?.name ?? item.name, true);
   return null;
 }
+export function spellRowRoll(ctx: TidyCharacterContext, row: Pick<SpellbookRow, 'id' | 'level' | 'sourceKey'>): string | undefined {
+  const meta = ctx.sheetView.spellDetails?.[row.id];
+  const resolutions = meta?.resolutions ?? [];
+  if (!resolutions.length) return undefined;
+  const sourceKey = canonicalSpellSource(row.sourceKey);
+  const { klass, profile } = characterSpellCasting(ctx, row.id, sourceKey, row.level ?? meta?.level);
+  const attackBonus = profile?.attackBonus ?? klass?.attack?.total;
+  const saveDc = profile?.saveDc ?? klass?.saveDc?.total;
+  const rolls = new Set<string>();
+  if (attackBonus !== undefined && resolutions.some(part => part.kind === 'attack')) rolls.add(signed(attackBonus));
+  if (saveDc !== undefined) {
+    for (const part of resolutions) {
+      if (part.kind !== 'save') continue;
+      const ability = part.saveAbility && Object.hasOwn(ABILITY_LABEL, part.saveAbility)
+        ? ABILITY_LABEL[part.saveAbility as Ability].short : part.saveAbility;
+      rolls.add('CD ' + String(saveDc) + (ability ? ' ' + ability : ''));
+    }
+  }
+  return [...rolls].join(' / ') || undefined;
+}
+
 export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow, section?: string): TidyItemSheetData {
   const { sheet, sheetView } = ctx;
   const meta = sheetView.spellDetails?.[row.id];
@@ -127,11 +148,12 @@ export function featureItemReference(ctx: TidyCharacterContext, entry: Feature, 
   return {
     id: JSON.stringify(['feature-reference', ctx.character.id, source.kind, source.id, feature.id]),
     name: feature.name, subtype: 'feat', subtitle: source.name, description: feature.description,
+    ...(feature.chatDescription !== undefined ? { chatDescription: feature.chatDescription } : {}),
     ...(source.kind === undefined ? {} : { inlineRollSource: { kind: 'feature', featureId: feature.id, sourceId: source.id, sourceKind: source.kind } }),
     activities: activities.map(activity => ({ id: activity.id, name: activity.name, type: 'utility',
       activation: activity.activation, description: activity.costLabel ? `Custo: ${activity.costLabel}` : undefined })),
     reference: { conditionReferences: ctx.sheetView.featureConditionReferences?.[JSON.stringify([source.kind, source.id, feature.id])],
-      assignmentId: 'feature:' + source.id + ':' + feature.id, defaultSection: source.name, sidebar: [{ title: 'Característica', rows: fields },
+      assignmentId: 'feature:' + source.id + ':' + feature.id, defaultSection: source.name, source: source.name, sidebar: [{ title: 'Característica', rows: fields },
       ...(section ? [{ title: 'Seções', rows: [{ label: 'Características', value: section }] }] : [])] },
   };
 }

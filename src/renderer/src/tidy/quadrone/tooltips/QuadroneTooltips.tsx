@@ -46,7 +46,7 @@ export function ContainerCapacityTooltip({
   unknownItems,
   coinWeight,
 }: {
-  value: number;
+  value?: number;
   max: number;
   units: string;
   capacityType?: 'weight' | 'items';
@@ -54,7 +54,7 @@ export function ContainerCapacityTooltip({
   unknownItems?: number;
   coinWeight?: number;
 }) {
-  const capacity = { value, max, units, type: capacityType ?? (units === 'itens' ? 'items' as const : 'weight' as const), ...(unknownItems === undefined ? {} : { unknownItems }), ...(coinWeight === undefined ? {} : { coinWeight }) };
+  const capacity = { ...(value === undefined ? {} : { value }), max, units, type: capacityType ?? (units === 'itens' ? 'items' as const : 'weight' as const), ...(unknownItems === undefined ? {} : { unknownItems }), ...(coinWeight === undefined ? {} : { coinWeight }) };
   const display = capacityPresentation(capacity);
   return (
     <div className="container-capacity-tooltip">

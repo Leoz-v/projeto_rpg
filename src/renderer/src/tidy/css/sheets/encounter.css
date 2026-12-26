@@ -278,7 +278,7 @@
   .encounter-budget-fill[data-difficulty="Alta"], .encounter-budget-fill[data-difficulty="Acima de alta"] { background: #9e3945; }
   .encounter-budget-marker { position: absolute; width: 2px; top: 0; bottom: 0; background: #efc477; }
   .secondary-member-name-cell { display: flex; flex-direction: row; align-items: center; min-width: 0; }
-  .secondary-member-name-cell .secondary-actor-image { flex: 0 0 3.2rem; width: 3.2rem; height: 3.2rem; }
+  .secondary-member-name-cell .secondary-actor-image { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; min-width: 0; min-height: 0; }
   .secondary-member-name-cell .cell-context { white-space: normal; overflow-wrap: anywhere; }
   .encounter-edit-content { margin-bottom: 1rem; }
   .encounter-blueprint-editor { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
@@ -313,8 +313,10 @@
   .encounter-navigation details label.check { flex-direction: row; }
 }
 
-.tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-row-actions { --tidy-table-column-width: 5rem; display: flex; justify-content: center; align-items: center; gap: .15rem; }
-.tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-row-actions button { padding: .2rem; min-width: 1.2rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-navigation-fallback { padding: .5rem 1rem 0; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-row-actions { display: flex; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: .125rem; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-row-actions > span { display: inline-flex; flex: 0 0 auto; }
+.tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-row-actions button { --t5e-button-width: 1.5rem; --t5e-button-height: 1.5rem; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; }
 
 .tidy5e-sheet.application.quadrone.encounter .encounter-member-table .encounter-vitals-column { display: flex; flex-direction: column; justify-content: center; gap: .2rem; }
 .tidy5e-sheet.application.quadrone.encounter .encounter-row-hp-meter { display: block; width: 90%; height: .27rem; background: var(--t5e-component-field-background, #292929); border: 1px solid var(--t5e-component-field-border, #555); border-radius: .3rem; overflow: hidden; }

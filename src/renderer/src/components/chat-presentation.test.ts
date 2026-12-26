@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { chatAuthors } from './ChatAuthor';
 import { ChatMessage } from './ChatText';
-import { itemSheetChatMessage } from '../tidy/quadrone/features/item-description-chat';
+import { itemDescriptionChatMessage, itemSheetChatMessage } from '../tidy/quadrone/features/item-description-chat';
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMessage, { text }));
 
@@ -56,6 +56,28 @@ describe('chat presentation', () => {
     expect(html).not.toContain('secreta');
     expect(render('Item: sem contexto')).not.toContain('<article');
     expect(render('Item: Livro\n\n' + 'Muito texto. '.repeat(50))).toContain('Ler descrição completa');
+  });
+
+  it('distinguishes explicit and legacy feature sources from multi-paragraph compendium feat prose', () => {
+    const featText = itemSheetChatMessage({
+      name: 'Alert',
+      subtype: 'feat',
+      description: '**Initiative Proficiency.** When you roll Initiative, you can add your Proficiency Bonus.\n\n**Initiative Swap.** Immediately after you roll Initiative, you can swap it.',
+    });
+    const featHtml = render(featText);
+    expect(featHtml).toContain('<h3>Alert</h3>');
+    expect(featHtml).not.toContain('rule-source');
+    expect(featHtml).toContain('<strong>Initiative Proficiency.</strong>');
+    expect(featHtml).toContain('<strong>Initiative Swap.</strong>');
+
+    const withSource = itemDescriptionChatMessage('Característica: Second Wind', 'Guerreiro', 'Recupere 1d10 + nível.');
+    const sourceHtml = render(withSource);
+    expect(sourceHtml).toContain('<div class="rule-source">Guerreiro</div>');
+    expect(sourceHtml).toContain('class="rule-value">1d10');
+
+    const legacyHtml = render('Característica: Second Wind\n\nFighter\n\nRegain 1d10 Hit Points.');
+    expect(legacyHtml).toContain('<div class="rule-source">Fighter</div>');
+    expect(legacyHtml).toContain('class="rule-value">1d10');
   });
 
   it('shows markup as text and never turns a typed outcome into an official result', () => {

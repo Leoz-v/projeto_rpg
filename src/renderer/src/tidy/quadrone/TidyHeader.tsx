@@ -285,7 +285,7 @@ export function TidyHeader({
 
           {/* Abilities Row: AC Shield + 6 Ability Badges + Initiative & Concentration */}
           <div className={`abilities-container${abilityLayout ? ` ${abilityLayout}` : ''}${ctx.abilities.length > 6 ? ' abilities-overflow' : ''}`}>
-            <div className="abilities-container-inner">
+            <div className="abilities-container-inner flexrow">
             <div className="ac-container flexcol aux-config">
               <TidyTooltip content="Classe de Armadura — clique para ver a conta" renderTrigger={trigger => <div {...trigger}
                 className="shield pointer"

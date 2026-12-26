@@ -404,6 +404,10 @@
       min-width: auto;
     }
 
+    .ac-container .shield {
+      aspect-ratio: 1 / 1.125;
+    }
+
     .ability {
       .button-config {
         inset-inline-end: -0.625rem;

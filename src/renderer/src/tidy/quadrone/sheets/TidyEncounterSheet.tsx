@@ -176,10 +176,10 @@ function EncounterSheetInstance({
               {encounter.wealth !== undefined && <span className="font-label-medium color-text-gold"><i className="fas fa-coins" /> {encounter.wealth.toLocaleString('pt-BR')} PO</span>}
             </div>
             {isGm && <div className="sheet-header-actions flexrow encounter-header-actions">
-              {onRollQuantities && <TooltipButton title="Pré-rolar quantidades variáveis do modelo no Host." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onRollQuantities(); }}><i className="fas fa-dice" /> Rolar quantidades</TooltipButton>}
-              {onPlaceMembers && <TooltipButton title="Escolher a posição das criaturas no mapa; marcadores vinculados são substituídos pelos tokens." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</TooltipButton>}
+              {onRollQuantities && <TooltipButton title="Pré-rolar quantidades variáveis do modelo no Host." type="button" className="button button-gold" onClick={() => { if (tabSelection.isTabAvailable('members')) tabSelection.selectTab('members'); onRollQuantities(); }}><i className="fas fa-dice" /> Rolar quantidades</TooltipButton>}
+              {onPlaceMembers && <TooltipButton title="Escolher a posição das criaturas no mapa; marcadores vinculados são substituídos pelos tokens." type="button" className="button button-gold" onClick={() => { if (tabSelection.isTabAvailable('members')) tabSelection.selectTab('members'); onPlaceMembers(); }}><i className="fas fa-street-view" /> Colocar membros</TooltipButton>}
               {onStartCombat && !encounter.inCombat && <TooltipButton title="Iniciar a ordem de combate dos membros do encontro." type="button" className="button button-gold" onClick={onStartCombat}><i className="fas fa-dice-d20" /> Iniciar encontro</TooltipButton>}
-              {encounter.supportsTreasure !== false && <TooltipButton title="Abrir a distribuição de itens e moedas do encontro." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('inventory'); onOpenRewards?.(); }}><i className="fas fa-trophy" /> Distribuir saque</TooltipButton>}
+              {encounter.supportsTreasure !== false && tabSelection.isTabAvailable('inventory') && <TooltipButton title="Abrir a distribuição de itens e moedas do encontro." type="button" className="button button-gold" onClick={() => { tabSelection.selectTab('inventory'); onOpenRewards?.(); }}><i className="fas fa-trophy" /> Distribuir saque</TooltipButton>}
             </div>}
           </div>
           {encounter.difficulty && (
@@ -205,6 +205,9 @@ function EncounterSheetInstance({
 
       <div className="sheet-body">
         <div className="main-content">
+          {!tabSelection.isTabAvailable('members') && navigationPanel && (
+            <div className="encounter-navigation-panel encounter-navigation-fallback">{navigationPanel}</div>
+          )}
           <div className={tabSelection.contentsClass} style={tabSelection.contentsStyle}>
             <TidyPersistentTab active={tabSelection.isTabActive('members')} available={tabSelection.isTabAvailable('members')}>
               <div {...tabPanelAttributes('members', tabSelection.isTabActive('members'), 'tidy-tab members')}>
@@ -224,7 +227,7 @@ function EncounterSheetInstance({
 
             <TidyPersistentTab active={tabSelection.isTabActive('combat')} available={tabSelection.isTabAvailable('combat')}>
               <div {...tabPanelAttributes('combat', tabSelection.isTabActive('combat'), 'tidy-tab combat')}>
-                {combatPanel ? <div className="encounter-combat-content">{typeof combatPanel === 'function' ? combatPanel(() => { tabSelection.selectTab('members'); onPlaceMembers?.(); }) : combatPanel}</div> : <div className="tab-content">
+                {combatPanel ? <div className="encounter-combat-content">{typeof combatPanel === 'function' ? combatPanel(() => { if (tabSelection.isTabAvailable('members')) tabSelection.selectTab('members'); onPlaceMembers?.(); }) : combatPanel}</div> : <div className="tab-content">
                   <section className="tidy-table">
                     <header className="tidy-table-header-row theme-dark">
                       <div className="tidy-table-header-cell header-label-cell primary">

@@ -4,6 +4,8 @@ import type { TidyActorLimitedData } from '../host-api';
 import type { TidyTheme } from '../types';
 import { SheetWindow } from './SheetWindow';
 import { useTidySettingsStore } from '../settings/store';
+import { SheetProse } from '../components/SheetProse';
+import { TooltipButton } from '../tooltips/TooltipButton';
 
 export interface TidyActorLimitedSheetProps {
   actor: TidyActorLimitedData;
@@ -29,6 +31,14 @@ function ActorLimitedSheetInstance({
   api = tidy5eProjetoRpgApi,
 }: TidyActorLimitedSheetProps) {
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
+  const [copied, setCopied] = useState(false);
+
+  const copyName = () => {
+    void navigator.clipboard?.writeText(actor.name).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  };
 
   return (
     <SheetWindow
@@ -44,11 +54,11 @@ function ActorLimitedSheetInstance({
       }}
       onClose={onClose}
     >
-      <div className="sheet-body" style={{ padding: '1rem', overflowY: 'auto' }}>
-        <div className="flexrow" style={{ gap: '1.25rem', alignItems: 'flex-start' }}>
+      <header className="sheet-header flexcol theme-dark">
+        <div className="sheet-header-content flexrow" style={{ padding: '0.75rem 1rem', gap: '1rem', flexDirection: 'row', alignItems: 'center' }}>
           <div
             className="actor-image round"
-            style={{ width: '9rem', height: '9rem', flexShrink: 0, overflow: 'hidden', borderRadius: '8px' }}
+            style={{ width: '5rem', height: '5rem', flexShrink: 0, overflow: 'hidden', borderRadius: '8px' }}
           >
             {actor.image ? (
               <img
@@ -63,50 +73,61 @@ function ActorLimitedSheetInstance({
             )}
           </div>
 
-          <div className="flexcol flex1" style={{ gap: '0.75rem' }}>
-            <div>
-              <h1 className="actor-name" style={{ margin: 0 }}>
+          <div className="actor-details-container flexcol flex1" style={{ minWidth: 0 }}>
+            <div className="actor-details-name-row flexrow" style={{ gap: '0.5rem', alignItems: 'center' }}>
+              <h1 className="actor-name flex1" style={{ margin: 0 }}>
                 {actor.name}
               </h1>
-              {actor.subtitle && (
-                <p className="font-label-medium color-text-gold" style={{ margin: '0.25rem 0 0' }}>
-                  {actor.subtitle}
-                </p>
-              )}
+              <TooltipButton
+                type="button"
+                className="button button-borderless button-icon-only"
+                aria-label="Copiar nome"
+                title={copied ? 'Nome copiado' : 'Copiar nome'}
+                onClick={copyName}
+              >
+                <i className={`fas ${copied ? 'fa-check' : 'fa-copy'}`} aria-hidden="true" />
+              </TooltipButton>
             </div>
-
-            {actor.appearance && (
-              <div className="tidy5e-embedded-panel">
-                <h4 className="font-title-small color-text-gold">Aparência</h4>
-                <p className="font-default-longform color-text-default" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                  {actor.appearance}
-                </p>
-              </div>
+            {actor.subtitle && (
+              <p className="font-label-medium color-text-gold" style={{ margin: '0.25rem 0 0' }}>
+                {actor.subtitle}
+              </p>
             )}
-
-            {actor.publicBiography !== undefined && <div className="tidy5e-embedded-panel">
-              <h4 className="font-title-small color-text-gold">Biografia pública</h4>
-              <p className="font-default-longform color-text-default" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                {actor.publicBiography.trim() || 'Nenhuma informação pública disponível.'}
-              </p>
-            </div>}
-            {actor.sharedJournal === undefined && actor.publicBiography === undefined && <div className="tidy5e-embedded-panel">
-              <h4 className="font-title-small color-text-gold">Biografia</h4>
-              <p className="font-default-longform color-text-default" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                {actor.biography && actor.biography.trim() !== ''
-                  ? actor.biography
-                  : 'Nenhuma informação pública disponível.'}
-              </p>
-            </div>}
-            {actor.sharedJournal !== undefined && <section className="tidy5e-embedded-panel">
-              <h4 className="font-title-small color-text-gold">Diário compartilhado</h4>
-              {actor.sharedJournal.filter((entry) => entry.visibility === 'shared').map((entry) => <article key={entry.id}>
-                <h5>{entry.title}</h5>
-                <p className="font-default-longform" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.content || '—'}</p>
-              </article>)}
-              {!actor.sharedJournal.some((entry) => entry.visibility === 'shared') && <p>Nenhuma anotação compartilhada.</p>}
-            </section>}
           </div>
+        </div>
+      </header>
+
+      <div className="sheet-body" style={{ padding: '1rem', overflowY: 'auto' }}>
+        <div className="flexcol" style={{ gap: '0.75rem' }}>
+          {actor.appearance && (
+            <div className="tidy5e-embedded-panel">
+              <h4 className="font-title-small color-text-gold">Aparência</h4>
+              <SheetProse value={actor.appearance} />
+            </div>
+          )}
+
+          {actor.publicBiography !== undefined && <div className="tidy5e-embedded-panel">
+            <h4 className="font-title-small color-text-gold">Biografia pública</h4>
+            {actor.publicBiography.trim()
+              ? <SheetProse value={actor.publicBiography} />
+              : <p className="font-default-longform color-text-default" style={{ margin: 0 }}>Nenhuma informação pública disponível.</p>}
+          </div>}
+          {actor.sharedJournal === undefined && actor.publicBiography === undefined && <div className="tidy5e-embedded-panel">
+            <h4 className="font-title-small color-text-gold">Biografia</h4>
+            {actor.biography && actor.biography.trim() !== ''
+              ? <SheetProse value={actor.biography} />
+              : <p className="font-default-longform color-text-default" style={{ margin: 0 }}>Nenhuma informação pública disponível.</p>}
+          </div>}
+          {actor.sharedJournal !== undefined && <section className="tidy5e-embedded-panel">
+            <h4 className="font-title-small color-text-gold">Diário compartilhado</h4>
+            {actor.sharedJournal.filter((entry) => entry.visibility === 'shared').map((entry) => <article key={entry.id}>
+              <h5>{entry.title}</h5>
+              {entry.content.trim()
+                ? <SheetProse value={entry.content} />
+                : <p className="font-default-longform" style={{ margin: 0 }}>—</p>}
+            </article>)}
+            {!actor.sharedJournal.some((entry) => entry.visibility === 'shared') && <p>Nenhuma anotação compartilhada.</p>}
+          </section>}
         </div>
       </div>
     </SheetWindow>

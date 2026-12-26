@@ -337,9 +337,13 @@ export function npcSpellAvailable(row: SpellRow, resources: ResourceProps, share
   const entry = row.entries[0];
   if (!entry) return false;
   const limited = spellUse(entry);
+  const materialsOk = row.multi
+    ? row.entries.some(spell => !spell.presentation?.materialProblem)
+    : !entry.presentation?.materialProblem;
   return resources.canEdit && !!resources.uses && !resources.castBlocked &&
     (limited ? npcUseInfo(limited.limit, limited.id, resources.uses).available !== 0 : true) &&
-    (entry.activation !== 'legendary' || sharedLegendary !== 0);
+    (entry.activation !== 'legendary' || sharedLegendary !== 0) &&
+    materialsOk;
 }
 
 function SpellUses({ entry, resources, active, sharedLegendary }: {

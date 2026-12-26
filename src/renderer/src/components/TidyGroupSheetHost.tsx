@@ -230,13 +230,13 @@ function GroupHostInstance({ group, view, onOpenMember, onClose }: GroupHostProp
     onRemoveMember: removeMember,
     supportsBastions: true, restDisabled: busy || !!view.state.combat || !!rest,
     onGroupRest: start,
-    memberPanel: gm ? <div className="stack">
+    memberPanel: gm ? (unlocked: boolean) => <div className="tab-content" hidden={!unlocked && !error && !rest}><div className="tidy5e-embedded-panel"><div className="stack">
       {error && <p role="alert" className="error">{error}</p>}
       {rest && <div><p>{rest.kind === 'short' ? 'Descanso curto' : 'Descanso longo'} em andamento. {rest.characterIds.map((id) => view.state.characters[id]?.name ?? id).join(', ')}</p>
         {groupRest && <div className="row"><button disabled={busy} onClick={() => void run({ kind: 'rest.finish', data: {} })}>Terminar</button><button disabled={busy} onClick={() => void run({ kind: 'rest.cancel', data: {} })}>Interromper</button></div>}
       </div>}
-      <GroupDetails group={group} view={view} busy={busy} run={run} />
-    </div> : undefined,
+      <div hidden={!unlocked}><GroupDetails group={group} view={view} busy={busy} run={run} /></div>
+    </div></div></div> : undefined,
     inventoryPanel: gm ? <div>{error && <p role="alert" className="error">{error}</p>}<GroupStock group={group} view={view} busy={busy} run={run} /></div> : undefined,
   };
   return <TidyGroupSheet {...{ floating: true }} group={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...extra} />;
