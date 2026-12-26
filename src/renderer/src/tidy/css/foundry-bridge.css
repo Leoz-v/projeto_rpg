@@ -1240,17 +1240,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.tidy5e-sheet.application.quadrone.character .character-mode-toggle {
-  background: var(--t5e-theme-color-default);
-  color: var(--t5e-theme-color-foreground);
-  border-radius: 1rem;
-  min-width: 2rem;
-  height: 1.125rem;
-  padding: 0 var(--t5e-size-1x);
-}
-.tidy5e-sheet.application.quadrone.character .character-mode-toggle.active {
-  background: var(--t5e-component-field-background-active);
-}
 .tidy5e-sheet.application.quadrone.character .sidebar .use-ability-roll-button {
   min-width: 0;
   justify-content: flex-start;
@@ -1287,21 +1276,6 @@
 .tidy5e-sheet.application.quadrone.character .sheet-header-content {
   gap: var(--t5e-size-2x);
 }
-/* The compact lock badge is a character-window header control. Match the
- * specificity of the generic header-control rules rather than losing to them. */
-.tidy5e-sheet.application.quadrone.character > .window-header .header-control.character-mode-toggle {
-  min-width: 2rem;
-  height: 1.125rem;
-  padding: 0 var(--t5e-size-1x);
-  border: 0;
-  border-radius: 1rem;
-  background: var(--t5e-theme-color-default);
-  color: var(--t5e-theme-color-foreground);
-}
-.tidy5e-sheet.application.quadrone.character > .window-header .header-control.character-mode-toggle.active {
-  background: var(--t5e-component-field-background-active);
-}
-
 
 /* Character initiative and concentration must occupy separate vertical
  * regions. The host's standalone roll button does not need Foundry's
@@ -2051,21 +2025,6 @@
   border-block-start: 1px solid var(--t5e-table-row-divider);
 }
 
-/* NPC uses the same compact lock as the native PC sheet, without duplicating
- * the floating window's title or the challenge-rating badge. */
-.tidy5e-sheet.application.quadrone.npc > .window-header .header-control.npc-mode-toggle {
-  min-width: 2rem;
-  height: 1.125rem;
-  padding: 0 var(--t5e-size-1x);
-  border: 0;
-  border-radius: 1rem;
-  background: var(--t5e-theme-color-default);
-  color: var(--t5e-theme-color-foreground);
-}
-.tidy5e-sheet.application.quadrone.npc > .window-header .header-control.npc-mode-toggle.active {
-  background: var(--t5e-component-field-background-active);
-}
-
 .tidy5e-sheet.application.quadrone.npc .npc-header-vitals-row > .death-saves {
   flex: 1 1 0;
   min-width: 0;
@@ -2491,3 +2450,55 @@
 .tidy5e-sheet.application.quadrone.item.spell :is(.spell-target-numbers,.spell-area-dimensions) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5rem),1fr));gap:.35rem;align-items:end;min-width:0;}
 .tidy5e-sheet.application.quadrone.item.spell :is(.spell-target-numbers,.spell-area-dimensions) input {width:100%;min-width:0;}
 .tidy5e-sheet.application.quadrone.item.spell .spell-area-unit {display:flex;flex-direction:column;gap:.2rem;}
+
+/* Unified Quadrone Play/Edit pill switch in every actor/item window header. */
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 2.3125rem;
+  min-width: 2.3125rem;
+  height: 1.25rem;
+  min-height: 1.25rem;
+  padding: 0;
+  margin-inline-end: 0.25rem;
+  border-radius: 2rem;
+  border: 0.0625rem solid var(--t5e-component-field-border, rgba(159, 146, 117, 0.55));
+  background: var(--t5e-switch-background, rgba(0, 0, 0, 0.5));
+  transition: background-color var(--t5e-transition-default), border-color var(--t5e-transition-default);
+}
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill .tidy-mode-pill-thumb {
+  position: absolute;
+  inset-inline-start: 0.125rem;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border-radius: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--t5e-switch-thumb-background, var(--t5e-color-text-lighter, #c4c8d4));
+  color: var(--t5e-color-palette-black, #0e1014);
+  font-size: 0.625rem;
+  transition: transform var(--t5e-transition-default), background-color var(--t5e-transition-default);
+}
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill .tidy-mode-pill-thumb i {
+  font-size: 0.625rem;
+  line-height: 1;
+  color: inherit;
+  margin: 0;
+}
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill:is(.active, [aria-pressed='true']) {
+  border-color: var(--t5e-component-toggle-toggled-border, transparent);
+  background: oklch(from var(--t5e-theme-color-default, #741b2b) calc(l * 1.4) 60% h);
+}
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill:is(.active, [aria-pressed='true']) .tidy-mode-pill-thumb {
+  background: var(--t5e-switch-thumb-background-checked, #ffffff);
+  transform: translateX(1rem);
+}
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill:hover {
+  background: var(--t5e-theme-color-lighter, #95273a);
+}
+.tidy5e-sheet.application.quadrone .window-header button.header-control.tidy-mode-pill:hover .tidy-mode-pill-thumb {
+  background: var(--t5e-switch-thumb-background-hover, #ffffff);
+}

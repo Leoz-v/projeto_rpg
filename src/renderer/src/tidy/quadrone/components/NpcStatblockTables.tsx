@@ -598,12 +598,13 @@ function NpcSpellcastingFooter({ spells, resources, onBrowse, theme }: { spells:
 }
 /** NpcStatblockTab.svelte + StatblockTables.svelte. Catalog rows are not
  * embedded documents: no add/delete/drag actions or fictional item activities. */
-export function NpcStatblockContents({ creature, spells, sheetId, resources, onCast, canSetLair, onLair, combatActions, execute, spellActions, controls, api, onEditFeature, onShareFeature }: {
+export function NpcStatblockContents({ creature, spells, sheetId, resources, onCast, canSetLair, onLair, combatActions, execute, spellActions, controls, api, onEditFeature, onShareFeature, canOrganizeReference = controls.canConfigure }: {
   creature: CreatureData; spells: readonly MonsterSpellEntry[]; sheetId: string; resources: ResourceProps; onCast: Cast;
   canSetLair: boolean; onLair: (inside: boolean) => void;
   combatActions?: NpcCombatActions; execute: NpcCombatActionRequest['execute'];
   spellActions?: NpcSpellActions;
   controls: ItemTableControls; api: ProjetoRpgTidyApi; onEditFeature?: (feature: Feature) => void; onShareFeature?: (feature: Feature) => void;
+  canOrganizeReference?: boolean;
 }) {
   const panelActive = useTabPanelActive();
   const [activeAction, selectAction] = useState<string | null>(null);
@@ -627,7 +628,8 @@ export function NpcStatblockContents({ creature, spells, sheetId, resources, onC
   const pinned = currentPins.flatMap(pin => { const row = featureById.get(pin.id); return row ? [{ pin, ...row }] : []; });
   const context = useRef({ active: panelActive, featureById, resources, onEditFeature, onShareFeature });
   context.current = { active: panelActive, featureById, resources, onEditFeature, onShareFeature };
-  useEffect(() => { if (!panelActive) { setReference(undefined); setReferenceSectionOpen(false); setPinAction(undefined); setConfigureFeaturePins(false); } }, [panelActive]);
+  useEffect(() => { if (!panelActive || !canOrganizeReference) setReferenceSectionOpen(false); }, [panelActive, canOrganizeReference]);
+  useEffect(() => { if (!panelActive) { setReference(undefined); setPinAction(undefined); setConfigureFeaturePins(false); } }, [panelActive]);
   useEffect(() => { context.current.active = panelActive; return () => { context.current.active = false; }; }, [panelActive]);
   const live = (feature: Feature) => {
     const current = context.current;
@@ -718,8 +720,8 @@ export function NpcStatblockContents({ creature, spells, sheetId, resources, onC
         {resources.canEdit && <TooltipButton type="button" className={'button button-secondary button-toggle' + (onlyAvailable ? ' active' : '')}
           aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable(value => !value)}>Pode usar</TooltipButton>}
       </div>
-      <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Configurar características fixadas" aria-expanded={configureFeaturePins}
-        onClick={() => setConfigureFeaturePins(value => !value)}><i className="fas fa-thumbtack" /></TooltipButton>
+      {(controls.canConfigure || pinned.length > 0 || configureFeaturePins) && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Configurar características fixadas" aria-expanded={configureFeaturePins}
+        onClick={() => setConfigureFeaturePins(value => !value)}><i className="fas fa-thumbtack" /></TooltipButton>}
     </ItemsActionBar>
     <div className="tab-content">{pins.content}
       {configureFeaturePins && <fieldset className="npc-pin-config flexcol"><legend>Características fixadas</legend>
@@ -770,11 +772,11 @@ export function NpcStatblockContents({ creature, spells, sheetId, resources, onC
       </div>}
       {panelActive && viewed && typeof document !== 'undefined' && createPortal(<TidyItemSheet item={npcFeatureReference(viewed.feature, sheetId, assignedSection(controls.customSections.assignments, npcFeatureKey(viewed.feature)) ?? viewed.section, viewed.feature.limit ? npcUseInfo(viewed.feature.limit, viewed.feature.id, resources.uses).text : undefined)}
         api={api} canEdit={false} themeParent={{ id: sheetId, documentName: 'Actor', type: 'npc' }}
-        referenceEditor={controls.canConfigure || commands.edit ? { onExit: () => setReferenceSectionOpen(false),
-          controls: <>{controls.canConfigure && <button type="button" className="button button-secondary" onClick={() => setReferenceSectionOpen(true)}>Escolher seção.</button>}
+        referenceEditor={canOrganizeReference || commands.edit ? { onExit: () => setReferenceSectionOpen(false),
+          controls: <>{canOrganizeReference && <button type="button" className="button button-secondary" onClick={() => setReferenceSectionOpen(true)}>Escolher seção.</button>}
             {commands.edit && <button type="button" className="button button-secondary" onClick={() => commands.edit?.(viewed.feature)}>Editar no rascunho</button>}</> } : undefined}
         onClose={() => { setReference(undefined); setReferenceSectionOpen(false); }} />, document.body)}
-      {panelActive && viewed && referenceSectionOpen && controls.canConfigure && <SectionAssignmentPicker controls={controls} id={npcFeatureKey(viewed.feature)}
+      {panelActive && viewed && referenceSectionOpen && canOrganizeReference && <SectionAssignmentPicker controls={controls} id={npcFeatureKey(viewed.feature)}
         name={viewed.feature.name} initialTheme={commands.theme} isAvailable={() => !!live(viewed.feature)} onClose={() => setReferenceSectionOpen(false)} />}
       {resources.castBlocked && <p role="status" className="font-default-small color-text-lighter">Não pode conjurar: {resources.castBlocked}.</p>}
       {showLegendary && !controls.layout.sections.hidden.includes(LEGENDARIES_SECTION) && <div className="legendaries cards-container flexrow">
@@ -803,7 +805,7 @@ function useNpcSpellPins({ spells, sheetId, tab, controls, resources, onCast, sp
   const [allPreferences] = useTidySetting('tabPinPreferences');
   const [configurePins, setConfigurePins] = useState(false);
   const [castPin, setCastPin] = useState<string>();
-  useEffect(() => { if (!panelActive) setCastPin(undefined); }, [panelActive]);
+  useEffect(() => { if (!panelActive) { setCastPin(undefined); setConfigurePins(false); } }, [panelActive]);
   const key = tabPinScope(store.scope?.campaignId ?? '', store.scope?.playerId ?? '', 'npc:' + sheetId, tab);
   const aggregateKey = tabPinScope(store.scope?.campaignId ?? '', store.scope?.playerId ?? '', 'npc:' + sheetId, 'statblock');
   const favoriteIds = new Set(tab === 'spellbook' ? [...legacyPins.pins, ...favorites.pins].map(pin => pin.id) : []);
@@ -851,7 +853,7 @@ function useNpcSpellPins({ spells, sheetId, tab, controls, resources, onCast, sp
     togglePin: (rowKey: string) => updatePins(current => current.some(pin => pin.id === pinId(rowKey)) ?
       current.filter(pin => pin.id !== pinId(rowKey)) : [...current, { id: pinId(rowKey) }]),
   } : undefined;
-  return { actions, configButton: <>      {actions && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Configurar fixados" aria-expanded={configurePins}
+  return { actions, configButton: <>      {actions && (controls.canConfigure || pinnedRows.length > 0 || configurePins) && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Configurar fixados" aria-expanded={configurePins}
         onClick={() => setConfigurePins(value => !value)}><i className="fas fa-thumbtack" aria-hidden="true" /></TooltipButton>}
 </>, content: <>      {actions && configurePins && <fieldset className="npc-pin-config flexcol"><legend>Fixados nesta aba</legend>
         {[...rowsByPin].map(([id, row]) => {

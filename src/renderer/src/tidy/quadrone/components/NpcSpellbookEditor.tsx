@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { NpcSpellReferenceWindow } from './NpcSpellReferenceWindow';
 import { npcSpellRows } from './NpcStatblockTables';
 import { SectionAssignmentPicker } from './SectionAssignmentAction';
+import { TableOptions } from './TableOptions';
 import type { ItemTableControls } from './TidyItemTable';
 import type { ProjetoRpgTidyApi } from '../ProjetoRpgTidyApi';
 import { NpcSpellArtwork } from './NpcSpellArtwork';
@@ -55,6 +56,8 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
   const initialHandled = useRef(false);
   const [viewed, setViewed] = useState<MonsterSpellEntry>();
   const [section, setSection] = useState<{ id: string; name: string }>();
+  const [configOpen, setConfigOpen] = useState(false);
+  if (configOpen && (!available || !playControls.canConfigure)) setConfigOpen(false);
   const [error, setError] = useState<string>();
   const [footerSource, setFooterSource] = useState<string>();
   const [newAbility, setNewAbility] = useState<Ability | ''>('');
@@ -152,7 +155,9 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
     else requestAnimationFrame(() => { if (latestAvailability.current) document.querySelector<HTMLElement>('[data-item-id="' + source.id + ':' + spell.spellId + '"]')?.scrollIntoView({ block: 'nearest' }); });
   }, [initialRequest, available]);
   return <>
-    <ItemsActionBar controls={controls} sectionKeys={sections.map(section => section.key)} placeholder="Buscar magias do rascunho." />
+    <ItemsActionBar controls={controls} sectionKeys={sections.map(section => section.key)} placeholder="Buscar magias do rascunho.">
+      {playControls.canConfigure && <TooltipButton type="button" className="button button-icon-only" aria-label="Configurar aba" title="Configurar aba" onClick={() => setConfigOpen(true)}><i className="fas fa-gear" /></TooltipButton>}
+    </ItemsActionBar>
     <div className="tab-content npc-spellbook-editor">
       <p className="hint">Edite as magias e seus usos por fonte. Salvar variante publica as mudanças deste token.</p>
       {error && <p role="alert">{error}</p>}
@@ -274,6 +279,7 @@ export function NpcSpellbookEditor({ draft, change, sheetId, entries, load, them
     {available && viewed && typeof document !== 'undefined' && createPortal(<NpcSpellReferenceWindow entry={viewed} sheetId={sheetId} theme={theme}
       api={api} controls={playControls} onClose={() => setViewed(undefined)} />, document.body)}
     {available && section && <SectionAssignmentPicker controls={playControls} id={section.id} name={section.name} initialTheme={theme} onClose={() => setSection(undefined)} />}
+    {available && playControls.canConfigure && configOpen && typeof document !== 'undefined' && createPortal(<TableOptions tab="spellbook" sections={sections.map(entry => ({ key: entry.key, label: entry.source.name }))} layout={playControls.layout} onSave={value => playControls.updateLayout(() => value)} onClose={() => setConfigOpen(false)} />, document.body)}
     {catalog && available && <NpcSpellCatalog load={load} initialLevel={catalog.level} theme={theme} onChoose={add} onClose={() => setCatalog(undefined)} />}
   </>;
 }

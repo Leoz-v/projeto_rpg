@@ -319,7 +319,7 @@ describe('native NPC skills and legendary resources', () => {
 describe('native NPC statblock tables', () => {
   it('uses the shared action bar and native item rows rather than a parallel statblock layout', () => {
     const tables = source('./components/NpcStatblockTables.tsx');
-    expect(source('./sheets/TidyNpcSheet.tsx')).toContain("useItemTableControls(sheetId, 'statblock', 'npc')");
+    expect(source('./sheets/TidyNpcSheet.tsx')).toContain("useItemTableControls(sheetId, 'statblock', 'npc', canConfigureNpc)");
     expect(source('./sheets/TidyNpcSheet.tsx')).toContain("renderAdvanced(draft, changeDefinition, draftDisabled, theme, statblockControls");
     expect(tables).toContain('controls.orderSections(entries)');
     expect(tables).toContain('<TidyItemRow');

@@ -90,8 +90,8 @@ function EncounterSheetInstance({
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
   const { openMenu } = useTidyContextMenu();
   const [menusEnabled]=useTidySetting('useContextMenu');
-  const latestMenu=useRef({encounter,isGm,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled,memberActions});
-  latestMenu.current={encounter,isGm,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled,memberActions};
+  const latestMenu=useRef({encounter,isGm,unlocked,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled,memberActions});
+  latestMenu.current={encounter,isGm,unlocked,onOpenMember,onRollMemberInitiative,onRemoveMember,menusEnabled,memberActions};
   const memberMenu=(m:TidyEncounterSheetData['members'][number],event:Parameters<typeof openMenu>[0])=>{
     const current=()=>{const now=latestMenu.current;return now.menusEnabled&&now.encounter.id===encounter.id&&currentMenuRow(now.encounter.members,m)?now:undefined;};
     if(!current())return;
@@ -103,14 +103,14 @@ function EncounterSheetInstance({
         onRollHp: initial.rollHp ? invoke('rollHp') : undefined,
         onAverageHp: initial.averageHp ? invoke('averageHp') : undefined,
         onRollInitiative: initial.rollInitiative ? invoke('rollInitiative') : undefined,
-        onRemoveMember: initial.remove ? invoke('remove') : undefined,
+        onRemoveMember: unlocked && initial.remove ? () => { if (current()?.unlocked) current()?.memberActions?.(m).remove?.(); } : undefined,
       }), theme);
       return;
     }
     openMenu(event,buildEncounterMemberContextMenu({canEdit:isGm,
       onOpenSheet:onOpenMember?()=>current()?.onOpenMember?.(m.id):undefined,
       onRollInitiative:onRollMemberInitiative?()=>{const now=current();if(now?.isGm)now.onRollMemberInitiative?.(m.id);}:undefined,
-      onRemoveMember:onRemoveMember?async()=>{if(!current()?.isGm||!(await confirmAction({ title: 'Remover '+m.name+' do encontro?', action: 'Remover', danger: true })))return;const now=current();if(now?.isGm)now.onRemoveMember?.(m.id);}:undefined,
+      onRemoveMember:unlocked&&onRemoveMember?async()=>{if(!current()?.isGm||!current()?.unlocked||!(await confirmAction({ title: 'Remover '+m.name+' do encontro?', action: 'Remover', danger: true })))return;const now=current();if(now?.isGm&&now.unlocked)now.onRemoveMember?.(m.id);}:undefined,
     }),theme);
   };
   useTidyTheme({ id: encounter.id, documentName: 'Actor', type: 'encounter' });
@@ -218,7 +218,7 @@ function EncounterSheetInstance({
                   {navigationPanel && <div className="encounter-navigation-panel">{navigationPanel}</div>}
                   {encounter.budget && <EncounterBudgetBar budget={encounter.budget} difficulty={encounter.difficulty ?? ""} />}
                   {isGm && managementPanel != null && <div className="encounter-edit-content" hidden={!unlocked}>{managementPanel}</div>}
-                  {(!unlocked || !encounter.planned) && <EncounterMembersTable encounter={encounter} isGm={isGm} menusEnabled={menusEnabled}
+                  {(!unlocked || !encounter.planned) && <EncounterMembersTable encounter={encounter} isGm={isGm} unlocked={unlocked} menusEnabled={menusEnabled}
                     memberActions={memberActions} onOpenMember={onOpenMember} onEmphasized={setEmphasized} onMenu={memberMenu}/>}
                   </>)}
                 </div></div>

@@ -318,6 +318,7 @@ test('creature rows open real references, pre-roll individual HP and remove memb
   await page.getByRole('menuitem',{name:'Aplicar PV médios'}).click();
   await confirm(gm,'Aplicar média');
   await expect.poll(async()=>(await stateOf(gm)).tokens[placed.tokenIds[0]??'']?.hp?.max).toBe(10);
+  await sheet.getByRole('button',{name:'Alternar para Modo Edição'}).click();
   await first.getByRole('button',{name:'Retirar Goblin Warrior do encontro'}).click();
   await confirm(gm,'Retirar');
   await expect.poll(async()=>(await instance())?.tokenIds.length).toBe(1);
@@ -345,6 +346,7 @@ test('member table uses persistent scoped pins, custom sections and columns with
   await sheet.getByRole('button',{name:'Fixados',exact:true}).click();
   await expect(row('Lobo')).toHaveCount(0);
   await sheet.getByRole('button',{name:'Fixados',exact:true}).click();
+  await sheet.getByRole('button',{name:'Alternar para Modo Edição'}).click();
   await row('Batedor').getByRole('button',{name:'Escolher seção: Batedor'}).click();
   const dialog=page.getByRole('dialog',{name:'Escolher seção'});
   await dialog.getByRole('textbox',{name:'Nome da nova seção'}).fill('Vanguarda');
@@ -377,6 +379,7 @@ test('member table uses persistent scoped pins, custom sections and columns with
   const xp=preferences.getByRole('checkbox',{name:'Mostrar XP'});
   await xp.click();
   await preferences.getByRole('button',{name:'Salvar',exact:true}).click();
+  await sheet.getByRole('button',{name:'Alternar para Modo Jogo'}).click();
   await expect(custom.locator('[data-tidy-column-key="xp"]')).toHaveCount(0);
   await sheet.getByRole('textbox',{name:'Buscar criaturas'}).fill('Lobo');
   await expect(row('Batedor')).toHaveCount(0);

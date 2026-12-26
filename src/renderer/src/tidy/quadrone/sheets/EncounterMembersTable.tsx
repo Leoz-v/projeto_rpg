@@ -30,17 +30,18 @@ function vitals(m:TidyEncounterMember) {
 
 /** Tidy's native member table, using the same local preference controller as inventory.
  * Sorting, pinning and assigning a custom section never alter the encounter or combat order. */
-export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions,onOpenMember,onEmphasized,onMenu}:{
-  encounter:TidyEncounterSheetData;isGm:boolean;menusEnabled:boolean;
+export function EncounterMembersTable({encounter,isGm,unlocked=false,menusEnabled,memberActions,onOpenMember,onEmphasized,onMenu}:{
+  encounter:TidyEncounterSheetData;isGm:boolean;unlocked?:boolean;menusEnabled:boolean;
   memberActions?: (member:TidyEncounterMember)=>EncounterMemberActions;
   onOpenMember?: (id:string)=>void;
   onEmphasized:(id:string|undefined)=>void;
   onMenu:(m:TidyEncounterMember,event:MenuEvent)=>void;
 }) {
-  const controls=useItemTableControls(encounter.id,'members','encounter',isGm);
+  const canConfigure=isGm&&unlocked;
+  const controls=useItemTableControls(encounter.id,'members','encounter',canConfigure);
   const pins=useSheetPins('encounter-members:'+encounter.id);
   const [pinnedOnly,setPinnedOnly]=useState(false);
-  const all=appendGlobalSections(applyCustomSections([{key:'member:creatures',title:'Criaturas',rows:[...encounter.members]}],'member',controls.customSections.assignments,m=>'member:'+memberKey(m)),'member',controls.emptyGlobalSections,isGm);
+  const all=appendGlobalSections(applyCustomSections([{key:'member:creatures',title:'Criaturas',rows:[...encounter.members]}],'member',controls.customSections.assignments,m=>'member:'+memberKey(m)),'member',controls.emptyGlobalSections,canConfigure);
   const full=all.some(section=>section.key==='member:creatures')?all:[{key:'member:creatures',title:'Criaturas',rows:[]},...all];
   const matches=(m:TidyEncounterMember)=>matchesItem(controls.search,m.name,m.subtitle??'',m.creatureType??'',m.quantityFormula??'')&&(!pinnedOnly||pins.isPinned(memberKey(m)));
   const sections=controls.orderSections(full.map(section=>({...section,rows:sortItems(section.rows.filter(matches),controls.sort,m=>m.name)}))
@@ -72,7 +73,7 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
     </span>)}</div>}
     {!sections.length&&<div className="empty-state-container">Nenhuma criatura corresponde aos filtros.</div>}
     {sections.map(section=><TidyItemTable key={section.key} sectionKey={section.key} title={section.title} rows={section.rows} columns={shownColumns}
-      controls={controls} actionWidthRems={isGm?8.25:0} minPrimaryRems={9} className="encounter-member-table" forceOpen={!!controls.search.trim()}
+      controls={controls} actionWidthRems={isGm?(canConfigure?8.25:5.25):0} minPrimaryRems={9} className="encounter-member-table" forceOpen={!!controls.search.trim()}
       empty={<div className="empty-state-container">Nenhuma criatura neste encontro.</div>}
       renderRow={(m,visible)=>{
         const actions=memberActions?.(m);
@@ -82,10 +83,10 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
         const showCompactCr=!available('cr')&&!hiddenColumns.includes('cr')&&m.crKnown!==false;
         const canOpen=!!actions?.open||(!m.planned&&!!onOpenMember);
         const buttons:Record<string,ReactNode>={
-          section:<SectionAssignmentAction controls={controls} id={'member:'+memberKey(m)} name={m.name}/>,
+          section:canConfigure?<SectionAssignmentAction controls={controls} id={'member:'+memberKey(m)} name={m.name}/>:null,
           pin:<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={(pins.isPinned(memberKey(m))?'Desafixar ':'Fixar ')+m.name} aria-pressed={pins.isPinned(memberKey(m))} title={pins.isPinned(memberKey(m))?'Desafixar criatura da lista pessoal':'Fixar criatura na lista pessoal'} onClick={()=>togglePin(m)}><i className="fas fa-thumbtack"/></TooltipButton>,
           rollHp:actions?.rollHp&&<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" title="Rolar PV máximos" aria-label={'Rolar PV de '+m.name} onClick={actions.rollHp}><i className="fas fa-dice-d6"/></TooltipButton>,
-          remove:actions?.remove&&<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" title="Retirar do encontro, sem excluir o token do mapa" aria-label={'Retirar '+m.name+' do encontro'} onClick={actions.remove}><i className="fas fa-trash"/></TooltipButton>,
+          remove:canConfigure&&actions?.remove&&<TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" title="Retirar do encontro, sem excluir o token do mapa" aria-label={'Retirar '+m.name+' do encontro'} onClick={actions.remove}><i className="fas fa-trash"/></TooltipButton>,
           menu:menusEnabled&&actions&&Object.values(actions).some(Boolean)&&<TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only" aria-label={'Mais ações de '+m.name} onClick={e=>onMenu(m,e)}><i className="fas fa-ellipsis-v"/></TidyMenuButton>,
         };
         return <div key={m.id} className="tidy-table-row secondary-member-row" data-member-id={m.id} data-context-menu="encounter-member" tabIndex={menusEnabled?0:undefined}
@@ -103,7 +104,7 @@ export function EncounterMembersTable({encounter,isGm,menusEnabled,memberActions
             </div>
           </div>
           {visible.map(c=>cell(m,c))}
-          {isGm&&<div className="tidy-table-cell encounter-row-actions" data-tidy-column-key="row-actions" style={width(8.25)}>{controls.actionKeys('member',['section','pin','rollHp','remove','menu']).map(key=>buttons[key]?<span key={key}>{buttons[key]}</span>:null)}</div>}
+          {isGm&&<div className="tidy-table-cell encounter-row-actions" data-tidy-column-key="row-actions" style={width(canConfigure?8.25:5.25)}>{controls.actionKeys('member',['section','pin','rollHp','remove','menu']).map(key=>buttons[key]?<span key={key}>{buttons[key]}</span>:null)}</div>}
         </div>;
       }}/>)}
   </>;

@@ -27,6 +27,8 @@ import { useTidySetting, useTidySettingsStore } from '../settings/store';
 export interface TidyVehicleSheetProps {
   vehicle: TidyVehicleSheetData;
   isGm?: boolean;
+  unlocked?: boolean;
+  onToggleUnlocked?: () => void;
   /** Optional host-provided roll actions; no generic vehicle roll is assumed. */
   onRollAbility?: (ability: Ability) => void;
   onRollSave?: (ability: Ability) => void;
@@ -35,8 +37,8 @@ export interface TidyVehicleSheetProps {
   hiredCrew?: number;
   supportsEffects?: boolean;
   statusPanel?: ReactNode;
-  crewPanel?: ReactNode;
-  cargoPanel?: ReactNode;
+  crewPanel?: ReactNode | ((unlocked: boolean) => ReactNode);
+  cargoPanel?: ReactNode | ((unlocked: boolean) => ReactNode);
   floating?: boolean;
   onClose: () => void;
   api?: ProjetoRpgTidyApi;
@@ -55,6 +57,8 @@ export function TidyVehicleSheet(props: TidyVehicleSheetProps) {
 function VehicleSheetInstance({
   vehicle,
   isGm = false,
+  unlocked,
+  onToggleUnlocked,
   onRollAbility,
   onRollSave,
   onSwitchMemberRole,
@@ -72,14 +76,17 @@ function VehicleSheetInstance({
   const headerRef = useRef<HTMLElement>(null);
   const abilityLayout = useCharacterAbilityLayout(headerRef, ABILITIES.length, vehicle.abilities !== undefined || vehicle.saves !== undefined);
   const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
+  const [internalUnlocked, setInternalUnlocked] = useState(false);
+  const effectiveUnlocked = isGm && (unlocked ?? internalUnlocked);
+  const toggleUnlocked = onToggleUnlocked ?? (() => setInternalUnlocked((v) => !v));
   const { openMenu } = useTidyContextMenu();
   const [menusEnabled]=useTidySetting('useContextMenu');
-  const latestMenu=useRef({vehicle,isGm,onSwitchMemberRole,onRemoveMember,menusEnabled});
-  latestMenu.current={vehicle,isGm,onSwitchMemberRole,onRemoveMember,menusEnabled};
+  const latestMenu=useRef({vehicle,effectiveUnlocked,onSwitchMemberRole,onRemoveMember,menusEnabled});
+  latestMenu.current={vehicle,effectiveUnlocked,onSwitchMemberRole,onRemoveMember,menusEnabled};
   const memberMenu=(p:NonNullable<TidyVehicleSheetData['crewAndPassengers']>[number],event:Parameters<typeof openMenu>[0])=>{
-    const current=()=>{const now=latestMenu.current;return now.menusEnabled&&now.isGm&&now.vehicle.id===vehicle.id&&currentMenuRow(now.vehicle.crewAndPassengers??[],p)?now:undefined;};
+    const current=()=>{const now=latestMenu.current;return now.menusEnabled&&now.effectiveUnlocked&&now.vehicle.id===vehicle.id&&currentMenuRow(now.vehicle.crewAndPassengers??[],p)?now:undefined;};
     if(!current())return;
-    openMenu(event,buildVehicleMemberContextMenu({canEdit:isGm,role:p.role,
+    openMenu(event,buildVehicleMemberContextMenu({canEdit:effectiveUnlocked,role:p.role,
       onSwitchRole:onSwitchMemberRole?()=>current()?.onSwitchMemberRole?.(p.id):undefined,
       onRemove:onRemoveMember?()=>{if(current())confirmThen({ title: 'Remover '+p.name+' do veículo?', action: 'Remover', danger: true },()=>current()?.onRemoveMember?.(p.id));}:undefined,
     }),theme);
@@ -109,18 +116,18 @@ function VehicleSheetInstance({
   ], customTabs, 'statblock', { documentName: 'Actor', type: 'vehicle', id: vehicle.id });
   const sidebar = useActorSidebarPreference('vehicle', tabSelection.selectedTabId);
   const crewActive=tabSelection.isTabActive('crew');
-  const dragEnabled=crewActive&&isGm&&!!onSwitchMemberRole;
+  const dragEnabled=crewActive&&effectiveUnlocked&&!!onSwitchMemberRole;
   const drag=useRef<{payload:VehicleRoleDrag;source:HTMLElement}|null>(null);
   const [roleHover,setRoleHover]=useState<TidyVehiclePassenger['role']|null>(null);
-  const roleHost=useRef({vehicle,isGm,crewActive,onSwitchMemberRole});
-  roleHost.current={vehicle,isGm,crewActive,onSwitchMemberRole};
+  const roleHost=useRef({vehicle,effectiveUnlocked,crewActive,onSwitchMemberRole});
+  roleHost.current={vehicle,effectiveUnlocked,crewActive,onSwitchMemberRole};
   const occupantsSnapshot=JSON.stringify(vehicle.crewAndPassengers??[]);
   const clearRoleDrag=()=>{drag.current=null;setRoleHover(null);};
   useDragCancellation(clearRoleDrag);
   useEffect(()=>{clearRoleDrag();return ()=>{drag.current=null;};},[vehicle.id,dragEnabled,occupantsSnapshot]);
   const currentRole=(member:TidyVehiclePassenger)=>{
     const now=roleHost.current;
-    return now.crewActive&&now.isGm&&now.onSwitchMemberRole&&now.vehicle.id===vehicle.id?vehicleRoleDrag(now.vehicle,member):undefined;
+    return now.crewActive&&now.effectiveUnlocked&&now.onSwitchMemberRole&&now.vehicle.id===vehicle.id?vehicleRoleDrag(now.vehicle,member):undefined;
   };
   const switchRole=(member:TidyVehiclePassenger)=>{
     if(currentRole(member))roleHost.current.onSwitchMemberRole?.(member.id);
@@ -141,7 +148,7 @@ function VehicleSheetInstance({
   const roleTarget=(role:TidyVehiclePassenger['role'])=>{
     const resolve=(event:DragEvent<HTMLElement>)=>{
       const now=roleHost.current,source=drag.current;
-      if(!now.crewActive||!now.isGm||!now.onSwitchMemberRole||!source||!source.source.isConnected||source.source.closest('[hidden], [inert], [aria-hidden="true"]')||!event.dataTransfer.types.includes(VEHICLE_ROLE_DRAG_MIME))return undefined;
+      if(!now.crewActive||!now.effectiveUnlocked||!now.onSwitchMemberRole||!source||!source.source.isConnected||source.source.closest('[hidden], [inert], [aria-hidden="true"]')||!event.dataTransfer.types.includes(VEHICLE_ROLE_DRAG_MIME))return undefined;
       return resolveVehicleRoleDrop(now.vehicle,source.payload,role);
     };
     return {
@@ -168,7 +175,12 @@ function VehicleSheetInstance({
     <SheetWindow
       extensionApi={api}
       floating={floating}
-      sheetClass="actor vehicle"
+      sheetClass={`actor vehicle ${effectiveUnlocked ? 'sheet-mode-edit' : 'sheet-mode-play'}`}
+      compactActorHeader
+      editInTitle
+      canEdit={isGm}
+      unlocked={effectiveUnlocked}
+      onToggleUnlocked={toggleUnlocked}
       sheetId={vehicle.id}
       title={vehicle.name}
       subtitle={vehicle.vehicleType ?? 'Veículo'}
@@ -394,7 +406,7 @@ function VehicleSheetInstance({
                               key={p.id}
                               className="tidy-table-row flexrow"
                               style={{ padding: '0.4rem 0.65rem' }}
-                              data-context-menu="vehicle-member" data-member-id={p.id} {...roleSource(p)} tabIndex={menusEnabled&&isGm?0:undefined}
+                              data-context-menu="vehicle-member" data-member-id={p.id} {...roleSource(p)} tabIndex={menusEnabled&&effectiveUnlocked?0:undefined}
                               onContextMenu={event=>memberMenu(p,event)} onKeyDown={event=>rowMenuKeyboard(event,anchor=>memberMenu(p,anchor))}
                             >
                               <div className="tidy-table-cell primary item-label secondary-member-name-cell"><SecondaryActorPortrait image={p.image} name={p.name} icon="fas fa-user" /><span className="cell-name font-label-medium">{p.name}</span></div>
@@ -423,7 +435,7 @@ function VehicleSheetInstance({
                           </div>
                         ) : (
                           passengers.map((p) => (
-                            <div key={p.id} className="tidy-table-row flexrow" style={{ padding: '0.4rem 0.65rem' }} data-member-id={p.id} data-context-menu="vehicle-member" {...roleSource(p)} tabIndex={menusEnabled&&isGm?0:undefined}
+                            <div key={p.id} className="tidy-table-row flexrow" style={{ padding: '0.4rem 0.65rem' }} data-member-id={p.id} data-context-menu="vehicle-member" {...roleSource(p)} tabIndex={menusEnabled&&effectiveUnlocked?0:undefined}
                               onContextMenu={event=>memberMenu(p,event)} onKeyDown={event=>rowMenuKeyboard(event,anchor=>memberMenu(p,anchor))}>
                               <div className="tidy-table-cell primary item-label secondary-member-name-cell"><SecondaryActorPortrait image={p.image} name={p.name} icon="fas fa-user" /><span className="cell-name font-label-medium">{p.name}</span></div>
                               {dragEnabled&&!!vehicleRoleDrag(vehicle,p)&&<button type="button" className="button button-borderless button-icon-only" aria-label={p.role==='crew'?'Mover '+p.name+' para passageiros':'Designar '+p.name+' como tripulante'} title={p.role==='crew'?'Mover para passageiros':'Designar como tripulação'} onClick={()=>switchRole(p)}><i className={p.role==='crew'?'fa-solid fa-user-minus':'fa-solid fa-user-plus'} aria-hidden="true"/></button>}
@@ -432,7 +444,7 @@ function VehicleSheetInstance({
                         )}
                       </div>
                     </section>
-                    {crewPanel && <div className="tidy5e-embedded-panel">{crewPanel}</div>}
+                    {crewPanel != null && <div className="tidy5e-embedded-panel">{typeof crewPanel === 'function' ? crewPanel(effectiveUnlocked) : crewPanel}</div>}
                   </div>
                 </div>
               </div>
@@ -469,7 +481,7 @@ function VehicleSheetInstance({
                       )}
                     </div>
                   </section>
-                  {cargoPanel && <div className="tidy5e-embedded-panel">{cargoPanel}</div>}
+                  {cargoPanel != null && <div className="tidy5e-embedded-panel">{typeof cargoPanel === 'function' ? cargoPanel(effectiveUnlocked) : cargoPanel}</div>}
                 </div>
               </div>
             </TidyPersistentTab>
