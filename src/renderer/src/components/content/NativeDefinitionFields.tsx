@@ -2,6 +2,7 @@ import { CONSUMABLE_SUBTYPES, type ConsumableType } from 'rules-engine/schemas';
 import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../shared/consumable-presentation';
 import { useId, useState } from 'react';
 import { SpellDefinitionDetails, SpellDefinitionActivities } from './SpellDefinitionTabs';
+import { SpellDefinitionEffects } from './SpellDefinitionEffects';
 import { DirectItemField, ItemCostFields, ItemRangeFields, ItemDamageFields, ItemProperties, changePhysicalItemField, itemFieldRelevant, DIRECT_ITEM_FIELDS } from './PhysicalItemFields';
 import { SheetProse } from '../../tidy/quadrone/components/SheetProse';
 import { SheetProseEditor } from '../../tidy/quadrone/components/SheetProseEditor';
@@ -138,6 +139,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
   const source=isObject(draft)?draft:{};
   if(kind==='spell'&&tab==='details')return <SpellDefinitionDetails {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
   if(kind==='spell'&&tab==='activities')return <SpellDefinitionActivities {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
+  if(kind==='spell'&&tab==='effects')return <SpellDefinitionEffects {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
   const physical=kind==='item';
   const groups=definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>physical&&tab==='details'?{...entry,fields:entry.fields.filter(key=>itemFieldRelevant(source,key)||issues.has(key))}:entry).filter(entry=>entry.fields.length);
   const variants=variantsOf(root,root);

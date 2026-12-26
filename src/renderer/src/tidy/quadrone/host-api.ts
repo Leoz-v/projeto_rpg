@@ -440,6 +440,7 @@ export interface TidyConditionReference {
 /** Optional compendium presentation metadata; no inferred rules values. */
 export interface TidySpellPresentation {
   definition?: import('rules-engine/schemas').Spell;
+  effectDeclarations?: NonNullable<TidySpellPresentation['definition']>['resolution'];
   npcDamage?: readonly {dice:string;type:import('rules-engine/schemas').DamageType | import('rules-engine/schemas').DamageType[]}[];
   level?: number;
   classNames?: readonly string[];
@@ -774,6 +775,13 @@ export interface TidyItemEffect {
   name: string;
   disabled?: boolean;
   summary?: string;
+  /** Duração textual de uma declaração nativa, sem criar configuração Foundry. */
+  durationText?: string | undefined;
+  /** Proveniência visual da declaração da magia, não um vínculo de efeito autônomo. */
+  sourceText?: string | undefined;
+  declarationCategory?: 'condition' | undefined;
+  /** Ícone nativo já distribuído, não artwork independente. */
+  iconName?: string | undefined;
   configuration?: TidyEffectConfiguration;
 }
 

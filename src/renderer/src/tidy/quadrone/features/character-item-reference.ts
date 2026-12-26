@@ -1,3 +1,4 @@
+import { spellEffectRows } from '../../../components/content/spell-effect-rows';
 import { spellAreaDescription, spellTargetParts, spellTargetText } from '../../../../../shared/spell-target-presentation';
 import { spellActivityFormula } from '../../../../../shared/spell-activity-formula';
 import { canCastSpellRow } from '../spell-casting-row';
@@ -102,6 +103,7 @@ export function spellItemReference(ctx: TidyCharacterContext, row: SpellbookRow,
     spellHeader: { publication: meta?.publication, method, pactCircle: pact?.level, sourceItem, preparation: row.alwaysPrepared ? undefined : row.prepared, uses },
     description: meta?.body ?? spellDescription(sheetView.details, row.id),
     spellTargetParts:targetParts,
+    effects: spellEffectRows(meta?.definition?.resolution ?? meta?.effectDeclarations, meta?.duration, meta?.concentration),
     details: { level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: meta?.castingTime, range: meta?.range, duration: meta?.duration, target, area,
       components: meta?.components, materials: meta?.materials, materialSupply, concentration: row.concentration ?? meta?.concentration, ritual: row.ritual ?? meta?.ritual },
     activities: activities.map((part, index) => ({

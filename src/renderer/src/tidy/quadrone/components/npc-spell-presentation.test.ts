@@ -37,3 +37,10 @@ it('projects a formula for the particular part, and retains a casting row for ma
   expect(npcSpellReference(structured,'token').activities).toMatchObject([{type:'save',damage:'9d6'}]);
   expect(npcSpellReference({...base,presentation:{...base.presentation,resolutions:[]}},'token').activities).toMatchObject([{type:'cast',name:'Conjurar magia'}]);
 });
+
+it('shows native declared spell effects in NPC reference windows without independent active effect controls', () => {
+  const entry: MonsterSpellEntry = { ...base, presentation: { ...base.presentation,
+    duration: '1 minute', effectDeclarations: [{ kind: 'condition', conditions: ['invisible'], conditionsEnd: 'caster_turn_end' }] } };
+  expect(npcSpellReference(entry, 'token').effects).toMatchObject([{ name: 'Invisível', durationText: 'Fim do próximo turno do conjurador', declarationCategory: 'condition' }]);
+  expect(npcSpellReference(entry, 'token').effects?.[0]?.configuration).toBeUndefined();
+});

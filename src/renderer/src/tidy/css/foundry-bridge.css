@@ -1521,6 +1521,9 @@
   transition: opacity var(--t5e-transition-default);
 }
 .tidy5e-sheet .tidy-table-row-use-button:not(:disabled):is(:hover, :focus-visible) > svg.tidy-game-icon { opacity: 0; }
+/* Effect artwork is descriptive, not an activation button. */
+.tidy5e-sheet .tidy-table-row-use-button.effect-row-icon { pointer-events: none; cursor: default; }
+.tidy5e-sheet .tidy-table-row-use-button.effect-row-icon > svg.tidy-game-icon { opacity: 1; }
 
 /* React action bar hosts filter controls even at narrow widths because it has
  * no Foundry filter menu. Wrapping keeps active filters reachable. */

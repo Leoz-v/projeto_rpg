@@ -50,7 +50,7 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
   return {
     level, ritual, concentration, school, castingTime, range, components,
     classNames: [...new Set(spell.classes.map(id => classes.find(entry => entry.id === id)?.name ?? id))],
-    ...(includeDefinition ? { definition: spell } : {}),
+    ...(includeDefinition ? { definition: spell } : { effectDeclarations: spell.resolution }),
     duration: spell.duration, body: spell.description,
     ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
     ...(damageTypes.length ? { damageTypes } : {}),

@@ -9,7 +9,7 @@ export function itemEffectSections(entries: readonly TidyItemEffect[]) {
     { key: 'enchantment', label: 'Encantamentos declarados', rows: [] as TidyItemEffect[] },
   ];
   for (const entry of entries) {
-    const section = entry.configuration?.kind === 'condition' ? sections[1] : entry.configuration?.kind === 'enchantment' ? sections[2] : sections[0];
+    const section = (entry.configuration?.kind === 'condition' || entry.declarationCategory === 'condition') ? sections[1] : entry.configuration?.kind === 'enchantment' ? sections[2] : sections[0];
     section?.rows.push(entry);
   }
   return sections.filter(section => section.key === 'base' || section.rows.length > 0);

@@ -111,6 +111,7 @@ export function SpellDefinitionActivities(props:Props) {
   const fields=['reaction','cantripUpgrade','animation','summon','shape'].filter(key=>shape.properties?.[key]&&(!preview||source[key]!==undefined));
   const configured=fields.some(key=>source[key]!==undefined||[...issues.keys()].some(issue=>issue===key||issue.startsWith(key+'.')));
   return <div className="spell-activities-layout">
+    <p className="hint">Configure condições, bônus, efeitos por círculo e duração na aba Efeitos.</p>
     {shape.properties?.resolution&&<DeclarationTable node={shape.properties.resolution} root={root} value={source.resolution} path={['resolution']} change={next=> { change({...source,resolution:next}); }} disabled={disabled} issues={issues} idPrefix={idPrefix} preview={preview} spellActivities spellCastingTime={typeof source.castingTime==='string'?source.castingTime:undefined}/>}
     {!!fields.length&&<details className="spell-advanced-activities" open={configured||undefined}><summary>Configuração adicional da magia</summary><div className="spell-advanced-body">
       {fields.map(key=><OptionalSpellField key={key} {...props} field={key}/>)}

@@ -100,6 +100,8 @@ export function nativeReferencePreview(payload: ContentPayload | undefined, refs
   const previews: NonNullable<NonNullable<TidyItemSheetProps['definitionPreview']>['previews']> = {};
   const counts: NonNullable<NonNullable<TidyItemSheetProps['definitionPreview']>['counts']> = {};
   for (const tab of ['advancement','activities','effects'] as const) {
+    // Spell references use the same native effect-row projection as owned spells.
+    if (payload.kind === 'spell' && tab === 'effects') continue;
     if (!groups.some(group => group.tab === tab)) continue;
     previews[tab] = <NativeDefinitionPreview kind={payload.kind} root={root} draft={draft} tab={tab}/>;
     if (tab === 'advancement') {

@@ -879,3 +879,45 @@ test('spell details edit per-part target counts and map template fields without 
   await editor.getByRole('button',{name:'Salvar',exact:true}).click();
   await expect.poll(async()=>{const r=await record();return r?.kind==='spell'?{area:r.definition.area,count:r.definition.resolution[0]?.count}:null;}).toEqual({area:undefined,count:undefined});
 });
+
+
+test('spell Effects edits native activity declarations and shows them in play mode', async ({ hostedTable: { gm } }, info) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await createHomebrewDraft(gm, 'spell', 'Proteção revisada', 'Shield of Faith');
+  const hub = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await hub.getByRole('button', { name: 'Editar: Proteção revisada', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Proteção revisada', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar magia', exact: true });
+  await editor.getByRole('tab', { name: /^Efeitos/ }).click();
+  const panel = editor.locator('.tidy-tab[data-tab="effects"]');
+  const effects = panel.getByRole('region', { name: 'Efeitos', exact: true });
+  await effects.getByRole('button', { name: 'Bônus fixo', exact: true }).click();
+  await effects.getByRole('spinbutton', { name: 'Valor', exact: true }).fill('3');
+  await expect(editor.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
+  await sheet.screenshot({path:info.outputPath('spell-effects-editor.png')});
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  const record = async () => Object.values((await stateOf(gm)).content ?? {}).find(entry => entry.definition.name === 'Proteção revisada');
+  await expect.poll(record).toMatchObject({ revision: 2, definition: { resolution: [{ kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] }] } });
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
+  const row = panel.getByRole('button', { name: /^Bônus fixo/ });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(panel.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('CA');
+  await expect(panel.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('3');
+  await expect(panel.getByRole('button', { name: 'Criar efeito' })).toHaveCount(0);
+  await sheet.screenshot({path:info.outputPath('spell-effects-play.png')});
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await panel.getByLabel('Nova parte de efeito').selectOption('condition');
+  await panel.getByRole('button', { name: 'Adicionar parte de efeito', exact: true }).click();
+  const conditions = panel.getByRole('region', { name: 'Efeitos: Condições', exact: true });
+  await conditions.getByRole('checkbox', { name: 'Invisível', exact: true }).check();
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(record).toMatchObject({ revision: 3, definition: { resolution: [
+    { kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] },
+    { kind: 'condition', label: 'Condições', conditions: ['invisible'] },
+  ] } });
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
+  await expect(panel.getByRole('button', { name: /^Invisível/ })).toBeVisible();
+
+});

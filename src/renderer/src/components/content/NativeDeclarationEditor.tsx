@@ -12,6 +12,7 @@ import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import { useTidySettings } from '../../tidy/quadrone/settings/store';
 import type { ItemSummary } from '../../../../shared/ipc';
 import { referenceChoice } from './references';
+import { spellActivityWithoutEffects, spellEffectFields } from './spell-effect-fields';
 import { fieldLabel, valueLabel, variantLabel } from './labels';
 import { SchemaField } from './SchemaForm';
 import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationIcon, declarationSummaryEntries, declarationSummaryLabel, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
@@ -33,7 +34,7 @@ function FieldErrors({issues,path,idPrefix}: Pick<DeclarationProps,'issues'|'pat
 
 /** Native configuration for actual rule declarations. The same schema supplies
  * the controls, required fields, defaults, references and variant discriminators. */
-export function NativeDeclarationEditor(props: DeclarationProps & { label: string; bare?: boolean }) {
+export function NativeDeclarationEditor(props: DeclarationProps & { label: string; bare?: boolean; omitFields?: readonly string[] }) {
   const {node,root,value,change,disabled,issues,idPrefix,path,label,bare}=props;
   const shape=resolve(node,root);
   if(isDeclarationList(shape,root)) return <DeclarationTable {...props}/>;
@@ -66,7 +67,7 @@ export function NativeDeclarationEditor(props: DeclarationProps & { label: strin
   return <SchemaField node={node} root={root} value={value} path={path} label={label} issues={issues} idPrefix={idPrefix} onChange={change} bare={bare}/>;
 }
 
-function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path,label,bare,skip,suppressRootErrors}: DeclarationProps & {label:string;bare?:boolean;skip?:string|undefined;suppressRootErrors?:boolean}) {
+function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path,label,bare,skip,suppressRootErrors,omitFields}: DeclarationProps & {label:string;bare?:boolean;skip?:string|undefined;suppressRootErrors?:boolean;omitFields?:readonly string[]}) {
   const object=isObject(value)?value:{};
   const equipmentRow = node.properties?.itemId !== undefined && node.properties.quantity !== undefined && node.properties.variantId !== undefined && node.properties.baseItemId !== undefined;
   const itemId = equipmentRow && typeof object.itemId === 'string' ? object.itemId : undefined;
@@ -80,7 +81,7 @@ function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path
   const selected = item?.id === itemId ? item : null;
   return <fieldset className="native-declaration-config" disabled={disabled}>
     {!bare&&<legend>{label}</legend>}
-    {declarationGroups(node,root,skip).map(group=><section className="definition-config-section" key={group.title}>
+    {declarationGroups(node,root,skip).map(group=>({...group,keys:group.keys.filter(key=>!omitFields?.includes(key))})).filter(group=>group.keys.length>0).map(group=><section className="definition-config-section" key={group.title}>
       <h4 className="definition-config-heading">{group.title}</h4>
       <div className="definition-config-fields">{group.keys.map(key=>{
         const original=node.properties?.[key];
@@ -240,7 +241,7 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
             </>}
             {preview&&spellActivities&&useContextMenu&&<TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de '+label} title="Opções" onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}</>)}
           </div>
-          {open&&<div className="definition-level-fields">{spellActivities&&<div className="flexrow">{ACTIVITY_COLUMNS.filter(col=>!columns.some(visible=>visible.key===col.key)&&values[col.key]).map(col=><span className="tag" key={col.key}>{col.label}: {values[col.key]}</span>)}</div>}{preview?<DeclarationSummary value={row} node={child} root={root}/>:child&&<NativeDeclarationEditor node={child} root={root} value={row} path={[...path,index]} label={label} bare disabled={disabled} issues={issues} idPrefix={idPrefix}
+          {open&&<div className="definition-level-fields">{spellActivities&&<div className="flexrow">{ACTIVITY_COLUMNS.filter(col=>!columns.some(visible=>visible.key===col.key)&&values[col.key]).map(col=><span className="tag" key={col.key}>{col.label}: {values[col.key]}</span>)}</div>}{preview?<DeclarationSummary value={spellActivities?spellActivityWithoutEffects(row):row} node={child} root={root}/>:child&&<NativeDeclarationEditor {...(spellActivities?{omitFields:spellEffectFields(row)}:{})} node={child} root={root} value={row} path={[...path,index]} label={label} bare disabled={disabled} issues={issues} idPrefix={idPrefix}
             change={next=>{if(editable)change(list.map((old,i)=>i===index?next:old));}}/>}</div>}
         </div>;
       })}

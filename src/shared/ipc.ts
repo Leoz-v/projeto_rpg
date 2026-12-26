@@ -397,6 +397,8 @@ export interface SpellPresentation {
   publication?: string;
   /** Definição usada somente para pré-visualizar escolhas; o Host recalcula a magia. */
   definition?: Spell;
+  /** Declarações de resolução para a ficha de referência NPC, sem conceder conjuração. */
+  effectDeclarations?: Spell['resolution'];
   level: number;
   ritual: boolean;
   concentration: boolean;

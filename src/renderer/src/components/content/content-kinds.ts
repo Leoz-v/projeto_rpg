@@ -1,3 +1,4 @@
+import { spellEffectRows } from './spell-effect-rows';
 import { spellAreaDescription, spellTargetParts, spellTargetText } from '../../../../shared/spell-target-presentation';
 import { spellDamageRows } from '../../tidy/quadrone/features/spell-damage-presentation';
 import {
@@ -292,6 +293,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
       name: text(source.name) ?? 'Magia sem nome',
       subtype: 'spell',
       spellTargetParts:spell.resolution?spellTargetParts(spell.resolution):undefined,
+      effects: spellEffectRows(source.resolution, typeof source.duration === "string" ? source.duration : undefined, source.concentration === true),
       spellHeader: { baseDamage: spell.resolution?.flatMap(part => 'damage' in part ? spellDamageRows(part.damage) : []) },
       ...(description ? { description } : {}),
       ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),

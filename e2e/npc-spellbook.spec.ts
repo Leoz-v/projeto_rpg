@@ -90,6 +90,15 @@ test('NPC spellbook rejects incapacitated owners and manages concentration', asy
   const sheet = gm.page.getByRole('dialog', { name: 'Mago', exact: true });
   await sheet.locator('button[data-tab="spellbook"]').click();
   const book = sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  await book.getByRole('button', { name: 'Menu da magia: Invisibility', exact: true }).click();
+  await gm.page.getByText('Ver detalhes', { exact: true }).click();
+  const reference = gm.page.getByRole('dialog', { name: 'Invisibility', exact: true });
+  await reference.getByRole('tab', { name: /^Efeitos/ }).click();
+  const effects = reference.locator('[data-tidy-sheet-part="item-effect-tables"]');
+  await effects.getByRole('button', { name: /^Invisível/ }).click();
+  await expect(effects.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('Duração');
+  await expect(effects.getByRole('button', { name: 'Criar efeito' })).toHaveCount(0);
+  await reference.getByRole('button', { name: 'Fechar ficha' }).click();
   await book.getByRole('button', { name: /Opções de conjuração: Invisibility/ }).click();
   const invisibleCast = gm.page.getByRole('dialog', { name: 'Invisibility', exact: true });
   await invisibleCast.getByRole('checkbox', { name: /Aguardar reações/ }).check();

@@ -245,7 +245,7 @@ function ItemSheetInstance({
     ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']])
     : [...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))])
     .filter(tab => !supportedTabs || supportedTabs.some(id => id === tab.id))
-    .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' ||
+    .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' || (isSpell && tab.id==='effects') ||
       !builtInTabs.some(builtIn=>builtIn.id===tab.id) ||
       !!definitionPreview.previews?.[tab.id as keyof NonNullable<typeof definitionPreview.previews>]);
   const tabs = itemSheetTabs(availableTabs, effectiveTabConfiguration(useTidySettings(), { documentName: 'Item', type: item.subtype, id: item.id }), {
@@ -506,7 +506,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'effects'} available={tabs.some(tab => tab.id === 'effects')}>
               <div {...tabPanelAttributes('effects', selectedTab === 'effects', 'tidy-tab effects')}>
                 <div className="tab-content">
-                  {nativeDefinitionEditor?.panels.effects != null || definitionPreview?.previews?.effects != null ? nativeUnlocked ? nativeDefinitionEditor?.panels.effects : nativeDefinitionEditor?.previews?.effects ?? definitionPreview?.previews?.effects : <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />}
+                  {(nativeUnlocked ? nativeDefinitionEditor?.panels.effects : nativeDefinitionEditor?.previews?.effects ?? definitionPreview?.previews?.effects) ?? <ItemEffectsTab item={item} unlocked={unlocked && !isSpell} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>

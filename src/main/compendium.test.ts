@@ -96,6 +96,7 @@ describe('monsterBlock', () => {
     expect(entry?.presentation?.body).toContain('Fire damage');
     expect(entry?.presentation?.classNames).toEqual(expect.arrayContaining(['Sorcerer', 'Wizard']));
     expect(entry?.presentation?.definition).toBeUndefined();
+    expect(entry?.presentation?.effectDeclarations).toMatchObject([{ kind: 'save', ability: 'dex' }]);
   });
   it('projects explicit component exceptions and structured target counts', () => {
     const block = monsterBlock(loadSrdCompendium(), 'adult_red_dragon');

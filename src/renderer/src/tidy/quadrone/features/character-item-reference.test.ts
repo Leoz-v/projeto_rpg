@@ -79,3 +79,12 @@ it('casts only from an eligible live source and never from an unprepared druid r
   const removed={...live,sheet:{...live.sheet,spellcasting:{...live.sheet.spellcasting,classes:[]}}};
   expect(canCastSpellReference(removed,reference)).toBe(false);
 });
+
+it('uses the actual spell declarations for the owned reference Effects tab', () => {
+  const updated = { ...ctx, sheetView: { ...ctx.sheetView, spellDetails: { entangle: {
+    ...ctx.sheetView.spellDetails?.entangle, definition: { id: 'entangle', name: 'Entangle', level: 1, duration: '1 minute', resolution: [{ kind: 'condition', conditions: ['restrained'] }] },
+  } } } } as unknown as TidyCharacterContext;
+  const effects = spellItemReference(updated, row).effects;
+  expect(effects).toMatchObject([{ name: 'Impedido', declarationCategory: 'condition' }]);
+  expect(effects?.[0]?.configuration).toBeUndefined();
+});

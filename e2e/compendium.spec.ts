@@ -71,7 +71,18 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await expect(fireballSheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toHaveCount(0);
   await expect(fireballSheet.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);
+  await fireballSheet.getByRole('tab', { name: /^Efeitos/ }).click();
+  await expect(fireballSheet.getByText('Nenhum efeito estruturado nesta magia.')).toBeVisible();
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
+  await search.fill('shield of faith');
+  const shield = results.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Shield of Faith', { exact: true }) });
+  await shield.dblclick();
+  const shieldSheet = player.page.getByRole('dialog', { name: 'Shield of Faith', exact: true });
+  await shieldSheet.getByRole('tab', { name: /^Efeitos/ }).click();
+  await shieldSheet.getByRole('button', { name: /^Bônus fixo/ }).click();
+  await expect(shieldSheet.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('CA');
+  await expect(shieldSheet.getByRole('button', { name: 'Criar efeito' })).toHaveCount(0);
+  await shieldSheet.getByRole('button', { name: 'Fechar ficha' }).click();
   await library.getByLabel('Categoria').selectOption('creatures');
   await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
   await search.fill('goblin warrior');

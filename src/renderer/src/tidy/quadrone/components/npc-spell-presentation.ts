@@ -1,3 +1,4 @@
+import { spellEffectRows } from '../../../components/content/spell-effect-rows';
 import { spellTargetText } from '../../../../../shared/spell-target-presentation';
 import { spellActivityLabel } from '../sheets/item/activity-table-presentation';
 import { spellDamageRows } from '../features/spell-damage-presentation';
@@ -73,6 +74,7 @@ export function npcSpellReference(entry: MonsterSpellEntry, sheetId: string): Ti
     name: entry.name, subtype: 'spell', image: meta?.image ?? null,
     spellHeader: { publication: meta?.publication, method: entry.use || entry.action?.limit ? 'limited' : !entry.action ? 'atwill' : undefined },
     spellTargetParts:meta?.targetParts,
+    effects: spellEffectRows(meta?.effectDeclarations ?? meta?.definition?.resolution, meta?.duration, meta?.concentration),
     description: [meta?.body, entry.note].filter(Boolean).join('\n\n') || 'Descrição não disponibilizada pelo Host.',
     details: { level: entry.level, baseLevel: meta?.level, school: meta?.school, classes: meta?.classNames?.join(', '), castingTime: npcSpellTime(entry), range: meta?.range, target, area:meta?.areaDescription,
       components: meta?.components, materials: meta?.materials, materialSupply, duration: meta?.duration, concentration: entry.concentration, ritual: meta?.ritual },
