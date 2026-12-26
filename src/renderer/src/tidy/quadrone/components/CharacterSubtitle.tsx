@@ -62,7 +62,7 @@ export function CharacterSubtitle({
       <span className="color-text-gold font-label-medium">{entry.name}</span>{' '}
       <span className="color-text-default font-data-medium">{entry.levels}</span>
       {entry.spellcasting && <>
-        <span className="color-text-lighter font-label-medium dc">{entry.spellcasting.ability} CD</span>{' '}
+        {' '}<span className="color-text-lighter font-label-medium dc">{entry.spellcasting.ability} CD</span>{' '}
         <span className="color-text-default font-data-medium">{entry.spellcasting.dc}</span>
       </>}
     </> });

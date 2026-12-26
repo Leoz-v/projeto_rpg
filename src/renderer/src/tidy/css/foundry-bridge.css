@@ -606,6 +606,34 @@
   content: '\f290';
 }
 
+.tidy5e-sheet .fa-rabbit-running {
+  --fa: '\f70c'; /* fa-person-running */
+}
+.tidy5e-sheet .fa-rabbit-running::before {
+  content: '\f70c';
+}
+
+.tidy5e-sheet .fa-star-sharp {
+  --fa: '\f005'; /* fa-star */
+}
+.tidy5e-sheet .fa-star-sharp::before {
+  content: '\f005';
+}
+
+.tidy5e-sheet .fa-hammer-brush {
+  --fa: '\f6e3'; /* fa-hammer */
+}
+.tidy5e-sheet .fa-hammer-brush::before {
+  content: '\f6e3';
+}
+
+.tidy5e-sheet .fa-circle-star {
+  --fa: '\f5a2'; /* fa-award */
+}
+.tidy5e-sheet .fa-circle-star::before {
+  content: '\f5a2';
+}
+
 /* Inline stat breakdown popover (projeto_rpg derived formula inspector) */
 .tidy5e-detail-drawer {
   position: absolute;
@@ -836,14 +864,18 @@
  * do not hide it in the upstream compact/short-window container queries. */
 
 /* Native Quadrone starts names next to the row icon. The Host's general
- * button centering must not leak into the character table's expand trigger. */
-.tidy5e-sheet.application.quadrone:is(.character, .npc) .tidy-table-row-v2 .item-name {
+ * button centering must not leak into actor table expand/name triggers. */
+.tidy5e-sheet.application.quadrone:is(.character, .npc, .encounter, .group, .vehicle, .faction) .tidy-table-row-v2 .item-name,
+.tidy5e-sheet.application.quadrone:is(.encounter, .group, .vehicle, .faction) .tidy-table-row .item-name {
   justify-content: flex-start;
+  align-items: flex-start;
   text-align: start;
 }
 
-.tidy5e-sheet.application.quadrone:is(.character, .npc) .tidy-table-row-v2 .item-name .cell-text {
+.tidy5e-sheet.application.quadrone:is(.character, .npc, .encounter, .group, .vehicle, .faction) .tidy-table-row-v2 .item-name .cell-text,
+.tidy5e-sheet.application.quadrone:is(.encounter, .group, .vehicle, .faction) .tidy-table-row .item-name .cell-text {
   min-inline-size: 0;
+  text-align: start;
 }
 
 .tidy5e-sheet.application.quadrone:is(.character, .npc) .character-item-quantity {
@@ -1010,7 +1042,13 @@
   height: auto;
   aspect-ratio: 1;
 }
-.tidy5e-sheet.application.quadrone .secondary-member-name-cell {
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell,
+.tidy5e-sheet.application.quadrone.faction .tidy-tab.members .tidy-table-cell.secondary-member-name-cell:not(.tidy-table-actions) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
   gap: var(--t5e-size-2x);
   padding-block: var(--t5e-size-1x);
   padding-inline-start: var(--t5e-size-1x);
@@ -1072,6 +1110,117 @@
 .tidy5e-sheet.application.quadrone.encounter .difficulty-block {
   isolation: isolate;
   align-self: center;
+}
+.tidy5e-sheet.application.quadrone.encounter .sheet-header .actor-details-container {
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.encounter .sheet-header .actor-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Group sheet tabs wrap .tidy-tab inside .tidy-tab-contents, so upstream
+ * .main-content > .tidy-tab rules must also apply here. */
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab:is(.members, .inventory) {
+  flex-direction: row;
+  gap: 0;
+  padding: 0;
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab:is(.members, .inventory) > .sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 var(--t5e-group-sidebar-width, 15.5rem);
+  width: var(--t5e-group-sidebar-width, 15.5rem);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  gap: var(--t5e-size-3x);
+  padding: var(--t5e-size-3x) var(--t5e-size-3x) var(--t5e-size-6x) var(--t5e-size-4x);
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab:is(.members, .inventory) > .tab-right-column {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab.members .sidebar .use-ability-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--t5e-size-1x);
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab.members .sidebar .ability-view-tabs {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab.members .sidebar .ability-view-tab {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab.members .sidebar .ability-list-item,
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab.members .sidebar .skill-list-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--t5e-size-1x);
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab.members .sidebar .use-ability-roll-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tidy5e-sheet.application.quadrone:is(.group, .encounter) .traits .pill {
+  gap: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone:is(.group, .encounter) .traits .pill .value {
+  margin-inline-start: var(--t5e-size-1x);
+}
+
+/* Biography tab: left-align section titles and keep edit button below prose
+ * instead of floating over the last line. */
+.tidy5e-sheet.application.quadrone .tidy-tab.biography .collapsible-editor .title {
+  justify-content: flex-start;
+  text-align: start;
+}
+.tidy5e-sheet.application.quadrone .tidy-tab.biography .sheet-footer.biography-footer {
+  position: static;
+  justify-content: flex-end;
+  margin-top: var(--t5e-size-2x);
+}
+.tidy5e-sheet.application.quadrone .tidy-tab.biography .sheet-footer.biography-footer .footer-content-right {
+  margin-inline-start: auto;
+}
+
+/* Keep Features origin selector compact so the sort button does not orphan
+ * onto a third toolbar row. */
+.tidy5e-sheet.application.quadrone.character .tidy-tab.features .action-bar > select {
+  flex: 0 1 10.5rem;
+  min-width: 7.5rem;
+  max-width: 11.5rem;
+}
+
+/* Preserve visible button affordance for disabled action buttons rather than
+ * stripping both border and fill so they look like floating plain text. */
+.tidy5e-sheet.application.quadrone :is(.button-primary, .button-secondary):disabled,
+.tidy5e-sheet.application.quadrone .tidy5e-embedded-panel button:disabled {
+  background: var(--t5e-component-field-background-disabled, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--t5e-component-field-border, rgba(159, 146, 117, 0.35));
+  opacity: 0.6;
 }
 .tidy5e-sheet.application.quadrone.vehicle .actor-vitals-container {
   width: var(--vitals-width);

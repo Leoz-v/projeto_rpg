@@ -9,6 +9,8 @@ import { SETTINGS_TARGETS, sheetTypeLabel } from './SettingsEditors';
 
 const rarityLabels: Record<string,string> = { common:'Comum', uncommon:'Incomum', rare:'Raro', veryrare:'Muito raro', legendary:'Lendário', artifact:'Artefato' };
 const spellLabels: Record<string,string> = { spell:'Magia', pact:'Pacto', atwill:'À vontade', innate:'Inata', ritual:'Ritual', always:'Sempre preparada' };
+const portraitShapeLabels: Record<string,string> = { transparent:'Transparente', round:'Redondo', square:'Quadrado', token:'Token' };
+const portraitShapeLabel = (shape: string) => portraitShapeLabels[shape] ?? shape;
 
 function ColorField({ label, value, fallback, onChange }: { label: string; value?: string; fallback?: string; onChange: (value: string | undefined) => void }) {
   const id=useId();
@@ -18,7 +20,7 @@ function ColorField({ label, value, fallback, onChange }: { label: string; value
   return <div className="form-group">
     <label htmlFor={id}>{label}</label>
     <div className="form-fields">
-      <input type="color" aria-label={label+' — seletor'} value={valid?chroma(color).hex().slice(0,7):'#741b2b'} onChange={e=>onChange(e.target.value)} />
+      <input type="color" aria-label={label+' — seletor'} value={valid?chroma(color).hex().slice(0,7):'#3b3f4a'} style={valid?undefined:{opacity:0.4}} onChange={e=>onChange(e.target.value)} />
       <input id={id} type="text" value={value??''} placeholder={fallback??'Padrão'} aria-invalid={!!value&&!chroma.valid(value)} onChange={e=>onChange(e.target.value || undefined)} />
       {contrast&&<span className="pill pill-small" style={{background:contrast.backgroundColor,color:contrast.foregroundColor}}>Lc {Math.round(contrast.contrastLc)}</span>}
       {value!==undefined&&<button type="button" className="button button-borderless button-icon-only" title="Usar padrão" aria-label={label+' — usar padrão'} onClick={()=>onChange(undefined)}><i className="fas fa-rotate-left" aria-hidden="true" /></button>}
@@ -36,7 +38,7 @@ function BooleanField({label,value,fallback,onChange}: {label:string;value?:bool
 function ResourceField({label,value,fallback,onChange}: {label:string;value?:string;fallback?:string;onChange:(value:string|undefined)=>void}) {
   const id=useId();
   return <div className="form-group"><label htmlFor={id}>{label}</label><div className="form-fields">
-    <input id={id} type="text" value={value??''} placeholder={fallback||'vtt-asset://…'} onChange={e=>onChange(e.target.value)} />
+    <input id={id} type="text" value={value??''} placeholder={fallback||'Imagem padrão da ficha'} onChange={e=>onChange(e.target.value)} />
     {value!==undefined&&<button type="button" className="button button-borderless button-icon-only" aria-label={label+' — usar padrão'} onClick={()=>onChange(undefined)}><i className="fas fa-rotate-left" /></button>}
   </div></div>;
 }
@@ -70,7 +72,7 @@ export function ThemeSettingsEditor({ draft, defaults, onChange, showActor=true,
       <ColorField label="Cor de destaque" value={draft.accentColor} fallback={defaults.accentColor} onChange={v=>set('accentColor',v)} />
       {!basic&&showActor&&<>
         <div className="form-group"><label htmlFor={id}>Formato do retrato</label><div className="form-fields"><select id={id} value={draft.portraitShape??''} onChange={e=>set('portraitShape',TidyThemeEngine.getActorPortraitShapes().find(s=>s===e.target.value))}>
-          <option value="">Padrão ({defaults.portraitShape??'round'})</option>{TidyThemeEngine.getActorPortraitShapes().map(shape=><option key={shape} value={shape}>{shape}</option>)}
+          <option value="">Padrão ({portraitShapeLabel(defaults.portraitShape??'transparent')})</option>{TidyThemeEngine.getActorPortraitShapes().map(shape=><option key={shape} value={shape}>{portraitShapeLabel(shape)}</option>)}
         </select></div></div>
         <BooleanField label="Usar imagem de fundo no cabeçalho" value={draft.useHeaderBackground} fallback={defaults.useHeaderBackground} onChange={v=>set('useHeaderBackground',v)} />
         {useHeader&&<>

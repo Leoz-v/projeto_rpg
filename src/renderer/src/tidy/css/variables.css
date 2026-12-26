@@ -293,7 +293,8 @@
   }
 
   &:where(.theme-dark),
-  :where(.theme-dark) {
+  :where(.theme-dark),
+  &:where(.application.actor:not(.theme-parchment)) :where(.window-header, .sheet-header) {
     /* Text ------------ */
     --t5e-font-family-longform: 'Signika Negative', 'Signika', Roboto, Arial, sans-serif;
     --t5e-font-family-forms: 'Signika Negative', 'Signika', Roboto, Arial, sans-serif;

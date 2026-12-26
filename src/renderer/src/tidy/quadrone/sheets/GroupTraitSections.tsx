@@ -41,7 +41,7 @@ export function GroupTraitSections({ members, emphasizedId, theme, kinds }: {
           return <li key={group.key} className={['pill pill-medium', info.pill, pill.emphasized ? 'emphasized theme-dark' : '', pill.diminished ? 'diminished' : ''].filter(Boolean).join(' ')}>
             <TidyTooltip theme={theme} content={tooltip}>
               <span tabIndex={0} className="label font-label-medium">{pill.label}{kind === 'languages' && group.members.length > 1 ? ' ' + group.members.length : ''}</span>
-              {pill.value !== undefined && <span><span className="value font-data-medium">{pill.value}</span>{pill.units && <span className="units font-default-medium color-text-lighter">{pill.units}</span>}</span>}
+              {pill.value !== undefined && <>{' '}<span><span className="value font-data-medium">{pill.value}</span>{pill.units && <>{' '}<span className="units font-default-medium color-text-lighter">{pill.units}</span></>}</span></>}
             </TidyTooltip>
           </li>;
         })}

@@ -116,4 +116,40 @@ describe('Quadrone sheet parity fixes', () => {
     expect(source('./sheets/TidyGroupSheet.tsx')).toContain("typeof memberPanel === 'function'");
     expect(source('../../components/TidyGroupSheetHost.tsx')).toContain('<div hidden={!unlocked}><GroupDetails');
   });
+
+  it('keeps dark-banner actor headers legible in Light Theme when parchment mode is off', () => {
+    const vars = source('../css/variables.css');
+    expect(vars).toContain('&:where(.application.actor:not(.theme-parchment)) :where(.window-header, .sheet-header)');
+  });
+
+  it('restores side-by-side Group sidebar layout, FA Free fallbacks, and left-aligned member cells', () => {
+    const bridge = source('../css/foundry-bridge.css');
+    const isolation = source('../css/host-isolation.css');
+    expect(isolation).toContain('.tidy5e-sheet .abilities:where(:not(.tidy5e-embedded-panel *))');
+    expect(bridge).toContain('.tidy5e-sheet.application.quadrone.group:not(.faction) .tidy-tab:is(.members, .inventory)');
+    expect(bridge).toContain('flex-direction: row;');
+    expect(bridge).toContain('.tidy5e-sheet .fa-rabbit-running');
+    expect(bridge).toContain('.tidy5e-sheet .fa-hammer-brush');
+    expect(bridge).toContain('.tidy5e-sheet.application.quadrone.faction .tidy-tab.members .tidy-table-cell.secondary-member-name-cell:not(.tidy-table-actions)');
+    expect(bridge).toContain('.tidy5e-sheet.application.quadrone:is(.group, .encounter) .traits .pill');
+    expect(bridge).toContain('.tidy5e-sheet.application.quadrone:is(.character, .npc, .encounter, .group, .vehicle, .faction) .tidy-table-row-v2 .item-name');
+  });
+
+  it('formats group member load weights without raw floating-point tails and separates subtitle/trait text', () => {
+    expect(source('./sheets/GroupInventoryTab.tsx')).toContain('formatWeight(value)');
+    expect(source('./components/CharacterSubtitle.tsx')).toContain("{' '}<span className=\"color-text-lighter font-label-medium dc\">");
+    expect(source('./sheets/GroupTraitSections.tsx')).toContain("{pill.value !== undefined && <>{' '}<span>");
+  });
+
+  it('localizes default portrait shape to transparent and avoids internal asset protocol placeholders', () => {
+    const editor = source('./applications/ThemeSettingsEditor.tsx');
+    expect(editor).toContain("defaults.portraitShape??'transparent'");
+    expect(editor).not.toContain('vtt-asset://');
+    expect(source('../css/sheets/typography.css')).toContain('font-synthesis-weight: none;');
+  });
+
+  it('omits leading subtitle dots on vehicles without size and forwards portraits to faction members', () => {
+    expect(source('./sheets/TidyVehicleSheet.tsx')).toContain("{index > 0 && <div className=\"divider-dot\" aria-hidden=\"true\" />}");
+    expect(source('../../components/TidyFactionSheetHost.tsx')).toContain('character.portrait ? `vtt-asset://${character.portrait}` : undefined');
+  });
 });

@@ -1,7 +1,7 @@
 import { confirmThen } from '../../../store/confirm';
 import {useDragCancellation} from '../features/use-drag-cancellation';
 import {staysInDropTarget} from '../features/drag-lifecycle';
-import { type CSSProperties, type ReactNode, type DragEvent, useEffect, useRef, useState } from 'react';
+import { Fragment, type CSSProperties, type ReactNode, type DragEvent, useEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { SecondaryAbilityScore } from '../components/SecondaryAbilityScore';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
@@ -188,37 +188,18 @@ function VehicleSheetInstance({
               <span>{vehicle.name}</span>
             </h1>
             <div className="actor-subtitle flexrow" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
-              {vehicle.size && (
-                <span className="font-label-medium color-text-gold">{sizeLabel(vehicle.size)}</span>
-              )}
-              {vehicle.vehicleType && (
-                <>
-                  <div className="divider-dot" />
-                  <span className="font-label-medium color-text-lighter">{vehicle.vehicleType}</span>
-                </>
-              )}
-              {vehicle.speed && (
-                <>
-                  <div className="divider-dot" />
-                  <span className="font-default-medium">{vehicle.speed}</span>
-                </>
-              )}
-              {vehicle.damageThreshold !== undefined && (
-                <>
-                  <div className="divider-dot" />
-                  <span className="font-label-medium color-text-gold">
-                    Limiar de Dano {vehicle.damageThreshold}
-                  </span>
-                </>
-              )}
-              {vehicle.mishapThreshold !== undefined && (
-                <>
-                  <div className="divider-dot" />
-                  <span className="font-label-medium color-text-lighter">
-                    Avaria {vehicle.mishapThreshold}
-                  </span>
-                </>
-              )}
+              {[
+                vehicle.size ? <span key="size" className="font-label-medium color-text-gold">{sizeLabel(vehicle.size)}</span> : null,
+                vehicle.vehicleType ? <span key="type" className="font-label-medium color-text-lighter">{vehicle.vehicleType}</span> : null,
+                vehicle.speed ? <span key="speed" className="font-default-medium">{vehicle.speed}</span> : null,
+                vehicle.damageThreshold !== undefined ? <span key="dt" className="font-label-medium color-text-gold">Limiar de Dano {vehicle.damageThreshold}</span> : null,
+                vehicle.mishapThreshold !== undefined ? <span key="mt" className="font-label-medium color-text-lighter">Avaria {vehicle.mishapThreshold}</span> : null,
+              ].filter((part): part is NonNullable<typeof part> => part !== null).map((part, index) => (
+                <Fragment key={part.key ?? index}>
+                  {index > 0 && <div className="divider-dot" aria-hidden="true" />}
+                  {part}
+                </Fragment>
+              ))}
             </div>
 
             {!vehicle.abilities && !vehicle.saves && <span className="font-label-medium">CA {vehicle.ac}</span>}
