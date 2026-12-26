@@ -69,9 +69,9 @@ export function affectedCharacters(state: TableView['state'], definitionId: stri
   return Object.values(state.characters).filter(c => JSON.stringify(c.steps).includes(needle)).map(c => c.name);
 }
 
-export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details', catalogBase, onCatalogSaved, sourceLabel }: {
+export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details', catalogBase, onCatalogSaved, sourceLabel, sourceImage }: {
   initialTab?: DefinitionTab; view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void;
-  catalogBase?: ContentPayload; onCatalogSaved?: () => void; sourceLabel?: string;
+  catalogBase?: ContentPayload; onCatalogSaved?: () => void; sourceLabel?: string; sourceImage?: string | undefined;
 }) {
   // Só as alterações locais e a revisão em que começaram; sem elas, a tela mostra a versão do Host.
   const [edit, setEdit] = useState<{ value: JsonValue; base: number; artwork?: string|null } | null>(null);
@@ -188,16 +188,16 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
   const projected = editor.project(result.ok || record.kind === 'spell' ? draft : record.definition as unknown as JsonValue, refs);
   const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
     ...(typeof object.description === 'string' ? { description: object.description } : {}),
-    ...(artwork ? {image:'vtt-asset://'+artwork} : {}),
+    ...(artwork ? {image:'vtt-asset://'+artwork} : sourceImage ? {image:sourceImage} : {}),
     ...(record.kind === 'spell' ? { spellHeader: { ...projected.spellHeader, publication: sourceLabel ?? (record.origin?.kind==='srd'?'SRD 5.2.1 · Editado na campanha':record.origin?.kind==='studio'?record.origin.title+' · Editado na campanha':record.definition.id.startsWith('homebrew_cst_')?'Importado':record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho') } } : {}) };
   const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
-  const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || groups.some(group => group.tab === tab));
+  const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || (record.kind === 'spell' && tab === 'effects') || groups.some(group => group.tab === tab));
   const fields = {kind: record.kind, root, draft, change, disabled: busy || conflict, issues, idPrefix};
   const size = (key: string): number => Array.isArray(object[key]) ? object[key].length : 0;
   const levelGrants = Array.isArray(object.levels) ? object.levels.reduce<number>((total, row) => total + (isObject(row) && Array.isArray(row.grants) ? row.grants.length : 0), 0) : 0;
   const counts = { advancement: levelGrants + size('grants') + size('startingGrants') + size('multiclassGrants'),
     activities: size('resolution') + size('activities') + ['reaction', 'use', 'casting', 'summon', 'shape'].filter(key => object[key] !== undefined).length,
-    effects: size('effects') };
+    effects: record.kind === 'spell' ? item.effects?.length ?? 0 : size('effects') };
   const nameError = issues.get('name')?.join(' · ');
   return <TidyItemSheet item={item} initialTab={initialTab} onClose={close} nativeDefinitionEditor={{
     label: `Editar ${editor.label.toLowerCase()}`, controls: <div className="content-editor native-definition-controls">{controls}</div>,
@@ -210,7 +210,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
     ...(nameError ? { nameError } : {}),
     onNameChange: name => { if (!fields.disabled) change({...object, name}); },
     panels: Object.fromEntries(activeTabs.map(tab=>[tab,<NativeDefinitionFields {...fields} tab={tab}/>])),
-    previews: Object.fromEntries(activeTabs.filter(tab=>tab !== 'description').map(tab=>[tab,<NativeDefinitionPreview kind={record.kind} root={root} draft={draft} tab={tab} include={tab === 'details' ? supplementalDefinitionFields(record.kind) : undefined}/>])),
+    previews: Object.fromEntries(activeTabs.filter(tab=>tab !== 'description' && !(record.kind === 'spell' && tab === 'effects')).map(tab=>[tab,<NativeDefinitionPreview kind={record.kind} root={root} draft={draft} tab={tab} include={tab === 'details' ? supplementalDefinitionFields(record.kind) : undefined}/>])),
     ...(selectedTab ? { selectedTab } : {}),
   }} />;
 }

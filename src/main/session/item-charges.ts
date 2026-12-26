@@ -2,7 +2,7 @@ import { recoverActivityUses } from './activity-uses';
 import { mapEffectFor } from './map-effects';
 import { recordedDiceTerms } from './damage-playback';
 import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
-import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
+import { MAX_SAVE_TARGETS, type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { npcDawnChargeRecovery } from './npc-charge-state';
 import { afflictionsAtDawn } from './afflictions';
 import { travelAtDawn } from './travel';
@@ -113,6 +113,7 @@ export function itemSpellEntry(
 ): PatchOp {
   const { character, spell, caster, level } = cast;
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: cast.sheet.level, modifier: caster.modifier });
+  if (parts.some(part => part.count !== undefined && (!Number.isSafeInteger(part.count) || part.count < 1 || part.count > MAX_SAVE_TARGETS))) throw violation('Quantidade de alvos/aplicações da magia inválida (máximo 20)');
   return ctx.appendChat({
     kind: 'spell_cast',
     ...ctx.entryBase(playerId),

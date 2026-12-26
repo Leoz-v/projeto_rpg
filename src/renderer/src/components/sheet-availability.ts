@@ -5,7 +5,7 @@ import { availableUses } from 'rules-engine/resources';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import type { IntentData, SessionCharacter, SessionState } from '../../../shared/protocol';
-import { classSpellModes } from '../../../shared/spell-class-sources';
+import { spellSourceAbilities } from '../../../shared/spell-source-routes';
 import { spellStateBlock } from '../../../shared/spell-state';
 
 type Using = IntentData<'spell.cast'>['using'];
@@ -36,31 +36,14 @@ export function waysToCast(sheet: DerivedSheet, character: SessionCharacter, spe
 }
 
 
+export function waysToCastFromSource(sheet: DerivedSheet, character: SessionCharacter, spellId: string, sourceKey?: string) {
+  return waysToCast(sheet, character, spellId).filter(way => {
+    const abilities = spellSourceAbilities(sheet.spellcasting, spellId, sourceKey, typeof way.using === 'object' ? 'slots' : way.using);
+    return abilities === undefined || abilities.length > 0;
+  });
+}
 export function spellRowAvailable(sheet: DerivedSheet, character: SessionCharacter, row: { id: string; sourceKey?: string; sourceLabel?: string }): boolean {
-  const spell = sheet.spellcasting.castable.find(entry => entry.spellId === row.id);
-  if (!spell) return false;
-  const ways = waysToCast(sheet, character, row.id);
-  if (row.sourceKey?.startsWith('spell:class:')) {
-    const id = row.sourceKey.split(':')[2];
-    const caster = sheet.spellcasting.classes.find(entry => entry.classId === id);
-    return !!caster && ways.some(way => classSpellModes(caster, spell).includes(typeof way.using === 'object' ? 'slots' : way.using));
-  }
-  if (row.sourceKey?.startsWith('spell:grant:')) {
-    const allGrants = sheet.spellcasting.granted.filter(entry => entry.spellId === row.id);
-    const grants = allGrants.filter(entry => entry.source.name === row.sourceLabel);
-    return grants.some(grant => ways.some(way => {
-      if (way.using === 'ritual') return true;
-      if (typeof way.using === 'object') return grant.uses === 'slot' || (typeof grant.uses === 'object' && grant.uses.slots === true);
-      if (spell.level === 0) return true;
-      if (spell.free === 'at_will') return grant.uses === 'at_will';
-      if (typeof spell.free !== 'object') return false;
-      if (spell.free.resourceId === `spell_${row.id}`) return typeof grant.uses === 'object';
-      // A feature-granted free pool has no per-grant attribution in the
-      // merged castable projection. Use it only with a unique exact source.
-      return allGrants.length === 1;
-    }));
-  }
-  return ways.length > 0;
+  return waysToCastFromSource(sheet, character, row.id, row.sourceKey).length > 0;
 }
 
 function resourceBalance(sheet: DerivedSheet, character: SessionCharacter, id: string) {

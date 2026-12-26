@@ -13,7 +13,7 @@ const ANA = { playerId: randomUUID(), displayName: 'Ana' };
 const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const reason = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.message : undefined);
 
-function table() {
+function table(multiArea = false, invalidCount = false) {
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: (sides) => Math.min(sides, 5) },
     now: () => 1763769600000,
@@ -26,7 +26,11 @@ function table() {
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
     item: () => undefined,
-    spell: (id) => compendium.spells.find((s) => s.id === id),
+    spell: (id) => {
+      const spell = compendium.spells.find(s => s.id === id);
+      if (invalidCount && spell?.id === 'fireball') return { ...spell, resolution: spell.resolution.map(part => part.kind === 'save' ? { ...part, count: { base: 21 } } : part) };
+      return multiArea && spell?.id === 'fireball' ? { ...spell, area: { shape: 'sphere', radius: 20, count: 4 } } : spell;
+    },
   });
   session.connect(ANA);
   session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Campo', width: 30, height: 30 } });
@@ -63,6 +67,41 @@ describe('HostSession: area templates (note 0099)', () => {
     expect(t.templates()).toHaveLength(1);
     const again = t.templates()[0];
     t.session.handle(GM.playerId, { kind: 'spell.effect', data: { entryId: cast?.id ?? '', part: 0, targetTokenIds: again?.targets ?? [], templateId: again?.id } });
+    expect(t.templates()).toEqual([]);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('rejects a legacy invalid resolved count before spending an NPC spell use', () => {
+    const t = table(false, true);
+    const mage = t.place('Mago', 'mage', 2, 2);
+    const before = t.session.state;
+    expect(reason(t.session.handle(GM.playerId, { kind: 'monster.cast', data: { tokenId: mage, spellId: 'fireball' } }))).toContain('Quantidade de alvos');
+    expect(t.session.state).toEqual(before);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('keeps independently positioned areas, rejects extra slots and settles only the matching cast part', () => {
+    const t = table(true);
+    const mage = t.place('Mago', 'mage', 2, 2);
+    const near = t.place('Perto', 'goblin_warrior', 10, 10);
+    const far = t.place('Longe', 'goblin_warrior', 20, 20);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'monster.cast', data: { tokenId: mage, spellId: 'fireball' } }))).toBe(true);
+    const cast = t.session.state.chat.findLast((e): e is Cast => e.kind === 'spell_cast');
+    const source = { entryId: cast?.id ?? '', part: 0 };
+    const place = (areaIndex: number, x: number, y: number) => t.session.handle(GM.playerId, { kind: 'template.place', data: { mapId: t.mapId, at: { x, y }, source, areaIndex } });
+    expect(applied(place(0, 10, 10))).toBe(true);
+    expect(applied(place(1, 20, 20))).toBe(true);
+    expect(applied(place(2, 11, 10))).toBe(true);
+    expect(applied(place(3, 22, 20))).toBe(true);
+    expect(t.templates()).toHaveLength(4);
+    expect(reason(place(4, 25, 25))).toBe('Índice de área inválido');
+    const first = t.templates().find(a => a.areaIndex === 0);
+    expect(applied(place(1, 19, 20))).toBe(true);
+    expect(t.templates()).toHaveLength(4);
+    expect(t.templates().find(a => a.areaIndex === 0)).toEqual(first);
+    expect(new Set(t.templates().flatMap(a => a.targets))).toEqual(new Set([near, far]));
+    expect(t.valid()).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'spell.effect', data: { ...source, targetTokenIds: [near, far], templateId: first?.id } }))).toBe(true);
     expect(t.templates()).toEqual([]);
     expect(t.valid()).toBe(true);
   });

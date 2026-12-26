@@ -3,6 +3,7 @@ import { confirmAction } from '../../../../store/confirm';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useResizeWidth } from '../../components/QuadronePrimitives';
+import { GameIcon } from '../../components/GameIcon';
 import { visibleItemColumns, type ItemColumn } from '../../components/TidyItemTable';
 import { calculateRowActionWidthRems } from '../../features/row-actions';
 import { useTabPanelActive } from '../../components/TidyPersistentTab';
@@ -88,13 +89,13 @@ export function ItemEffectsTab(props: Props) {
         {actionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>{editable && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label="Criar efeito" onClick={() => edit()} disabled={section.key !== 'base'} hidden={section.key !== 'base'}><i className="fas fa-plus" aria-hidden="true" /></button>}</div>}
       </header>
       <div className="item-table-body">
-        {!entries.length && <div className="empty-state-container">Nenhum efeito associado a este item.</div>}
+        {!entries.length && <div className="empty-state-container">{item.subtype === 'spell' ? 'Nenhum efeito estruturado nesta magia.' : 'Nenhum efeito associado a este item.'}</div>}
         {section.key === 'base' && editing && !editing.entry && editor}
         {section.rows.map((entry,index) => {
           const unique = !!currentEffect(item,entry);
           const rowEditable = editable && unique;
           const linked = effectActivityLinked(item, entry.id), referenced = effectReferenced(item, entry.id);
-          const config = entry.configuration, duration = effectDurationLabel(config), open = unique && expanded === entry.id;
+          const config = entry.configuration, duration = entry.durationText ?? effectDurationLabel(config), open = unique && expanded === entry.id;
           const riders = open ? itemEffectRiderRows(item, entry) : [];
           const tags = open ? itemEffectTags(entry) : [];
           const inspect = () => {
@@ -113,9 +114,9 @@ export function ItemEffectsTab(props: Props) {
           return <div key={unique ? entry.id : entry.id+':'+index} className="tidy-table-row-container" data-effect-id={entry.id} data-parent-id={item.id}>
             <div className={'tidy-table-row tidy-table-row-v2' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="effect-table-row" data-context-menu="effects" onContextMenu={menu} onKeyDown={event=>{if(useContextMenu&&actions.length)rowMenuKeyboard(event,menu);}}>
               <div className="highlight" />
-              <span className="tidy-table-row-use-button disabled"><i className={'fas fa-bolt ' + (entry.disabled ? 'color-text-lightest' : 'color-text-gold')} /></span>
+              <span className="tidy-table-row-use-button disabled effect-row-icon"><GameIcon name={entry.iconName ?? "enchantment"} className={entry.disabled ? "color-text-lightest" : "color-text-gold"}/></span>
               <div className="tidy-table-cell primary item-label text-cell"><button type="button" className="item-name" aria-expanded={open} disabled={!unique} onClick={() => setExpanded(open ? null : entry.id)}>
-                <span className="cell-text"><span className="cell-name">{entry.name}</span></span>
+                <span className="cell-text"><span className="cell-name">{entry.name}</span>{entry.sourceText && <span className="font-default-small color-text-lighter truncate" title={entry.sourceText}>{entry.sourceText}</span>}</span>
                 <span className={'row-detail-expand-indicator ' + (open ? 'expanded' : 'collapsed')}><i className="fas fa-angle-right expand-indicator" /></span>
               </button></div>
               {!unique && <span className="pill pill-small color-text-disabled">Identificador indisponível</span>}
@@ -135,6 +136,7 @@ export function ItemEffectsTab(props: Props) {
             </div>
             {open && <div className="editor-rendered-content" data-tidy-sheet-part="effect-summary">
               {entry.summary && <p style={{ whiteSpace: 'pre-line' }}>{entry.summary}</p>}
+              {!config && duration && <p>Duração: {duration}</p>}
               {config && <>
                 <p>Tipo: {EFFECT_KINDS[config.kind] ?? config.kind}</p>
                 {config.description && <p className="user-select-text">{config.description}</p>}

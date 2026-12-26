@@ -1,6 +1,8 @@
+import { spellEffectRows } from './spell-effect-rows';
+import { spellAreaDescription, spellTargetParts, spellTargetText } from '../../../../shared/spell-target-presentation';
 import { spellDamageRows } from '../../tidy/quadrone/features/spell-damage-presentation';
 import {
-  AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
+  AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, StoredSpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
 } from 'rules-engine/schemas';
 import { ItemSchema } from 'rules-engine/schemas';
@@ -259,17 +261,6 @@ const SCHOOL_CODE: Record<Spell['school'], string> = {
   abjuration: 'abj', conjuration: 'con', divination: 'div', enchantment: 'enc', evocation: 'evo', illusion: 'ill', necromancy: 'nec', transmutation: 'trs',
 };
 
-function spellAreaText(area: Spell['area']): string | undefined {
-  if (!area) return undefined;
-  const label = valueLabel(area.shape);
-  switch (area.shape) {
-    case 'sphere': case 'emanation': return label + ': ' + String(area.radius) + ' ft';
-    case 'cylinder': return label + ': ' + String(area.radius) + ' × ' + String(area.height) + ' ft';
-    case 'cone': return label + ': ' + String(area.length) + ' ft';
-    case 'line': return label + ': ' + String(area.length) + ' × ' + String(area.width) + ' ft';
-    case 'cube': return label + ': ' + String(area.size) + ' ft';
-  }
-}
 
 export const SPELL_EDITOR: ContentEditorKind = {
   kind: 'spell',
@@ -286,7 +277,7 @@ export const SPELL_EDITOR: ContentEditorKind = {
     duration: 'Instantaneous', concentration: false, ritual: false, classes: [], description: name, resolution: [],
   }),
   project: (value, refs) => {
-    const parsed = SpellSchema.safeParse(value);
+    const parsed = StoredSpellSchema.safeParse(value);
     const spell: Partial<Spell> = parsed.success ? parsed.data : {};
     const source = sourceOf(value);
     const description = text(source.description);
@@ -301,6 +292,8 @@ export const SPELL_EDITOR: ContentEditorKind = {
       id: text(source.id) ?? 'homebrew_spell',
       name: text(source.name) ?? 'Magia sem nome',
       subtype: 'spell',
+      spellTargetParts:spell.resolution?spellTargetParts(spell.resolution):undefined,
+      effects: spellEffectRows(source.resolution, typeof source.duration === "string" ? source.duration : undefined, source.concentration === true),
       spellHeader: { baseDamage: spell.resolution?.flatMap(part => 'damage' in part ? spellDamageRows(part.damage) : []) },
       ...(description ? { description } : {}),
       ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
@@ -315,7 +308,8 @@ export const SPELL_EDITOR: ContentEditorKind = {
         materialSupply: spell.materialRequirements?.map(row => (refs?.items.find(item => item.id === row.itemId)?.name ?? valueLabel(row.itemId)) + ' ×' + String(row.quantity) + (row.costGp ? ' (' + String(row.costGp) + ' PO)' : '') + (row.consumed ? ' · Consumido' : ' · Reutilizável')).join('; '),
         concentration: spell.concentration,
         ritual: spell.ritual,
-        area: spellAreaText(spell.area),
+        area: spellAreaDescription(spell.area),
+        target:spell.resolution?.length?spellTargetParts(spell.resolution).map(part=>spellTargetText(part.mode,part.base)).join(' / '):undefined,
         classes: [...new Set(classes)].join(", ") || undefined,
       },
     };

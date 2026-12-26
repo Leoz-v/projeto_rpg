@@ -124,6 +124,17 @@ describe('area effects', () => {
     }]);
   });
 
+  it('renders each positioned area of one spell resolution exactly once', () => {
+    const areas = [
+      template({ id: 'first', areaIndex: 0, at: { x: 6, y: 1 } }),
+      template({ id: 'second', areaIndex: 1, at: { x: 9, y: 2 } }),
+    ];
+    expect(derive([save()], { past: casts, templates: areas })).toMatchObject([
+      { style: 'area', shape: { center: { x: 6, y: 1 } } },
+      { style: 'area', shape: { center: { x: 9, y: 2 } } },
+    ]);
+  });
+
   it('counts as witnesses only the targets the viewer sees', () => {
     const tokens = { hero, orc, wolf: { ...wolf, detectionLevel: 'imprecise' as const } };
     expect(derive([save()], { past: casts, tokens, templates: [template()] })).toMatchObject([{ witnessIds: ['orc'] }]);

@@ -242,7 +242,7 @@ test('GM edits a published spell from the character reference, while the player 
   await send(gm,{kind:'content.create',data:{content:{kind:'spell',definition:{
     id:spellId,name:'Rito editável',level:1,school:'divination',castingTime:'1 action',range:'60 ft',
     components:{verbal:true,somatic:false},duration:'Instantaneous',concentration:false,ritual:false,
-    description:'Original.',classes:[],resolution:[],
+    description:'Original.',chatDescription:'**Mensagem curta.**',classes:[],resolution:[],
   }}}});
   const record=Object.values((await stateOf(gm)).content??{}).find(row=>row.definition.id===spellId);
   if(!record)throw new Error('Missing spell draft');
@@ -257,9 +257,14 @@ test('GM edits a published spell from the character reference, while the player 
     return person.page.getByRole('dialog',{name,exact:true});
   };
   const playerRef=await open(player,'Rito editável');
-  await expect(playerRef.getByRole('button',{name:'Editar entrada',exact:true})).toHaveCount(0);
+  await expect(playerRef.getByRole('button',{name:'Ações da definição da magia',exact:true})).toHaveCount(0);
+  const short=playerRef.getByRole('region',{name:'Seção: Descrição de Chat',exact:true});
+  await short.getByRole('button',{name:'Descrição de Chat',exact:true}).click();
+  await expect(short.locator('strong')).toHaveText('Mensagem curta.');
+  await expect(playerRef.getByRole('region',{name:'Seção: Descrição',exact:true})).toContainText('Original.');
   const gmRef=await open(gm,'Rito editável');
-  await gmRef.getByRole('button',{name:'Editar entrada',exact:true}).click();
+  await gmRef.getByRole('button',{name:'Ações da definição da magia',exact:true}).click();
+  await gm.page.getByRole('menuitem',{name:'Editar entrada',exact:true}).click();
   const edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
   await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toBeEnabled();
   await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('90');
@@ -277,7 +282,8 @@ test('GM directly edits an SRD spell and clones its effective definition without
   await sheet.getByRole('button',{name:'Menu da magia: Fire Bolt',exact:true}).click();
   await gm.page.getByRole('menuitem',{name:'Ver detalhes',exact:true}).click();
   const ref=gm.page.getByRole('dialog',{name:'Fire Bolt',exact:true});
-  await ref.getByRole('button',{name:'Editar entrada',exact:true}).click();
+  await ref.getByRole('button',{name:'Ações da definição da magia',exact:true}).click();
+  await gm.page.getByRole('menuitem',{name:'Editar entrada',exact:true}).click();
   let edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
   await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toBeEnabled();
   await edit.getByLabel('Alcance — quantidade',{exact:true}).fill('75');
@@ -288,7 +294,8 @@ test('GM directly edits an SRD spell and clones its effective definition without
   });
   await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('75');
   await gm.page.getByRole('dialog',{name:'Fire Bolt',exact:true}).filter({has:edit}).getByRole('button',{name:'Fechar ficha',exact:true}).click();
-  await ref.getByRole('button',{name:'Clonar para homebrew',exact:true}).click();
+  await ref.getByRole('button',{name:'Ações da definição da magia',exact:true}).click();
+  await gm.page.getByRole('menuitem',{name:'Clonar para homebrew',exact:true}).click();
   await confirm(gm,'Clonar','Clonar a entrada para homebrew?');
   edit=gm.page.getByRole('region',{name:'Editar magia',exact:true});
   await expect(edit.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('75');

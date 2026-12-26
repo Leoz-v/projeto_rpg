@@ -14,7 +14,7 @@ import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominationSchema } from './custom-dice';
 import { InlineRollRequestSchema } from './inline-rolls';
-import { ContentPayloadSchema, EditableContentPayloadSchema, ContentKindSchema, HOMEBREW_ID_PREFIX, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
+import { ContentPayloadSchema, EditableContentPayloadSchema, StoredEditableContentPayloadSchema, ContentKindSchema, HOMEBREW_ID_PREFIX, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { EncounterRequestSchema, MAX_TREASURE_ITEMS, TreasureCoinsSchema, TreasureItemSchema, TreasureRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, EncounterCombatEventSchema, EncounterPlanDraftSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
@@ -183,7 +183,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine(entries => entries.reduce((sum, entry) => sum + JSON.stringify(entry.definition).length, 0) <= MAX_CONTENT_TOTAL_SIZE,
         'Pacote acima do limite de conteúdo homebrew'),
   }) }),
-  z.strictObject({ kind: z.literal('content.override'), data: z.strictObject({ expected: EditableContentPayloadSchema, content: EditableContentPayloadSchema, artwork: Sha256Schema.nullable().optional() }) }),
+  z.strictObject({ kind: z.literal('content.override'), data: z.strictObject({ expected: StoredEditableContentPayloadSchema, content: EditableContentPayloadSchema, artwork: Sha256Schema.nullable().optional() }) }),
   z.strictObject({ kind: z.literal('content.clone'), data: z.strictObject({ kind: ContentKindSchema, sourceId: z.string().min(1).max(200), id: z.string().min(1).max(200).startsWith(HOMEBREW_ID_PREFIX) }) }),
   z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: EditableContentPayloadSchema, artwork: Sha256Schema.nullable().optional() }) }),
   z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
@@ -761,6 +761,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       fromTokenId: UuidSchema.optional(),
       source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, activityId: IdSchema.optional() }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
       area: AreaSchema.optional(),
+      areaIndex: z.int().min(0).max(9).optional(),
       label: LabelSchema.optional(),
     }),
   }),

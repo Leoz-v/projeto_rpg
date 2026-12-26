@@ -2,6 +2,7 @@ import { CONSUMABLE_SUBTYPES, type ConsumableType } from 'rules-engine/schemas';
 import { CONSUMABLE_TYPE_LABEL, CONSUMABLE_SUBTYPE_LABEL } from '../../../../shared/consumable-presentation';
 import { useId, useState } from 'react';
 import { SpellDefinitionDetails, SpellDefinitionActivities } from './SpellDefinitionTabs';
+import { SpellDefinitionEffects } from './SpellDefinitionEffects';
 import { DirectItemField, ItemCostFields, ItemRangeFields, ItemDamageFields, ItemProperties, changePhysicalItemField, itemFieldRelevant, DIRECT_ITEM_FIELDS } from './PhysicalItemFields';
 import { SheetProse } from '../../tidy/quadrone/components/SheetProse';
 import { SheetProseEditor } from '../../tidy/quadrone/components/SheetProseEditor';
@@ -114,8 +115,8 @@ function LevelProgression({ node, root, value, change, disabled, issues, idPrefi
   </section>;
 }
 
-function NativeDescription({field='description',value,change,remove,disabled,issues,idPrefix,maxLength}:{
-  field?: 'description' | 'chatDescription'; value:string;change:(value:string)=>void;remove?:()=>void;disabled:boolean;issues:ReadonlyMap<string,string[]>;idPrefix:string;maxLength?:number|undefined;
+function NativeDescription({field='description',value,change,remove,disabled,issues,idPrefix,maxLength,lineParagraphs=false}:{
+  field?: 'description' | 'chatDescription'; value:string;change:(value:string)=>void;remove?:()=>void;disabled:boolean;issues:ReadonlyMap<string,string[]>;idPrefix:string;maxLength?:number|undefined;lineParagraphs?:boolean;
 }) {
   const [preview,setPreview]=useState(false);
   const id=idPrefix+'-'+field;
@@ -123,7 +124,7 @@ function NativeDescription({field='description',value,change,remove,disabled,iss
   const error=issues.get(field)?.join(' · ');
   return <CollapsibleSheetDescription label={label} controls={<TooltipButton type="button" className="button button-secondary" title={preview?'Voltar à edição':'Prévia da descrição'} onClick={()=>{setPreview(value=>!value);}}>{preview?'Editar texto':'Prévia'}</TooltipButton>}>
     <p className="font-default-small color-text-lighter">{field==='description'?'Texto da descrição':'Texto alternativo para compartilhar no chat'}</p>
-    {preview ? <div className="editor"><SheetProse value={value}/></div> : <SheetProseEditor id={id} className="item-description-editor" aria-label={label} rows={field==='description'?9:4}
+    {preview ? <div className="editor"><SheetProse value={value} lineParagraphs={lineParagraphs}/></div> : <SheetProseEditor id={id} className="item-description-editor" aria-label={label} rows={field==='description'?9:4}
       value={value} maxLength={maxLength} showPreviewToggle={false} disabled={disabled} aria-invalid={!!error||undefined} aria-describedby={error?id+'-error':undefined}
       onValueChange={change}/>}
     {error&&<p className="error schema-error" id={id+'-error'}>{error}</p>}
@@ -138,6 +139,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
   const source=isObject(draft)?draft:{};
   if(kind==='spell'&&tab==='details')return <SpellDefinitionDetails {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
   if(kind==='spell'&&tab==='activities')return <SpellDefinitionActivities {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
+  if(kind==='spell'&&tab==='effects')return <SpellDefinitionEffects {...{shape,root,source,change,disabled,issues,idPrefix}}/>;
   const physical=kind==='item';
   const groups=definitionGroups(kind,shape).filter(entry=>entry.tab===tab).map(entry=>physical&&tab==='details'?{...entry,fields:entry.fields.filter(key=>itemFieldRelevant(source,key)||issues.has(key))}:entry).filter(entry=>entry.fields.length);
   const variants=variantsOf(root,root);
@@ -180,7 +182,7 @@ export function NativeDefinitionFields({kind,root,draft,change,disabled,issues,i
                 }}><option value="">Não declarado</option>{choices.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
               </label>{issues.get(key)?.map((message,i)=><p className="error" key={i}>{message}</p>)}</div>;
             }
-            if((key==='description'||key==='chatDescription')&&resolved.type==='string'&&(present||required||physical)) return <NativeDescription key={key} field={key} value={typeof source[key]==='string'?source[key]:''}
+            if((key==='description'||key==='chatDescription')&&resolved.type==='string'&&(present||required||physical)) return <NativeDescription key={key} lineParagraphs={kind==='spell'} field={key} value={typeof source[key]==='string'?source[key]:''}
               change={next=>{change(physical&&next===''&&!required?replaceDefinitionGroup(source,[key],{}):{...source,[key]:next});}} {...(!required&&present?{remove:()=>{change(replaceDefinitionGroup(source,[key],{}));}}:{})}
               disabled={disabled} issues={issues} idPrefix={idPrefix} maxLength={resolved.maxLength}/>;
             if(TABLE_FIELDS.has(key)||isDeclarationList(node,root)) return <DeclarationTable key={key} node={node} root={root} value={source[key]} path={[key]} change={next=>{change({...source,[key]:next});}} disabled={disabled} issues={issues} idPrefix={idPrefix}/>;

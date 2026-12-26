@@ -102,7 +102,7 @@ describe('browseCompendium', () => {
     expect(next.entries.some(row => first.entries.some(entry => key(row) === key(entry)))).toBe(false);
     const filtered = browseCompendium(srd, undefined, { ...all, page: 99, category: 'spells', query: 'fireball' });
     expect(filtered.page).toBe(0);
-    expect(filtered.entries[0]).toMatchObject({ id: 'fireball', source: 'srd' });
+    expect(filtered.entries[0]).toMatchObject({ id: 'fireball', source: 'srd', spellSchool: 'evocation', spellRitual: false, spellConcentration: false });
     expect(filtered.entries[0]?.facts).toContain('3º círculo');
   });
 
@@ -156,6 +156,7 @@ describe('browseCompendium', () => {
 
     const rituals = browseCompendium(srd, undefined, { ...all, category: 'spells', spellRitual: true, sort: 'level_asc' });
     expect(rituals.total).toBeGreaterThan(0);
+    expect(rituals.entries.every(entry => entry.spellRitual === true)).toBe(true);
     expect(rituals.entries[0]?.spellLevel).toBeLessThanOrEqual(rituals.entries.at(-1)?.spellLevel ?? 9);
 
     const creatures = browseCompendium(srd, undefined, {

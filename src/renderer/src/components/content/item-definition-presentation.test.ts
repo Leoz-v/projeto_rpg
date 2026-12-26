@@ -47,7 +47,7 @@ describe('native definition presentation', () => {
   it('resolves named spell classes from the actual catalog', () => {
     const spell = SPELL_EDITOR.project?.({ id:'test_spell',name:'Magia',level:0,school:'evocation',castingTime:'Action',range:'60 feet',duration:'Instantaneous',components:{verbal:true,somatic:false},concentration:false,ritual:false,classes:['wizard'],description:'Test',resolution:[],area:{shape:'sphere',radius:20} }, { ...EMPTY_REFS, classes: [{id:'wizard',name:'Mago'}] });
     expect(spell?.details?.classes).toBe('Mago');
-    expect(spell?.details?.area).toBe('Esfera: 20 ft');
+    expect(spell?.details?.area).toBe('Esfera: 20 ft de raio');
     const unfinished = SPELL_EDITOR.project?.({id:'test_spell',name:'Magia',level:3,school:'illusion',classes:['wizard'],description:'',castingTime:''}, {...EMPTY_REFS, classes:[{id:'wizard',name:'Mago'}]});
     expect(unfinished?.details).toMatchObject({ level:3, school:'ill', classes:'Mago' });
   });

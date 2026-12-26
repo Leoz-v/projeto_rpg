@@ -26,7 +26,7 @@ const creature = (id: string) => (id === 'cleric' ? cleric : compendium.creature
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table(restored?: HostSession['state'], greaseDuration?: string) {
+function table(restored?: HostSession['state'], greaseDuration?: string, multiArea = false) {
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
@@ -42,6 +42,7 @@ function table(restored?: HostSession['state'], greaseDuration?: string) {
     item: (id) => compendium.items.find((x) => x.id === id),
     spell: (id) => {
       const spell = compendium.spells.find((s) => s.id === id);
+      if (multiArea && spell && ['stinking_cloud', 'sleet_storm'].includes(spell.id)) return { ...spell, area: { shape: 'sphere', radius: 20, count: 2 } };
       return spell && id === 'grease' && greaseDuration !== undefined ? { ...spell, duration: greaseDuration } : spell;
     },
   }, restored);
@@ -141,6 +142,41 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.token('Sacerdote') } });
     expect(t.session.handle(GM.playerId, { kind: 'template.place', data: { mapId: area.mapId, at: area.at, source: area.source } }).result.status).toBe('rejected');
     expect(Object.values(t.session.state.templates)).toHaveLength(0);
+  });
+
+  it('overlapping lasting areas share the clock and roll only one save per creature per turn', () => {
+    const t = table(undefined, undefined, true);
+    expect(t.zone('stinking_cloud', { x: 10, y: 10 }).result.status).toBe('applied');
+    t.fight('Goblin');
+    t.next(20);
+    const first = Object.values(t.session.state.templates)[0];
+    if (!first?.source) throw new Error('Missing first area');
+    expect(t.session.handle(GM.playerId, { kind: 'template.place', data: { mapId: first.mapId, at: { x: 11, y: 10 }, source: first.source, areaIndex: 1 } }).result.status).toBe('applied');
+    expect(Object.values(t.session.state.templates).map(a => a.lifetime?.remainingSeconds)).toEqual([54, 54]);
+    const before = t.saves();
+    expect(t.next(20).result.status).toBe('applied');
+    expect(t.saves() - before).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('does not repeat an entry save after repositioning all areas in the same turn', () => {
+    const t = table(undefined, undefined, true);
+    expect(t.zone('sleet_storm', { x: 20, y: 20 }).result.status).toBe('applied');
+    const first = Object.values(t.session.state.templates)[0];
+    if (!first?.source) throw new Error('Missing area');
+    const place = (areaIndex: number, x: number) => t.session.handle(GM.playerId,
+      { kind: 'template.place', data: { mapId: first.mapId, at: { x, y: 20 }, source: first.source, areaIndex } });
+    expect(place(1, 21).result.status).toBe('applied');
+    t.fight('Goblin', 'Sacerdote');
+    t.move('Goblin', 20, 20, 20);
+    const before = t.saves();
+    expect(before).toBeGreaterThan(0);
+    t.move('Goblin', 10, 10);
+    expect(place(0, 20).result.status).toBe('applied');
+    expect(place(1, 21).result.status).toBe('applied');
+    t.move('Goblin', 20, 20, 20);
+    expect(t.saves()).toBe(before);
+    expect(t.valid()).toBe(true);
   });
 
   it('Stinking Cloud: the save of who starts the turn in it; Poisoned until the end of that turn', () => {

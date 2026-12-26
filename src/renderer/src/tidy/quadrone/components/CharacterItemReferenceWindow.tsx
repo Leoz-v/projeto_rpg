@@ -1,3 +1,5 @@
+import { InlineSpellCasting } from './InlineSpellCasting';
+import { SpellPreferredSourceControl } from './SpellPreferredSourceControl';
 import { useState } from 'react';
 import { SpellReferenceDefinitionActions } from '../../../components/content/CatalogDefinitionActions';
 import { createPortal } from 'react-dom';
@@ -10,7 +12,7 @@ import { TidyItemSheet } from '../sheets/TidyItemSheet';
 import { SectionAssignmentPicker } from './SectionAssignmentAction';
 import { useItemTableControls } from './TidyItemTable';
 import { assignedSection } from '../features/custom-item-sections';
-import { canConfigureItemReference, refreshSpellReference } from '../features/character-item-reference';
+import { canConfigureItemReference, refreshSpellReference, canCastSpellReference } from '../features/character-item-reference';
 
 /** Foundry's Sidebar Custom Sections, backed by the same assignments as the actor tables. */
 export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPreparation }: {
@@ -23,6 +25,7 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
   const actions = useItemTableControls(ctx.character.id, 'actions', 'character', editable);
   const [changeSection, setChangeSection] = useState<'sheet'|'actions'|null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [casting,setCasting] = useState(false);
   if (!current) return <DocumentSheetDialog title="Magia indisponível" initialTheme={ctx.theme} onClose={onClose}>
     <p>Esta origem da magia não está mais disponível na ficha.</p>
   </DocumentSheetDialog>;
@@ -44,12 +47,14 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
   const source = current.inlineRollSource;
   const rollDescription = ctx.canEdit && source ? (marker: string) =>
     ctx.adapter.dispatch({ kind: 'dice.inline_roll', data: { characterId: ctx.character.id, source, marker } }) : undefined;
+  const canCast=current.subtype==='spell'&&canCastSpellReference(ctx,current);
   const preparation = current.spellHeader?.preparation;
   const share = ctx.canEdit && spellId ? () => ctx.adapter.dispatch({ kind:'chat.message', data:{text:spellChatMessage({name:current.name,level:typeof current.details?.level==='number'?current.details.level:undefined},ctx.sheetView.spellDetails?.[spellId],current.description)} }) : undefined;
   return <>
     <TidyItemSheet item={live} themeParent={{ id: ctx.character.id, documentName: 'Actor', type: 'character' }}
       api={ctx.api} rollDescription={rollDescription} shareDescription={share} canEdit={false} onClose={onClose}
-      referenceDefinitionAction={spellId && ctx.isGm ? <SpellReferenceDefinitionActions spellId={spellId}/> : undefined}
+      onUseActivity={canCast ? () => { setCasting(true); } : undefined}
+      referenceDefinitionAction={spellId && ctx.isGm ? <SpellReferenceDefinitionActions spellId={spellId} sourceImage={current.image} sourceLabel={current.spellHeader?.publication}/> : undefined}
       onReferenceSection={editable && assignmentId ? setChangeSection : undefined}
       referencePreparation={preparation !== undefined && caster ? <button type="button" className="pill tidy-item-reference-pill tidy-spell-preparation" aria-label="Alterar preparação da magia" aria-pressed={preparation} aria-haspopup="dialog" disabled={!canPrepare}
         title={canPrepare ? 'Alterar seleção de magias preparadas' : 'Preparação indisponível'} onClick={()=>setPreparing(true)}>
@@ -61,9 +66,13 @@ export function CharacterItemReferenceWindow({ ctx, item, onClose, onOpenPrepara
           <button type="button" className="button button-secondary" onClick={() => setChangeSection('sheet')}>Escolher seção…</button>
           {spellId && <button type="button" className="button button-secondary" onClick={()=>setChangeSection('actions')}>Escolher seção de ações…</button>}
           {preparationClass && <button type="button" className="button button-secondary" aria-label="Editar preparação na aba Magias" onClick={onOpenPreparation}>Preparar magias</button>}
+          {spellId && <SpellPreferredSourceControl key={spellId} ctx={ctx} spellId={spellId}/>}
           <p className="hint">A organização da referência não altera a definição da magia.</p>
         </>,
       } : undefined} />
+    {casting && spellId && ctx.canEdit && ctx.slots.castSpellForm && <InlineSpellCasting key={current.id} theme={ctx.theme} spellName={current.name} onClose={()=>setCasting(false)}>
+      {dialog=>ctx.slots.castSpellForm?.({ctx,spellId,sourceKey:current.reference?.spellIdentity?.sourceKey,...dialog})}
+    </InlineSpellCasting>}
     {changeSection && editable && assignmentId && <SectionAssignmentPicker controls={changeSection==='actions'?actions:controls} id={assignmentId} name={current.name}
       initialTheme={ctx.theme} onClose={() => setChangeSection(null)} />}
     {preparing && canPrepare && preparationClass && caster && typeof document !== 'undefined' && createPortal(

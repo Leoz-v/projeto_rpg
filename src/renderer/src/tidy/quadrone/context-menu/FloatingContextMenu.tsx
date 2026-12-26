@@ -115,8 +115,11 @@ let activeMenuCloser: (() => void) | undefined;
 /**
  * Floating Context Menu portal matching Tidy 5e Quadrone's `.floating-context-menu`.
  */
-export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
-  const { useContextMenu: enabled } = useTidySettings();
+export function TidyContextMenuProvider({ children, explicitActions = false }: { children: ReactNode; explicitActions?: boolean }) {
+  const { useContextMenu } = useTidySettings();
+  // Explicit application commands remain reachable even when optional row
+  // context menus are disabled. Use a dedicated provider for that trigger.
+  const enabled = explicitActions || useContextMenu;
   const menuId = useId();
   const previousFocus = useRef<HTMLElement | null>(null);
   const owner = useRef<HTMLElement | null>(null);

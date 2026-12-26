@@ -1,3 +1,4 @@
+import { spellCastingDisplay } from '../../../spell-casting-fields';
 import { confirmThen } from '../../../store/confirm';
 import { ItemReferenceDescription } from '../components/ItemReferenceDescription';
 import { effectiveTabConfiguration } from '../settings/sheet-configuration';
@@ -224,6 +225,7 @@ function ItemSheetInstance({
 
   const meta = item.customKind ? { ...SUBTYPE_META[item.subtype], ...item.customKind } : SUBTYPE_META[item.subtype];
   const isSpell = item.subtype === 'spell' && !item.customKind;
+  const spellDefinitionLayout = isSpell && !!nativeDefinitionEditor;
   const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
   const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null || nativeDefinitionEditor?.panels.advancement != null || definitionPreview?.previews?.advancement != null);
 
@@ -245,7 +247,7 @@ function ItemSheetInstance({
     ? builtInTabs.filter(tab => !!nativeDefinitionEditor.panels[tab.id as keyof NativeItemDefinitionEditor['panels']])
     : [...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))])
     .filter(tab => !supportedTabs || supportedTabs.some(id => id === tab.id))
-    .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' ||
+    .filter(tab => !definitionPreview || tab.id==='description' || tab.id==='details' || (isSpell && tab.id==='effects') ||
       !builtInTabs.some(builtIn=>builtIn.id===tab.id) ||
       !!definitionPreview.previews?.[tab.id as keyof NonNullable<typeof definitionPreview.previews>]);
   const tabs = itemSheetTabs(availableTabs, effectiveTabConfiguration(useTidySettings(), { documentName: 'Item', type: item.subtype, id: item.id }), {
@@ -286,9 +288,13 @@ function ItemSheetInstance({
       {sections ? <ul className="pills stacked tidy-spell-section-pills">{group.rows.map(({label,value},index) => <li key={label ?? index}>
         {onReferenceSection ? <button type="button" className="pill interactive centered" aria-label={`Alterar seção: ${label ?? value}`} onClick={()=>onReferenceSection(label === 'Ações' ? 'actions' : 'sheet')}><span className="text-normal">{label}</span> <strong>{value}</strong></button>
           : <span className="pill centered"><span className="text-normal">{label}</span> <strong>{value}</strong></span>}
-      </li>)}</ul> : <dl>{group.rows.map(({ label, value }, index) => <div key={label ?? index}>
-        {label && <dt>{label}: </dt>}<dd>{value}{spellFacts && label === 'Componentes' && typeof item.details?.materials === 'string' && item.details.materials && <> <em className="materials">({item.details.materials})</em></>}{spellFacts && label === 'Tempo de conjuração' && item.details?.ritual === true && !/ritual/i.test(value) ? ', Ritual' : ''}{spellFacts && label === 'Duração' && item.details?.concentration === true && !/concentra/i.test(value) ? ' · Concentração' : ''}</dd>
-      </div>)}</dl>}
+      </li>)}</ul> : <dl>{group.rows.map(({ label, value }, index) => {
+        const display = spellFacts ? label === 'Tempo de conjuração' ? spellCastingDisplay('castingTime',value,{ritual:item.details?.ritual===true}) :
+          label === 'Alcance' ? spellCastingDisplay('range',value) : label === 'Duração' ? spellCastingDisplay('duration',value,{concentration:item.details?.concentration===true}) : value : value;
+        return <div key={label ?? index}>
+          {label && <dt>{label}: </dt>}<dd title={display!==value?value:undefined}>{display}{spellFacts && label === 'Componentes' && typeof item.details?.materials === 'string' && item.details.materials && <> <em className="materials">({item.details.materials})</em></>}</dd>
+        </div>;
+      })}</dl>}
     </section>;
   };
   const headerIdentity = <>
@@ -335,6 +341,7 @@ function ItemSheetInstance({
         setUnlocked((u) => !u);
       }}
       headerControls={headerControls}
+      extraHeaderActions={isSpell ? referenceDefinitionAction : undefined}
       controlContext={sheetCtx}
       onClose={onClose}
     >
@@ -342,7 +349,7 @@ function ItemSheetInstance({
         <ItemArtwork image={item.image} name={item.name} icon={meta.icon} gameIcon={itemArtworkIcon(item)} rarity={item.rarity} spellMethod={item.spellHeader?.method}
           {...(isSpell && nativeUnlocked && nativeDefinitionEditor?.onChooseArtwork ? { onEdit: nativeDefinitionEditor.onChooseArtwork, editDisabled: nativeDefinitionEditor.disabled } : {})} />
         {nativeUnlocked && nativeDefinitionEditor?.artworkControls}
-        {referenceDefinitionAction}
+        {!isSpell && referenceDefinitionAction}
         {canCustomizeCopy && item.identified !== false && detailsAvailable && <button type="button" className="button button-secondary tidy-item-customize-copy" title="Editar nome, descrição e arte desta cópia" onClick={() => jumpTo('appearance')}><i className="fas fa-pen" aria-hidden="true"/> Personalizar cópia</button>}
         <ul className="pills stacked">
           {item.equipped !== undefined && (
@@ -367,7 +374,8 @@ function ItemSheetInstance({
         <ItemPropertyPills properties={item.properties}/>
       </aside>
 
-      <main ref={contentRef} className="item-content" {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
+      <main ref={contentRef} className={'item-content'+(spellDefinitionLayout?' spell-definition-layout':'')} {...(nativeDefinitionEditor ? { role: 'region', 'aria-label': nativeDefinitionEditor.label } : {})}>
+        <SpellDefinitionScroll active={spellDefinitionLayout}>
         {isSpell ? <div className="sheet-header tidy-spell-header">
           <div className="identity-info">{headerIdentity}</div>
           {!nativeUnlocked && !referenceUnlocked && !unlocked && <SpellSchoolEmblem item={item}/>}
@@ -402,7 +410,7 @@ function ItemSheetInstance({
             cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference && !isSpell} />
         <hr className="golden-fade" />
         {definitionStatusPanel}
-        {nativeDefinitionEditor?.controls}
+        {!spellDefinitionLayout&&nativeDefinitionEditor?.controls}
         <div className="tidy-tab-contents">
             <TidyPersistentTab active={selectedTab === 'description'} available={tabs.some(tab => tab.id === 'description')}>
               <div {...tabPanelAttributes('description', selectedTab === 'description', 'tidy-tab description')}>
@@ -422,8 +430,8 @@ function ItemSheetInstance({
                     ) : (
                       <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
                         {item.reference || rollDescription
-                          ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
-                          : item.description?.trim() ? <EnrichedNpcDescription value={item.description}/> : 'Sem descrição cadastrada.'}
+                          ? <ItemReferenceDescription key={item.id} lineParagraphs={isSpell} text={item.description ?? ''} conditions={item.reference?.conditionReferences} rollDescription={rollDescription} rollMarkers={rollMarkers} />
+                          : item.description?.trim() ? <EnrichedNpcDescription value={item.description} lineParagraphs={isSpell}/> : 'Sem descrição cadastrada.'}
                       </div>
                     )}
                   </CollapsibleSheetDescription>
@@ -452,7 +460,7 @@ function ItemSheetInstance({
                         <SheetProseEditor aria-label="Descrição de Chat" rows={2} className="item-description-editor" value={item.chatDescription ?? ''} onValueChange={chatDescription => onChange({ chatDescription })}/>
                       ) : (
                         <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
-                          {item.chatDescription && <EnrichedNpcDescription value={item.chatDescription}/>}
+                          {item.chatDescription && <EnrichedNpcDescription value={item.chatDescription} lineParagraphs={isSpell}/>}
                         </div>
                       )}
                     </CollapsibleSheetDescription>
@@ -506,7 +514,7 @@ function ItemSheetInstance({
             <TidyPersistentTab active={selectedTab === 'effects'} available={tabs.some(tab => tab.id === 'effects')}>
               <div {...tabPanelAttributes('effects', selectedTab === 'effects', 'tidy-tab effects')}>
                 <div className="tab-content">
-                  {nativeDefinitionEditor?.panels.effects != null || definitionPreview?.previews?.effects != null ? nativeUnlocked ? nativeDefinitionEditor?.panels.effects : nativeDefinitionEditor?.previews?.effects ?? definitionPreview?.previews?.effects : <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />}
+                  {(nativeUnlocked ? nativeDefinitionEditor?.panels.effects : nativeDefinitionEditor?.previews?.effects ?? definitionPreview?.previews?.effects) ?? <ItemEffectsTab item={item} unlocked={unlocked && !isSpell} theme={theme} onChange={onChange} />}
                 </div>
               </div>
             </TidyPersistentTab>
@@ -521,9 +529,17 @@ function ItemSheetInstance({
               </TidyPersistentTab>
             ))}
         </div>
+        </SpellDefinitionScroll>
+        {spellDefinitionLayout&&nativeDefinitionEditor?.controls}
       </main>
     </SheetWindow>
   );
+}
+
+/** A native spell retains its scrolling sheet, with explicit save controls in
+ * a separate footer. Other sheet types retain the existing scroll frame. */
+function SpellDefinitionScroll({active,children}:{active:boolean;children:ReactNode}) {
+  return active ? <div className="spell-definition-scroll">{children}</div> : <>{children}</>;
 }
 
 /** Header facts are navigable only when the authorized details tab exists. */

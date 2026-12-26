@@ -80,6 +80,23 @@ describe('native definition artwork', () => {
 });
 
 describe('campaign catalog editing and cloning', () => {
+  it('keeps legacy spell definitions readable while rejecting new invalid target counts', () => {
+    const spell = compendium.spells.find(s => s.id === 'fireball');
+    if (!spell) throw new Error('Missing Fireball');
+    const definition = { ...spell, id: 'homebrew_legacy_oversize',
+      resolution: spell.resolution.map(part => part.kind === 'save' ? { ...part, count: { base: 21 } } : part) };
+    const content = { kind: 'spell' as const, definition };
+    const id = randomUUID();
+    const old = { ...content, id, revision: 1, status: 'draft' as const };
+    expect(ContentRecordSchema.safeParse(old).success).toBe(true);
+    expect(SessionStateSchema.safeParse({ ...table().session.state, content: { [id]: old } }).success).toBe(true);
+    expect(ContentPayloadSchema.safeParse(content).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'content.create', data: { content } }).success).toBe(false);
+    const corrected = { ...content, definition: { ...spell, id: definition.id } };
+    expect(IntentSchema.safeParse({ kind: 'content.update', data: { id, expectedRevision: 1, content: corrected } }).success).toBe(true);
+    expect(IntentSchema.safeParse({ kind: 'content.override', data: { expected: content, content: corrected } }).success).toBe(true);
+  });
+
   it('accepts shipped native definitions as editing bases, without relaxing the homebrew create schema',()=>{
     const issues=Object.entries(COMPENDIUM_LIST).flatMap(([kind,key])=>compendium[key].flatMap(definition=>{
       const checked=EditableContentPayloadSchema.safeParse({kind,definition});

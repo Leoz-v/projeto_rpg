@@ -73,6 +73,9 @@ export interface CompendiumEntry {
   facts: string[];
   /** Círculo para conceder uma magia a partir da biblioteca. */
   spellLevel?: number;
+  spellSchool?: CompendiumSpellSchool;
+  spellRitual?: boolean;
+  spellConcentration?: boolean;
   description?: string;
   notes?: { title: string; text: string }[];
 }

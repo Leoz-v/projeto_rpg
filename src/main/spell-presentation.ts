@@ -1,3 +1,5 @@
+import { spellAreaDescription, spellTargetParts } from '../shared/spell-target-presentation';
+import { spellActivityFormula } from '../shared/spell-activity-formula';
 import type { Spell } from 'rules-engine/schemas';
 import { resolveSpellParts } from 'rules-engine/spells';
 import type { SpellPresentation } from '../shared/ipc';
@@ -48,17 +50,20 @@ export function presentSpell(spell: Spell, includeDefinition = false, npc?: { le
   return {
     level, ritual, concentration, school, castingTime, range, components,
     classNames: [...new Set(spell.classes.map(id => classes.find(entry => entry.id === id)?.name ?? id))],
-    ...(includeDefinition ? { definition: spell } : {}),
+    ...(includeDefinition ? { definition: spell } : { effectDeclarations: spell.resolution }),
     duration: spell.duration, body: spell.description,
     ...(spell.chatDescription === undefined ? {} : { chatDescription: spell.chatDescription }),
     ...(damageTypes.length ? { damageTypes } : {}),
     ...(npc ? { npcDamage: parts.flatMap(part => 'damage' in part ? part.damage.map(({dice,type})=>({dice,type})) : []) } : {}),
     ...(conditions.length ? { conditionReferences: conditions } : {}),
     ...(target !== undefined ? { target } : {}),
+    areaDescription:spellAreaDescription(spell.area),
+    targetParts:spellTargetParts(spell.resolution,npc?parts:undefined),
     ...(material ? { materials: material, ...(spell.materialRequirements?.length ? { materialRequirements: spell.materialRequirements } : {}) } : {}),
     ...(npc?.exemption ? { componentNote: npc.exemption === 'all' ? 'O bloco dispensa todos os componentes.' : 'O bloco dispensa componentes materiais.' } : {}),
-    resolutions: spell.resolution.map(part => ({
-      kind: part.kind, label: part.label, ...(part.kind === 'save' ? { saveAbility: part.ability } : {}),
-    })),
+    resolutions: spell.resolution.map((part, index) => {
+      const formula = spellActivityFormula(npc ? parts[index] : part);
+      return { kind: part.kind, label: part.label, ...(formula ? { formula } : {}), ...(part.kind === 'save' ? { saveAbility: part.ability } : {}) };
+    }),
   };
 }

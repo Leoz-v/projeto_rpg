@@ -440,6 +440,7 @@ export interface TidyConditionReference {
 /** Optional compendium presentation metadata; no inferred rules values. */
 export interface TidySpellPresentation {
   definition?: import('rules-engine/schemas').Spell;
+  effectDeclarations?: NonNullable<TidySpellPresentation['definition']>['resolution'];
   npcDamage?: readonly {dice:string;type:import('rules-engine/schemas').DamageType | import('rules-engine/schemas').DamageType[]}[];
   level?: number;
   classNames?: readonly string[];
@@ -463,7 +464,9 @@ export interface TidySpellPresentation {
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly TidyConditionReference[];
-  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
+  areaDescription?: string | undefined;
+  targetParts?: readonly import('../../../../shared/spell-target-presentation').SpellTargetPart[] | undefined;
+  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined; formula?: string | undefined }[];
 }
 export type ProgressionSourceKind = 'class' | 'subclass' | 'species' | 'background';
 export interface TidyProgressionSource {
@@ -704,6 +707,8 @@ export interface TidyItemActivity {
   type: string;
   activation?: string;
   damage?: string;
+  /** A spell uses its caster pool as a whole; not independent activity charges. */
+  spellUsesText?: string;
   save?: string;
   description?: string;
   /** Read-only authoritative usage snapshot supplied by the host. */
@@ -770,9 +775,29 @@ export interface TidyItemEffect {
   name: string;
   disabled?: boolean;
   summary?: string;
+  /** Duração textual de uma declaração nativa, sem criar configuração Foundry. */
+  durationText?: string | undefined;
+  /** Proveniência visual da declaração da magia, não um vínculo de efeito autônomo. */
+  sourceText?: string | undefined;
+  declarationCategory?: 'condition' | undefined;
+  /** Ícone nativo já distribuído, não artwork independente. */
+  iconName?: string | undefined;
   configuration?: TidyEffectConfiguration;
 }
 
+export interface TidySpellCastingProfile {
+  source: string;
+  ability: Ability;
+  saveDc: number;
+  attackBonus: number;
+}
+export interface TidySpellResourceRow {
+  label: string;
+  available?: number | undefined;
+  max?: number | undefined;
+  recovery?: string | undefined;
+  note?: string | undefined;
+}
 export interface TidyItemSheetData {
   inlineRollSource?: import('../../../../shared/protocol/inline-rolls').InlineRollSource;
   id: string;
@@ -803,6 +828,7 @@ export interface TidyItemSheetData {
   advancements?: readonly TidyItemAdvancement[];
   effects?: readonly TidyItemEffect[];
   /** Pure presentation of the resolved spell source; never a casting authority. */
+  spellTargetParts?: readonly import('../../../../shared/spell-target-presentation').SpellTargetPart[] | undefined;
   spellHeader?: {
     publication?: string | undefined;
     /** Base spell damage for a definition without an actor. */
@@ -811,6 +837,9 @@ export interface TidyItemSheetData {
     preparation?: boolean | undefined;
     pactCircle?: number | undefined;
     sourceItem?: string | undefined;
+    methodText?: string | undefined;
+    castingProfiles?: readonly TidySpellCastingProfile[] | undefined;
+    resourceRows?: readonly TidySpellResourceRow[] | undefined;
     uses?: { available?: number | undefined; max: number; recovery: string } | undefined;
     sharedUses?: { available?: number | undefined; max: number; recovery: string } | undefined;
   };

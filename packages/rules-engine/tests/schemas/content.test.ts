@@ -3,7 +3,7 @@ import { ActionSchema } from '../../src/schemas/action';
 import { DiceSchema, IdSchema, SKILLS } from '../../src/schemas/common';
 import { CreatureSchema } from '../../src/schemas/creature';
 import { ItemSchema } from '../../src/schemas/item';
-import { SpellSchema } from '../../src/schemas/spell';
+import { SpellSchema, StoredSpellSchema } from '../../src/schemas/spell';
 
 describe('primitives', () => {
   it('has the 18 SRD skills', () => {
@@ -227,6 +227,19 @@ describe('CreatureSchema', () => {
 });
 
 describe('SpellSchema', () => {
+  it('bounds declared and upcast target counts at every supported circle and cantrip tier', () => {
+    const base = { id: 'count_test', name: 'Test', level: 1, school: 'evocation', castingTime: 'Action', range: '60 feet', components: { verbal: true, somatic: true }, duration: 'Instantaneous', description: 'Test' };
+    const parse = (level: number, count: { base: number; perSlot?: number }, cantripUpgrade?: 'count') =>
+      SpellSchema.safeParse({ ...base, level, ...(cantripUpgrade ? { cantripUpgrade } : {}), resolution: [{ kind: 'attack', attackKind: 'ranged', count }] });
+    expect(parse(1, { base: 4, perSlot: 2 }).success).toBe(true);
+    expect(parse(1, { base: 5, perSlot: 2 }).success).toBe(false);
+    expect(parse(9, { base: 20 }).success).toBe(true);
+    expect(parse(9, { base: 21 }).success).toBe(false);
+    expect(parse(0, { base: 5 }, 'count').success).toBe(true);
+    expect(parse(0, { base: 6 }, 'count').success).toBe(false);
+    expect(StoredSpellSchema.safeParse({ ...base, resolution: [{ kind: 'attack', attackKind: 'ranged', count: { base: 21 } }] }).success).toBe(true);
+  });
+
   it('validates exact native feet aliases for reaction ranges without accepting qualified ranges', () => {
     const base={id:'reaction_test',name:'Reaction test',level:1,school:'evocation',castingTime:'1 reaction',
       duration:'Instantaneous',components:{verbal:true,somatic:false},description:'Test.',reaction:{kind:'successful_roll_interrupt'}};

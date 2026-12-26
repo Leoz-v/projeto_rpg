@@ -96,6 +96,7 @@ describe('monsterBlock', () => {
     expect(entry?.presentation?.body).toContain('Fire damage');
     expect(entry?.presentation?.classNames).toEqual(expect.arrayContaining(['Sorcerer', 'Wizard']));
     expect(entry?.presentation?.definition).toBeUndefined();
+    expect(entry?.presentation?.effectDeclarations).toMatchObject([{ kind: 'save', ability: 'dex' }]);
   });
   it('projects explicit component exceptions and structured target counts', () => {
     const block = monsterBlock(loadSrdCompendium(), 'adult_red_dragon');
@@ -104,6 +105,9 @@ describe('monsterBlock', () => {
     expect(fireball?.presentation?.materials).toBeUndefined();
     const scorchingRay = block?.spells.find(spell => spell.spellId === 'scorching_ray');
     expect(scorchingRay?.presentation?.target).toMatch(/ataques?/);
+    expect(fireball?.presentation).toMatchObject({areaDescription:'Esfera: 20 ft de raio',targetParts:[{kind:'save',mode:'targets'}]});
+    expect(scorchingRay?.presentation?.targetParts?.[0]).toMatchObject({mode:'attacks',base:3,perSlot:1});
+    expect(scorchingRay?.presentation?.targetParts?.[0]?.effective).toBeGreaterThanOrEqual(3);
   });
 
   it('gives the whole stat block with modifiers and saves', () => {

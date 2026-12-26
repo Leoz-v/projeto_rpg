@@ -24,6 +24,8 @@ import { HomebrewWindow } from './content/HomebrewHub';
 import { CompendiumResultRow } from './CompendiumSheetDrop';
 import { EntryContextMenu, type ContextMenuState } from './EntryContextMenu';
 import { Icon } from './Icon';
+import { spellCastingDisplay } from '../spell-casting-fields';
+import { GameIcon } from '../tidy/quadrone/components/GameIcon';
 import { clearActiveMapDrag, startMapDrag } from './map-drag';
 
 type IconName = ComponentProps<typeof Icon>['name'];
@@ -803,7 +805,10 @@ function Library({
               const origin = entry.source === 'srd' ? 'srd' : entry.studioRevision || entry.imported ? 'book' : 'homebrew';
               const badgeText = (origin === 'srd' ? 'SRD' : origin === 'book' ? (entry.studioRevision?'Livro':'Importado') : 'Homebrew')+(entry.campaignEdited?' · Editado':'');
               const thumb = entry.tokenImage ?? entry.image;
-              const quickFacts = entry.facts.slice(0, 2).join(' · ');
+              const school = SPELL_SCHOOL_OPTIONS.find(([key]) => key === entry.spellSchool)?.[1];
+              const quickFacts = entry.category === 'spells' && school
+                ? [entry.facts[0], school, spellCastingDisplay('castingTime',entry.facts[1]), entry.spellRitual ? 'Ritual' : undefined, entry.spellConcentration ? 'Concentração' : undefined].filter(Boolean).join(' · ')
+                : entry.facts.slice(0, 2).join(' · ');
 
               return (
                 <CompendiumResultRow
@@ -838,12 +843,12 @@ function Library({
                     {thumb ? (
                       <img src={thumb} alt="" draggable={false} />
                     ) : (
-                      <Icon name={categoryIcon(entry)} />
+                      entry.spellSchool ? <GameIcon name={entry.spellSchool} className="compendium-spell-school" /> : <Icon name={categoryIcon(entry)} />
                     )}
                   </span>
                   <span className="compendium-entry-label">
                     <strong>{entry.name}</strong>
-                    <small>{quickFacts ? `${entry.kind} · ${quickFacts}` : entry.kind}</small>
+                    <small>{entry.category === 'spells' && school ? quickFacts : quickFacts ? `${entry.kind} · ${quickFacts}` : entry.kind}</small>
                   </span>
                   <span className="compendium-source-badge" data-origin={origin}>{badgeText}</span>
                 </CompendiumResultRow>

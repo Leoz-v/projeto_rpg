@@ -42,7 +42,7 @@ import { alreadyChanged, recheckAttack } from './roll-reactions';
 import { redactEntry } from './visibility';
 import { CampaignDiceFormulaSchema, isReactionCastingTime, spellReactionProfile, type Ability, type Shape, type Spell, type Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
-import { concentrationMatchesCast, type Concentration, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
+import { MAX_SAVE_TARGETS, concentrationMatchesCast, type Concentration, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll, traitsOf } from './monster-traits';
@@ -198,6 +198,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     campaignDice: ctx.deps.rng,
   });
   const parts = meta?.transmute !== undefined ? transmuteParts(boosted.parts, meta.transmute) : boosted.parts;
+  if (parts.some(part => part.count !== undefined && (!Number.isSafeInteger(part.count) || part.count < 1 || part.count > MAX_SAVE_TARGETS))) throw violation('Quantidade de alvos/aplicações da magia inválida (máximo 20)');
   // Reject missing dice before committing a slot or use, even when the effect is applied later.
   for (const part of parts) {
     const formulas = part.kind === 'heal' ? [part.healing] : 'damage' in part && Array.isArray(part.damage) ? part.damage.map(group => group.dice) : [];
@@ -640,6 +641,7 @@ function monsterCast(
   const base = ctx.entryBase(playerId);
   const concentrationOps = concentration ? concentrateToken(ctx, playerId, current, spell, base.id) : [];
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: 1, modifier: known.modifier });
+  if (parts.some(part => part.count !== undefined && (!Number.isSafeInteger(part.count) || part.count < 1 || part.count > MAX_SAVE_TARGETS))) throw violation('Quantidade de alvos/aplicações da magia inválida (máximo 20)');
   const castOps: PatchOp[] = [
     ctx.appendChat({
       kind: 'spell_cast',

@@ -201,6 +201,9 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await damage.getByLabel('Dados', { exact: true }).fill('9d6');
   await damage.getByLabel('Somar modificador de conjuração', { exact: true }).check();
   await sheet.screenshot({path:info.outputPath('spell-activity-expanded-light.png')});
+  await sheet.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
+  await expect(resolution.locator('.native-declaration-row > .tidy-table-cell[data-tidy-column-key="formulas"]').first()).toHaveText('9d6 + mod.');
+  await expect(resolution.getByRole('button',{name:/^Usar /})).toHaveCount(0);
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({
     revision: 2, definition: { classes: ['cleric', 'wizard'], animation: { motion: 'impact_only', look: 'cold', color: '#00ff80' }, resolution: [{kind:'save',damage:[{dice:'9d6',type:'fire',perSlot:'1d6',addModifier:true}]}] },
@@ -255,6 +258,14 @@ test('spell casting selectors edit canonical native strings and preserve importe
   const sheet=gm.page.getByRole('dialog',{name:'Rito das estrelas',exact:true});
   const editor=sheet.getByRole('region',{name:'Editar magia',exact:true});
   await expect(editor.getByLabel('Tempo de conjuração',{exact:true})).toHaveValue('reaction');
+  await expect(editor.getByLabel('Gatilho da reação',{exact:true})).toHaveAttribute('placeholder','Gatilho da reação');
+  const scroll=editor.locator('.spell-definition-scroll');
+  const footer=editor.locator('.native-definition-controls');
+  await expect(scroll).toBeVisible();
+  await editor.getByLabel('Gatilho da reação',{exact:true}).scrollIntoViewIfNeeded();
+  const bodyRect=await scroll.boundingBox();
+  const footerRect=await footer.boundingBox();
+  expect(bodyRect&&footerRect&&bodyRect.y+bodyRect.height<=footerRect.y+1).toBe(true);
   await expect(editor.getByLabel('Gatilho da reação',{exact:true})).toHaveValue('when a star falls');
   await expect(editor.getByLabel('Alcance — quantidade',{exact:true})).toHaveValue('60');
   await expect(editor.getByLabel('Duração — quantidade',{exact:true})).toHaveValue('10');
@@ -831,4 +842,90 @@ test('definition editor localizes advanced choices without changing native ident
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {}).find(entry => entry.definition.id === 'homebrew_locale_kit')).toMatchObject({
     revision: 2, definition: { name: 'Original Kit', description: 'Original source text.', effects: [{ type: 'flat_bonus', target: 'skill.sleight_of_hand', value: 2 }] },
   });
+});
+
+
+test('spell details edit per-part target counts and map template fields without losing resolution', async ({hostedTable:{gm}},info)=>{
+  await openTool(gm,'Compêndio');
+  await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
+  await createHomebrewDraft(gm,'spell','Explosão dirigida','Fireball');
+  const win=gm.page.getByRole('dialog',{name:'Homebrew',exact:true});
+  await win.getByRole('button',{name:'Editar: Explosão dirigida',exact:true}).click();
+  const sheet=gm.page.getByRole('dialog',{name:'Explosão dirigida',exact:true});
+  const editor=sheet.getByRole('region',{name:'Editar magia',exact:true});
+  const target=editor.getByRole('group',{name:'Alvos: Salvaguarda',exact:true});
+  const area=editor.getByRole('region',{name:'Área de efeito',exact:true});
+  await expect(area.getByLabel('Forma da área',{exact:true})).toHaveValue('sphere');
+  await expect(area.getByLabel('Raio (ft)',{exact:true})).toHaveValue('20');
+  await target.getByRole('checkbox',{name:'Limitar alvos',exact:true}).check();
+  await target.getByLabel('Máximo de alvos',{exact:true}).fill('21');
+  await expect(editor.getByRole('button',{name:'Salvar',exact:true})).toBeDisabled();
+  await target.getByLabel('Máximo de alvos',{exact:true}).fill('3');
+  await target.getByLabel('+ por círculo acima',{exact:true}).fill('3');
+  await expect(editor.getByRole('button',{name:'Salvar',exact:true})).toBeDisabled();
+  await expect(target.getByText('Quantidade escalada excede o limite de 20 alvos/aplicações')).toBeVisible();
+  await target.getByLabel('+ por círculo acima',{exact:true}).fill('1');
+  await area.getByLabel('Quantidade de áreas',{exact:true}).selectOption('2');
+  await area.getByLabel('Forma da área',{exact:true}).selectOption('cylinder');
+  await expect(area.getByLabel('Raio (ft)',{exact:true})).toHaveValue('20');
+  await expect(area.getByLabel('Quantidade de áreas',{exact:true})).toHaveValue('2');
+  await area.getByLabel('Altura (ft)',{exact:true}).fill('30');
+  await expect(area.getByText('A altura é descritiva', {exact:false})).toBeVisible();
+  await area.getByLabel('Forma da área',{exact:true}).selectOption('line');
+  await expect(area.getByLabel('Quantidade de áreas',{exact:true})).toHaveCount(0);
+  await area.getByLabel('Comprimento (ft)',{exact:true}).fill('60');
+  await area.getByLabel('Largura (ft)',{exact:true}).fill('7');
+  await expect(editor.getByRole('button',{name:'Salvar',exact:true})).toBeDisabled();
+  await area.getByLabel('Largura (ft)',{exact:true}).fill('10');
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  const record=async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.definition.name==='Explosão dirigida');
+  await expect.poll(record).toMatchObject({revision:2,definition:{area:{shape:'line',length:60,width:10},resolution:[{kind:'save',count:{base:3,perSlot:1},damage:[{dice:'8d6'}]}]}});
+  await area.scrollIntoViewIfNeeded();
+  await sheet.screenshot({path:info.outputPath('spell-target-area-editor.png')});
+  await area.getByLabel('Forma da área',{exact:true}).selectOption('');
+  await target.getByRole('checkbox',{name:'Limitar alvos',exact:true}).uncheck();
+  await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+  await expect.poll(async()=>{const r=await record();return r?.kind==='spell'?{area:r.definition.area,count:r.definition.resolution[0]?.count}:null;}).toEqual({area:undefined,count:undefined});
+});
+
+
+test('spell Effects edits native activity declarations and shows them in play mode', async ({ hostedTable: { gm } }, info) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await createHomebrewDraft(gm, 'spell', 'Proteção revisada', 'Shield of Faith');
+  const hub = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await hub.getByRole('button', { name: 'Editar: Proteção revisada', exact: true }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Proteção revisada', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar magia', exact: true });
+  await editor.getByRole('tab', { name: /^Efeitos/ }).click();
+  const panel = editor.locator('.tidy-tab[data-tab="effects"]');
+  const effects = panel.getByRole('region', { name: 'Efeitos', exact: true });
+  await effects.getByRole('button', { name: 'Bônus fixo', exact: true }).click();
+  await effects.getByRole('spinbutton', { name: 'Valor', exact: true }).fill('3');
+  await expect(editor.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
+  await sheet.screenshot({path:info.outputPath('spell-effects-editor.png')});
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  const record = async () => Object.values((await stateOf(gm)).content ?? {}).find(entry => entry.definition.name === 'Proteção revisada');
+  await expect.poll(record).toMatchObject({ revision: 2, definition: { resolution: [{ kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] }] } });
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
+  const row = panel.getByRole('button', { name: /^Bônus fixo/ });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(panel.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('CA');
+  await expect(panel.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('3');
+  await expect(panel.getByRole('button', { name: 'Criar efeito' })).toHaveCount(0);
+  await sheet.screenshot({path:info.outputPath('spell-effects-play.png')});
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await panel.getByLabel('Nova parte de efeito').selectOption('condition');
+  await panel.getByRole('button', { name: 'Adicionar parte de efeito', exact: true }).click();
+  const conditions = panel.getByRole('region', { name: 'Efeitos: Condições', exact: true });
+  await conditions.getByRole('checkbox', { name: 'Invisível', exact: true }).check();
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(record).toMatchObject({ revision: 3, definition: { resolution: [
+    { kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] },
+    { kind: 'condition', label: 'Condições', conditions: ['invisible'] },
+  ] } });
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
+  await expect(panel.getByRole('button', { name: /^Invisível/ })).toBeVisible();
+
 });

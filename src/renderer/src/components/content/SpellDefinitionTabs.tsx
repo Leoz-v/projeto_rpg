@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SpellComponentGrid, SpellDetailSection, SpellDetailValue } from '../../tidy/quadrone/sheets/item/SpellDetailsLayout';
 import { SchemaField } from './SchemaForm';
+import { SpellTargetAreaFields } from './SpellTargetAreaFields';
 import { SpellCastingField } from './SpellCastingFields';
 import { changeDurationConcentration } from '../../spell-casting-fields';
 import { DeclarationSummary, DeclarationTable, NativeDeclarationEditor } from './NativeDeclarationEditor';
@@ -101,7 +102,7 @@ export function SpellDefinitionDetails(props:Props) {
     <SpellDetailSection title="Conjuração">
       <fieldset disabled={locked} className="spell-field-controls">{(['castingTime','range','duration'] as const).map(key=><SpellCastingField key={key} field={key} label={key==='range'?'Alcance':fieldLabel(key)} id={idPrefix+'-'+key} value={typeof source[key]==='string'?source[key]:''} change={next=> { change({...source,[key]:next,...(key==='duration'&&next==='Instantaneous'?{concentration:false}:{})}); }} disabled={locked} preview={preview} concentration={source.concentration===true} issues={issues.get(key)}/>)}</fieldset>
     </SpellDetailSection>
-    {(!preview||source.area!==undefined)&&<SpellDetailSection title="Alvos e área"><OptionalSpellField {...props} field="area"/></SpellDetailSection>}
+    <SpellTargetAreaFields {...props}/>
     {extra.length>0&&<SpellDetailSection title="Outros detalhes">{extra.map(key=><OptionalSpellField key={key} {...props} field={key}/>)}</SpellDetailSection>}
   </div>;
 }
@@ -110,7 +111,8 @@ export function SpellDefinitionActivities(props:Props) {
   const fields=['reaction','cantripUpgrade','animation','summon','shape'].filter(key=>shape.properties?.[key]&&(!preview||source[key]!==undefined));
   const configured=fields.some(key=>source[key]!==undefined||[...issues.keys()].some(issue=>issue===key||issue.startsWith(key+'.')));
   return <div className="spell-activities-layout">
-    {shape.properties?.resolution&&<DeclarationTable node={shape.properties.resolution} root={root} value={source.resolution} path={['resolution']} change={next=> { change({...source,resolution:next}); }} disabled={disabled} issues={issues} idPrefix={idPrefix} preview={preview} spellActivities/>}
+    <p className="hint">Configure condições, bônus, efeitos por círculo e duração na aba Efeitos.</p>
+    {shape.properties?.resolution&&<DeclarationTable node={shape.properties.resolution} root={root} value={source.resolution} path={['resolution']} change={next=> { change({...source,resolution:next}); }} disabled={disabled} issues={issues} idPrefix={idPrefix} preview={preview} spellActivities spellCastingTime={typeof source.castingTime==='string'?source.castingTime:undefined}/>}
     {!!fields.length&&<details className="spell-advanced-activities" open={configured||undefined}><summary>Configuração adicional da magia</summary><div className="spell-advanced-body">
       {fields.map(key=><OptionalSpellField key={key} {...props} field={key}/>)}
     </div></details>}

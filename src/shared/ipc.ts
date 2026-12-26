@@ -1,3 +1,4 @@
+import type { SpellTargetPart } from './spell-target-presentation';
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { HomebrewImport } from './homebrew-file';
 import type { MonsterEnvironmentRow, RollTableFile } from './roll-tables';
@@ -396,6 +397,8 @@ export interface SpellPresentation {
   publication?: string;
   /** Definição usada somente para pré-visualizar escolhas; o Host recalcula a magia. */
   definition?: Spell;
+  /** Declarações de resolução para a ficha de referência NPC, sem conceder conjuração. */
+  effectDeclarations?: Spell['resolution'];
   level: number;
   ritual: boolean;
   concentration: boolean;
@@ -416,7 +419,9 @@ export interface SpellPresentation {
   body?: string;
   chatDescription?: string;
   conditionReferences?: readonly SheetConditionReference[];
-  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
+  areaDescription?: string | undefined;
+  targetParts?: readonly SpellTargetPart[] | undefined;
+  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined; formula?: string | undefined }[];
 }
 
 /** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */

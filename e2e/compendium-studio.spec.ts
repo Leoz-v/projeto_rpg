@@ -272,6 +272,41 @@ test('active artwork is visible to players and creature tokens use packaged vari
   await expect.poll(() => tokenOf(player, 'Painted creature')).toMatchObject({ npcPortrait: portrait, image: token?.image });
 });
 
+test('first edit of an active Studio spell preserves its published SVG portrait', async ({ hostedTable: { gm } }) => {
+  const manifest = resolve('src/main/compendium-studio/fixtures/v2-artwork/manifest.json');
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, manifest);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Importar', exact: true }).click();
+  const studio = gm.page.getByRole('region', { name: 'Compendium Studio', exact: true });
+  await studio.getByRole('button', { name: /Escolher pacote/ }).click();
+  await studio.getByRole('button', { name: 'Instalar na biblioteca local' }).click();
+  await expect(studio.getByText('Revisão instalada: fixture · 1.0.0')).toBeVisible();
+  await studio.getByRole('button', { name: /Abrir em Pacotes/ }).click();
+  await gm.page.getByRole('region', { name: 'Biblioteca de pacotes instalados' }).getByRole('button', { name: 'Ativar pacote na campanha' }).click();
+  await confirm(gm,'Ativar');
+  await expect.poll(async()=> (await stateOf(gm)).compendiumPackages?.length).toBe(1);
+  await gm.page.getByRole('dialog', { name: 'Importar e pacotes', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
+  const library=gm.page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await library.getByRole('button',{name:'Ver todas as entradas'}).click();
+  await library.getByLabel('Buscar no compêndio').fill('Sample spell');
+  const card=library.getByRole('list',{name:'Entradas do compêndio'}).locator('.compendium-sheet-card').filter({hasText:'Sample spell'});
+  await card.dblclick();
+  const reference=gm.page.getByRole('dialog',{name:'Sample spell',exact:true});
+  const image=reference.locator('.item-image-container img');
+  const src=await image.getAttribute('src');
+  if (!src) throw new Error('Missing source portrait');
+  expect(src).toMatch(/^vtt-asset:/);
+  await reference.getByRole('button',{name:'Ações da definição da magia',exact:true}).click();
+  await gm.page.getByRole('menuitem',{name:'Editar entrada',exact:true}).click();
+  const edit=gm.page.getByRole('dialog',{name:'Sample spell',exact:true}).filter({has:gm.page.getByRole('region',{name:'Editar magia',exact:true})});
+  await expect(edit.locator('.item-image-container img')).toHaveAttribute('src',src);
+  await edit.getByRole('button',{name:'Fechar ficha'}).click();
+  await expect(reference.locator('.item-image-container img')).toHaveAttribute('src',src);
+  expect(Object.values((await stateOf(gm)).content??{})).toHaveLength(0);
+});
+
 test('GM reads verified journal artwork and returns from a linked entry', async ({ hostedTable: { gm } }) => {
   const root = test.info().outputPath('illustrated');
   await cp(resolve('src/main/compendium-studio/fixtures/v2-artwork'), root, { recursive: true });

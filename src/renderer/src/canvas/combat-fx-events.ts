@@ -140,12 +140,12 @@ type FxSnapshot<T extends Seen> = LiveSnapshot<T> & { state: { templates: Templa
  * both; actions and items have no such link, but an instant area leaves the map
  * in the same change that resolves it.
  */
-function templateOf(entry: ChatEntry & { spellOf?: SpellOf | undefined }, mapId: string, before: Templates, after: Templates): AreaTemplate | undefined {
+function templatesOf(entry: ChatEntry & { spellOf?: SpellOf | undefined }, mapId: string, before: Templates, after: Templates): AreaTemplate[] {
   const here = Object.values(before).filter((t) => t.mapId === mapId);
-  const own = here.find((t) => t.source && 'entryId' in t.source && t.source.entryId === entry.spellOf?.entryId && t.source.part === entry.spellOf.part);
-  if (own) return own;
+  const own = here.filter((t) => t.source && 'entryId' in t.source && t.source.entryId === entry.spellOf?.entryId && t.source.part === entry.spellOf.part);
+  if (own.length) return own;
   const settled = here.filter((t) => t.source && !('entryId' in t.source) && !after[t.id]);
-  return settled.length === 1 ? settled[0] : undefined;
+  return settled.length === 1 ? settled : [];
 }
 
 /** The type that did most of the damage behind an entry, when this viewer received it. */
@@ -231,12 +231,15 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
       const look = lookOf(type, spell?.chosen, ARCANE);
       const motion = spell?.chosen?.motion && MOTIONS[spell.chosen.motion];
       if (motion === 'words') continue;
-      const template = templateOf(entry, mapId, before.state.templates, state.templates);
+      const templates = templatesOf(entry, mapId, before.state.templates, state.templates);
       // An area that stays breaks out once; later saves in it only touch who made them.
-      const again = template?.lasting && before.state.chat.some((e) => e.kind === 'save_roll' && e.spellOf !== undefined
+      const again = before.state.chat.some((e) => e.kind === 'save_roll' && e.spellOf !== undefined
         && e.spellOf.entryId === entry.spellOf?.entryId && e.spellOf.part === entry.spellOf.part);
-      const shape = template && !again ? shapeOf(template, before.state.tokens) : undefined;
-      if (template && shape) {
+      let drewArea = false;
+      for (const template of templates) {
+        const shape = template.lasting && again ? undefined : shapeOf(template, before.state.tokens);
+        if (!shape) continue;
+        drewArea = true;
         const caster = entry.actorName === UNKNOWN_ACTOR ? undefined : template.fromTokenId ?? casterOf(spell?.cast);
         const thrown = shape.shape === 'circle' && seen(caster) && (motion ? FLIES.has(motion) : template.area.shape === 'sphere');
         events.push({
@@ -246,8 +249,8 @@ export function deriveCombatFx<T extends Seen>(before: FxSnapshot<T>, after: FxS
           // Layers can also be drawn on who cast it.
           ...((thrown || look.design?.advanced) && caster !== undefined && seen(caster) ? { sourceTokenId: caster } : {}),
         });
-        continue;
       }
+      if (drewArea) continue;
       for (const result of entry.results) {
         if (result.success && entry.onSuccess === 'none') continue;
         const caster = motion === undefined || (motion === 'burst' && !spell?.chosen?.design?.advanced) || entry.actorName === UNKNOWN_ACTOR ? undefined : casterOf(spell?.cast);

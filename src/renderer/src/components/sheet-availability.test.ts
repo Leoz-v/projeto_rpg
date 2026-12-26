@@ -1,7 +1,7 @@
 import type { DerivedSheet, SheetFeatureUse } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import type { SessionCharacter, SessionState } from '../../../shared/protocol';
-import { featureActivityAvailable, spellRowAvailable, waysToCast, wildShapeAvailable } from './sheet-availability';
+import { featureActivityAvailable, spellRowAvailable, waysToCast, waysToCastFromSource, wildShapeAvailable } from './sheet-availability';
 
 const character = { id:'aria', name:'Aria', adjustments:[], form:null, spellSlotsSpent:{byLevel:{1:0},pact:0}, resourcesSpent:{},
   deathSaves:{dead:false}, conditions:{active:[]}, marks:{}, inventory:{items:[]} } as unknown as SessionCharacter;
@@ -24,6 +24,16 @@ describe('live availability for the Tidy Host bridge',()=>{
     expect(spellRowAvailable(sheet,character,{id:'entangle',sourceKey:'spell:class:druid'})).toBe(true);
     expect(spellRowAvailable(sheet,exhausted,{id:'entangle',sourceKey:'spell:class:druid'})).toBe(false);
     expect(waysToCast({...sheet,spellcasting:{...sheet.spellcasting,pactSlots:{level:2,count:1}}}, exhausted, 'entangle').map(way=>way.key)).toEqual(['pact']);
+  });
+  it('keeps the available free and slot routes with their exact source, including a mixed grant',()=>{
+    const mixed = {...sheet,spellcasting:{...sheet.spellcasting,
+      granted:[{spellId:'entangle',ability:'cha' as const,saveDc:12,attackBonus:4,uses:'at_will' as const,source:{name:'Gift: Moon',id:'gift',kind:'feat' as const}}],
+      castable:[{spellId:'entangle',level:1,slots:true,ritual:false,free:'at_will' as const,concentration:true,casters:[{ability:'wis' as const},{ability:'cha' as const}]} as DerivedSheet['spellcasting']['castable'][number]],
+    }};
+    expect(waysToCastFromSource(mixed,character,'entangle','spell:class:druid').map(w=>w.key)).toEqual(['slot-1']);
+    expect(waysToCastFromSource(mixed,character,'entangle','spell:grant:Gift: Moon').map(w=>w.key)).toEqual(['free']);
+    expect(waysToCastFromSource(mixed,exhausted,'entangle','spell:class:druid')).toEqual([]);
+    expect(waysToCastFromSource(mixed,exhausted,'entangle','spell:grant:Gift: Moon').map(w=>w.key)).toEqual(['free']);
   });
   it('uses current resource balances, rest membership, and the real Wild Shape pool',()=>{
     const featureSheet = {...sheet,featureUses:[use]};

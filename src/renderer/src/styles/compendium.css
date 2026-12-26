@@ -274,6 +274,11 @@
   display: block;
 }
 
+.compendium-card-token .compendium-spell-school {
+  width: 21px;
+  height: 21px;
+}
+
 .compendium-card-token .line-icon {
   font-size: 1rem;
 }

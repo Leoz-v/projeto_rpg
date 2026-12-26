@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MonsterSpellEntry } from '../host-api';
-import { npcMatchesSpellFilters, npcSpellcastingProfiles, npcSpellReference, npcSpellRoll, npcSpellTime } from './npc-spell-presentation';
+import { npcSpellChatMessage, npcMatchesSpellFilters, npcSpellcastingProfiles, npcSpellReference, npcSpellRoll, npcSpellTime } from './npc-spell-presentation';
 import { npcSpellRows } from './NpcStatblockTables';
 
 const base: MonsterSpellEntry = {
@@ -31,4 +31,26 @@ describe('NPC spellbook presentation', () => {
     expect(npcSpellRows([base, other])).toHaveLength(2);
     expect(npcSpellcastingProfiles([base, other, base])).toHaveLength(2);
   });
+});
+it('projects a formula for the particular part, and retains a casting row for manual spells',()=>{
+  const structured={...base,presentation:{...base.presentation,resolutions:[{kind:'save',saveAbility:'dex',formula:'9d6'}]}};
+  expect(npcSpellReference(structured,'token').activities).toMatchObject([{type:'save',damage:'9d6'}]);
+  expect(npcSpellReference({...base,presentation:{...base.presentation,resolutions:[]}},'token').activities).toMatchObject([{type:'cast',name:'Conjurar magia'}]);
+});
+
+it('shows native declared spell effects in NPC reference windows without independent active effect controls', () => {
+  const entry: MonsterSpellEntry = { ...base, presentation: { ...base.presentation,
+    duration: '1 minute', effectDeclarations: [{ kind: 'condition', conditions: ['invisible'], conditionsEnd: 'caster_turn_end' }] } };
+  expect(npcSpellReference(entry, 'token').effects).toMatchObject([{ name: 'Invisível', durationText: 'Fim do próximo turno do conjurador', declarationCategory: 'condition' }]);
+  expect(npcSpellReference(entry, 'token').effects?.[0]?.configuration).toBeUndefined();
+});
+
+it('shares the same visible spell metadata from NPC rows and the reference, never block notes', () => {
+  const entry: MonsterSpellEntry = {...base, note:'Private block note', action:{id:'quick',name:'Quick magic'},
+    activation:'bonus_action', presentation:{...base.presentation,range:'150 feet',chatDescription:'Short public prose'}};
+  expect(npcSpellChatMessage(entry)).toBe('Magia: Fireball\n\n4º círculo · Bonus Action · 150 feet · V, S, M\n\nShort public prose');
+  expect(npcSpellChatMessage({...entry,presentation:{...base.presentation,chatDescription:' '}})).toContain('Fire spreads.');
+  expect(npcSpellChatMessage(entry)).not.toContain('Private block note');
+  expect(npcSpellReference(entry,'token').chatDescription).toBe('Short public prose');
+  expect(npcSpellReference(base,'token').chatDescription).toBeUndefined();
 });

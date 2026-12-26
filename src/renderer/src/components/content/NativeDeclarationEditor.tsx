@@ -1,4 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { visibleItemColumns } from '../../tidy/quadrone/components/TidyItemTable';
+import { useResizeWidth } from '../../tidy/quadrone/components/QuadronePrimitives';
+import { ACTIVITY_COLUMNS, activityColumnStyle } from '../../tidy/quadrone/sheets/item/activity-columns';
+import { spellCastingDisplay } from '../../spell-casting-fields';
+import { spellActivityFormula } from '../../../../shared/spell-activity-formula';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GameIcon } from '../../tidy/quadrone/components/GameIcon';
 import { activityIcon } from '../../tidy/quadrone/sheets/item/activity-table-presentation';
 import { useTabPanelActive } from '../../tidy/quadrone/components/TidyPersistentTab';
@@ -8,6 +13,7 @@ import { TooltipButton } from '../../tidy/quadrone/tooltips/TooltipButton';
 import { useTidySettings } from '../../tidy/quadrone/settings/store';
 import type { ItemSummary } from '../../../../shared/ipc';
 import { referenceChoice } from './references';
+import { spellActivityWithoutEffects, spellEffectFields } from './spell-effect-fields';
 import { fieldLabel, valueLabel, variantLabel } from './labels';
 import { SchemaField } from './SchemaForm';
 import { canDuplicateDeclaration, declarationBadge, declarationGroups, declarationIcon, declarationSummaryEntries, declarationSummaryLabel, declarationTitle, declarationValueLabel, initialDeclaration, isDeclarationList, isTextDeclarationUnion, objectVariants, seedDeclarationIds, switchDeclaration } from './declaration-layout';
@@ -29,7 +35,7 @@ function FieldErrors({issues,path,idPrefix}: Pick<DeclarationProps,'issues'|'pat
 
 /** Native configuration for actual rule declarations. The same schema supplies
  * the controls, required fields, defaults, references and variant discriminators. */
-export function NativeDeclarationEditor(props: DeclarationProps & { label: string; bare?: boolean }) {
+export function NativeDeclarationEditor(props: DeclarationProps & { label: string; bare?: boolean; omitFields?: readonly string[] }) {
   const {node,root,value,change,disabled,issues,idPrefix,path,label,bare}=props;
   const shape=resolve(node,root);
   if(isDeclarationList(shape,root)) return <DeclarationTable {...props}/>;
@@ -62,7 +68,7 @@ export function NativeDeclarationEditor(props: DeclarationProps & { label: strin
   return <SchemaField node={node} root={root} value={value} path={path} label={label} issues={issues} idPrefix={idPrefix} onChange={change} bare={bare}/>;
 }
 
-function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path,label,bare,skip,suppressRootErrors}: DeclarationProps & {label:string;bare?:boolean;skip?:string|undefined;suppressRootErrors?:boolean}) {
+function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path,label,bare,skip,suppressRootErrors,omitFields}: DeclarationProps & {label:string;bare?:boolean;skip?:string|undefined;suppressRootErrors?:boolean;omitFields?:readonly string[]}) {
   const object=isObject(value)?value:{};
   const equipmentRow = node.properties?.itemId !== undefined && node.properties.quantity !== undefined && node.properties.variantId !== undefined && node.properties.baseItemId !== undefined;
   const itemId = equipmentRow && typeof object.itemId === 'string' ? object.itemId : undefined;
@@ -76,7 +82,7 @@ function DeclarationObject({node,root,value,change,disabled,issues,idPrefix,path
   const selected = item?.id === itemId ? item : null;
   return <fieldset className="native-declaration-config" disabled={disabled}>
     {!bare&&<legend>{label}</legend>}
-    {declarationGroups(node,root,skip).map(group=><section className="definition-config-section" key={group.title}>
+    {declarationGroups(node,root,skip).map(group=>({...group,keys:group.keys.filter(key=>!omitFields?.includes(key))})).filter(group=>group.keys.length>0).map(group=><section className="definition-config-section" key={group.title}>
       <h4 className="definition-config-heading">{group.title}</h4>
       <div className="definition-config-fields">{group.keys.map(key=>{
         const original=node.properties?.[key];
@@ -143,7 +149,7 @@ export function DeclarationSummary({value,node,root,field}: {value:JsonValue;nod
 
 /** Expandable Quadrone rows for nested grants, effects, spell parts, options,
  * and item declarations; no Foundry advancement or activity is fabricated. */
-export function DeclarationTable({node,root,value,change,disabled,issues,idPrefix,path,preview=false,spellActivities=false}: DeclarationProps & {preview?:boolean;spellActivities?:boolean}) {
+export function DeclarationTable({node,root,value,change,disabled,issues,idPrefix,path,preview=false,spellActivities=false,spellCastingTime}: DeclarationProps & {preview?:boolean;spellActivities?:boolean;spellCastingTime?:string | undefined}) {
   const list=Array.isArray(value)?value:EMPTY_DECLARATIONS;
   const schema=resolve(node,root);
   const child=itemsOf(schema);
@@ -154,10 +160,18 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
   const [adding,setAdding]=useState(false);
   const [epoch,setEpoch]=useState(0);
   const [tableOpen,setTableOpen]=useState(true);
+  const tableRef=useRef<HTMLElement>(null);
+  const width=useResizeWidth(tableRef);
   const active=useTabPanelActive();
   const {openMenu}=useTidyContextMenu();
   const {useContextMenu}=useTidySettings();
   const editable=!disabled&&!preview&&active;
+  const rootFont=typeof document==='undefined'?16:parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+  const actionsWidth=preview?(useContextMenu?2:0):useContextMenu?2:8;
+  const columns=spellActivities?visibleItemColumns(ACTIVITY_COLUMNS,width,rootFont,actionsWidth,10):[];
+  const wrapActions=(children:ReactNode,header=false)=>spellActivities
+    ? <div className={(header?'tidy-table-header-cell header-cell-actions':'tidy-table-cell tidy-table-actions')+' declaration-spell-actions'} style={activityColumnStyle(actionsWidth)}>{children}</div>
+    : children;
   const current=useRef({list,change,editable});
   useLayoutEffect(()=>{
     current.current={list,change,editable};
@@ -183,11 +197,12 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
     if(!editable||full) return;
     change([...list,seed(initialDeclaration(variant,root),path)]);setExpanded(list.length);setAdding(false);
   };
-  return <section className={`tidy-table declaration-table${spellActivities?' spell-native-activities':''}`} aria-label={title}>
+  return <section ref={spellActivities?tableRef:undefined} className={`tidy-table declaration-table${spellActivities?' spell-native-activities':''}`} aria-label={title}>
     <header className="tidy-table-header-row theme-dark">
       <div className="tidy-table-header-cell header-label-cell primary"><h3>{spellActivities?<button type="button" className="unbutton spell-activity-heading" aria-expanded={tableOpen} onClick={()=> { setTableOpen(v=>!v); }}><i className={'fas fa-chevron-'+(tableOpen?'down':'right')} aria-hidden="true"/> Atividades <span className="table-header-count">{list.length}</span></button>:<>{title} <span className="table-header-count">{list.length}</span></>}</h3></div>
-      {!preview&&<TooltipButton type="button" className="button button-borderless button-icon-only" title={'Adicionar em '+title} aria-label={'Adicionar em '+title}
-        disabled={!editable||!child||full} onClick={()=>{if(!child)return;setTableOpen(true);if(choices)setAdding(v=>!v);else add(child);}}><i className="fas fa-plus" aria-hidden="true"/></TooltipButton>}
+      {columns.map(column=><div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}>{column.label}</div>)}
+      {wrapActions(!preview&&<TooltipButton type="button" className="button button-borderless button-icon-only" title={'Adicionar em '+title} aria-label={'Adicionar em '+title}
+        disabled={!editable||!child||full} onClick={()=>{if(!child)return;setTableOpen(true);if(choices)setAdding(v=>!v);else add(child);}}><i className="fas fa-plus" aria-hidden="true"/></TooltipButton>,true)}
     </header>
     {tableOpen&&adding&&editable&&choices&&!full&&<div className="definition-create-row">
       <label>Tipo a adicionar<select aria-label="Tipo a adicionar" value="" onChange={e=>{const variant=choices.variants[Number(e.target.value)];if(e.target.value!==''&&variant)add(variant);}}>
@@ -203,6 +218,7 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
         const label=declarationTitle(row,child,root,index);
         const badges=declarationBadge(row).filter(badge=>badge!==label);
         const duplicable=!full&&canDuplicateDeclaration(row);
+        const values:Record<string,string|undefined>={uses:undefined,time:spellCastingDisplay('castingTime',spellCastingTime),formulas:spellActivityFormula(row)};
         const actions:ContextMenuItem[]=[
           {id:'edit',label:'Editar configuração',icon:'fas fa-pen-to-square',onSelect:()=>{if(current.current.editable&&current.current.list===list)setExpanded(index);}},
           {id:'duplicate',label:duplicable?'Duplicar':full?'Duplicar (limite atingido)':'Duplicar (identificador vinculado)',icon:'fas fa-copy',disabled:!duplicable,onSelect:()=>{mutate('duplicate',index,row);}},
@@ -217,15 +233,16 @@ export function DeclarationTable({node,root,value,change,disabled,issues,idPrefi
               {spellActivities?<span className="spell-activity-icon">{isObject(row)&&row.kind==='heal'?<i className="fas fa-heart" aria-hidden="true"/>:<GameIcon name={activityIcon(isObject(row)&&typeof row.kind==='string'?row.kind:'')}/>}</span>:<i className={declarationIcon(row)+' definition-declaration-icon'} aria-hidden="true"/>}
               <span className="definition-declaration-text"><span>{label}</span>{invalid&&<span className="color-text-warning"> · com erro</span>}{badges.length>0&&!spellActivities&&<span className="font-default-small color-text-lighter definition-declaration-meta">{badges.join(' · ')}</span>}</span>{!spellActivities&&<i className={'fas fa-angle-'+(open?'down':'right')} aria-hidden="true"/>}
             </button>
-            {!preview&&<>
+            {columns.map(column=><div key={column.key} className="tidy-table-cell" data-tidy-column-key={column.key} style={activityColumnStyle(column.widthRems)}><span className="truncate" title={column.key==='time'?spellCastingTime:values[column.key]}>{values[column.key]??'—'}</span></div>)}
+            {wrapActions(<>{!preview&&<>
               {(!spellActivities||!useContextMenu)&&<><TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Subir '+label} title="Subir" disabled={!editable||index===0} onClick={()=>{mutate('move',index,row,-1);}}><i className="fas fa-arrow-up" aria-hidden="true"/></TooltipButton>
               <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Descer '+label} title="Descer" disabled={!editable||index===list.length-1} onClick={()=>{mutate('move',index,row,1);}}><i className="fas fa-arrow-down" aria-hidden="true"/></TooltipButton>
               <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Remover '+label} title="Remover" disabled={!editable} onClick={()=>{mutate('remove',index,row);}}><i className="fas fa-trash" aria-hidden="true"/></TooltipButton></>}
               {useContextMenu?<TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de '+label} title="Opções" disabled={!editable} onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>:duplicable&&<TooltipButton type="button" className="button button-borderless button-icon-only" aria-label={'Duplicar '+label} title="Duplicar" disabled={!editable} onClick={()=>{mutate('duplicate',index,row);}}><i className="fas fa-copy" aria-hidden="true"/></TooltipButton>}
             </>}
-            {preview&&spellActivities&&useContextMenu&&<TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de '+label} title="Opções" onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}
+            {preview&&spellActivities&&useContextMenu&&<TidyMenuButton tooltip className="button button-borderless button-icon-only" aria-label={'Opções de '+label} title="Opções" onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}</>)}
           </div>
-          {open&&<div className="definition-level-fields">{preview?<DeclarationSummary value={row} node={child} root={root}/>:child&&<NativeDeclarationEditor node={child} root={root} value={row} path={[...path,index]} label={label} bare disabled={disabled} issues={issues} idPrefix={idPrefix}
+          {open&&<div className="definition-level-fields">{spellActivities&&<div className="flexrow">{ACTIVITY_COLUMNS.filter(col=>!columns.some(visible=>visible.key===col.key)&&values[col.key]).map(col=><span className="tag" key={col.key}>{col.label}: {values[col.key]}</span>)}</div>}{preview?<DeclarationSummary value={spellActivities?spellActivityWithoutEffects(row):row} node={child} root={root}/>:child&&<NativeDeclarationEditor {...(spellActivities?{omitFields:spellEffectFields(row)}:{})} node={child} root={root} value={row} path={[...path,index]} label={label} bare disabled={disabled} issues={issues} idPrefix={idPrefix}
             change={next=>{if(editable)change(list.map((old,i)=>i===index?next:old));}}/>}</div>}
         </div>;
       })}

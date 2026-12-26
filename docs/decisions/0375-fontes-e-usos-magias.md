@@ -1,0 +1,9 @@
+# 0375 — Fontes e usos nas referências de magia
+
+**Contexto.** A ficha Quadrone de uma magia embutida apresenta método, fonte, atributo, preparação e usos. No VTT, uma magia conhecida pode ter várias origens: a classe, características ou itens concedem a mesma magia, mas o motor representa espaços e certos usos gratuitos em reservas compartilhadas. A referência já tinha nome e alguns saldos, mas podia abrir a conjuração sem origem e escolher o atributo de outra fonte.
+
+**Decisão.** Projetar as fontes e seus valores derivados (atributo, CD, ataque), métodos, espaços normais e de pacto, usos gratuitos realmente disponíveis, suas recuperações e ritual. Os saldos incluem reservas esgotadas. O NPC exibe a fonte do bloco, reserva da ação, usos do bloco e reserva lendária quando conhecida. O atributo não é um campo livre: decorre da classe, concessão ou bloco. A preferência de classe existente pode ser atualizada na organização da referência pela intenção revisionada já disponível; não muda a fonte da linha.
+
+**Conjuração.** Uma referência ou linha explícita de classe/concessão filtra as rotas disponíveis com a mesma função de pré-disponibilidade e limita o atributo à fonte. A forma sem origem (pins, favoritos, seletor geral) mantém o fluxo anterior. Uma classe elegível pode ser enviada ao Host; quando o motor agrega concessões, a habilidade permitida é enviada sem criar uma identidade de conjuração não suportada. Reservas de uso gratuito agregadas não são atribuídas a outra fonte; quando ambíguas, não são inventadas rotas adicionais. O Host continua validando preparação, classe, atributo, custo e resultado.
+
+**Alternativas descartadas.** Criar recursos por cópia, editar atributos de magia que são derivados, confundir espaço de pacto com slot de classe ou mudar o protocolo para reproduzir documentos embutidos do Foundry. Nenhuma alteração de schema, protocolo ou banco; apenas projeção e seleção de rotas nativas.

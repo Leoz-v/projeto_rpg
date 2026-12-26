@@ -458,3 +458,5 @@
 .native-item-advanced > summary::marker { content:''; }
 .native-item-advanced > summary::before { content:'▸'; margin-inline-end:.4rem; }
 .native-item-advanced[open] > summary::before { content:'▾'; }
+
+.declaration-spell-actions { flex-shrink:0; justify-content:flex-end; }

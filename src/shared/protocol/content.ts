@@ -1,6 +1,6 @@
 import {
   AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, ItemSchema, SpeciesSchema,
-  SpellSchema, SubclassSchema, TrapSchema,
+  SpellSchema, StoredSpellSchema, SubclassSchema, TrapSchema,
   type Affliction, type Background, type Class, type Creature, type Feat, type Hazard, type Item, type Species,
   type Spell, type Subclass, type Trap,
 } from 'rules-engine/schemas';
@@ -94,7 +94,7 @@ export function contentDefinitionProblem(definition: { id: string }, catalogId =
 
 const payloadSchemas = {
   item: ItemSchema, species: SpeciesSchema, background: BackgroundSchema, feat: FeatSchema, class: ClassSchema,
-  subclass: SubclassSchema, spell: SpellSchema, creature: CreatureSchema, trap: TrapSchema, hazard: HazardSchema,
+  subclass: SubclassSchema, spell: StoredSpellSchema, creature: CreatureSchema, trap: TrapSchema, hazard: HazardSchema,
   affliction: AfflictionSchema,
 } as const;
 
@@ -115,10 +115,23 @@ const RawContentPayloadSchema = z.discriminatedUnion('kind', [
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['definition'] });
 });
 
+/** Leitura de registros antigos: mantém a definição para que o mestre possa corrigi-la. */
+export const StoredEditableContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema;
+const NewContentPayloadSchema = RawContentPayloadSchema.superRefine((payload, ctx) => {
+  if (payload.kind !== 'spell') return;
+  const parsed = SpellSchema.safeParse(payload.definition);
+  if (!parsed.success) for (const issue of parsed.error.issues) {
+    ctx.addIssue({ code: 'custom', message: issue.message, path: ['definition', ...issue.path] });
+  }
+});
 /** Um tipo de conteúdo com a definição validada pelo schema do motor e pelas travas gerais. */
-export const EditableContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema;
-export const ContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema.superRefine((payload, ctx) => {
+export const EditableContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = NewContentPayloadSchema;
+export const ContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = NewContentPayloadSchema.superRefine((payload, ctx) => {
   if (!payload.definition.id.startsWith(HOMEBREW_ID_PREFIX)) ctx.addIssue({code:'custom',message:'O identificador deve começar com ' + HOMEBREW_ID_PREFIX,path:['definition']});
+});
+
+export const StoredContentPayloadSchema: z.ZodType<ContentPayload, ContentPayloadInput> = RawContentPayloadSchema.superRefine((payload, ctx) => {
+  if (!payload.definition.id.startsWith(HOMEBREW_ID_PREFIX)) ctx.addIssue({ code: 'custom', message: 'O identificador deve começar com ' + HOMEBREW_ID_PREFIX, path: ['definition'] });
 });
 
 const RecordMetaSchema = z.strictObject({
@@ -134,7 +147,7 @@ export const ContentRecordSchema: z.ZodType<ContentRecord, ContentRecordInput> =
   .transform((value, ctx): ContentRecord => {
     const source = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
     const meta = RecordMetaSchema.safeParse({ id: source.id, status: source.status, revision: source.revision, ...(source.artwork === undefined ? {} : { artwork: source.artwork }), ...(source.origin === undefined ? {} : {origin:source.origin}) });
-    const payload = (meta.success && meta.data.origin ? EditableContentPayloadSchema : ContentPayloadSchema).safeParse({ kind: source.kind, definition: source.definition });
+    const payload = (meta.success && meta.data.origin ? StoredEditableContentPayloadSchema : StoredContentPayloadSchema).safeParse({ kind: source.kind, definition: source.definition });
     if (meta.success && meta.data.origin && meta.data.status !== 'published') {
       ctx.addIssue({code:'custom',message:'Revisões de catálogo são publicadas',path:['status']});
       return z.NEVER;
