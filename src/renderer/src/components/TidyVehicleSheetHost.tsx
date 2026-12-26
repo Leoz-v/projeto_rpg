@@ -68,11 +68,11 @@ export function RegisteredVehicles({ view, onOpen }: { view: TableView; onOpen: 
 }
 
 type Action = ReturnType<typeof useVehicleAction>;
-type PanelProps = { vehicle: RegisteredVehicle; view: TableView; action: Action };
+type PanelProps = { vehicle: RegisteredVehicle; view: TableView; action: Action; unlocked: boolean };
 
 type VehicleDraft = Pick<RegisteredVehicle, 'name' | 'description' | 'occupants' | 'hiredCrew' | 'revision'>;
 
-function VehicleDetails({ vehicle, view, action }: PanelProps) {
+function VehicleDetails({ vehicle, view, action, unlocked }: PanelProps) {
   const { busy, error, run } = action;
   const [storedDraft, storeDraft] = useState<VehicleDraft | null>(null);
   const draft = storedDraft ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision };
@@ -92,6 +92,7 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
       <label>PV<input type="number" min={1} max={100000} step={1} value={amount} onChange={(e) => { setAmount(e.target.value); }} /></label>
       <button type="submit" disabled={busy || !positive(amount)}>Aplicar</button>
     </form>
+    <div hidden={!unlocked}>
     <form className="stack" onSubmit={(e) => {
       e.preventDefault();
       if (conflict || !draft.name.trim()) return;
@@ -121,10 +122,11 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
         <button type="button" disabled={busy || vehicle.occupants.length > 0 || vehicle.hiredCrew > 0 || vehicle.cargo.items.length > 0 || Object.values(vehicle.cargo.currency).some((n) => n > 0) || view.state.travel?.vehicleId === vehicle.id}
           onClick={() => { confirmThen({ title: 'Excluir veículo vazio?', action: 'Excluir', danger: true }, () => void run({ kind: 'vehicle.remove', data: base })); }}>Excluir</button></div>
     </form>
+    </div>
   </div>;
 }
 
-function VehicleCargo({ vehicle, view, action }: PanelProps) {
+function VehicleCargo({ vehicle, view, action, unlocked }: PanelProps) {
   const { busy, error, run } = action;
   const [characterId, setCharacterId] = useState('');
   const [direction, setDirection] = useState<'load' | 'unload'>('load');
@@ -141,7 +143,7 @@ function VehicleCargo({ vehicle, view, action }: PanelProps) {
   const base = { vehicleId: vehicle.id, expectedRevision: vehicle.revision, characterId, direction };
   return <section className="stack">
     {error && <p role="alert" className="error">{error}</p>}
-    <StockIdentification holder={{ kind: 'vehicle', id: vehicle.id, revision: vehicle.revision }} entries={vehicle.cargo.items} disabled={busy}/>
+    {unlocked && <StockIdentification holder={{ kind: 'vehicle', id: vehicle.id, revision: vehicle.revision }} entries={vehicle.cargo.items} disabled={busy}/>}
     <h3>Transferências de carga</h3>
     <p className="hint">Carga: {fmt(vehicle.cargoWeight)}{vehicle.cargoUnknown ? '+' : ''} / {fmt(vehicle.cargoTons * 2000)} lb. Apenas inventário principal dos ocupantes.</p>
     <p className="hint">Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>
@@ -194,8 +196,8 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
     onSwitchMemberRole: gm && !action.busy ? switchMemberRole : undefined,
     statusPanel: <div className="stack"><p>CA {vehicle.ac} · Tripulação: {crew}/{vehicle.crewRequired} mínimo · {ready ? 'Condições básicas de viagem atendidas' : 'Veículo indisponível para viagem'}</p>
       <p>{linked ? 'Vinculado à viagem atual.' : 'Selecione este veículo no painel Viagem para vinculá-lo.'}</p></div>,
-    crewPanel: gm ? <VehicleDetails vehicle={vehicle} view={view} action={action} /> : undefined,
-    cargoPanel: gm ? <VehicleCargo vehicle={vehicle} view={view} action={action} /> : <p>Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>,
+    crewPanel: gm ? (unlocked: boolean) => <VehicleDetails vehicle={vehicle} view={view} action={action} unlocked={unlocked} /> : undefined,
+    cargoPanel: gm ? (unlocked: boolean) => <VehicleCargo vehicle={vehicle} view={view} action={action} unlocked={unlocked} /> : <p>Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>,
   };
   return <TidyVehicleSheet {...{ floating: true }} vehicle={data} isGm={gm} onClose={onClose} {...extra} />;
 }

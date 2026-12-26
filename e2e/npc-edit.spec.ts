@@ -613,6 +613,7 @@ test('NPC statblock play menus, pins and custom sections persist through edit mo
   const sheet = gm.page.getByRole('dialog', { name: 'Goblin', exact: true });
   const rows = sheet.locator('[data-tidy-section-key="feature:npc:action"]');
   const menu = gm.page.getByRole('menu');
+  await sheet.getByTitle('Alternar para Modo Edição').click();
   await sheet.getByRole('button', { name: 'Configurar aba', exact: true }).click();
   const layout = gm.page.getByRole('dialog', { name: 'Configurar aba' });
   const featureActions = layout.locator('.sortable-listbox').filter({ has: gm.page.locator('[data-section-key="spend"]') });
@@ -620,6 +621,7 @@ test('NPC statblock play menus, pins and custom sections persist through edit mo
   await featureActions.getByRole('button', { name: 'Mover para cima' }).click();
   await featureActions.getByRole('button', { name: 'Mover para cima' }).click();
   await layout.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
   const scimitar = rows.locator('[data-item-id="feature:npc:action:scimitar"]');
   await expect(scimitar.locator('[data-tidy-column-key="row-actions"] > button').first()).toHaveAttribute('aria-label', 'Fixar Scimitar');
   expect(await scimitar.locator('.tidy-table-actions').evaluate(cell => {
@@ -670,11 +672,13 @@ test('NPC statblock play menus, pins and custom sections persist through edit mo
   await expect(rows).not.toBeVisible();
   await expect(sheet.locator('[data-tidy-section-key="feature:npc:bonus_action"]')).toContainText('Nimble Escape');
   await sheet.getByRole('group', { name: 'Filtrar ações', exact: true }).getByRole('button', { name: 'Ações Bônus', exact: true }).click();
-  await rows.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await rows.getByRole('button', { name: 'Opções de Scimitar' }).click();
   await menu.getByRole('menuitem', { name: /Escolher se/ }).click();
   const sectionDialog = gm.page.getByRole('dialog', { name: 'Escolher seção' });
   await sectionDialog.getByRole('textbox', { name: 'Nome da nova seção' }).fill('Ataques próximos');
   await sectionDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await sheet.getByTitle('Alternar para Modo Jogo').click();
   const custom = sheet.locator('[data-tidy-section-key="custom:feature:Ataques próximos"]');
   await expect(custom).toContainText('Scimitar');
   await gm.page.screenshot({ path: testInfo.outputPath('npc-statblock-interactions.png') });

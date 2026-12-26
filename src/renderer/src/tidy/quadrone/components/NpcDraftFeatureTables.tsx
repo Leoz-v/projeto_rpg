@@ -11,6 +11,7 @@ import type { TidyTheme } from '../types';
 import { ItemsActionBar, TidyItemRow, TidyItemTable, matchesItem, sortItems, type ItemTableControls } from './TidyItemTable';
 import { FEATURE_COLUMNS, NPC_FEATURE_GROUPS, npcUseInfo, publishedDetails, publishedFeatureCell, npcFeatureKey } from './NpcStatblockTables';
 import { applyCustomSections } from '../features/custom-item-sections';
+import { SectionAssignmentPicker } from './SectionAssignmentAction';
 import { useTabPanelActive } from './TidyPersistentTab';
 import { addNpcDraftFeature, duplicateNpcDraftFeature, npcDraftFeature, npcDraftFeatures, removeNpcDraftFeature, type NpcDraftFeatureRef, type NpcDraftSection } from './npc-statblock-draft';
 
@@ -31,11 +32,12 @@ export function NpcDraftFeatureTables({ draft, change, controls, initialFeature,
   const { openMenu } = useTidyContextMenu();
   const active = useTabPanelActive();
   const [editing, setEditing] = useState<string | undefined>(() => initialFeature ? featureKey(initialFeature) : undefined);
+  const [sectionTarget, setSectionTarget] = useState<{ id: string; name: string } | undefined>();
   const [filter, setFilter] = useState<NpcDraftSection>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const latest = useRef({ draft, change, active, disabled });
   latest.current = { draft, change, active, disabled };
-  useEffect(() => { if (!active || disabled) setEditing(undefined); }, [active, disabled]);
+  useEffect(() => { if (!active || disabled) { setEditing(undefined); setSectionTarget(undefined); } }, [active, disabled]);
   useEffect(() => {
     latest.current.active = active;
     return () => { latest.current.active = false; };
@@ -121,6 +123,7 @@ export function NpcDraftFeatureTables({ draft, change, controls, initialFeature,
               const menu = (event: MouseEvent) => {
                 if (!menusEnabled || !find(ref)) return;
                 openMenu(event, buildItemContextMenu({ canEdit: true, onEdit: () => edit(ref),
+                  onChooseSection: controls.canConfigure ? () => setSectionTarget({ id: npcFeatureKey(feature), name }) : undefined,
                   onDuplicate: canDuplicate ? () => duplicate(ref) : undefined, duplicateLabel: 'Duplicar', onDelete: () => remove(ref) }), theme);
               };
               const limit = feature.limit;
@@ -151,6 +154,7 @@ export function NpcDraftFeatureTables({ draft, change, controls, initialFeature,
         })}
       </div>
       {advanced}
+      {mutable && sectionTarget && controls.canConfigure && <SectionAssignmentPicker controls={controls} id={sectionTarget.id} name={sectionTarget.name} initialTheme={theme} onClose={() => setSectionTarget(undefined)} />}
     </div>
   </>;
 }
