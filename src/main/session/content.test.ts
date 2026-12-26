@@ -11,7 +11,8 @@ import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file'
 import { makeToken } from '../../shared/protocol/test-fixtures';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
-import { presentMonsterBlock } from '../compendium';
+import { npcDefenseView, presentMonsterBlock } from '../compendium';
+import { npcRollPreviews } from './npc-rolls';
 import { contentReferenceProblem } from './content';
 import { sessionAssets } from '../assets/session-assets';
 import { studioRevisionMigration, studioRevisionProblem, studioRevisionSummary } from '../compendium-studio/revision-change';
@@ -599,6 +600,53 @@ describe('NPC sheet creature variants', () => {
     expect(applied(roll(second.id))).toBe(true);
     expect(session.state.chat.at(-1)).toMatchObject({ modifier: 2, mode: 'normal' });
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('excludes unidentified NPC tools from the sheet, previews and rolls unless another source grants access', () => {
+    const { session, first, intent } = setup();
+    const tokenId = first.id;
+    const toolId = 'thieves_tools';
+    const addTool = (expectedRevision: number) => session.handle(GM.playerId, {
+      kind: 'npc.inventory', data: { tokenId, expectedRevision, action: { kind: 'add', itemId: toolId, quantity: 1 } },
+    });
+    const roll = () => session.handle(ANA.playerId, {
+      kind: 'roll.npc_d20', data: { tokenId, target: { kind: 'tool', toolId }, visibility: 'public' },
+    });
+    const toolEntry = () => npcDefenseView(campaignCompendium(compendium, session.state.content), session.token(tokenId))
+      ?.resolved?.block.toolEntries?.find(row => row.id === toolId);
+    const preview = () => npcRollPreviews(session, session.token(tokenId))
+      .find(row => row.target.kind === 'tool' && row.target.toolId === toolId);
+
+    expect(applied(addTool(0))).toBe(true);
+    expect(toolEntry()?.held).toBe(true);
+    expect(preview()).toBeDefined();
+    const identification = { identified: false, name: 'Estojo lacrado', description: 'Uma caixa fechada.' };
+    const conceal = (revision: number) => {
+      const copy = session.token(tokenId).npcInventory?.inventory.items.find(row => !row.identification);
+      if (!copy) throw new Error('Missing tool');
+      return session.handle(GM.playerId, {
+        kind: 'inventory.identification', data: {
+          holder: { kind: 'npc', id: tokenId, revision }, instanceId: copy.instanceId,
+          expectedIdentification: null, identification,
+        },
+      });
+    };
+    expect(applied(conceal(1))).toBe(true);
+    expect(toolEntry()).toBeUndefined();
+    expect(preview()).toBeUndefined();
+    expect(roll().result).toMatchObject({ status: 'rejected', code: 'rule_violation' });
+    expect(session.state.chat).toHaveLength(0);
+
+    expect(applied(addTool(2))).toBe(true);
+    expect(toolEntry()?.held).toBe(true);
+    expect(applied(roll())).toBe(true);
+    expect(applied(conceal(3))).toBe(true);
+    expect(toolEntry()).toBeUndefined();
+
+    const definition = { ...intent.data.definition, toolTraining: [{ toolId, proficiency: 1 as const }] };
+    expect(applied(session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition } }))).toBe(true);
+    expect(toolEntry()).toMatchObject({ held: false, proficiency: 1 });
+    expect(applied(roll())).toBe(true);
   });
 
   it('uses the published tool-specific bonus for NPC rolls, never for unrelated skills', () => {
