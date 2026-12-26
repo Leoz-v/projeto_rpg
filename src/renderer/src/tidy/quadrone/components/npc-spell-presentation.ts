@@ -5,7 +5,7 @@ import { spellDamageRows } from '../features/spell-damage-presentation';
 import { materialSupplyText } from './SpellMaterialSupplies';
 import type { MonsterSpellEntry, TidyItemSheetData } from '../host-api';
 import { ABILITY_LABEL, humanizeId, signed } from '../labels';
-import { matchesTiming, type SpellFilterChoices } from '../spellbook';
+import { matchesTiming, spellChatMessage, type SpellFilterChoices } from '../spellbook';
 
 /** NPCs cast according to their own block, not the character preparation/slot
  * model. A named action can override the catalog casting time. */
@@ -18,6 +18,13 @@ export function npcSpellTime(entry: MonsterSpellEntry): string | undefined {
     case 'legendary': return 'Lendária';
     default: return entry.presentation?.castingTime;
   }
+}
+
+/** Sharing a spell is a description, never an NPC cast or a private block note. */
+export function npcSpellChatMessage(entry: MonsterSpellEntry): string {
+  const meta = entry.presentation;
+  const castingTime = npcSpellTime(entry);
+  return spellChatMessage(entry, { ...meta, ...(castingTime ? {castingTime} : {}) }, meta?.body);
 }
 
 export function npcSpellRoll(entry: MonsterSpellEntry): string {

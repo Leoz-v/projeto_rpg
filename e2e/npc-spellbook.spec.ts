@@ -38,6 +38,10 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.locator('.spell-method-text')).toHaveText('Usos limitados');
   await expect(details.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('9d6 Fogo');
   await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
+  await details.getByRole('button',{name:'Compartilhar descrição no chat',exact:true}).click();
+  await expect.poll(async () => { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('4º círculo');
+  expect((await stateOf(gm)).tokens[token.id]?.uses.spent['spell_fireball'] ?? 0).toBe(0);
+  expect((await stateOf(gm)).chat.some(entry=>entry.kind==='spell_cast')).toBe(false);
   await details.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(details.getByRole('region',{name:'Detalhes da magia',exact:true})).toContainText('4º círculo');
   await expect(details.getByRole('region',{name:'Alvos',exact:true})).toContainText('Alvos definidos na conjuração');

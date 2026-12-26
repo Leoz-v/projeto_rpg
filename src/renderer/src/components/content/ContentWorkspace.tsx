@@ -69,9 +69,9 @@ export function affectedCharacters(state: TableView['state'], definitionId: stri
   return Object.values(state.characters).filter(c => JSON.stringify(c.steps).includes(needle)).map(c => c.name);
 }
 
-export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details', catalogBase, onCatalogSaved, sourceLabel }: {
+export function ContentSheet({ view, record, editor, refs, onClose, initialTab = 'details', catalogBase, onCatalogSaved, sourceLabel, sourceImage }: {
   initialTab?: DefinitionTab; view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void;
-  catalogBase?: ContentPayload; onCatalogSaved?: () => void; sourceLabel?: string;
+  catalogBase?: ContentPayload; onCatalogSaved?: () => void; sourceLabel?: string; sourceImage?: string | undefined;
 }) {
   // Só as alterações locais e a revisão em que começaram; sem elas, a tela mostra a versão do Host.
   const [edit, setEdit] = useState<{ value: JsonValue; base: number; artwork?: string|null } | null>(null);
@@ -188,7 +188,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
   const projected = editor.project(result.ok || record.kind === 'spell' ? draft : record.definition as unknown as JsonValue, refs);
   const item = { ...projected, id: record.id, name: typeof object.name === 'string' ? object.name : projected.name,
     ...(typeof object.description === 'string' ? { description: object.description } : {}),
-    ...(artwork ? {image:'vtt-asset://'+artwork} : {}),
+    ...(artwork ? {image:'vtt-asset://'+artwork} : sourceImage ? {image:sourceImage} : {}),
     ...(record.kind === 'spell' ? { spellHeader: { ...projected.spellHeader, publication: sourceLabel ?? (record.origin?.kind==='srd'?'SRD 5.2.1 · Editado na campanha':record.origin?.kind==='studio'?record.origin.title+' · Editado na campanha':record.definition.id.startsWith('homebrew_cst_')?'Importado':record.status === 'published' ? 'Homebrew' : 'Homebrew · Rascunho') } } : {}) };
   const tabs: DefinitionTab[] = ['description', 'details', 'activities', 'advancement', 'effects'];
   const activeTabs = tabs.filter(tab => tab === 'description' || tab === 'details' || (record.kind === 'spell' && tab === 'effects') || groups.some(group => group.tab === tab));

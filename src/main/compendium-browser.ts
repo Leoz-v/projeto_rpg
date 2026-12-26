@@ -109,7 +109,7 @@ function presentLists(lists: Lists, source: CompendiumEntry['source'], className
     ...lists.items.map(item => presentItem(item, source, revisionOf?.(item))),
     ...lists.spells.map(spell => ({
       entry: {
-        ...base, contentKind: 'spell' as const, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
+        ...base, contentKind: 'spell' as const, spellLevel: spell.level, spellSchool: spell.school, spellRitual: spell.ritual, spellConcentration: spell.concentration, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
         ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
       },
       meta: {

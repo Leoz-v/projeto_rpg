@@ -12,10 +12,9 @@ import { createPortal } from 'react-dom';
 import { ItemsActionBar, useItemTableControls } from '../components/TidyItemTable';
 import { NPC_GEAR_SECTION, NpcGearTable, type NpcInventoryPanelOptions } from '../components/NpcGearTable';
 import { NpcSpellReferenceWindow } from '../components/NpcSpellReferenceWindow';
-import { npcSpellReference } from '../components/npc-spell-presentation';
+import { npcSpellReference, npcSpellChatMessage } from '../components/npc-spell-presentation';
 import { NpcSpellbookEditor, type NpcSpellEditRequest } from '../components/NpcSpellbookEditor';
 import type { LoadNpcSpellCatalog } from '../components/NpcSpellCatalog';
-import { spellChatMessage } from '../spellbook';
 import { Fragment, type ReactNode, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { NpcTraits, npcCreatureTypeLabel, npcMovementPills, type NpcEffectiveDefenses } from '../components/NpcTraits';
@@ -552,6 +551,9 @@ function NpcSheetInstance({
     setFeatureEditRequest({ collection, id: feature.id });
     tabSelection.selectTab('statblock');
   };
+  const shareSpell = (entry: MonsterSpellEntry): Promise<string | null> =>
+    canUseCurrentPlay() ? api.adapter.dispatch({ kind: 'chat.message', data: { text: npcSpellChatMessage(entry) } }) :
+      Promise.resolve('Compartilhamento indisponível.');
   const spellActions = {
     theme,
     inspect: (entry: MonsterSpellEntry) => setSpellReference({ blockKey: spellBlockKey, entry }),
@@ -567,8 +569,8 @@ function NpcSheetInstance({
       runResourceAction(() => api.adapter.dispatch({ kind: 'concentration.end', data: { tokenId, spellId: concentration.spellId,
         ...(concentration.castingId ? { castingId: concentration.castingId } : {}) } }));
     },
-    share: canEdit ? (entry: MonsterSpellEntry) => {
-      runAction(api.adapter.dispatch({ kind: 'chat.message', data: { text: spellChatMessage(entry, entry.presentation, entry.presentation?.body) } }));
+    share: canEdit && !unlocked ? (entry: MonsterSpellEntry) => {
+      runAction(shareSpell(entry));
     } : undefined,
   };
 
@@ -1131,7 +1133,7 @@ function NpcSheetInstance({
       }} />}
     {viewedSpell && typeof document !== 'undefined' && createPortal(
       <NpcSpellReferenceWindow castRow={npcSpellRows(spells).find(row=>row.entries.includes(viewedSpell))} resources={resources} onCast={castSpell} key={npcSpellReference(viewedSpell, sheetId).id} entry={viewedSpell} sheetId={sheetId} theme={theme} controls={spellbookControls} statblockControls={statblockControls} uses={resourceUses} creature={creature??undefined}
-        api={api} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',
+        api={api} shareDescription={canEdit && !unlocked ? () => shareSpell(viewedSpell) : undefined} rollDescription={canEdit && tokenId && !unlocked ? marker => api.adapter.dispatch({ kind: 'dice.npc_spell_inline_roll',
           data: { tokenId, spellId: viewedSpell.spellId, ...(viewedSpell.action?.id ? { actionId: viewedSpell.action.id } : {}), marker } }) : undefined}
         onClose={() => setSpellReference(null)} />, document.body)}
     </>

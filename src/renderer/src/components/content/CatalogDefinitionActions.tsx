@@ -8,20 +8,20 @@ import { ContentSheet, useContentRefs } from './ContentWorkspace';
 import { newContentId, contentEditorOf } from './content-kinds';
 
 /** Edit the campaign's effective definition, or clone it as a new private draft. */
-export function CatalogDefinitionActions({ kind, definitionId, sourceLabel }: {kind:ContentKind;definitionId:string;sourceLabel?:string}) {
+export function CatalogDefinitionActions({ kind, definitionId, sourceLabel, sourceImage }: {kind:ContentKind;definitionId:string;sourceLabel?:string|undefined;sourceImage?:string|null|undefined}) {
   const table=useTable();
   if(table.status!=='table'||table.view.info.role!=='gm')return null;
   const {view}=table;
   return <DefinitionAccess key={JSON.stringify([view.state.campaign.id,view.info.playerId,kind,definitionId])}
-    view={view} kind={kind} definitionId={definitionId} sourceLabel={sourceLabel}/>;
+    view={view} kind={kind} definitionId={definitionId} sourceLabel={sourceLabel} sourceImage={sourceImage}/>;
 }
 
-export function SpellReferenceDefinitionActions({spellId}:{spellId:string}) {
-  return <CatalogDefinitionActions kind="spell" definitionId={spellId}/>;
+export function SpellReferenceDefinitionActions({spellId,sourceImage,sourceLabel}:{spellId:string;sourceImage?:string|null|undefined;sourceLabel?:string|undefined}) {
+  return <CatalogDefinitionActions kind="spell" definitionId={spellId} sourceImage={sourceImage} sourceLabel={sourceLabel}/>;
 }
 
-function DefinitionAccess({view,kind,definitionId,sourceLabel}:{view:TableView;kind:ContentKind;definitionId:string;sourceLabel?:string|undefined}) {
-  const [target,setTarget]=useState<{id:string;base?:ContentPayload}>();
+function DefinitionAccess({view,kind,definitionId,sourceLabel,sourceImage}:{view:TableView;kind:ContentKind;definitionId:string;sourceLabel?:string|undefined;sourceImage?:string|null|undefined}) {
+  const [target,setTarget]=useState<{id:string;base?:ContentPayload;sourceImage?:string|undefined}>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const pending=useRef(false);
@@ -42,13 +42,13 @@ function DefinitionAccess({view,kind,definitionId,sourceLabel}:{view:TableView;k
 
   async function openEdit(){
     if(pending.current||!stillGm())return;
-    if(source){setTarget({id:source.definition.id});return;}
+    if(source){setTarget({id:source.definition.id,...(!source.artwork&&sourceImage?{sourceImage}:{})});return;}
     pending.current=true;setBusy(true);setError('');
     try {
       const result=await window.vtt.contentTemplate({kind,id:definitionId});
       if(!result.ok){setError(result.error.message);return;}
       if(result.value?.kind!==kind){setError('Definição indisponível para edição.');return;}
-      if(stillGm())setTarget({id:definitionId,base:result.value});
+      if(stillGm())setTarget({id:definitionId,base:result.value,...(sourceImage?{sourceImage}:{})});
     } catch(cause){setError(cause instanceof Error?cause.message:'Falha ao abrir definição.');}
     finally{pending.current=false;setBusy(false);}
   }
@@ -72,8 +72,8 @@ function DefinitionAccess({view,kind,definitionId,sourceLabel}:{view:TableView;k
     <p className="hint">Editar mantém a identidade e vale nesta campanha. Clonar cria uma nova entrada.</p>
     {error&&<p role="alert" className="error">{error}</p>}
     {target&&!selected&&<><p role="status">Aguardando a definição do Host.</p><button type="button" className="button button-secondary" onClick={()=>{setTarget(undefined);}}>Fechar</button></>}
-    {selected&&createPortal(<ContentSheet key={selected.id} view={view} record={selected} editor={editor} refs={refs}
-      {...(base?{catalogBase:base,onCatalogSaved:()=>{setTarget({id:definitionId});},sourceLabel:sourceLabel??'Catálogo · Edição local'}:{})}
+    {selected&&createPortal(<ContentSheet key={selected.id} view={view} record={selected} editor={editor} refs={refs} sourceImage={target?.sourceImage}
+      {...(base?{catalogBase:base,onCatalogSaved:()=>{setTarget({id:definitionId,sourceImage:target.sourceImage});},sourceLabel:sourceLabel??'Catálogo · Edição local'}:{})}
       onClose={()=>{setTarget(undefined);}}/>,document.body)}
   </section>;
 }

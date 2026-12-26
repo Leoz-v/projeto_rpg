@@ -13,6 +13,7 @@ import { NativeDefinitionPreview, supplementalDefinitionFields, definitionGroups
 import { withReferences } from './references';
 import { CatalogDefinitionActions } from './CatalogDefinitionActions';
 import type { TidyItemSheetProps } from '../../tidy';
+import { spellChatMessage } from '../../tidy/quadrone/spellbook';
 
 export type SheetTarget =
   | { origin: 'compendium'; entry: CompendiumEntry }
@@ -86,6 +87,19 @@ export function projectPayload(
   if (!editor?.project) return null;
   const projected = editor.project(payload.definition as unknown as JsonValue, refs);
   return image && !projected.image ? { ...projected, image } : projected;
+}
+
+/** A spell shared from the catalog uses the same metadata and alternative
+ * description as the actor spellbooks. It never spends an actor resource. */
+export function compendiumSheetChatMessage(item: TidyItemSheetData): string {
+  if (item.subtype !== 'spell') return itemSheetChatMessage(item);
+  const d = item.details;
+  return spellChatMessage({name:item.name,level:typeof d?.level==='number'?d.level:undefined}, {
+    ...(typeof d?.castingTime==='string'?{castingTime:d.castingTime}:{}),
+    ...(typeof d?.range==='string'?{range:d.range}:{}),
+    ...(typeof d?.components==='string'?{components:d.components}:{}),
+    ...(item.chatDescription!==undefined?{chatDescription:item.chatDescription}:{}),
+  },item.description);
 }
 
 export function nativeReferencePreview(payload: ContentPayload | undefined, refs: ReturnType<typeof useContentRefs>): TidyItemSheetProps['definitionPreview'] {
@@ -225,7 +239,7 @@ export function CompendiumEntrySheet({
     (view.state.compendiumPackages?.find(pkg=>pkg.revision===entry?.studioRevision)?.title??entry?.sourceTitle??
       (entry?.source==='srd'?'SRD 5.2.1':entry?.imported?'Importado':'Homebrew'))+(entry?.campaignEdited?' · Editado na campanha':'');
   const action=isGm&&entry?.contentKind&&(loaded.kind==='npc'?!!loaded.block:!!loaded.payload)
-    ? <CatalogDefinitionActions kind={entry.contentKind} definitionId={entry.id} sourceLabel={publication}/> : undefined;
+    ? <CatalogDefinitionActions kind={entry.contentKind} definitionId={entry.id} sourceLabel={publication} sourceImage={loaded.kind==='item'?loaded.data.image:undefined}/> : undefined;
   return createPortal(
     <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
       {loaded.kind === 'npc' ? (
@@ -234,7 +248,7 @@ export function CompendiumEntrySheet({
         <TidyItemSheet item={loaded.data.subtype==='spell'?{...loaded.data,spellHeader:{...loaded.data.spellHeader,publication}}:loaded.data}
           canEdit={false} referenceDefinitionAction={action}
           shareDescription={target.origin==='compendium'&&loaded.payload&&['item','spell','feat'].includes(loaded.payload.kind)
-            ? ()=>sendIntent({kind:'chat.message',data:{text:itemSheetChatMessage(loaded.data)}}) : undefined}
+            ? ()=>sendIntent({kind:'chat.message',data:{text:compendiumSheetChatMessage(loaded.data)}}) : undefined}
           {...(preview?{definitionPreview:preview}:{})} onClose={onClose}/>
       )}
     </TidySettingsScope>,
