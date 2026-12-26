@@ -3,7 +3,7 @@ import { WeightDistributionTooltip } from '../tooltips/QuadroneTooltips';
 import { inventoryWeightSummary } from '../tooltips/inventory-reference';
 import type { InventoryLoad } from '../host-api';
 
-export const formatWeight = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+export const formatWeight = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 /** Read the host's calculated values; older hosts do not provide a load. */
 export function EncumbranceBar({ load }: { load: InventoryLoad }) {

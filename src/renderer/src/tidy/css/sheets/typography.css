@@ -45,4 +45,10 @@
   hr {
     margin: var(--t5e-size-2x) 0;
   }
+
+  /* Girassol ships only a 400 weight face; disable browser faux-bold synthesis
+   * so uppercase display headings stay crisp instead of double-stroked. */
+  :is(.font-title-large, .font-title-medium, .font-title-small, h1, h2, h3, .tidy-table-header-row h3) {
+    font-synthesis-weight: none;
+  }
 }

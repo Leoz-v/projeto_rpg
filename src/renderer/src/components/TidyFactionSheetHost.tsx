@@ -229,7 +229,13 @@ export function TidyFactionSheetHost({ faction, view, onOpenMember, onOpenFactio
     id: faction.id, name: faction.name, motto: faction.motto, description: faction.description,
     members: faction.members.flatMap((member) => {
       const character = view.state.characters[member.characterId];
-      return character ? [{ id: character.id, name: character.name, rank: member.rank || '—', renown: member.renown }] : [];
+      return character ? [{
+        id: character.id,
+        name: character.name,
+        image: character.portrait ? `vtt-asset://${character.portrait}` : undefined,
+        rank: member.rank || '—',
+        renown: member.renown,
+      }] : [];
     }),
   };
   const panels = {

@@ -8,19 +8,22 @@ import { containerInventorySections, containerHasMatchingDescendant } from './co
 import { InlineContainerContents, NestedCapacityCell } from './InlineContainerContents';
 import { groupInventoryColumns, groupInventoryCellValue, groupInventoryMemberSummary, groupInventoryExpansionKey } from './group-inventory';
 import { humanizeId } from '../labels';
+import { formatWeight } from '../components/EncumbranceBar';
 import { knownNumber } from './group-statistics';
 
 function MemberLoad({ load }: { load: NonNullable<NonNullable<TidyGroupMember['inventorySummary']>['load']> }) {
   const value = knownNumber(load.value), max = knownNumber(load.max);
   if (value === undefined || max === undefined || value < 0 || max < 0) return null;
   const percentage = max > 0 ? Math.min(100, Math.round(value / max * 100)) : value > 0 ? 100 : 0;
+  const valueLabel = formatWeight(value);
+  const maxLabel = formatWeight(max);
   return <div className={`meter progress encumbrance theme-dark ${value > max ? 'exceeded' : 'low'}${value === 0 ? ' empty' : ''}`}
     role="meter" aria-label="Carga transportada" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}
-    aria-valuetext={`${value}/${max} ${load.units ?? ''}`}
+    aria-valuetext={`${valueLabel}/${maxLabel}${load.units ? ' ' + load.units : ''}`}
     style={{ '--bar-percentage': `${percentage}%`, '--encumbrance-low': '100%', '--encumbrance-high': '100%' } as CSSProperties}>
     <div className="label"><i className="fas fa-weight-hanging text-label-icon" aria-hidden="true" />
-      <span className="value font-weight-label">{value}</span><span className="separator">/</span>
-      <span className="max color-text-default">{max}{load.units ? ' ' + load.units : ''}</span>
+      <span className="value font-weight-label">{valueLabel}</span><span className="separator">/</span>
+      <span className="max color-text-default">{maxLabel}{load.units ? ' ' + load.units : ''}</span>
     </div>
   </div>;
 }

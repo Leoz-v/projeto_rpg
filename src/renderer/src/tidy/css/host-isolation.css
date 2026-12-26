@@ -42,6 +42,13 @@
 }
 
 /* Neutralize colliding host utility classes from projeto_rpg/styles.css (specificity 0,2,0 beats 0,1,0) */
+.tidy5e-sheet .abilities:where(:not(.tidy5e-embedded-panel *)) {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  gap: 0;
+}
+
 .tidy5e-sheet .ability:where(:not(.tidy5e-embedded-panel *)) {
   background: transparent;
   border: none;
