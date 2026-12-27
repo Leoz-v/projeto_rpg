@@ -30,10 +30,14 @@ pnpm dev       # abre o app com hot reload
 |---------------------------------|-----------|
 | `pnpm dev`                      | App em modo desenvolvimento |
 | `pnpm test`                     | Todos os testes (Vitest) |
+| `pnpm test:watch`               | Testes em modo observação (Vitest) |
+| `pnpm test:e2e`                 | Build + testes de ponta a ponta (Playwright) |
 | `pnpm --filter rules-engine test` | Só os testes do motor de regras |
 | `pnpm typecheck`                | Checagem de tipos em todo o workspace |
-| `pnpm lint`                     | ESLint (inclui as fronteiras entre módulos) |
+| `pnpm lint`                     | ESLint com cache (inclui as fronteiras entre módulos) |
+| `pnpm lint:full`                | ESLint completo, sem cache (o mesmo da CI) |
 | `pnpm build`                    | Build e instalador local (electron-builder) |
+| `pnpm build:unpack`             | Build empacotado sem gerar instalador (`--dir`) |
 
 ### Onde está cada coisa
 
@@ -65,7 +69,7 @@ pnpm dev       # abre o app com hot reload
    fi
    ```
 
-   A verificação deve também integrar a CI para impedir novas duplicidades; enquanto não estiver automatizada no workflow, é uma verificação manual obrigatória.
+   A verificação também roda automaticamente na CI (`.github/workflows/ci.yml`) para impedir novas duplicidades.
 6. Antes de abrir o Pull Request, rode tudo e deixe verde:
 
    ```bash

@@ -2,12 +2,13 @@
 
 First increment of generalized spell reaction dispatch, using existing Host resolution and the shared combat reaction ledger.
 
-- Counterspell (2024): spell definitions may declare `reaction: { "kind": "counterspell" }`. Only level-3 instantaneous reaction spells without additional effects are accepted. The existing Constitution save, slot refund and concentration interruption rules apply. Canonical SRD Counterspell remains supported.
+- Counterspell (2024 & 2014): spell definitions may declare `reaction: { "kind": "counterspell" }` (2024 Constitution save) or `method: "ability_check"` (2014 spellcasting ability check, note 0325). Only instantaneous reaction counterspells without additional effects are accepted. Slot refund and concentration interruption rules apply. Canonical SRD Counterspell remains supported.
 - Shield-like spells are discovered from their existing buff reaction policy, including each definition's negated spell IDs; the chat selects the actual prepared/known spell ID and slot.
+- Damage retaliation (`damage_retaliation`, Hellish Rebuke; note 0320), elemental damage interception (`damage_interception`, Absorb Elements; note 0322), and successful d20 roll interruption (`successful_roll_interrupt`, Silvery Barbs; note 0323) are supported declaratively through `SpellSchema` and the Host reaction ledger (see `docs/compendium-studio.md#cobertura-das-magias`).
 - Imported `1 reaction (...)` casting times cannot be resolved as ordinary initial spell effects. A Shield attack whose damage proposal was already resolved is rejected.
 - The Host validates the spell capability, the event and the shared reaction budget. Existing class/monster reactions remain separate. Chat offers are advisory; the Host is authoritative.
 
-Remaining P7.7: normalized damage/attack/save events with authoritative source attribution, reaction windows and expiration, before-damage resistance, after-damage retaliation, one-shot attack riders, fall interception, reroll and temporary advantage. Imported 2014 Counterspell, Absorb Elements, Hellish Rebuke event dispatch, Silvery Barbs and Feather Fall require more support. No arbitrary script execution or name-based dispatch.
+Remaining unautomated reaction profiles: fall interception (e.g. Feather Fall) and formal multi-step reaction windows beyond the bounded recent-event window. No arbitrary script execution or name-based dispatch.
 
 Manually adjudicated reaction spells also use the shared character reaction budget in combat, including free-use casts. Dead or incapacitated casters are rejected. Outside combat, reaction expenditure remains adjudicated. Manual spell effects are still not bound to a verified triggering event.
 

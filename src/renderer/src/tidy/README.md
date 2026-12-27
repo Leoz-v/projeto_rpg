@@ -15,7 +15,7 @@ All upstream Foundry VTT and Svelte 5 code has been retired and replaced by nati
   - `TidyContainerSheet`, `TidyGroupSheet`, `TidyEncounterSheet`, `TidyVehicleSheet`, `TidyFactionSheet`, and `TidyActorLimitedSheet`.
 - **Theme 3.0 & Settings:**
   - Full OKLCH/APCA perceptual contrast engine powered by `chroma-js`, supporting v1/v2/v3 theme import/export.
-  - Persistent settings store (`useTidySettings`, `useTidySetting`) and configuration dialogs (`TidySheetSettingsDialog`, `TidyWorldSettingsDialog`, `DocumentSheetDialog`, `JournalEntryDialog`, `SectionSelectorDialog`, `MaxPreparedSpellsDialog`).
+  - Persistent settings store (`useTidySettings`, `useTidySetting`) and configuration dialogs (`TidySheetSettingsDialog`, `TidyWorldSettingsDialog`, `DocumentSheetDialog`, `SectionSelectorDialog`).
 - **Quadrone Primitives & Interaction Systems:**
   - Floating context menus, rich hover tooltip portal, filtering/sorting/column/pin registries, and drag-and-drop helpers.
   - Typed host-slot system (`TidyHostSlots`) and `FoundryBridgeAdapter` so `projeto_rpg`'s `rules-engine` and Host-authoritative intents remain the single source of truth.
@@ -32,8 +32,9 @@ All upstream Foundry VTT and Svelte 5 code has been retired and replaced by nati
 
 ### Importing in the Host App
 
+Stylesheets are loaded centrally in `src/renderer/src/styles/index.ts` (enforced by `src/main/renderer-styles.test.ts`) to preserve cascade order. Components import only the React exports:
+
 ```tsx
-import '../tidy/css/foundry-bridge.css';
 import {
   TidyCharacterSheet,
   TidyNpcSheet,
@@ -68,7 +69,7 @@ pnpm test src/renderer/src/tidy
 pnpm dev
 ```
 
-Edit these renderer files directly; the VTT's Electron/Vite build uses its TypeScript, CSS and assets. The normal `pnpm test` also includes the Tidy suite. The checked-in translation catalogs are Brazilian Portuguese (`assets/lang/pt-BR.json`) and US English (`assets/lang/en.json`); retaining both does not imply runtime language switching.
+Edit these renderer files directly; the VTT's Electron/Vite build uses its TypeScript, CSS and assets. The normal `pnpm test` also includes the Tidy suite. UI labels live directly in TypeScript (`quadrone/labels.ts` and components) in Brazilian Portuguese (`pt-BR`).
 
 ## Repository Structure
 
@@ -95,7 +96,7 @@ tidy/
     ├── foundry-bridge.css       # Entry stylesheet (FA 7 Free + isolation + Quadrone + bridge)
     ├── host-isolation.css       # Zero-specificity host element resets
     └── tidy5e.css & sheets/     # Quadrone stylesheet suite
-└── assets/                      # Fonts, banners, badges, and translations
+└── assets/                      # Fonts, banners, badges, and icons
 ```
 
 ---

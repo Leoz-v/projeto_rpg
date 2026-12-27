@@ -16,7 +16,7 @@ Para conferir o arquivo: `sha256sum SRD_CC_v5.2.1.pdf`.
 
 > This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
-A Wizards pede que nenhuma outra atribuição a ela seja incluída além dessa. O app exibe o texto na tela "Sobre" (`SRD_ATTRIBUTION` em `src/srd/index.ts`).
+A Wizards pede que nenhuma outra atribuição a ela seja incluída além dessa. O app exibe o texto na tela "Sobre" (`src/renderer/src/components/About.tsx`, com cópia equivalente a `SRD_ATTRIBUTION` em `src/srd/index.ts`).
 
 ## Como os dados são gerados
 
@@ -49,7 +49,11 @@ Os **itens mágicos** vêm de parser automático. Os efeitos passivos são curad
 | Idiomas da criação de personagem | 20 | `creation.json` |
 | Monstros e animais (330) | 258–364 | `monsters.json` |
 | Ferramentas (37, uma por variante) | 93–94 | `tools.json` |
-| Equipamento de aventura, munição e focos (91) | 94–100 | `gear.json` |
+| Equipamento de aventura, munição, focos, venenos, montarias, veículos, serviços e bugigangas (278) | 26–27, 94–102, 197–198 | `gear.json` |
 | Itens mágicos (258) | 209–253 | `magic-items.json` |
-
-**Faltam:** montarias, veículos e serviços (pp. 100–102).
+| Armadilhas (8) | 199–201 | `traps.json` |
+| Perigos ambientais e glossário (21) | 176–196 | `hazards.json` |
+| Maldições e contágios (9) | 193–194 e blocos de monstros | `afflictions.json` |
+| Fabricação de pergaminhos e itens (6 tabelas) | 103, 207 | `crafting.json` |
+| Ritmo de viagem e terrenos (4) | 12, 192 | `travel.json` |
+| Orçamento de XP de encontros | 202 | `encounters.json` |

@@ -50,6 +50,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check duplicate decision IDs
+        shell: bash
+        run: |
+          duplicates=$(git ls-files 'docs/decisions/*.md' | sed -n 's|^docs/decisions/\([0-9][0-9][0-9][0-9]\)-.*$|\1|p' | sort | uniq -d)
+          if [ -n "$duplicates" ]; then
+            printf 'Identificadores duplicados em docs/decisions/:\n%s\n' "$duplicates"
+            exit 1
+          fi
+
       - name: Typecheck
         run: pnpm typecheck
 

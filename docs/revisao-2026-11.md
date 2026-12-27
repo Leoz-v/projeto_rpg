@@ -1,6 +1,6 @@
 # Revisão geral (novembro de 2026)
 
-> **Documento vivo.** Revisão feita ao fim da Fase 5, antes de abrir o repositório. Cada item vira um PR (ou entra num) e é marcado aqui quando for feito. Decisões de arquitetura continuam em `docs/decisions/`.
+> **Registro histórico (encerrado).** Revisões feitas ao fim da Fase 5 e antes da versão `0.6.0`. Mantido apenas para referência; decisões de arquitetura continuam em `docs/decisions/`.
 
 ## Como a revisão foi feita
 

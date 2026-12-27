@@ -1,17 +1,17 @@
 # Tidy 5e Sheets — `projeto_rpg` Adaptation
 
-This directory adapts **Tidy 5e Sheets (Quadrone)** for [projeto_rpg](https://github.com/Leoz-v/projeto_rpg), reusing Tidy 5e's visual assets and layout (`src/css/` + `public/images/` + `public/fonts/`) while replacing Foundry VTT's runtime and API with `projeto_rpg`'s derived sheet & `Intent` IPC architecture.
+This directory adapts **Tidy 5e Sheets (Quadrone)** for [projeto_rpg](https://github.com/Leoz-v/projeto_rpg), reusing Tidy 5e's visual assets and layout (`../css/` + `../assets/images/` + `../assets/fonts/`) while replacing Foundry VTT's runtime and API with `projeto_rpg`'s derived sheet & `Intent` IPC architecture.
 
 ## Architecture
 
 | Tidy 5e (Foundry VTT) | `projeto_rpg` Replacement | Status |
 | --- | --- | --- |
-| `Tidy5eSheetsApi` (`src/api/Tidy5eSheetsApi.ts`) | `ProjetoRpgTidyApi` (`src/projeto-rpg/ProjetoRpgTidyApi.ts`) | Implemented (Foundry-only APIs deprecated) |
-| `FoundryAdapter` (`src/foundry/foundry-adapter.ts`) | `FoundryBridgeAdapter` (`src/projeto-rpg/FoundryBridgeAdapter.ts`) | Implemented (host adjustment and compendium adapters) |
-| `game` / `foundry` / `Hooks` globals | `ProjetoRpgHostBridge` (`src/projeto-rpg/host-api.ts` → `window.vtt`) | Implemented |
+| `Tidy5eSheetsApi` (`src/api/Tidy5eSheetsApi.ts`) | `ProjetoRpgTidyApi` (`quadrone/ProjetoRpgTidyApi.ts`) | Implemented |
+| `FoundryAdapter` (`src/foundry/foundry-adapter.ts`) | `FoundryBridgeAdapter` (`quadrone/FoundryBridgeAdapter.ts`) | Implemented (host adjustment and compendium adapters) |
+| `game` / `foundry` / `Hooks` globals | `ProjetoRpgHostBridge` (`quadrone/host-api.ts` → `window.vtt`) | Implemented |
 | `CharacterSheet.svelte` + Quadrone tabs | `TidyCharacterSheet.tsx`, `TidyHeader.tsx`, `TidySidebar.tsx`, `tabs/*.tsx` | Implemented (Character Sheet) |
-| Foundry ApplicationV2 layout + FA Pro | `src/css/foundry-bridge.css` + Font Awesome Free fallbacks | Implemented |
-| Foundry `systems/dnd5e` coin icons | Inline SVG coins in `src/css/sheets/forms.css` | Implemented |
+| Foundry ApplicationV2 layout + FA Pro | `css/foundry-bridge.css` + Font Awesome Free fallbacks | Implemented |
+| Foundry `systems/dnd5e` coin icons | Inline SVG coins in `css/sheets/forms.css` | Implemented |
 
 ## Host-backed features and remaining protocol gaps
 
@@ -21,7 +21,7 @@ This directory adapts **Tidy 5e Sheets (Quadrone)** for [projeto_rpg](https://gi
 - **Handlebars**: not applicable to the React adaptation; register React tabs instead.
 - **Native ability checks**: dispatch `roll.d20` with `{ kind: 'ability', ability }` through the supplied host roller (or `rollCharacterAbility`). Requires the host's protocol 106 or later; no raw-dice fallback for character checks.
 - **Inventory item inspection**: hosts can supply `inventoryItemSheet` to open a read-only item sheet from the item name.
-- **Heroic Inspiration**: implemented through `heroic.set`; `toggleHeroicInspirationStub` is a deprecated compatibility alias.
+- **Heroic Inspiration**: implemented through `heroic.set`.
 - **Character Portrait**: defaults to unmasked actor artwork from `SessionCharacter.portrait` (`vtt-asset://...`, falling back to linked token artwork when absent). Token shape prefers a single distinct linked image from the active map and falls back to actor artwork when ambiguous. In edit mode, clicking the portrait on the character sheet opens the image picker and updates the character portrait and linked map tokens.
 - **Biography & Personality tab**: synchronized through `character.biography` (host protocol 107). Owner/GM-only fields, explicit atomic saves, conflict handling and separate scoped drafts. Local legacy values are preserved and can be imported into empty fields by explicit choice; older hosts retain local-only mode.
 - **Favorites / Pins**: viewer/campaign-scoped favorites persist in `localStorage`; encumbrance uses the authoritative derived load.
@@ -32,7 +32,7 @@ This directory adapts **Tidy 5e Sheets (Quadrone)** for [projeto_rpg](https://gi
 
 - **Encumbrance**: uses host-derived `inventoryLoad` and item `unitWeight`/`totalWeight`. Unknown weights are displayed as partial totals; older hosts without the fields omit the bar. No movement penalties are calculated by Tidy.
 
-- **Character journals**: protocol 108 adds host-owned entries with per-entry revisions, explicit create/edit/delete, private-by-default visibility and a limited-sheet reader for shared notes. Local legacy notes can be copied into private drafts without deleting the originals. NPC journals use the same React page interface (protocol 254), private per-token legacy note migration, optional shared pages for precisely visible NPCs and Host-authoritative ordering. Existing unsaved local text can be imported as a private draft. Older hosts retain the original local-only character journal.
+- **Character & NPC journals**: protocol 108 adds host-owned character journal entries with per-entry revisions, explicit create/edit/delete, private-by-default visibility and a limited-sheet reader for shared notes. Local legacy notes can be copied into private drafts without deleting the originals. NPC journals use the same React page interface (protocol 255), private per-token legacy note migration, optional shared pages for precisely visible NPCs and Host-authoritative ordering. Token owners can manage HP, conditions and limited uses; rest/lair controls remain GM-only. Character refresh retains the previous derived sheet while updated data loads, preserving the active editor.
 
 - **Persistent containers**: protocol 109 uses host-authoritative physical containers, nested storage, atomic item/coin transfers and capacity checks. `inventoryContainers` embeds the host manager in the Inventory tab; read-only fallback displays derived contents. Adapter methods `openContainer`, `closeContainer`, `moveContainer`, `transferContainerItem` and `transferContainerCoins` dispatch the corresponding intents. Stored items must be retrieved before use. No local simulation of container rules.
 
@@ -45,8 +45,6 @@ This directory adapts **Tidy 5e Sheets (Quadrone)** for [projeto_rpg](https://gi
 - **Bastions**: protocol 113 replaces the local-only facility editor with host-owned records, paid construction, staffing, orders, seven-day turns and a bounded history. The GM specifies costs and outcomes manually; facility-specific rewards/events are not automated. Old browser data is not erased or automatically uploaded. Groups can list member bastions.
 
 - **Bastion facility catalog**: protocol 114 adds GM-authored reusable facility templates with level/slot eligibility, construction and order costs, staffing, fixed permitted orders and manual/gold/defender/simple mundane item rewards. The host snapshots template versions, resolves costs and rewards atomically, and records outcomes. This is a campaign-configurable rules framework, not the full official DMG facility catalog.
-
-- **NPC journals**: protocol 115 persists private token notes with revision checks and explicit legacy import. Token owners can manage HP, conditions and limited uses; rest/lair controls remain GM-only. Character refresh retains the previous derived sheet while updated data loads, preserving the active editor.
 
 - **Item instance controls**: `TidyItemSheet.instancePanel` exposes host-owned quantity, equipment, attunement, charges, use and removal controls without allowing edits to compendium definitions. Root inventory rows can be dragged into the host container manager; the host validates identities, quantities and permissions.
 

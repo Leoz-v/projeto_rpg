@@ -2,9 +2,7 @@
 
 Misty Step é a primeira magia com uma parte de resolução `teleport`. O alcance de conjuração continua Self; a distância de deslocamento é um campo separado. O Host valida a identidade do conjurador, alcance, espaço desocupado, obstáculos no destino e visão do próprio token. A trajetória não é movimento normal: armadilhas e áreas são avaliadas apenas na entrada do destino. A resolução instantânea usa o registro `spell_applied` para impedir repetição. Na conjuração com efeitos iniciais, a transação existente reverte o gasto se o destino for recusado.
 
-Primeiro incremento: mapas 2D, chão, sem montaria; destino por coordenadas ou seletor visual na própria janela de conjuração e no chat (círculo fixo de alcance, visão individual e prévia verde/vermelha/amarela). O mapa embutido usa a renderização e a névoa da mesa sem oferecer ações de edição; a seleção só é aplicada quando a conjuração é confirmada. O seletor cancela ao trocar de mapa e não cria gabarito persistente. A visão usa o solver de células iluminadas e a linha de visão até o centro do destino. Detecção somente por sentidos não é visão neste incremento. O mestre ainda pode resolver manualmente os casos não suportados.
-
-Próximos incrementos: prévia de alcance e seletor na janela de conjuração 3D; suporte de modelos, camada Interior e volume livre no cenário 3D; efeitos visuais de saída/chegada; passageiros e outros alvos, teleporte repetível, recursos de classe e monstro; importação de conteúdo com revisão das regras. Não se deve oferecer um modo de movimento de teleporte livre pelo cliente.
+Em mapas 2D e 3D, o destino pode ser escolhido por coordenadas, diretamente no mapa da mesa ou na prévia visual em janela (círculo/contorno de alcance, visão individual e prévia verde/vermelha/amarela). A seleção só é aplicada quando a conjuração é confirmada, cancela ao trocar de mapa e não cria gabarito persistente. O mestre ainda pode resolver manualmente os casos não suportados (passageiros e outros alvos, teleporte repetível, destinos entre mapas, camada Interior, líquidos ou volume livre no ar). Não se deve oferecer um modo de movimento de teleporte livre pelo cliente.
 
 ## Terreno 3D (incremento inicial)
 
@@ -22,13 +20,13 @@ Mapas antigos com modelos precisam ser abertos e salvos novamente; mapas sem mod
 
 Modelos estáticos caminháveis com malha completa e dentro do orçamento de serialização recebem triângulos em coordenadas da cena. O Host calcula a altura superior real em cada ponto, exige cobertura integral da base por triângulos coplanares e rejeita geometria acima do plano de apoio ou terreno atravessando o modelo. Degraus inferiores são válidos se a base inteira couber no mesmo patamar; rampas contínuas com inclinação até 1:2 (2,5 ft por célula) e plataformas horizontais rotacionadas também. Triângulos duplicados não preenchem lacunas. A visão testa os triângulos nos modelos com dados completos; os outros conservam caixas de colisão.
 
-O formato anterior de retângulos de apoio continua aceito. Salve novamente os mapas para gerar as malhas novas. Modelos animados, incompletos ou acima do limite continuam conservadores. O Host limita a 3.000 triângulos por modelo e 30.000 por cena, e limita a complexidade da prova de cobertura. Ainda não há seleção de camadas sobrepostas, escadas estreitas, líquidos ou teleporte no ar.
+O formato anterior de retângulos de apoio continua aceito. Salve novamente os mapas para gerar as malhas novas. Modelos animados, incompletos ou acima do limite continuam conservadores. O Host limita a 90.000 coordenadas por modelo e 900.000 por mapa (ampliado em relação ao limite inicial de 3.000/30.000 triângulos) e limita a complexidade da prova de cobertura. Ainda não há seleção de camadas sobrepostas, escadas estreitas, líquidos ou teleporte no ar.
 
 ## Prévia interativa 3D
 
 No fluxo adiado (chat), o seletor desenha três círculos máximos da esfera de alcance e a base de chegada projetada sobre a câmera 3D, com distância euclidiana e diferença de altura. A prévia usa o mesmo destino encaixado no grid do clique e os validadores compartilhados de terreno, modelos, ocupação e visão. Verde é provisório; vermelho bloqueia a seleção local; amarelo indica informação incompleta e permite tentar a resolução no Host. A geometria e as luzes são preparadas quando o estado muda, não a cada movimento do mouse. O Host continua responsável por dados ocultos. Uma recusa mantém o seletor aberto, sem aplicar outro efeito, e o seletor antigo não fecha uma nova seleção após uma resposta assíncrona. Os círculos são guias HUD, não superfícies visíveis do cenário.
 
-Ainda não há seletor 3D embutido na janela de conjuração inicial: use coordenadas ou o fluxo adiado. O visualizador 3D de mapas planos também oferece a prévia.
+O seletor principal da conjuração usa o mapa da mesa (ou a prévia em janela) tanto na conjuração inicial quanto no fluxo adiado do chat; o visualizador 3D de mapas planos também oferece a prévia.
 
 ## Seletor 3D na conjuração inicial
 
@@ -36,7 +34,7 @@ O formulário usa o mesmo visualizador 3D da mesa em modo de rascunho isolado. A
 
 ## Névoa visual de teleporte
 
-A resolução bem-sucedida adiciona uma marca opcional ao registro de chat, sem coordenadas. Cada cliente deriva os dois pontos exclusivamente de snapshots consecutivos já filtrados pela visibilidade do Host. Sem detecção precisa em ambos os pontos, não há efeito; seletores embutidos, troca de mapa, reconexão, histórico e saltos de revisão não reproduzem animações. A névoa prateada dura aproximadamente 720 ms, em duas nuvens independentes sem trajeto entre elas; o token já está na posição autoritativa. Em 2D ela fica sob a máscara de visão, em 3D é projetada na HUD. Respeita a preferência do sistema por movimento reduzido. Não há sincronização de relógio, áudio nem atraso artificial do movimento.
+A resolução bem-sucedida adiciona uma marca opcional ao registro de chat, sem coordenadas. Cada cliente deriva os dois pontos exclusivamente de snapshots consecutivos já filtrados pela visibilidade do Host. Sem detecção precisa em ambos os pontos, não há efeito; seletores embutidos, troca de mapa, reconexão, histórico e saltos de revisão não reproduzem animações. A névoa prateada padrão dura 1100 ms, em duas nuvens independentes sem trajeto entre elas, com som próprio e respeito à opção "Efeitos no mapa" (nota 0277); o token já está na posição autoritativa. Em 2D ela fica sob a máscara de visão, em 3D é projetada na HUD. Respeita a preferência do sistema por movimento reduzido. Não há sincronização de relógio nem atraso artificial do movimento.
 
 ## Contrato reutilizável para magias importadas e homebrew
 
