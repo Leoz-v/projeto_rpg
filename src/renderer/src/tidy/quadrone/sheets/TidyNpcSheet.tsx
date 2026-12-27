@@ -37,7 +37,9 @@ import { NpcLegendaries } from '../components/NpcLegendaries';
 import { NpcLoyaltyBadge, NpcLoyaltyTracker } from '../components/NpcLoyalty';
 import { NpcConcentrationCheckDialog } from '../components/NpcConcentrationCheckDialog';
 import { NpcArmorClassDetails } from '../components/NpcArmorClassDetails';
+import { CONDITION_SUMMARIES } from '../../../../../shared/condition-summaries';
 import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
 import type {
   MonsterBlockView,
   MonsterSpellEntry,
@@ -68,7 +70,7 @@ import { ActorSidebarToggle, useActorSidebarPreference } from '../components/Act
 import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
 import { NpcBiography } from '../components/NpcBiography';
 import { normalizeBiography, useBiographyEditor } from '../biography';
-import { JournalPages, legacyNpcJournalNotes } from '../tabs/SyncedJournalTab';
+import { JournalPages } from '../tabs/SyncedJournalTab';
 import { GameIcon } from '../components/GameIcon';
 import { FieldToggle } from '../components/FieldToggle';
 import { conditionPresentation, canChangeCondition } from '../features/condition-presentation';
@@ -252,6 +254,7 @@ function NpcSheetInstance({
   const [headerCheckKey, setHeaderCheckKey] = useState<string | null>(null);
   const [shortRestOpen, setShortRestOpen] = useState(false);
   const [conditionsOpen, setConditionsOpen] = useState(true);
+  const [conditionReferences] = useTidySetting('referenceTooltipCondition');
   const resourcePending = useRef(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [secretRoll, setSecretRoll] = useState(false);
@@ -1028,11 +1031,19 @@ function NpcSheetInstance({
                         </header>
                         {conditionsOpen && <ul className="conditions-list tidy-effects-conditions">
                           {(['blinded', 'charmed', 'deafened', 'exhaustion', ...TABLE_CONDITIONS.slice(3)] as const).map((cond) => {
+                            const conditionTooltip = conditionReferences ? (
+                              <div className="tidy-reference-tooltip">
+                                <strong>{CONDITION_LABEL[cond]}</strong>
+                                <p>{CONDITION_SUMMARIES[cond]}</p>
+                              </div>
+                            ) : null;
                             if (cond === 'exhaustion') return (
                                 <li key="exhaustion" className={`condition exhaustion${conditions.exhaustion > 0 ? ' active' : ''}`} data-condition-id="exhaustion">
                                   <div className="condition-toggle-label effect-toggle" data-tidy-sheet-part="condition-toggle">
                                     <GameIcon name="exhaustion" />
-                                    <span className="flex1 truncate">{CONDITION_LABEL.exhaustion}</span>
+                                    <TidyTooltip content={conditionTooltip} disabled={!conditionReferences} theme={theme}>
+                                      <span className="flex1 truncate">{CONDITION_LABEL.exhaustion}</span>
+                                    </TidyTooltip>
                                     {exhaustionState.immune && <i className="fas fa-shield-virus color-text-lighter" role="img" aria-label="Imunidade a exaustão" title={exhaustionState.immunityLabel} />}
                                     <article className={`tidy-inline-quantity-tracker${!canEdit ? ' disabled' : ''}`}>
                                       <button type="button" className="unbutton command decrementer" disabled={!conditionPermissions.canEdit || conditions.exhaustion <= 0} aria-label="Diminuir exaustão"
@@ -1051,7 +1062,9 @@ function NpcSheetInstance({
                               <li key={cond} className={`condition${isActive ? ' active' : ''}`} data-condition-id={cond} title={[CONDITION_LABEL[cond], state.subtitle].filter(Boolean).join(" · ")}>
                                 <div className="condition-toggle-label effect-toggle" data-tidy-sheet-part="condition-toggle">
                                   <GameIcon name={cond} />
-                                  <span className="flex1 truncate">{CONDITION_LABEL[cond]}</span>
+                                  <TidyTooltip content={conditionTooltip} disabled={!conditionReferences} theme={theme}>
+                                    <span className="flex1 truncate">{CONDITION_LABEL[cond]}</span>
+                                  </TidyTooltip>
                                   {state.immune && <i className="fas fa-shield-virus color-text-lighter" role="img" aria-label={isGm ? 'Imunidade (mestre pode aplicar)' : 'Imunidade'} title={state.immunityLabel} />}
                                   {state.duration && <i className="fas fa-clock color-text-lighter" role="img" aria-label={state.duration} title={state.duration} />}
                                   <FieldToggle checked={isActive} disabled={!canToggle} label={CONDITION_LABEL[cond]} onChange={() => {
@@ -1080,7 +1093,7 @@ function NpcSheetInstance({
                   <div {...tabPanelAttributes('journal', tabSelection.isTabActive('journal'), 'tidy-tab journal')}>
                     <div className="tab-content">
                       {tokenId && committedJournal !== undefined ? <JournalPages entries={committedJournal} canEdit={privateAccess}
-                        unlocked={true} theme={theme} storageKey={journalKey + ':pages-draft'} loadLegacy={() => legacyNpcJournalNotes(journalKey)}
+                        theme={theme} storageKey={journalKey + ':pages-draft'}
                         createEntry={entry => api.adapter.createNpcJournalEntry(tokenId, entry)}
                         updateEntry={(id, revision, entry) => api.adapter.updateNpcJournalEntry(tokenId, id, revision, entry)}
                         removeEntry={(id, revision) => api.adapter.removeNpcJournalEntry(tokenId, id, revision)}

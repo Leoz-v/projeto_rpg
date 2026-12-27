@@ -1,4 +1,6 @@
+import { MASTERY_SUMMARIES } from '../../../../../shared/reference-summaries';
 import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { buildSkillRollContextMenu } from '../context-menu/builders';
 import { useTabPanelAttributes, useTabPanelActive } from '../components/TidyPersistentTab';
@@ -35,6 +37,7 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
   const { roller, setDetail, sheet, canEdit } = ctx;
   const { openMenu } = useTidyContextMenu();
   const [menusEnabled] = useTidySetting('useContextMenu');
+  const [masteryReferences] = useTidySetting('referenceTooltipMastery');
   const canRoll = canEdit && roller !== undefined;
   const { rows } = section;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -48,6 +51,15 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
       const reach = a.range ? `${a.range.normal}/${a.range.long} ft` : `${a.reach} ft`;
       const favKey = 'attack:' + a.instanceId;
       const mastery = a.mastery?.available ? 'Maestria: ' + humanizeId(a.mastery.property) : undefined;
+      const masterySummary = a.mastery?.available && a.mastery.property in MASTERY_SUMMARIES
+        ? MASTERY_SUMMARIES[a.mastery.property as keyof typeof MASTERY_SUMMARIES]
+        : undefined;
+      const masteryTooltip = mastery && masterySummary && masteryReferences ? (
+        <div className="tidy-reference-tooltip">
+          <strong>{mastery}</strong>
+          <p>{masterySummary}</p>
+        </div>
+      ) : null;
       const context = [!a.proficient ? 'Sem proficiência' : '', a.pact ? 'Arma do pacto' : '', a.versatileDice ? 'Versátil (' + a.versatileDice + ')' : ''].filter(Boolean).join(' · ');
       const open = expanded.has(a.instanceId);
       const toggle = (forceOpen = false) => setExpanded(previous => {
@@ -66,8 +78,15 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
         onContextMenu={menusEnabled && manualAttack && rollAttack ? event => {
           openMenu(event, buildSkillRollContextMenu({ label: a.name, canRoll, onRollNormal: rollAttack, onRollManual: manualAttack, onInspect: inspectAttack }), ctx.theme);
         } : undefined}
-        state={mastery && <i className="fa-solid fa-circle-star color-icon-theme-highlight highlighted mastery item-state-indicator"
-          title={mastery} aria-label={mastery} role="img" />}
+        state={mastery && (masteryTooltip ? (
+          <TidyTooltip content={masteryTooltip} theme={ctx.theme} focusable>
+            <i className="fa-solid fa-circle-star color-icon-theme-highlight highlighted mastery item-state-indicator"
+              aria-label={mastery} role="img" />
+          </TidyTooltip>
+        ) : (
+          <i className="fa-solid fa-circle-star color-icon-theme-highlight highlighted mastery item-state-indicator"
+            title={mastery} aria-label={mastery} role="img" />
+        ))}
         summary={<>
           <TooltipButton type="button" className="button button-borderless" title="Ver conta do ataque" onClick={inspectAttack}>Acerto {signed(a.attack.total)}</TooltipButton>
           {manualAttack && <TooltipButton type="button" className="button button-borderless" onClick={manualAttack}>Arremessar ataque na bandeja 3D</TooltipButton>}

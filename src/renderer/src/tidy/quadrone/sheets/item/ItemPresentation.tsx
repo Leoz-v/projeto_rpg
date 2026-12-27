@@ -1,6 +1,7 @@
 import { spellCastingDisplay } from '../../../../spell-casting-fields';
 import type { TidyItemSheetData } from '../../host-api';
 import { GameIcon } from '../../components/GameIcon';
+import { useTidySetting } from '../../settings/store';
 import { TidyTooltip } from '../../tooltips/TooltipPortal';
 import { itemHeaderFacts, itemProperty, itemSchool, itemSidebarFacts, itemSubtitle, type ItemFact } from './item-presentation';
 
@@ -57,9 +58,12 @@ export function ItemPresentationUses({ item }: { item: TidyItemSheetData }) {
 }
 
 export function ItemPropertyPills({ properties }: { properties: TidyItemSheetData['properties'] }) {
+  const [propertyReferences] = useTidySetting('referenceTooltipProperty');
   if (!properties?.length) return null;
   return <div><h4>Propriedades</h4><ul className="pills stacked">{[...new Set(properties)].map(prop => {
     const property = itemProperty(prop);
-    return <li key={prop} className="pill centered"><TidyTooltip content={property.hint} accessibleDescription={property.hint} focusable>{property.label}</TidyTooltip></li>;
+    return <li key={prop} className="pill centered">{propertyReferences
+      ? <TidyTooltip content={property.hint} accessibleDescription={property.hint} focusable>{property.label}</TidyTooltip>
+      : property.label}</li>;
   })}</ul></div>;
 }

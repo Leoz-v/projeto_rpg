@@ -1,4 +1,6 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
+import { TidyTooltip } from '../tooltips/TooltipPortal';
+import { CONDITION_SUMMARIES } from '../../../../../shared/condition-summaries';
 import { useRef, useState } from 'react';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { buildItemContextMenu } from '../context-menu/builders';
@@ -24,6 +26,7 @@ export function EffectsTab({ ctx }: { ctx: TidyCharacterContext }) {
   const panelActive = useTabPanelActive();
   const [conditionsOpen, setConditionsOpen] = useState(true);
   const [menusEnabled] = useTidySetting('useContextMenu');
+  const [conditionReferences] = useTidySetting('referenceTooltipCondition');
   const { openMenu } = useTidyContextMenu();
   const latest = useRef({ ctx, panelActive, conditionsOpen, menusEnabled });
   latest.current = { ctx, panelActive, conditionsOpen, menusEnabled };
@@ -55,11 +58,19 @@ export function EffectsTab({ ctx }: { ctx: TidyCharacterContext }) {
 
             {conditionsOpen && <ul className="conditions-list tidy-effects-conditions">
               {(['blinded','charmed','deafened','exhaustion',...TABLE_CONDITIONS.slice(3)] as const).map((condition) => {
+                const conditionTooltip = conditionReferences ? (
+                  <div className="tidy-reference-tooltip">
+                    <strong>{CONDITION_LABEL[condition]}</strong>
+                    <p>{CONDITION_SUMMARIES[condition]}</p>
+                  </div>
+                ) : null;
                 if (condition === 'exhaustion') return (
               <li key="exhaustion" className={`condition exhaustion${ctx.exhaustion > 0 ? ' active' : ''}`} data-condition-id="exhaustion">
                 <div className="condition-toggle-label effect-toggle" data-tidy-sheet-part="condition-toggle">
                   <GameIcon name="exhaustion" />
-                  <span className="flex1 truncate">{CONDITION_LABEL.exhaustion}</span>
+                  <TidyTooltip content={conditionTooltip} disabled={!conditionReferences} theme={ctx.theme}>
+                    <span className="flex1 truncate">{CONDITION_LABEL.exhaustion}</span>
+                  </TidyTooltip>
                   {exhaustionState.immune && <i className="fas fa-shield-virus color-text-lighter" role="img" aria-label="Imunidade a exaustão" title={exhaustionState.immunityLabel} />}
                   <article className={`tidy-inline-quantity-tracker${!canEdit ? ' disabled' : ''}`}>
                     <TooltipButton type="button" className="unbutton command decrementer" disabled={!permissions.canEdit || ctx.exhaustion <= 0} aria-label="Diminuir exaustão"
@@ -97,7 +108,9 @@ export function EffectsTab({ ctx }: { ctx: TidyCharacterContext }) {
                   >
                     <div className="condition-toggle-label effect-toggle" data-tidy-sheet-part="condition-toggle">
                       <GameIcon name={condition} />
-                      <span className="flex1 truncate">{CONDITION_LABEL[condition]}</span>
+                      <TidyTooltip content={conditionTooltip} disabled={!conditionReferences} theme={ctx.theme}>
+                        <span className="flex1 truncate">{CONDITION_LABEL[condition]}</span>
+                      </TidyTooltip>
                       {state.immune && <i className="fas fa-shield-virus color-text-lighter" role="img" aria-label={isGm ? 'Imunidade (mestre pode aplicar)' : 'Imunidade'} title={state.immunityLabel} />}
                       {state.duration && <i className="fas fa-clock color-text-lighter" role="img" aria-label={state.duration} title={state.duration} />}
                       <FieldToggle checked={isActive} disabled={!canToggle} label={CONDITION_LABEL[condition]}

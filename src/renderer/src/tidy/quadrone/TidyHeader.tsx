@@ -58,6 +58,7 @@ export function TidyHeader({
 }: TidyHeaderProps) {
   const { character, sheet, canEdit, unlocked, actions, setDetail } = ctx;
   const [swapAbilityScoreAndBonus] = useTidySetting('swapAbilityScoreAndBonus');
+  const [tabOrganization] = useTidySetting('characterSheetTabOrganization');
   const headerRef = useRef<HTMLElement>(null);
   const abilityLayout = useCharacterAbilityLayout(headerRef, ctx.abilities.length);
   const tabs = configuredTabs ?? [...CHARACTER_TABS.map(tab => ({ id: tab.id, title: tab.label, iconClass: tab.icon })), ...customTabs];
@@ -536,7 +537,9 @@ export function TidyHeader({
 
         <TidyTabs tabs={tabs} selectedTabId={activeTab} extraTabs={extraTabs}
           onTabSelected={onSelectTab} onExtraTab={onExtraTab}
-          cssClass="actor-tabs" label="Seções da ficha" tabContext={ctx} />
+          showIcons={tabOrganization !== 'compact'}
+          cssClass={tabOrganization === 'compact' ? 'actor-tabs compact-tabs' : 'actor-tabs'}
+          label="Seções da ficha" tabContext={ctx} />
       </div>
     </header>
   );

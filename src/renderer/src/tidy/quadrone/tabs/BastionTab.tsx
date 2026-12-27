@@ -2,11 +2,14 @@ import { confirmThen } from '../../../store/confirm';
 import { useTabPanelAttributes } from '../components/TidyPersistentTab';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { buildFacilityContextMenu } from '../context-menu/builders';
+import { useTidySetting } from '../settings/store';
 import { TidyItemSheet } from '../sheets/TidyItemSheet';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { facilityItem, facilityOperational, FACILITY_ORDER as ORDER, FACILITY_SIZE as SIZE } from './bastion-facility-presentation';
 import { BASTION_ORDERS, type BastionFacilityDetails, type BastionFacilityRecord, type BastionRecord, type ProjetoRpgIntent } from '../host-api';
-import type { TidyCharacterContext } from '../types';
+import type { TidyCharacterContext, TidyTheme } from '../types';
 import { BastionCatalogPanel, describeReward } from './BastionCatalogPanel';
 
 /** Compatibility type for extensions that imported the former local-only model. */
@@ -36,10 +39,26 @@ function FacilityFields({ value, change, fixedType = false, underConstruction = 
   </div>;
 }
 
-function FacilityRow({ bastion, facility, gm, canOrder, busy, run, onOpen }: { bastion: BastionRecord; facility: BastionFacilityRecord; gm: boolean; canOrder: boolean; busy: boolean; run: Run; onOpen: () => void }) {
+function FacilityRow({ bastion, facility, gm, canOrder, busy, run, onOpen, theme }: { bastion: BastionRecord; facility: BastionFacilityRecord; gm: boolean; canOrder: boolean; busy: boolean; run: Run; onOpen: () => void; theme: TidyTheme }) {
   const [draft, setDraft] = useState<{ revision: number; details: BastionFacilityDetails } | null>(null);
+  const { openMenu } = useTidyContextMenu();
+  const [menusEnabled] = useTidySetting('useContextMenu');
   const conflict = draft !== null && draft.revision !== bastion.revision;
-  return <section className="tidy5e-embedded-panel flexcol" style={{ gap: '0.4rem' }}>
+  const canOrderRow = canOrder && facility.kind === 'special';
+  const canMenu = menusEnabled && !busy && (gm || canOrderRow);
+  const removeFacility = () => {
+    confirmThen({ title: 'Remover a instalação sem reembolso?', action: 'Remover', danger: true }, () => void run({ kind: 'bastion.facility.remove', data: { ...baseOf(bastion), facilityId: facility.id } }));
+  };
+  return <section className="tidy5e-embedded-panel flexcol" style={{ gap: '0.4rem' }} onContextMenu={canMenu ? (event) => {
+    const items = buildFacilityContextMenu({
+      canEdit: gm || canOrderRow,
+      disabled: facility.disabled,
+      ...(canOrderRow ? { onIssueOrder: onOpen } : {}),
+      ...(gm && draft === null ? { onToggleDisabled: () => void run({ kind: 'bastion.facility.update', data: { ...baseOf(bastion), facilityId: facility.id, ...fieldsOf(facility), disabled: !facility.disabled } }) } : {}),
+      ...(gm && facility.order === null && draft === null ? { onDelete: removeFacility } : {}),
+    });
+    if (items.length > 0) openMenu(event, items, theme);
+  } : undefined}>
     <strong><button type="button" className="unbutton cell-name font-label-medium" aria-label={`Abrir ficha de instalação: ${facility.name}`} onClick={onOpen}>{facility.name}</button> · {facility.kind === 'basic' ? 'Básica' : 'Especial'} · {SIZE[facility.size]}</strong>
     <span className="color-text-lighter">{facility.daysRemaining > 0 ? `Em construção: ${facility.daysRemaining} dia(s)` : facility.disabled ? 'Desativada' : 'Concluída'} · Custo: {facility.costGp} PO · Ajudantes: {facility.hirelings} · Defensores: {facility.defenders}</span>
     {facility.template && <p className="color-text-lighter">Modelo: {facility.template.name} (rev. {facility.template.revision}) · {describeReward(facility.template.reward)} · Custo por ordem: {facility.template.orderCostGp} PO</p>}
@@ -48,9 +67,7 @@ function FacilityRow({ bastion, facility, gm, canOrder, busy, run, onOpen }: { b
 
     {gm && <div className="flexrow">
       <button type="button" disabled={busy || draft !== null} onClick={() => setDraft({ revision: bastion.revision, details: fieldsOf(facility) })}>Editar pessoal e notas</button>
-      <button type="button" disabled={busy || facility.order !== null || draft !== null} onClick={() => {
-        confirmThen({ title: 'Remover a instalação sem reembolso?', action: 'Remover', danger: true }, () => void run({ kind: 'bastion.facility.remove', data: { ...baseOf(bastion), facilityId: facility.id } }));
-      }}>Remover</button>
+      <button type="button" disabled={busy || facility.order !== null || draft !== null} onClick={removeFacility}>Remover</button>
     </div>}
     {gm && draft && <form onSubmit={(e) => {
       e.preventDefault();
@@ -217,7 +234,7 @@ export function BastionTab({ ctx }: { ctx: TidyCharacterContext }) {
       <h3>{bastion.name}</h3><p style={{ whiteSpace: 'pre-wrap' }}>{bastion.description}</p>
       <p>Turno {bastion.turn} · {bastion.days} dias · {bastion.facilities.length}/24 instalações · {bastion.facilities.filter((f) => f.daysRemaining === 0 && !f.disabled).reduce((sum, f) => sum + f.hirelings, 0)} ajudantes ativos · {bastion.facilities.filter((f) => f.daysRemaining === 0 && !f.disabled).reduce((sum, f) => sum + f.defenders, 0)} defensores ativos</p>
       <p className="color-text-lighter">Dados compartilhados com a mesa. Modelos configurados pelo mestre automatizam os benefícios suportados; as demais instalações exigem arbitragem.</p>
-      {bastion.facilities.map((facility) => <FacilityRow key={facility.id} bastion={bastion} facility={facility} gm={canAdminister} canOrder={canEdit || isGm} busy={busy} run={run} onOpen={()=>setOpenFacilityId(facility.id)} />)}
+      {bastion.facilities.map((facility) => <FacilityRow key={facility.id} bastion={bastion} facility={facility} gm={canAdminister} canOrder={canEdit || isGm} busy={busy} run={run} onOpen={()=>setOpenFacilityId(facility.id)} theme={ctx.theme} />)}
       {openFacility && createPortal(<FacilitySheet key={openFacility.id} bastion={bastion} facility={openFacility} canAdminister={canEdit&&isGm} canOrder={canEdit||isGm} busy={busy} run={intent=>run(intent,true)} characterId={character.id} error={error} onClose={()=>setOpenFacilityId(null)}/>,document.body)}
       {isGm && <BastionManagement key={bastion.id} bastion={bastion} ctx={ctx} busy={busy} run={run} />}
       <details className="tidy5e-embedded-panel"><summary>Histórico dos últimos 12 turnos</summary>
