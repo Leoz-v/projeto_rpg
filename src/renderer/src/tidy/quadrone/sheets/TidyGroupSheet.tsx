@@ -117,7 +117,7 @@ function GroupSheetInstance({
     <SheetWindow
       extensionApi={api}
       floating={floating}
-      sheetClass="actor group"
+      sheetClass={`actor group ${canEditPresentation && unlocked ? 'sheet-mode-edit' : 'sheet-mode-play'}`}
       sheetId={group.id}
       title={group.name}
       subtitle={`${group.members.length} membro${group.members.length === 1 ? '' : 's'}`}
@@ -126,6 +126,7 @@ function GroupSheetInstance({
       onToggleTheme={() => {
         setTheme((t) => (t === 'theme-dark' ? 'theme-light' : 'theme-dark'));
       }}
+      editInTitle
       canEdit={canEditPresentation}
       unlocked={canEditPresentation && unlocked}
       onToggleUnlocked={() => setUnlocked(value => !value)}
@@ -162,7 +163,7 @@ function GroupSheetInstance({
                 <GroupStatisticsSidebar members={group.members} emphasizedId={tabSelection.isTabActive('members') ? emphasizedMemberId : undefined} theme={theme} onRoll={isGm && onGroupRoll && Number.isSafeInteger(group.revision) ? setRollTarget : undefined} />
                 {isGm && onGroupRoll && rollTarget && tabSelection.isTabActive('members') && <GroupRollDialog key={JSON.stringify(rollTarget)} group={group} target={rollTarget} onRoll={onGroupRoll} onClose={() => setRollTarget(null)} />}
                 <div className="tab-right-column">
-                  <GroupMemberTables members={group.members} theme={theme} isGm={isGm}
+                  <GroupMemberTables members={group.members} theme={theme} isGm={isGm} unlocked={canEditPresentation && unlocked}
                     onOpenMember={onOpenMember} onRemoveMember={onRemoveMember} onEmphasize={setEmphasizedMemberId} />
                   {memberPanel && (typeof memberPanel === 'function'
                     ? memberPanel(canEditPresentation && unlocked)
@@ -173,7 +174,7 @@ function GroupSheetInstance({
 
             <TidyPersistentTab active={tabSelection.isTabActive('inventory')} available={tabSelection.isTabAvailable('inventory')}>
               <div {...tabPanelAttributes('inventory', tabSelection.isTabActive('inventory'), 'tidy-tab inventory')}>
-                <GroupInventoryTab group={group} onOpenMember={onOpenMember} inventoryPanel={inventoryPanel} />
+                <GroupInventoryTab group={group} canConfigure={canEditPresentation && unlocked} onOpenMember={onOpenMember} inventoryPanel={inventoryPanel} />
               </div>
             </TidyPersistentTab>
 
@@ -222,10 +223,11 @@ function GroupSheetInstance({
   );
 }
 
-function GroupMemberTables({ members, theme, isGm, onOpenMember, onRemoveMember, onEmphasize }: {
+function GroupMemberTables({ members, theme, isGm, unlocked, onOpenMember, onRemoveMember, onEmphasize }: {
   members: readonly TidyGroupMember[];
   theme: TidyTheme;
   isGm: boolean;
+  unlocked: boolean;
   onOpenMember?: (id: string) => void;
   onRemoveMember?: (id: string) => void;
   onEmphasize: (id: string | undefined) => void;
@@ -234,7 +236,7 @@ function GroupMemberTables({ members, theme, isGm, onOpenMember, onRemoveMember,
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const { openMenu } = useTidyContextMenu();
   const { useContextMenu: menuEnabled } = useTidySettings();
-  const actionOptions = { isGm, canRemove: !!onRemoveMember, canOpen: !!onOpenMember, menuEnabled };
+  const actionOptions = { isGm, canRemove: !!onRemoveMember && unlocked, canOpen: !!onOpenMember, menuEnabled };
   const sections = groupMemberSections(members, search);
   const latestMenu=useRef({members,isGm,onOpenMember,onRemoveMember,menuEnabled,sections});
   latestMenu.current={members,isGm,onOpenMember,onRemoveMember,menuEnabled,sections};
