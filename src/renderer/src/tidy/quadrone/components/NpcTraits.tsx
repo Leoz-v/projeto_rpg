@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { CREATURE_TYPE_SUMMARIES } from '../../../../../shared/reference-summaries';
 import type { CreatureData, NpcDefenseTraits } from '../host-api';
 import { humanizeId, senseLabel, sizeLabel } from '../labels';
+import { useTidySetting } from '../settings/store';
 import { ActorTraitListEntry, ActorTraitPills, type TraitPill } from './ActorTraitListEntry';
 
 export interface NpcEffectiveDefenses extends NpcDefenseTraits {
@@ -47,12 +49,16 @@ const pills = (values?: readonly string[]): TraitPill[] => values?.map(label => 
 /** NpcTraitCreatureType.svelte, read-only because the host uses catalog blocks.
  * Keep a visible row for standalone statblocks, with no fake gear action. */
 export function NpcTraitCreatureType({ creature }: { creature: CreatureData }) {
+  const [creatureTypeReferences] = useTidySetting('referenceTooltipCreatureType');
+  const summary = creatureTypeReferences && creature.type in CREATURE_TYPE_SUMMARIES
+    ? CREATURE_TYPE_SUMMARIES[creature.type as keyof typeof CREATURE_TYPE_SUMMARIES]
+    : undefined;
   return <div className="list-entry traits-creature-type">
     <div className="list-label flexrow">
       <h4 className="font-weight-label"><i className="fa-solid fa-paw" aria-hidden="true" /> Tipo de criatura</h4>
     </div>
     <div className="list-content"><div className="list-values trait-item">
-      <ActorTraitPills entries={[{ label: npcCreatureTypeLabel(creature) }]} />
+      <ActorTraitPills entries={[{ label: npcCreatureTypeLabel(creature), ...(summary ? { title: summary } : {}) }]} />
     </div></div>
   </div>;
 }

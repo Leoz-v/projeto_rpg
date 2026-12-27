@@ -15,12 +15,6 @@ export const DETECTION_LEVELS = {
 export type DetectionLevel = (typeof DETECTION_LEVELS)[keyof typeof DETECTION_LEVELS];
 export type DetectionLevelName = 'none' | 'imprecise' | 'precise';
 
-export function detectionLevelName(level: DetectionLevel): DetectionLevelName {
-  if (level === DETECTION_LEVELS.PRECISE) return 'precise';
-  if (level === DETECTION_LEVELS.IMPRECISE) return 'imprecise';
-  return 'none';
-}
-
 export const SELECTABLE_VISION_MODE_IDS = ['blindsight', 'darkvision', 'devilsSight', 'truesight'] as const;
 export type SelectableVisionModeId = (typeof SELECTABLE_VISION_MODE_IDS)[number];
 

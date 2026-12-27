@@ -21,7 +21,7 @@ export function useEncounterAction() {
     lock.current = true; setBusy(true); setError(null);
     try {
       const r = await window.vtt.sendIntent(intent);
-      const message = !r.ok ? r.error.message : r.value.status === 'rejected' ? r.value.message : r.value.status === 'pending_gm' ? 'Aguardando aprovação do mestre' : null;
+      const message = !r.ok ? r.error.message : r.value.status === 'rejected' ? r.value.message : null;
       setError(message); return message === null;
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); return false; }
     finally { lock.current = false; setBusy(false); }

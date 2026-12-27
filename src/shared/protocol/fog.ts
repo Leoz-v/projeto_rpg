@@ -211,19 +211,6 @@ export function computePlayerVision(map: FogMapLike, tokens: readonly FogTokenLi
   return vision;
 }
 
-/** Células atualmente visíveis por qualquer jogador com token no mapa (para pré-visualização leve do mestre). */
-export function computeAllPlayersVision(map: FogMapLike, tokens: readonly FogTokenLike[]): Uint8Array {
-  const manual = decodeFogBits(map.fog.manual, map.width, map.height);
-  const vision = emptyFogBits(map.width, map.height);
-  for (const token of tokens) {
-    if (token.mapId !== map.id || token.ownerIds.length === 0) continue;
-    const tv = computeTokenVision(map, token, map.fog.visionFeet);
-    for (let i = 0; i < vision.length; i++) vision[i] = (vision[i] ?? 0) | (tv[i] ?? 0);
-  }
-  for (let i = 0; i < vision.length; i++) vision[i] = (vision[i] ?? 0) & ~(manual[i] ?? 0);
-  return vision;
-}
-
 /**
  * Se `token` está visível para `playerId`:
  * - o dono do token sempre o vê;

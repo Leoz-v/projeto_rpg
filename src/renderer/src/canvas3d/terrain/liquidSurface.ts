@@ -173,10 +173,6 @@ export function feetToWorldMeters(feet: number): number {
   return feet * METERS_PER_FOOT;
 }
 
-export function worldMetersToFeet(meters: number): number {
-  return meters / METERS_PER_FOOT;
-}
-
 export function quantizeStep(value: number, step: number): number {
   if (!Number.isFinite(step) || step <= 0) return value;
   return Math.round(value / step) * step;

@@ -1350,7 +1350,6 @@ export type ProjetoRpgIntent =
 export type ProjetoRpgIntentOutcome =
   | { status: 'applied'; rev?: number }
   | { status: 'rejected'; code?: string; message?: string }
-  | { status: 'pending_gm' }
   | { accepted: boolean; reason?: string };
 
 export interface ProjetoRpgHostBridge {

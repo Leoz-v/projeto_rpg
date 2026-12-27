@@ -244,11 +244,6 @@ export async function loadMapFromStorageWithMeta(
   return { doc: parseMapDocument(JSON.parse(raw), safeId), storage: 'browser', id: safeId };
 }
 
-export async function loadMapFromStorage(id: string): Promise<VttMapDocument> {
-  const { doc } = await loadMapFromStorageWithMeta(id);
-  return doc;
-}
-
 export async function deleteMapFromStorage(id: string): Promise<void> {
   const safeId = sanitizeMapId(id);
   const db = await openMapDb();

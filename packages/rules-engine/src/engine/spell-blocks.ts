@@ -127,8 +127,3 @@ export function resolveCreature(creatures: readonly Creature[], spells: readonly
   const block = spellBlockOf(spells.find((s) => s.id === params.spellId));
   return block ? spellBlockCreature(params.spellId, block, params) : undefined;
 }
-
-/** As Resistências do bloco, para quem conjura escolher uma (Shared Resistances). */
-export function blockResistances(block: SpellBlock): string[] {
-  return block.effects.flatMap((e) => (e.type === 'resistance' ? [e.damageType] : []));
-}

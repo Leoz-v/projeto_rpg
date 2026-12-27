@@ -1,8 +1,6 @@
 import {
   deriveVisionProfile,
   resolveObserverTokenIdsWithSpectator,
-  type LightLevel,
-  type PerceptionKind,
   type VisionProfile,
   type VisionStatus,
 } from 'rules-engine/vision';
@@ -181,36 +179,6 @@ export function maskRgbaForUnfoggedLightCode(lightCode: number): readonly [numbe
     case LIGHT_CODE_DARKNESS:
     default:
       return MASK_DARKNESS_UNLIT;
-  }
-}
-
-export function lightLevelLabelCode(level: LightLevel): number {
-  switch (level) {
-    case 'bright':
-      return LIGHT_CODE_BRIGHT;
-    case 'dim':
-      return LIGHT_CODE_DIM;
-    case 'magical_darkness':
-      return LIGHT_CODE_MAGICAL_DARKNESS;
-    case 'darkness':
-    default:
-      return LIGHT_CODE_DARKNESS;
-  }
-}
-
-export function perceptionLabelRank(kind: PerceptionKind): number {
-  switch (kind) {
-    case 'bright_color':
-      return PERCEPTION_CODE_BRIGHT_COLOR;
-    case 'dim_color':
-      return PERCEPTION_CODE_DIM_COLOR;
-    case 'darkvision_bw':
-      return PERCEPTION_CODE_DARKVISION_BW;
-    case 'sense_only':
-      return PERCEPTION_CODE_SENSE_ONLY;
-    case 'unseen':
-    default:
-      return PERCEPTION_CODE_UNSEEN;
   }
 }
 

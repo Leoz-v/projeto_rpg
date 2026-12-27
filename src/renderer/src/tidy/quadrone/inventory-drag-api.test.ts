@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseDragPayload, reorderArray, TIDY_DRAG_MIME, tidyDragKindMime, acceptsTidyDrag, readTidyDrop } from './features/drag-and-drop';
+import { parseDragPayload, TIDY_DRAG_MIME, tidyDragKindMime, acceptsTidyDrag, readTidyDrop } from './features/drag-and-drop';
 import { FoundryBridgeAdapter } from './FoundryBridgeAdapter';
 import { ProjetoRpgTidyApi } from './ProjetoRpgTidyApi';
 import type { IpcResult, ProjetoRpgHostBridge, ProjetoRpgIntentOutcome } from './host-api';
@@ -26,11 +26,6 @@ describe('drag payload validation', () => {
   it('accepts a valid payload and discards extra fields', () => {
     expect(parseDragPayload(JSON.stringify({ kind: 'item', docId: 'pc', itemId: 'x', extra: true })))
       .toEqual({ kind: 'item', docId: 'pc', itemId: 'x' });
-  });
-
-  it('rejects fractional indices and preserves undefined array entries', () => {
-    expect(reorderArray(['a', 'b'], 0.5, 1)).toEqual(['a', 'b']);
-    expect(reorderArray([undefined, 'a'], 0, 1)).toEqual(['a', undefined]);
   });
 });
 

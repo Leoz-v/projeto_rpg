@@ -126,7 +126,6 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
   const [selection, setSelection] = useState<Selection>();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const pending = useRef(false);
   const [quantity, setQuantity] = useState(1);
   const [variant, setVariant] = useState('');
@@ -170,7 +169,7 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
   const valid = !!name && liveTarget(node, recipient);
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || submitted || !name || !liveTarget(node, recipient) || !selection) return;
+    if (pending.current || !name || !liveTarget(node, recipient) || !selection) return;
     let intent: Intent;
     if (item) {
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) return;
@@ -192,7 +191,6 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
       const result = await window.vtt.sendIntent(intent);
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
-      else if (result.value.status === 'pending_gm') { setSubmitted(true); setError('Ação pendente de aprovação do mestre.'); }
       else onClose();
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { pending.current = false; setBusy(false); }
@@ -220,8 +218,8 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
         {ABILITIES.map(value => <option key={value} value={value}>{ABILITY_LABEL[value].long}</option>)}
       </select></label>}
       {error && <p role="alert" className="error">{error}</p>}
-      <div className="row"><button type="button" className="secondary" disabled={busy} onClick={onClose}>{submitted ? 'Fechar' : 'Cancelar'}</button>
-        <button type="submit" disabled={!valid || !selection || busy || submitted || (!!spell && !ability)}>{spell ? 'Conceder magia' : 'Adicionar item'}</button></div>
+      <div className="row"><button type="button" className="secondary" disabled={busy} onClick={onClose}>Cancelar</button>
+        <button type="submit" disabled={!valid || !selection || busy || (!!spell && !ability)}>{spell ? 'Conceder magia' : 'Adicionar item'}</button></div>
     </form>
   </dialog>;
 }

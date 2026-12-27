@@ -121,7 +121,6 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
       const result = await window.vtt.sendIntent(action.intent);
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
-      else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { pending.current = false; setBusy(false); }
   };

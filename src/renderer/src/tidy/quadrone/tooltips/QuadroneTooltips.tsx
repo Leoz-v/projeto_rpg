@@ -206,31 +206,6 @@ export function GroupTraitTooltip({ traitLabel, members }: {
   </div>;
 }
 
-export function ListItemsTooltip({
-  title,
-  items,
-}: {
-  title: string;
-  items: readonly { id: string; name: string; detail?: string }[];
-}) {
-  return (
-    <div className="document-list-summary-tooltip">
-      <h3 className="font-title-small">
-        {title} ({items.length})
-      </h3>
-      <hr />
-      <ul className="unlist tooltip-list">
-        {items.map((item) => (
-          <li key={item.id} className="flexrow tooltip-list-row">
-            <span className="font-default-small">{item.name}</span>
-            {item.detail && <span className="font-default-small color-text-lighter">{item.detail}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function OccupantSummaryTooltip({
   title,
   occupants,

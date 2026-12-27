@@ -22,7 +22,7 @@ import {
   PONG_TIMEOUT_MS,
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
-import { type AssetDownloadSource, AssetError, sniffImageMime } from '../assets';
+import { type AssetDownloadSource, AssetError, sniffVisualMime } from '../assets';
 import type { HostSession, IntentOutcome, StateChange } from '../session';
 import { AssetDownloads } from './asset-downloads';
 import { DOWNLOAD_HIGH_WATER_BYTES, waitForDownloadSocket, writeDownloadFrame } from './download-socket';
@@ -308,7 +308,7 @@ export class HostServer {
         entry.replyTo = replyTo;
         return;
       }
-      if (sniffImageMime(assembled.bytes) !== assembled.mime) throw new AssetError('A imagem não corresponde ao formato anunciado');
+      if (sniffVisualMime(assembled.bytes) !== assembled.mime) throw new AssetError('O arquivo não corresponde ao formato anunciado');
       const stored = assets.put(assembled.bytes, payload.sha256);
       uploads.finish(uploadId);
       // Um retrato novo ainda não aparece na visão do jogador. Só aceite hashes de envios concluídos.

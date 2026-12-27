@@ -17,4 +17,4 @@ A largura inicial do painel passou de 304 para 264 px. Uma largura personalizada
 
 O teste de navegação cobre o retorno ao enquadramento inicial, o requisito de origem para cones, a troca de turno com o chat fechado, a edição de iniciativa e a devolução do foco ao fechar o painel com Escape. Os testes de mapa verificam a ocultação de participantes e a passagem de rodada.
 
-A validação com perfis de teste não substitui uma sessão com jogadores. Algumas dicas do estúdio 3D continuam em inglês.
+A validação com perfis de teste não substitui uma sessão com jogadores. Os rótulos, materiais, formas, líquidos e modelos distribuídos do estúdio 3D foram localizados para pt-BR (nota 0366).

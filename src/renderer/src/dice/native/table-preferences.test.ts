@@ -50,20 +50,9 @@ describe('native local presentation preferences', () => {
     expect(prefs.getPlayback().volume).toBe(75);
   });
 
-  it('reads legacy settings without changing them and explicit defaults do not revive old flags', async () => {
+  it('handles invalid stored values without adopting them', () => {
     const storage = memoryStorage();
-    const legacy = 'projeto-rpg:dsn:1:' + JSON.stringify(['camp', 'me', ':portable-flags']);
-    storage.setItem(legacy, JSON.stringify({ automaticTrayPlacement: true, interactiveDicePreference: 'requested' }));
-    const prefs = createNativeDicePreferences('camp', 'me', storage);
-    expect(prefs.getInteractive()).toBe('requested');
-    await prefs.setInteractive('table');
-    expect(prefs.getInteractive()).toBe('table');
-    expect(JSON.parse(storage.getItem(legacy) ?? '{}')).toEqual({ automaticTrayPlacement: true, interactiveDicePreference: 'requested' });
-  });
-
-  it('handles invalid prior values without adopting them', () => {
-    const storage = memoryStorage();
-    storage.setItem('projeto-rpg:dsn:1:' + JSON.stringify(['camp', 'me', 'interactiveDicePreference']), '"wrong"');
+    storage.setItem('projeto-rpg:native-dice:1:' + JSON.stringify(['camp', 'me', 'interactiveDicePreference']), '"wrong"');
     const prefs = createNativeDicePreferences('camp', 'me', storage);
     expect(prefs.getInteractive()).toBe('table');
   });

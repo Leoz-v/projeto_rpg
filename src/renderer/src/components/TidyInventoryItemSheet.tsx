@@ -40,7 +40,6 @@ function ItemInstanceControls({ character, line, sheet, state, isGm, roller, onC
       const result = await window.vtt.sendIntent(intent);
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
-      else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
       else done?.();
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { pending.current = false; setBusy(false); }

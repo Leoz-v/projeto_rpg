@@ -1,23 +1,5 @@
 /* Ferramenta de criação (notas 0231 e 0234): lista por tipo e formulário gerado do schema. */
 
-.content-heading {
-  margin: 0.5rem 0 0.25rem;
-  font-size: 0.95rem;
-}
-
-.content-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.content-row {
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
 .content-name {
   flex: 1;
   min-width: 0;
@@ -353,7 +335,6 @@
 .definition-kind-row select { flex: 1; }
 .definition-level-row { gap: .5rem; padding: .25rem .5rem; }
 .definition-level-row .primary { flex: 1; display: flex; align-items: center; gap: .4rem; text-align: left; }
-.definition-grant-summary { margin: .4rem .75rem .6rem 1.5rem; }
 .definition-preview-field { display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; }
 .definition-preview-field ul { margin: 0; padding-left: 1.2rem; }
 

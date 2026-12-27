@@ -377,14 +377,15 @@ export function TidyWindowLayer({
             <TidyWorldSettingsDialog
               key={JSON.stringify([view.state.campaign.id, view.info.playerId, win.spec.id])}
               persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
-              {...{ bankedInspirationPanel: <BankedInspirationSettings config={view.state.bankedInspiration} isGm={view.info.role === 'gm'}/>, homebrewPanel: view.info.role === 'gm' ? <div className="stack"><p className="hint">A penalidade de deslocamento por carga é uma regra opcional por personagem, salva no host.</p>{Object.values(view.state.characters).map(character => <fieldset key={character.id}><legend>{character.name}</legend><EncumbranceRuleControl character={character}/></fieldset>)}</div> : undefined,
-                preferenceSync: view.state.sheetPreferences === undefined ? undefined : {
+              bankedInspirationPanel={<BankedInspirationSettings config={view.state.bankedInspiration} isGm={view.info.role === 'gm'} />}
+              homebrewPanel={view.info.role === 'gm' ? <div className="stack"><p className="hint">A penalidade de deslocamento por carga é uma regra opcional por personagem, salva no host.</p>{Object.values(view.state.characters).map(character => <fieldset key={character.id}><legend>{character.name}</legend><EncumbranceRuleControl character={character}/></fieldset>)}</div> : undefined}
+              preferenceSync={view.state.sheetPreferences === undefined ? undefined : {
                 record: view.state.sheetPreferences[view.info.playerId] ?? null,
                 save: async (expectedRevision: number, settings: SyncedSheetPreferences): Promise<string | null> => {
                   const result = await window.vtt.sendIntent({ kind: 'preferences.sheet.save', data: { expectedRevision, settings } });
-                  return !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : result.value.status === 'pending_gm' ? 'Aguardando aprovação do mestre' : null;
+                  return !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : null;
                 },
-              } }}
+              }}
               onClose={() => {
                 manager.closeWindow(win.spec.id);
               }}
@@ -396,7 +397,7 @@ export function TidyWindowLayer({
           const character = view.state.characters[win.spec.characterId];
           if (!character) return null;
           if (!canOpenFullCharacter(view, character)) {
-            return frame(character.name, <TidyActorLimitedSheet {...{ floating: true }} actor={limitedCharacter(character)} onClose={close} />);
+            return frame(character.name, <TidyActorLimitedSheet floating actor={limitedCharacter(character)} onClose={close} />);
           }
           return (
             <FloatingFrame
@@ -432,7 +433,7 @@ export function TidyWindowLayer({
         const token = view.state.tokens[win.spec.tokenId];
         if (!token || !canInspectToken(view, token)) return null;
         if (!canOpenFullNpc(view, token)) {
-          return frame(token.name, <TidyActorLimitedSheet {...{ floating: true }} actor={limitedToken(token)} onClose={close} />);
+          return frame(token.name, <TidyActorLimitedSheet floating actor={limitedToken(token)} onClose={close} />);
         }
         return (
           <FloatingFrame

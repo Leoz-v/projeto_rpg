@@ -291,9 +291,34 @@ function WorldSettingsInstance({ onClose, preferenceSync, homebrewPanel, bankedI
               }}
             />
             <TidyToggle
+              checked={settings.referenceTooltipCreatureType}
+              label="Exibir tooltips de referência em tipos de criatura"
+              onChange={(value) => store.set('referenceTooltipCreatureType', value)}
+            />
+            <TidyToggle
               checked={settings.referenceTooltipFavorite}
               label="Exibir tooltips de referência nos favoritos"
               onChange={(value) => store.set('referenceTooltipFavorite', value)}
+            />
+            <TidyToggle
+              checked={settings.referenceTooltipSkill}
+              label="Exibir tooltips de referência em perícias"
+              onChange={(value) => store.set('referenceTooltipSkill', value)}
+            />
+            <TidyToggle
+              checked={settings.referenceTooltipTool}
+              label="Exibir tooltips de referência em ferramentas"
+              onChange={(value) => store.set('referenceTooltipTool', value)}
+            />
+            <TidyToggle
+              checked={settings.referenceTooltipMastery}
+              label="Exibir tooltips de referência em maestrias de arma"
+              onChange={(value) => store.set('referenceTooltipMastery', value)}
+            />
+            <TidyToggle
+              checked={settings.referenceTooltipProperty}
+              label="Exibir tooltips de referência em propriedades de item"
+              onChange={(value) => store.set('referenceTooltipProperty', value)}
             />
             <TidyToggle checked={settings.actionListLimitActionsToCantrips}
               label="Limitar magias na aba de Ações a truques"
@@ -312,6 +337,7 @@ function WorldSettingsInstance({ onClose, preferenceSync, homebrewPanel, bankedI
               label="Incluir automaticamente itens utilizáveis na aba de Ações"
               onChange={v=>store.set('characterSheetTabAutomaticallyIncludeUsableItems',v)} />
             <p className="hint">O Host não informa uma seleção explícita de itens para Ações. Desativar a inclusão automática oculta os itens utilizáveis dessa aba, sem alterar o inventário.</p>
+            <label className="form-group"><span>Organização das abas da ficha</span><select value={settings.characterSheetTabOrganization} onChange={e=>{const value=e.target.value;if(value==='default'||value==='compact')store.set('characterSheetTabOrganization',value);}}><option value="default">Padrão</option><option value="compact">Compacta</option></select></label>
             <label className="form-group"><span>Posição dos controles de atividade</span><select value={settings.inlineActivitiesPosition} onChange={e=>{const value=e.target.value;if(value==='top'||value==='bottom')store.set('inlineActivitiesPosition',value);}}><option value="top">Antes da descrição</option><option value="bottom">Depois da descrição</option></select></label>
             <div style={{ marginTop: '0.5rem' }}>
               <button
@@ -322,8 +348,15 @@ function WorldSettingsInstance({ onClose, preferenceSync, homebrewPanel, bankedI
                   const defaults=DEFAULT_TIDY_SETTINGS;
                   store.update({
                     useContextMenu:defaults.useContextMenu,swapAbilityScoreAndBonus:defaults.swapAbilityScoreAndBonus,
-                    applyThemeToEmbeddedDocuments:defaults.applyThemeToEmbeddedDocuments,referenceTooltipCondition:defaults.referenceTooltipCondition,
+                    applyThemeToEmbeddedDocuments:defaults.applyThemeToEmbeddedDocuments,
+                    characterSheetTabOrganization:defaults.characterSheetTabOrganization,
+                    referenceTooltipCondition:defaults.referenceTooltipCondition,
+                    referenceTooltipCreatureType:defaults.referenceTooltipCreatureType,
                     referenceTooltipFavorite:defaults.referenceTooltipFavorite,
+                    referenceTooltipSkill:defaults.referenceTooltipSkill,
+                    referenceTooltipTool:defaults.referenceTooltipTool,
+                    referenceTooltipMastery:defaults.referenceTooltipMastery,
+                    referenceTooltipProperty:defaults.referenceTooltipProperty,
                     actionListLimitActionsToCantrips:defaults.actionListLimitActionsToCantrips,
                     actionListIncludeConsumables:defaults.actionListIncludeConsumables,
                     actionListIncludeMinuteLongSpellsAsActions:defaults.actionListIncludeMinuteLongSpellsAsActions,

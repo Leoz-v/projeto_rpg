@@ -34,7 +34,7 @@ export interface TokenVisionPreview {
   tokens: Token[];
 }
 
-/** Canais de IPC. `table:event` vai do main para o renderer; os outros são `invoke`. */
+/** Canais de IPC. `table:event`, `window:display-event`, `asset3d:catalog-event` e `updater:event` vão do main para o renderer; os outros são `invoke`. */
 export const IpcChannel = {
   getAppInfo: 'app:get-info',
   reportError: 'diagnostics:report',
@@ -364,7 +364,7 @@ export interface EffectTargets { spells: { id: string; name: string }[]; weapons
 
 export interface ImportedAsset {
   sha256: string;
-  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml' | 'application/json';
+  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml' | 'video/webm' | 'video/mp4' | 'application/json';
   size: number;
 }
 
@@ -648,7 +648,7 @@ export interface VttApi {
   importStudioSelection(selection: StudioLibrarySelection): Promise<IpcResult<StudioImportResult>>;
   /** O que a mecânica nova de um item publicado muda nas cópias da mesa (nota 0248), sem alterar nada. Só o mestre. */
   previewItemEdit(request: { contentId: string; definition: unknown } | { sourceItemId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
-  /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
+  /** Abre o seletor de arquivos e importa uma imagem ou vídeo (PNG, JPEG, WebP, SVG estático, WebM, MP4); `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Escolhe e guarda um áudio para os efeitos (nota 0290); `name` vem do arquivo. `null` se o usuário cancelou. Só o mestre. */
   importSound(): Promise<IpcResult<ImportedSound | null>>;

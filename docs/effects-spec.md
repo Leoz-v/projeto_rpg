@@ -192,7 +192,7 @@ O valor do atributo passa a ser pelo menos `value` (ex.: Manoplas de Força do O
 
 - Permite usar a propriedade de Maestria da arma indicada. A maestria em si (`cleave`, `graze`, `nick`, `push`, `sap`, `slow`, `topple`, `vex`) é declarada no **item**, não no efeito.
 - A escolha de quais armas recebem maestria vem da lista de escolhas do personagem (ex.: Guerreiro nível 1), que gera estes efeitos.
-- O comportamento de cada maestria em combate é do motor (`engine/mastery.ts`, nota 0038): Cleave, Graze e Topple viram ações que o Host resolve depois do ataque (`mastery.use`, `docs/network-protocol.md`); Push, Sap, Slow, Vex e Nick dependem de posição ou de turnos e aparecem como nota no resultado do ataque até a Fase 5.
+- O comportamento de cada maestria em combate é do motor (`engine/mastery.ts`, nota 0038): Cleave, Graze e Topple viram ações que o Host resolve depois do ataque (`mastery.use`, `docs/network-protocol.md`); Sap, Slow e Vex aplicam seus efeitos temporários no combate; Push e Nick (ataque extra da Light) também têm suporte no fluxo de ataque/combate ou nota de posição quando manual.
 
 ### 3.10 `condition`
 
@@ -272,7 +272,7 @@ O valor do atributo passa a ser pelo menos `value` (ex.: Manoplas de Força do O
 - Dano extra em dados quando o ataque com arma acerta (Radiant Strikes do Paladino: "+1d8 Radiant" em ataques corpo a corpo).
 - `damageType` ausente: o mesmo tipo do dano da arma (Vicious Weapon: "of the same type as the weapon's normal damage").
 - `scope: "weapon"` (só em itens): vale só nos ataques com a arma daquela entrada do inventário, como `attack.weapon`.
-- O `when` é avaliado no contexto do ataque. A ficha lista o dano extra em cada ataque; a rolagem soma quando o ataque acerta. O crítico dobra esses dados também (regra do SRD para dados de dano), na Fase 4.
+- O `when` é avaliado no contexto do ataque. A ficha lista o dano extra em cada ataque; a rolagem soma quando o ataque acerta, e o crítico dobra esses dados também (regra do SRD para dados de dano).
 - Dano extra que depende do alvo ("contra Undead") ou de escolha por turno (Divine Strike, Sneak Attack) não usa este efeito: usa `attack_rider` (3.29).
 
 ### 3.16 `crit_range`
@@ -1007,7 +1007,7 @@ O motor rola os Testes d20 com o RNG injetado (`engine/dice.ts`) e registra cada
 6. `minimum_total`.
 7. Contra uma CD: sucesso se o total alcança a CD, ou sempre com `auto_success`.
 
-O resultado de cada ataque contra a CA (20 natural sempre acerta, 1 natural sempre erra) e as consequências da Salvaguarda contra a Morte ficam para a Fase 4 e a Fase 5; `rollD20` informa o natural, o total e se foi crítico.
+O resultado de cada ataque contra a CA (20 natural sempre acerta, 1 natural sempre erra) e as consequências da Salvaguarda contra a Morte são resolvidos pelo executor do Host; `rollD20` informa o natural, o total e se foi crítico.
 
 ### Efeitos gerados pelo próprio motor (regras do SRD, não dados)
 

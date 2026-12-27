@@ -22,8 +22,7 @@ function useVehicleAction() {
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent(intent);
-      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message
-        : result.value.status === 'pending_gm' ? 'Aguardando aprovação do mestre' : null;
+      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : null;
       setError(message); return message;
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : String(failure);
@@ -199,5 +198,5 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
     crewPanel: gm ? (unlocked: boolean) => <VehicleDetails vehicle={vehicle} view={view} action={action} unlocked={unlocked} /> : undefined,
     cargoPanel: gm ? (unlocked: boolean) => <VehicleCargo vehicle={vehicle} view={view} action={action} unlocked={unlocked} /> : <p>Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>,
   };
-  return <TidyVehicleSheet {...{ floating: true }} vehicle={data} isGm={gm} onClose={onClose} {...extra} />;
+  return <TidyVehicleSheet floating vehicle={data} isGm={gm} onClose={onClose} {...extra} />;
 }

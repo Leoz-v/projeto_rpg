@@ -21,7 +21,7 @@ import { publishedContent, MAX_ADJUSTMENTS, type Intent, type SessionCharacter, 
 import { AbilityScoresEditor } from './AbilityScoresEditor';
 import { AdjustmentEditor, Adjustments, NewAdjustment } from './Adjustments';
 import type { CharacterSettingsMode } from './tidy-settings-choices';
-import { BuildPanel, type ProgressionRequest } from './BuildPanel';
+import { BuildPanel } from './BuildPanel';
 import { NpcSpellTargetOptions, CastSpellForm } from './Casting';
 import { SpellCatalogPanel } from './SpellCatalogPanel';
 import { ConcentrationControl } from './Concentration';
@@ -48,7 +48,6 @@ import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { useManualSheetThrow } from './ManualSheetThrow';
 import { SpellSlotsControl } from './SpellSlots';
 import { WizardPreparationControl } from './WizardPreparationControl';
-import { toTidyIntentResult } from './tidy-intent';
 import { getTableViewerRole, sendIntent } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
@@ -59,18 +58,16 @@ import { FormControl, TokenForm, TokenShiftControls, tokenShiftOptions, useToken
 import { useNpcDefenseView } from './use-npc-defense-view';
 import { createNpcPortraitActions } from './npc-portrait';
 
-// A versão atual do Tidy entende os três resultados do protocolo. Preservamos
-// o estado pendente e consultamos o papel atual da mesa, não o da última ficha aberta.
+// Consulta o papel atual da mesa, não o da última ficha aberta.
 // O processo main continua validando toda Intent com Zod.
 tidy5eProjetoRpgApi.setHostBridge({
   ...createWindowVttBridge(),
   getViewerRole: getTableViewerRole,
-  sendIntent: async (intent) => toTidyIntentResult(await window.vtt.sendIntent(intent as Intent)),
+  sendIntent: (intent) => window.vtt.sendIntent(intent as Intent),
 });
 
 /**
- * Conecta `TidyCharacterSheet` (do pacote `tidy5e-sheet`) aos painéis nativos
- * e ao `useRoller` do `projeto_rpg`, sem duplicar código do Tidy neste repositório.
+ * Conecta `TidyCharacterSheet` aos painéis nativos e ao `useRoller` do VTT.
  */
 export function TidyCharacterSheetHost({
   view,
@@ -93,8 +90,7 @@ export function TidyCharacterSheetHost({
         roll: (target) => {
           rolls.roller.roll(target);
         },
-        // One-shot declaration preserves the host's selected visibility and uses its existing roller.
-        ...{ rollWithMode: (target: SheetRollTarget, mode: 'normal' | 'advantage' | 'disadvantage') => { rolls.roller.roll(target, mode); } },
+        rollWithMode: (target: SheetRollTarget, mode: 'normal' | 'advantage' | 'disadvantage') => { rolls.roller.roll(target, mode); },
         attack: (attack) => {
           rolls.roller.attack(attack as unknown as DerivedSheet['attacks'][number]);
         },
@@ -336,13 +332,7 @@ export function TidyCharacterSheetHost({
         return <CastSpellForm key={spellId ?? 'all'} character={character} sheet={sheet} names={ctx.sheetView.names} initialSourceKey={sourceKey} initialPreferPact={sourceKey?.startsWith('spell:class:') && ctx.sheetView.pactClassIds?.includes(sourceKey.split(':')[2] ?? '')} spellDetails={(ctx.sheetView as unknown as CharacterSheetView).spellDetails} onDone={onDone} onCancel={onCancel} onPendingChange={onPendingChange} {...(spellId === undefined ? {} : { initialSpellId: spellId })} />;
       },
 
-      buildPanel: (props) => {
-        // Optional renderer-only extension: compatible with older installed Tidy versions.
-        const { ctx, progressionRequest, onProgressionRequestHandled, panelActive } = props as typeof props & {
-          progressionRequest?: ProgressionRequest;
-          onProgressionRequestHandled?: (request: ProgressionRequest) => void;
-          panelActive?: boolean;
-        };
+      buildPanel: ({ ctx, progressionRequest, onProgressionRequestHandled, panelActive }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheetView = ctx.sheetView as unknown as CharacterSheetView;
         const sheet = ctx.sheet as unknown as DerivedSheet;
@@ -363,8 +353,7 @@ export function TidyCharacterSheetHost({
         );
       },
 
-      // Optional slot is structurally compatible with older locked Tidy packages.
-      ...{ characterSettings: ({ctx,kind}: {ctx:TidyCharacterContext;kind:CharacterSettingsMode}) => {
+      characterSettings: ({ ctx, kind }: { ctx: TidyCharacterContext; kind: CharacterSettingsMode }) => {
         if (!ctx.canEdit || ctx.character.id !== characterId) return null;
         const character = view.state.characters[characterId];
         if (!character || (view.info.role !== 'gm' && character.ownerId !== view.info.playerId)) return null;
@@ -374,7 +363,7 @@ export function TidyCharacterSheetHost({
             onDetail={(title, text) => { ctx.setDetail({ title, text }); }} />
           {kind === 'traits' && view.info.role === 'gm' && <Adjustments character={character} isGm canEdit />}
         </>;
-      }},
+      },
 
       conditionsControl: ({ ctx, combatants }) => {
         const character = ctx.character as unknown as SessionCharacter;
@@ -388,7 +377,7 @@ export function TidyCharacterSheetHost({
         );
       },
 
-      ...{ actorEffectFavorites: ({ ctx }: { ctx: TidyCharacterContext }) => actorEffectFavoriteEntries(buildCharacterActiveEffects(view, ctx.character.id, ctx.sheet as unknown as DerivedSheet)) },
+      actorEffectFavorites: ({ ctx }: { ctx: TidyCharacterContext }) => actorEffectFavoriteEntries(buildCharacterActiveEffects(view, ctx.character.id, ctx.sheet as unknown as DerivedSheet)),
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         return <>
@@ -497,7 +486,7 @@ export function TidyNpcSheetHost({
       const result = await window.vtt.sendIntent({ kind: 'monster.edit_variant', data: { tokenId: token.id, expectedMonsterId: token.monsterId ?? '', expectedRevision: sourceRevision, definition } });
       if (!result.ok) return result.error.message;
       if (result.value.status === 'rejected') return result.value.message;
-      return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
+      return null;
     },
     renderGear: (draft, index, change, disabled) => <NpcGearField view={view} tokenId={token.id} draft={draft} index={index} change={change} disabled={disabled} />,
     renderAdvanced: (draft: Creature, change: (next: Creature) => void, disabled, theme, controls, initialFeature) => <NpcAdvancedFields view={view} tokenId={token.id} draft={draft} change={change} disabled={disabled} theme={theme} controls={controls} initialFeature={initialFeature} />,
@@ -528,8 +517,12 @@ export function TidyNpcSheetHost({
       inCombat={view.state.combat !== null} tokenInCombat={view.state.combat?.combatants.some(c => c.tokenId === token.id) === true}
       key={token.id}
       {...defenses}
-      {...{ combatActions, formControls, onNpcRoll, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
-        blockStatus: defenses.effectiveDefensesStatus }}
+      combatActions={combatActions}
+      formControls={formControls}
+      onNpcRoll={onNpcRoll}
+      resolvedBlockKey={resolved?.key}
+      formLabel={resolved?.formLabel}
+      blockStatus={defenses.effectiveDefensesStatus}
       {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       definitionEdit={definitionEdit}
       portraitEdit={portraitEdit}
@@ -544,14 +537,15 @@ export function TidyNpcSheetHost({
       } : undefined}
       token={toTidyNpcToken(token)}
       conditionTokens={view.state.tokens}
-      {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
-      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature}
+      npcBiography={control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined}
+      canControlToken={view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)}
+      inventoryPanel={token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature}
         inspection={inspection?.tokenId === token.id ? inspection : null}
         ownerEditing={ownerEditAllowed && ownerEdit === ownerEditKey}
         onOwnerEditingChange={editing => { setOwnerEdit(editing && ownerEditAllowed ? ownerEditKey : null); }}
         onInspect={id => { setInspection(id === null ? null : { tokenId: token.id, instanceId: id, tab: 'description' }); }}
-        onInspectTab={tab => { setInspection(current => current?.tokenId === token.id ? { ...current, tab } : current); }} {...options} /> : null }}
-      {...{ actorEffectsPanel: token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
+        onInspectTab={tab => { setInspection(current => current?.tokenId === token.id ? { ...current, tab } : current); }} {...options} /> : null}
+      actorEffectsPanel={token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
         const groups = buildActiveEffects(view, token);
         const declared = !draft && block ? npcDeclaredEffects(block.creature).map(entry => entry.row) : [];
         return <>
@@ -563,7 +557,7 @@ export function TidyNpcSheetHost({
           (token.conditions.repeats ?? []).length > 0 || token.conditions.exhaustionFrom?.dehydration || token.conditions.exhaustionFrom?.malnutrition) &&
           <div className="tidy5e-embedded-panel"><ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control && active} combatants={combatantOptions(view.state)} /></div>}
       </>;
-      } : null }}
+      } : null}
       isGm={view.info.role === 'gm'}
       persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       floating={floating}

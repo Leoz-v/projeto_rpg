@@ -52,7 +52,6 @@ export function SpellCatalogPanel({ characterId, level, allowGrant, onDone }: {
       });
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
-      else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
       else onDone();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

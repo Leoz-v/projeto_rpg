@@ -30,14 +30,6 @@ export function createDefaultCliffSettings(): CliffSettings {
   };
 }
 
-export function tileHeightSpan(grid: TerrainGrid, tx: number, tz: number): number {
-  const h00 = grid.getHeight(tx, tz);
-  const h10 = grid.getHeight(tx + 1, tz);
-  const h01 = grid.getHeight(tx, tz + 1);
-  const h11 = grid.getHeight(tx + 1, tz + 1);
-  return Math.max(h00, h10, h01, h11) - Math.min(h00, h10, h01, h11);
-}
-
 /** Continuous slope magnitude (in internal height units per tile) at any world tile coordinate. */
 function continuousSlopeAt(grid: TerrainGrid, wx: number, wz: number): number {
   const eps = 0.25;

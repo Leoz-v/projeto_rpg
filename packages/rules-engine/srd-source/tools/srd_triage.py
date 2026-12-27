@@ -24,24 +24,6 @@ GROUPS = [
         "monster_trait:aberrant_ground",
         "item:robe_of_scintillating_colors", "item:ring_of_shooting_stars#spheres", "item:eversmoking_bottle", "item:gem_of_brightness",
     ]),
-    ("features", "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida).", [
-    ]),
-    # --- Invocações e formas ----------------------------------------------------------------------
-    # Criar criaturas a partir de blocos do compêndio: os itens, o Wild Companion e as magias saíram com a nota 0119; os monstros, com a 0120.
-    # As formas: o Wild Shape e as magias saíram com as notas 0121 e 0124; as trocas de forma dos monstros, com a 0125.
-    # --- Características --------------------------------------------------------------------------
-    ("features", "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109).", [
-        # Overchannel também se escolhe ao conjurar (dano máximo, com dano Necrotic em quem conjura a partir do segundo uso).
-    ]),
-    ("features", "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage).", [
-    ]),
-    ("features", "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica).", [
-    ]),
-    # --- Itens ------------------------------------------------------------------------------------
-    ("items", "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer).", [
-    ]),
-    ("items", "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso).", [
-    ]),
     # --- Mestre -----------------------------------------------------------------------------------
     ("gm", "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem).", [
         "monster_action:aquatic_charge", "monster_action:bubble_dash", "monster_action:charge", "monster_action:cunning_action",

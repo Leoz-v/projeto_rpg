@@ -1,14 +1,14 @@
 # Tidy 5e CSS Architecture
 
-Foundry v14's `@layer modules` contains Tidy's CSS above core and dnd5e. We break apart our CSS into purpose-built files specified below. Tidy does not use sub-layers. We try (keyword: try) to keep our styles clean using consistent specificity and a defined import order, instead of relying on conflicting rules and specificity fights.
+The Quadrone stylesheets are loaded centrally via `foundry-bridge.css` (imported in `src/renderer/src/styles/index.ts`), scoped inside `.tidy5e-sheet` alongside `host-isolation.css` so host app styles do not bleed into the sheets. Styles are split into purpose-built files in a fixed import order to avoid specificity conflicts.
 
 ## `tidy5e.css` import order 
 
 1. **Tokens**: `variables.css`
 2. **Resets**: `sheets/reset.css`
-3. **Semantics**: `typography.css`, `apps.css`, `forms.css`
+3. **Semantics**: `sheets/typography.css`, `sheets/apps.css`, `sheets/forms.css`
 4. **Components**: `sheets/components.css`, `sheets/components/*.css`
-5. **Sheets, sheet-level components, and dialogs**: `sheets.css`, `tables.css`, `header.css`, `abilities.css`, `actors.css`, `items.css`, sheet-type files, `inventory.css`, `tooltips.css`, `editors.css`, `dialogs.css`
+5. **Sheets, sheet-level components, and dialogs**: `sheets/sheets.css`, `sheets/tables.css`, `sheets/header.css`, `sheets/abilities.css`, `sheets/actors.css`, `sheets/items.css`, sheet-type files (`sheets/character.css`, `sheets/npc.css`, `sheets/vehicle.css`, `sheets/group.css`, `sheets/encounter.css`), `sheets/inventory.css`, `sheets/tooltips.css`, `sheets/editors.css`, `sheets/dialogs.css`
 6. **Tabs**: `sheets/sheet-tabs/*.css`
 7. **Utilities**: `util.css` (utility classes, including the colour/font/flex utilities, and application-state rules such as `.minimized`)
 

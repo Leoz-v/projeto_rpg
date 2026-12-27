@@ -1,6 +1,6 @@
 # Native 3D dice
 
-This branch starts from Projeto RPG before the previous Dice So Nice import. The prior integration remains a local behavioral reference; this branch does not inherit its commits or code. All newly written code follows the VTT's MIT license. Dependencies and media require their own verified licenses. Nothing here is a legal certification or a finished feature.
+Local 3D dice renderer, physics worker, and presentation controls built natively into the VTT renderer (MIT license). Dependencies and media carry their own licenses in `NOTICE` and `src/renderer/public/dice-assets/README.md`.
 
 ## Implementation boundary
 
@@ -11,10 +11,10 @@ Develop independently from behavioral requirements, public mathematical material
 ## Milestones
 
 - [x] M1a: mathematically generated geometry, predetermined face orientation, indexed CPU mesh and per-face UVs.
-- [x] M1b: Three.js adapter, locally generated numerals including d4 tip labels and a visible preview in Sessão → Dados 3D → Aparência. Preview, live rolls and parked results use the same bevelled solids.
+- [x] M1b: Three.js adapter, locally generated numerals including d4 tip labels and a visible preview in Opções → Dados 3D → Aparência. Preview, live rolls and parked results use the same bevelled solids.
 - [x] M2a: independent Cannon convex rigid-body physics with table walls, fixed timestep, collision counts, bounded batches and authoritative final orientation; native Three.js tray and basic live playback.
 - [ ] M2b (partial): dedicated physics worker, percentile pairs, d3 geometry, bevelled hulls, directed launches, adjustable force and speed, and recorded contact audio with synthesis fallback. GLB bodies use native collision hulls. Non-standard collision geometry and calibrated visual, acoustic and timing comparison remain open.
-- [x] M3a: recovered original Host rules, protocol, database, networking, chat reveal and native session/Quadrone controls (see RECOVERED-HOST.md and RECOVERED-UI.md).
+- [x] M3a: native Host rules, protocol, database, networking, chat reveal and session/Quadrone controls.
 - [x] M3b (initial): native projected roll, tray_throw, d20, NPC test, damage, attack and force-save records feed the tray; the chat reveal controller is connected with bounds, privacy cancellation, history/resync filtering and reduced-motion fallback.
 - [ ] M3c (partial): expanded recorded roll categories, initiative masking, typed damage styles, grouped effects and persistent poses. Review remaining custom identity and reveal cases, partial redactions and reconnect behavior.
 - [ ] M4 (partial): six themed sets, Spectrum face artwork, five base materials, six optional coatings, bundled color, bump, normal and roughness maps, animated patterns, pips, coin artwork, configurable outlines and edges, studio or HDR reflections, three quality presets, tray shadows, playback settings, adjustable dismissal and audio previews. Device and performance review remain open.
@@ -57,7 +57,7 @@ Material/library acceptance: 109 native/reveal tests, touched ESLint and all fou
 
 ## Local motion and sound
 
-Open **Sessão → Dados 3D → Movimento e som**. Each player can disable animation, set launch force (gentle, normal or strong), choose 1×, 1.5× or 2× playback, and adjust collision volume. New players start with the high arc, 75% volume, felt impacts and a sparkle sound on eligible celebrations. Stored playback preferences, including an explicit mute, take precedence. Force and speed apply at launch. Speed scales the time submitted to the existing fixed-step worker. Muting stops current sounds. Disabling playback also cancels queued rolls and releases pending chat immediately. Hidden windows and reduced motion suppress both sound and animation.
+Open **Opções → Dados 3D → Movimento e som**. Each player can disable animation, set launch force (gentle, normal or strong), choose 1×, 1.5× or 2× playback, and adjust collision volume. New players start with the high arc, 75% volume, felt impacts and a sparkle sound on eligible celebrations. Stored playback preferences, including an explicit mute, take precedence. Force and speed apply at launch. Speed scales the time submitted to the existing fixed-step worker. Muting stops current sounds. Disabling playback also cancels queued rolls and releases pending chat immediately. Hidden windows and reduced motion suppress both sound and animation.
 
 The worker reports the simulation time, surface, pan and summed normal impulse for each newly contacting body pair. Resting contacts and the final orientation correction never generate repeated strikes. The renderer selects an available decoded recording and falls back to a synthesized Web Audio buffer when needed. It drops quiet contacts and limits collision playback to four new strikes per frame and eight simultaneous voices. Actual output timing depends on frame delivery and the audio device. There is no acoustic parity claim.
 
@@ -79,7 +79,7 @@ Verification scope: the motion and sound step passed 113 focused tests and the n
 
 ## Bundled media integration
 
-Open **Sessão → Dados 3D → Aparência** to select a default pattern and a reflection environment. A design's explicit pattern takes priority. Wood and metal use their matching maps in automatic mode. The Foyer HDR is the initial environment, with Shanghai Bund, Warm Restaurant Night and the generated studio also available. The standard d2 initially shows coin artwork with its recorded number. Optional d6 pips leave custom face labels untouched. These settings apply to the local preview, live throws and parked dice. They are scoped to a player and campaign and excluded from portable design files.
+Open **Opções → Dados 3D → Aparência** to select a default pattern and a reflection environment. A design's explicit pattern takes priority. Wood and metal use their matching maps in automatic mode. The Foyer HDR is the initial environment, with Shanghai Bund, Warm Restaurant Night and the generated studio also available. The standard d2 initially shows coin artwork with its recorded number. Optional d6 pips leave custom face labels untouched. These settings apply to the local preview, live throws and parked dice. They are scoped to a player and campaign and excluded from portable design files.
 
 In **Movimento e som**, adjust the master volume and the relative volume of celebrations. Select felt, metal, wood table or wood tray and use the listening buttons to audition a recording locally. Coin, wood, metal and plastic use the supplied impact banks. Glass uses the Kenney alternatives. Stone has a synthesized die contact. A late decode can only affect future impacts. The optional nine celebration sounds and animated Thormund model follow eligible settlement effects. The GLB is a static effect asset animated by the renderer. It does not supply die geometry or a result. Thormund is off by default.
 
@@ -115,7 +115,7 @@ The renderer extracts individual tiles from the bundled standard and PBR atlases
 
 ## Themed sets and effect rules
 
-Open **Sessão → Dados 3D → Perfis** to preview a set on any supported shape. **Equipar conjunto** chooses a local default for your rolls. Individual equipped designs and campaign links take priority. Choosing a set uses no design slots. A saved profile includes the active theme and any individual designs. Profiles created before themes still load.
+Open **Opções → Dados 3D → Perfis** to preview a set on any supported shape. **Equipar conjunto** chooses a local default for your rolls. Individual equipped designs and campaign links take priority. Choosing a set uses no design slots. A saved profile includes the active theme and any individual designs. Profiles created before themes still load.
 
 The Spectrum set and the **Faces Spectrum** checkbox in **Dados personalizados** use the supplied LyncsCwtsh artwork. Native numerals stay visible on emblem faces, including 20 and percentile units. The d3 and d4 use gradient lettering. Signed campaign labels and individual face edits retain priority. Atlas lookup failure leaves the generated labels in place.
 
@@ -125,7 +125,7 @@ The Spectrum set and the **Faces Spectrum** checkbox in **Dados personalizados**
 
 ## Interactive dice
 
-Place shared dice under **Sessão → Dados 3D → Dados na mesa**. Unrolled dice show a 3D preview of their type. On the map, click to select a group or drag a die to move it. Shift-drag and release in motion to throw. The last stroke sets direction and speed. A longer sweep in that direction adds momentum, and pausing softens the release. On touch screens, switch **Arrastar para mover** to **Arrastar para arremessar**. The mode stays active through subsequent throws. Press Esc during a drag to cancel. With a die focused, arrows move, Shift + arrows throw, R rolls, and Enter or Space toggles selection.
+Place shared dice under **Opções → Dados 3D → Dados na mesa**. Unrolled dice show a 3D preview of their type. On the map, click to select a group or drag a die to move it. Shift-drag and release in motion to throw. The last stroke sets direction and speed. A longer sweep in that direction adds momentum, and pausing softens the release. On touch screens, switch **Arrastar para mover** to **Arrastar para arremessar**. The mode stays active through subsequent throws. Press Esc during a drag to cancel. With a die focused, arrows move, Shift + arrows throw, R rolls, and Enter or Space toggles selection.
 
 For map throws, a damped grip pulls full-size Cannon bodies toward the pointer. These bodies continue moving for up to half a second of simulated time while the Host and worker respond. The worker starts from their release transforms and velocities and advances through any ticks already shown. Only the rotation needed to display the Host face blends into the early tumble. Grip state stays local. Other clients use the recorded gesture.
 
@@ -148,15 +148,15 @@ Camera padding never changes the throw distance or the position of a wall.
 
 Spectrum decorations use the bundled atlas. The native renderer converts the black backing to transparency and fits the artwork to each shape while drawing its own numeric labels. Custom scores and individual face artwork retain priority.
 
-**Sessão → Dados 3D** opens on **Aparência**. Personal settings, shared tray controls and campaign tools are grouped in the sidebar or a compact selector on narrow screens. A new local library starts with **Céu astral**. Selecting the table finish explicitly removes the theme. Existing designs, equipped profiles and campaign overrides retain their priority.
+**Opções → Dados 3D** opens on **Aparência**. Personal settings, shared tray controls and campaign tools are grouped in the sidebar or a compact selector on narrow screens. A new local library starts with **Céu astral**. Selecting the table finish explicitly removes the theme. Existing designs, equipped profiles and campaign overrides retain their priority.
 
 **Bandeja no mapa** controls local size (75–200%, default 150%), position and layer. The default area is centered at 90% of map width and 80% of map height. Drag the rectangle to position it, choose a preset or adjust the four sliders. Each dimension accepts 35–100%. The camera fits the die size to the available area when a full tray would otherwise clip. The throw preview uses equipped designs and sample values. These settings do not change the Host's dice, positions or results. The settings UI and local sizing changes are original MIT renderer code.
 
-In **Movimento e som**, choose **Estilo de lançamento**. The default **Dispersão central** scatters dice from the center. **Rolagem lateral** rolls them inward from either side with forward spin. **Arco alto** tosses them from the near edge. **Queda vertical** drops them from varied heights. Aimed throws retain their recorded gesture. Each style uses the same collision simulation, time budget and Host face presentation.
+In **Movimento e som**, choose **Estilo de lançamento**. The default **Arco alto** tosses dice from the near edge. **Dispersão central** scatters them from the center. **Rolagem lateral** rolls them inward from either side with forward spin. **Queda vertical** drops them from varied heights. Aimed throws retain their recorded gesture. Each style uses the same collision simulation, time budget and Host face presentation.
 
 **Testar lançamento** previews a fixed d20, d6 and d12 locally. Changing style, force or speed repeats the sample. The preview is silent and sends no messages to the table. The launch presets in `native/physics.ts` and `NativeThrowPreview.tsx` are independently authored MIT code using the existing worker and renderer.
 
-Under **Sessão → Dados 3D → Movimento e som → Após a rolagem**, adjust the time dice stay visible after landing. **Tempo na mesa** defaults to 3.5 seconds and **Minhas rolagens livres** defaults to 6 seconds for dice you can pick up. Both accept 0–15 seconds. Disable **Ocultar automaticamente** to keep dice visible until dismissal or the next animation.
+Under **Opções → Dados 3D → Movimento e som → Após a rolagem**, adjust the time dice stay visible after landing. **Tempo na mesa** defaults to 3.5 seconds and **Minhas rolagens livres** defaults to 6 seconds for dice you can pick up. Both accept 0–15 seconds. Disable **Ocultar automaticamente** to keep dice visible until dismissal or the next animation.
 
 Use **Dispensar** or click the map to clear a result. Map clicks are enabled by default and can be disabled separately. Panning leaves dice in place. **Desaparecimento gradual** adds up to 1.5 seconds of fade after automatic or manual dismissal and defaults to 0.4 seconds. Chat and queued throws never wait for these delays. Preferences are local to the player and campaign.
 

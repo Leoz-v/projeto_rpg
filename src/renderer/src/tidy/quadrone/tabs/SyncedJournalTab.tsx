@@ -22,7 +22,6 @@ interface EditDraft {
   revision: number | null;
   entry: JournalDraft;
 }
-interface LocalNote { id: string; title: string; content: string }
 
 function isDraft(value: unknown): value is JournalDraft {
   if (typeof value !== 'object' || value === null) return false;
@@ -42,18 +41,6 @@ function readDraft(key: string): EditDraft | null {
     return { id: e.id, revision: e.revision, entry: e.entry };
   } catch { return null; }
 }
-function localNotes(key: string): LocalNote[] {
-  try {
-    const value: unknown = JSON.parse(globalThis.localStorage?.getItem(key) ?? '[]');
-    if (!Array.isArray(value)) return [];
-    return (value as unknown[]).flatMap((entry) => {
-      if (typeof entry !== 'object' || entry === null) return [];
-      const note = entry as Record<string, unknown>;
-      return typeof note.id === 'string' && typeof note.title === 'string' && typeof note.content === 'string'
-        ? [{ id: note.id, title: note.title, content: note.content }] : [];
-    });
-  } catch { return []; }
-}
 function fields(entry: CharacterJournalEntry): JournalDraft {
   return { title: entry.title, content: entry.content, visibility: entry.visibility };
 }
@@ -66,31 +53,16 @@ export function SyncedJournalTab({ ctx }: { ctx: TidyCharacterContext }) {
   const { character, adapter, canEdit } = ctx;
   const scope = { campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId };
   const key = scopedStorageKey('vtt:tidy5e:journal-draft', scope, character.id);
-  const legacyKey = scopedStorageKey('vtt:tidy5e:journal', scope, character.id);
-  return <div {...panel}><JournalPages entries={character.journal ?? []} canEdit={canEdit} unlocked={ctx.unlocked}
-    theme={ctx.theme} storageKey={key} loadLegacy={() => localNotes(legacyKey)}
+  return <div {...panel}><JournalPages entries={character.journal ?? []} canEdit={canEdit}
+    theme={ctx.theme} storageKey={key}
     createEntry={entry => adapter.createJournalEntry(character.id, entry)}
     updateEntry={(id, revision, entry) => adapter.updateJournalEntry(character.id, id, revision, entry)}
     removeEntry={(id, revision) => adapter.removeJournalEntry(character.id, id, revision)} /></div>;
 }
 
-/** Preserve pre-page local notes and unsaved drafts as optional private imports. */
-export function legacyNpcJournalNotes(key: string): LocalNote[] {
-  const result: LocalNote[] = [];
-  try {
-    const text = globalThis.localStorage?.getItem(key);
-    if (text) result.push({ id: 'legacy-note', title: 'Anotação local anterior', content: text });
-    const raw: unknown = JSON.parse(globalThis.localStorage?.getItem(key + ':draft') ?? 'null');
-    if (raw && typeof raw === 'object' && 'text' in raw && typeof raw.text === 'string' && raw.text) {
-      result.push({ id: 'legacy-draft', title: 'Rascunho anterior', content: raw.text });
-    }
-  } catch { /* Preserve any readable legacy note even if a draft is malformed. */ }
-  return result;
-}
-
-export function JournalPages({ entries, canEdit, unlocked, theme, storageKey: key, loadLegacy, createEntry, updateEntry, removeEntry, reorder, npc = false }: {
-  entries: readonly CharacterJournalEntry[]; canEdit: boolean; unlocked: boolean; theme: TidyTheme;
-  storageKey: string; loadLegacy: () => LocalNote[];
+export function JournalPages({ entries, canEdit, theme, storageKey: key, createEntry, updateEntry, removeEntry, reorder, npc = false }: {
+  entries: readonly CharacterJournalEntry[]; canEdit: boolean; theme: TidyTheme;
+  storageKey: string;
   createEntry: (entry: JournalDraft) => Promise<string | null>;
   updateEntry: (id: string, revision: number, entry: JournalDraft) => Promise<string | null>;
   removeEntry: (id: string, revision: number) => Promise<string | null>;
@@ -103,8 +75,6 @@ export function JournalPages({ entries, canEdit, unlocked, theme, storageKey: ke
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<EditDraft | null>(() => canEdit ? readDraft(key) : null);
-  const [legacy, setLegacy] = useState<LocalNote[]>(() => canEdit ? loadLegacy() : []);
-  const [legacyId, setLegacyId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -186,33 +156,12 @@ export function JournalPages({ entries, canEdit, unlocked, theme, storageKey: ke
       : createEntry(entry), () => { setDraft(null); setSelectedId(id); });
   }
 
-  function importLocal() {
-    if (!canEdit || !unlocked || !panelActive || draft || pending.current || entries.length >= MAX_ENTRIES) return;
-    const note = legacy.find((entry) => entry.id === legacyId);
-    if (!note) return;
-    if (note.title.length > MAX_TITLE || note.content.length > MAX_CONTENT) {
-      setError('Anotação local excede os limites. O original permanece intacto; reduza o texto antes de importar.');
-      return;
-    }
-    setDraft({ ...blank(), entry: { title: note.title, content: note.content, visibility: 'private' } });
-    setError(null);
-    setLegacyId('');
-  }
-
   return <div className="journal-pages flexcol flex1" style={{ minWidth: 0, minHeight: 0 }}>
     <SearchActionBar value={search} placeholder="Buscar no diário…" onChange={setSearch} trailing={canEdit ?
       <button type="button" className="button button-primary button-small" disabled={busy || draft !== null || entries.length >= MAX_ENTRIES}
         onClick={create}>Nova anotação</button> : null} />
     <div className="flexcol" style={{ gap: '0.6rem', minHeight: 0 }}>
       <p className="color-text-lighter">Privada: dono e mestre. Compartilhada: {npc ? 'leitura por quem identificar o NPC.' : 'leitura por todos na mesa.'} {canEdit && `${entries.length}/${MAX_ENTRIES} entradas.`}</p>
-      {canEdit && unlocked && legacy.length > 0 && <div className="flexrow" style={{ gap: '0.35rem' }}>
-        <select aria-label="Anotação local" value={legacyId} disabled={busy || draft !== null} onChange={(e) => setLegacyId(e.target.value)}>
-          <option value="">Importar anotação local…</option>
-          {legacy.map((note, index) => <option key={note.id + index} value={note.id}>{note.title || 'Sem título'}</option>)}
-        </select>
-        <button type="button" disabled={!legacyId || busy || draft !== null || entries.length >= MAX_ENTRIES} onClick={importLocal}>Importar como rascunho</button>
-        <button type="button" disabled={busy || draft !== null} onClick={() => setLegacy(loadLegacy())}>Atualizar lista local</button>
-      </div>}
       {error && <p role="alert" className="color-text-warning">{error}</p>}
       <div className="tab-content journal-pages-body" style={{ minHeight: 0 }}>
         {entries.length === 0 && !draft && canEdit ? <div className="journal-empty empty-state-container">

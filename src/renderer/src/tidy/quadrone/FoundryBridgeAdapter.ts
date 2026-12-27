@@ -1,5 +1,4 @@
 import { validContainerTransfer } from './features/host-inventory-drag';
-import ptBr from '../assets/lang/pt-BR.json';
 import {
   type Ability,
   type BiographyEdit,
@@ -18,27 +17,19 @@ import {
 import { compendiumIntentData, isCompendiumItem, type CompendiumItem, type CompendiumSelection } from './compendium';
 import type { IpcResult } from './host-api';
 
-const SETTINGS_STORAGE_PREFIX = 'tidy5e:projeto-rpg:setting:';
-
 /**
  * Replacement for Tidy 5e's `FoundryAdapter` (`src/foundry/foundry-adapter.ts`).
  *
- * Preserves Tidy 5e's adapter ergonomics while routing 100% of mutations, rolls,
- * settings, and localization through `projeto_rpg`'s Host Intent API and local
- * browser storage instead of Foundry VTT globals (`game`, `foundry`, `Hooks`).
- *
- * Features that do not yet exist in `projeto_rpg`'s protocol are explicitly marked
- * with `TODO(projeto_rpg)` / `STUB`.
+ * Routes mutations, rolls, and actions through `projeto_rpg`'s Host Intent API
+ * instead of Foundry VTT globals (`game`, `foundry`, `Hooks`).
  */
 export class FoundryBridgeAdapter {
   private bridge: ProjetoRpgHostBridge;
   private isGmFlag = false;
   private readonly pendingInventory = new Map<string, object>();
-  private localeMap: Record<string, string>;
 
   constructor(bridge: ProjetoRpgHostBridge = createWindowVttBridge()) {
     this.bridge = bridge;
-    this.localeMap = flattenTranslations(ptBr);
   }
 
   setHostBridge(bridge: ProjetoRpgHostBridge): void {
@@ -64,40 +55,6 @@ export class FoundryBridgeAdapter {
     }
   }
 
-  deepClone<T>(obj: T): T {
-    return structuredClone(obj);
-  }
-
-  localize(key: string, params?: Record<string, string | number>): string {
-    const raw = this.localeMap[key] ?? key;
-    if (!params) return raw;
-    return raw.replace(/\{(\w+)\}/g, (_, token: string) =>
-      token in params ? String(params[token]) : `{${token}}`,
-    );
-  }
-
-  formatNumber(value: number, locale = 'pt-BR'): string {
-    return new Intl.NumberFormat(locale).format(value);
-  }
-
-  getTidySetting<T = unknown>(settingName: string, fallback?: T): T | undefined {
-    try {
-      const raw = globalThis.localStorage?.getItem(`${SETTINGS_STORAGE_PREFIX}${settingName}`);
-      if (raw == null) return fallback;
-      return JSON.parse(raw) as T;
-    } catch {
-      return fallback;
-    }
-  }
-
-  setTidySetting(key: string, value: unknown): void {
-    try {
-      globalThis.localStorage?.setItem(`${SETTINGS_STORAGE_PREFIX}${key}`, JSON.stringify(value));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
-
   async dispatch(intent: ProjetoRpgIntent): Promise<string | null> {
     let res: Awaited<ReturnType<ProjetoRpgHostBridge['sendIntent']>>;
     try {
@@ -108,7 +65,6 @@ export class FoundryBridgeAdapter {
     if (!res.ok) return res.error.message;
     const outcome = res.value;
     if ('status' in outcome) {
-      if (outcome.status === 'pending_gm') return 'Ação pendente de aprovação do Mestre.';
       return outcome.status === 'rejected' ? (outcome.message ?? 'Ação recusada pelo Host.') : null;
     }
     if (!outcome.accepted) return outcome.reason ?? 'Ação recusada pelo Host.';
@@ -239,11 +195,6 @@ export class FoundryBridgeAdapter {
     if (!Number.isSafeInteger(delta) || Math.abs(delta) > 100_000) return Promise.resolve('Ajuste de PV máximos inválido.');
     if (delta === 0) return Promise.resolve(null);
     return this.addAdjustment(characterId, 'Ajuste de PV máximos (Tidy)', [{ type: 'flat_bonus', target: 'hp_max', value: delta }]);
-  }
-
-  /** @deprecated Use addMaxHpAdjustment with an explicit signed modifier. */
-  setTempMaxHpStub(characterId: string, tempMax: number): Promise<string | null> {
-    return this.addMaxHpAdjustment(characterId, tempMax);
   }
 
   setExhaustion(characterId: string, level: number): Promise<string | null> {
@@ -460,16 +411,6 @@ export class FoundryBridgeAdapter {
     return this.dispatch({ kind: 'adjustment.remove', data: { characterId, adjustmentId } });
   }
 
-  /** @deprecated Pass explicit host effect objects to addAdjustment. */
-  addEffectStub(effectType: string, characterId: string): Promise<string | null> {
-    try {
-      const effect: unknown = JSON.parse(effectType);
-      return this.addAdjustment(characterId, 'Efeito (Tidy)', [effect]);
-    } catch {
-      return Promise.resolve('Informe um efeito JSON completo ou use addAdjustment.');
-    }
-  }
-
   async searchCompendiumItems(query: string): Promise<IpcResult<readonly CompendiumItem[]>> {
     const bridge = this.bridge;
     const text = query.trim();
@@ -492,30 +433,4 @@ export class FoundryBridgeAdapter {
   setHeroicInspiration(characterId: string, value: boolean): Promise<string | null> {
     return this.dispatch({ kind: 'heroic.set', data: { characterId, value } });
   }
-
-  /** @deprecated Use `setHeroicInspiration(characterId, value)` instead. */
-  toggleHeroicInspirationStub(characterId: string, currentValue = false): Promise<string | null> {
-    return this.setHeroicInspiration(characterId, !currentValue);
-  }
-
-  /** @deprecated Render CompendiumBrowser or use searchCompendiumItems; Foundry tab IDs are not host navigation targets. */
-  openCompendiumStub(tabId: string): void {
-    console.warn('Use CompendiumBrowser or the inventory drawer instead of the Foundry compendium tab:', tabId);
-  }
-}
-
-function flattenTranslations(
-  obj: Record<string, unknown>,
-  prefix = '',
-  out: Record<string, string> = {},
-): Record<string, string> {
-  for (const [k, v] of Object.entries(obj)) {
-    const nextKey = prefix ? `${prefix}.${k}` : k;
-    if (typeof v === 'string') {
-      out[nextKey] = v;
-    } else if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
-      flattenTranslations(v as Record<string, unknown>, nextKey, out);
-    }
-  }
-  return out;
 }

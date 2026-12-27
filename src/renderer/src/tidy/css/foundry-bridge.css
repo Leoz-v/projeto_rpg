@@ -300,6 +300,10 @@
   gap: 0.35rem;
 }
 
+.tidy5e-sheet.application.quadrone .tabs-row .tidy-tabs.compact-tabs {
+  gap: var(--t5e-size-3x);
+}
+
 /* Use the upstream sidebar width and single scroll surface. Long translated
  * labels may wrap into another row rather than clip or shrink to zero. */
 .tidy5e-sheet.application.quadrone:is(.character, .npc, .vehicle) .sidebar {
@@ -1242,10 +1246,6 @@
   min-width: 0;
   min-height: 0;
   max-height: min(90vh, calc(100vh - 2rem));
-}
-/* MaxPreparedSpellsConfigFormApplication.DEFAULT_OPTIONS: 500px × auto. */
-.tidy5e-sheet.application.quadrone.dialog.tidy-max-prepared-spells-application {
-  width: min(500px, calc(100vw - 2rem));
 }
 /* SectionSelectorApplication.DEFAULT_OPTIONS: 360 × 560, bounded by the host viewport. */
 .tidy5e-sheet.application.quadrone.dialog.tidy-section-selector-application {

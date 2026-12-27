@@ -59,8 +59,6 @@ export { TidyActorLimitedSheet, type TidyActorLimitedSheetProps } from './sheets
 
 export {
   DocumentSheetDialog,
-  JournalEntryDialog,
-  MaxPreparedSpellsDialog,
   SectionSelectorDialog,
   type DocumentSheetDialogProps,
 } from './applications/Dialogs';
@@ -98,7 +96,6 @@ export {
   TEXT_COLOR_LIGHT,
   THEME_CLASS_DARK,
   THEME_CLASS_LIGHT,
-  checkContrastBoth,
   deriveDarkerAccent,
   getColorWithContrast,
   getForegroundAtContrast,
@@ -177,51 +174,30 @@ export {
   GroupSkillTooltip,
   GroupToolTooltip,
   GroupTraitTooltip,
-  ListItemsTooltip,
   OccupantSummaryTooltip,
   WeightDistributionTooltip,
 } from './tooltips/QuadroneTooltips';
 
 export {
-  CollapsibleSection,
-  FiligreeDivider,
-  InlineDrawer,
-  MeterBar,
-  PillList,
   PinCard,
-  PipTracker,
   SearchActionBar,
   TidyToggle,
   useResizeWidth,
 } from './components/QuadronePrimitives';
 
 export {
-  applyTableFiltersAndSort,
-  cycleTriState,
-  useTableFilterSort,
-  type FilterDefinition,
-  type SortMode,
-  type SortOption,
-  type TriStateFilter,
-} from './features/filtering';
-export {
   loadCustomSections,
   loadSheetPins,
-  resolveVisibleColumns,
   saveCustomSections,
   useCustomSections,
-  useExpansionTracker,
   useSheetPins,
-  type ColumnSpec,
   type CustomSectionMap,
   type SheetPin,
 } from './features/sections-and-columns';
 export {
   TIDY_DRAG_MIME,
-  createDragHandlers,
   createDropZoneHandlers,
   parseDragPayload,
-  reorderArray,
   serializeDragPayload,
   type TidyDragPayload,
 } from './features/drag-and-drop';

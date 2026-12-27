@@ -27,9 +27,9 @@ export const HANDSHAKE_REJECT_MESSAGES: Record<HandshakeRejectReason, string> = 
   identity_unavailable: 'Não foi possível registrar a identidade do jogador',
 };
 
-export const IntentRejectCodeSchema = z.enum(['invalid_intent', 'not_allowed', 'rule_violation', 'gm_rejected', 'internal_error']);
+export const IntentRejectCodeSchema = z.enum(['not_allowed', 'rule_violation', 'internal_error']);
 export type IntentRejectCode = z.infer<typeof IntentRejectCodeSchema>;
-export const ErrorCodeSchema = z.enum(['invalid_message', 'not_ready', 'asset_not_found', 'internal_error']);
+export const ErrorCodeSchema = z.enum(['invalid_message', 'asset_not_found', 'internal_error']);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 export const AssetMimeSchema = z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'video/webm', 'video/mp4', 'application/json', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/flac']);
 export type AssetMime = z.infer<typeof AssetMimeSchema>;
@@ -85,7 +85,6 @@ export const IntentResultSchema = reply(
   z.discriminatedUnion('status', [
     z.strictObject({ status: z.literal('applied'), rev: RevSchema }),
     z.strictObject({ status: z.literal('rejected'), code: IntentRejectCodeSchema, message: z.string().min(1) }),
-    z.strictObject({ status: z.literal('pending_gm') }),
   ]),
 );
 /** `chatFrom`: posição da primeira entrada de `state.chat` no log completo (janela do chat, nota 0047). */
@@ -128,7 +127,7 @@ export const AssetUploadChunkSchema = message(
     .strictObject({
       uploadId: UuidSchema,
       sha256: Sha256Schema,
-      mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
+      mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'video/webm', 'video/mp4']),
       totalSize: z.int().positive().max(MAX_ASSET_BYTES),
       index: z.int().nonnegative(),
       count: z.int().positive().max(Math.ceil(MAX_ASSET_BYTES / ASSET_CHUNK_BYTES)),

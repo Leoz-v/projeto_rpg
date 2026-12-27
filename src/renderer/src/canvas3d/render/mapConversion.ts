@@ -253,14 +253,6 @@ function releaseTopDownCanvas(entry: Promise<Rendered3dTopDown>): void {
   );
 }
 
-/** Limpa o cache de renderizações 3D→2D e libera os buffers dos canvases. */
-export function clearTopDownCache(): void {
-  for (const entry of topDownCache.values()) {
-    releaseTopDownCanvas(entry);
-  }
-  topDownCache.clear();
-}
-
 /**
  * Renderiza um mapa 3D (`scene3d`) a partir da câmera ortográfica de topo
  * (`top-down`) em um `<canvas>` 2D com dimensão e resolução por tile exatas.

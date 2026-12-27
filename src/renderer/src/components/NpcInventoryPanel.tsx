@@ -613,7 +613,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });
-      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : result.value.status === 'pending_gm' ? 'Ação pendente do mestre' : null;
+      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : null;
       setError(message); return message === null;
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); return false; }
     finally { pending.current = false; setBusy(false); }

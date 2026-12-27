@@ -389,12 +389,3 @@ export function RollToolbar({
     </div>
   );
 }
-
-/** Botão pequeno de rolar (d20). */
-export function RollButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="roll-button" title={label} aria-label={label} onClick={onClick}>
-      d20
-    </button>
-  );
-}

@@ -2,7 +2,7 @@
 
 ## Upstream visual and structural fidelity
 
-This repository is a React port and fork of [kgar/foundry-vtt-tidy-5e-sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets), not a redesign.
+This directory (`src/renderer/src/tidy/`) is the in-tree React port of [kgar/foundry-vtt-tidy-5e-sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets) inside `projeto_rpg`, not a redesign.
 
 - Port original Svelte markup into React faithfully, preserving hierarchy, classes, component states and responsive behavior.
 - Reuse original CSS, assets, dimensions and design tokens. Prefer the original component's selectors over new styling.

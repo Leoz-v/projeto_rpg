@@ -1,3 +1,4 @@
+import { convertMonster, convertSpell } from 'rules-engine/convert';
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
@@ -32,6 +33,7 @@ import { CONTENT_EDITORS, ITEM_EDITOR, contentEditorOf, newContentId } from './c
 import { nativeReferencePreview, projectPayload } from './CompendiumEntrySheet';
 import { sendIntent } from '../../store/table';
 import { ContentSheet, useContentRefs } from './ContentWorkspace';
+import type { ContentRefs } from './references';
 import type { JsonValue } from './schema-form';
 
 type IconName = ComponentProps<typeof Icon>['name'];
@@ -155,7 +157,6 @@ async function sendIntentResult(intent: Intent): Promise<TidyItemDefinitionSaveR
     const result = await window.vtt.sendIntent(intent);
     if (!result.ok) return { ok: false, message: result.error.message };
     if (result.value.status === 'rejected') return { ok: false, message: result.value.message };
-    if (result.value.status !== 'applied') return { ok: false, message: 'Aguardando confirmação do Host.' };
     return { ok: true };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : 'Falha ao enviar alteração.' };
@@ -191,12 +192,17 @@ interface CreatorProps {
   onChangeKind: (kind: ContentKind) => void;
   atItemDraftLimit: boolean;
   blocked: boolean;
+  refs: ContentRefs;
   onCreated: (created: { kind: ContentKind; definitionId: string; name: string }) => void;
 }
 
-function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCreated }: CreatorProps) {
+const PASTE_SOURCE = '__paste__';
+
+function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, refs, onCreated }: CreatorProps) {
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
+  const [pastedText, setPastedText] = useState('');
+  const [convertNotes, setConvertNotes] = useState<string[]>([]);
   const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
   const [itemKind, setItemKind] = useState<HomebrewItemKind>('gear');
   const [baseItemId, setBaseItemId] = useState('');
@@ -239,16 +245,24 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
   function selectKind(next: ContentKind) {
     if (next === kind) return;
     setFrom('');
+    setPastedText('');
+    setConvertNotes([]);
     setTemplates([]);
     setError('');
     onChangeKind(next);
   }
 
+  const supportsPaste = kind === 'creature' || kind === 'spell';
+  const isPasting = supportsPaste && from === PASTE_SOURCE;
+
   async function handleSubmit() {
     const trimmed = name.trim();
-    if (disabled || !trimmed || restorationInvalid) return;
+    if (disabled || restorationInvalid) return;
+    if (!isPasting && !trimmed) return;
+    if (isPasting && !pastedText.trim()) return;
     setBusy(true);
     setError('');
+    setConvertNotes([]);
     try {
       const id = newContentId();
       if (isItem) {
@@ -283,14 +297,50 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
         setError('Tipo de conteúdo indisponível.');
         return;
       }
-      let definition: JsonValue = editor.blank(id, trimmed);
-      if (from) {
-        const template = await window.vtt.contentTemplate({ kind, id: from });
-        if (!template.ok || !template.value) {
-          setError('Não foi possível carregar o modelo do SRD.');
-          return;
+      let definition: JsonValue;
+      let finalName = trimmed;
+      if (isPasting) {
+        const notes: string[] = [];
+        if (kind === 'creature') {
+          const spellByName = new Map(refs.spells.map(entry => [entry.name.toLowerCase(), entry.id]));
+          const itemByName = new Map(refs.items.map(entry => [entry.name.toLowerCase(), entry.id]));
+          const converted = convertMonster(pastedText, {
+            spellId: label => spellByName.get(label.trim().toLowerCase()),
+            itemId: label => itemByName.get(label.trim().toLowerCase()),
+          });
+          notes.push(...converted.problems, ...converted.errata);
+          if (!converted.creature) {
+            setConvertNotes(notes);
+            setError(notes[0] ?? 'Não foi possível converter o bloco de criatura.');
+            return;
+          }
+          finalName = trimmed || converted.creature.name;
+          definition = { ...(converted.creature as unknown as Record<string, JsonValue>), id, name: finalName };
+        } else {
+          const converted = convertSpell(pastedText);
+          notes.push(...converted.problems);
+          if (converted.suggested.length > 0) {
+            notes.push(`Campos sugeridos para revisão: ${converted.suggested.join(', ')}.`);
+          }
+          if (!converted.spell) {
+            setConvertNotes(notes);
+            setError(notes[0] ?? 'Não foi possível converter o texto da magia.');
+            return;
+          }
+          finalName = trimmed || converted.spell.name;
+          definition = { ...(converted.spell as unknown as Record<string, JsonValue>), id, name: finalName };
         }
-        definition = { ...(template.value.definition as unknown as Record<string, JsonValue>), id, name: trimmed };
+        setConvertNotes(notes);
+      } else {
+        definition = editor.blank(id, trimmed);
+        if (from) {
+          const template = await window.vtt.contentTemplate({ kind, id: from });
+          if (!template.ok || !template.value) {
+            setError('Não foi possível carregar o modelo do SRD.');
+            return;
+          }
+          definition = { ...(template.value.definition as unknown as Record<string, JsonValue>), id, name: trimmed };
+        }
       }
       const checked = editor.validate(definition);
       if (!checked.ok) {
@@ -304,7 +354,8 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
       }
       setName('');
       setFrom('');
-      onCreated({ kind, definitionId: id, name: trimmed });
+      setPastedText('');
+      onCreated({ kind, definitionId: id, name: finalName });
     } finally {
       setBusy(false);
     }
@@ -351,13 +402,13 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
           {error && <p role="alert" className="error">{error}</p>}
 
           <label className="stack">
-            Nome
+            Nome{isPasting ? ' (opcional — usa o do texto colado)' : ''}
             <input
               ref={nameRef}
               value={name}
               maxLength={200}
-              required
-              placeholder={isItem ? 'Ex.: Lâmina do crepúsculo' : 'Nome da entrada…'}
+              required={!isPasting}
+              placeholder={isItem ? 'Ex.: Lâmina do crepúsculo' : isPasting ? 'Deixe vazio para usar o nome do texto…' : 'Nome da entrada…'}
               disabled={disabled}
               onChange={event => { setName(event.target.value); }}
             />
@@ -480,22 +531,42 @@ function HomebrewCreator({ kind, onChangeKind, atItemDraftLimit, blocked, onCrea
               {hint && <p className="hint">{hint}</p>}
             </>
           ) : (
-            <label className="stack">
-              Começar de
-              <select value={from} disabled={disabled} onChange={event => { setFrom(event.target.value); }}>
-                <option value="">Em branco</option>
-                {templates.length > 0 && (
-                  <optgroup label="Copiar do SRD">
-                    {templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
-                  </optgroup>
-                )}
-              </select>
-            </label>
+            <>
+              <label className="stack">
+                Começar de
+                <select value={from} disabled={disabled} onChange={event => { setFrom(event.target.value); setConvertNotes([]); setError(''); }}>
+                  <option value="">Em branco</option>
+                  {supportsPaste && <option value={PASTE_SOURCE}>Colar texto (SRD 5.2.1)</option>}
+                  {templates.length > 0 && (
+                    <optgroup label="Copiar do SRD">
+                      {templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              {isPasting && (
+                <label className="stack">
+                  Texto no formato do SRD 5.2.1
+                  <textarea
+                    rows={10}
+                    value={pastedText}
+                    disabled={disabled}
+                    placeholder={kind === 'creature' ? 'Cole aqui o bloco completo da criatura (nome na primeira linha, tamanho/tipo/tendência na segunda)…' : 'Cole aqui o texto da magia (nome na primeira linha, círculo/escola/classes na segunda)…'}
+                    onChange={event => { setPastedText(event.target.value); }}
+                  />
+                </label>
+              )}
+              {convertNotes.length > 0 && (
+                <ul className="hint" aria-label="Observações da conversão">
+                  {convertNotes.map((note, index) => <li key={index}>{note}</li>)}
+                </ul>
+              )}
+            </>
           )}
 
           <div className="row content-transfer-actions">
-            <button type="submit" disabled={disabled || !name.trim() || restorationInvalid}>
-              <Icon name="plus" /> {busy ? 'Criando…' : 'Criar rascunho'}
+            <button type="submit" disabled={disabled || (!isPasting && !name.trim()) || (isPasting && !pastedText.trim()) || restorationInvalid}>
+              <Icon name="plus" /> {busy ? 'Criando…' : isPasting ? 'Converter e criar rascunho' : 'Criar rascunho'}
             </button>
           </div>
         </form>
@@ -1102,6 +1173,7 @@ export function HomebrewWindow({
               onChangeKind={setCreatorKind}
               atItemDraftLimit={atItemDraftLimit}
               blocked={sheetBusy}
+              refs={refs}
               onCreated={created => {
                 setRecentCreated(created);
                 if (statusFilter === 'published') setStatusFilter('all');

@@ -25,8 +25,7 @@ function useGroupAction() {
     setError(null);
     try {
       const result = await window.vtt.sendIntent(intent);
-      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message
-        : result.value.status === 'pending_gm' ? 'Ação pendente de aprovação do mestre.' : null;
+      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : null;
       setError(message);
       return message;
     } catch (failure) {
@@ -239,5 +238,5 @@ function GroupHostInstance({ group, view, onOpenMember, onClose }: GroupHostProp
     </div></div></div> : undefined,
     inventoryPanel: gm ? <div>{error && <p role="alert" className="error">{error}</p>}<GroupStock group={group} view={view} busy={busy} run={run} /></div> : undefined,
   };
-  return <TidyGroupSheet {...{ floating: true }} group={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...extra} />;
+  return <TidyGroupSheet floating group={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...extra} />;
 }

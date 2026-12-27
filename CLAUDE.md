@@ -12,7 +12,7 @@ Este documento é **vivo**: a direção do projeto pode mudar e novas funcionali
 - **Princípios vs. escolhas atuais:**
   - **Princípios** (marcados com 🔒 neste arquivo): a essência do projeto. Mudá-los é possível, mas exige discussão explícita com o usuário, nota em `docs/decisions/` e revisão do impacto no resto do sistema.
   - **Escolhas atuais** (todo o resto: bibliotecas, ordem das fases, estrutura de pastas, catálogo de efeitos, formato das mensagens): podem ser trocadas livremente quando o usuário pedir, seguindo as regras acima.
-- **Ao mudar algo que outra parte do sistema assume** (schema, protocolo, banco): incrementar a versão correspondente (`PROTOCOL_VERSION`; no banco, uma migração nova em `src/main/db/`, que já sobe `APP_DB_SCHEMA_VERSION` ou `CAMPAIGN_DB_SCHEMA_VERSION`), criar migração quando aplicável e ajustar testes e fixtures.
+- **Ao mudar algo que outra parte do sistema assume** (schema, protocolo, banco): incrementar a versão correspondente (`PROTOCOL_VERSION`; no banco, uma migração nova em `src/main/db/`, que já sobe `APP_DB_SCHEMA_VERSION`, `CAMPAIGN_DB_SCHEMA_VERSION` ou `STUDIO_DB_SCHEMA_VERSION`), criar migração quando aplicável e ajustar testes e fixtures.
 
 ### 🔒 Princípios
 
@@ -43,7 +43,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - **Processo main (`src/main/`, Node):** infraestrutura e orquestração — servidor/cliente WebSocket, acesso ao SQLite, cache de assets por SHA-256, protocolo customizado `vtt-asset://`, auto-updater e o **executor da sessão do Host** (recebe `Intent`, chama o motor de regras, persiste e transmite o resultado). **Não implementa regras de D&D**, só chama o motor.
   - **Preload (`src/preload/`):** ponte mínima e tipada entre main e renderer via `contextBridge`. Nada além de expor a API de IPC.
   - **Renderer (`src/renderer/`):** interface reativa (`pt-BR`), renderização do mapa PixiJS e despacho de intenções. Sem acesso a Node.
-  - **Motor de regras (`packages/rules-engine/`, nome do pacote: `rules-engine`):** TypeScript puro, sem dependência de UI, Electron ou APIs do Node. Contém schemas Zod, cálculo de ficha derivada, resolução de ações/efeitos e gerador de RNG auditável/injetável. Exporta `rules-engine` (tudo, incluindo o compêndio), `rules-engine/schemas` (só os schemas), `rules-engine/math` (fórmulas básicas), `rules-engine/space` (espaço por tamanho de criatura), `rules-engine/areas` (áreas de efeito no grid), `rules-engine/hit-points` (PV atuais), `rules-engine/rest` (Dados de Vida), `rules-engine/spell-slots` (espaços de magia), `rules-engine/resources` (usos de recursos), `rules-engine/monster-uses` (usos limitados de monstros), `rules-engine/multiattack` (Multiattack), `rules-engine/vision` (visão e iluminação), `rules-engine/inspiration` (dados de inspiração), `rules-engine/damage-reactions` (reações ao dano), `rules-engine/metamagic` (Metamagic), `rules-engine/forms` (formas e Shape-Shift), `rules-engine/encounters` (orçamento de XP dos encontros), `rules-engine/travel` (viagem), `rules-engine/random-tables` (tabelas aleatórias), `rules-engine/containers` (recipientes), `rules-engine/conditions` (efeitos das condições), `rules-engine/feature-uses` (uso de características) e `rules-engine/convert` (conversores de texto para o "colar e converter", nota 0148): o que roda no renderer ou em `src/shared/` importa dos subcaminhos, para o compêndio não entrar no pacote da tela (conferido por `src/main/renderer-bundle.test.ts`, nota 0266).
+  - **Motor de regras (`packages/rules-engine/`, nome do pacote: `rules-engine`):** TypeScript puro, sem dependência de UI, Electron ou APIs do Node. Contém schemas Zod, cálculo de ficha derivada, resolução de ações/efeitos e gerador de RNG auditável/injetável. Exporta `rules-engine` (tudo, incluindo o compêndio) e 29 subcaminhos sem o compêndio (`schemas`, `math`, `space`, `areas`, `hit-points`, `rest`, `counterspell`, `spell-slots`, `spells`, `resources`, `monster-uses`, `item-use`, `item-activity-costs`, `npc-activity-costs`, `multiattack`, `vision`, `inspiration`, `damage-reactions`, `metamagic`, `forms`, `encounters`, `travel`, `coins`, `containers`, `conditions`, `feature-uses`, `bastions`, `random-tables` e `convert` — nota 0148): o que roda no renderer ou em `src/shared/` importa dos subcaminhos, para o compêndio não entrar no pacote da tela (conferido por `src/main/renderer-bundle.test.ts`, nota 0266).
   - **Compartilhado (`src/shared/`):** tipos e schemas Zod do protocolo de rede e da API de IPC, usados por main, preload e renderer.
 - **Dados 3D:** controles e motor local em src/renderer/src/dice/, TypeScript estrito e Vite. Three.js e cannon-es (MIT) somente para a bandeja, prévia e física local de dados; a simulação roda em Web Worker dedicado do renderer, sem Node e sem IPC adicional; mapas continuam em PixiJS. A implementação independente recebe as faces já resolvidas e filtradas pelo Host, sem RNG de regras no renderer, sem alterar resultados e sem módulos Foundry. A migração e o estado de paridade estão no README.md dessa pasta. A biblioteca de visuais pessoais usa armazenamento local por jogador, com vínculos de dados personalizados por campanha; estilos explícitos do Host têm prioridade. Ver notas 0258–0263. A opção pessoal em Opções > VTT > Desempenho desliga a representação 3D na mesa, sem afetar as rolagens do Host nem os demais jogadores (nota 0313).
 - **Segurança do Electron (obrigatório):** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, Content Security Policy restritiva no renderer, e todo payload de IPC e de rede validado com Zod no processo main.
@@ -53,7 +53,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - Cada identidade remota prova posse de uma chave Ed25519 num desafio único do Host. A chave privada fica no `app.db` do jogador; só a chave pública vinculada ao id fica no banco da campanha, fora do estado da sessão. O mestre pode autorizar a chave pública de um jogador antigo no lobby, com a campanha fechada e confirmação por canal independente (notas 0228 e 0254).
   - O mestre escolhe o máximo de jogadores conectados ao hospedar: 8 por padrão, até 20 (nota 0273).
   - Envios de imagens de jogadores têm limites por conexão e por Host, controle de taxa e prazo fixo (nota 0223).
-  - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela primeira resposta; o primeiro `pending_gm` dá até 5 min para o resultado final. A expiração encerra só a espera local, sem reenviar nem cancelar no Host ([nota 0152](docs/decisions/0152-prazo-acoes-remotas.md)).
+  - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela resposta do Host. A expiração encerra só a espera local, sem reenviar nem cancelar no Host ([nota 0152](docs/decisions/0152-prazo-acoes-remotas.md), atualizado pela [nota 0379](docs/decisions/0379-limpeza-protocolo-e-midia.md)).
   - Gabaritos de magia duradouros têm duração própria em tempo de jogo e término por concentração, com remoção manual preservada (nota 0242). Cada nova conjuração de Concentração recebe o UUID do `spell_cast` como `castingId`; reconjurar a mesma magia encerra a instância anterior e seus vínculos. A identificação do catálogo continua separada (nota 0250).
   - O diário de personagem é sincronizado por entrada, com índices recalculados sobre a lista autorizada de cada jogador; o Host preserva as revisões por entrada e a privacidade (nota 0251).
   - **Host é a autoridade** durante a sessão: guarda a campanha, resolve todas as regras, **rola todos os dados** (RNG exclusivo no Host) e transmite o estado resultante. Clientes nunca alteram estado nem rolam dados localmente — enviam intenções (`Intent`) ao Host.
@@ -61,7 +61,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - **Consequência operacional:** a sessão roda no processo main do Host, então **o app do Host precisa ficar aberto** durante toda a sessão (pode minimizar; fechar o app encerra a mesa).
   - A abertura e o encerramento da mesa reservam o controlador antes de qualquer espera assíncrona. Outro pedido não abre banco nem socket até a limpeza terminar (nota 0229).
 - **Versionamento desacoplado:**
-  - `APP_VERSION` (SemVer), `PROTOCOL_VERSION` (inteiro) e as versões de esquema do banco (`APP_DB_SCHEMA_VERSION` e `CAMPAIGN_DB_SCHEMA_VERSION`, inteiros: o número de migrações) evoluem de forma independente.
+  - `APP_VERSION` (SemVer), `PROTOCOL_VERSION` (inteiro) e as versões de esquema do banco (`APP_DB_SCHEMA_VERSION`, `CAMPAIGN_DB_SCHEMA_VERSION` e `STUDIO_DB_SCHEMA_VERSION`, inteiros: o número de migrações) evoluem de forma independente.
   - **Handshake de versão** ao conectar compara `PROTOCOL_VERSION`: versões incompatíveis são recusadas com a mensagem `"Atualize o app"`.
   - Snapshots e patches grandes são divididos sem aumentar o limite de 1 MiB por frame. O cliente aplica o estado completo de uma vez, com limites de memória e prazo (nota 0227).
 - **Persistência local (SQLite embutido no Node, `node:sqlite`, com `PRAGMA journal_mode = WAL` e `PRAGMA foreign_keys = ON`; ver `docs/decisions/0023-sqlite-embutido-no-node.md`):**
@@ -72,7 +72,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - O lobby importa o JSON de recuperação v1 como campanha independente. A prévia avisa sobre assets ausentes e vínculos a refazer (notas 0255 e 0270).
   - Migrações sequenciais controladas por `PRAGMA user_version`, gerando backup automático (`.bak`) antes de alterar o schema.
   - Sem módulo nativo: o `node:sqlite` vem com o Node (o do Electron no app, o do sistema nos testes). Todo o acesso fica em `src/main/db/`, para uma troca de biblioteca, se precisar, ficar restrita a essa pasta.
-- **Assets endereçados por hash do conteúdo (SHA-256 via `node:crypto`):** cacheados localmente e transferidos uma única vez sob demanda. Servidos ao PixiJS via protocolo customizado `vtt-asset://` registrado com `protocol.handle` (evitando tráfego Base64 pelo IPC), aceitando imagens (PNG, JPEG, WebP, SVG estático validado; nota 0298), sons (MP3, OGG, WAV, FLAC; nota 0290) e documentos JSON de mapas 3D (`application/json`). Modelos `.glb`, `.fbx` e `.obj` embutidos em `resources/3d-assets/`, em `<userData>/3d-assets/` e em pastas locais adicionadas pelo usuário (persistidas em `app.db`) são servidos via `vtt-3d://` (notas 0056 e 0107). A entrega dos arquivos usa streaming assíncrono, com limite de 512 MiB por arquivo (nota 0149).
+- **Assets endereçados por hash do conteúdo (SHA-256 via `node:crypto`):** cacheados localmente e transferidos uma única vez sob demanda. Servidos ao PixiJS via protocolo customizado `vtt-asset://` registrado com `protocol.handle` (evitando tráfego Base64 pelo IPC), aceitando imagens (PNG, JPEG, WebP, SVG estático validado; nota 0298), vídeos (WebM, MP4; envio por jogadores na nota 0379), sons (MP3, OGG, WAV, FLAC; nota 0290) e documentos JSON de mapas 3D (`application/json`). Modelos `.glb`, `.fbx` e `.obj` embutidos em `resources/3d-assets/`, em `<userData>/3d-assets/` e em pastas locais adicionadas pelo usuário (persistidas em `app.db`) são servidos via `vtt-3d://` (notas 0056 e 0107). A entrega dos arquivos usa streaming assíncrono, com limite de 512 MiB por arquivo (nota 0149).
   - Downloads WebSocket leem e enviam um pedaço por vez, com fila e taxa por jogador; aguardam o socket drenar antes de continuar (nota 0246). O prazo conta só a transferência, não a fila; o WebSocket comprime as mensagens, e o palco 2D tenta de novo uma imagem que falhou (nota 0268).
 - **Ajuste fino de fontes de luz:** o mestre oculta os ícones localmente e seleciona emissores para ajustar a posição em 2D/3D. Os offsets persistem na campanha, sem mover tokens ou o documento 3D; o Host recalcula a visão (nota 0308).
 - **Geometria de cenas 3D no Host:** terreno (altura, aberturas e interior) e luzes embutidas são extraídos uma vez por SHA-256 e compartilhados entre movimento, névoa e visibilidade durante a sessão. Paredes e portas editáveis permanecem no estado do mapa; a extração de paredes embutidas na criação/atualização usa os metadados atuais do catálogo 3D ([nota 0245](docs/decisions/0245-cache-geometria-cenas.md)).
@@ -139,6 +139,7 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │       ├── src/
 │       │   ├── schemas/     # Criaturas, itens, magias, ações, efeitos, concessões, inventário
 │       │   ├── engine/      # Ficha derivada, resolução de ações, condições, RNG
+│       │   ├── convert/     # Conversores de texto SRD 5.2.1 (monstros, magias, tabelas; nota 0148)
 │       │   ├── content/     # Dados escritos por nós que complementam o SRD (ambientes das criaturas)
 │       │   └── srd/         # Compêndio do SRD 5.2.1: dados JSON transcritos (data/) e carregamento validado
 │       └── tests/
@@ -148,8 +149,9 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │   │   ├── net/             # Servidor e cliente WebSocket
 │   │   ├── session/         # Executor da sessão do Host (Intent -> rules-engine -> broadcast), um arquivo por área (nota 0049)
 │   │   ├── table/           # Mesa deste app: hospedar ou entrar, ponte entre IPC, sessão e rede
-│   │   ├── db/              # Conexões SQLite (app.db e campaign.db) e migrações
-│   │   ├── assets/          # Hash SHA-256, cache local e protocolo vtt-asset://
+│   │   ├── db/              # Conexões SQLite (app.db, campaign.db e studio-compendium.db) e migrações
+│   │   ├── assets/          # Hash SHA-256, cache local e protocolos vtt-asset:// e vtt-3d://
+│   │   ├── compendium-studio/ # Leitura, validação, compilação e revisão de pacotes do Compendium Studio
 │   │   └── updater/         # electron-updater (UpdateService)
 │   ├── preload/             # contextBridge: API de IPC tipada (index.d.ts tipa window.vtt)
 │   ├── renderer/            # React + PixiJS
@@ -157,18 +159,23 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │   │   └── src/
 │   │       ├── canvas/      # Palco PixiJS 2D, camadas do mapa, grid, tokens e câmera
 │   │       ├── canvas3d/    # Motor e editor de mapas 3D (@pixi/3d): terreno, líquidos, props, iluminação e estúdio do mestre
+│   │       ├── dice/        # Dados 3D nativos (Three.js + cannon-es em Web Worker) e preferências locais
+│   │       ├── tidy/        # Port React/TS das fichas Tidy 5e Quadrone, CSS e assets (nota 0215)
+│   │       ├── styles/      # Folhas de estilo e ordem centralizada da cascata (styles/index.ts, nota 0318)
 │   │       ├── startup/     # Abertura em etapas: barra de progresso e carregamento da mesa
 │   │       ├── tutorial/    # Tutorial guiado e ajuda: tópicos (dados), destaque e progresso
 │   │       ├── components/  # UI (fichas, compêndio, chat/rolagens, tracker de combate, mapas 2D/3D)
 │   │       └── store/       # Estado reativo da UI
 │   └── shared/              # Tipos da API de IPC (ipc.ts), schemas Zod (ipc-schemas.ts), protocolo de rede e versões
 ├── e2e/                     # Testes de ponta a ponta (Playwright) com o app de verdade
-├── scripts/                 # Scripts do workspace (typecheck em paralelo, nota 0249)
+├── scripts/                 # Scripts do workspace (typecheck, lint, e2e-split, resolve-stack)
+├── design/                  # Guia visual e decisões de interface (DESIGN.md, state.md)
 └── docs/
     ├── decisions/           # Registro de decisões (NNNN-titulo.md)
     ├── roadmap.md           # Histórico completo do Roadmap (fases, PRs, versões)
     ├── network-protocol.md  # Contrato fechado das mensagens WebSocket
-    └── effects-spec.md      # Catálogo fechado de modificadores/efeitos suportados
+    ├── effects-spec.md      # Catálogo fechado de modificadores/efeitos suportados
+    └── *.md                 # Especificações modulares (compendium-studio, teleportation, spell-reactions, paridade)
 ```
 
 ## Especificações em `docs/`
