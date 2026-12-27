@@ -264,8 +264,7 @@ export function InstalledStudioLibrary({
       const response = await window.vtt.sendIntent({ kind: 'content.disable_package', data: { revision: pkg.revision } });
       if (!response.ok) setError(response.error.message);
       else if (response.value.status === 'rejected') setError(response.value.message);
-      else if (response.value.status === 'applied') setOutcome('Pacote desativado.');
-      else setError('Desativação não concluída.');
+      else setOutcome('Pacote desativado.');
     } catch {
       setError('Não foi possível desativar o pacote.');
     } finally {

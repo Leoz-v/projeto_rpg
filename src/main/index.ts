@@ -502,7 +502,7 @@ async function enableStudioPackage(table: TableController, assets: AssetStore, r
     }
     const result = await table.send(parse(IntentSchema, { kind: 'content.enable_package', data: { package: pkg, ...(expectedRevision ? { expectedRevision } : {}),
       ...(migrationDigest ? { migrationDigest } : {}) } }));
-    if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Ativação não concluída.');
+    if (result.status !== 'applied') throw new TableError(result.message);
     return summary;
   } catch (error) { throw new TableError(error instanceof Error ? error.message : 'Não foi possível habilitar o pacote.'); }
   finally { studioJob = undefined; }
@@ -513,7 +513,7 @@ async function importStudioEntries(table: TableController, entries: ContentPaylo
   const existing = new Set(Object.values(catalog).map(record => record.kind + ':' + record.definition.id));
   const unchanged = entries.filter(entry => existing.has(entry.kind + ':' + entry.definition.id)).length;
   const result = await table.send(parse(IntentSchema, { kind: 'content.import_batch', data: { entries } }));
-  if (result.status !== 'applied') throw new TableError(result.status === 'rejected' ? result.message : 'Importação não concluída.');
+  if (result.status !== 'applied') throw new TableError(result.message);
   return { created: entries.length - unchanged, unchanged };
 }
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
@@ -801,7 +801,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     try {
       const data = withStudioLibrary(library => library.prepareReference(request));
       const result = await table.send(parse(IntentSchema, {kind:'studio.reference',data}));
-      if(result.status!=='applied') throw new TableError(result.status==='rejected'?result.message:'Operação não concluída.');
+      if(result.status!=='applied') throw new TableError(result.message);
       return null;
     } catch(error) { throw new TableError(error instanceof Error?error.message:'Referência incompatível.'); }
   });

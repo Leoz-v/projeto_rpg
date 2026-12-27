@@ -275,7 +275,7 @@ describe('invalid messages', () => {
 });
 
 /** Host de teste que confirma o handshake, mas deixa as respostas às ações sob controle do teste. */
-async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 'gmApprovalTimeoutMs'>): Promise<{
+async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs'>): Promise<{
   client: HostClient;
   next: (type: ClientMessage['type']) => Promise<ClientMessage>;
   reply: (message: OutgoingHostMessage) => void;
@@ -337,7 +337,7 @@ describe('intent deadlines', () => {
   const intent = { kind: 'chat.message', data: { text: 'Olá' } } as const;
 
   it('times out unanswered intents independently and ignores late results', async () => {
-    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
+    const remote = await controlledHost({ intentTimeoutMs: 100 });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const firstRequest = remote.next('Intent');
     const first = remote.client.send(intent);
@@ -355,40 +355,8 @@ describe('intent deadlines', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('allows GM approval beyond the normal deadline and clears the timer on the final result', async () => {
-    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const request = remote.next('Intent');
-    const result = remote.client.send(intent);
-    const id = (await request).id;
-    remote.reply({ type: 'IntentResult', replyTo: id, payload: { status: 'pending_gm' } });
-    await flushReplies(remote);
-    await vi.advanceTimersByTimeAsync(500);
-    remote.reply({ type: 'IntentResult', replyTo: id, payload: { status: 'rejected', code: 'gm_rejected', message: 'Recusado pelo mestre' } });
-    await flushReplies(remote);
-    expect(await result).toEqual({ status: 'rejected', code: 'gm_rejected', message: 'Recusado pelo mestre' });
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('bounds GM approval even when pending acknowledgements repeat', async () => {
-    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const request = remote.next('Intent');
-    const result = remote.client.send(intent);
-    const id = (await request).id;
-    const pending = { type: 'IntentResult', replyTo: id, payload: { status: 'pending_gm' } } as const;
-    remote.reply(pending);
-    await flushReplies(remote);
-    await vi.advanceTimersByTimeAsync(900);
-    remote.reply(pending);
-    await flushReplies(remote);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(await result).toMatchObject({ status: 'rejected', code: 'internal_error', message: 'Tempo de espera pela aprovação do mestre esgotado. Confira o estado da mesa antes de repetir a ação.' });
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it('cleans up pending actions on correlated errors and connection close', async () => {
-    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
+    const remote = await controlledHost({ intentTimeoutMs: 100 });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const request = remote.next('Intent');
     const result = remote.client.send(intent);
@@ -400,9 +368,7 @@ describe('intent deadlines', () => {
 
     const nextRequest = remote.next('Intent');
     const nextResult = remote.client.send(intent);
-    const nextId = (await nextRequest).id;
-    remote.reply({ type: 'IntentResult', replyTo: nextId, payload: { status: 'pending_gm' } });
-    await flushReplies(remote);
+    await nextRequest;
     expect(vi.getTimerCount()).toBe(1);
     remote.client.close();
     expect(await nextResult).toMatchObject({ status: 'rejected', message: 'Conexão com o Host perdida' });
@@ -699,7 +665,7 @@ describe('chat window (note 0047)', () => {
       const json = Buffer.from('{"scene":{}}');
       const sha = sha256Hex(json);
 
-      await expect(ana.uploadAsset(sha, 'image/png', json)).rejects.toThrow('A imagem não corresponde ao formato anunciado');
+      await expect(ana.uploadAsset(sha, 'image/png', json)).rejects.toThrow('O arquivo não corresponde ao formato anunciado');
       expect(put).not.toHaveBeenCalled();
       expect(store.has(sha)).toBe(false);
 
@@ -712,7 +678,7 @@ describe('chat window (note 0047)', () => {
 
       const maliciousSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
       const maliciousSha = sha256Hex(maliciousSvg);
-      await expect(ana.uploadAsset(maliciousSha, 'image/svg+xml', maliciousSvg)).rejects.toThrow('A imagem não corresponde ao formato anunciado');
+      await expect(ana.uploadAsset(maliciousSha, 'image/svg+xml', maliciousSvg)).rejects.toThrow('O arquivo não corresponde ao formato anunciado');
       expect(store.has(maliciousSha)).toBe(false);
       const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="green"/></svg>');
       const svgSha = sha256Hex(svg);
@@ -721,6 +687,29 @@ describe('chat window (note 0047)', () => {
 
       // JSON continua permitido no armazenamento usado pelo mestre.
       expect(store.put(json).mime).toBe('application/json');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('accepts valid WebM and MP4 video uploads and rejects mismatched bytes', async () => {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-upload-video-'));
+    try {
+      const store = new AssetStore(dir);
+      const { url } = await host({ assets: store });
+      const bia = await join(url, 'Bia');
+
+      const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x82, 0x84]), Buffer.from('webm\x00\x00\x00\x00')]);
+      const webmSha = sha256Hex(webm);
+      await expect(bia.uploadAsset(webmSha, 'video/webm', webm)).resolves.toBeUndefined();
+      expect(store.read(webmSha)).toEqual({ bytes: webm, mime: 'video/webm' });
+
+      const mp4 = Buffer.from([0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x00, 0x00, 0x69, 0x73, 0x6f, 0x6d]);
+      const mp4Sha = sha256Hex(mp4);
+      await expect(bia.uploadAsset(mp4Sha, 'video/mp4', mp4)).resolves.toBeUndefined();
+      expect(store.read(mp4Sha)).toEqual({ bytes: mp4, mime: 'video/mp4' });
+
+      await expect(bia.uploadAsset(webmSha, 'video/mp4', webm)).rejects.toThrow('O arquivo não corresponde ao formato anunciado');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

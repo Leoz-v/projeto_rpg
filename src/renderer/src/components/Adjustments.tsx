@@ -183,7 +183,6 @@ export function AdjustmentEditor({ characterId, initial, onDone }: { characterId
       } } : { kind: 'adjustment.add', data: { characterId, name: name.trim(), effects } });
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
-      else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
       else onDone();
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { pending.current = false; setBusy(false); }

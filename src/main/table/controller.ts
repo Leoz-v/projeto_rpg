@@ -5,7 +5,7 @@ import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResu
 import { type AssetMime, type SessionState, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
-import { sniffImageMime } from '../assets/store';
+import { sniffVisualMime } from '../assets/store';
 import { describeError } from '../diagnostics';
 import { CampaignDbError, CampaignNotFoundError, DatabaseTooNewError, type OpenCampaign } from '../db';
 import { ConnectError, HostClient, HostServer } from '../net';
@@ -508,15 +508,15 @@ export class TableController {
   }
 
   /**
-   * Envia uma imagem local ao Host quando este app está conectado como jogador,
-   * para que o Host a armazene e a sirva aos demais participantes.
+   * Envia uma imagem ou vídeo local ao Host quando este app está conectado como jogador,
+   * para que o Host o armazene e o sirva aos demais participantes.
    */
   async uploadAsset(sha256: string): Promise<void> {
     const table = this.table;
     if (table?.mode !== 'player') return;
     const local = this.deps.assets.read(sha256);
-    const mime = local && sniffImageMime(local.bytes);
-    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP, SVG estático) podem ser enviadas');
+    const mime = local && sniffVisualMime(local.bytes);
+    if (!mime) throw new AssetError('Apenas imagens (PNG, JPEG, WebP, SVG estático) ou vídeos (WebM, MP4) podem ser enviados');
     await table.client.uploadAsset(sha256, mime, local.bytes);
   }
 

@@ -186,7 +186,6 @@ describe('host messages', () => {
       { type: 'HandshakeReject', id: ID, replyTo: REPLY, payload: { reason: 'protocol_mismatch', message: 'Atualize o app', hostProtocolVersion: 2 } },
       { type: 'IntentResult', id: ID, replyTo: REPLY, payload: { status: 'applied', rev: 42 } },
       { type: 'IntentResult', id: ID, replyTo: REPLY, payload: { status: 'rejected', code: 'not_allowed', message: 'Você não controla este token' } },
-      { type: 'IntentResult', id: ID, replyTo: REPLY, payload: { status: 'pending_gm' } },
       { type: 'StateSnapshot', id: ID, payload: { rev: 41, state, chatFrom: 1340 } },
       { type: 'ChatHistory', id: ID, replyTo: REPLY, payload: { from: 1140, entries: state.chat } },
       { type: 'StatePatch', id: ID, payload: { rev: 42, baseRev: 41, ops: [{ op: 'replace', path: `/tokens/${TOKEN}/position`, value: { x: 300, y: 500 } }] } },

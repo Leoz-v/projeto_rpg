@@ -38,10 +38,10 @@ export function BatchContentPublish({ records }: { records: ContentRecord[] }) {
       });
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
-      else if (result.value.status === 'applied') {
+      else {
         setOutcome(picked.length === 1 ? '1 entrada publicada.' : `${picked.length} entradas publicadas.`);
         setSelected(new Set());
-      } else setError('Publicação não concluída.');
+      }
     } catch {
       setError('Não foi possível publicar as entradas.');
     } finally {

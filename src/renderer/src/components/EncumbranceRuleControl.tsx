@@ -11,7 +11,6 @@ export function EncumbranceRuleControl({ character }: { character: SessionCharac
       const r = await window.vtt.sendIntent({ kind: 'character.encumbrance', data: { characterId: character.id, enabled } });
       if (!r.ok) setError(r.error.message);
       else if (r.value.status === 'rejected') setError(r.value.message);
-      else if (r.value.status === 'pending_gm') setError('Aguardando aprovação do mestre');
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { pending.current = false; setBusy(false); }
   }

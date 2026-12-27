@@ -29,7 +29,7 @@ async function send(intent: Intent): Promise<string | null> {
     const result = await window.vtt.sendIntent(intent);
     if (!result.ok) return result.error.message;
     if (result.value.status === 'rejected') return result.value.message;
-    return result.value.status === 'applied' ? null : 'Aguardando confirmação do Host.';
+    return null;
   } catch (error) {
     return error instanceof Error ? error.message : 'Falha ao enviar a alteração.';
   }

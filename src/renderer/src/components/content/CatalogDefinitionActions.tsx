@@ -66,7 +66,7 @@ function DefinitionAccess({view,kind,definitionId,sourceLabel,sourceImage}:{view
       const id=newContentId();
       const result=await window.vtt.sendIntent({kind:'content.clone',data:{kind,sourceId:definitionId,id}});
       if(!result.ok){setError(result.error.message);return;}
-      if(result.value.status!=='applied'){setError(result.value.status==='rejected'?result.value.message:'Aguardando confirmação do Host.');return;}
+      if(result.value.status!=='applied'){setError(result.value.message);return;}
       if(stillGm())setTarget({id});
     }catch(cause){setError(cause instanceof Error?cause.message:'Falha ao clonar entrada.');}
     finally{pending.current=false;setBusy(false);}

@@ -21,8 +21,7 @@ function useFactionAction() {
     setError(null);
     try {
       const result = await window.vtt.sendIntent(intent);
-      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message
-        : result.value.status === 'pending_gm' ? 'Ação pendente de aprovação do mestre.' : null;
+      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : null;
       setError(message);
       return message;
     } catch (failure) {
@@ -242,6 +241,6 @@ export function TidyFactionSheetHost({ faction, view, onOpenMember, onOpenFactio
     managementPanel: gm ? <FactionEditor faction={faction} view={view} action={action} /> : undefined,
     relationshipsPanel: (unlocked: boolean) => <FactionRelations faction={faction} view={view} action={action} onOpen={onOpenFaction} unlocked={unlocked} />,
   };
-  return <><TidyFactionSheet {...{ floating: true }} faction={data} isGm={gm} onOpenMember={onOpenMember} onOpenRenown={setRenownId} onClose={onClose} {...panels} />
+  return <><TidyFactionSheet floating faction={data} isGm={gm} onOpenMember={onOpenMember} onOpenRenown={setRenownId} onClose={onClose} {...panels} />
     {member&&character&&createPortal(<RenownSheet key={faction.id+':'+member.characterId} faction={faction} member={member} name={character.name} gm={gm} action={action} onClose={()=> { setRenownId(null); }}/>,document.body)}</>;
 }

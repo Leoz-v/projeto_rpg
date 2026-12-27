@@ -30,7 +30,6 @@ import { STATE_CLOSE, stateCloseMessage, StateReceiver, StateTransferError } fro
  */
 
 const INTENT_TIMEOUT_MS = 30_000;
-const GM_APPROVAL_TIMEOUT_MS = 5 * 60_000;
 
 export interface ConnectOptions {
   url: string;
@@ -42,10 +41,8 @@ export interface ConnectOptions {
   signal?: AbortSignal;
   /** Prazo para o handshake e o primeiro snapshot. */
   timeoutMs?: number;
-  /** Prazo para a primeira resposta de cada Intent. */
+  /** Prazo para a resposta de cada Intent. */
   intentTimeoutMs?: number;
-  /** Prazo adicional após a primeira resposta pending_gm. */
-  gmApprovalTimeoutMs?: number;
   /** Só os testes mudam a versão anunciada. */
   protocolVersion?: number;
   onMapPing?: (ping: MapPing) => void;
@@ -87,7 +84,6 @@ export interface ChatHistoryPage {
 interface PendingIntent {
   resolve: (result: IntentResultPayload) => void;
   timer: NodeJS.Timeout;
-  awaitingGm: boolean;
 }
 
 /** Pedidos ao Host ao mesmo tempo: bem menos que a fila dele (32), que recusa o excesso. */
@@ -139,7 +135,6 @@ export class HostClient {
     readonly welcome: Welcome,
     snapshot: { rev: number; state: SessionState; chatFrom: number },
     private readonly intentTimeoutMs = INTENT_TIMEOUT_MS,
-    private readonly gmApprovalTimeoutMs = GM_APPROVAL_TIMEOUT_MS,
     private readonly onMapPing?: (ping: MapPing) => void,
     private readonly onAssetProgress?: AssetProgress,
   ) {
@@ -247,7 +242,7 @@ export class HostClient {
             stateReceiver.clear();
             socket.removeAllListeners('message');
             socket.removeAllListeners('close');
-            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs, options.onMapPing, options.onAssetProgress));
+            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.onMapPing, options.onAssetProgress));
           } catch (err: unknown) {
             if (!(err instanceof StateTransferError)) throw err;
             fail(new ConnectError('connection_failed', 'O Host enviou um estado inválido'));
@@ -310,7 +305,7 @@ export class HostClient {
     }
     const id = randomUUID();
     return new Promise((resolve) => {
-      this.pending.set(id, { resolve, timer: this.intentTimer(id, false), awaitingGm: false });
+      this.pending.set(id, { resolve, timer: this.intentTimer(id) });
       try {
         this.write({ type: 'Intent', id, payload: intent });
       } catch {
@@ -319,16 +314,14 @@ export class HostClient {
     });
   }
 
-  private intentTimer(id: string, awaitingGm: boolean): NodeJS.Timeout {
+  private intentTimer(id: string): NodeJS.Timeout {
     return setTimeout(() => {
       this.finishIntent(id, {
         status: 'rejected',
         code: 'internal_error',
-        message: awaitingGm
-          ? 'Tempo de espera pela aprovação do mestre esgotado. Confira o estado da mesa antes de repetir a ação.'
-          : 'O Host não confirmou a ação a tempo. Confira o estado da mesa antes de repetir a ação.',
+        message: 'O Host não confirmou a ação a tempo. Confira o estado da mesa antes de repetir a ação.',
       });
-    }, awaitingGm ? this.gmApprovalTimeoutMs : this.intentTimeoutMs);
+    }, this.intentTimeoutMs);
   }
 
   private finishIntent(id: string, result: IntentResultPayload): void {
@@ -386,8 +379,8 @@ export class HostClient {
     }
   }
 
-  /** Envia uma imagem local ao Host em pedaços e aguarda a confirmação (`AssetUploadAck`). */
-  uploadAsset(sha256: string, mime: Extract<AssetMime, `image/${string}`>, bytes: Buffer): Promise<void> {
+  /** Envia uma imagem ou vídeo local ao Host em pedaços e aguarda a confirmação (`AssetUploadAck`). */
+  uploadAsset(sha256: string, mime: Extract<AssetMime, `image/${string}` | `video/${string}`>, bytes: Buffer): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       if (this.socket.readyState !== WebSocket.OPEN) {
         reject(new AssetError('Sem conexão com o Host'));
@@ -497,14 +490,6 @@ export class HostClient {
       case 'IntentResult': {
         const pending = this.pending.get(message.replyTo);
         if (!pending) return;
-        if (message.payload.status === 'pending_gm') {
-          if (!pending.awaitingGm) {
-            clearTimeout(pending.timer);
-            pending.awaitingGm = true;
-            pending.timer = this.intentTimer(message.replyTo, true);
-          }
-          return;
-        }
         this.finishIntent(message.replyTo, message.payload);
         return;
       }
