@@ -3,46 +3,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTidySetting, useTidySettingsStore } from '../settings/store';
 import { scopedStorageKey, type PersistenceScope } from '../persistence-scope';
 
-// --- Configurable Responsive Column Loadouts ---
-
-export interface ColumnSpec {
-  key: string;
-  label: string;
-  widthPx: number;
-  /** Higher priority columns remain visible longer as the sheet narrows. */
-  priority: number;
-  required?: boolean;
-}
-
-/**
- * Resolves which table columns remain visible for a given container width,
- * preserving primary label space and hiding lowest-priority columns first
- * (matching Tidy 5e Quadrone's responsive column loadout algorithm).
- */
-export function resolveVisibleColumns(
-  columns: readonly ColumnSpec[],
-  containerWidthPx: number,
-  minPrimaryWidthPx = 220,
-): ColumnSpec[] {
-  if (containerWidthPx <= 0) return [...columns];
-  const budget = Math.max(0, containerWidthPx - minPrimaryWidthPx);
-
-  const required = columns.filter((c) => c.required);
-  const optional = columns.filter((c) => !c.required).sort((a, b) => b.priority - a.priority);
-
-  let used = required.reduce((sum, c) => sum + c.widthPx, 0);
-  const visibleKeys = new Set(required.map((c) => c.key));
-
-  for (const col of optional) {
-    if (used + col.widthPx <= budget) {
-      visibleKeys.add(col.key);
-      used += col.widthPx;
-    }
-  }
-
-  return columns.filter((c) => visibleKeys.has(c.key));
-}
-
 // --- Document-scoped preferences ---
 
 function documentKey(namespace: string, docId: string, scope?: PersistenceScope): string {
@@ -218,27 +178,4 @@ export function useSheetPins(docId: string) {
   }, [update]);
   const isPinned = useCallback((id: string) => pins.some((p) => p.id === id), [pins]);
   return { pins, togglePin, reorderPins, isPinned };
-}
-
-export function useExpansionTracker(scopeKey: string) {
-  const store = useTidySettingsStore();
-  const [all] = useTidySetting('sectionExpansionState');
-  const expanded = Object.hasOwn(all, scopeKey) ? all[scopeKey] ?? {} : {};
-  const isExpanded = useCallback((key: string, defaultOpen = true) =>
-    Object.hasOwn(expanded, key) ? expanded[key] ?? defaultOpen : defaultOpen, [expanded]);
-  const update = useCallback((transform: (prev: Record<string, boolean>) => Record<string, boolean>) => {
-    const current = store.get('sectionExpansionState');
-    const prev = Object.hasOwn(current, scopeKey) ? current[scopeKey] ?? {} : {};
-    store.set('sectionExpansionState', { ...current, [scopeKey]: transform(prev) });
-  }, [store, scopeKey]);
-  const toggle = useCallback((key: string, defaultOpen = true) => {
-    update((prev) => ({ ...prev, [key]: !(Object.hasOwn(prev, key) ? prev[key] ?? defaultOpen : defaultOpen) }));
-  }, [update]);
-  const expandAll = useCallback((keys: readonly string[]) => {
-    update((prev) => ({ ...prev, ...Object.fromEntries(keys.map((key) => [key, true])) }));
-  }, [update]);
-  const collapseAll = useCallback((keys: readonly string[]) => {
-    update((prev) => ({ ...prev, ...Object.fromEntries(keys.map((key) => [key, false])) }));
-  }, [update]);
-  return { isExpanded, toggle, expandAll, collapseAll };
 }

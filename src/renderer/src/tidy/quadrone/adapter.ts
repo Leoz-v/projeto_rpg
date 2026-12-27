@@ -350,7 +350,6 @@ export function createTidyActions(params: {
     },
 
     applyMaxHp,
-    applyTempMaxStub: (rawInput = '') => applyMaxHp(rawInput),
 
     setExhaustion: async (level) => {
       const clamped = Math.max(0, Math.min(MAX_EXHAUSTION_LEVEL, Math.round(level)));

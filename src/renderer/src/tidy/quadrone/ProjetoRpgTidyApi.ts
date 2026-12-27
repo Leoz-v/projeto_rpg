@@ -415,22 +415,6 @@ export class ProjetoRpgTidyApi {
   dispatchIntent(intent: ProjetoRpgIntent): Promise<string | null> {
     return this.adapter.dispatch(intent);
   }
-
-  // --- Foundry-only Tidy5eSheetsApi methods (explicit STUBs) ---
-
-  /**
-   * STUB: Handlebars tabs are Foundry VTT-specific.
-   * Use `registerCharacterTab` (or `registerNpcTab`, `registerItemTab`, etc.) with a React render callback.
-   */
-  /** @deprecated Register a React tab instead. */
-  registerHandlebarsTabStub(tabId: string): void {
-    console.warn('Handlebars não é suportado; registre uma aba React:', tabId);
-  }
-
-  /** @deprecated Use `registerGroupTab` instead. */
-  registerGroupTabStub(tab: ProjetoRpgTabDefinition): void {
-    this.registerGroupTab(tab);
-  }
 }
 
 export const tidy5eProjetoRpgApi = ProjetoRpgTidyApi.getInstance();

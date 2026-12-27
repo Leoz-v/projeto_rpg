@@ -239,26 +239,3 @@ export function HeldInspiration({ character, canEdit }: { character: SessionChar
     </section>
   );
 }
-
-/** Na ficha: a Inspiração Heroica (nota 0112). O mestre dá e tira; quem tem usa depois de uma rolagem d20 que falhou. */
-export function HeroicInspiration({ character, isGm }: { character: SessionCharacter; isGm: boolean }) {
-  const [error, setError] = useState<string | null>(null);
-  if (!character.heroicInspiration && !isGm) return null;
-  const set = (value: boolean): void => {
-    void sendIntent({ kind: 'heroic.set', data: { characterId: character.id, value } }).then(setError);
-  };
-  return (
-    <section className="held-inspiration" aria-label="Inspiração Heroica">
-      <p>
-        <strong>Inspiração Heroica</strong>: {character.heroicInspiration ? 'sim' : 'não'}
-        {character.heroicInspiration && <span className="hint"> (rola de novo um d20 que falhou)</span>}
-        {isGm && (
-          <button type="button" className="small secondary" onClick={() => { set(!character.heroicInspiration); }}>
-            {character.heroicInspiration ? 'Tirar' : 'Dar'}
-          </button>
-        )}
-      </p>
-      {error !== null && <p className="error">{error}</p>}
-    </section>
-  );
-}

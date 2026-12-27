@@ -221,15 +221,6 @@ const ContentRow = z.object({ id: z.string(), record: z.string() });
 const CampaignRow = z.object({ compendium_packages_json: z.string(), interactive_dice_policy: z.string().nullable(), pending_tray_rolls_json: z.string(), world_dice_designs_json: z.string(), dice_role_styles_json: z.string(), dice_roll_effects_json: z.string(), dice_roll_finishes_json: z.string(), custom_dice_terms_json: z.string(), shared_dice_default_effect: z.string().nullable(), shared_dice_default_finish: z.string().nullable(), shared_dice_access: z.string().nullable(), shared_dice_json: z.string(), id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), spell_areas_json: z.string(), banked_inspiration_json: z.string(), map_effects_json: z.string(), roll_tables_json: z.string(), monster_environments_json: z.string() });
 const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string(), shared_roll_finish: z.string().nullable() });
 const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), grid_offset_x: z.number(), grid_offset_y: z.number(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string(), pins: z.string() });
-// A coluna legada ainda tem o DEFAULT antigo no SQLite. Aceita esse valor
-// apenas durante a leitura e converte sem inventar data ou compartilhar texto.
-const LegacyNpcJournal = z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() });
-function readNpcJournal(raw: string, tokenId: string): unknown {
-  const value: unknown = JSON.parse(raw);
-  const old = LegacyNpcJournal.safeParse(value);
-  if (!old.success) return value;
-  return old.data.text ? [{ id: tokenId, title: 'Diário anterior', content: old.data.text, visibility: 'private', revision: Math.max(1, old.data.revision), updatedAt: 0 }] : [];
-}
 const TokenRow = z.object({
   id: z.string(),
   map_id: z.string(),
@@ -313,7 +304,6 @@ export class CampaignDb {
       if (version < 1 || version > CAMPAIGN_DB_SCHEMA_VERSION) throw new CampaignDbError('Versão de campanha desconhecida.');
       const hasPackages = db.prepare('PRAGMA table_info(campaign)').all().some(column => column.name === 'compendium_packages_json');
       if (!hasPackages && version === CAMPAIGN_DB_SCHEMA_VERSION) throw new CampaignDbError('Campanha incompleta.');
-      // Uma versão anterior de desenvolvimento já tinha a coluna antes da migração oficial.
       const row = db.prepare(hasPackages ? 'SELECT id, compendium_packages_json FROM campaign' : 'SELECT id FROM campaign').get();
       if (row?.id !== campaignId) throw new CampaignDbError('Identidade de campanha divergente.');
       if (!hasPackages) return false;
@@ -326,23 +316,7 @@ export class CampaignDb {
   static open(path: string): CampaignDb {
     const db = openDatabase(path);
     try {
-      // Revisões locais de desenvolvimento já podem ter a coluna do
-      // compêndio no número que a main passou a usar para efeitos. O
-      // migrador ainda cria o backup e aplica a coluna ausente atomicamente.
-      const compendiumIndex = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('compendium_packages_json'));
-      const columns = db.prepare('PRAGMA table_info(campaign)').all();
-      const earlyCompendium = compendiumIndex > 0
-        && userVersion(db) === compendiumIndex
-        && columns.some(column => column.name === 'compendium_packages_json')
-        && !columns.some(column => column.name === 'map_effects_json');
-      const migrations = earlyCompendium
-        ? [
-            ...CAMPAIGN_DB_MIGRATIONS.slice(0, compendiumIndex),
-            "ALTER TABLE campaign ADD COLUMN map_effects_json TEXT NOT NULL DEFAULT 'null';",
-            ...CAMPAIGN_DB_MIGRATIONS.slice(compendiumIndex + 1),
-          ]
-        : CAMPAIGN_DB_MIGRATIONS;
-      return new CampaignDb(db, migrate(db, migrations, path === ':memory:' ? undefined : path));
+      return new CampaignDb(db, migrate(db, CAMPAIGN_DB_MIGRATIONS, path === ':memory:' ? undefined : path));
     } catch (err: unknown) {
       db.close();
       throw err;
@@ -457,7 +431,7 @@ export class CampaignDb {
               ...(t.npc_hit_dice_spent === null ? {} : { npcHitDiceSpent: t.npc_hit_dice_spent }),
               ...(t.npc_death_saves === 'null' ? {} : { npcDeathSaves: JSON.parse(t.npc_death_saves) as unknown }),
               ...(t.dice_styles === 'null' ? {} : { diceStyles: JSON.parse(t.dice_styles) as unknown }),
-              ...(t.character_id === null && t.monster_id !== null ? { npcJournal: readNpcJournal(t.npc_journal, t.id), npcBiography: JSON.parse(t.npc_biography) as unknown, ...(t.npc_inventory === 'null' ? {} : { npcInventory: JSON.parse(t.npc_inventory) as unknown }) } : {}),
+              ...(t.character_id === null && t.monster_id !== null ? { npcJournal: JSON.parse(t.npc_journal) as unknown, npcBiography: JSON.parse(t.npc_biography) as unknown, ...(t.npc_inventory === 'null' ? {} : { npcInventory: JSON.parse(t.npc_inventory) as unknown }) } : {}),
             },
           ];
         }),

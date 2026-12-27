@@ -110,8 +110,6 @@ export interface TidySheetActions {
   applyTempHp: (rawInput: string) => Promise<string | null>;
   /** Adds a removable adjustment to reach the requested derived maximum. */
   applyMaxHp: (rawInput: string) => Promise<string | null>;
-  /** @deprecated Use applyMaxHp. */
-  applyTempMaxStub: (rawInput?: string) => Promise<string | null>;
   setExhaustion: (level: number) => Promise<string | null>;
   setHeroicInspiration: (value: boolean) => Promise<string | null>;
   toggleCondition: (condition: string, active: boolean) => Promise<string | null>;

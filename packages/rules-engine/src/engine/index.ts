@@ -181,7 +181,7 @@ export {
   transmuteParts,
 } from './metamagic';
 export { checkSummonPicks, itemSummon, type SummonChoice, summonChoices, summonView, type SpellBlockView, type SummonView } from './summons';
-export { blockResistances, parseSpellBlockId, resolveCreature, scaled, spellBlockCreature, spellBlockId, spellBlockOf, type SpellBlockParams } from './spell-blocks';
+export { parseSpellBlockId, resolveCreature, scaled, spellBlockCreature, spellBlockId, spellBlockOf, type SpellBlockParams } from './spell-blocks';
 export { limbSevered, type SeveredLimbTrait, severedLimbOf, smallerSize, splitDamage, splitHalves, splitTriggered } from './monster-summons';
 export { beastFormLimit, beastFormProblem, crLabel, type ShapeLimit, shapeProblem, type SheetForm, shapeShiftOf, shiftedCreature, shiftedVariant, WILD_SHAPE, wildShapeTempHp } from './forms';
 export { timesDice, trapEffect, trapLevels } from './traps';

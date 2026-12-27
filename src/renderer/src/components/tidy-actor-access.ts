@@ -25,9 +25,8 @@ export function limitedCharacter(character: SessionCharacter): TidyActorLimitedD
     name: character.name,
     image: character.portrait === null ? null : `vtt-asset://${character.portrait}`,
     subtitle: 'Personagem · Visualização limitada',
-    // Compatível com a distribuição antiga; a próxima versão mostra cada entrada separadamente.
     biography: sharedJournal.map((entry) => entry.title + '\n' + entry.content).join('\n\n'),
-    ...{ sharedJournal },
+    sharedJournal,
   };
 }
 

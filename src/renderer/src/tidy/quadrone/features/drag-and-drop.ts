@@ -87,22 +87,6 @@ export function readTidyDrop(data: DragData, accept?: readonly TidyDragPayload['
   } catch { return null; }
 }
 
-export function createDragHandlers(payload: TidyDragPayload) {
-  return {
-    draggable: true,
-    onDragStart: (e: ReactDragEvent) => {
-      const raw = serializeDragPayload(payload);
-      const valid = parseDragPayload(raw);
-      if (!valid) { e.preventDefault(); return; }
-      e.dataTransfer.effectAllowed = valid.kind === 'compendium-item' ? 'copy' : 'move';
-      e.dataTransfer.setData(TIDY_DRAG_MIME, raw);
-      e.dataTransfer.setData(tidyDragKindMime(valid.kind), '');
-      // Retain text for external consumers, never accept it as a typed document drop.
-      e.dataTransfer.setData('text/plain', raw);
-    },
-  };
-}
-
 export function createDropZoneHandlers(params: {
   accept?: readonly TidyDragPayload['kind'][];
   /** Current eligibility, including nested recipient boundaries, before highlighting. */
@@ -135,22 +119,4 @@ export function createDropZoneHandlers(params: {
       params.onDrop(payload, e);
     },
   };
-}
-
-/** Immutably moves an item in an array from `fromIndex` to `toIndex`. */
-export function reorderArray<T>(list: readonly T[], fromIndex: number, toIndex: number): T[] {
-  if (
-    !Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
-    fromIndex < 0 ||
-    toIndex < 0 ||
-    fromIndex >= list.length ||
-    toIndex >= list.length ||
-    fromIndex === toIndex
-  ) {
-    return [...list];
-  }
-  const next = [...list];
-  const moved = next.splice(fromIndex, 1);
-  next.splice(toIndex, 0, ...moved);
-  return next;
 }

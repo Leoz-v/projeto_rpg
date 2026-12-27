@@ -215,10 +215,6 @@ export class MapModalsController {
     this.modalHost.classList.remove('hidden');
   }
 
-  openSaveMap(): void {
-    this.openSaveAsMap();
-  }
-
   openLoadMap(): void {
     this.activeModal = 'load';
     void this.renderLoadMapModal();

@@ -516,48 +516,6 @@
   max-width: calc(100vw - 2rem);
 }
 
-.compendium-detail-art {
-  display: block;
-  max-width: 100%;
-  max-height: 180px;
-  object-fit: contain;
-  border-radius: 5px;
-}
-
-.compendium-entry-body {
-  display: grid;
-  gap: 8px;
-  padding: 6px 10px 10px;
-  border-top: 1px solid var(--border);
-}
-
-.compendium-entry-body .compendium-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.compendium-facts > .tag {
-  flex: 0 0 auto;
-  width: auto;
-  margin: 0;
-}
-
-.compendium-entry-body p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.45;
-}
-
-.compendium-note {
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-}
-
 .compendium-pages {
   display: flex;
   align-items: center;
@@ -1403,25 +1361,6 @@
 .import-entry-card.selected {
   border-color: var(--accent);
   background: #1c1d26;
-}
-
-.import-entry-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.import-entry-head label {
-  flex: 1;
-  min-width: 0;
-}
-
-.import-entry-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .import-selection-bar {

@@ -45,11 +45,3 @@ export function heightUnitsToFeet(units: number): number {
 export function feetToHeightUnits(feet: number): number {
   return Math.round(feet / FEET_PER_HEIGHT_UNIT);
 }
-
-export function tileToWorldMeters(tileCoord: number): number {
-  return tileCoord * TILE_SIZE_METERS;
-}
-
-export function worldMetersToTile(meters: number): number {
-  return meters / TILE_SIZE_METERS;
-}
