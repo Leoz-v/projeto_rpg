@@ -58,7 +58,7 @@ import { applyRevive } from './revival';
 import { applyCure } from './restoration';
 import { recordedDiceTerms, withRecordedDamageTerms } from './damage-playback';
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
-import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSpellDc } from './spell-defenses';
+import { mirrorImage, resolveAgainstSanctuary, sanctuaryBroken, withSpellDc } from './spell-defenses';
 import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, linkOrigin, retaliationNotes, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
@@ -700,7 +700,7 @@ interface SpellUser {
   /** A magia em que está concentrado. */
   concentration: Concentration | null;
   /** Token de quem conjurou no mapa do alvo, se houver. */
-  tokenOn(mapId: string): Token | undefined;
+  tokenOn: (mapId: string) => Token | undefined;
   /** O d20 do ataque de magia; `against`: o alvo e o alcance, para os traços do monstro que conjura (Pack Tactics; nota 0093). */
   attackD20(attackBonus: number, declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined }, against?: { target: Token; range: 'melee' | 'ranged' }): SheetD20;
 }
@@ -775,41 +775,17 @@ function requireWeapon(ctx: SessionContext, rule: NonNullable<Extract<SpellEffec
  */
 export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>, linkedRetaliation = false): PatchOp[] {
   const entry = ctx.current.chat.find((e) => e.id === data.entryId);
-  const part = entry?.kind === 'spell_cast' ? entry.effect?.parts[data.part] : undefined;
-  if (!linkedRetaliation && entry?.kind === 'spell_cast' && entry.characterId && entry.spellId &&
-      !(typeof entry.using === 'object' && 'item' in entry.using)) {
-    const definition = ctx.deps.spell(entry.spellId);
-    if (definition && spellReactionProfile(definition)?.kind === 'damage_retaliation') throw violation('Esta reação resolve o alvo pelo evento de dano');
-  }
-  if (entry?.kind === 'spell_cast' && entry.effect && part) {
-    const user = spellUser(ctx, playerId, role, entry, entry.effect);
-    requireCombatTargets(ctx, playerId, role, data.targetTokenIds, user.link);
-  }
-  // Sanctuary (nota 0141): uma magia de dano sem área contra a criatura protegida pede a salvaguarda de quem conjura; na falha, o alvo sai.
-  const damaging = part !== undefined && (part.kind === 'attack' || part.kind === 'damage' || (part.kind === 'save' && part.damage.length > 0));
-  if (entry?.kind !== 'spell_cast' || !entry.effect || entry.effect.area || !damaging) return applySpellPart(ctx, playerId, role, data);
-  const saves: PatchOp[] = [];
-  const lost = new Set<string>();
-  for (const id of new Set(data.targetTokenIds)) {
-    const target = ctx.current.tokens[id];
-    if (!target) continue;
-    const caster = entry.tokenId !== undefined ? ctx.current.tokens[entry.tokenId] : Object.values(ctx.current.tokens).find((t) => t.characterId === entry.characterId && t.mapId === target.mapId);
-    const check = sanctuaryCheck(ctx, playerId, caster, target, 'public');
-    saves.push(...check.ops);
-    if (!check.passed) lost.add(id);
-  }
-  if (saves.length === 0) return applySpellPart(ctx, playerId, role, data);
-  const kept = data.targetTokenIds.filter((id) => !lost.has(id));
-  return kept.length > 0 ? ctx.inSequence(saves, [() => applySpellPart(ctx, playerId, role, { ...data, targetTokenIds: kept })]) : saves;
-}
-
-function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>): PatchOp[] {
-  const entry = ctx.current.chat.find((e) => e.id === data.entryId);
   if (entry?.kind !== 'spell_cast' || !entry.effect) throw violation('Magia não encontrada no chat (ou sem efeito estruturado)');
   const { effect } = entry;
   const part = effect.parts[data.part];
   if (!part) throw violation('Parte da magia não encontrada');
+  if (!linkedRetaliation && entry.characterId && entry.spellId &&
+      !(typeof entry.using === 'object' && 'item' in entry.using)) {
+    const definition = ctx.deps.spell(entry.spellId);
+    if (definition && spellReactionProfile(definition)?.kind === 'damage_retaliation') throw violation('Esta reação resolve o alvo pelo evento de dano');
+  }
   const user = spellUser(ctx, playerId, role, entry, effect);
+  const targets = requireCombatTargets(ctx, playerId, role, data.targetTokenIds, user.link);
   requireNotCountered(ctx, entry.id);
   if ((entry.duration === 'Instantaneous' || part.kind === 'teleport' || (part.kind === 'buff' && part.reaction)) &&
       ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
@@ -825,7 +801,6 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   const option = data.option !== undefined ? options[data.option] : undefined;
   if (options.length > 0 && !option) throw violation('Escolha uma das opções da magia');
   if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon) && part.kind !== 'weapon_attack') throw violation('Esta parte não age numa arma');
-  const targets = data.targetTokenIds.map((id) => ctx.token(id));
   if (part.kind === 'teleport') {
     if (targets.length !== 1 || !data.destination) throw violation('Escolha um destino para quem conjurou');
     const target = targets[0];
@@ -852,12 +827,16 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   const spellOf: SpellOf = { entryId: entry.id, part: data.part };
   const label = partLabel(entry, part);
   const { link } = user;
-  const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
 
-  // Salvaguarda, cura, condição e bônus: alvos distintos, até `count` (sem ele, sem limite).
-  if (part.kind === 'save' || part.kind === 'heal' || part.kind === 'condition' || part.kind === 'buff') {
+  // Cada ataque ou projétil conta, mesmo quando vários atingem a mesma criatura.
+  if (part.kind === 'attack' || part.kind === 'damage') {
+    if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
+  } else {
     if (new Set(data.targetTokenIds).size !== targets.length) throw violation('Alvo repetido');
-    if (part.count !== undefined && targets.length > part.count) throw violation(`${label}: até ${part.count} alvo(s) neste círculo`);
+    if (part.count !== undefined && targets.length > part.count) {
+      const limit = part.kind === 'cure' || part.kind === 'revive' ? '' : ' neste círculo';
+      throw violation(`${label}: até ${part.count} alvo(s)${limit}`);
+    }
   }
   if (part.kind === 'heal') {
     if (data.amounts !== undefined && !part.split) throw violation('Esta cura não se divide');
@@ -865,15 +844,9 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
     return applyHealing(ctx, playerId, { casterName: user.name, label, spellOf, healing: part.healing, temporary: part.temporary === true, endConditions: part.endConditions, targets, amounts: data.amounts });
   }
   if (part.kind === 'cure') {
-    // Restauração (nota 0140): alvos distintos, até `count`, e a opção escolhida.
-    if (new Set(data.targetTokenIds).size !== targets.length) throw violation('Alvo repetido');
-    if (part.count !== undefined && targets.length > part.count) throw violation(`${label}: até ${part.count} alvo(s)`);
     return applyCure(ctx, playerId, { casterName: user.name, label, spellName: entry.spellName, spellOf, part, option: data.option, targets });
   }
   if (part.kind === 'revive') {
-    // De volta da morte (nota 0139): alvos distintos, até `count`.
-    if (new Set(data.targetTokenIds).size !== targets.length) throw violation('Alvo repetido');
-    if (part.count !== undefined && targets.length > part.count) throw violation(`${label}: até ${part.count} alvo(s)`);
     return applyRevive(ctx, playerId, { casterName: user.name, label, spellName: entry.spellName, spellOf, part, targets });
   }
   if (part.kind === 'condition') {
@@ -901,16 +874,17 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   }
   const damage = spellDamageWith(part.damage, data.damageType);
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
-  // Overchannel (nota 0110): o dano da magia no máximo, no turno em que foi conjurada.
-  const over = overchannelNow(ctx, entry);
-  const damageRng = over.max ? maximumDiceRng(ctx.deps.rng) : ctx.deps.rng;
-
-  if (part.kind === 'save') {
-    let conditions = part.onFailConditions;
-    if (part.conditionChoice) {
-      if (data.condition === undefined || !conditions.includes(data.condition)) throw violation('Escolha a condição entre as da magia');
-      conditions = [data.condition];
-    }
+  if (part.kind === 'save' && part.conditionChoice && (data.condition === undefined || !part.onFailConditions.includes(data.condition))) {
+    throw violation('Escolha a condição entre as da magia');
+  }
+  const resolve = (targets: Token[]): PatchOp[] => {
+    const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
+    // Overchannel (nota 0110): o dano da magia no máximo, no turno em que foi conjurada.
+    const over = overchannelNow(ctx, entry);
+    const damageRng = over.max ? maximumDiceRng(ctx.deps.rng) : ctx.deps.rng;
+    if (part.kind === 'damage') return directDamage(ctx, playerId, { user, spellId: effect.spellId, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
+    if (part.kind === 'attack') return spellAttacks(ctx, playerId, { user, effect, part, label, spellOf, damage, targets, declared, link, damageRng, notes: over.note !== undefined ? [over.note] : [] });
+    const conditions = data.condition === undefined ? part.onFailConditions : [data.condition];
     const [condition] = conditions;
     // Sleep (nota 0145): quem é imune à condição (a Exaustão) passa sozinho, como no Careful Spell.
     const immuneTo = part.autoSuccessIfImmune;
@@ -940,10 +914,9 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
     if (part.onSuccessNextAttack !== 'disadvantage' || saves.succeeded.length === 0) return done;
     const succeeded = saves.succeeded.map((t) => t.id);
     return ctx.inSequence(done, [() => enfeebledOps(ctx, playerId, user, succeeded)]);
-  }
-  if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
-  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, spellId: effect.spellId, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
-  return spellAttacks(ctx, playerId, { user, effect, part, label, spellOf, damage, targets, declared, link, damageRng, notes: over.note !== undefined ? [over.note] : [] });
+  };
+  if (effect.area || damage.length === 0) return resolve(targets);
+  return resolveAgainstSanctuary(ctx, playerId, user.tokenOn, targets, entry.duration === 'Instantaneous' ? spellOf : undefined, resolve);
 }
 
 /**

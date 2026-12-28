@@ -496,6 +496,48 @@ describe('HostSession: Sanctuary (note 0141)', () => {
     expect(t.valid()).toBe(true);
   });
 
+  it('spends the instantaneous part when Sanctuary removes every target and rejects retries before rolling', () => {
+    const t = table();
+    ward(t);
+    expect(applied(t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } }))).toBe(true);
+    const entryId = t.last('spell_cast')?.id;
+    const targets = [t.token('Elara'), t.token('Elara')];
+    t.queue.push(1, 20);
+    expect(applied(t.effect(BIA, targets))).toBe(true);
+    expect(t.last('save_roll')).toMatchObject({ spellOf: { entryId, part: 0 } });
+    expect(t.session.viewFor(BIA.playerId).chat.at(-1)).toMatchObject({ kind: 'save_roll', spellOf: { entryId, part: 0 } });
+    expect(t.last('spell_damage')).toBeUndefined();
+    expect(reason(t.effect(BIA, targets))).toMatch(/já foi usada/);
+    expect(t.queue).toEqual([20]);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('links the damage instead of the Sanctuary save when the caster succeeds', () => {
+    const t = table();
+    ward(t);
+    expect(applied(t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } }))).toBe(true);
+    const entryId = t.last('spell_cast')?.id;
+    t.queue.push(20);
+    expect(applied(t.effect(BIA, [t.token('Elara')]))).toBe(true);
+    expect(t.last('save_roll')).not.toHaveProperty('spellOf');
+    expect(t.last('spell_damage')).toMatchObject({ spellOf: { entryId, part: 0 } });
+  });
+
+  it('checks the original projectile count before rolling Sanctuary and allows a corrected request', () => {
+    const t = table();
+    ward(t);
+    expect(applied(t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } }))).toBe(true);
+    const goblin = t.token('Goblin');
+    const targets = [t.token('Elara'), goblin, goblin, goblin];
+    t.queue.push(1);
+    expect(reason(t.effect(BIA, targets))).toMatch(/3 projétil/);
+    expect(t.queue).toEqual([1]);
+    expect(t.last('save_roll')).toBeUndefined();
+    expect(applied(t.effect(BIA, targets.slice(0, 3)))).toBe(true);
+    expect(t.last('save_roll')).not.toHaveProperty('spellOf');
+    expect(t.last('spell_damage')?.results.map(r => r.targetName)).toEqual(['Goblin', 'Goblin']);
+  });
+
   it('a damaging spell without an area loses the warded target; the warded creature that casts loses the ward', () => {
     const t = table();
     ward(t);
