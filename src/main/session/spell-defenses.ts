@@ -1,5 +1,5 @@
 import { mirrorImageDiverts, mirrorImageIgnored } from 'rules-engine';
-import { type PatchOp, type SessionAdjustment, type Token, toPointer, type Visibility } from '../../shared/protocol';
+import { type ChatEntry, type PatchOp, type SessionAdjustment, type Token, toPointer, type Visibility } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import type { SessionContext } from './context';
 
@@ -71,12 +71,14 @@ function sanctuaryOf(ctx: SessionContext, token: Token): { holder: Holder; adjus
   return undefined;
 }
 
+type SpellOf = Extract<ChatEntry, { kind: 'save_roll' }>['spellOf'];
+
 /**
  * Quem ataca (ou mira com uma magia de dano) a criatura com Sanctuary faz a
  * salvaguarda de SAB. `passed`: segue; na falha, perde o ataque (escolhe
  * outro alvo). Sem token de quem ataca, ou sem o efeito, segue sem rolar.
  */
-export function sanctuaryCheck(ctx: SessionContext, playerId: string, attacker: Token | undefined, target: Token, visibility: Visibility): { passed: boolean; ops: PatchOp[] } {
+export function sanctuaryCheck(ctx: SessionContext, playerId: string, attacker: Token | undefined, target: Token, visibility: Visibility, spellOf?: SpellOf): { passed: boolean; ops: PatchOp[] } {
   const sanctuary = attacker && attacker.id !== target.id ? sanctuaryOf(ctx, target) : undefined;
   if (!attacker || !sanctuary) return { passed: true, ops: [] };
   const saves = rollSaves(ctx, playerId, {
@@ -85,8 +87,32 @@ export function sanctuaryCheck(ctx: SessionContext, playerId: string, attacker: 
     targets: [attacker],
     against: { source: 'spell' },
     visibility,
+    ...(spellOf ? { spellOfOnFailure: spellOf } : {}),
   });
   return { passed: saves.succeeded.length > 0, ops: saves.ops };
+}
+
+/** Uma salvaguarda por criatura, mesmo com vários projéteis. A última pode encerrar a parte instantânea. */
+export function resolveAgainstSanctuary(
+  ctx: SessionContext,
+  playerId: string,
+  casterOn: (mapId: string) => Token | undefined,
+  targets: Token[],
+  spellOf: SpellOf,
+  resolve: (remaining: Token[]) => PatchOp[],
+): PatchOp[] {
+  const distinct = new Map(targets.map(target => [target.id, target]));
+  const lost = new Set<string>();
+  const saves: PatchOp[] = [];
+  for (const target of distinct.values()) {
+    const lastTarget = lost.size === distinct.size - 1;
+    const check = sanctuaryCheck(ctx, playerId, casterOn(target.mapId), target, 'public', lastTarget ? spellOf : undefined);
+    saves.push(...check.ops);
+    if (!check.passed) lost.add(target.id);
+  }
+  if (saves.length === 0) return resolve(targets);
+  if (lost.size === distinct.size) return saves;
+  return ctx.inSequence(saves, [() => resolve(targets.filter(target => !lost.has(target.id)))]);
 }
 
 /** A criatura protegida que ataca ou conjura perde o Sanctuary. */

@@ -1140,6 +1140,8 @@ export function rollSaves(
     against: RollAgainst | undefined;
     visibility: Visibility;
     spellOf?: { entryId: string; part: number };
+    /** Sanctuary: a falha contra o último alvo encerra a parte instantânea. */
+    spellOfOnFailure?: { entryId: string; part: number };
     declared?: { advantage?: boolean | undefined; disadvantage?: boolean | undefined };
     /** Condições que entram direto na falha (marcadas com a entrada `entryId`); as notas vão no resultado do alvo. */
     impose?: (target: Token, entryId: string) => { ops: PatchOp[]; notes: string[] };
@@ -1261,6 +1263,7 @@ export function rollSaves(
     };
   });
 
+  const spellOf = options.spellOf ?? (succeeded.length === 0 ? options.spellOfOnFailure : undefined);
   const entry: ChatEntry = {
     kind: 'save_roll',
     id: entryId,
@@ -1274,7 +1277,7 @@ export function rollSaves(
     visibility: options.visibility,
     ...(groups.length > 0 ? { damage: { groups: groups.map(withRecordedDamageTerms), total: rolled.reduce((sum, d) => sum + d.amount, 0) } } : {}),
     conditions: effect.conditions,
-    ...(options.spellOf ? { spellOf: options.spellOf } : {}),
+    ...(spellOf ? { spellOf } : {}),
     ...(against ? { against } : {}),
     ...(Object.keys(declared).length > 0 ? { declared } : {}),
     ...(options.pending && Object.keys(options.pending).length > 0 ? { failure: options.pending } : {}),
