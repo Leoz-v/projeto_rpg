@@ -155,6 +155,15 @@ test('terrain blend controls preserve independent layer presets and support undo
   await expect(preset).toHaveValue('classic');
   await page.locator('[data-action="redo"]').click();
   await expect(preset).toHaveValue('subtle');
+});
+
+test('organic terrain preset and color variation controls support undo', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
+  await page.locator('[data-tool="PAINT"]').click();
+  await page.locator('[data-layer="UNDERLAY"]').click();
+  const preset = page.locator('#pt-blend-preset');
   await preset.selectOption('organic');
   await expect(page.locator('#pt-blend-variation')).toHaveValue('180');
   await expect(page.locator('#pt-blend-patch-scale')).toHaveValue('65');
