@@ -19,6 +19,7 @@
  */
 
 import { getMaterial } from '../terrain/materials';
+import { getShapeById } from '../terrain/tileSurface';
 import {
   TILE_AUTO_GENERATED,
   TILE_AUTO_SEED,
@@ -34,6 +35,7 @@ import {
   harmonizeShapes,
   parseTileCoordKey,
   sampleMaskProbes,
+  shapeContainsOverlayPoint,
   tileCoordKey,
   type ShapeFit,
 } from './shapeFitter';
@@ -656,6 +658,7 @@ export function fitContinuousMaskToOverlays(
     spillCost?: number;
     lockCenter?: boolean;
     preserveExisting?: boolean;
+    mergeSameMaterial?: boolean;
     markAsSeeds?: boolean;
   } = {}
 ): number {
@@ -680,13 +683,23 @@ export function fitContinuousMaskToOverlays(
         continue;
       }
       const target = sampleMaskProbes(tx, tz, contains);
+      if (!target.some(Boolean)) continue;
+      // A moving cliff brush adds coverage. Its trailing edge must not cut
+      // a new border through the previous stamp or demote an authored seed.
+      const merge = options.mergeSameMaterial && existing.overlayId === materialId;
+      if (merge) {
+        const shape = getShapeById(existing.overlayShape, existing.overlayRotation);
+        TOPOLOGY_PROBES.forEach(({ u, v }, i) => {
+          target[i] ||= shapeContainsOverlayPoint(shape, u, v);
+        });
+      }
       const fit = fitTopology(target, spillCost, lockCenter, boundaryScale, true, true);
       if (fit.shape === 0) continue;
       const k = tileCoordKey(tx, tz);
       targets.set(k, target);
       starting.set(k, fit);
       materials.set(k, materialId);
-      if (contains(tx + 0.5, tz + 0.5)) {
+      if ((merge && isAutoSeed(existing.autoMetadata)) || contains(tx + 0.5, tz + 0.5)) {
         centerCovered.add(k);
       } else {
         allowEmptyKeys.add(k);
