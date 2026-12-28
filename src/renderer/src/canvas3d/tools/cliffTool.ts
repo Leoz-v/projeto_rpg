@@ -96,6 +96,7 @@ export function applyCliffBrush(grid: TerrainGrid, centerTx: number, centerTz: n
       spillCost: 1.35,
       lockCenter: false,
       markAsSeeds: true,
+      mergeSameMaterial: true,
     }
   );
 }

@@ -529,6 +529,23 @@ describe('WorldLab 37-probe auto-tiler, edge harmonization, manual locks & subst
 });
 
 describe('WorldLab terrain editing tools, cliff brush, and undo history', () => {
+  it('keeps the interior of a detected cliff solid as the brush moves across a slope', () => {
+    const grid = new TerrainGrid(16, 16);
+    for (let z = 0; z <= 16; z++) {
+      for (let x = 0; x <= 16; x++) grid.setHeight(x, z, x * 96);
+    }
+    const cliff = createDefaultCliffSettings();
+    applyCliffBrush(grid, 6, 6, cliff);
+    const edge = grid.getTile(9, 7);
+    expect(edge.overlayShape).toBeGreaterThan(1);
+    const interior = grid.getTile(5, 7);
+    expect(interior.overlayShape).toBe(1);
+    applyCliffBrush(grid, 8, 6, cliff);
+    expect(grid.getTile(5, 7)).toEqual(interior);
+    expect(applyCliffBrush(grid, 8, 6, cliff)).toBe(0);
+    expect(grid.getTile(9, 7)).toEqual(interior);
+  });
+
   it('raises vertices, terraces to 5ft steps, and respects max slope limits', () => {
     const grid = new TerrainGrid(16, 16);
     const settings = createDefaultSculptSettings();
