@@ -92,6 +92,41 @@ test('the GM builds an effect in layers and keeps them in the campaign', async (
   await expect(tracks.getByRole('button')).toHaveCount(2);
 });
 
+test('the GM previews effects in 3D view with depth obstacle and keeps playback time across 2D/3D switches', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await openTool(gm, 'Compêndio');
+  await page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const homebrew = page.getByRole('dialog', { name: 'Homebrew', exact: true });
+  await homebrew.getByRole('button', { name: 'Efeitos', exact: true }).click();
+  await homebrew.getByRole('button', { name: 'Estúdio de efeitos', exact: true }).click();
+  const studio = page.getByRole('dialog', { name: 'Estúdio de efeitos' });
+  const stage = studio.getByRole('img', { name: /Prévia do efeito/ });
+  await expect(stage.locator('canvas')).toBeVisible();
+  await expect(stage).toHaveAttribute('data-view', '2d');
+  const time = async () => Number(await stage.getAttribute('data-time'));
+
+  await studio.getByLabel('Começar de').selectOption({ label: 'Ritual arcano' });
+  await studio.getByLabel('Momento da animação').fill('500');
+  await expect.poll(time).toBe(500);
+
+  await studio.getByLabel('Visão 3D').check();
+  await expect(stage).toHaveAttribute('data-view', '3d');
+  await expect(stage.locator('canvas')).toBeVisible();
+  await expect.poll(time).toBe(500);
+  await expect(studio.getByRole('alert')).toHaveCount(0);
+
+  const wall = studio.getByLabel('Parede');
+  await expect(wall).toBeVisible();
+  await wall.check();
+  await studio.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await expect.poll(time).toBeGreaterThan(550);
+  await studio.getByRole('button', { name: 'Pausar', exact: true }).click();
+
+  await studio.getByLabel('Visão 3D').uncheck();
+  await expect(stage).toHaveAttribute('data-view', '2d');
+  await expect(wall).toHaveCount(0);
+});
+
 test('players do not get the effect studio', async ({ table: { player } }) => {
   await openTool(player, 'Compêndio');
   await expect(player.page.getByRole('button', { name: 'Estúdio de efeitos' })).toHaveCount(0);

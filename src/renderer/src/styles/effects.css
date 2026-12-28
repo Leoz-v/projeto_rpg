@@ -19,6 +19,8 @@
 .effect-preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 16px; }
 .effect-preview .hint { margin: 0; }
 .effect-stage { flex: 1; min-height: 220px; overflow: hidden; border-radius: 12px; border: 1px solid var(--edge); background: #252b33; }
+.effect-stage[data-view='3d'] { cursor: grab; touch-action: none; }
+.effect-stage[data-view='3d']:active { cursor: grabbing; }
 .effect-stage canvas { display: block; }
 .effect-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .effect-transport label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }

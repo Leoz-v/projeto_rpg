@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { TableView } from '../../../../shared/ipc';
 import { EFFECT_MATTERS, EFFECT_MOTIONS, type EffectLayer, type EffectMatter, layerPieces, MAX_LAYER_PIECES, type MapEffect, type MapEffects } from '../../../../shared/map-effect';
 import { EFFECT_PRESETS, isMelee, type StageScene } from '../../canvas/effect-presets';
-import { EffectStage, type StageClock } from '../../canvas/EffectStage';
+import { EffectStage, type EffectStageHandle, type StageClock } from '../../canvas/EffectStage';
 import { fxAudio } from '../../canvas/fx-sound';
 import { LAYERED_PRESETS } from '../../canvas/layer-presets';
 import { setMapEffects, useMapEffects } from '../../store/map-effects';
@@ -40,11 +40,15 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(true);
   const [bright, setBright] = useState(false);
+  const [view3d, setView3d] = useState(false);
+  const [obstacle, setObstacle] = useState(false);
   const [picked, setPicked] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [stage, setStage] = useState<EffectStage | null>(null);
+  const [stage, setStage] = useState<EffectStageHandle | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const lastTime = useRef(0);
+  const restoredFor = useRef<EffectStageHandle | null>(null);
   const { volume } = useMapEffects();
   const title = useId();
   const preset = PRESETS.find((each) => each.id === presetId);
@@ -63,14 +67,18 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
   useEffect(() => {
     const element = host.current;
     if (!element) return;
-    let made: EffectStage | undefined;
+    let made: EffectStageHandle | undefined;
     let gone = false;
     const observer = new ResizeObserver(() => { made?.resize(element.clientWidth, element.clientHeight); });
-    void EffectStage.create(element, setClock).then((created) => {
+    const createStage = view3d
+      ? import('../../canvas3d/render/effectStage3d').then(({ EffectStage3d }) => EffectStage3d.create(element, setClock))
+      : EffectStage.create(element, setClock);
+    void createStage.then((created) => {
       if (gone) { created.destroy(); return; }
       made = created;
       created.resize(element.clientWidth, element.clientHeight);
       observer.observe(element);
+      setFailed(false);
       setStage(created);
     }, () => { if (!gone) setFailed(true); });
     return () => {
@@ -79,12 +87,22 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
       made?.destroy();
       setStage(null);
     };
-  }, []);
+  }, [view3d]);
 
+  useEffect(() => { lastTime.current = clock.time; }, [clock.time]);
   useEffect(() => { if (volume > 0) fxAudio.loadImported(Object.keys(campaign.sounds)); }, [campaign.sounds, volume]);
-  useEffect(() => { if (stage && effect) stage.show(effect, scene); }, [stage, effect, scene]);
+  useEffect(() => {
+    if (!stage || !effect) return;
+    const fresh = restoredFor.current !== stage;
+    stage.show(effect, scene);
+    if (fresh) {
+      restoredFor.current = stage;
+      if (lastTime.current > 0) stage.seek(lastTime.current);
+    }
+  }, [stage, effect, scene]);
   useEffect(() => { stage?.setBright(bright); }, [stage, bright]);
   useEffect(() => { stage?.setPace(rate, loop); }, [stage, rate, loop]);
+  useEffect(() => { stage?.setObstacle?.(obstacle); }, [stage, obstacle]);
 
   if (!effect) return null;
   const change = (part: Partial<MapEffect>) => { setEffect({ ...effect, ...part }); };
@@ -143,7 +161,7 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
     </header>
     <div className="effect-studio-body">
       <section className="effect-preview" aria-label="Prévia">
-        <div ref={host} className="effect-stage" role="img" aria-label={`Prévia do efeito: ${start?.name ?? ''}`} data-playing={clock.playing} data-time={Math.round(clock.time)} />
+        <div ref={host} className="effect-stage" role="img" aria-label={`Prévia do efeito: ${start?.name ?? ''}`} data-playing={clock.playing} data-time={Math.round(clock.time)} data-view={view3d ? '3d' : '2d'} />
         {failed && <p role="alert">Não foi possível abrir a prévia neste computador.</p>}
         <div className="effect-transport" role="group" aria-label="Controles da prévia">
           <button type="button" disabled={!stage} onClick={() => { if (clock.playing) stage?.pause(); else stage?.play(); }}>
@@ -158,11 +176,13 @@ function Studio({ view, onClose }: { view: TableView; onClose: () => void }) {
           </label>
           <label><input type="checkbox" checked={loop} onChange={(event) => { setLoop(event.target.checked); }} /> Repetir</label>
           <label><input type="checkbox" checked={bright} onChange={(event) => { setBright(event.target.checked); }} /> Mapa claro</label>
+          <label><input type="checkbox" checked={view3d} onChange={(event) => { setFailed(false); setView3d(event.target.checked); }} /> Visão 3D</label>
+          {view3d && <label><input type="checkbox" checked={obstacle} onChange={(event) => { setObstacle(event.target.checked); }} /> Parede</label>}
         </div>
         <input type="range" className="effect-timeline" aria-label="Momento da animação" min={0} max={Math.ceil(clock.length)} step={1} value={Math.round(clock.time)} disabled={!stage}
           aria-valuetext={`${(clock.time / 1000).toFixed(2)} de ${(clock.length / 1000).toFixed(2)} segundos`}
           onChange={(event) => { stage?.pause(); stage?.seek(event.target.valueAsNumber); }} />
-        <p className="hint">{(clock.time / 1000).toFixed(2)} s de {(clock.length / 1000).toFixed(2)} s.{rate === 1 ? '' : ' O som toca só na velocidade normal.'}</p>
+        <p className="hint">{(clock.time / 1000).toFixed(2)} s de {(clock.length / 1000).toFixed(2)} s.{rate === 1 ? '' : ' O som toca só na velocidade normal.'}{view3d ? ' Arraste na prévia para girar a câmera 3D.' : ''}</p>
         {effect.advanced && <LayerTimeline layers={effect.advanced.layers} clock={clock} speed={effect.speed} selected={picked} onSelect={setPicked}
           onDelay={(index, delay) => { changeLayers(advanced.layers.map((layer, i) => (i === index ? { ...layer, delay } : layer))); }} />}
         {volume === 0 && <p className="hint">Os efeitos estão sem som. <button type="button" className="link" onClick={() => { setMapEffects({ volume: 50 }); fxAudio.load(); }}>Ligar o som</button></p>}

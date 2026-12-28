@@ -75,10 +75,13 @@ export function drawLayer(brush: FxBrush, layer: EffectLayer, design: MapEffect,
   const turn = spin * TAU * (age / 1000);
   const count = Math.max(1, Math.round(layer.count * share));
   const target = blend === 'light' ? brush.shine : brush.ink;
-  const at = { x: place.x, y: place.y - layer.rise * r * easeOut(p) };
+  const at = { x: place.x, y: place.y };
+  const prevLift = brush.lift;
+  const prevPlane = brush.plane;
+  const layerLift = layer.rise * r * easeOut(p);
 
   /** Where piece `i` is after `life`: outwards from the middle or, in an area, over its exact shape. */
-  const piece = (i: number, life: number): Point & { angle: number } => {
+  const piece = (i: number, life: number): Point & { angle: number; lift: number } => {
     const lift = layer.rise * r * life;
     const { shape } = place;
     if (shape) {
@@ -88,88 +91,101 @@ export function drawLayer(brush: FxBrush, layer: EffectLayer, design: MapEffect,
         const reach = grown(life);
         const from = { x: spot.to.x - center.x, y: spot.to.y - center.y };
         const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-        return { x: center.x + (from.x * cos - from.y * sin) * reach, y: center.y + (from.x * sin + from.y * cos) * reach - lift, angle: spot.angle + turn };
+        return { x: center.x + (from.x * cos - from.y * sin) * reach, y: center.y + (from.x * sin + from.y * cos) * reach, angle: spot.angle + turn, lift };
       }
     }
     const angle = (i / count) * TAU + noise(seed + i * 3.1) * 1.2 + turn;
     const reach = r * grown(life) * (0.35 + 0.65 * noise(seed + i * 5.3));
-    return { x: place.x + Math.cos(angle) * reach, y: place.y + Math.sin(angle) * reach - lift, angle };
+    return { x: place.x + Math.cos(angle) * reach, y: place.y + Math.sin(angle) * reach, angle, lift };
   };
   /** Pieces are born one after another over the first third. */
   const lifeOf = (i: number) => (p - noise(seed + i * 7.7) * 0.35) / 0.65;
 
-  switch (layer.kind) {
-    case 'glow':
-      if (blend === 'solid') brush.veil({ ...at, width: r * 3 * size, color, alpha });
-      else {
-        brush.glow({ ...at, width: r * 3.4 * size, color, alpha });
-        brush.glow({ ...at, width: r * 1.5 * size, color: core, alpha: alpha * 0.8 });
+  try {
+    switch (layer.kind) {
+      case 'glow':
+        brush.lift = prevLift + layerLift;
+        if (blend === 'solid') brush.veil({ ...at, width: r * 3 * size, color, alpha });
+        else {
+          brush.glow({ ...at, width: r * 3.4 * size, color, alpha });
+          brush.glow({ ...at, width: r * 1.5 * size, color: core, alpha: alpha * 0.8 });
+        }
+        return;
+      case 'ring': {
+        brush.plane = 'ground';
+        brush.lift = prevLift + layerLift;
+        const wide = r * 0.2 * grain;
+        const points = place.shape ? outline(place.shape, size) : circle(at, r * size);
+        if (blend === 'solid') brush.ribbon(brush.ink, points, color, () => wide * 0.6, () => alpha);
+        else {
+          brush.softBand(points, color, wide * 2.4, alpha);
+          brush.ribbon(brush.shine, points, core, () => wide * 0.25, () => alpha);
+        }
+        return;
       }
-      return;
-    case 'ring': {
-      const wide = r * 0.2 * grain;
-      const points = place.shape ? outline(place.shape, size) : circle(at, r * size);
-      if (blend === 'solid') brush.ribbon(brush.ink, points, color, () => wide * 0.6, () => alpha);
-      else {
-        brush.softBand(points, color, wide * 2.4, alpha);
-        brush.ribbon(brush.shine, points, core, () => wide * 0.25, () => alpha);
+      case 'smoke':
+        for (let i = 0; i < count; i++) {
+          const life = lifeOf(i);
+          const spot = piece(i, life);
+          brush.puff({ x: spot.x, y: spot.y, rise: spot.lift, width: r * grain * (0.7 + 0.7 * clamp01(life)), angle: spot.angle + life, color, alpha: alpha * swell(life, 0.3) });
+        }
+        return;
+      case 'particles': {
+        const own: MapEffect = { ...design, colors: { main: layer.color, core: css(core), spark: css(lighten(color, 0.35)), smoke: layer.color }, smoke: 1 };
+        for (let i = 0; i < count; i++) {
+          const life = lifeOf(i);
+          if (life <= 0 || life >= 1) continue;
+          const spot = piece(i, life);
+          const heading = layer.to < layer.from ? spot.angle + Math.PI : spot.angle;
+          brush.lift = prevLift + spot.lift;
+          // `opacity` thins them out by size: each matter fades on its own.
+          particle(brush, { color, element: layer.matter, critical: false, design: own, seed }, spot, heading, r * 0.32 * grain * (0.6 + 0.8 * noise(seed + i * 9.1)) * Math.sqrt(layer.opacity), life, i);
+        }
+        return;
       }
-      return;
+      case 'rays':
+        brush.lift = prevLift + layerLift;
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * TAU + turn;
+          const long = r * size * (0.75 + 0.5 * noise(seed + i * 2.3));
+          const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+          if (blend === 'light') brush.streak({ x: at.x + cos * long * 0.5, y: at.y + sin * long * 0.5, width: long * 1.3, height: r * 0.4 * grain, angle, color, alpha });
+          else brush.ribbon(brush.ink, [at, { x: at.x + cos * long * 0.5, y: at.y + sin * long * 0.5 }, { x: at.x + cos * long, y: at.y + sin * long }], color, (u) => r * 0.16 * grain * (1 - u), () => alpha);
+        }
+        return;
+      case 'lightning': {
+        brush.lift = prevLift + layerLift;
+        // It changes shape a few times and only ever fades: no blinking.
+        const beat = Math.floor(age / 110);
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * TAU + noise(seed + i + beat * 11) + turn;
+          const reach = r * size * (0.7 + 0.45 * noise(seed + i * 2 + beat));
+          arc(brush, at, { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach }, color, alpha, r * 0.05 * grain, seed + i * 13 + beat * 31);
+        }
+        return;
+      }
+      case 'sigil': {
+        brush.plane = 'ground';
+        brush.lift = prevLift + layerLift;
+        const line = r * 0.045 * grain;
+        const draw = (points: readonly Point[], wide = 1) => {
+          if (blend === 'light') brush.ribbon(target, points, color, () => line * 3 * wide, () => alpha * 0.3);
+          brush.ribbon(target, points, blend === 'light' ? core : color, () => line * wide, () => alpha);
+        };
+        const spoke = (angle: number, distance: number): Point => ({ x: at.x + Math.cos(angle) * distance * r * size, y: at.y + Math.sin(angle) * distance * r * size });
+        draw(circle(at, r * size), 1.4);
+        draw(circle(at, r * size * 0.8));
+        const points = Math.min(12, Math.max(3, layer.count));
+        const step = points >= 5 ? 2 : 1;
+        for (let i = 0; i < points; i++) draw([spoke(turn + (i / points) * TAU, 0.8), spoke(turn + ((i + step) / points) * TAU, 0.8)]);
+        // The marks between the circles turn the other way.
+        for (let i = 0; i < points * 2; i++) draw([spoke((i / points) * Math.PI - turn, 0.86), spoke((i / points) * Math.PI - turn, 0.94)]);
+        if (blend === 'light') brush.ring({ ...at, width: (r * size * 2) / 0.88, color, alpha: alpha * 0.5 });
+      }
     }
-    case 'smoke':
-      for (let i = 0; i < count; i++) {
-        const life = lifeOf(i);
-        const spot = piece(i, life);
-        brush.puff({ x: spot.x, y: spot.y, width: r * grain * (0.7 + 0.7 * clamp01(life)), angle: spot.angle + life, color, alpha: alpha * swell(life, 0.3) });
-      }
-      return;
-    case 'particles': {
-      const own: MapEffect = { ...design, colors: { main: layer.color, core: css(core), spark: css(lighten(color, 0.35)), smoke: layer.color }, smoke: 1 };
-      for (let i = 0; i < count; i++) {
-        const life = lifeOf(i);
-        if (life <= 0 || life >= 1) continue;
-        const spot = piece(i, life);
-        const heading = layer.to < layer.from ? spot.angle + Math.PI : spot.angle;
-        // `opacity` thins them out by size: each matter fades on its own.
-        particle(brush, { color, element: layer.matter, critical: false, design: own, seed }, spot, heading, r * 0.32 * grain * (0.6 + 0.8 * noise(seed + i * 9.1)) * Math.sqrt(layer.opacity), life, i);
-      }
-      return;
-    }
-    case 'rays':
-      for (let i = 0; i < count; i++) {
-        const angle = (i / count) * TAU + turn;
-        const long = r * size * (0.75 + 0.5 * noise(seed + i * 2.3));
-        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-        if (blend === 'light') brush.streak({ x: at.x + cos * long * 0.5, y: at.y + sin * long * 0.5, width: long * 1.3, height: r * 0.4 * grain, angle, color, alpha });
-        else brush.ribbon(brush.ink, [at, { x: at.x + cos * long * 0.5, y: at.y + sin * long * 0.5 }, { x: at.x + cos * long, y: at.y + sin * long }], color, (u) => r * 0.16 * grain * (1 - u), () => alpha);
-      }
-      return;
-    case 'lightning': {
-      // It changes shape a few times and only ever fades: no blinking.
-      const beat = Math.floor(age / 110);
-      for (let i = 0; i < count; i++) {
-        const angle = (i / count) * TAU + noise(seed + i + beat * 11) + turn;
-        const reach = r * size * (0.7 + 0.45 * noise(seed + i * 2 + beat));
-        arc(brush, at, { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach }, color, alpha, r * 0.05 * grain, seed + i * 13 + beat * 31);
-      }
-      return;
-    }
-    case 'sigil': {
-      const line = r * 0.045 * grain;
-      const draw = (points: readonly Point[], wide = 1) => {
-        if (blend === 'light') brush.ribbon(target, points, color, () => line * 3 * wide, () => alpha * 0.3);
-        brush.ribbon(target, points, blend === 'light' ? core : color, () => line * wide, () => alpha);
-      };
-      const spoke = (angle: number, distance: number): Point => ({ x: at.x + Math.cos(angle) * distance * r * size, y: at.y + Math.sin(angle) * distance * r * size });
-      draw(circle(at, r * size), 1.4);
-      draw(circle(at, r * size * 0.8));
-      const points = Math.min(12, Math.max(3, layer.count));
-      const step = points >= 5 ? 2 : 1;
-      for (let i = 0; i < points; i++) draw([spoke(turn + (i / points) * TAU, 0.8), spoke(turn + ((i + step) / points) * TAU, 0.8)]);
-      // The marks between the circles turn the other way.
-      for (let i = 0; i < points * 2; i++) draw([spoke((i / points) * Math.PI - turn, 0.86), spoke((i / points) * Math.PI - turn, 0.94)]);
-      if (blend === 'light') brush.ring({ ...at, width: (r * size * 2) / 0.88, color, alpha: alpha * 0.5 });
-    }
+  } finally {
+    brush.lift = prevLift;
+    brush.plane = prevPlane;
   }
 }
 

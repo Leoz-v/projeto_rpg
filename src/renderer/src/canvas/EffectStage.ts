@@ -7,12 +7,27 @@ import { fxAudio } from './fx-sound';
 
 /** `land` is when the effect reaches the target. */
 export interface StageClock { time: number; land: number; length: number; playing: boolean }
+
+/** Common interface shared by the 2D and 3D Effect Studio preview stages. */
+export interface EffectStageHandle {
+  resize(width: number, height: number): void;
+  setBright(bright: boolean): void;
+  setPace(rate: number, loop: boolean): void;
+  setObstacle?(visible: boolean): void;
+  show(effect: MapEffect, scene: StageScene): void;
+  play(): void;
+  pause(): void;
+  seek(time: number): void;
+  step(frames: number): void;
+  destroy(): void;
+}
+
 /** Silence between two loops, so each one is seen apart. */
 const REST_MS = 450;
 const FRAME_MS = 1000 / 60;
 
 /** The studio's stage: one effect between two tokens, on a clock that can stop, slow down and go back. */
-export class EffectStage {
+export class EffectStage implements EffectStageHandle {
   private readonly world = new Container();
   private readonly floor = new Graphics();
   private readonly tokens = new Graphics();
