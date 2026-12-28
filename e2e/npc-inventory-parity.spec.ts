@@ -1,9 +1,9 @@
 import type { VttApi } from '../src/shared/ipc';
 import type { IntentData } from '../src/shared/protocol';
-import { expect, test } from './support/app';
+import { captureStep, expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
-test('NPC inventory filters, pins, sections and native container drops respect the instance and owner', async ({ table: { gm, player } }, testInfo) => {
+test('NPC inventory filters, pins, sections and native container drops respect the instance and owner', async ({ table: { gm, player } }) => {
   // Muitos passos: numa máquina lenta da CI, o teste inteiro passa dos 90 s padrão.
   test.setTimeout(180_000);
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
@@ -75,7 +75,7 @@ test('NPC inventory filters, pins, sections and native container drops respect t
   await row(ring.instanceId).getByRole('button',{name:/Escolher seção:/}).dragTo(custom.locator('.tidy-table-header-row'));
   await expect(custom).toContainText('Ring of Protection');
   await expect(row(dagger.instanceId).locator('.item-name')).toHaveAttribute('draggable','false');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({path:testInfo.outputPath('npc-inventory-interactions.png')});
+  await captureStep(gm.page, 'npc-inventory-interactions.png');
   await row(rope.instanceId).locator('.item-name').dragTo(live.locator('[data-npc-drop-container="' + bagId + '"]'));
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcInventory?.inventory.containers?.find(c => c.shell.instanceId === bagId)?.items).toEqual([expect.objectContaining({itemId:'rope',quantity:2})]);
   await expect(pins).toHaveCount(0);

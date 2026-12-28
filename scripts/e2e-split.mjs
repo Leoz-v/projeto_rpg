@@ -14,16 +14,18 @@ const isDocs = (file) => /\.md$/.test(file) || /^(docs|design)\//.test(file) || 
 export const needsE2e = (files) => files.length === 0 || !files.every(isDocs);
 
 /** A linha seleciona o teste no Playwright. O título associa tempos mesmo após mover o teste. */
-export function allTests() {
+export function allTests(directory = 'e2e') {
   const tests = [];
-  for (const name of readdirSync('e2e').filter(file => /^[\w-]+\.spec\.ts$/.test(file)).sort()) {
-    const file = 'e2e/' + name;
+  for (const name of readdirSync(directory).filter(file => /^[\w-]+\.spec\.ts$/.test(file)).sort()) {
+    const file = join(directory, name);
     const lines = readFileSync(file, 'utf8').split('\n');
     for (const [index, line] of lines.entries()) {
       if (!line.startsWith('test(')) continue;
-      const title = /^test\(\s*(['"])(.*?)\1\s*,/.exec(line)?.[2];
+      // O Playwright entrega o título já interpretado ao repórter.
+      const title = /^test\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*,/.exec(line)?.[2]
+        .replace(/\\(['"\\])/g, '$1');
       if (!title) throw new Error('Título de teste inválido em ' + file + ':' + (index + 1));
-      tests.push({ selector: file + ':' + (index + 1), key: name + '/' + title });
+      tests.push({ selector: 'e2e/' + name + ':' + (index + 1), key: name + '/' + title });
     }
   }
   return tests;

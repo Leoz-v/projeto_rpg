@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import type { VttApi } from '../src/shared/ipc';
-import { chat, expect, type Person, say, test } from './support/app';
+import { captureStep, chat, expect, type Person, say, test } from './support/app';
 
 /** Guarda o texto copiado no próprio app, para não mexer na área de transferência de quem roda os testes. */
 async function stubClipboard({ app }: Person): Promise<() => Promise<string>> {
@@ -28,7 +28,7 @@ test('errors are logged locally, copied on request, and a broken screen recovers
   await about.getByRole('button', { name: 'Sobre', exact: true }).click();
   await about.getByRole('button', { name: 'Copiar diagnóstico' }).click();
   await expect(about.getByText('Diagnóstico copiado.')).toBeVisible();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: info.outputPath('about.png') });
+  await captureStep(page, 'about.png');
   const report = await copied();
   expect(report).toContain('Mesa: Host, 1 participantes');
   expect(report).toMatch(/Erro não tratado: Error: erro de teste\n\s+at /);
@@ -53,7 +53,7 @@ test('errors are logged locally, copied on request, and a broken screen recovers
   const crashReport = await copied();
   expect(crashReport).toMatch(/Falha ao desenhar a tela[\s\S]+componentes:\n\s+at /);
   writeFileSync(info.outputPath('report.txt'), crashReport);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: info.outputPath('crash.png') });
+  await captureStep(page, 'crash.png');
   await crash.getByRole('button', { name: 'Recarregar a tela' }).click();
   await expect(chat(gm).getByText('Mensagem secreta')).toBeVisible();
   await say(gm, 'De volta');

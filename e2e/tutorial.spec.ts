@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { expect, hostCampaign, joinTable, openTool, type Person, test } from './support/app';
+import { captureStep, expect, hostCampaign, joinTable, openTool, type Person, test } from './support/app';
 import { createMap } from './support/map';
 
 /** O tutorial guiado (nota 0312): primeira visita, pular, ajuda e tópicos. */
@@ -113,7 +113,7 @@ async function walkGuides(person: Person, shot?: string): Promise<string[]> {
     await help.getByRole('button', { name: 'Guias avançados' }).click();
     const guides = help.locator('.help-topics button');
     count = await guides.count();
-    if (index === count - 1 && shot && process.env['E2E_SCREENSHOTS'] === '1') await person.page.screenshot({ path: shot });
+    if (index === count - 1 && shot) await captureStep(person.page, shot);
     await guides.nth(index).click();
     missing.push(...await walk(person));
   }
@@ -125,19 +125,19 @@ async function walkGuides(person: Person, shot?: string): Promise<string[]> {
   return missing;
 }
 
-test('every advanced guide of the GM points to something on the table and leaves it as it was', async ({ hostedTable: { gm } }, info) => {
+test('every advanced guide of the GM points to something on the table and leaves it as it was', async ({ hostedTable: { gm } }) => {
   test.setTimeout(180_000);
   await createMap(gm, 'Caverna');
   const section = gm.page.getByRole('region', { name: 'Tabelas aleatórias' });
   await openTool(gm, 'Encontros');
   await expect(section).toHaveClass(/collapsed/);
   // Só a faixa de turnos falta: não há combate.
-  expect(await walkGuides(gm, info.outputPath('guides.png'))).toEqual(['A faixa de turnos', 'Eventos na iniciativa', 'Regras e automação']);
+  expect(await walkGuides(gm, 'guides.png')).toEqual(['A faixa de turnos', 'Eventos na iniciativa', 'Regras e automação']);
   await expect(gm.page.locator('#tool-encounters')).toHaveAttribute('aria-pressed', 'true');
   await expect(section).toHaveClass(/collapsed/);
 });
 
-test('a guide opens the collapsed section it needs, and lists details and shortcuts', async ({ hostedTable: { gm } }, info) => {
+test('a guide opens the collapsed section it needs, and lists details and shortcuts', async ({ hostedTable: { gm } }) => {
   await createMap(gm, 'Caverna');
   const help = await openHelp(gm);
   await help.getByRole('button', { name: 'Guias avançados' }).click();
@@ -152,13 +152,13 @@ test('a guide opens the collapsed section it needs, and lists details and shortc
     const [light, target] = [await overlay.locator('.tutorial-spotlight').boundingBox(), await region.boundingBox()];
     return light && target ? Math.abs(light.y - (target.y - 6)) : Infinity;
   }).toBeLessThan(2);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: info.outputPath('section.png') });
+  await captureStep(gm.page, 'section.png');
   await gm.page.keyboard.press('Escape');
   await (await openHelp(gm)).getByRole('button', { name: /^Mouse e teclado/ }).click();
   await expect(overlay.locator('.tutorial-keys kbd').first()).toHaveText('W A S D');
   await expect(overlay.locator('.tutorial-card')).toHaveAttribute('aria-busy', 'false');
   await expect.poll(async () => (await overlay.locator('.tutorial-spotlight').boundingBox())?.x ?? 0).toBeGreaterThan(200);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: info.outputPath('keys.png') });
+  await captureStep(gm.page, 'keys.png');
 });
 
 test('players and the lobby have advanced guides of their own', async ({ open, hostedTable: { gm, port } }) => {

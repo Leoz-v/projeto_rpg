@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { confirm, expect, openTool, test } from './support/app';
+import { captureStep, confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
-test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }, info) => {
+test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }) => {
   await openTool(player, 'Compêndio');
   const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   const results = library.getByRole('list', { name: 'Entradas do compêndio' });
@@ -38,7 +38,7 @@ test('the player browses the SRD by name, source and category without editing to
   await fireballSheet.getByRole('button',{name:'Compartilhar descrição no chat',exact:true}).click();
   await expect.poll(async()=> { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('3º círculo · Action · 150 feet · V, S, M');
   expect((await fireballSheet.boundingBox())?.width).toBeLessThanOrEqual(621);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('compendium-spell-dark.png')});
+  await captureStep(fireballSheet, 'compendium-spell-dark.png');
   await fireballSheet.getByTitle('Mudar para tema claro').click();
   await expect(fireballSheet).toHaveClass(/theme-light/);
   const font=await fireballSheet.locator('.tidy-sheet-prose').first().evaluate(async node => {
@@ -48,7 +48,7 @@ test('the player browses the SRD by name, source and category without editing to
   expect(font.family.split(',')[0]?.replace(/["']/g,'')).toBe('Signika Negative');
   expect(font.loaded).toBe(true);
   await expect(fireballSheet.locator('.tidy-sheet-prose > p')).toHaveCount(3);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('compendium-spell-light.png')});
+  await captureStep(fireballSheet, 'compendium-spell-light.png');
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
   await expect(casting).toContainText('Duração');
@@ -71,13 +71,13 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(player.page.getByRole('tooltip')).toContainText('Alcance declarado');
   await fireballSheet.getByRole('tab', {name:'Detalhes',exact:true}).click();
   await expect(fireballSheet.getByRole('combobox',{name:'Círculo da magia'})).toBeDisabled();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('spell-details-read-only-light.png')});
+  await captureStep(fireballSheet, 'spell-details-read-only-light.png');
   await fireballSheet.getByRole('tab', { name: /^Atividades/ }).click();
   await expect(fireballSheet.getByRole('heading', { name: /^Atividades 1$/ })).toBeVisible();
   await expect(fireballSheet.getByRole('region',{name:'Partes da resolução',exact:true}).getByRole('button',{name:'Salvaguarda',exact:true})).toBeVisible();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-light.png')});
+  await captureStep(fireballSheet, 'spell-activities-read-only-light.png');
   await fireballSheet.getByTitle('Mudar para tema escuro').click();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
+  await captureStep(fireballSheet, 'spell-activities-read-only-dark.png');
   await fireballSheet.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
   const activity=fireballSheet.getByRole('region',{name:'Partes da resolução',exact:true});
   await expect(activity.locator('.tidy-table-cell[data-tidy-column-key="formulas"]')).toHaveText('8d6');

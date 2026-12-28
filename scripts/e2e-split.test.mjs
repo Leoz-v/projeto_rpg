@@ -1,7 +1,8 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import Timings from '../e2e/support/timings.ts';
 import { allTests, needsE2e, readTimings, split } from './e2e-split.mjs';
 
 const sample = ['a', 'b', 'c', 'd', 'e'].map(key => ({ key, selector: key + ':1' }));
@@ -53,6 +54,29 @@ it('loads only valid measurements and tolerates missing or damaged shards', () =
     writeFileSync(join(dir, 'timings-2.json'), '{"d":23}');
     expect([...readTimings(dir)].sort()).toEqual([['a', 12], ['d', 23]]);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('matches escaped titles with the Playwright reporter after a line moves', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vtt-title-'));
+  try {
+    const file = join(dir, 'roll.spec.ts');
+    const title = "Ana's roll: 'hit', Bruno's reply";
+    const source = "test('Ana\\'s roll: \\'hit\\', Bruno\\'s reply', async () => {});";
+    writeFileSync(file, source);
+    const [original] = allTests(dir);
+    vi.stubEnv('E2E_TIMINGS', join(dir, 'timings-0.json'));
+    const reporter = new Timings();
+    reporter.onTestEnd({ location: { file }, title }, { status: 'passed', duration: 123 });
+    reporter.onEnd();
+    writeFileSync(file, '\n' + source);
+    const [moved] = allTests(dir);
+    expect(moved.selector).not.toBe(original.selector);
+    expect(moved.key).toBe(original.key);
+    expect(readTimings(dir).get(moved.key)).toBe(123);
+  } finally {
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   }
 });

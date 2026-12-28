@@ -8,7 +8,7 @@ A divisão circular da [nota 0269](0269-divisao-dos-testes-na-ci.md) equilibra o
 
 O [planejador](../../scripts/e2e-split.mjs) ordena os casos pela duração decrescente e atribui cada um à máquina de menor carga prevista. Os testes de janela formam um grupo com o custo somado, para instalar o Openbox uma vez. Mantemos até 12 máquinas, um worker por máquina, a suíte completa para mudanças de código e o check agregado `e2e`.
 
-O [repórter](../../e2e/support/timings.ts) registra milissegundos por arquivo e título nos pushes da main. Após o sucesso das máquinas, o job agregado reúne os arquivos e salva um cache com prefixo `e2e-linux-v1-`. A próxima execução usa o cache mais recente disponível. A linha do teste serve apenas para a seleção do Playwright. Cada teste novo ou renomeado recebe o peso central das durações conhecidas da suíte atual. Sem histórico, todos recebem peso 1. A lista de casos sempre vem do checkout atual.
+O [repórter](../../e2e/support/timings.ts) registra milissegundos por arquivo e título nos pushes da main. Após o sucesso do check agregado, um job opcional separado reúne os arquivos e salva um cache com prefixo `e2e-linux-v1-`. A próxima execução usa o cache mais recente disponível. A linha do teste serve apenas para a seleção do Playwright. Cada teste novo ou renomeado recebe o peso central das durações conhecidas da suíte atual. Sem histórico, todos recebem peso 1. A lista de casos sempre vem do checkout atual.
 
 ## Alternativas
 
@@ -22,6 +22,6 @@ A primeira execução sem cache inicia a coleta. Conferir no log de `Split tests
 
 ## Trabalho por teste
 
-Os testes de localização montam o EditorUI com o ToolController no Vitest (happy-dom). Assim podemos selecionar camadas e verificar os textos dos controles sem iniciar o Electron nem renderizar o mapa. A simulação do DOM não mede visibilidade ou layout. Mantemos no Playwright as interações que dependem da janela, do WebGL e da comunicação entre clientes. O motor confere os limites das rolagens com dados fixos.
+Os testes de localização montam o EditorUI com o ToolController no Vitest (happy-dom). Assim podemos selecionar camadas e verificar os textos dos controles sem iniciar o Electron nem renderizar o mapa. A simulação do DOM não mede visibilidade ou layout. Mantemos no Playwright as interações que dependem da janela, do WebGL e da comunicação entre clientes. O motor confere os limites das rolagens com dados fixos e o Playwright verifica a faixa do total exibido.
 
 As capturas intermediárias para inspeção manual usam `E2E_SCREENSHOTS=1`. A captura automática em caso de falha continua no fixture do Playwright.

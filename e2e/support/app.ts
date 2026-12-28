@@ -198,4 +198,11 @@ export async function say(person: Person, text: string): Promise<void> {
   await expect(box).toHaveValue('');
 }
 
+/** Capturas intermediárias para inspeção manual. As de falha ficam no fixture. */
+export async function captureStep(target: Page | Locator | undefined, filename: string): Promise<void> {
+  if (process.env['E2E_SCREENSHOTS'] === '1' && target) {
+    await target.screenshot({ path: test.info().outputPath(filename) });
+  }
+}
+
 export { expect, freePort };

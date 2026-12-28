@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent, IntentData } from '../src/shared/protocol';
-import { expect, test } from './support/app';
+import { captureStep, expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
-test('NPC edit mode saves a Host variant without modifying the original creature', async ({ table: { gm, player } }, testInfo) => {
+test('NPC edit mode saves a Host variant without modifying the original creature', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1400, height: 1000 });
   await createMap(gm, 'Arena NPC');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin', owner: 'Ana' });
@@ -31,7 +31,7 @@ test('NPC edit mode saves a Host variant without modifying the original creature
   await movement.getByRole('button', { name: 'Concluir', exact: true }).click();
   await expect(sheet.locator('.npc-header-speed').first()).toContainText('35');
   await expect(sheet.getByRole('button', { name: 'Salvar variante', exact: true })).toBeEnabled();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-edit-mode.png') });
+  await captureStep(gm.page, 'npc-edit-mode.png');
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.name).toBe('Chefe do posto');
@@ -50,7 +50,7 @@ test('NPC edit mode saves a Host variant without modifying the original creature
   await expect(player.page.getByRole('dialog', { name: 'Chefe do posto', exact: true }).getByTitle('Alternar para Modo Edição')).toHaveCount(0);
 });
 
-test('NPC statblock edit retains native rows and edits only the local variant draft', async ({ table: { gm, player } }, testInfo) => {
+test('NPC statblock edit retains native rows and edits only the local variant draft', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena NPC');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin', owner: 'Ana' });
@@ -72,7 +72,7 @@ test('NPC statblock edit retains native rows and edits only the local variant dr
   await expect(table).toBeVisible();
   await expect.poll(() => sheet.locator('.sidebar.expanded').evaluate(sidebar =>
     sidebar.getBoundingClientRect().left >= (sidebar.closest('.tidy5e-sheet')?.getBoundingClientRect().left ?? 0) - 1)).toBe(true);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-statblock-edit-tables.png') });
+  await captureStep(gm.page, 'npc-statblock-edit-tables.png');
   const search = sheet.getByRole('textbox', { name: 'Buscar traços e ações do rascunho.' });
   await search.fill('Scimitar');
   await table.getByRole('button', { name: 'Editar Scimitar', exact: true }).click();
@@ -122,7 +122,7 @@ test('NPC statblock edit retains native rows and edits only the local variant dr
 });
 
 
-test('NPC sidebar keeps native trait rows and edits declared senses and defenses in context', async ({ table: { gm, player } }, testInfo) => {
+test('NPC sidebar keeps native trait rows and edits declared senses and defenses in context', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena Traços');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin', owner: 'Ana' });
@@ -139,7 +139,7 @@ test('NPC sidebar keeps native trait rows and edits declared senses and defenses
   await expect(sidebar.getByRole('spinbutton', { name: 'Caminhada', exact: true })).toHaveCount(0);
   await expect.poll(() => sheet.locator('.sidebar.expanded').evaluate(element =>
     element.getBoundingClientRect().left >= (element.closest('.tidy5e-sheet')?.getBoundingClientRect().left ?? 0) - 1)).toBe(true);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-contextual-sidebar.png') });
+  await captureStep(gm.page, 'npc-contextual-sidebar.png');
   await sidebar.getByRole('button', { name: 'Configurar Sentidos do bloco', exact: true }).click();
   const senses = gm.page.getByRole('dialog', { name: 'Configurar Sentidos do bloco' });
   await senses.getByRole('spinbutton', { name: 'Alcance do sentido 1' }).fill('90');
@@ -150,7 +150,7 @@ test('NPC sidebar keeps native trait rows and edits declared senses and defenses
   const resistance = gm.page.getByRole('dialog', { name: 'Configurar Resistências' });
   await resistance.getByRole('button', { name: 'Adicionar resistência' }).click();
   await resistance.getByRole('combobox', { name: 'Tipo de dano 1' }).selectOption('cold');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-contextual-resistance.png') });
+  await captureStep(gm.page, 'npc-contextual-resistance.png');
   await resistance.getByRole('button', { name: 'Concluir' }).click();
   await expect(sidebar.locator('.traits-resistances')).toContainText('Frio');
   await sidebar.getByRole('button', { name: 'Configurar Idiomas', exact: true }).click();
@@ -176,7 +176,7 @@ test('NPC sidebar keeps native trait rows and edits declared senses and defenses
 });
 
 
-test('NPC skill and legendary edit controls preserve published instance resources until variant save', async ({ table: { gm, player } }, testInfo) => {
+test('NPC skill and legendary edit controls preserve published instance resources until variant save', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena lendária');
   await placeMonster(gm, 'Aboleth', { name: 'Aboleth', owner: 'Ana' });
@@ -214,11 +214,11 @@ test('NPC skill and legendary edit controls preserve published instance resource
   await legend.getByRole('spinbutton', { name: 'Máximo de ações lendárias', exact: true }).fill('5');
   await legend.getByRole('spinbutton', { name: 'Máximo de resistências lendárias', exact: true }).fill('6');
   await legend.getByRole('spinbutton', { name: 'XP no covil', exact: true }).fill('12000');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-legendary-config.png') });
+  await captureStep(gm.page, 'npc-legendary-config.png');
   await legend.getByRole('button', { name: 'Concluir' }).click();
   await expect(tracker.locator('.uses')).toHaveText('2/3');
   await expect(sheet.locator('.npc-legendary-draft')).toContainText('Ações: 5');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-skill-legendary-edit.png') });
+  await captureStep(gm.page, 'npc-skill-legendary-edit.png');
   expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
   expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
@@ -234,7 +234,7 @@ test('NPC skill and legendary edit controls preserve published instance resource
 });
 
 
-test('NPC equipment uses one native search and keeps reference edits separate from live inventory', async ({ table: { gm, player } }, testInfo) => {
+test('NPC equipment uses one native search and keeps reference edits separate from live inventory', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena equipamento');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -273,7 +273,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
   await search.fill('not an existing item');
   await expect(tab.locator('.cell-name')).toHaveCount(0);
   await search.fill('');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-inventory-edit.png') });
+  await captureStep(gm.page, 'npc-inventory-edit.png');
   expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
@@ -296,7 +296,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
   await expect(gm.page.getByRole('menuitem', { name: 'Ver detalhes' })).toBeVisible();
   await expect(gm.page.getByRole('menuitem', { name: 'Remover', exact: true })).toHaveCount(0);
   await gm.page.keyboard.press('Escape');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-inventory-locked.png') });
+  await captureStep(gm.page, 'npc-inventory-locked.png');
 
   await (await openHud(player, 'Vigia')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
   const ownerSheet = player.page.getByRole('dialog', { name: 'Vigia', exact: true });
@@ -324,7 +324,7 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
 });
 
 
-test('NPC biography and journal preserve private drafts across variant saves', async ({ table: { gm, player } }, testInfo) => {
+test('NPC biography and journal preserve private drafts across variant saves', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena biografia');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -348,7 +348,7 @@ test('NPC biography and journal preserve private drafts across variant saves', a
   await bio.getByRole('button', { name: 'Salvar biografia' }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcBiography).toEqual({ age: '42', biography: '**Secret** history' });
   await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-biography-edit.png') });
+  await captureStep(gm.page, 'npc-biography-edit.png');
   await bio.getByRole('textbox', { name: 'Idade', exact: true }).fill('44');
   expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
 
@@ -360,7 +360,7 @@ test('NPC biography and journal preserve private drafts across variant saves', a
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal).toMatchObject([{ title: 'Primeira página', content: 'First private note', revision: 1, visibility: 'private' }]);
   await journal.getByRole('button', { name: 'Editar: Primeira página', exact: true }).click();
   await journal.getByRole('textbox', { name: 'Texto', exact: true }).fill('Local unsaved journal');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-edit.png') });
+  await captureStep(gm.page, 'npc-journal-edit.png');
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
@@ -385,7 +385,7 @@ test('NPC biography and journal preserve private drafts across variant saves', a
   await expect(journal.getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue('Local unsaved journal');
 });
 
-test('NPC journal handles concurrent edits, page order and deletion', async ({ table: { gm, player } }, testInfo) => {
+test('NPC journal handles concurrent edits, page order and deletion', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena diário');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -433,7 +433,7 @@ test('NPC journal handles concurrent edits, page order and deletion', async ({ t
   const viewerBox = await journal.locator('.journal-entry-viewer').boundingBox();
   if (!selectorBox || !viewerBox) throw new Error('Missing journal layout');
   expect(viewerBox.x).toBeGreaterThanOrEqual(selectorBox.x + selectorBox.width - 1);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-journal-pages.png') });
+  await captureStep(gm.page, 'npc-journal-pages.png');
   await journal.getByRole('button', { name: 'Excluir', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Excluir', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcJournal?.map(entry => entry.title)).toEqual(['Primeira página']);
@@ -474,7 +474,7 @@ test('NPC owner edits private biography independently of the statblock lock', as
 });
 
 
-test('NPC public biography is deliberate, editable, and readable without private sheet access', async ({ table: { gm, player } }, testInfo) => {
+test('NPC public biography is deliberate, editable, and readable without private sheet access', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Praça');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Observador', owner: 'Ana' });
@@ -505,7 +505,7 @@ test('NPC public biography is deliberate, editable, and readable without private
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcPublicBiography).toBe('Conhecido na cidade como vigia.');
   expect((await stateOf(player)).tokens[token.id]?.npcBiography).toBeUndefined();
   await bio.getByRole('button', { name: 'Voltar à biografia' }).click();
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-public-biography-edit.png') });
+  await captureStep(gm.page, 'npc-public-biography-edit.png');
   await sheet.locator('button[data-tab="journal"]').click();
   const journal = sheet.locator('.tidy-tab[data-tab="journal"]');
   await journal.getByRole('button', { name: 'Nova anotação', exact: true }).first().click();
@@ -528,10 +528,10 @@ test('NPC public biography is deliberate, editable, and readable without private
   await expect(limited).toContainText('Vigia da praça.');
   await expect(limited).not.toContainText('Segredo do diário');
   await expect(limited.getByRole('button', { name: 'Editar biografia' })).toHaveCount(0);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await player.page.screenshot({ path: testInfo.outputPath('npc-public-biography-limited.png') });
+  await captureStep(player.page, 'npc-public-biography-limited.png');
 });
 
-test('NPC effects edit declarations separately from live conditions and reject publication when combat starts', async ({ table: { gm, player } }, testInfo) => {
+test('NPC effects edit declarations separately from live conditions and reject publication when combat starts', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena efeitos NPC');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -567,7 +567,7 @@ test('NPC effects edit declarations separately from live conditions and reject p
   expect((await stateOf(gm)).tokens[token.id]?.monsterId).toBe(token.monsterId);
   await tab.locator('[data-condition-id="blinded"]').getByRole('checkbox').check();
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.conditions.active).toEqual(expect.arrayContaining([expect.objectContaining({ condition: 'blinded' })]));
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-effects-edit.png') });
+  await captureStep(gm.page, 'npc-effects-edit.png');
   // Check the CR and proficiency preview, not the published Host values.
   await sheet.getByRole('combobox', { name: 'Nível de desafio' }).selectOption('8');
   await expect(sheet.locator('.proficiency-bonus .value')).toHaveText('3');
@@ -597,10 +597,10 @@ test('NPC effects edit declarations separately from live conditions and reject p
   await expect(live).toContainText('Resistência a Frio');
   await expect(tab.locator('[data-condition-id="blinded"]').getByRole('checkbox')).toBeChecked();
   await expect(tab.getByRole('button', { name: 'Adicionar efeito ao bloco' })).toHaveCount(0);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-effects-locked.png') });
+  await captureStep(gm.page, 'npc-effects-locked.png');
 });
 
-test('NPC statblock play menus, pins and custom sections persist through edit mode', async ({ table: { gm, player } }, testInfo) => {
+test('NPC statblock play menus, pins and custom sections persist through edit mode', async ({ table: { gm, player } }) => {
   // Muitos passos: numa máquina lenta da CI, o teste inteiro passa dos 90 s padrão.
   test.setTimeout(180_000);
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
@@ -681,7 +681,7 @@ test('NPC statblock play menus, pins and custom sections persist through edit mo
   await sheet.getByTitle('Alternar para Modo Jogo').click();
   const custom = sheet.locator('[data-tidy-section-key="custom:feature:Ataques próximos"]');
   await expect(custom).toContainText('Scimitar');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-statblock-interactions.png') });
+  await captureStep(gm.page, 'npc-statblock-interactions.png');
   await custom.getByRole('button', { name: 'Menu da característica: Scimitar' }).click();
   await menu.getByRole('menuitem', { name: 'Editar', exact: true }).click();
   await expect(custom.locator('[data-npc-draft-feature]')).toBeVisible();
@@ -692,7 +692,7 @@ test('NPC statblock play menus, pins and custom sections persist through edit mo
 });
 
 
-test('NPC save proficiency is explicit and published totals remain authoritative', async ({ table: { gm, player } }, testInfo) => {
+test('NPC save proficiency is explicit and published totals remain authoritative', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena salvaguardas');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -722,7 +722,7 @@ test('NPC save proficiency is explicit and published totals remain authoritative
   await conProficiency.click();
   await expect(con).toHaveAttribute('data-save-proficiency', 'none');
   await expect(con.getByRole('spinbutton', { name: /Salvaguarda de Constituição/ })).toHaveValue('0');
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-save-proficiency-edit.png') });
+  await captureStep(gm.page, 'npc-save-proficiency-edit.png');
   expect((await stateOf(player)).tokens[token.id]?.monsterId).toBe(token.monsterId);
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
@@ -741,7 +741,7 @@ test('NPC save proficiency is explicit and published totals remain authoritative
   await ownerDex.locator('[data-tidy-sheet-part="ability-save-roller"]').click();
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'npc_d20_roll')).toMatchObject({ kind: 'npc_d20_roll', tokenId: token.id, modifier: 5,
     parts: [{ label: 'Modificador do atributo', value: 2 }, { label: 'Proficiência', value: 3 }] });
-  if (process.env['E2E_SCREENSHOTS'] === '1') await player.page.screenshot({path:testInfo.outputPath('npc-save-proficiency-play.png')});
+  await captureStep(player.page, 'npc-save-proficiency-play.png');
 });
 
 test('character journal pages retain their native shared editor after NPC integration', async ({ table: { gm } }) => {
@@ -767,7 +767,7 @@ test('character journal pages retain their native shared editor after NPC integr
   await expect(journal.getByRole('button', { name: 'Mover página para baixo' })).toHaveCount(0);
 });
 
-test('NPC tools configure draft-only training and use Host tool checks', async ({ table: { gm, player } }, testInfo) => {
+test('NPC tools configure draft-only training and use Host tool checks', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena ferramentas');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Vigia', owner: 'Ana' });
@@ -788,7 +788,7 @@ test('NPC tools configure draft-only training and use Host tool checks', async (
   await row.getByRole('button', { name: "Thieves' Tools: Proficiente" }).click();
   await expect(row.locator('[data-proficiency]')).toHaveAttribute('data-proficiency', '2');
   expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-tool-edit.png') });
+  await captureStep(gm.page, 'npc-tool-edit.png');
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);
@@ -810,5 +810,5 @@ test('NPC tools configure draft-only training and use Host tool checks', async (
   await check.getByRole('button', { name: 'Rolar', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: 6, mode: 'advantage',
     target: { kind: 'tool', toolId: 'thieves_tools', ability: 'dex' } });
-  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-tool-roll.png') });
+  await captureStep(gm.page, 'npc-tool-roll.png');
 });

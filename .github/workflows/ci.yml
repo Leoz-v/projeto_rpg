@@ -188,10 +188,16 @@ jobs:
             exit 1
           fi
 
+  # A coleta opcional não consome o tempo do check obrigatório.
+  e2e-timings:
+    name: Cache E2E timings
+    needs: e2e
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
       - name: Collect timings from successful shards
-        if: success() && github.event_name == 'push'
-        id: timings
-        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           pattern: e2e-timings-*
@@ -199,8 +205,6 @@ jobs:
           path: e2e-timings
 
       - name: Save timing estimates for future runs
-        if: success() && steps.timings.outcome == 'success'
-        continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: e2e-timings
