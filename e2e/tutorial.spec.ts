@@ -113,7 +113,7 @@ async function walkGuides(person: Person, shot?: string): Promise<string[]> {
     await help.getByRole('button', { name: 'Guias avançados' }).click();
     const guides = help.locator('.help-topics button');
     count = await guides.count();
-    if (index === count - 1 && shot) await person.page.screenshot({ path: shot });
+    if (index === count - 1 && shot && process.env['E2E_SCREENSHOTS'] === '1') await person.page.screenshot({ path: shot });
     await guides.nth(index).click();
     missing.push(...await walk(person));
   }
@@ -152,13 +152,13 @@ test('a guide opens the collapsed section it needs, and lists details and shortc
     const [light, target] = [await overlay.locator('.tutorial-spotlight').boundingBox(), await region.boundingBox()];
     return light && target ? Math.abs(light.y - (target.y - 6)) : Infinity;
   }).toBeLessThan(2);
-  await gm.page.screenshot({ path: info.outputPath('section.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: info.outputPath('section.png') });
   await gm.page.keyboard.press('Escape');
   await (await openHelp(gm)).getByRole('button', { name: /^Mouse e teclado/ }).click();
   await expect(overlay.locator('.tutorial-keys kbd').first()).toHaveText('W A S D');
   await expect(overlay.locator('.tutorial-card')).toHaveAttribute('aria-busy', 'false');
   await expect.poll(async () => (await overlay.locator('.tutorial-spotlight').boundingBox())?.x ?? 0).toBeGreaterThan(200);
-  await gm.page.screenshot({ path: info.outputPath('keys.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: info.outputPath('keys.png') });
 });
 
 test('players and the lobby have advanced guides of their own', async ({ open, hostedTable: { gm, port } }) => {

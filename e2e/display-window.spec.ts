@@ -48,7 +48,7 @@ test('native menu and fullscreen controls stay synchronized and local', async ({
   await expect(startup).toHaveValue('maximized');
   await startup.selectOption('normal');
   const menu = settings.getByLabel('Mostrar barra de menu');
-  await page.screenshot({ path: test.info().outputPath('display-settings.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: test.info().outputPath('display-settings.png') });
   const fullscreen = settings.getByLabel('Tela cheia (F11)');
   await expect(menu).not.toBeChecked();
   // As caixas só mudam quando a janela nativa confirma: `check` e `uncheck` exigiriam a mudança no próprio clique.

@@ -71,7 +71,7 @@ test('a GM saves private scene pins, reopens the campaign and reveals each separ
   await marker(back, 2).click();
   await dialog(back).getByRole('button', { name: 'Remover' }).click();
   await expect(back.page.getByRole('alertdialog')).toBeVisible();
-  await back.page.screenshot({ path: test.info().outputPath('confirm.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await back.page.screenshot({ path: test.info().outputPath('confirm.png') });
   await back.page.keyboard.press('Escape');
   await expect(back.page.getByRole('alertdialog')).toBeHidden();
   await expect(dialog(back)).toBeVisible();

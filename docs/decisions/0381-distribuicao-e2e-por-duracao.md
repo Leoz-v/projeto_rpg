@@ -19,3 +19,9 @@ Aumentar a concorrência no mesmo runner amplia a disputa por recursos na render
 Na simulação com os 245 casos comuns a três execuções, usamos os tempos da rodada anterior para planejar a seguinte. A maior soma de durações caiu de 610 para 502 s entre o [PR 371](https://github.com/Leoz-v/projeto_rpg/actions/runs/52122196125) e o [merge](https://github.com/Leoz-v/projeto_rpg/actions/runs/52127364318), e de 691 para 497 s entre o merge e a primeira tentativa do PR 372. Os tempos do console são arredondados. A simulação exclui filas, dependências, compilação e transferência de artefatos. A duração de cada caso pode variar entre máquinas.
 
 A primeira execução sem cache inicia a coleta. Conferir no log de `Split tests` quantos casos têm duração conhecida e acompanhar a máquina mais lenta nas rodadas seguintes. O histórico é opcional. Falhas no planejamento ou nos testes continuam bloqueando o check. Para invalidar o histórico ao mudar o formato, alterar o prefixo de gravação e restauração na [CI](../../.github/workflows/ci.yml).
+
+## Trabalho por teste
+
+Os testes de localização montam o EditorUI com o ToolController no Vitest (happy-dom). Assim podemos selecionar camadas e verificar os textos dos controles sem iniciar o Electron nem renderizar o mapa. A simulação do DOM não mede visibilidade ou layout. Mantemos no Playwright as interações que dependem da janela, do WebGL e da comunicação entre clientes. O motor confere os limites das rolagens com dados fixos.
+
+As capturas intermediárias para inspeção manual usam `E2E_SCREENSHOTS=1`. A captura automática em caso de falha continua no fixture do Playwright.

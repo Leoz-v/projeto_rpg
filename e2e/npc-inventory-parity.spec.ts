@@ -75,7 +75,7 @@ test('NPC inventory filters, pins, sections and native container drops respect t
   await row(ring.instanceId).getByRole('button',{name:/Escolher seção:/}).dragTo(custom.locator('.tidy-table-header-row'));
   await expect(custom).toContainText('Ring of Protection');
   await expect(row(dagger.instanceId).locator('.item-name')).toHaveAttribute('draggable','false');
-  await gm.page.screenshot({path:testInfo.outputPath('npc-inventory-interactions.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({path:testInfo.outputPath('npc-inventory-interactions.png')});
   await row(rope.instanceId).locator('.item-name').dragTo(live.locator('[data-npc-drop-container="' + bagId + '"]'));
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcInventory?.inventory.containers?.find(c => c.shell.instanceId === bagId)?.items).toEqual([expect.objectContaining({itemId:'rope',quantity:2})]);
   await expect(pins).toHaveCount(0);

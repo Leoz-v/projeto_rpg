@@ -17,7 +17,7 @@ test('joining shows the wait and can be cancelled while the Host is silent', asy
     const form = lobbyForm(player, 'Entrar em mesa');
     await expect(form.getByText('Procurando o Host…')).toBeVisible();
     await expect(form.locator('.loading-notice')).toHaveCSS('opacity', '1');
-    await player.page.screenshot({ path: info.outputPath('joining.png') });
+    if (process.env['E2E_SCREENSHOTS'] === '1') await player.page.screenshot({ path: info.outputPath('joining.png') });
     await form.getByRole('button', { name: 'Cancelar' }).click();
     await expect(form.getByRole('button', { name: 'Entrar na mesa' })).toBeEnabled();
     await expect(form.getByText('Procurando o Host…')).toBeHidden();
@@ -58,14 +58,14 @@ test('a map image shows its progress, reports a failure and loads on retry', asy
   }, sha256);
   await expect(page.getByRole('progressbar', { name: 'Carregando a imagem do mapa…' })).toHaveAttribute('value', '25');
   await expect(page.locator('.map-loading')).toHaveCSS('opacity', '1');
-  await page.screenshot({ path: info.outputPath('loading.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: info.outputPath('loading.png') });
   // A mesa continua utilizável.
   await say(player, 'Ainda carregando');
   await expect(chat(gm).getByText('Ainda carregando')).toBeVisible();
 
   const failure = (person: Person) => person.page.getByRole('alert').filter({ hasText: 'Não foi possível carregar a imagem do mapa.' });
   await expect(failure(player)).toBeVisible({ timeout: 45_000 });
-  await page.screenshot({ path: info.outputPath('failed.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: info.outputPath('failed.png') });
   store();
   await failure(player).getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(failure(player)).toBeHidden();

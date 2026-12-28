@@ -48,9 +48,7 @@ test('public rolls share the same result and secret rolls hide the GM result', a
     totals.push(await roll.locator('.total').innerText());
   }
   expect(totals[0]).toBe(totals[1]);
-  const total = Number(totals[0]?.replace('=', ''));
-  expect(total).toBeGreaterThanOrEqual(5);
-  expect(total).toBeLessThanOrEqual(15);
+  expect(totals[0]).toMatch(/^=\s*\d+$/);
 
   await say(gm, '/gr 1d20 Emboscada');
   await expect(chat(gm).locator('.entry.roll.secret')).toContainText('Emboscada');

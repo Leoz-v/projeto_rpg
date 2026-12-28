@@ -186,7 +186,7 @@ test('confirmations open inside the app, start on the safe button and return foc
   const cancel = question.getByRole('button', { name: 'Cancelar' });
   await leave.press('Enter');
   await expect(cancel).toBeFocused();
-  await page.screenshot({ path: test.info().outputPath('confirm.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: test.info().outputPath('confirm.png') });
   await page.keyboard.press('Tab');
   await expect(question.getByRole('button', { name: 'Encerrar mesa' })).toBeFocused();
   await page.keyboard.press('Escape');

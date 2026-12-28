@@ -23,7 +23,7 @@ test('live native physics settles matching public faces for both clients and nev
     await expect(stage).toHaveAttribute('data-last-faces', faces.join(','));
     expect(Number(await stage.getAttribute('data-collisions'))).toBeGreaterThan(0);
   }));
-  await stages[0]?.screenshot({ path: info.outputPath('settled-public-dice.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await stages[0]?.screenshot({ path: info.outputPath('settled-public-dice.png') });
   await expect(chat(player).getByText('TrayLive:', { exact: true })).toBeVisible();
   await say(gm, '/gr 2d6 PrivateTrayLive');
   const gmStage = gm.page.getByTestId('dice-3d-stage');
@@ -80,7 +80,7 @@ test('playback and contact audio stay local and respect privacy and immediate te
   await volume.fill('35');
   await dialog.getByLabel('Força do lançamento').selectOption('2');
   await dialog.getByLabel('Velocidade da animação').selectOption('2');
-  await dialog.screenshot({ path: info.outputPath('playback.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await dialog.screenshot({ path: info.outputPath('playback.png') });
   await close();
   await settings();
   await expect(volume).toHaveValue('35');
@@ -185,7 +185,7 @@ test('both clients display percentile pairs and d3 from the same Host faces', as
     await expect(stage).toHaveAttribute('data-physics-worker', 'true');
     await expect(stage).toHaveAttribute('data-last-faces', visual);
   }));
-  await stages[0]?.screenshot({ path: info.outputPath('percentile-pair.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await stages[0]?.screenshot({ path: info.outputPath('percentile-pair.png') });
   await expect(chat(player).getByText('PercentilePair:', { exact: true })).toBeVisible();
 });
 
@@ -207,7 +207,7 @@ test('campaign custom dice preview and public playback preserve signed labels an
   await dialog.getByLabel('Face da prévia').selectOption('3');
   await expect(canvas).toHaveAttribute('data-label', '-3');
   await expect(canvas).toHaveAttribute('data-ready', 'true');
-  await canvas.screenshot({ path: info.outputPath('custom-d4-preview.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await canvas.screenshot({ path: info.outputPath('custom-d4-preview.png') });
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   const stages = [gm, player].map(person => person.page.getByTestId('dice-3d-stage'));
   for (const stage of stages) await expect(stage).toHaveAttribute('data-completed-rolls', '0');
@@ -221,7 +221,7 @@ test('campaign custom dice preview and public playback preserve signed labels an
     await expect(stage).toHaveAttribute('data-last-faces', faces.join(','));
     await expect(stage).toHaveAttribute('data-last-labels', labels.join(','));
   }));
-  await stages[0]?.screenshot({ path: info.outputPath('custom-live.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await stages[0]?.screenshot({ path: info.outputPath('custom-live.png') });
   await expect(chat(player).getByText('CustomFaces:', { exact: true })).toBeVisible();
   await say(gm, '/gr 1dw SecretCustom');
   await expect(gm.page.getByTestId('dice-3d-stage')).toHaveAttribute('data-completed-rolls', '2', { timeout: 20_000 });
@@ -244,7 +244,7 @@ test('personal materials stay local while published visual materials match on bo
   await expect(preview).toHaveAttribute('data-material', 'metal');
   await expect(preview).toHaveAttribute('data-texture', 'marble');
   await expect(preview).toHaveAttribute('data-ready', 'true');
-  await preview.screenshot({ path: info.outputPath('metal-marble-preview.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await preview.screenshot({ path: info.outputPath('metal-marble-preview.png') });
   await local.getByRole('button', { name: 'Salvar design' }).click();
   await local.getByRole('button', { name: 'Equipar Solar' }).click();
   await expect(local.getByRole('button', { name: 'Desequipar Solar' })).toBeVisible();
@@ -263,7 +263,7 @@ test('personal materials stay local while published visual materials match on bo
   await expect(gmStage).toHaveAttribute('data-last-materials', 'plastic');
   await expect(gmStage).toHaveAttribute('data-last-textures', 'none');
   expect(await lastRoll(player)).toEqual(await lastRoll(gm));
-  await playerStage.screenshot({ path: info.outputPath('local-metal.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await playerStage.screenshot({ path: info.outputPath('local-metal.png') });
 
   await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
@@ -284,7 +284,7 @@ test('personal materials stay local while published visual materials match on bo
     await expect(stage).toHaveAttribute('data-last-textures', 'cloudy');
   }));
   expect(await lastRoll(player)).toEqual(await lastRoll(gm));
-  await gmStage.screenshot({ path: info.outputPath('shared-glass.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await gmStage.screenshot({ path: info.outputPath('shared-glass.png') });
 
   // Link a campaign's six-face term locally; the score labels remain those of the Host.
   await openTool(gm, 'Opções');

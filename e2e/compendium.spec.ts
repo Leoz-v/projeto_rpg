@@ -38,7 +38,7 @@ test('the player browses the SRD by name, source and category without editing to
   await fireballSheet.getByRole('button',{name:'Compartilhar descrição no chat',exact:true}).click();
   await expect.poll(async()=> { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('3º círculo · Action · 150 feet · V, S, M');
   expect((await fireballSheet.boundingBox())?.width).toBeLessThanOrEqual(621);
-  await fireballSheet.screenshot({path:info.outputPath('compendium-spell-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('compendium-spell-dark.png')});
   await fireballSheet.getByTitle('Mudar para tema claro').click();
   await expect(fireballSheet).toHaveClass(/theme-light/);
   const font=await fireballSheet.locator('.tidy-sheet-prose').first().evaluate(async node => {
@@ -48,7 +48,7 @@ test('the player browses the SRD by name, source and category without editing to
   expect(font.family.split(',')[0]?.replace(/["']/g,'')).toBe('Signika Negative');
   expect(font.loaded).toBe(true);
   await expect(fireballSheet.locator('.tidy-sheet-prose > p')).toHaveCount(3);
-  await fireballSheet.screenshot({path:info.outputPath('compendium-spell-light.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('compendium-spell-light.png')});
   const casting = fireballSheet.getByRole('region', { name: 'Conjuração', exact: true });
   await expect(casting).toContainText('Componentes');
   await expect(casting).toContainText('Duração');
@@ -71,13 +71,13 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(player.page.getByRole('tooltip')).toContainText('Alcance declarado');
   await fireballSheet.getByRole('tab', {name:'Detalhes',exact:true}).click();
   await expect(fireballSheet.getByRole('combobox',{name:'Círculo da magia'})).toBeDisabled();
-  await fireballSheet.screenshot({path:info.outputPath('spell-details-read-only-light.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('spell-details-read-only-light.png')});
   await fireballSheet.getByRole('tab', { name: /^Atividades/ }).click();
   await expect(fireballSheet.getByRole('heading', { name: /^Atividades 1$/ })).toBeVisible();
   await expect(fireballSheet.getByRole('region',{name:'Partes da resolução',exact:true}).getByRole('button',{name:'Salvaguarda',exact:true})).toBeVisible();
-  await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-light.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-light.png')});
   await fireballSheet.getByTitle('Mudar para tema escuro').click();
-  await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await fireballSheet.screenshot({path:info.outputPath('spell-activities-read-only-dark.png')});
   await fireballSheet.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
   const activity=fireballSheet.getByRole('region',{name:'Partes da resolução',exact:true});
   await expect(activity.locator('.tidy-table-cell[data-tidy-column-key="formulas"]')).toHaveText('8d6');

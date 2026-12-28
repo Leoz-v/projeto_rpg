@@ -28,7 +28,7 @@ test('errors are logged locally, copied on request, and a broken screen recovers
   await about.getByRole('button', { name: 'Sobre', exact: true }).click();
   await about.getByRole('button', { name: 'Copiar diagnóstico' }).click();
   await expect(about.getByText('Diagnóstico copiado.')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('about.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: info.outputPath('about.png') });
   const report = await copied();
   expect(report).toContain('Mesa: Host, 1 participantes');
   expect(report).toMatch(/Erro não tratado: Error: erro de teste\n\s+at /);
@@ -53,7 +53,7 @@ test('errors are logged locally, copied on request, and a broken screen recovers
   const crashReport = await copied();
   expect(crashReport).toMatch(/Falha ao desenhar a tela[\s\S]+componentes:\n\s+at /);
   writeFileSync(info.outputPath('report.txt'), crashReport);
-  await page.screenshot({ path: info.outputPath('crash.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await page.screenshot({ path: info.outputPath('crash.png') });
   await crash.getByRole('button', { name: 'Recarregar a tela' }).click();
   await expect(chat(gm).getByText('Mensagem secreta')).toBeVisible();
   await say(gm, 'De volta');

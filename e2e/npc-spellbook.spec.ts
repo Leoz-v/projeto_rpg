@@ -21,7 +21,7 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await row.getByRole('button', { name: 'Fixar Fireball', exact: true }).click();
   const pin = book.locator('.sheet-pin').filter({ has: gm.page.getByRole('button', { name: 'Fireball', exact: true }) });
   await expect(pin).toContainText('2/2');
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-spellbook.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-spellbook.png') });
   await row.getByRole('button', { name: /^Fireball/ }).click();
   await expect(row.locator('[data-tidy-sheet-part="item-summary"]')).toContainText('Fire damage');
   await row.getByRole('button', { name: 'Menu da magia: Fireball', exact: true }).click();
@@ -46,7 +46,7 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.locator('.sidebar')).toContainText('Ação');
   await expect(details.locator('.sidebar')).toContainText('150 ft');
   await expect(details.locator('.sidebar')).toContainText('Instantânea');
-  await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await details.screenshot({path:testInfo.outputPath('npc-spell-reference.png')});
   // A live published definition refreshes the already open owned reference.
   const edited=await gm.page.evaluate(async()=>{
     const api=(window as unknown as {vtt:VttApi}).vtt;
@@ -58,7 +58,7 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   const short=details.getByRole('region',{name:'Seção: Descrição de Chat',exact:true});
   await short.getByRole('button',{name:'Descrição de Chat',exact:true}).click();
   await expect(short.locator('strong')).toHaveText('Chamas no campo.');
-  await details.screenshot({path:testInfo.outputPath('npc-spell-chat-description.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await details.screenshot({path:testInfo.outputPath('npc-spell-chat-description.png')});
   await details.getByRole('button',{name:'Compartilhar descrição no chat',exact:true}).click();
   await expect.poll(async () => { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('4º círculo');
   await expect.poll(async () => { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('Chamas no campo.');
@@ -70,9 +70,9 @@ test('NPC spellbook shows catalog details, casts at the block level and syncs us
   await expect(details.getByRole('region',{name:'Fonte de conjuração',exact:true})).toContainText('Inteligência');
   await expect(details.getByRole('region',{name:'Usos e recuperação',exact:true})).toContainText('2/2');
   await expect(details.getByRole('region',{name:'Área de efeito',exact:true})).toContainText('20 ft de raio');
-  await details.screenshot({path:testInfo.outputPath('npc-spell-details-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await details.screenshot({path:testInfo.outputPath('npc-spell-details-dark.png')});
   await details.getByRole('tab',{name:/^Atividades/}).click();
-  await details.screenshot({path:testInfo.outputPath('npc-spell-activities-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await details.screenshot({path:testInfo.outputPath('npc-spell-activities-dark.png')});
   const activity=details.locator('[data-tidy-sheet-part="activity-table"]');
   await details.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
   await expect(activity.locator('.tidy-table-cell[data-tidy-column-key="formulas"]')).toHaveText('9d6');
@@ -183,7 +183,7 @@ test('NPC spellbook edits uses and adds catalog spells to a variant', async ({ t
   await catalog.getByRole('button', { name: 'Cure Wounds', exact: true }).click();
   await catalog.getByRole('button', { name: 'Adicionar ao bloco' }).click();
   await expect(book.getByRole('button', { name: 'Editar Cure Wounds' })).toBeVisible();
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-spellbook-editor.png') });
+  if (process.env['E2E_SCREENSHOTS'] === '1') await gm.page.screenshot({ path: testInfo.outputPath('npc-spellbook-editor.png') });
   await sheet.getByRole('button', { name: 'Salvar variante', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Salvar variante' }).click();
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.monsterId).not.toBe(token.monsterId);

@@ -203,14 +203,14 @@ test('owned spell header distinguishes the original circle, school, class lists 
   await expect(spell.locator('.tidy-spell-source .pill')).toHaveText('Wizard');
   await expect(spell.locator('.tidy-spell-publication')).toHaveText('SRD 5.2.1');
   await expect(spell.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('2d10 Fogo');
-  await spell.screenshot({path:info.outputPath('owned-spell-header.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await spell.screenshot({path:info.outputPath('owned-spell-header.png')});
   await spell.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(spell.getByRole('region',{name:'Alvos',exact:true})).toContainText('1 ataque');
   await expect(spell.getByRole('region',{name:'Fonte de conjuração',exact:true})).toContainText('Inteligência');
   await expect(spell.getByRole('region',{name:'Usos e recuperação',exact:true})).toContainText('Truque');
-  await spell.screenshot({path:info.outputPath('owned-spell-details-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await spell.screenshot({path:info.outputPath('owned-spell-details-dark.png')});
   await spell.getByRole('tab',{name:/^Atividades/}).click();
-  await spell.screenshot({path:info.outputPath('owned-spell-activities-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await spell.screenshot({path:info.outputPath('owned-spell-activities-dark.png')});
   const activities=spell.locator('[data-tidy-sheet-part="activity-table"]');
   // Exercise both widths; the observer must reveal columns on a wide sheet
   // and retain formula/uses under the row when space is constrained.
@@ -284,10 +284,10 @@ test('spell reference changes preparation through the native revisioned selectio
   await expect(prepare).toHaveAttribute('aria-pressed','true');
   await spell.getByRole('tab',{name:'Detalhes',exact:true}).click();
   await expect(spell.getByRole('region',{name:'Usos e recuperação',exact:true})).toContainText('Descanso longo');
-  await spell.screenshot({path:info.outputPath('prepared-spell-dark.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await spell.screenshot({path:info.outputPath('prepared-spell-dark.png')});
   await spell.getByTitle('Mudar para tema claro').click();
   await expect(spell).toHaveClass(/theme-light/);
-  await spell.screenshot({path:info.outputPath('prepared-spell-light.png')});
+  if (process.env['E2E_SCREENSHOTS'] === '1') await spell.screenshot({path:info.outputPath('prepared-spell-light.png')});
   await prepare.click();
   const dialog=page.getByRole('dialog',{name:'Preparar magias',exact:true});
   await dialog.getByRole('checkbox',{name:'Magic Missile',exact:true}).uncheck();
