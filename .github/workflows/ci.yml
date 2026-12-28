@@ -33,19 +33,7 @@ jobs:
         with:
           # A mesma versão do Node embutido no Electron (o SQLite do app vem dele).
           node-version: 24
-          # O cache do pnpm é feito abaixo, pelo caminho do store.
-          package-manager-cache: false
-
-      - name: Get pnpm store path
-        id: pnpm-store
-        shell: bash
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -69,7 +57,7 @@ jobs:
       - name: Test
         run: pnpm test
 
-  # Distribui os testes entre as máquinas; um PR só de documentação não tem nenhum (nota 0269).
+  # Distribui os testes entre as máquinas; um PR só de documentação não tem nenhum (nota 0381).
   e2e-plan:
     name: e2e (plan)
     runs-on: ubuntu-latest
@@ -86,6 +74,14 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      - name: Restore timings from main
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: e2e-timings
+          key: e2e-linux-v1-${{ github.run_id }}
+          restore-keys: e2e-linux-v1-
 
       - name: Split tests
         id: split
@@ -113,19 +109,7 @@ jobs:
         with:
           # A mesma versão do Node embutido no Electron (o SQLite do app vem dele).
           node-version: 24
-          # O cache do pnpm é feito abaixo, pelo caminho do store.
-          package-manager-cache: false
-
-      - name: Get pnpm store path
-        id: pnpm-store
-        shell: bash
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -139,6 +123,7 @@ jobs:
       - name: End-to-end tests
         env:
           TESTS: ${{ matrix.machine.tests }}
+          E2E_TIMINGS: ${{ github.event_name == 'push' && format('timings-{0}.json', strategy.job-index) || '' }}
         # Sem aspas: um argumento por teste (`e2e/arquivo.spec.ts:linha`).
         run: |
           if [[ "$TESTS" == *e2e/display-window.spec.ts* ]]; then
@@ -156,6 +141,16 @@ jobs:
           else
             xvfb-run --auto-servernum pnpm test:e2e $TESTS
           fi
+
+      - name: Upload timings on main
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-timings-${{ strategy.job-index }}
+          path: timings-${{ strategy.job-index }}.json
+          overwrite: true
+          retention-days: 1
 
       # Capturas de tela dos testes que falharam.
       - name: Upload report
@@ -180,7 +175,11 @@ jobs:
           MACHINES: ${{ needs.e2e-plan.outputs.machines }}
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
         run: |
-          if [ "$PLAN_RESULT" = success ] && [ "$MACHINES" = '[]' ]; then
+          if [ "$PLAN_RESULT" != success ] || [ -z "$MACHINES" ]; then
+            echo "E2E planning failed"
+            exit 1
+          fi
+          if [ "$MACHINES" = '[]' ]; then
             echo "No E2E tests for these changes"
             exit 0
           fi
@@ -188,3 +187,21 @@ jobs:
             echo "E2E shards did not all succeed: $SHARD_RESULT"
             exit 1
           fi
+
+      - name: Collect timings from successful shards
+        if: success() && github.event_name == 'push'
+        id: timings
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-timings-*
+          merge-multiple: true
+          path: e2e-timings
+
+      - name: Save timing estimates for future runs
+        if: success() && steps.timings.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: e2e-timings
+          key: e2e-linux-v1-${{ github.run_id }}-${{ github.run_attempt }}
