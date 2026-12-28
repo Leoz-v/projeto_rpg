@@ -119,6 +119,11 @@ describe('d20 bonus dice (Bless, Bane)', () => {
   });
 });
 
+it('adds the modifier to both extremes of a 2d6 roll', () => {
+  expect(rollDice('2d6+3', fixed(1, 1)).total).toBe(5);
+  expect(rollDice('2d6+3', fixed(6, 6)).total).toBe(15);
+});
+
 describe('damage die minimum', () => {
   it('raises each damage die below the minimum and keeps the rolled value (Great Weapon Fighting)', () => {
     expect(rollDice('2d6+3', fixed(1, 5), { minimumDie: 3 })).toEqual({

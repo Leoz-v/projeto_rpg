@@ -12,6 +12,10 @@ export default defineConfig({
   // Sem repetição: um teste instável precisa aparecer, não passar na segunda.
   retries: 0,
   forbidOnly: ci,
-  reporter: ci ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter: [
+    ['list'],
+    ...(ci ? [['html', { open: 'never' }] as const] : []),
+    ...(process.env['E2E_TIMINGS'] ? [['./e2e/support/timings.ts'] as const] : []),
+  ],
   outputDir: 'test-results',
 });

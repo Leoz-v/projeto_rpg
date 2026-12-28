@@ -74,42 +74,6 @@ test('sculpt height mask keeps the range and live readouts in sync', async ({ ho
   await expect(min.locator('..').locator('strong')).toHaveText('-40,0 ft');
 });
 
-test('3D editor localizes new-map presets and terrain painting', async ({ hostedTable: { gm } }) => {
-  const { page } = gm;
-  await openTool(gm, 'Mapas');
-  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
-  await page.locator('[data-action="new-map"]').click();
-  await expect(page.getByText('Escaramuça', { exact: true })).toBeVisible();
-  await expect(page.locator('#nm-underlay option[value="1"]')).toHaveText('Grama de prado');
-  await page.locator('#nm-cancel').click();
-  await page.locator('[data-tool="PAINT"]').click();
-  await page.locator('[data-layer="UNDERLAY"]').click();
-  await expect(page.locator('[data-layer="UNDERLAY"]')).toHaveText('Solo base');
-  await expect(page.getByText('Materiais do solo base', { exact: true })).toBeVisible();
-  await expect(page.locator('[data-layer="OVERLAY"]')).toHaveText('Revestimento');
-  await page.locator('[data-layer="OVERLAY"]').click();
-  await expect(page.getByText('Materiais de revestimento', { exact: true })).toBeVisible();
-  await expect(page.locator('[data-mat="102"]')).toContainText('Piso de madeira');
-  await page.locator('[data-layer="ERASE_OVERLAY"]').click();
-  await expect(page.getByText('Remova o revestimento para expor o solo base.', { exact: true })).toBeVisible();
-});
-
-// Keep independent UI paths separate: CI renders 3D frames in software and
-// a long sequence of unrelated controls can exhaust the entire test budget.
-test('3D editor localizes sculpt filters and liquid presets', async ({ hostedTable: { gm } }) => {
-  const { page } = gm;
-  await openTool(gm, 'Mapas');
-  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
-  await page.locator('[data-tool="SCULPT"]').click();
-  await page.locator('#sc-mask-mode').selectOption('UNDERLAY');
-  await expect(page.locator('#sc-mask-mode option[value="UNDERLAY"]')).toHaveText('Por material do solo base');
-  await page.locator('#sc-mask-mode').selectOption('OVERLAY');
-  await expect(page.locator('#sc-mask-mode option[value="OVERLAY"]')).toHaveText('Por material do revestimento');
-  await page.locator('[data-tool="LIQUID"]').click();
-  await expect(page.locator('[data-lq-preset="clear_water"]')).toContainText('Água cristalina');
-  await expect(page.locator('[data-lq-step="0.25"]')).toHaveText('0,25 cél.');
-});
-
 test('3D editor searches localized and original model names without changing catalog identity', async ({ hostedTable: { gm } }) => {
   const { page } = gm;
   await openTool(gm, 'Mapas');

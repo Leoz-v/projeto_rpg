@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { expect, freePort, hostCampaign, openTool, test } from './support/app';
+import { captureStep, expect, freePort, hostCampaign, openTool, test } from './support/app';
 import { canvas, createSceneMap, placeMonster, tokenOf } from './support/map';
 
 test('About keeps focus inside, hides the lobby and restores its trigger on dismissal', async ({ open }) => {
@@ -186,7 +186,7 @@ test('confirmations open inside the app, start on the safe button and return foc
   const cancel = question.getByRole('button', { name: 'Cancelar' });
   await leave.press('Enter');
   await expect(cancel).toBeFocused();
-  await page.screenshot({ path: test.info().outputPath('confirm.png') });
+  await captureStep(page, 'confirm.png');
   await page.keyboard.press('Tab');
   await expect(question.getByRole('button', { name: 'Encerrar mesa' })).toBeFocused();
   await page.keyboard.press('Escape');

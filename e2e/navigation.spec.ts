@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { chat, confirm, expect, lobbyForm, openTool, test } from './support/app';
+import { captureStep, chat, confirm, expect, lobbyForm, openTool, test } from './support/app';
 import { canvas, createMap, openHud, placeMonster, tokenOf } from './support/map';
 
 async function expectAnchored(trigger: Locator, side: 'above' | 'below') {
@@ -281,12 +281,12 @@ test('app settings windows update the live map and carousel, including contextua
   await vtt.getByLabel('Ataques e magias').selectOption('numbers');
   await vtt.getByRole('button', { name: 'Mira de tokens' }).click();
   await vtt.getByLabel('Estilo do retículo').selectOption('crosshair2');
-  await page.screenshot({ path: test.info().outputPath('vtt-settings.png') });
+  await captureStep(page, 'vtt-settings.png');
   await vtt.getByRole('button', { name: 'Fechar', exact: true }).click();
   await options.getByRole('button', { name: 'Carrossel de combate' }).click();
   await carousel.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('bottom');
   await expect(dock).toHaveClass(/dock-bottom/);
-  await page.screenshot({ path: test.info().outputPath('carousel-settings.png') });
+  await captureStep(page, 'carousel-settings.png');
   await carousel.getByRole('button', { name: 'Fechar', exact: true }).click();
   await page.locator('.map-zoom').getByRole('button', { name: 'Efeitos no mapa' }).click();
   const effects = page.getByRole('group', { name: 'Opções dos efeitos' });

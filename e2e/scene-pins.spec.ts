@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { confirm, expect, freePort, joinTable, lobbyForm, type Person, test } from './support/app';
+import { captureStep, confirm, expect, freePort, joinTable, lobbyForm, type Person, test } from './support/app';
 import { canvas, createMap, stateOf } from './support/map';
 
 const dialog = (person: Person) => person.page.getByRole('dialog', { name: 'Marcador da cena' });
@@ -71,7 +71,7 @@ test('a GM saves private scene pins, reopens the campaign and reveals each separ
   await marker(back, 2).click();
   await dialog(back).getByRole('button', { name: 'Remover' }).click();
   await expect(back.page.getByRole('alertdialog')).toBeVisible();
-  await back.page.screenshot({ path: test.info().outputPath('confirm.png') });
+  await captureStep(back.page, 'confirm.png');
   await back.page.keyboard.press('Escape');
   await expect(back.page.getByRole('alertdialog')).toBeHidden();
   await expect(dialog(back)).toBeVisible();

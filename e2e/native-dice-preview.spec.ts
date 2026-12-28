@@ -1,7 +1,7 @@
-import { expect, hostCampaign, openTool, test } from './support/app';
+import { captureStep, expect, hostCampaign, openTool, test } from './support/app';
 import type { VttApi } from '../src/shared/ipc';
 
-test('native renderer shows a labeled local dice preview without creating a Host roll', async ({ hostedTable: { gm } }, info) => {
+test('native renderer shows a labeled local dice preview without creating a Host roll', async ({ hostedTable: { gm } }) => {
   await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const dialog = gm.page.getByRole('dialog', { name: 'Dados 3D' });
@@ -11,26 +11,26 @@ test('native renderer shows a labeled local dice preview without creating a Host
   await expect(canvas).toHaveAttribute('data-ready', 'true');
   await expect(canvas).toHaveAttribute('data-kind', 'd20');
   await expect(canvas).toHaveAttribute('data-value', '20');
-  await canvas.screenshot({ path: info.outputPath('d20.png') });
+  await captureStep(canvas, 'd20.png');
   await dialog.getByLabel('Tipo de dado').selectOption('d4');
   await expect(canvas).toHaveAttribute('data-kind', 'd4');
   await dialog.getByLabel('Mostrar design local').uncheck();
   await dialog.getByLabel('Acabamento da prévia').selectOption('jade');
   await expect(canvas).toHaveAttribute('data-ready', 'true');
-  await canvas.screenshot({ path: info.outputPath('d4-jade.png') });
+  await captureStep(canvas, 'd4-jade.png');
   await dialog.getByLabel('Tipo de dado').selectOption('d100');
   await expect(canvas).toHaveAttribute('data-value', '90');
-  await canvas.screenshot({ path: info.outputPath('d100-jade.png') });
+  await captureStep(canvas, 'd100-jade.png');
   await dialog.getByLabel('Tipo de dado').selectOption('d10ones');
   await expect(canvas).toHaveAttribute('data-kind', 'd10ones');
   await expect(canvas).toHaveAttribute('data-value', '0');
   await expect(canvas).toHaveAttribute('data-ready', 'true');
-  await canvas.screenshot({ path: info.outputPath('d100-ones.png') });
+  await captureStep(canvas, 'd100-ones.png');
   await dialog.getByLabel('Tipo de dado').selectOption('d3');
   await expect(canvas).toHaveAttribute('data-kind', 'd3');
   await expect(canvas).toHaveAttribute('data-value', '3');
   await expect(canvas).toHaveAttribute('data-ready', 'true');
-  await canvas.screenshot({ path: info.outputPath('d3.png') });
+  await captureStep(canvas, 'd3.png');
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   await expect(canvas).toHaveCount(0);
   const count = await gm.page.evaluate(async () => {

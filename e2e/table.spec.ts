@@ -48,6 +48,7 @@ test('public rolls share the same result and secret rolls hide the GM result', a
     totals.push(await roll.locator('.total').innerText());
   }
   expect(totals[0]).toBe(totals[1]);
+  expect(totals[0]).toMatch(/^=\s*\d+$/);
   const total = Number(totals[0]?.replace('=', ''));
   expect(total).toBeGreaterThanOrEqual(5);
   expect(total).toBeLessThanOrEqual(15);

@@ -2,10 +2,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Intent } from '../src/shared/protocol';
 import type { VttApi } from '../src/shared/ipc';
-import { expect, test } from './support/app';
+import { captureStep, expect, test } from './support/app';
 import { createMap, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
-test('NPC header has portrait AC, initiative first, proficiency, XP and synchronized vitals', async ({ table: { gm, player } }, testInfo) => {
+test('NPC header has portrait AC, initiative first, proficiency, XP and synchronized vitals', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await player.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena NPC');
@@ -26,7 +26,7 @@ test('NPC header has portrait AC, initiative first, proficiency, XP and synchron
   await expect(header.locator('.npc-header-xp')).toContainText('XP');
   await expect(header.getByRole('button', { name: 'Rolar salvaguarda de concentração' })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Exaustão: nível 0' })).toBeVisible();
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-header-vitals.png') });
+  await captureStep(gm.page, 'npc-header-vitals.png');
   await header.getByRole('button', { name: 'Exaustão: nível 0' }).click();
   await header.getByRole('button', { name: 'Exaustão nível 2', exact: true }).click();
   await expect(header.getByRole('button', { name: 'Exaustão: nível 2' })).toBeVisible();
@@ -51,7 +51,7 @@ test('NPC header has portrait AC, initiative first, proficiency, XP and synchron
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(e => e.kind === 'concentration_save')).toMatchObject({ kind: 'concentration_save', mode: 'advantage' });
 });
 
-test('NPC header displays published sensory ranges and keeps the ability row within the sheet', async ({ hostedTable: { gm } }, testInfo) => {
+test('NPC header displays published sensory ranges and keeps the ability row within the sheet', async ({ hostedTable: { gm } }) => {
   await gm.page.setViewportSize({ width: 1240, height: 870 });
   await createMap(gm, 'Arena');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
@@ -69,10 +69,10 @@ test('NPC header displays published sensory ranges and keeps the ability row wit
   });
   expect(geometry.shieldLeft).toBeLessThan(geometry.portraitRight);
   expect(geometry.shieldRight).toBeGreaterThan(geometry.portraitLeft);
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-header-senses.png') });
+  await captureStep(gm.page, 'npc-header-senses.png');
 });
 
-test('NPC rests recover the correct resources and header labels follow the shared preference', async ({ table: { gm, player } }, testInfo) => {
+test('NPC rests recover the correct resources and header labels follow the shared preference', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena');
   await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
@@ -112,7 +112,7 @@ test('NPC rests recover the correct resources and header labels follow the share
   await expect(hitDice).toBeVisible();
   await hitDice.getByRole('button', { name: 'Descanso curto pelos Dados de Vida' }).click();
   await restDialog.getByRole('spinbutton', { name: 'Dados de Vida a gastar' }).fill('1');
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-hit-dice-dialog.png') });
+  await captureStep(gm.page, 'npc-hit-dice-dialog.png');
   await restDialog.getByRole('button', { name: 'Descansar', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcHitDiceSpent).toBe(1);
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.hp?.damage).toBeLessThan(5);
@@ -128,7 +128,7 @@ test('NPC rests recover the correct resources and header labels follow the share
   await header.getByRole('button', { name: 'Atualizar NPC', exact: true }).click();
   await gm.page.getByRole('alertdialog').getByRole('button', { name: 'Atualizar', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.uses.spent['spell_fireball']).toBeUndefined();
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-header-swapped-rest.png') });
+  await captureStep(gm.page, 'npc-header-swapped-rest.png');
 });
 
 test('NPC portrait edit separates sheet artwork and map images with native shape controls', async ({ table: { gm, player } }, testInfo) => {
@@ -196,7 +196,7 @@ test('NPC portrait edit separates sheet artwork and map images with native shape
   if (!bounds || !controlBounds) throw new Error('Missing portrait controls');
   expect(controlBounds.x).toBeGreaterThanOrEqual(bounds.x - 1);
   expect(controlBounds.x + controlBounds.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-portrait-menu.png') });
+  await captureStep(gm.page, 'npc-portrait-menu.png');
   for (const [name, shape] of [['Redondo', 'round'], ['Quadrado', 'square'], ['Token', 'token'], ['Completo', 'full']] as const) {
     await sheet.getByRole('button', { name: /Formato do retrato:/ }).focus();
     await sheet.getByRole('button', { name, exact: true }).click();
@@ -215,7 +215,7 @@ test('NPC portrait edit separates sheet artwork and map images with native shape
   await viewer.getByRole('button', { name: 'Fechar arte' }).click();
   await expect(viewer).not.toBeVisible();
   await expect(sheet).toBeVisible();
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-portrait-full.png') });
+  await captureStep(gm.page, 'npc-portrait-full.png');
   await sheet.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
   await (await openHud(gm, 'Mago')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
   await expect(portrait).toHaveClass(/\bfull\b/);
@@ -236,10 +236,10 @@ test('NPC portrait edit separates sheet artwork and map images with native shape
   await expect(portrait.locator('.portrait-placeholder')).toBeVisible();
   await expect(player.page.locator('dialog.tidy-portrait-popout')).not.toBeVisible();
   await expect(playerSheet.locator('.portrait-placeholder')).toBeVisible();
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-portrait-editor.png') });
+  await captureStep(gm.page, 'npc-portrait-editor.png');
 });
 
-test('Important NPC portrait tracks death saves, stability and healing across clients', async ({ table: { gm, player } }, testInfo) => {
+test('Important NPC portrait tracks death saves, stability and healing across clients', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena NPC importante');
   await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
@@ -267,7 +267,7 @@ test('Important NPC portrait tracks death saves, stability and healing across cl
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcDeathSaves?.successes).toBe(2);
   await tray.getByRole('button', { name: 'Sucesso na salvaguarda contra a morte' }).nth(2).click();
   await expect(tray).toContainText('Estável');
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-death-saves.png') });
+  await captureStep(gm.page, 'npc-death-saves.png');
   await sheet.getByRole('button', { name: 'Ocultar salvaguardas contra a morte' }).click();
   await expect(tray).not.toBeVisible();
   await sheet.getByRole('button', { name: 'Mostrar salvaguardas contra a morte' }).click();
@@ -279,7 +279,7 @@ test('Important NPC portrait tracks death saves, stability and healing across cl
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcDeathSaves).toMatchObject({ stable: false, failures: 0, successes: 0 });
 });
 
-test('NPC uses the shared HP input and rejects a stale absolute health edit', async ({ table: { gm, player } }, testInfo) => {
+test('NPC uses the shared HP input and rejects a stale absolute health edit', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Arena PV');
   await placeMonster(gm, 'Mage', { name: 'Mago', owner: 'Ana' });
   const token = await tokenOf(gm, 'Mago');
@@ -328,14 +328,14 @@ test('NPC uses the shared HP input and rejects a stale absolute health edit', as
   await sheet.getByRole('textbox', { name: 'Ajuste temporário de PV máximos', exact: true }).fill('0');
   await sheet.getByRole('button', { name: 'Aplicar Ajuste temporário de PV máximos' }).click();
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.hp).toEqual({ max: base + 2, damage: 5, temp: 4 });
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-shared-hp.png') });
+  await captureStep(gm.page, 'npc-shared-hp.png');
   await sheet.getByTitle('Alternar para Modo Edição').click();
   await expect(sheet.locator('.npc-edit-ability .ability-bonus-container')).toHaveCount(6);
   await expect(sheet.locator('.npc-edit-ability .ability-score input')).toHaveCount(6);
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-hex-edit.png') });
+  await captureStep(gm.page, 'npc-hex-edit.png');
 });
 
-test('NPC Ghost subtitle keeps movement, senses and identity separate at normal and compact widths', async ({ hostedTable: { gm } }, testInfo) => {
+test('NPC Ghost subtitle keeps movement, senses and identity separate at normal and compact widths', async ({ hostedTable: { gm } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena Ghost');
   await placeMonster(gm, 'Ghost', { name: 'Fantasma' });
@@ -352,7 +352,7 @@ test('NPC Ghost subtitle keeps movement, senses and identity separate at normal 
       field.right <= other.left + 1 || field.left >= other.right - 1 || field.bottom <= other.top + 1 || field.top >= other.bottom - 1));
   });
   expect(await measure()).toBe(true);
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-ghost-header.png') });
+  await captureStep(gm.page, 'npc-ghost-header.png');
   const frame = sheet.locator('xpath=ancestor::*[@data-compendium-frame][1]');
   const before = await frame.boundingBox();
   if (!before) throw new Error('Missing floating frame');
@@ -364,10 +364,10 @@ test('NPC Ghost subtitle keeps movement, senses and identity separate at normal 
   await expect(sheet.locator('.abilities-container')).toHaveClass(/abilities-size-compact/);
   expect(await measure()).toBe(true);
   expect(await sheet.locator('.actor-name').evaluate(name => name.scrollWidth <= name.clientWidth + 1)).toBe(true);
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-ghost-compact.png') });
+  await captureStep(gm.page, 'npc-ghost-compact.png');
 });
 
-test('Important NPC loyalty is optional, persistent per token, and visible only to the GM', async ({ table: { gm, player } }, testInfo) => {
+test('Important NPC loyalty is optional, persistent per token, and visible only to the GM', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1500, height: 1000 });
   await player.page.setViewportSize({ width: 1500, height: 1000 });
   await createMap(gm, 'Arena Lealdade');
@@ -399,7 +399,7 @@ test('Important NPC loyalty is optional, persistent per token, and visible only 
   await expect(badge.getByRole('button', { name: 'Aumentar lealdade' })).toBeDisabled();
   await sheet.getByTitle('Alternar para Modo Jogo').click();
   await expect(badge).toContainText('20');
-  await gm.page.screenshot({ path: testInfo.outputPath('npc-loyalty-badge.png') });
+  await captureStep(gm.page, 'npc-loyalty-badge.png');
   await (await openHud(player, 'Mago')).getByRole('button', { name: 'Ver bloco', exact: true }).click();
   const playerSheet = player.page.getByRole('dialog', { name: 'Mago', exact: true });
   await expect(playerSheet.getByRole('group', { name: 'Lealdade do PdM' })).not.toBeVisible();

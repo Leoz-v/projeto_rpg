@@ -2,7 +2,7 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { VttApi } from '../src/shared/ipc';
 import { CONTENT_KIND_LABEL, publishedContent, type ContentKind } from '../src/shared/protocol';
-import { confirm, expect, openTool, test } from './support/app';
+import { captureStep, confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
 async function createHomebrewDraft(gm: Parameters<typeof openTool>[0], kind: ContentKind, name: string, fromLabel?: string) {
@@ -161,7 +161,7 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
 });
 
-test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }, info) => {
+test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   await createHomebrewDraft(gm, 'spell', 'Explosão', 'Fireball');
@@ -176,7 +176,7 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await expect(editor.getByLabel('Componente material',{exact:true})).toHaveValue(/bat guano/);
   await sheet.getByTitle('Mudar para tema claro').click();
   await expect(sheet).toHaveClass(/theme-light/);
-  await sheet.screenshot({path:info.outputPath('spell-details-editor-light.png')});
+  await captureStep(sheet, 'spell-details-editor-light.png');
   // As classes aparecem pelo nome, não pelo identificador.
   const classes = editor.getByRole('group', { name: 'Classes', exact: true });
   await expect(classes.getByLabel('Wizard')).toBeChecked();
@@ -184,7 +184,7 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await classes.getByLabel('Cleric').check();
   // A aparência no mapa (nota 0278): os rótulos em português e o seletor de cor.
   await editor.getByRole('tab', { name: /^Atividades/ }).click();
-  await sheet.screenshot({path:info.outputPath('spell-activities-editor-light.png')});
+  await captureStep(sheet, 'spell-activities-editor-light.png');
   await editor.getByText('Configuração adicional da magia',{exact:true}).click();
   await editor.getByRole('button', { name: 'Adicionar Animação no mapa', exact: true }).click();
   const animation = editor.getByRole('group', { name: 'Animação no mapa', exact: true });
@@ -200,7 +200,7 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await damage.getByRole('button', { name: 'Fogo', exact: true }).click();
   await damage.getByLabel('Dados', { exact: true }).fill('9d6');
   await damage.getByLabel('Somar modificador de conjuração', { exact: true }).check();
-  await sheet.screenshot({path:info.outputPath('spell-activity-expanded-light.png')});
+  await captureStep(sheet, 'spell-activity-expanded-light.png');
   await sheet.evaluate(node=>{node.style.width='950px';node.style.maxWidth='950px';});
   await expect(resolution.locator('.native-declaration-row > .tidy-table-cell[data-tidy-column-key="formulas"]').first()).toHaveText('9d6 + mod.');
   await expect(resolution.getByRole('button',{name:/^Usar /})).toHaveCount(0);
@@ -213,7 +213,7 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
 });
 
-test('spell material rows edit real stock requirements without losing the component text', async ({ hostedTable: { gm } }, info) => {
+test('spell material rows edit real stock requirements without losing the component text', async ({ hostedTable: { gm } }) => {
   const created=await gm.page.evaluate(()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
     kind:'content.create',data:{content:{kind:'spell',definition:{id:'homebrew_vigilia',name:'Luz de vigília',level:1,school:'evocation',
       castingTime:'1 minute',range:'Touch',duration:'1 hour',components:{verbal:true,somatic:true,material:'Two candles'},concentration:false,ritual:true,
@@ -239,12 +239,12 @@ test('spell material rows edit real stock requirements without losing the compon
     revision:2,definition:{components:{material:'Two candles'},materialRequirements:[{itemId:'candle',quantity:2,costGp:0,consumed:true}]}
   });
   await editor.getByRole('region',{name:'Suprimentos materiais',exact:true}).scrollIntoViewIfNeeded();
-  await sheet.screenshot({path:info.outputPath('spell-materials-editor-light.png')});
+  await captureStep(sheet, 'spell-materials-editor-light.png');
   await row.getByRole('button',{name:'Remover suprimento 1',exact:true}).click();
   await expect(editor.getByRole('checkbox',{name:'Material',exact:true})).toBeEnabled();
 });
 
-test('spell casting selectors edit canonical native strings and preserve imported conditions', async ({ hostedTable: { gm } }, info) => {
+test('spell casting selectors edit canonical native strings and preserve imported conditions', async ({ hostedTable: { gm } }) => {
   const result=await gm.page.evaluate(()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
     kind:'content.create',data:{content:{kind:'spell',definition:{id:'homebrew_casting_controls',name:'Rito das estrelas',level:1,school:'evocation',
       castingTime:'1 reaction (when a star falls)',range:'60 ft',duration:'Concentration up to 10 minutes',
@@ -271,7 +271,7 @@ test('spell casting selectors edit canonical native strings and preserve importe
   await expect(editor.getByLabel('Duração — quantidade',{exact:true})).toHaveValue('10');
   await expect(editor.getByRole('checkbox',{name:'Até',exact:true})).toBeChecked();
   await editor.getByRole('region',{name:'Conjuração',exact:true}).scrollIntoViewIfNeeded();
-  await sheet.screenshot({path:info.outputPath('spell-reaction-selectors.png')});
+  await captureStep(sheet, 'spell-reaction-selectors.png');
   await editor.getByLabel('Duração — quantidade',{exact:true}).fill('5');
   await editor.getByLabel('Alcance — quantidade',{exact:true}).fill('30');
   await editor.getByLabel('Gatilho da reação',{exact:true}).fill('when the target falls');
@@ -334,7 +334,7 @@ test('spell casting selectors edit canonical native strings and preserve importe
 
 
   await editor.getByRole('region',{name:'Conjuração',exact:true}).scrollIntoViewIfNeeded();
-  await sheet.screenshot({path:info.outputPath('spell-casting-selectors.png')});
+  await captureStep(sheet, 'spell-casting-selectors.png');
 });
 
 test('GM edits a feat description and a real native grant, then publishes the definition', async ({ table: { gm, player } }) => {
@@ -845,7 +845,7 @@ test('definition editor localizes advanced choices without changing native ident
 });
 
 
-test('spell details edit per-part target counts and map template fields without losing resolution', async ({hostedTable:{gm}},info)=>{
+test('spell details edit per-part target counts and map template fields without losing resolution', async ({hostedTable:{gm}})=>{
   await openTool(gm,'Compêndio');
   await gm.page.getByRole('button',{name:'Homebrew',exact:true}).click();
   await createHomebrewDraft(gm,'spell','Explosão dirigida','Fireball');
@@ -881,7 +881,7 @@ test('spell details edit per-part target counts and map template fields without 
   const record=async()=>Object.values((await stateOf(gm)).content??{}).find(row=>row.definition.name==='Explosão dirigida');
   await expect.poll(record).toMatchObject({revision:2,definition:{area:{shape:'line',length:60,width:10},resolution:[{kind:'save',count:{base:3,perSlot:1},damage:[{dice:'8d6'}]}]}});
   await area.scrollIntoViewIfNeeded();
-  await sheet.screenshot({path:info.outputPath('spell-target-area-editor.png')});
+  await captureStep(sheet, 'spell-target-area-editor.png');
   await area.getByLabel('Forma da área',{exact:true}).selectOption('');
   await target.getByRole('checkbox',{name:'Limitar alvos',exact:true}).uncheck();
   await editor.getByRole('button',{name:'Salvar',exact:true}).click();
@@ -889,7 +889,7 @@ test('spell details edit per-part target counts and map template fields without 
 });
 
 
-test('spell Effects edits native activity declarations and shows them in play mode', async ({ hostedTable: { gm } }, info) => {
+test('spell Effects edits native activity declarations and shows them in play mode', async ({ hostedTable: { gm } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   await createHomebrewDraft(gm, 'spell', 'Proteção revisada', 'Shield of Faith');
@@ -903,7 +903,7 @@ test('spell Effects edits native activity declarations and shows them in play mo
   await effects.getByRole('button', { name: 'Bônus fixo', exact: true }).click();
   await effects.getByRole('spinbutton', { name: 'Valor', exact: true }).fill('3');
   await expect(editor.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
-  await sheet.screenshot({path:info.outputPath('spell-effects-editor.png')});
+  await captureStep(sheet, 'spell-effects-editor.png');
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
   const record = async () => Object.values((await stateOf(gm)).content ?? {}).find(entry => entry.definition.name === 'Proteção revisada');
   await expect.poll(record).toMatchObject({ revision: 2, definition: { resolution: [{ kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] }] } });
@@ -914,7 +914,7 @@ test('spell Effects edits native activity declarations and shows them in play mo
   await expect(panel.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('CA');
   await expect(panel.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('3');
   await expect(panel.getByRole('button', { name: 'Criar efeito' })).toHaveCount(0);
-  await sheet.screenshot({path:info.outputPath('spell-effects-play.png')});
+  await captureStep(sheet, 'spell-effects-play.png');
   await sheet.getByTitle('Alternar para Modo Edição').click();
   await panel.getByLabel('Nova parte de efeito').selectOption('condition');
   await panel.getByRole('button', { name: 'Adicionar parte de efeito', exact: true }).click();

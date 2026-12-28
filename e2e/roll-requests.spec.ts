@@ -11,11 +11,16 @@ async function prepareSheet(player: Person, name: string) {
     expect(result, intent.kind).toMatchObject({ ok: true, value: { status: 'applied' } });
   };
   await send({ kind: 'character.create', data: { name } });
-  const character = Object.values((await stateOf(player)).characters).find(c => c.name === name);
-  if (!character) throw new Error(name);
+  // O Host confirma a intenção antes de enviar a atualização da mesa.
+  let characterId = '';
+  await expect.poll(async () => {
+    const character = Object.values((await stateOf(player)).characters).find(c => c.name === name);
+    characterId = character?.id ?? '';
+    return characterId;
+  }, { message: 'Aguardando a ficha de ' + name }).not.toBe('');
   const fixture = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/dwarf-fighter-5.json', 'utf8')) as { character: unknown };
   const { baseScores, steps } = CharacterSchema.parse(fixture.character);
-  await send({ kind: 'character.update', data: { characterId: character.id, baseScores, steps } });
+  await send({ kind: 'character.update', data: { characterId, baseScores, steps } });
 }
 
 test('GM requests rolls in Sessão, sees each response and cancels only unanswered prompts', async ({ table: { gm, player, port }, open }) => {

@@ -1,5 +1,5 @@
 import type { VttApi, WindowDisplayPatch } from '../src/shared/ipc';
-import { expect, type Person, openTool, test } from './support/app';
+import { captureStep, expect, type Person, openTool, test } from './support/app';
 import { createMap, placeMonster, tokenOf } from './support/map';
 
 const nativeDisplay = (person: Person) => person.app.evaluate(({ BrowserWindow }) => {
@@ -48,7 +48,7 @@ test('native menu and fullscreen controls stay synchronized and local', async ({
   await expect(startup).toHaveValue('maximized');
   await startup.selectOption('normal');
   const menu = settings.getByLabel('Mostrar barra de menu');
-  await page.screenshot({ path: test.info().outputPath('display-settings.png') });
+  await captureStep(page, 'display-settings.png');
   const fullscreen = settings.getByLabel('Tela cheia (F11)');
   await expect(menu).not.toBeChecked();
   // As caixas só mudam quando a janela nativa confirma: `check` e `uncheck` exigiriam a mudança no próprio clique.

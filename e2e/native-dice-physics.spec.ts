@@ -1,5 +1,5 @@
 import type { VttApi } from '../src/shared/ipc';
-import { expect, say, chat, openTool, test, type Person } from './support/app';
+import { captureStep, expect, say, chat, openTool, test, type Person } from './support/app';
 
 async function lastRoll(person: Person) {
   return person.page.evaluate(async () => {
@@ -10,7 +10,7 @@ async function lastRoll(person: Person) {
   });
 }
 
-test('live native physics settles matching public faces for both clients and never leaks GM-only dice', async ({ table: { gm, player } }, info) => {
+test('live native physics settles matching public faces for both clients and never leaks GM-only dice', async ({ table: { gm, player } }) => {
   const stages = [gm, player].map(person => person.page.getByTestId('dice-3d-stage'));
   for (const stage of stages) await expect(stage).toHaveAttribute('data-ready', 'true');
   await say(player, '/r 2d6+1d20 TrayLive');
@@ -23,7 +23,7 @@ test('live native physics settles matching public faces for both clients and nev
     await expect(stage).toHaveAttribute('data-last-faces', faces.join(','));
     expect(Number(await stage.getAttribute('data-collisions'))).toBeGreaterThan(0);
   }));
-  await stages[0]?.screenshot({ path: info.outputPath('settled-public-dice.png') });
+  await captureStep(stages[0], 'settled-public-dice.png');
   await expect(chat(player).getByText('TrayLive:', { exact: true })).toBeVisible();
   await say(gm, '/gr 2d6 PrivateTrayLive');
   const gmStage = gm.page.getByTestId('dice-3d-stage');
@@ -39,7 +39,7 @@ test('live native physics settles matching public faces for both clients and nev
   await expect(gmStage).toHaveAttribute('data-completed-rolls', '3', { timeout: 20_000 });
 });
 
-test('playback and contact audio stay local and respect privacy and immediate text mode', async ({ table: { gm, player } }, info) => {
+test('playback and contact audio stay local and respect privacy and immediate text mode', async ({ table: { gm, player } }) => {
   const stage = player.page.getByTestId('dice-3d-stage');
   const host = gm.page.getByTestId('dice-3d-stage');
   // Count non-silent buffers submitted to the real Web Audio API on each client.
@@ -80,7 +80,7 @@ test('playback and contact audio stay local and respect privacy and immediate te
   await volume.fill('35');
   await dialog.getByLabel('Força do lançamento').selectOption('2');
   await dialog.getByLabel('Velocidade da animação').selectOption('2');
-  await dialog.screenshot({ path: info.outputPath('playback.png') });
+  await captureStep(dialog, 'playback.png');
   await close();
   await settings();
   await expect(volume).toHaveValue('35');
@@ -169,7 +169,7 @@ test('a stalled worker releases chat and the next throw still plays', async ({ h
   await expect(chat(gm).getByText('RecoveredWorker:', { exact: true })).toBeVisible();
 });
 
-test('both clients display percentile pairs and d3 from the same Host faces', async ({ table: { gm, player } }, info) => {
+test('both clients display percentile pairs and d3 from the same Host faces', async ({ table: { gm, player } }) => {
   const stages = [gm, player].map(person => person.page.getByTestId('dice-3d-stage'));
   for (const stage of stages) await expect(stage).toHaveAttribute('data-ready', 'true');
   await say(player, '/r 1d100+1d3+1d10 PercentilePair');
@@ -185,11 +185,11 @@ test('both clients display percentile pairs and d3 from the same Host faces', as
     await expect(stage).toHaveAttribute('data-physics-worker', 'true');
     await expect(stage).toHaveAttribute('data-last-faces', visual);
   }));
-  await stages[0]?.screenshot({ path: info.outputPath('percentile-pair.png') });
+  await captureStep(stages[0], 'percentile-pair.png');
   await expect(chat(player).getByText('PercentilePair:', { exact: true })).toBeVisible();
 });
 
-test('campaign custom dice preview and public playback preserve signed labels and private roll isolation', async ({ table: { gm, player } }, info) => {
+test('campaign custom dice preview and public playback preserve signed labels and private roll isolation', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const dialog = gm.page.getByRole('dialog', { name: 'Dados 3D' });
@@ -207,7 +207,7 @@ test('campaign custom dice preview and public playback preserve signed labels an
   await dialog.getByLabel('Face da prévia').selectOption('3');
   await expect(canvas).toHaveAttribute('data-label', '-3');
   await expect(canvas).toHaveAttribute('data-ready', 'true');
-  await canvas.screenshot({ path: info.outputPath('custom-d4-preview.png') });
+  await captureStep(canvas, 'custom-d4-preview.png');
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   const stages = [gm, player].map(person => person.page.getByTestId('dice-3d-stage'));
   for (const stage of stages) await expect(stage).toHaveAttribute('data-completed-rolls', '0');
@@ -221,7 +221,7 @@ test('campaign custom dice preview and public playback preserve signed labels an
     await expect(stage).toHaveAttribute('data-last-faces', faces.join(','));
     await expect(stage).toHaveAttribute('data-last-labels', labels.join(','));
   }));
-  await stages[0]?.screenshot({ path: info.outputPath('custom-live.png') });
+  await captureStep(stages[0], 'custom-live.png');
   await expect(chat(player).getByText('CustomFaces:', { exact: true })).toBeVisible();
   await say(gm, '/gr 1dw SecretCustom');
   await expect(gm.page.getByTestId('dice-3d-stage')).toHaveAttribute('data-completed-rolls', '2', { timeout: 20_000 });
@@ -230,7 +230,7 @@ test('campaign custom dice preview and public playback preserve signed labels an
   expect(await lastRoll(player)).toEqual(faces);
 });
 
-test('personal materials stay local while published visual materials match on both clients', async ({ table: { gm, player } }, info) => {
+test('personal materials stay local while published visual materials match on both clients', async ({ table: { gm, player } }) => {
   await openTool(player, 'Opções');
   await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
   const local = player.page.getByRole('dialog', { name: 'Dados 3D' });
@@ -244,7 +244,7 @@ test('personal materials stay local while published visual materials match on bo
   await expect(preview).toHaveAttribute('data-material', 'metal');
   await expect(preview).toHaveAttribute('data-texture', 'marble');
   await expect(preview).toHaveAttribute('data-ready', 'true');
-  await preview.screenshot({ path: info.outputPath('metal-marble-preview.png') });
+  await captureStep(preview, 'metal-marble-preview.png');
   await local.getByRole('button', { name: 'Salvar design' }).click();
   await local.getByRole('button', { name: 'Equipar Solar' }).click();
   await expect(local.getByRole('button', { name: 'Desequipar Solar' })).toBeVisible();
@@ -263,7 +263,7 @@ test('personal materials stay local while published visual materials match on bo
   await expect(gmStage).toHaveAttribute('data-last-materials', 'plastic');
   await expect(gmStage).toHaveAttribute('data-last-textures', 'none');
   expect(await lastRoll(player)).toEqual(await lastRoll(gm));
-  await playerStage.screenshot({ path: info.outputPath('local-metal.png') });
+  await captureStep(playerStage, 'local-metal.png');
 
   await openTool(gm, 'Opções');
   await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
@@ -284,7 +284,7 @@ test('personal materials stay local while published visual materials match on bo
     await expect(stage).toHaveAttribute('data-last-textures', 'cloudy');
   }));
   expect(await lastRoll(player)).toEqual(await lastRoll(gm));
-  await gmStage.screenshot({ path: info.outputPath('shared-glass.png') });
+  await captureStep(gmStage, 'shared-glass.png');
 
   // Link a campaign's six-face term locally; the score labels remain those of the Host.
   await openTool(gm, 'Opções');
