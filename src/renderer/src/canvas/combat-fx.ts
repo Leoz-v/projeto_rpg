@@ -1,17 +1,33 @@
 import { type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { AreaFxEvent, CombatFxEvent, HpFxEvent, TokenFxEvent } from './combat-fx-events';
 import { AREA_MS, drawArea, drawFall, FALL_MS, outline } from './fx-area';
-import { clamp01, easeOut, FxBrush, type FxLens, noise, swell } from './fx-brush';
+import { clamp01, easeOut, FxBrush, type FxLens, type FxSink3d, noise, swell } from './fx-brush';
 import { burst, BURST_MS, castFlare, shot } from './fx-elements';
 import { areaPlace, drawLayer, type LayerPlace, layersEnd, layerSpan } from './fx-layers';
 import type { FxCue } from './fx-sound';
 import { prefersReducedMistMotion } from './teleport-mist';
+
+/** Map-space footprint and vertical heights (in meters) of a token on a 3D map. */
+export interface FxAnchor3d {
+  /** Center X in map world units (`100 = 1 cell`). */
+  x: number;
+  /** Center Y in map world units (`100 = 1 cell`). */
+  y: number;
+  /** Radius in map world units. */
+  radius: number;
+  /** Ground height under the token in meters. */
+  groundY: number;
+  /** Mid-body / portrait height of the token in meters. */
+  bodyY: number;
+}
 
 /** Center and radius of a token, in the units of the layer that holds the effects. */
 export interface FxAnchor extends Point {
   radius: number;
   /** The length of a map square there, when it is not the one of the flat map. */
   square?: number;
+  /** Map-space position and heights, when drawing on a 3D map. */
+  map?: FxAnchor3d;
 }
 
 const MAX_ACTIVE = 48;
@@ -59,6 +75,21 @@ function along(from: Point, to: Point, bend: number, t: number): Point {
 const forward = (at: Point, angle: number, ahead: number, aside = 0): Point => ({
   x: at.x + Math.cos(angle) * ahead - Math.sin(angle) * aside, y: at.y + Math.sin(angle) * ahead + Math.cos(angle) * aside,
 });
+
+const GROUND_OFFSET = 0.07;
+
+function lerpHeight(from: Point, fromY: number, to: Point, toY: number): (x: number, y: number) => number {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lenSq = dx * dx + dy * dy || 1;
+  return (x, y) => fromY + (toY - fromY) * clamp01(((x - from.x) * dx + (y - from.y) * dy) / lenSq);
+}
+
+const isGroundLayer = (kind: string): boolean => kind === 'sigil' || kind === 'ring';
+
+/** Converts a 3D anchor into map-space coordinates for 3D geometry drawing. */
+const mapSpaceAnchor = (anchor: FxAnchor): FxAnchor =>
+  anchor.map ? { x: anchor.map.x, y: anchor.map.y, radius: anchor.map.radius, map: anchor.map } : anchor;
 
 /** The path of a blade: a bright edge at the head and light that thins out behind it. */
 function blade(brush: FxBrush, center: Point, radius: number, facing: number, p: number, color: number, alpha: number, way: 1 | -1): void {
@@ -140,7 +171,12 @@ function drawSwing(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, angle:
   } else if (event.hit) {
     const wave = landed / 460;
     if (wave < 1) {
+      const prevPlane = brush.plane;
+      brush.plane = 'ground';
+      if (brush.sink3d && target.map) brush.sink3d.setHeightSampler(() => (target.map?.groundY ?? 0) + GROUND_OFFSET);
       brush.ring({ ...target, width: r * 2 * (0.6 + 1.15 * easeOut(wave)), color: 0xe9dcc0, alpha: 0.4 * (1 - wave) ** 2.5 });
+      if (brush.sink3d && target.map) brush.sink3d.setHeightSampler(() => target.map?.bodyY ?? 0);
+      brush.plane = prevPlane;
       // The blow bursts outwards in uneven spikes, thicker on the far side.
       const spikes = 11;
       for (let i = 0; i < spikes; i++) {
@@ -152,8 +188,12 @@ function drawSwing(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, angle:
         const base = forward(target, way, inner);
         const tip = forward(target, way, outer);
         const wide = forward(target, way, inner + (outer - inner) * 0.28);
-        brush.ink.poly([base.x, base.y, wide.x - Math.sin(way) * half, wide.y + Math.cos(way) * half, tip.x, tip.y, wide.x + Math.sin(way) * half, wide.y - Math.cos(way) * half])
-          .fill({ color: i % 3 ? 0xffffff : 0xffdf9e, alpha: 0.95 * (1 - wave) });
+        brush.patch([
+          base,
+          { x: wide.x - Math.sin(way) * half, y: wide.y + Math.cos(way) * half },
+          tip,
+          { x: wide.x + Math.sin(way) * half, y: wide.y - Math.cos(way) * half },
+        ], i % 3 ? 0xffffff : 0xffdf9e, 0.95 * (1 - wave));
       }
     }
     for (let i = 0; i < 8; i++) {
@@ -168,34 +208,44 @@ function drawSwing(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, angle:
   }
 }
 
-function drawArrow(brush: FxBrush, event: TokenFxEvent, size: number, t: number, alpha: number, place: (t: number) => Point): void {
+function drawArrow(
+  brush: FxBrush, event: TokenFxEvent, size: number, t: number, alpha: number, place: (t: number) => Point,
+  restoreHeight?: (x: number, y: number) => number,
+): void {
   const head = place(t);
   const near = place(t + 0.02);
   const angle = Math.atan2(near.y - head.y, near.x - head.x);
-  const at = (ahead: number, aside: number): [number, number] => {
-    const { x, y } = forward(head, angle, ahead, aside);
-    return [x, y];
-  };
+  const at = (ahead: number, aside: number): Point => forward(head, angle, ahead, aside);
   const tail = Math.min(t, 0.3);
   const points = Array.from({ length: 13 }, (_, i) => place(t - tail * (1 - i / 12)));
   brush.ribbon(brush.ink, points, 0xffffff, (u) => size * 0.13 * u, (u) => 0.4 * u * u * alpha);
   // A shadow a little below gives the arrow height over the map.
   const drop = size * 0.22;
-  const [sx, sy] = at(-size * 0.4, 0);
-  brush.veil({ x: sx + drop * 0.5, y: sy + drop, width: size * 1.5, height: size * 0.28, angle, color: 0x000000, alpha: 0.7 * alpha });
-
-  const { ink } = brush;
-  const thin = Math.max(1.5, size * 0.055);
-  ink.moveTo(...at(-size, 0)).lineTo(...at(size * 0.08, 0)).stroke({ color: 0x2a1a0d, alpha, width: thin * 2, cap: 'round' });
-  ink.moveTo(...at(-size, 0)).lineTo(...at(size * 0.08, 0)).stroke({ color: 0xc08a4e, alpha, width: thin });
-  for (const side of [1, -1]) {
-    ink.poly([...at(-size * 0.68, 0), ...at(-size * 0.8, side * size * 0.15), ...at(-size * 1.08, side * size * 0.15), ...at(-size * 0.98, 0)])
-      .fill({ color: side > 0 ? 0xf6f1e6 : 0xd3c8b4, alpha }).stroke({ color: 0x2a1a0d, alpha: 0.7 * alpha, width: Math.max(0.75, thin * 0.35) });
-    ink.poly([...at(size * 0.42, 0), ...at(-size * 0.02, side * size * 0.13), ...at(size * 0.07, 0)]).fill({ color: side > 0 ? 0xffffff : 0x9aa7b8, alpha });
+  const shadowAt = at(-size * 0.4, 0);
+  if (brush.sink3d) {
+    // On a 3D map, drop the shadow directly onto the terrain beneath the flying arrow.
+    brush.sink3d.setHeightSampler(undefined);
+    const prevPlane = brush.plane;
+    brush.plane = 'ground';
+    brush.veil({ x: shadowAt.x, y: shadowAt.y, width: size * 1.5, height: size * 0.28, angle, color: 0x000000, alpha: 0.6 * alpha });
+    brush.plane = prevPlane;
+    brush.sink3d.setHeightSampler(restoreHeight);
+  } else {
+    brush.veil({ x: shadowAt.x + drop * 0.5, y: shadowAt.y + drop, width: size * 1.5, height: size * 0.28, angle, color: 0x000000, alpha: 0.7 * alpha });
   }
-  ink.poly([...at(size * 0.42, 0), ...at(-size * 0.02, size * 0.13), ...at(size * 0.07, 0), ...at(-size * 0.02, -size * 0.13)]).stroke({ color: 0x1c222b, alpha: 0.8 * alpha, width: Math.max(0.75, thin * 0.4) });
-  const [gx, gy] = at(size * 0.3, 0);
-  brush.glint(gx, gy, size * 0.6, 0xffffff, 0.7 * alpha * swell((t * 2.2) % 1, 0.5), angle);
+
+  const thin = Math.max(1.5, size * 0.055);
+  brush.strokeSegment(at(-size, 0), at(size * 0.08, 0), thin * 2, 0x2a1a0d, alpha, 'round');
+  brush.strokeSegment(at(-size, 0), at(size * 0.08, 0), thin, 0xc08a4e, alpha);
+  for (const side of [1, -1]) {
+    const fletch = [at(-size * 0.68, 0), at(-size * 0.8, side * size * 0.15), at(-size * 1.08, side * size * 0.15), at(-size * 0.98, 0)];
+    brush.patch(fletch, side > 0 ? 0xf6f1e6 : 0xd3c8b4, alpha);
+    brush.polygonOutline(fletch, Math.max(0.75, thin * 0.35), 0x2a1a0d, 0.7 * alpha);
+    brush.patch([at(size * 0.42, 0), at(-size * 0.02, side * size * 0.13), at(size * 0.07, 0)], side > 0 ? 0xffffff : 0x9aa7b8, alpha);
+  }
+  brush.polygonOutline([at(size * 0.42, 0), at(-size * 0.02, size * 0.13), at(size * 0.07, 0), at(-size * 0.02, -size * 0.13)], Math.max(0.75, thin * 0.4), 0x1c222b, 0.8 * alpha);
+  const glintAt = at(size * 0.3, 0);
+  brush.glint(glintAt.x, glintAt.y, size * 0.6, 0xffffff, 0.7 * alpha * swell((t * 2.2) % 1, 0.5), angle);
 }
 
 /** The way from who acts to where the attack ends, from 0 to 1. */
@@ -214,13 +264,18 @@ function drawShot(brush: FxBrush, event: TokenFxEvent, from: FxAnchor, target: F
   const alpha = event.hit ? 1 : 1 - clamp01((t - 0.75) / 0.25);
   const size = Math.min(from.radius, target.radius) * (event.design?.size ?? 1);
   const seed = event.index * 29 + 3;
+  const flightHeight = brush.sink3d && from.map && target.map
+    ? lerpHeight(from, from.map.bodyY, end, target.map.bodyY)
+    : undefined;
+  if (brush.sink3d) brush.sink3d.setHeightSampler(flightHeight);
   if (event.style === 'arrow') {
-    if (t < 1) drawArrow(brush, event, size * 1.4, t, alpha, place);
+    if (t < 1) drawArrow(brush, event, size * 1.4, t, alpha, place, flightHeight);
   } else {
     castFlare(brush, place(0), size, age, { ...event, seed });
     shot(brush, { ...event, seed }, size, event.style === 'dart', age, flight, alpha, place);
   }
   if (event.hit && t >= 1) {
+    if (brush.sink3d && target.map) brush.sink3d.setHeightSampler(() => target.map?.bodyY ?? 0);
     const last = place(0.97);
     burst(brush, target, target.radius * (event.style === 'dart' ? 0.75 : event.style === 'arrow' ? 0.8 : 1), age - flight, { ...event, seed },
       event.style === 'arrow' ? Math.atan2(end.y - last.y, end.x - last.x) : undefined);
@@ -258,8 +313,10 @@ function drawWords(brush: FxBrush, target: FxAnchor, { text, color, size }: Word
 }
 
 /** The light on a token as its hit points change. */
-function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: number): boolean {
+function drawHpLight(brush: FxBrush, event: HpFxEvent, anchor: FxAnchor, age: number): boolean {
+  const target = brush.sink3d && anchor.map ? mapSpaceAnchor(anchor) : anchor;
   const r = target.radius;
+  if (brush.sink3d && anchor.map) brush.sink3d.setHeightSampler(() => anchor.map?.bodyY ?? 0);
   if (event.change === 'damage') {
     const p = age / 380;
     if (p >= 1 || event.amount === 0) return false;
@@ -272,12 +329,24 @@ function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: nu
   const seed = event.index * 13 + 7;
   brush.veil({ ...target, width: r * 2.7, color: event.color, alpha: 0.4 * swell(p, 0.25) });
   brush.glow({ ...target, width: r * 3.1, color: event.color, alpha: 0.6 * swell(p, 0.25) });
+  const prevPlane = brush.plane;
+  brush.plane = 'ground';
+  if (brush.sink3d && anchor.map) brush.sink3d.setHeightSampler(() => (anchor.map?.groundY ?? 0) + GROUND_OFFSET);
   brush.ring({ ...target, width: r * 2 * (0.7 + 0.5 * easeOut(p)), color: event.color, alpha: 0.7 * (1 - p) ** 1.6 });
+  brush.plane = prevPlane;
+  if (brush.sink3d && anchor.map) brush.sink3d.setHeightSampler(() => (anchor.map?.groundY ?? 0) + GROUND_OFFSET);
   for (let i = 0; i < 12; i++) {
     const life = (p - noise(seed + i) * 0.35) / 0.6;
-    const aside = (noise(seed + i * 3) - 0.5) * r * 1.7;
-    const y = target.y + r * (0.75 - noise(seed + i * 5) * 0.6) - r * 1.5 * easeOut(life * 0.8);
-    brush.glint(target.x + aside, y, r * (0.28 + 0.24 * noise(seed + i * 7)), i % 3 ? event.color : 0xffffff, swell(life, 0.25), 0);
+    if (brush.sink3d && anchor.map) {
+      const angle = (i / 12) * Math.PI * 2 + noise(seed + i * 3) * 0.8;
+      const reach = r * (0.35 + 0.55 * noise(seed + i * 5));
+      const rise = r * (0.2 + 1.6 * easeOut(life * 0.8));
+      brush.glint(target.x + Math.cos(angle) * reach, target.y + Math.sin(angle) * reach, r * (0.28 + 0.24 * noise(seed + i * 7)), i % 3 ? event.color : 0xffffff, swell(life, 0.25), 0, rise);
+    } else {
+      const aside = (noise(seed + i * 3) - 0.5) * r * 1.7;
+      const y = target.y + r * (0.75 - noise(seed + i * 5) * 0.6) - r * 1.5 * easeOut(life * 0.8);
+      brush.glint(target.x + aside, y, r * (0.28 + 0.24 * noise(seed + i * 7)), i % 3 ? event.color : 0xffffff, swell(life, 0.25), 0);
+    }
   }
   return true;
 }
@@ -286,9 +355,17 @@ function drawHpLight(brush: FxBrush, event: HpFxEvent, target: FxAnchor, age: nu
 function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | undefined, age: number, reduced: boolean, lens: FxLens | undefined): { alive: boolean; lead: number } {
   const main = event.design?.advanced?.main ?? true;
   const onMap = (draw: () => void) => {
-    brush.lens = lens;
-    draw();
-    brush.lens = undefined;
+    const prevPlane = brush.plane;
+    brush.plane = 'ground';
+    if (brush.sink3d) {
+      brush.sink3d.setHeightSampler(undefined);
+      draw();
+    } else {
+      brush.lens = lens;
+      draw();
+      brush.lens = undefined;
+    }
+    brush.plane = prevPlane;
   };
   if (reduced) {
     if (age >= STILL_MS) return { alive: false, lead: 0 };
@@ -301,38 +378,77 @@ function drawAreaEvent(brush: FxBrush, event: AreaFxEvent, source: FxAnchor | un
   }
   let lead = event.arrival === 'fall' ? FALL_MS : 0;
   let way: ((t: number) => Point) | undefined;
+  let wayHeight: ((x: number, y: number) => number) | undefined;
   if (source && event.arrival === 'shot' && event.shape.shape === 'circle') {
     const x = event.shape.center.x * WORLD_UNITS_PER_CELL;
     const y = event.shape.center.y * WORLD_UNITS_PER_CELL;
-    // The shot crosses the air, not the ground: it is drawn straight on the view.
-    const to = lens ? lens(x, y, 0) : { x, y, scale: 1 };
-    if (!to) return { alive: false, lead: 0 };
-    const square = WORLD_UNITS_PER_CELL * to.scale;
-    const distance = Math.hypot(to.x - source.x, to.y - source.y);
-    const size = square * 0.62 * (event.design?.size ?? 1);
-    const start = Math.min(0.4, (source.radius * 0.8) / Math.max(1, distance));
-    const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
-    const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
-    lead = flightMs(distance, square / 2);
-    way = place;
-    if (main) {
-      castFlare(brush, place(0), size, age, blast);
-      shot(brush, blast, size, false, age, lead, 1, place);
+    if (brush.sink3d && source.map) {
+      const from = mapSpaceAnchor(source);
+      const to = { x, y };
+      const distance = Math.hypot(to.x - from.x, to.y - from.y);
+      const size = WORLD_UNITS_PER_CELL * 0.62 * (event.design?.size ?? 1);
+      const start = Math.min(0.4, (from.radius * 0.8) / Math.max(1, distance));
+      const place = (t: number) => along(from, to, 0, start + (1 - start) * Math.max(0, t));
+      const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
+      lead = flightMs(distance, WORLD_UNITS_PER_CELL / 2);
+      way = place;
+      wayHeight = lerpHeight(from, source.map.bodyY, to, brush.sink3d.sampleGroundY(x, y) + 0.35);
+      if (main) {
+        brush.plane = 'air';
+        brush.sink3d.setHeightSampler(wayHeight);
+        castFlare(brush, place(0), size, age, blast);
+        shot(brush, blast, size, false, age, lead, 1, place);
+      }
+    } else {
+      // The shot crosses the air, not the ground: it is drawn straight on the view.
+      const to = lens ? lens(x, y, 0) : { x, y, scale: 1 };
+      if (!to) return { alive: false, lead: 0 };
+      const square = WORLD_UNITS_PER_CELL * to.scale;
+      const distance = Math.hypot(to.x - source.x, to.y - source.y);
+      const size = square * 0.62 * (event.design?.size ?? 1);
+      const start = Math.min(0.4, (source.radius * 0.8) / Math.max(1, distance));
+      const place = (t: number) => along(source, to, 0, start + (1 - start) * Math.max(0, t));
+      const blast = { ...event, critical: false, seed: event.index * 29 + 3 };
+      lead = flightMs(distance, square / 2);
+      way = place;
+      if (main) {
+        castFlare(brush, place(0), size, age, blast);
+        shot(brush, blast, size, false, age, lead, 1, place);
+      }
     }
   } else if (main && age < lead) onMap(() => { drawFall(brush, event, age); });
   if (main) onMap(() => { drawArea(brush, event, age - lead); });
-  drawLayers(brush, event, age, lead, (place) => {
-    if (place === 'target') return areaPlace(event.shape);
-    if (place === 'source') return source;
-    return way && source && { ...way(Math.min(1, age / lead)), radius: source.radius };
+  const sourcePlace = source && (brush.sink3d && source.map ? mapSpaceAnchor(source) : source);
+  drawLayers(brush, event, age, lead, (place, kind) => {
+    if (place === 'target') return { place: areaPlace(event.shape), onGround: true };
+    if (place === 'source') {
+      if (!source) return undefined;
+      const ground = isGroundLayer(kind);
+      if (brush.sink3d && source.map) {
+        const y = ground ? source.map.groundY + GROUND_OFFSET : source.map.bodyY;
+        return { place: { ...mapSpaceAnchor(source), radius: source.map.radius * (event.design?.size ?? 1) }, height: () => y };
+      }
+      if (!brush.sink3d && lens && ground && source.map) {
+        return { place: { x: source.map.x, y: source.map.y, radius: source.map.radius * (event.design?.size ?? 1) }, onGround: true };
+      }
+      return sourcePlace && { place: sourcePlace };
+    }
+    if (!way || !sourcePlace) return undefined;
+    return { place: { ...way(Math.min(1, age / lead)), radius: sourcePlace.radius }, height: wayHeight };
   }, onMap);
   return { alive: age < Math.max(main ? lead + AREA_MS : lead, layersEnd(event.design, lead, true)), lead };
 }
 
-/** The GM's own layers, over the effect itself. `onMap` lays what covers an area on a tilted map. */
+interface LayerPlacement {
+  place: LayerPlace;
+  onGround?: boolean;
+  height?: ((x: number, y: number) => number) | undefined;
+}
+
+/** The GM's own layers, over the effect itself. `onMap` lays what covers an area or ground circle on a tilted map. */
 function drawLayers(
   brush: FxBrush, event: TokenFxEvent | AreaFxEvent, age: number, contact: number,
-  placeOf: (place: 'source' | 'path' | 'target') => LayerPlace | undefined, onMap?: (draw: () => void) => void,
+  placeOf: (place: 'source' | 'path' | 'target', kind: string) => LayerPlacement | undefined, onMap?: (draw: () => void) => void,
 ): void {
   const { design } = event;
   if (!design?.advanced) return;
@@ -342,10 +458,13 @@ function drawLayers(
   design.advanced.layers.forEach((layer, i) => {
     const [start, end] = layerSpan(layer, contact);
     if (age < start || age >= end || (!landed && layer.moment === 'land')) return;
-    const place = placeOf(layer.place);
-    if (!place) return;
-    const draw = () => { drawLayer(brush, layer, design, place, age - start, event.index * 31 + i * 101 + 7, share); };
-    if (onMap && place.shape) onMap(draw); else draw();
+    const resolved = placeOf(layer.place, layer.kind);
+    if (!resolved) return;
+    const draw = () => {
+      if (brush.sink3d) brush.sink3d.setHeightSampler(resolved.height);
+      drawLayer(brush, layer, design, resolved.place, age - start, event.index * 31 + i * 101 + 7, share);
+    };
+    if (onMap && (resolved.onGround || resolved.place.shape)) onMap(draw); else draw();
   });
 }
 
@@ -355,24 +474,66 @@ function contactMs(event: TokenFxEvent, source: FxAnchor | undefined, target: Fx
   return swings(event) ? CONTACT_MS : 0;
 }
 
-function drawStill(brush: FxBrush, event: TokenFxEvent, target: FxAnchor, age: number): boolean {
+function drawStill(brush: FxBrush, event: TokenFxEvent, anchor: FxAnchor, age: number): boolean {
   if (event.style === 'words' || age >= STILL_MS) return false;
-  brush.ink.circle(target.x, target.y, target.radius * 1.05).stroke({ color: event.color, alpha: event.hit ? 0.9 : 0.4, width: Math.max(2, target.radius * 0.1) });
+  const target = brush.sink3d && anchor.map ? mapSpaceAnchor(anchor) : anchor;
+  const prevPlane = brush.plane;
+  if (brush.sink3d && anchor.map) {
+    brush.plane = 'ground';
+    brush.sink3d.setHeightSampler(() => (anchor.map?.groundY ?? 0) + GROUND_OFFSET);
+  }
+  brush.ringStroke(brush.ink, target.x, target.y, target.radius * 1.05, Math.max(2, target.radius * 0.1), event.color, event.hit ? 0.9 : 0.4);
+  brush.plane = prevPlane;
   return true;
 }
 
 /** Returns whether the effect still has something to show. */
-function drawToken(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, anchor: FxAnchor, age: number): boolean {
-  const target = event.design ? { ...anchor, radius: anchor.radius * event.design.size } : anchor;
-  const contact = contactMs(event, source, anchor);
-  drawLayers(brush, event, age, contact, (place) => {
-    if (place === 'target') return target;
-    if (!source || place === 'source') return source && { ...source, radius: source.radius * (event.design?.size ?? 1) };
-    return { ...pathOf(event, source, target).place(contact > 0 ? Math.min(1, age / contact) : 1), radius: target.radius };
-  });
+function drawToken(brush: FxBrush, event: TokenFxEvent, sourceAnchor: FxAnchor | undefined, anchor: FxAnchor, age: number, lens?: FxLens): boolean {
+  const use3d = Boolean(brush.sink3d && anchor.map);
+  const baseTarget = use3d ? mapSpaceAnchor(anchor) : anchor;
+  const baseSource = sourceAnchor && (use3d && sourceAnchor.map ? mapSpaceAnchor(sourceAnchor) : sourceAnchor);
+  const target = event.design ? { ...baseTarget, radius: baseTarget.radius * event.design.size } : baseTarget;
+  const contact = contactMs(event, baseSource, baseTarget);
+  const onMap = lens ? (draw: () => void) => {
+    const prevPlane = brush.plane;
+    brush.plane = 'ground';
+    brush.lens = lens;
+    draw();
+    brush.lens = undefined;
+    brush.plane = prevPlane;
+  } : undefined;
+  const flightHeight = use3d && baseSource?.map && baseTarget.map
+    ? lerpHeight(baseSource, baseSource.map.bodyY, shotEnd(baseSource, target, event), baseTarget.map.bodyY)
+    : undefined;
+  drawLayers(brush, event, age, contact, (place, kind) => {
+    const ground = isGroundLayer(kind);
+    if (place === 'target') {
+      const targetMap = anchor.map;
+      if (use3d && targetMap) {
+        return { place: target, height: () => (ground ? targetMap.groundY + GROUND_OFFSET : targetMap.bodyY) };
+      }
+      if (!brush.sink3d && lens && ground && targetMap) {
+        return { place: { x: targetMap.x, y: targetMap.y, radius: targetMap.radius * (event.design?.size ?? 1) }, onGround: true };
+      }
+      return { place: target };
+    }
+    if (!baseSource || place === 'source') {
+      if (!baseSource) return undefined;
+      const srcRadius = baseSource.radius * (event.design?.size ?? 1);
+      const srcMap = baseSource.map;
+      if (use3d && srcMap) {
+        return { place: { ...baseSource, radius: srcRadius }, height: () => (ground ? srcMap.groundY + GROUND_OFFSET : srcMap.bodyY) };
+      }
+      if (!brush.sink3d && lens && ground && baseSource.map) {
+        return { place: { x: baseSource.map.x, y: baseSource.map.y, radius: baseSource.map.radius * (event.design?.size ?? 1) }, onGround: true };
+      }
+      return { place: { ...baseSource, radius: srcRadius } };
+    }
+    return { place: { ...pathOf(event, baseSource, target).place(contact > 0 ? Math.min(1, age / contact) : 1), radius: target.radius }, height: flightHeight };
+  }, onMap);
   const layered = age < layersEnd(event.design, contact, event.hit);
   if (event.design?.advanced?.main === false) return layered || age < contact;
-  return drawMain(brush, event, source, anchor, target, age) || layered;
+  return drawMain(brush, event, baseSource, baseTarget, target, age) || layered;
 }
 
 function drawMain(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefined, anchor: FxAnchor, target: FxAnchor, age: number): boolean {
@@ -384,11 +545,13 @@ function drawMain(brush: FxBrush, event: TokenFxEvent, source: FxAnchor | undefi
   }
   if (swings(event)) {
     if (age >= CONTACT_MS + BURST_MS) return false;
+    if (brush.sink3d && target.map) brush.sink3d.setHeightSampler(() => target.map?.bodyY ?? 0);
     drawSwing(brush, event, target, source ? Math.atan2(target.y - source.y, target.x - source.x) : Math.PI / 4, age);
     return true;
   }
   // The origin is unknown to this viewer, or the spell has no path.
   if (event.style === 'words' || !event.hit || age >= BURST_MS) return false;
+  if (brush.sink3d && target.map) brush.sink3d.setHeightSampler(() => target.map?.bodyY ?? 0);
   burst(brush, target, target.radius, age, { ...event, seed: event.index * 29 + 3 });
   return true;
 }
@@ -455,7 +618,13 @@ export class CombatFx {
   readonly labels = this.brush.labels;
   private active: { event: CombatFxEvent; started: number | null; slot: number; written?: number; cues?: number; heard?: Set<number> }[] = [];
 
-  constructor(private readonly sound: (cue: FxCue) => void = () => {}, private readonly still: () => boolean = prefersReducedMistMotion) {}
+  constructor(
+    private readonly sound: (cue: FxCue) => void = () => {},
+    private readonly still: () => boolean = prefersReducedMistMotion,
+    sink3d?: FxSink3d,
+  ) {
+    this.brush.sink3d = sink3d;
+  }
 
   /** Whether anything is on the map right now. */
   get drawing(): boolean { return this.brush.drawing; }
@@ -501,9 +670,12 @@ export class CombatFx {
         const lit = !reduced && !event.plain && drawHpLight(brush, event, target, age);
         return this.write(item, target, wordingOf(event), age, reduced) || lit;
       }
-      if (!reduced) this.voice(item, age, contactMs(event, source, target));
-      const drawn = reduced ? drawStill(brush, event, target, age) : drawToken(brush, event, source, target, age);
-      return this.write(item, target, verdictOf(event), reduced ? age : age - contactMs(event, source, target), reduced) || drawn;
+      const timingContact = brush.sink3d && target.map
+        ? contactMs(event, source?.map ? mapSpaceAnchor(source) : source, mapSpaceAnchor(target))
+        : contactMs(event, source, target);
+      if (!reduced) this.voice(item, age, timingContact);
+      const drawn = reduced ? drawStill(brush, event, target, age) : drawToken(brush, event, source, target, age, lens);
+      return this.write(item, target, verdictOf(event), reduced ? age : age - timingContact, reduced) || drawn;
     });
     brush.end();
   }

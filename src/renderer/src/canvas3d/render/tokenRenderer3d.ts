@@ -3,7 +3,6 @@ import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import { type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { CombatFx, type FxAnchor } from '../../canvas/combat-fx';
 import { type CombatFxEvent, visibleFx } from '../../canvas/combat-fx-events';
-import type { FxLens } from '../../canvas/fx-brush';
 import { preciselySeen } from '../../canvas/live-entries';
 import { fxAudio } from '../../canvas/fx-sound';
 import { prefersReducedMistMotion, TeleportMist } from '../../canvas/teleport-mist';
@@ -29,6 +28,7 @@ import {
   sampleGroundSurfaceY,
 } from './groundSurface3d';
 import type { CameraViewMode, SceneManager } from './sceneManager';
+import { FxRenderer3d } from './fxRenderer3d';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 import { cameraTargetToWorld2d, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
@@ -335,10 +335,10 @@ export class TokenRenderer3d {
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
   private readonly teleportMist=new TeleportMist();
-  private readonly combatFx = new CombatFx((cue) => { fxAudio.play(cue); });
-  /** Heights and sizes of the ground under an area, by quarter of a square. Sizes change with the camera. */
+  private readonly fx3d: FxRenderer3d;
+  private readonly combatFx: CombatFx;
+  /** Heights of the ground under an area, by quarter of a square. */
   private readonly groundHeights = new Map<string, number>();
-  private readonly groundScales = new Map<string, number>();
 
   /**
    * Plays what can be seen here and returns it. The effects lie over the fog,
@@ -362,7 +362,19 @@ export class TokenRenderer3d {
     const center = this.sceneMgr.worldToCanvasPoint({ x: entry.worldX, y, z: entry.worldZ });
     if (!center) return undefined;
     const scale = this.pixelsPerMeter(entry.worldX, y, entry.worldZ, center);
-    return { ...center, radius: Math.max(8, (entry.sideMeters / 2) * scale), square: Math.max(20, TILE_SIZE_METERS * scale) };
+    const metersPerUnit = TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+    return {
+      ...center,
+      radius: Math.max(8, (entry.sideMeters / 2) * scale),
+      square: Math.max(20, TILE_SIZE_METERS * scale),
+      map: {
+        x: entry.worldX / metersPerUnit,
+        y: entry.worldZ / metersPerUnit,
+        radius: (entry.sideMeters / 2) / metersPerUnit,
+        groundY: entry.groundY,
+        bodyY: y,
+      },
+    };
   }
   /** Pixels per meter across the view at a point: depth is foreshortened, width is not. */
   private pixelsPerMeter(x: number, y: number, z: number, center: Point): number {
@@ -374,23 +386,9 @@ export class TokenRenderer3d {
     const sum = a * a + b * b + c * c + d * d;
     return 2 * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * (a * d - b * c) ** 2))) / 2);
   }
-  private readonly fxLens: FxLens = (x, y, rise) => {
-    const metersPerUnit = TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
-    const wx = x * metersPerUnit;
-    const wz = y * metersPerUnit;
-    const key = String(Math.round(x / 25)) + ':' + String(Math.round(y / 25));
-    let ground = this.groundHeights.get(key);
-    if (ground === undefined) this.groundHeights.set(key, ground = sampleGroundSurfaceY(this.grid, wx, wz, this.groundSurface?.getWalkableSurfaces() ?? []));
-    const at = this.sceneMgr.worldToCanvasPoint({ x: wx, y: ground + 0.05 + rise * metersPerUnit, z: wz });
-    if (!at) return undefined;
-    let scale = this.groundScales.get(key);
-    if (scale === undefined) this.groundScales.set(key, scale = this.pixelsPerMeter(wx, ground + 0.05 + rise * metersPerUnit, wz, at) * metersPerUnit);
-    return scale > 0 ? { ...at, scale } : undefined;
-  };
   private tickCombatFx(): void {
-    this.groundScales.clear();
     if (!this.combatFx.playing) { this.groundHeights.clear(); return; }
-    this.combatFx.tick(this.sceneState.map?.id, (id) => this.fxAnchor(id), performance.now(), this.fxLens);
+    this.combatFx.tick(this.sceneState.map?.id, (id) => this.fxAnchor(id), performance.now());
   }
 
   playTeleportMist(events:readonly TeleportMistEvent[]):TeleportMistEvent[]{
@@ -436,12 +434,28 @@ export class TokenRenderer3d {
     this.tokensRoot = new Container3D({ label: 'tokensRoot' });
     this.sceneMgr.worldRoot.addChild(this.tokensRoot);
 
+    const quarterTile = TILE_SIZE_METERS / 4;
+    this.fx3d = new FxRenderer3d({
+      parent: this.sceneMgr.overlayRoot,
+      camera: this.sceneMgr.view.camera,
+      sampleGroundY: (wx, wz) => {
+        const key = `${String(Math.round(wx / quarterTile))}:${String(Math.round(wz / quarterTile))}`;
+        let ground = this.groundHeights.get(key);
+        if (ground === undefined) {
+          ground = sampleGroundSurfaceY(this.grid, wx, wz, this.groundSurface?.getWalkableSurfaces() ?? []);
+          this.groundHeights.set(key, ground);
+        }
+        return ground;
+      },
+    });
+    this.combatFx = new CombatFx((cue) => { fxAudio.play(cue); }, undefined, this.fx3d);
+
     this.hudContainer = new Container();
     this.hudContainer.eventMode = 'none';
     this.sceneMgr.hudLayer.addChild(this.hudContainer);
     this.hudContainer.addChild(this.teleportMist.graphics);
     // Over the whole token HUD, which grows with every new token.
-    this.sceneMgr.hudLayer.addChild(this.combatFx.view, this.combatFx.labels);
+    this.sceneMgr.hudLayer.addChild(this.combatFx.labels);
     this.lightMarkers.eventMode = 'none';
     this.hudContainer.addChild(this.lightMarkers);
 
@@ -649,6 +663,7 @@ export class TokenRenderer3d {
     isGmOverview: boolean,
   ): void {
     this.visionMask = [texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview];
+    this.fx3d.setVisionMask(texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview);
     for (const entry of this.entries.values()) this.applyEntryVisionMask(entry);
   }
 
@@ -678,6 +693,7 @@ export class TokenRenderer3d {
   /** Re-calcula a altura de todos os tokens após carregar ou atualizar modelos de piso 3D. */
   refreshGroundHeights(): void {
     if (this.destroyed) return;
+    this.groundHeights.clear();
     for (const entry of this.entries.values()) {
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === entry.token.id);
       if (isDragged) continue;

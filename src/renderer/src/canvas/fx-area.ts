@@ -270,7 +270,8 @@ export function drawArea(brush: FxBrush, event: AreaFxEvent, age: number): void 
     const at = { x: from.x + (to.x - from.x) * u - Math.sin(angle) * swirl, y: from.y + (to.y - from.y) * u + Math.cos(angle) * swirl };
     brush.altitude = size * 0.5 * u;
     // From above, embers drift up the screen.
-    if (element === 'fire' && !brush.lens) at.y -= size * 0.5 * life * life;
+    if (element === 'fire' && !brush.lens && !brush.sink3d) at.y -= size * 0.5 * life * life;
+    else if (element === 'fire') brush.altitude += size * 0.5 * life * life;
     particle(brush, { ...event, critical: false, seed }, at, angle, scale * WORLD_UNITS_PER_CELL * (0.12 + 0.16 * noise(seed + i * 5)), life, i);
   }
 

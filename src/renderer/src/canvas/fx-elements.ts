@@ -227,18 +227,22 @@ export function shot(
   if (element === 'frost') {
     const cos = Math.cos(heading);
     const sin = Math.sin(heading);
-    brush.ink.poly([head.x + cos * orb * 2, head.y + sin * orb * 2, head.x - sin * orb * 0.6, head.y + cos * orb * 0.6, head.x - cos * orb * 1.5, head.y - sin * orb * 1.5, head.x + sin * orb * 0.6, head.y - cos * orb * 0.6])
-      .fill({ color: core, alpha: 0.95 * alpha });
+    brush.patch([
+      { x: head.x + cos * orb * 2, y: head.y + sin * orb * 2 },
+      { x: head.x - sin * orb * 0.6, y: head.y + cos * orb * 0.6 },
+      { x: head.x - cos * orb * 1.5, y: head.y - sin * orb * 1.5 },
+      { x: head.x + sin * orb * 0.6, y: head.y - cos * orb * 0.6 },
+    ], core, 0.95 * alpha);
     return;
   }
   if (element === 'shadow') {
     // A hole in the light, with a burning rim.
     brush.glow({ ...head, width: orb * 4, color: core, alpha });
-    brush.shine.circle(head.x, head.y, orb * 0.95).stroke({ color: core, alpha: 0.9 * alpha, width: Math.max(1, orb * 0.28) });
-    brush.ink.circle(head.x, head.y, orb).fill({ color: 0x12081c, alpha: 0.95 * alpha });
+    brush.ringStroke(brush.shine, head.x, head.y, orb * 0.95, Math.max(1, orb * 0.28), core, 0.9 * alpha);
+    brush.dot(head.x, head.y, orb, 0x12081c, 0.95 * alpha);
     return;
   }
-  brush.ink.circle(head.x, head.y, orb * 0.75).fill({ color: core, alpha: 0.95 * alpha });
+  brush.dot(head.x, head.y, orb * 0.75, core, 0.95 * alpha);
   brush.glow({ ...head, width: orb * 3.2, color: core, alpha });
 }
 

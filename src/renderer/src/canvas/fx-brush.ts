@@ -12,29 +12,93 @@ export const noise = (n: number): number => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
-type Shape = 'glow' | 'streak' | 'puff' | 'ring';
-type Layer = 'haze' | 'light';
+export type FxShape = 'glow' | 'streak' | 'puff' | 'ring';
+export type FxLayerKind = 'haze' | 'light';
+export type FxVectorLayer = 'ink' | 'shine';
+export type FxPlane = 'ground' | 'air';
+
+export interface FxStamp3d {
+  x: number;
+  y: number;
+  rise: number;
+  plane: FxPlane;
+  upright: boolean;
+  width: number;
+  height: number;
+  angle: number;
+  color: number;
+  alpha: number;
+}
+
+/** Optional 3D geometry sink that draws the same brush calls directly into `@pixi/3d`. */
+export interface FxSink3d {
+  begin(): void;
+  end(): void;
+  readonly drawing: boolean;
+  setHeightSampler(sampler: ((x: number, y: number) => number) | undefined): void;
+  /** Samples the terrain ground height in meters at map coordinates `(x, y)`. */
+  sampleGroundY(x: number, y: number): number;
+  stamp(layer: FxLayerKind, shape: FxShape, mark: FxStamp3d): void;
+  patch(points: readonly Point[], rise: number, plane: FxPlane, color: number, alpha: number): void;
+  ribbon(
+    layer: FxVectorLayer,
+    path: readonly Point[],
+    rise: number,
+    plane: FxPlane,
+    color: number,
+    width: (u: number) => number,
+    alpha: (u: number) => number,
+  ): void;
+  dot(x: number, y: number, rise: number, plane: FxPlane, radius: number, color: number, alpha: number): void;
+  ringStroke(
+    layer: FxVectorLayer,
+    x: number,
+    y: number,
+    rise: number,
+    plane: FxPlane,
+    radius: number,
+    width: number,
+    color: number,
+    alpha: number,
+  ): void;
+  strokeSegment(
+    layer: FxVectorLayer,
+    a: Point,
+    b: Point,
+    rise: number,
+    plane: FxPlane,
+    width: number,
+    color: number,
+    alpha: number,
+  ): void;
+  polygonOutline(
+    layer: FxVectorLayer,
+    points: readonly Point[],
+    rise: number,
+    plane: FxPlane,
+    width: number,
+    color: number,
+    alpha: number,
+  ): void;
+  destroy(): void;
+}
+
 const SIZE = 128;
 
-/** Soft shapes painted once in white and tinted on use. */
-function paint(shape: Shape): Texture {
-  // Tests run without a screen: the geometry is what they check.
-  if (typeof document === 'undefined') return Texture.WHITE;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  const g = canvas.getContext('2d');
-  if (!g) return Texture.WHITE;
-  const half = SIZE / 2;
+/** Paints one soft white brush shape into the square `(0, 0, size, size)` of `g`. */
+export function drawFxShape(g: CanvasRenderingContext2D, shape: FxShape, size: number): void {
+  const half = size / 2;
   const radial = (x: number, y: number, r: number, stops: readonly (readonly [number, number])[]) => {
     const fill = g.createRadialGradient(x, y, 0, x, y, r);
     for (const [at, alpha] of stops) fill.addColorStop(at, `rgba(255,255,255,${String(alpha)})`);
     g.fillStyle = fill;
-    g.fillRect(0, 0, SIZE, SIZE);
+    g.fillRect(0, 0, size, size);
   };
+  g.save();
   if (shape === 'glow') radial(half, half, half, [[0, 1], [0.12, 0.72], [0.3, 0.32], [0.55, 0.1], [0.8, 0.02], [1, 0]]);
   if (shape === 'ring') radial(half, half, half, [[0, 0], [0.62, 0], [0.8, 0.28], [0.88, 1], [0.93, 0.35], [1, 0]]);
   if (shape === 'streak') {
-    g.setTransform(1, 0, 0, 0.3, 0, half * 0.7);
+    g.transform(1, 0, 0, 0.3, 0, half * 0.7);
     radial(half, half, half, [[0, 1], [0.25, 0.75], [0.6, 0.22], [1, 0]]);
   }
   if (shape === 'puff') {
@@ -44,6 +108,18 @@ function paint(shape: Shape): Texture {
       radial(half + Math.cos(angle) * reach, half + Math.sin(angle) * reach, half * (0.32 + 0.24 * noise(i + 20)), [[0, 0.5], [0.5, 0.26], [1, 0]]);
     }
   }
+  g.restore();
+}
+
+/** Soft shapes painted once in white and tinted on use. */
+function paint(shape: FxShape): Texture {
+  // Tests run without a screen: the geometry is what they check.
+  if (typeof document === 'undefined') return Texture.WHITE;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const g = canvas.getContext('2d');
+  if (!g) return Texture.WHITE;
+  drawFxShape(g, shape, SIZE);
   return Texture.from(canvas);
 }
 
@@ -85,13 +161,19 @@ export class FxBrush {
   private written = 0;
   /** Set while drawing something that lies on a tilted map. */
   lens: FxLens | undefined;
+  /** Optional native `@pixi/3d` geometry backend. When set, all effect marks render in 3D space. */
+  sink3d: FxSink3d | undefined;
   /** How bright the light of the current effect is. */
   brightness = 1;
-  /** Extra height that only a tilted view can show. */
+  /** Extra height that only a tilted or 3D view can show. */
   altitude = 0;
-  private readonly layers: Record<Layer, Container> = { haze: new Container(), light: new Container() };
-  private readonly used: Record<Layer, number> = { haze: 0, light: 0 };
-  private readonly textures = new Map<Shape, Texture>();
+  /** Vertical elevation in map units, applied in both 2D (`y -= lift`) and 3D (`+Y`). */
+  lift = 0;
+  /** Whether current geometry lies flat on the ground (`ground`) or floats in 3D space (`air`). */
+  plane: FxPlane = 'air';
+  private readonly layers: Record<FxLayerKind, Container> = { haze: new Container(), light: new Container() };
+  private readonly used: Record<FxLayerKind, number> = { haze: 0, light: 0 };
+  private readonly textures = new Map<FxShape, Texture>();
 
   constructor() {
     this.view.eventMode = 'none';
@@ -106,9 +188,14 @@ export class FxBrush {
     this.ink.clear();
     this.shine.clear();
     this.used.haze = this.used.light = this.written = 0;
+    this.lift = 0;
+    this.altitude = 0;
+    this.plane = 'air';
+    this.sink3d?.begin();
   }
 
   end(): void {
+    this.sink3d?.end();
     for (const child of this.labels.children.slice(this.written)) child.visible = false;
     for (const layer of ['haze', 'light'] as const) {
       const { children } = this.layers[layer];
@@ -121,25 +208,32 @@ export class FxBrush {
 
   /** Whether the last frame left anything on the map. */
   get drawing(): boolean {
-    return this.written + this.used.haze + this.used.light + this.ink.context.instructions.length + this.shine.context.instructions.length > 0;
+    return (this.sink3d?.drawing ?? false) || this.written + this.used.haze + this.used.light + this.ink.context.instructions.length + this.shine.context.instructions.length > 0;
   }
 
-  private stamp(layer: Layer, shape: Shape, mark: Mark): void {
+  private stamp(layer: FxLayerKind, shape: FxShape, mark: Mark): void {
     const { color, rise = 0 } = mark;
     const alpha = layer === 'light' ? mark.alpha * this.brightness : mark.alpha;
     let { x, y, width, height = mark.width, angle = 0 } = mark;
     if (alpha <= 0.004 || width <= 0 || height <= 0) return;
+    if (this.sink3d) {
+      this.sink3d.stamp(layer, shape, {
+        x, y, rise: rise + this.lift + this.altitude, plane: this.plane,
+        upright: Boolean(mark.upright), width, height, angle, color, alpha: Math.min(1, alpha),
+      });
+      return;
+    }
     if (this.lens) {
-      const at = this.lens(x, y, rise + this.altitude);
+      const at = this.lens(x, y, rise + this.lift + this.altitude);
       if (!at) return;
       if (angle !== 0 && !mark.upright) {
-        const ahead = this.lens(x + Math.cos(angle) * 10, y + Math.sin(angle) * 10, rise + this.altitude);
+        const ahead = this.lens(x + Math.cos(angle) * 10, y + Math.sin(angle) * 10, rise + this.lift + this.altitude);
         if (ahead) angle = Math.atan2(ahead.y - at.y, ahead.x - at.x);
       }
       ({ x, y } = at);
       width *= at.scale;
       height *= at.scale;
-    } else y -= rise;
+    } else y -= rise + this.lift;
     let texture = this.textures.get(shape);
     if (!texture) this.textures.set(shape, texture = paint(shape));
     const pool = this.layers[layer];
@@ -162,7 +256,24 @@ export class FxBrush {
   glow(mark: Mark): void { this.stamp('light', 'glow', mark); }
   /** A thin light, brightest in the middle, along `angle`. */
   streak(mark: Mark): void { this.stamp('light', 'streak', mark); }
-  ring(mark: Mark): void { this.stamp('light', 'ring', mark); }
+  ring(mark: Mark): void {
+    // On a tilted 2D-lens projection, draw the ring as a foreshortened ground band so it matches projected sigils/areas.
+    if (!this.sink3d && this.lens && !mark.upright) {
+      const radius = (mark.width * 0.88) / 2;
+      const band = mark.width * 0.19;
+      if (radius <= 0 || mark.alpha <= 0.004) return;
+      const prevLift = this.lift;
+      this.lift += mark.rise ?? 0;
+      const pts = Array.from({ length: 49 }, (_, i) => {
+        const a = (i / 48) * Math.PI * 2;
+        return { x: mark.x + Math.cos(a) * radius, y: mark.y + Math.sin(a) * radius };
+      });
+      this.softBand(pts, mark.color, band, mark.alpha);
+      this.lift = prevLift;
+      return;
+    }
+    this.stamp('light', 'ring', mark);
+  }
   /** Color that still reads on a bright map, where added light disappears. */
   veil(mark: Mark): void { this.stamp('haze', 'glow', mark); }
   puff(mark: Mark): void { this.stamp('haze', 'puff', mark); }
@@ -200,15 +311,76 @@ export class FxBrush {
   }
 
   dot(x: number, y: number, radius: number, color: number, alpha: number): void {
-    const at = this.lens ? this.lens(x, y, this.altitude) : { x, y, scale: 1 };
-    if (at && radius > 0) this.ink.circle(at.x, at.y, radius * at.scale).fill({ color, alpha });
+    if (radius <= 0 || alpha <= 0.004) return;
+    if (this.sink3d) {
+      this.sink3d.dot(x, y, this.lift + this.altitude, this.plane, radius, color, Math.min(1, alpha));
+      return;
+    }
+    const at = this.lens ? this.lens(x, y, this.lift + this.altitude) : { x, y: y - this.lift, scale: 1 };
+    if (at) this.ink.circle(at.x, at.y, radius * at.scale).fill({ color, alpha });
+  }
+
+  /** A stroked circle (used for shadow orbs and reduced-motion outlines). */
+  ringStroke(target: Graphics, x: number, y: number, radius: number, width: number, color: number, alpha: number): void {
+    const layer: FxVectorLayer = target === this.shine ? 'shine' : 'ink';
+    const opacity = Math.min(1, alpha * (layer === 'shine' ? this.brightness : 1));
+    if (radius <= 0 || width <= 0 || opacity <= 0.004) return;
+    if (this.sink3d) {
+      this.sink3d.ringStroke(layer, x, y, this.lift + this.altitude, this.plane, radius, width, color, opacity);
+      return;
+    }
+    if (this.lens) {
+      const pts = Array.from({ length: 49 }, (_, i) => {
+        const a = (i / 48) * Math.PI * 2;
+        return { x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius };
+      });
+      this.ribbon(target, pts, color, () => width, () => alpha);
+      return;
+    }
+    target.circle(x, y - this.lift, radius).stroke({ color, alpha: opacity, width });
+  }
+
+  /** A single stroked segment (used for arrow shafts). */
+  strokeSegment(a: Point, b: Point, width: number, color: number, alpha: number, cap?: 'round'): void {
+    if (width <= 0 || alpha <= 0.004) return;
+    if (this.sink3d) {
+      this.sink3d.strokeSegment('ink', a, b, this.lift + this.altitude, this.plane, width, color, Math.min(1, alpha));
+      return;
+    }
+    const pa = this.lens ? this.lens(a.x, a.y, this.lift + this.altitude) : { x: a.x, y: a.y - this.lift, scale: 1 };
+    const pb = this.lens ? this.lens(b.x, b.y, this.lift + this.altitude) : { x: b.x, y: b.y - this.lift, scale: 1 };
+    if (!pa || !pb) return;
+    this.ink.moveTo(pa.x, pa.y).lineTo(pb.x, pb.y).stroke({ color, alpha, width: width * ((pa.scale + pb.scale) / 2), ...(cap ? { cap } : {}) });
+  }
+
+  /** Outlines a polygon (used for arrow fletching and heads). */
+  polygonOutline(points: readonly Point[], width: number, color: number, alpha: number): void {
+    if (points.length < 2 || width <= 0 || alpha <= 0.004) return;
+    if (this.sink3d) {
+      this.sink3d.polygonOutline('ink', points, this.lift + this.altitude, this.plane, width, color, Math.min(1, alpha));
+      return;
+    }
+    const flat: number[] = [];
+    let scaleSum = 0;
+    for (const point of points) {
+      const at = this.lens ? this.lens(point.x, point.y, this.lift + this.altitude) : { x: point.x, y: point.y - this.lift, scale: 1 };
+      if (!at) return;
+      flat.push(at.x, at.y);
+      scaleSum += at.scale;
+    }
+    if (flat.length >= 4) this.ink.poly(flat).stroke({ color, alpha, width: width * (scaleSum / points.length) });
   }
 
   /** A filled polygon that follows the map when it is tilted. */
   patch(points: readonly Point[], color: number, alpha: number): void {
+    if (points.length < 3 || alpha <= 0.004) return;
+    if (this.sink3d) {
+      this.sink3d.patch(points, this.lift + this.altitude, this.plane, color, Math.min(1, alpha));
+      return;
+    }
     const flat: number[] = [];
     for (const point of points) {
-      const at = this.lens ? this.lens(point.x, point.y, this.altitude) : point;
+      const at = this.lens ? this.lens(point.x, point.y, this.lift + this.altitude) : { x: point.x, y: point.y - this.lift };
       if (!at) return;
       flat.push(at.x, at.y);
     }
@@ -219,10 +391,16 @@ export class FxBrush {
   ribbon(target: Graphics, path: readonly Point[], color: number, width: (u: number) => number, alpha: (u: number) => number): void {
     const last = path.length - 1;
     if (last < 1) return;
+    if (this.sink3d) {
+      const layer: FxVectorLayer = target === this.shine ? 'shine' : 'ink';
+      const mult = layer === 'shine' ? this.brightness : 1;
+      this.sink3d.ribbon(layer, path, this.lift + this.altitude, this.plane, color, width, (u) => Math.min(1, alpha(u) * mult));
+      return;
+    }
     const { lens } = this;
     const points: (Point & { scale?: number })[] = [];
     for (const point of path) {
-      const at = lens ? lens(point.x, point.y, this.altitude) : point;
+      const at = lens ? lens(point.x, point.y, this.lift + this.altitude) : { x: point.x, y: point.y - this.lift };
       if (!at) return;
       points.push(at);
     }
@@ -254,6 +432,7 @@ export class FxBrush {
   }
 
   destroy(): void {
+    this.sink3d?.destroy();
     this.view.destroy({ children: true });
     this.labels.destroy({ children: true });
     for (const texture of this.textures.values()) if (texture !== Texture.WHITE) texture.destroy(true);
