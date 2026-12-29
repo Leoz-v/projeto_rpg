@@ -9,6 +9,8 @@ import { UpdateNotice } from './UpdateNotice';
 import { useReceivingTable } from '../store/loading';
 import { hostTable, joinTable, leaveTable } from '../store/table';
 import { LoadingNotice } from './LoadingNotice';
+import ShinyText from './react-bits/ShinyText';
+import { Embers } from './react-bits/Embers';
 import { Tutorial } from '../tutorial/Tutorial';
 
 /** Tela inicial: hospedar uma mesa (como mestre) ou entrar na mesa de alguém. */
@@ -228,10 +230,20 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
   return (
     <main className="lobby">
       <div className="cover">
+        <Embers />
         <h1><Icon name="dice-d20" /> VTT</h1>
         <div className="cover-caption">
           <div aria-hidden className="ornament">✦</div>
-          Mesa virtual
+          <ShinyText
+            text="Mesa virtual"
+            trigger="loop"
+            delay={1.2}
+            color="#f4c989"
+            shineColor="#fffdf0"
+            shineWidth={62}
+            speed={2.8}
+            direction="right"
+          />
           <p>Compatível com a 5ª edição · SRD 5.2.1</p>
         </div>
       </div>

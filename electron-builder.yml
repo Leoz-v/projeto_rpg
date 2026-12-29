@@ -10,6 +10,10 @@ files:
 extraResources:
   - from: resources/3d-assets
     to: 3d-assets
+  - from: src/renderer/src/components/react-bits
+    to: licenses/react-bits
+    filter:
+      - LICENSE.md
   - from: node_modules/cannon-es
     to: licenses/cannon-es
     filter:
