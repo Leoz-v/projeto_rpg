@@ -114,7 +114,11 @@ test('the GM draws an encounter from the XP budget and changes where a creature 
   await expect(places.getByRole('status')).toHaveText('330 criaturas');
   await places.getByLabel('Buscar criatura').fill('ochre');
   await places.getByRole('button', { name: 'Mudar ambientes de Ochre Jelly' }).click();
-  await places.getByRole('checkbox', { name: 'Ártico' }).check();
+  // O estado marcado chega pelo Host depois do clique.
+  const arctic = places.getByRole('checkbox', { name: 'Ártico' });
+  await expect(arctic).not.toBeChecked();
+  await arctic.click();
+  await expect(arctic).toBeChecked();
   await expect(places.getByText('mudada', { exact: true })).toBeVisible();
   await captureStep(gm.page, 'environments.png');
   await places.getByRole('button', { name: 'Fechar' }).click();
