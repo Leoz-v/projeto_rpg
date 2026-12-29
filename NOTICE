@@ -56,6 +56,12 @@ Commons Zero (CC0 1.0) by rubberduck, bart, artisticdude, StarNinjas, Vehicle
 (Jan Schupke) and JaggedStone on OpenGameArt, and by BigSoundBank. Each file and
 its source are listed in src/renderer/public/fx-audio/LICENSE.txt.
 
+React Bits
+----------
+The components in src/renderer/src/components/react-bits/ are from
+https://github.com/DavidHDev/react-bits, copyright (c) 2026 David Haz.
+The MIT + Commons Clause license is shipped under licenses/react-bits/LICENSE.md.
+
 3D dice assets
 --------------
 Textures, audio, fonts, models and environment maps in

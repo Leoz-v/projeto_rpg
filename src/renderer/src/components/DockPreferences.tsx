@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 const sizes = [70, 105, 140] as const;
 
@@ -50,71 +50,140 @@ const toggles = {
 } as const;
 
 export type DockPreferenceSection = 'layout' | 'portraits' | 'resources' | 'information';
-const fieldGroups = {
-  layout: ['fit', 'compact'],
-  portraits: ['actor', 'disposition', 'damage'],
-  resources: [],
-  information: ['counters', 'initiative', 'effects', 'names', 'hideDead', 'details', 'showAc', 'showSpeed', 'showPools'],
-} as const satisfies Record<DockPreferenceSection, readonly (keyof typeof toggles)[]>;
+const artwork = {
+  background: 'Fundo do retrato',
+  border: 'Ornamento',
+  initiativeImage: 'Ícone de iniciativa',
+};
 
 export function DockPreferenceFields({ prefs, update, section }: ReturnType<typeof useDockPreferences> & { section: DockPreferenceSection }) {
-  return <>
-    {section === 'layout' && <>
-    <label>Posição<select value={prefs.position} onChange={e => { update({ position: e.target.value }); }}>
-      <option value="top">Topo</option><option value="bottom">Base</option>
-      <option value="left">Esquerda</option><option value="right">Direita</option>
-      <option value="float">Flutuante horizontal</option><option value="column">Flutuante vertical</option>
-    </select></label>
-    <label>Alinhamento<select value={prefs.alignment} onChange={e => { update({ alignment: e.target.value }); }}>
-      <option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option>
-    </select></label>
-    <label>Ordem<select value={prefs.order} onChange={e => { update({ order: e.target.value }); }}>
-      <option value="center">Centralizar a vez</option><option value="first">Vez no início</option><option value="fixed">Iniciativa fixa</option>
-    </select></label>
-    <label>Tamanho<select aria-label="Tamanho" value={prefs.size} onChange={e => { update({ size: Number(e.target.value) }); }}>
-      <option value={sizes[0]}>Pequeno (100%)</option>
-      <option value={sizes[1]}>Médio (150%)</option>
-      <option value={sizes[2]}>Grande (200%)</option>
-    </select></label>
-    {([['aspect', 'Proporção', 1, 2, 0.1], ['radius', 'Arredondamento', 0, 50, 1]] as const)
-      .map(([field, title, min, max, step]) => <label key={field}>{title}
-        <input type="range" min={min} max={max} step={step} value={prefs[field]} onChange={e => { update({ [field]: e.target.valueAsNumber }); }} />
-        {prefs[field]}</label>)}
-    </>}
-    {section === 'resources' && <>
-    <label>PV<select value={prefs.resources} onChange={e => { update({ resources: e.target.value }); }}>
-      <option value="both">Barras e valores</option><option value="bar">Barras</option><option value="text">Valores</option><option value="off">Ocultar</option>
-    </select></label>
-    <label>Barras<select value={prefs.bars} onChange={e => { update({ bars: e.target.value }); }}>
-      <option value="left">Esquerda</option><option value="right">Direita</option>
-    </select></label>
-    <label>PV<input type="color" value={prefs.color} onChange={e => { update({ color: e.target.value }); }} /></label>
-    <label>PV temporários<input type="color" value={prefs.secondary} onChange={e => { update({ secondary: e.target.value }); }} /></label>
-    <label>Recurso secundário<input placeholder="PV temporários" title="Nome ou ID da ficha. Use * para o primeiro recurso." value={prefs.resource} onChange={e => { update({ resource: e.target.value }); }} /></label>
-    <label>Máximo da barra<input placeholder="Automático" title="Número positivo, PV ou nome de outro recurso da ficha" value={prefs.maxResource} onChange={e => { update({ maxResource: e.target.value }); }} /></label>
-    <label>Colorir retrato pelo recurso secundário<input type="checkbox" checked={prefs.shadePool} onChange={e => { update({ shadePool: e.target.checked }); }} /></label>
-    <label>Dano<input type="color" value={prefs.damageColor} onChange={e => { update({ damageColor: e.target.value }); }} /></label>
-    </>}
-    {section === 'portraits' && <>
-    {(['background', 'border', 'initiativeImage'] as const).map(field => <div key={field} className="event-presets">
-      <button type="button" className="secondary" onClick={() => {
-        void window.vtt.importAsset().then(result => {
-          if (result.ok && result.value) update({ [field]: result.value.sha256 });
-        });
-      }}>{field === 'background' ? 'Fundo do retrato…' : field === 'border' ? 'Ornamento…' : 'Ícone de iniciativa…'}</button>
-      {prefs[field] && <button type="button" onClick={() => { update({ [field]: '' }); }}>Remover</button>}
-    </div>)}
-    </>}
-    {fieldGroups[section].map(field => <label key={field}>{toggles[field]}
-      <input type="checkbox" checked={prefs[field]} onChange={e => { update({ [field]: e.target.checked }); }} /></label>)}
-  </>;
-}
+  const [error, setError] = useState('');
+  const floating = prefs.position === 'float' || prefs.position === 'column';
 
-export function DockPreferences(preferences: ReturnType<typeof useDockPreferences>) {
-  return <details className="dock-settings">
-    <summary>Aparência do carrossel</summary>
-    {(['layout', 'resources', 'portraits', 'information'] as const).map(section =>
-      <DockPreferenceFields key={section} section={section} {...preferences} />)}
-    <button type="button" className="secondary" onClick={() => { preferences.update(defaultDockPreferences); }}>Restaurar padrão</button>
-  </details>;
+  function toggle(field: keyof typeof toggles, disabled = false) {
+    return <label className="carousel-toggle">
+      <input type="checkbox" checked={prefs[field]} disabled={disabled}
+        onChange={event => { update({ [field]: event.currentTarget.checked }); }} />
+      {toggles[field]}
+    </label>;
+  }
+
+  function slider(field: 'x' | 'y' | 'aspect' | 'radius', label: string, min: number, max: number, step = 1) {
+    return <label>
+      <span>{label} <output>{field === 'aspect' ? prefs.aspect.toFixed(1) : String(Math.round(prefs[field])) + '%'}</output></span>
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={prefs[field]}
+        onChange={event => { update({ [field]: event.currentTarget.valueAsNumber }); }} />
+    </label>;
+  }
+
+  async function selectImage(field: keyof typeof artwork) {
+    setError('');
+    const result = await window.vtt.importAsset();
+    if (!result.ok) { setError(result.error.message); return; }
+    if (result.value) update({ [field]: result.value.sha256 });
+  }
+
+  if (section === 'layout') return <>
+    <fieldset className="window-settings-group">
+      <legend>Posição e ordem</legend>
+      <div className="vtt-settings-fields">
+        <label>Posição<select value={prefs.position} onChange={e => { update({ position: e.target.value }); }}>
+          <option value="top">Topo</option><option value="bottom">Base</option>
+          <option value="left">Esquerda</option><option value="right">Direita</option>
+          <option value="float">Flutuante horizontal</option><option value="column">Flutuante vertical</option>
+        </select></label>
+        <label>Ordem<select value={prefs.order} onChange={e => { update({ order: e.target.value }); }}>
+          <option value="center">Centralizar a vez</option><option value="first">Vez no início</option><option value="fixed">Iniciativa fixa</option>
+        </select></label>
+        {floating ? <>
+          {slider('x', 'Posição horizontal', 0, 100)}
+          {slider('y', 'Posição vertical', 0, 100)}
+        </> : <label>Alinhamento<select value={prefs.alignment} onChange={e => { update({ alignment: e.target.value }); }}>
+          <option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option>
+        </select></label>}
+      </div>
+    </fieldset>
+    <fieldset className="window-settings-group">
+      <legend>Dimensões dos retratos</legend>
+      <div className="vtt-settings-fields">
+        <label>Tamanho<select aria-label="Tamanho" value={prefs.size} onChange={e => { update({ size: Number(e.target.value) }); }}>
+          <option value={sizes[0]}>Pequeno (100%)</option>
+          <option value={sizes[1]}>Médio (150%)</option>
+          <option value={sizes[2]}>Grande (200%)</option>
+        </select></label>
+        {toggle('fit')}
+        {slider('aspect', 'Proporção', 1, 2, 0.1)}
+        {slider('radius', 'Arredondamento', 0, 50)}
+      </div>
+    </fieldset>
+  </>;
+
+  if (section === 'portraits') return <>
+    <fieldset className="window-settings-group">
+      <legend>Personagens e tokens</legend>
+      <div className="vtt-settings-fields">{toggle('actor')}{toggle('disposition')}</div>
+    </fieldset>
+    <fieldset className="window-settings-group">
+      <legend>Imagens personalizadas</legend>
+      {(['background', 'border', 'initiativeImage'] as const).map(field => (
+        <div key={field} className="carousel-artwork">
+          {prefs[field] ? <img src={'vtt-asset://' + prefs[field]} alt={artwork[field]} /> : <span>Padrão</span>}
+          <button type="button" className="secondary" onClick={() => { void selectImage(field); }}>{artwork[field]}…</button>
+          {prefs[field] && <button type="button" className="link" aria-label={'Remover ' + artwork[field]}
+            onClick={() => { update({ [field]: '' }); }}>Remover</button>}
+        </div>
+      ))}
+      {error && <p role="alert" className="error">{error}</p>}
+    </fieldset>
+  </>;
+
+  if (section === 'resources') return <>
+    <fieldset className="window-settings-group">
+      <legend>Pontos de vida</legend>
+      <div className="vtt-settings-fields">
+        <label>PV<select value={prefs.resources} onChange={e => { update({ resources: e.target.value }); }}>
+          <option value="both">Barras e valores</option><option value="bar">Barras</option>
+          <option value="text">Valores</option><option value="off">Ocultar</option>
+        </select></label>
+        <label>Barras<select value={prefs.bars} disabled={prefs.resources === 'text' || prefs.resources === 'off'}
+          onChange={e => { update({ bars: e.target.value }); }}>
+          <option value="left">Esquerda</option><option value="right">Direita</option>
+        </select></label>
+        <label className="carousel-color">Cor dos PV<input type="color" value={prefs.color} onChange={e => { update({ color: e.target.value }); }} /></label>
+        <label className="carousel-color">Cor do recurso secundário<input type="color" value={prefs.secondary} onChange={e => { update({ secondary: e.target.value }); }} /></label>
+      </div>
+    </fieldset>
+    <fieldset className="window-settings-group">
+      <legend>Segunda barra</legend>
+      <div className="vtt-settings-fields">
+        <label>Recurso secundário<input placeholder="PV temporários" value={prefs.resource} onChange={e => { update({ resource: e.target.value }); }} /></label>
+        <label>Máximo da barra<input placeholder="Automático" value={prefs.maxResource} onChange={e => { update({ maxResource: e.target.value }); }} /></label>
+      </div>
+      <p className="hint">Use o nome ou ID de um recurso da ficha ou * para o primeiro disponível. O máximo aceita um número positivo, PV ou outro recurso.</p>
+    </fieldset>
+    <fieldset className="window-settings-group">
+      <legend>Dano no retrato</legend>
+      <div className="vtt-settings-fields">
+        {toggle('damage')}
+        <label className="carousel-color">Cor do dano<input type="color" value={prefs.damageColor} onChange={e => { update({ damageColor: e.target.value }); }} /></label>
+        <label className="carousel-toggle"><input type="checkbox" disabled={!prefs.damage} checked={prefs.shadePool}
+          onChange={e => { update({ shadePool: e.target.checked }); }} />Colorir retrato pelo recurso secundário</label>
+      </div>
+    </fieldset>
+  </>;
+
+  return <>
+    <fieldset className="window-settings-group">
+      <legend>Faixa de turnos</legend>
+      <div className="vtt-settings-fields">
+        {toggle('initiative')}{toggle('names')}{toggle('effects')}{toggle('counters')}{toggle('hideDead')}{toggle('compact')}
+      </div>
+    </fieldset>
+    <fieldset className="window-settings-group">
+      <legend>Ao passar o mouse</legend>
+      <div className="vtt-settings-fields">
+        {toggle('details')}{toggle('showAc', !prefs.details)}{toggle('showSpeed', !prefs.details)}{toggle('showPools', !prefs.details)}
+      </div>
+    </fieldset>
+  </>;
 }

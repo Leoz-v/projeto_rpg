@@ -34,4 +34,9 @@ Clique no globo para adicionar um evento na iniciativa. Escolha nome, iniciativa
 
 Na engrenagem, o mestre pode ativar **Regras e automação** para o combate atual. As opções começam desligadas. A derrota automática segue os PV e o estado de morte dos NPCs sem dono. O encerramento automático exige que haja pelo menos um NPC sem dono e que todos estejam derrotados. A opção de ocultação inicial revela cada NPC na primeira vez em que ele age.
 
-**Aparência do carrossel** é uma preferência local, acessível pela engrenagem durante o combate ou a qualquer momento em **Opções → Carrossel de combate** (nota 0309). O tamanho pode ser Pequeno (100%, 70 px), Médio (150%, 105 px) ou Grande (200%, 140 px). Com **Ajustar ao espaço** ativado, os retratos podem ser reduzidos para caber na área disponível. Para mover a barra livremente, escolha uma posição flutuante e arraste a alça de quatro setas. A barra secundária usa PV temporários por padrão. Para acompanhar um recurso da ficha, digite o nome ou o identificador dele ou use `*` para o primeiro disponível. O máximo pode vir do próprio recurso, de um valor positivo, de `PV` ou de outro recurso da ficha.
+O mestre e os jogadores ajustam a aparência em **Opções → Carrossel de combate**, inclusive fora de combate. As preferências ficam salvas neste computador.
+
+- **Layout** permite escolher a posição, a ordem e as dimensões dos retratos. Os tamanhos são Pequeno (70 px), Médio (105 px) e Grande (140 px). **Ajustar ao espaço** reduz os retratos quando necessário. Na posição flutuante, use os controles horizontal e vertical ou arraste a alça de quatro setas no mapa.
+- **Retratos** permite escolher o retrato da ficha, cores de vínculo, fundo, ornamento e ícone de iniciativa.
+- **PV e recursos** configura as barras, os valores e o destaque de dano. A segunda barra usa PV temporários por padrão. Para acompanhar outro recurso, digite o nome ou identificador dele ou use `*` para o primeiro disponível. O máximo aceita um valor positivo, `PV` ou outro recurso da ficha.
+- **Informações e controles** define os dados visíveis na faixa e os atributos exibidos ao passar o mouse sobre um retrato.

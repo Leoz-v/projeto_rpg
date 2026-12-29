@@ -3,7 +3,7 @@ import { CombatSettings, EventForm, EventPortrait } from './DockEvents';
 import { Icon } from './Icon';
 import { useAnchoredPopover } from './useAnchoredPopover';
 import { CombatPortrait, type DockProps } from './CombatPortrait';
-import { DockPreferences, useDockPreferences } from './DockPreferences';
+import { useDockPreferences } from './DockPreferences';
 import { type CSSProperties, useContext, useSyncExternalStore, useId, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { type Intent, MAX_INITIATIVE, MIN_INITIATIVE, type Token } from '../../../shared/protocol';
@@ -146,8 +146,8 @@ function InitiativeInput({ tokenId, value, name }: { tokenId: string; value: num
 const noInitiativeMask = () => null;
 const noInitiativeSubscription = () => () => {};
 
-export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () => void }) {
-  const { view, onOpenCarouselSettings } = props;
+export function CombatTracker(props: DockProps) {
+  const { view } = props;
   const diceReveal = useContext(DiceChatRevealContext);
   const initiativeMask = useSyncExternalStore(diceReveal?.subscribe ?? noInitiativeSubscription, diceReveal?.initiativeSnapshot ?? noInitiativeMask);
   const { state, info } = view;
@@ -160,7 +160,7 @@ export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () =
   const vertical = ['left', 'right', 'column'].includes(prefs.position);
   const floating = prefs.position === 'float' || prefs.position === 'column';
   const move = useRef<{ x: number; y: number } | null>(null);
-  const { setTrigger, attachPanel, style: panelStyle } = useAnchoredPopover(prefs.position === 'bottom' ? 'top-end' : 'bottom-end');
+  const { setTrigger, attachPanel, style: panelStyle, close } = useAnchoredPopover(prefs.position === 'bottom' ? 'top-end' : 'bottom-end');
   const panelId = useId();
 
   const list = useRef<HTMLOListElement>(null);
@@ -267,6 +267,8 @@ export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () =
     if (!button) return;
     if (!button.popoverTargetElement?.matches(':popover-open')) button.click();
     const input = button.popoverTargetElement?.querySelector<HTMLInputElement>(selector);
+    const section = input?.closest('details');
+    if (section) section.open = true;
     input?.focus();
     input?.select();
   };
@@ -324,72 +326,73 @@ export function CombatTracker(props: DockProps & { onOpenCarouselSettings?: () =
           </li>;
         })}
         <div role="presentation" className="round-marker" style={{ order: roster.length - start - 1 }}>
-          <i className={'fa-solid fa-angle-' + (vertical ? 'down' : 'right')} />
-          <span aria-live="polite">{combat.preparing ? 'Iniciativa' : 'rodada ' + String(combat.round)}</span>
+          <span aria-live="polite" aria-atomic="true">
+            {combat.preparing ? 'Iniciativa' : <>rodada <br />{combat.round}</>}
+          </span>
+          <i aria-hidden="true" className={'fa-solid fa-angle-' + (vertical ? 'down' : 'right')} />
         </div>
       </ol>
-      <div className="dock-tools">
-        {gm && command('globe', 'Adicionar evento', () => { manage('[name="event"]'); })}
-        {gm && command('ban', 'Finalizar encontro', end)}
-        {!gm && onOpenCarouselSettings
-          ? <button type="button" aria-label="Aparência do carrossel" title="Aparência do carrossel" aria-haspopup="dialog" onClick={onOpenCarouselSettings}>
-            <i className="fa-solid fa-gear" />
-          </button>
-          : <button type="button" id={panelId + '-trigger'} ref={setTrigger}
-            popoverTarget={panelId} aria-label={gm ? 'Gerenciar combate' : 'Aparência do carrossel'} title={gm ? 'Gerenciar combate' : 'Aparência do carrossel'}>
-            <i className="fa-solid fa-gear" />
-          </button>}
-        {gm && combat.preparing && command('play', 'Começar rodada', () => { send({ kind: 'combat.begin', data: {} }); })}
-        {gm && !combat.preparing && command('chevron-right', 'Próximo turno', () => { send({ kind: 'combat.next', data: {} }); })}
-        {gm && !combat.preparing && !prefs.compact && command('angles-right', 'Próxima rodada', () => {
+      {gm && <div className="dock-tools">
+        {command('globe', 'Adicionar evento', () => { manage('[name="event"]'); })}
+        {command('ban', 'Finalizar encontro', end)}
+        <button type="button" id={panelId + '-trigger'} ref={setTrigger}
+          popoverTarget={panelId} aria-label="Gerenciar combate" title="Gerenciar combate">
+          <i className="fa-solid fa-gear" />
+        </button>
+        {combat.preparing && command('play', 'Começar rodada', () => { send({ kind: 'combat.begin', data: {} }); })}
+        {!combat.preparing && command('chevron-right', 'Próximo turno', () => { send({ kind: 'combat.next', data: {} }); })}
+        {!combat.preparing && !prefs.compact && command('angles-right', 'Próxima rodada', () => {
           confirmThen({ title: 'Iniciar a próxima rodada?', detail: 'Os turnos restantes desta rodada serão processados.', action: 'Próxima rodada' }, () => { send({ kind: 'combat.round', data: { direction: 1 } }); });
         })}
-      </div>
+      </div>}
       <div className="dock-notices">
         {combat.hiddenTurn && <span>Vez do mestre</span>}
         {combat.events?.map(event => <span key={event.name}>{event.hidden && <i className="fa-solid fa-eye-slash" />}{event.name} · {event.expires - combat.round}
           {gm && command('xmark', 'Remover evento ' + event.name, () => { send({ kind: 'combat.event', data: { name: event.name, duration: 0 } }); })}</span>)}
         {error && <span role="alert">{error}</span>}
       </div>
-      <div id={panelId} className="battle-options" popover="auto" ref={attachPanel} style={panelStyle}>
-        {gm && <>
+      {gm && <div id={panelId} className="battle-options" popover="auto" ref={attachPanel} style={panelStyle}>
+        <header>
+          <Icon name="dice-d20" />
           <h3>Iniciativa</h3>
-          <ul>
-            {orderedRoster.map((c) => {
-              const name = c.event?.name ?? state.tokens[c.tokenId]?.name ?? 'Fora da visão';
-              return (
-                <li key={c.tokenId} data-token={c.tokenId}>
-                  <span>{name}</span>
-                  {c.initiative !== null && (initiativeMask?.tokens.has(c.tokenId)
-                    ? <span aria-label={`Iniciativa de ${name} em andamento`}><i aria-hidden className="fa-solid fa-hourglass-half" /></span>
-                    : <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />)}
-                  <button type="button" className="secondary danger" disabled={busy}
-                    title="Tirar do combate" aria-label={`Tirar ${name} do combate`}
-                    onClick={() => { send({ kind: 'combat.remove', data: { tokenId: c.tokenId } }); }}>
-                    <Icon name="xmark" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {outside.length > 0 && (
-            <details>
-              <summary>Adicionar ao combate</summary>
-              <JoinForm tokens={outside} label="Adicionar" kind="combat.add" />
-            </details>
-          )}
+          <span>{combat.preparing ? 'Preparação' : 'Rodada ' + String(combat.round)}</span>
+          <button type="button" aria-label="Fechar gerenciamento de combate" onClick={close}><Icon name="xmark" /></button>
+        </header>
+        <ul className="initiative-roster" aria-label="Combatentes">
+          {orderedRoster.map((c) => {
+            const name = c.event?.name ?? state.tokens[c.tokenId]?.name ?? 'Fora da visão';
+            return (
+              <li key={c.tokenId} data-token={c.tokenId} aria-current={c === shownCurrent ? 'step' : undefined}>
+                <i aria-hidden="true" className={'fa-solid fa-' + (c === shownCurrent ? 'caret-right' : c.event ? 'globe' : 'chess-pawn')} />
+                <span>{name}</span>
+                {c.initiative === null && <span className="hint">Pendente</span>}
+                {c.initiative !== null && (initiativeMask?.tokens.has(c.tokenId)
+                  ? <span aria-label={`Iniciativa de ${name} em andamento`}><i aria-hidden className="fa-solid fa-hourglass-half" /></span>
+                  : <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />)}
+                <button type="button" className="secondary danger" disabled={busy}
+                  title="Tirar do combate" aria-label={`Tirar ${name} do combate`}
+                  onClick={() => { send({ kind: 'combat.remove', data: { tokenId: c.tokenId } }); }}>
+                  <Icon name="minus" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {outside.length > 0 && (
+          <details>
+            <summary>Adicionar ao combate</summary>
+            <JoinForm tokens={outside} label="Adicionar" kind="combat.add" />
+          </details>
+        )}
 
+        <details>
+          <summary>Evento na iniciativa</summary>
           <EventForm key={state.campaign.id} campaign={state.campaign.id} send={send} busy={busy} />
-          <CombatSettings combat={combat} send={send} busy={busy} />
-        </>}
-        {onOpenCarouselSettings && <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => {
-          document.getElementById(panelId)?.hidePopover();
-          onOpenCarouselSettings();
-        }}>Configurações do carrossel</button>}
-        <DockPreferences {...preferences} />
-        {gm && <button type="button" className="secondary danger" disabled={busy} onClick={end}>Encerrar combate</button>}
+        </details>
+        <CombatSettings combat={combat} send={send} busy={busy} />
         {error && <p role="alert">{error}</p>}
-      </div>
+        <button type="button" className="secondary danger" disabled={busy} onClick={end}>Encerrar combate</button>
+      </div>}
     </section>
   );
 }

@@ -460,7 +460,7 @@ export function TableScreen({ view }: { view: TableView }) {
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
       <VttSettingsWindow open={settingsWindow === 'vtt'} onClose={() => { setSettingsWindow(null); }}
         gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} dice={dicePreferences} />
-      {view.state.combat && <CombatTracker view={view} onOpenCarouselSettings={() => { setSettingsWindow('carousel'); }} onOpen={openTokenSheet} onTarget={handleTargetToken}
+      {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}
         targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {
           selectSingle(id);
           centerToken(id);

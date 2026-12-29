@@ -45,7 +45,27 @@
 .vtt-settings-fields input[type="checkbox"] { width: auto; flex: none; order: -1; }
 .vtt-settings-fields input[type="color"] { min-width: 3rem; }
 .vtt-settings-fields input[type="range"] { width: 100%; }
-.vtt-settings-fields .event-presets { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.carousel-settings .window-settings-group { padding: .85rem 1rem 1rem; }
+.carousel-settings .vtt-settings-fields { align-items: center; gap: 1.1rem 1.6rem; }
+.carousel-settings output { float: right; font-variant-numeric: tabular-nums; color: var(--accent); }
+.carousel-settings label:has(:disabled) { color: var(--muted); }
+.carousel-settings .carousel-toggle input { width: 1.1rem; height: 1.1rem; margin: 0; }
+.carousel-settings .carousel-color { display: flex; align-items: center; justify-content: space-between; }
+.carousel-settings input[type="color"] { width: 3rem; height: 2rem; padding: 2px; cursor: pointer; }
+.carousel-settings .hint { margin: .75rem 0 0; }
+.carousel-artwork { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding-block: .65rem; }
+.carousel-artwork + .carousel-artwork { border-top: 1px solid var(--edge); }
+.carousel-artwork :is(img, span) {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 3rem;
+  object-fit: contain;
+  border-radius: .35rem;
+  background: var(--bg);
+  font-size: .85rem;
+  color: var(--muted);
+}
 .vtt-settings-content .settings-targeting { background: transparent; border: 0; padding: 0; gap: 1rem; }
 .vtt-settings-content .settings-targeting .fog-popover-row { padding: .9rem; border: 1px solid var(--edge); border-radius: var(--radius); gap: .6rem; }
 .vtt-settings-content .settings-targeting .fog-popover-row > .ruler-hint:first-child { width: 100%; font-size: 1rem; color: var(--text); }

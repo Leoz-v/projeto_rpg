@@ -1,0 +1,38 @@
+.hp-counter {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  --roll-start: 100%;
+}
+
+.hp-counter[data-direction="down"] { --roll-start: -100%; }
+
+.hp-counter-digit {
+  clip-path: inset(0 -0.2em);
+}
+
+.hp-counter-strip {
+  position: relative;
+  display: block;
+}
+
+.hp-counter-strip [data-previous] { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hp-counter-strip:has([data-previous]) {
+    animation: hp-roll 240ms var(--curve);
+  }
+
+  .hp-counter-strip [data-previous] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(-1 * var(--roll-start)));
+  }
+
+  .hp-counter-strip [data-previous]::before { content: attr(data-previous); }
+}
+
+@keyframes hp-roll {
+  from { transform: translateY(var(--roll-start)); }
+  to { transform: translateY(0); }
+}

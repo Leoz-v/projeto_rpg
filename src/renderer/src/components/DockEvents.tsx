@@ -69,7 +69,7 @@ export function EventPortrait({ entry, round, gm, manage, send, busy }: Actions 
       {event.image ? <img src={'vtt-asset://' + event.image} alt="" draggable={false} /> : <i className="fa-solid fa-globe" />}
       <span className="portrait-name">{event.name}</span>
     </button>
-    <span className="initiative"><i className="fa-solid fa-dice-d20" /><b>{entry.initiative}</b></span>
+    <span className="initiative"><b>{entry.initiative}</b></span>
     {left !== null && event.duration && <div className="life-bars"><span><b style={{ height: String(100 * left / event.duration) + '%' }} /></span></div>}
     <span className="life">{left ?? '∞'} <i className="fa-solid fa-hourglass" /></span>
     {gm && <div className="portrait-actions">

@@ -44,10 +44,9 @@ export function CarouselSettingsWindow({ open, onClose }: WindowProps) {
   return <SettingsWindow title="Carrossel de combate" icon="users" navigationLabel="Configurações do carrossel"
     open={open} onClose={() => { clear(); onClose(); }} sections={carouselSections} icons={carouselIcons} groups={carouselGroups}
     section={section} onSection={setSection} scope="Só para mim" {...reset}>
-    {open && <>
-      <p className="hint">As alterações são aplicadas imediatamente ao carrossel. Só afetam este computador.</p>
-      <div className="vtt-settings-fields"><DockPreferenceFields {...preferences} section={section} /></div>
-    </>}
+    {open && <div className="window-settings carousel-settings">
+      <DockPreferenceFields {...preferences} section={section} />
+    </div>}
   </SettingsWindow>;
 }
 
