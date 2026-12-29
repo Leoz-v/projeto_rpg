@@ -28,7 +28,7 @@ describe('Tidy inventory item inspection', () => {
   it('shares alternate chat prose but never the true identity from a concealed GM view', () => {
     const definition = ItemSchema.parse({ id: 'sword', name: 'Sword', kind: 'gear', description: 'Private crafting details', chatDescription: 'A brilliant sword' });
     const data = toTidyItemSheetData('a', { ...line, kind: 'gear' }, { definition }, undefined);
-    expect(itemSheetChatMessage(data)).toBe('Item: Sword\n\nA brilliant sword');
+    expect(itemSheetChatMessage(data)).toBe('Item: Sword\n\nSintonia: Necessária\n\nA brilliant sword');
     expect(itemSheetChatMessage(data, { identified: false, name: 'Lâmina antiga', description: 'Metal escuro' })).toBe('Item: Lâmina antiga\n\nMetal escuro');
     expect(itemSheetChatMessage({ name: 'Sword', description: 'Public description', chatDescription: ' ' })).toBe('Item: Sword\n\nPublic description');
   });
@@ -45,7 +45,7 @@ describe('Tidy inventory item inspection', () => {
     const item = toTidyItemSheetData('a', {...line, name:'Copy'}, metadata, undefined);
     expect(item).toMatchObject({ name:'Copy', description:'**Copy**', image:metadata.image });
     expect(toTidyItemSheetData('a', {...line, unidentifiedDescription:'Unknown'}, metadata, undefined).image).toBeUndefined();
-    expect(itemSheetChatMessage(item)).toBe('Item: Copy\n\n**Copy**');
+    expect(itemSheetChatMessage(item)).toBe('Item: Copy\n\nSintonia: Necessária\n\n**Copy**');
     expect(item.chatDescription).toBeUndefined();
     expect(definition.description).toBe('Catalog');
   });

@@ -204,7 +204,10 @@ export const RollAgainstSchema = z
 
 export const NameSchema = z.string().min(1).max(100);
 export const LabelSchema = z.string().min(1).max(100);
-export const ChatTextSchema = z.string().min(1).max(2000);
+// The first paragraph identifies a public description snapshot. As with
+// ordinary messages, the content never grants authority over a character.
+export const ChatTextSchema = z.string().min(1).max(32_000).refine(text =>
+  text.length <= 2000 || /^(?:Magia|Item|Característica): [^\r\n]{1,256}\r?\n\r?\n\S/u.test(text));
 /** Mapas têm de 1 a 200 células por lado. */
 export const MapCellsSchema = z.int().min(1).max(MAX_MAP_CELLS);
 /** Pixels da imagem de fundo por célula do grid. */

@@ -1,6 +1,7 @@
-import { itemDescriptionChatMessage } from './features/item-description-chat';
+import { chatFields, itemDescriptionChatMessage } from './features/item-description-chat';
+import { itemSchool } from './sheets/item/item-presentation';
 import type { ProjetoRpgDerivedSheet, TidySpellPresentation } from './host-api';
-import { nameOf } from './labels';
+import { ABILITY_LABEL, damageLabel, nameOf } from './labels';
 import { spellCastingTiming } from '../../spell-casting-fields';
 
 type Spellcasting = ProjetoRpgDerivedSheet['spellcasting'];
@@ -153,11 +154,22 @@ export function spellDescription(details: Readonly<Record<string, string>> | und
   return details?.['spell:' + spellId] ?? details?.[spellId];
 }
 
-/** The native Host message limit is 2000 UTF-16 code units. This is an
- * ordinary description, not a cast, roll, spell-slot spend, or private note. */
+/** Public spell metadata only. Never include private block notes or inventory. */
 export function spellChatMessage(row: Pick<SpellbookRow, 'name' | 'level'>, metadata: TidySpellPresentation | undefined, description: string | undefined): string {
   const level = row.level === undefined ? '' : row.level === 0 ? 'Truque' : row.level + 'º círculo';
-  const timing = [level, metadata?.castingTime, metadata?.range, metadata?.components].filter(Boolean).join(' · ');
+  const actions = metadata?.resolutions ?? [];
+  const saves = new Set(actions.flatMap(({ saveAbility }) => saveAbility && Object.hasOwn(ABILITY_LABEL, saveAbility)
+    ? [ABILITY_LABEL[saveAbility as keyof typeof ABILITY_LABEL].long] : []));
+  const formulas = new Set(actions.flatMap(({ formula }) => formula ? [formula] : []));
+  const timing = chatFields({
+    Nível: level, Escola: itemSchool(metadata?.school)?.label ?? metadata?.school,
+    Conjuração: metadata?.castingTime, Alcance: metadata?.range, Área: metadata?.target,
+    Duração: metadata?.duration, Componentes: metadata?.components,
+    Salvaguarda: [...saves].join(' / '),
+    Fórmula: [...formulas].join(' / '),
+    'Tipo de dano': metadata?.damageTypes?.map(damageLabel).join(', '),
+    Requisitos: [metadata?.concentration && 'Concentração', metadata?.ritual && 'Ritual'].filter(Boolean).join(' · '),
+  });
   return itemDescriptionChatMessage(`Magia: ${row.name}`, timing, metadata?.chatDescription?.trim() || description);
 }
 

@@ -185,12 +185,11 @@ it('uses the druid draft controls for class rows and treats always-prepared gran
 it('builds a bounded plain-text spell reference from actual Host data', () => {
   const row = { name: 'Healing Word', level: 1 };
   expect(spellChatMessage(row, { castingTime: 'Bonus Action', range: '60 feet' }, 'Restores hit points.')).toBe(
-    'Magia: Healing Word\n\n1º círculo · Bonus Action · 60 feet\n\nRestores hit points.',
+    'Magia: Healing Word\n\nNível: 1º círculo\nConjuração: Bonus Action\nAlcance: 60 feet\n\nRestores hit points.',
   );
-  expect(spellChatMessage(row, { chatDescription: 'Short text' }, 'Long text')).toBe('Magia: Healing Word\n\n1º círculo\n\nShort text');
+  expect(spellChatMessage(row, { chatDescription: 'Short text' }, 'Long text')).toBe('Magia: Healing Word\n\nNível: 1º círculo\n\nShort text');
   expect(spellChatMessage({name: 'Unknown', level: undefined}, undefined, undefined)).toBe('Magia: Unknown');
   const large = spellChatMessage(row, undefined, '✨'.repeat(2100));
-  expect(large.length).toBe(2000);
-  expect(large.endsWith('…')).toBe(true);
+  expect(large.endsWith('✨'.repeat(2100))).toBe(true);
   expect(large).not.toContain('undefined');
 });

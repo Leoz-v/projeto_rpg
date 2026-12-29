@@ -1,8 +1,33 @@
-import { InlineSheetProse, SheetProse } from './SheetProse';
-import { Fragment, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { SheetProse } from './SheetProse';
+import { ruleText } from '../../../components/RuleText';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { TidyConditionReference } from '../host-api';
-import { descriptionReferences } from '../features/description-references';
+import { compileReferences } from '../features/description-references';
 import { inlineRolls, type InlineDescriptionRoll } from '../../../../../shared/protocol/inline-rolls';
+
+const ConditionPreviewState = createContext<{
+  openId: string | null;
+  targetId: string;
+  onShow: (event: MouseEvent<HTMLButtonElement>, reference: TidyConditionReference) => void;
+} | null>(null);
+
+function ConditionReferenceButton({ reference, label }: { reference: TidyConditionReference; label: string }) {
+  const state = useContext(ConditionPreviewState);
+  const expanded = state?.openId === reference.id;
+  return (
+    <button
+      type="button"
+      className="content-link tidy-condition-reference"
+      title={reference.name}
+      aria-label={`${label} · Consultar condição`}
+      aria-expanded={expanded}
+      aria-controls={expanded ? state.targetId : undefined}
+      onClick={event => state?.onShow(event, reference)}
+    >
+      <i className="fas fa-book" aria-hidden="true" /> {label}
+    </button>
+  );
+}
 
 function InlineRollButton({ action, request }: { action: InlineDescriptionRoll; request: (marker: string) => Promise<string | null> }) {
   const pending = useRef(false);
@@ -33,6 +58,9 @@ function InlineRollButton({ action, request }: { action: InlineDescriptionRoll; 
   </>;
 }
 
+const protectInlineRollRanges = (source: string) =>
+  inlineRolls(source).map(action => ({ start: action.offset, end: action.offset + action.marker.length }));
+
 /** Host dictionaries replace Foundry enrichers; description content stays React text. */
 export function ItemReferenceDescription({ text, conditions, rollDescription, rollMarkers, lineParagraphs = false }: {
   text: string;
@@ -50,28 +78,25 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
     if (selected) headingRef.current?.focus();
   }, [selected]);
 
-  const seen = new Set<string>();
-  const show = (event: MouseEvent<HTMLButtonElement>, reference: TidyConditionReference) => {
+  const onShow = useCallback((event: MouseEvent<HTMLButtonElement>, reference: TidyConditionReference) => {
     triggerRef.current = event.currentTarget;
-    setOpenId(reference.id);
-    if (openId === reference.id) headingRef.current?.focus();
-  };
+    setOpenId(current => {
+      if (current === reference.id) headingRef.current?.focus();
+      return reference.id;
+    });
+  }, []);
   const close = () => {
     setOpenId(null);
     triggerRef.current?.focus();
   };
-  const button = (reference: TidyConditionReference, label: string, key: number | string) =>
-    <button key={key} type="button" className="content-link tidy-condition-reference" title={reference.name}
-      aria-label={`${label} · Consultar condição`} aria-expanded={openId === reference.id} aria-controls={openId === reference.id ? targetId : undefined}
-      onClick={event => show(event, reference)}>
-      <i className="fas fa-book" aria-hidden="true" /> {label}
-    </button>;
-  const prose = (value: string) => descriptionReferences(value, conditions ?? []).map((part, i) => {
-    if (!part.reference) return part.text;
-    seen.add(part.reference.id);
-    return button(part.reference, part.text, i);
-  });
-  const richText = (paragraph: string) => {
+
+  const findConditions = useMemo(() => compileReferences(conditions ?? []), [conditions]);
+  const richText = useCallback((paragraph: string) => {
+    const prose = (value: string) => findConditions(value).map((part, i) =>
+      part.reference
+        ? <ConditionReferenceButton key={i} reference={part.reference} label={part.text} />
+        : <Fragment key={i}>{ruleText(part.text, 'sheet')}</Fragment>,
+    );
     let offset = 0;
     const actions = inlineRolls(paragraph).filter(action => !rollMarkers || rollMarkers.has(action.marker)).map(action => {
       const before = paragraph.slice(offset, action.offset);
@@ -81,16 +106,21 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
       </Fragment>;
     });
     return <>{actions}{prose(paragraph.slice(offset))}</>;
-  };
-  const renderLine = (paragraph: string) => <InlineSheetProse value={paragraph} renderText={richText}
-    protectedRanges={inlineRolls(paragraph).map(action => ({ start: action.offset, end: action.offset + action.marker.length }))}/>;
-  for (const part of descriptionReferences(text, conditions ?? [])) if (part.reference) seen.add(part.reference.id);
-  const remaining = conditions?.filter(condition => !seen.has(condition.id)) ?? [];
+  }, [findConditions, rollMarkers, rollDescription]);
 
-  return <>
-    {text.trim() ? <SheetProse value={text} renderLine={renderLine} lineParagraphs={lineParagraphs}/> : 'Sem descrição cadastrada.'}
+  const remaining = useMemo(() => {
+    if (!conditions?.length) return [];
+    const seen = new Set<string>();
+    for (const part of findConditions(text)) if (part.reference) seen.add(part.reference.id);
+    return conditions.filter(condition => !seen.has(condition.id));
+  }, [text, conditions, findConditions]);
+
+  const previewState = useMemo(() => ({ openId, targetId, onShow }), [openId, targetId, onShow]);
+
+  return <ConditionPreviewState.Provider value={previewState}>
+    {text.trim() ? <SheetProse value={text} renderText={richText} protectRanges={protectInlineRollRanges} lineParagraphs={lineParagraphs}/> : 'Sem descrição cadastrada.'}
     {remaining.length > 0 && <div className="tidy-condition-references"><span>Condições: </span>
-      {remaining.map(reference => button(reference, reference.name, reference.id))}
+      {remaining.map(reference => <ConditionReferenceButton key={reference.id} reference={reference} label={reference.name} />)}
     </div>}
     {selected && <aside id={targetId} className="tidy-condition-preview" aria-label={selected.name}>
       <div className="flexrow">
@@ -102,5 +132,5 @@ export function ItemReferenceDescription({ text, conditions, rollDescription, ro
       <p>{selected.summary}</p>
       <small>Glossário de Regras · SRD 5.2.1</small>
     </aside>}
-  </>;
+  </ConditionPreviewState.Provider>;
 }

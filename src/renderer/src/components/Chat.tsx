@@ -11,6 +11,7 @@ import { ChatAuthor, chatAuthors } from './ChatAuthor';
 import { ChatHistory } from './ChatHistory';
 import { useChatEffects } from './use-roll-effects';
 import { ChatComposer } from './ChatComposer';
+import { ChatReader } from './ChatInline';
 import { ChatMessage } from './ChatText';
 import { RollOutcome } from './RollOutcome';
 import { type RollPart, rollParts } from './roll-parts';
@@ -469,6 +470,8 @@ interface ChatProps {
 
 export function Chat(props: ChatProps) {
   const { state, viewer } = props;
+  const reader = useMemo(() => ({ campaignId: state.campaign.id, playerId: viewer.playerId }),
+    [state.campaign.id, viewer.playerId]);
   const reveal = props.diceReveal ?? immediateReveal;
   const awaitingDice = useSyncExternalStore(reveal.subscribe, reveal.snapshot);
   const chat = useChatEffects(state.chat, props.chatFrom, awaitingDice, props.visible);
@@ -490,7 +493,9 @@ export function Chat(props: ChatProps) {
       </h2>
       {error && <p className="error" role="alert">{error}</p>}
       {/* Ao limpar, descarte também as páginas em trânsito, preservando o rascunho. */}
-      <Conversation key={state.campaign.id + ':' + String(props.chatEpoch ?? 0) + (state.chat.length ? ':log' : ':empty')} {...props} awaitingDice={awaitingDice} />
+      <ChatReader.Provider value={reader}>
+        <Conversation key={state.campaign.id + ':' + String(props.chatEpoch ?? 0) + (state.chat.length ? ':log' : ':empty')} {...props} awaitingDice={awaitingDice} />
+      </ChatReader.Provider>
       <ChatComposer campaignId={state.campaign.id} playerId={viewer.playerId} />
     </section>
   );

@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { chatAuthors } from './ChatAuthor';
+import { lineExcerpt } from './ChatInline';
 import { ChatMessage } from './ChatText';
+import { applyProseFormat, proseShortcut } from './prose-format';
 import { itemDescriptionChatMessage, itemSheetChatMessage } from '../tidy/quadrone/features/item-description-chat';
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMessage, { text }));
@@ -88,4 +90,88 @@ describe('chat presentation', () => {
     expect(html).toContain('class="rule-value">2d6+4');
     expect(html).not.toContain('roll-outcome');
   });
+});
+
+it('renders labeled spell facts, local conditions and explicit rolls without activating quoted or hidden examples', () => {
+  const html = render('Magia: Névoa\n\nNível: 2º círculo\nDuração: 1 minuto\n\nO alvo fica Cego. Dano de fogo. **[[/gr 2d6]]{Dano}**');
+  expect(html).toContain('<dt>Duração</dt>');
+  expect(html).toContain('Consultar condição');
+  expect(html).toContain('Rolar em segredo para o mestre');
+  expect(html).toContain('data-damage="fire"');
+  const hidden = render('||[[/r 1d20]]|| e `[[/r 1d8]]`');
+  expect(hidden).toContain('Revelar spoiler');
+  expect(hidden).not.toContain('chat-inline-roll');
+  expect(hidden).not.toContain('1d20');
+});
+
+it('keeps table values inert, pads short GFM rows, and preserves malformed tables as prose', () => {
+  const html = render('| d6 | Efeito |\n| --- | --- |\n| 1 | **Cura** 1d4 |\n| Linha incompleta |');
+  expect(html).toContain('<table>');
+  expect(html).toContain('<strong>Cura</strong>');
+  expect(html).toContain('<td>Linha incompleta</td><td></td>');
+  const malformed = render('| Coluna | Efeito |\n| --- |\n| 1 | Texto |');
+  expect(malformed).not.toContain('<table>');
+  expect(malformed).toContain('| Coluna | Efeito |');
+});
+
+it('disallows markdown links, autolinks, images and setext headings while preserving dividers', () => {
+  const html = render('[clique](https://example.com) https://example.com ![alt](https://example.com/a.png)\nAlguma linha\n---');
+  expect(html).not.toContain('<a ');
+  expect(html).not.toContain('<img');
+  expect(html).toContain('clique');
+  expect(html).toContain('<hr/>');
+  expect(html).not.toContain('<h5');
+});
+
+it('keeps spoilers opaque in emphasis, table cells and compact roll labels', () => {
+  const html = render('**Pista ||segredo||** ~~`[[/r 1d20]]`~~\nDado | Pista\n:---: | ---:\n1 | ||segredo|| e `A|B`');
+  expect(html.match(/Revelar spoiler/g)).toHaveLength(2);
+  expect(html).not.toContain('segredo');
+  expect(html).not.toContain('chat-inline-roll');
+  expect(html).toContain('<code>A|B</code>');
+  expect(html).toContain('text-align:right');
+  expect(render('Item: ||segredo||\n\nDano: 1d8')).not.toContain('segredo');
+});
+
+it('rolls the complete formula and never silently drops a modifier', () => {
+  const html = render('Item: Espada\n\nRaridade: Raro\nDano: 2d6 + 1d4 − 2 Cortante\nVersátil: d10 + FOR\nCargas: 2 / 3');
+  expect(html.match(/class="chat-inline-roll"/g)).toHaveLength(1);
+  expect(html).toContain('Espada · Dano · 2d6+1d4-2');
+  expect(html).toContain('data-damage="slashing"');
+  expect(html).toContain('FOR');
+  const choices = render('Magia: Faísca\n\nFórmula: 2d6 / d8 + 4');
+  expect(choices.match(/class="chat-inline-roll"/g)).toHaveLength(2);
+  expect(choices).toContain('1d8+4');
+  expect(html.match(/data-filled="true"/g)).toHaveLength(2);
+  expect(html).toContain('data-filled="false"');
+});
+
+it('keeps the introduction readable and separates higher-level effects in long spell cards', () => {
+  const html = render('Magia: Névoa\n\nNível: 2º círculo\nEscola: Ilusão\n\n**Efeito.** As criaturas ficam Cegas. ||' + 'segredo '.repeat(80) + '||\n\n**Em círculos superiores.** Some 1d6.');
+  expect(html).toContain('<strong>Efeito.</strong>');
+  expect(html).toContain('Consultar condição');
+  expect(html).not.toContain('segredo');
+  expect(html).toContain('Ler descrição completa');
+  expect(html).toContain('<summary>Em círculos superiores</summary>');
+});
+
+it('renders fenced code blocks literally, keeps plain fast-path highlighting, and preserves underscore emphasis on excerpt', () => {
+  const plain = render('Turno 12. Role 2d6 para iniciativa.');
+  expect(plain).toContain('<p>Turno 12. Role <span data-rule="dice" class="rule-value">2d6</span> para iniciativa.</p>');
+
+  const fenced = render('```\n||segredo|| [[/r 1d20]]\n```');
+  expect(fenced).toContain('<pre><code>||segredo|| [[/r 1d20]]');
+  expect(fenced).not.toContain('chat-inline-roll');
+  expect(fenced).not.toContain('Revelar spoiler');
+
+  const cut = lineExcerpt('Inicio __' + 'palavra '.repeat(45) + '__ fim', 60);
+  expect(cut).toBe('Inicio ');
+});
+
+it('shares textarea prose formatting and shortcuts consistently', () => {
+  expect(applyProseFormat('**texto**', 2, 7, 'italic')).toEqual({ value: '***texto***', start: 3, end: 8 });
+  expect(applyProseFormat('- Luz\n- Nevoeiro', 0, 14, 'bullet').value).toBe('Luz\nNevoeiro');
+  expect(applyProseFormat('2d6', 0, 3, 'secret-roll')).toEqual({ value: '[[/gr 2d6]]', start: 6, end: 9 });
+  expect(proseShortcut({ key: 'b', code: 'KeyB', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false })).toBe('bold');
+  expect(proseShortcut({ key: 'x', code: 'KeyX', ctrlKey: true, metaKey: false, altKey: false, shiftKey: true })).toBe('strike');
 });

@@ -6,7 +6,7 @@ import { ItemReferenceDescription } from './components/ItemReferenceDescription'
 import { formatProse } from './components/SheetProseEditor';
 import { SheetProse, plainSheetProse, InlineSheetProse } from './components/SheetProse';
 it('renders safe presentation primitives and copies without syntax', () => {
-  const value = '# Lore\n\n**Bold** and *italic*\n- First\n- Second\n1. One\n2. Two\n<img src=x onerror=x> @UUID[x]';
+  const value = '# Lore\n\n**Bold** and *italic*\n- First\n- Second\n1. One\n2. Two\n\n<img src=x onerror=x> @UUID[x]';
   const html = renderToStaticMarkup(createElement(SheetProse, { value }));
   expect(html).toContain('<h4');
   expect(html).toContain('<strong>Bold</strong>');
@@ -75,4 +75,27 @@ it('presents native spell lines as distinct paragraphs without changing the sour
   expect(spell).toContain('<strong>Second paragraph.</strong>');
   expect(spell).toContain('<ul><li>One</li><li>Two</li></ul>');
   expect(plainSheetProse(value)).toContain('First paragraph.\nSecond paragraph.');
+});
+
+it('renders a sheet table with the same inline formatting as the description', () => {
+  const source = formatProse('', 0, 0, 'table').value.replace('Texto', '**Cura**');
+  const html = renderToStaticMarkup(createElement(SheetProse, {value:source}));
+  expect(html).toContain('<th scope="col">Efeito</th>');
+  expect(html).toContain('<td><strong>Cura</strong></td>');
+  const plain = plainSheetProse(source);
+  expect(plain).toContain('d6\tEfeito\n1–3\tCura');
+  expect(plain).not.toContain('---');
+});
+
+it('renders fenced code, nested lists and multi-paragraph quotes, and strips links/underscores in plain text', () => {
+  const source = '```\nnota_literal\n```\n\n- Pai\n  - Filho\n\n> Primeiro\n>\n> Segundo\n\n[Guia](https://example.com) _ênfase_ snake_case';
+  const html = renderToStaticMarkup(createElement(SheetProse, { value: source }));
+  expect(html).toContain('<pre><code>nota_literal');
+  expect(html).toContain('<ul><li>Pai<ul><li>Filho</li></ul></li></ul>');
+  expect(html).toContain('<blockquote><p style="white-space:pre-wrap">Primeiro</p><p style="white-space:pre-wrap">Segundo</p></blockquote>');
+  expect(html).not.toContain('<a ');
+  const plain = plainSheetProse(source);
+  expect(plain).toContain('nota_literal');
+  expect(plain).not.toContain('```');
+  expect(plain).toContain('Guia ênfase snake_case');
 });

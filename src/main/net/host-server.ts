@@ -209,7 +209,18 @@ export class HostServer {
         return;
       case 'ChatHistoryRequest': {
         const { before, limit } = message.payload;
-        this.send(peer, { type: 'ChatHistory', replyTo: message.id, payload: this.options.session.chatHistory(peer.playerId, before, limit) });
+        const page = this.options.session.chatHistory(peer.playerId, before, limit);
+        // History replies travel in one frame. Keep the contiguous tail and
+        // let the existing "older messages" cursor fetch the rest.
+        let bytes = 512; // envelope, ids and array delimiters
+        let start = page.entries.length;
+        while (start > 0) {
+          bytes += Buffer.byteLength(JSON.stringify(page.entries[start - 1])) + 1;
+          if (bytes > MAX_FRAME_BYTES) break;
+          start--;
+        }
+        const payload = { from: page.from + start, entries: page.entries.slice(start) };
+        this.send(peer, { type: 'ChatHistory', replyTo: message.id, payload });
         return;
       }
       case 'Ping':

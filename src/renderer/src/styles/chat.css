@@ -75,9 +75,12 @@
 .manual:not(.secret) .chat-author strong { color: var(--dye); }
 .manual:not(.secret) .chat-author small { color: #66523e; }
 
-.chat-text { line-height: 1.45; overflow-wrap: anywhere; }
+.chat-text { line-height: 1.5; overflow-wrap: anywhere; }
 .chat-text :is(p, ul, ol, blockquote) { margin: 0; white-space: pre-wrap; }
 .chat-text :is(ul, ol) { padding-left: 1.2em; }
+.chat-text li + li, .chat-text li > :is(ul, ol) { margin-top: .2em; }
+.chat-text :is(h4,h5,h6) { margin: .5em 0 .2em; color: var(--accent); }
+.chat-text hr { border: 0; border-top: 1px solid var(--edge); }
 .chat-text li::marker { color: var(--accent); }
 .chat-text blockquote {
   border-left: 2px solid var(--brass);
@@ -85,6 +88,7 @@
   font-style: italic;
   color: #e4d6bf;
 }
+.chat-text blockquote p + p { margin-top: .4em; }
 .chat-text code, .chat-text .rule-value {
   color: var(--crit);
   background: #100e0c80;
@@ -92,23 +96,57 @@
   border-radius: 3px;
   font-variant-numeric: tabular-nums;
 }
-.rule-value { font-weight: 600; }
+.chat-text pre {
+  margin: .35em 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #100e0c99;
+  border: 1px solid var(--edge);
+  overflow-x: auto;
+  white-space: pre;
+}
+.chat-text pre code { background: transparent; padding: 0; border-radius: 0; }
+.rule-value { font-weight: 600; white-space: nowrap; }
+.rule-term { font-weight: 600; }
 .shared-rule {
   margin-top: 8px;
-  background: linear-gradient(115deg, #d9984520, transparent 95px), #24262e;
+  --rule-accent: var(--accent);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--rule-accent) 13%, transparent), transparent 120px), #24262e;
+  overflow-wrap: anywhere;
   border-block: 1px solid var(--edge);
-  border-left: 3px solid var(--brass);
+  border-left: 3px solid var(--rule-accent);
   padding: 12px 14px;
 }
+.shared-rule[data-rarity="Incomum"] { --rule-accent: #74cd9e; }
+.shared-rule[data-rarity="Raro"] { --rule-accent: #7fbcfa; }
+.shared-rule[data-rarity="Muito raro"] { --rule-accent: #c49bf5; }
+.shared-rule[data-rarity="Lendário"], .shared-rule[data-rarity="Artefato"] { --rule-accent: #ffbf5e; }
+.rule-header { display: flex; align-items: center; gap: 9px; }
+.rule-header::before { content: ""; order: 1; flex: 1; border-top: 1px solid var(--edge); }
+.rule-badge { order: 2; font-size: .86rem; font-weight: 600; color: var(--rule-accent); }
+.rule-school { font-style: italic; color: #d4cbbd; }
+.rule-fields { margin: 10px 0 0; font-size: .92rem; line-height: 1.4; }
+.rule-fields > div { display: grid; grid-template-columns: 39% minmax(0, 1fr); gap: 9px; padding-block: 3px; }
+.rule-fields dt { color: var(--muted); }
+.rule-fields dd { margin: 0; color: var(--text); }
+.rule-fields dd .rule-value { color: var(--crit); white-space: normal; }
+.rule-fields [data-rule="action"] { color: #dcc5ff; }
+.rule-charges, .rule-charges > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.rule-charges { gap: 8px; font-variant-numeric: tabular-nums; }
+.rule-charges i { width: 8px; height: 8px; border: 1px solid var(--rule-accent); border-radius: 50%; }
+.rule-charges i[data-filled=true] { background: var(--rule-accent); }
+.rule-upgrade { margin-top: 10px; border-top: 1px solid var(--edge); padding-top: 8px; }
+.rule-upgrade summary { cursor: pointer; color: var(--crit); font-weight: 600; font-size: .93rem; }
+.shared-rule .rule-upgrade .rules-text { margin: 0; border: 0; }
 .shared-rule .rule-kind {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  color: var(--rule-accent);
   font-weight: 600;
   font-size: .84rem;
 }
-.shared-rule h3 { margin: 5px 0; font: 1.55rem/1.1 var(--display); color: var(--text); }
+.shared-rule h3 { margin: 5px 0; font: 1.55rem/1.15 var(--display); color: var(--text); }
 .rule-source { color: #d4cbbd; font-size: .9rem; line-height: 1.35; white-space: pre-wrap; }
 .rules-text { font-size: .96rem; padding: 10px 0 0; }
 .chat-text.rules-text > * + * { margin-top: .6em; }
@@ -117,7 +155,6 @@
 .rules-text :is(h5, h6) { font-size: .94rem; }
 .rules-text hr { border: 0; border-top: 1px solid var(--edge); }
 .shared-rule .rules-text { margin-top: 10px; border-top: 1px solid var(--edge); }
-.rule-preview { max-height: 11rem; overflow: hidden; mask-image: linear-gradient(black 83%, transparent); }
 .shared-rule button.link { margin-top: 10px; }
 
 /* O resultado pertence à jogada ou ao alvo, nunca ao bloco inteiro. */
@@ -178,7 +215,7 @@
 .format-actions button { background: transparent; border: none; color: var(--muted); font-size: 1rem; }
 .format-actions .quote-mark { font: bold 1.5rem/1 Georgia, serif; padding-top: 7px; }
 .format-actions button:hover { color: var(--accent); background: var(--raised); }
-.format-actions button i { font: italic bold 1.1rem Georgia, serif; }
+.format-actions button i:not(.fa-solid) { font: italic bold 1.1rem Georgia, serif; }
 .format-actions button code { font-size: .85rem; }
 .composer [type="submit"] { background: var(--gilt); color: var(--bg); border-radius: 50%; }
 .jump-to-chat {
@@ -193,3 +230,56 @@
   font-size: .92rem;
 }
 .jump-to-chat svg { rotate: 90deg; }
+
+.chat [data-rule="armor"], .chat [data-rule="dc"] { color: #a8d7fc; }
+.chat [data-rule="positive"] { color: var(--ok); }
+.chat [data-rule="negative"] { color: var(--error); }
+.chat [data-rule="action"] { color: #dcc5ff; }
+.chat [data-damage] { color: #ffcb91; }
+.chat [data-damage="fire"] { color: #ff9b78; }
+.chat [data-damage="cold"], .chat [data-damage="lightning"] { color: #8edafe; }
+.chat [data-damage="poison"], .chat [data-damage="acid"] { color: #adde91; }
+.chat [data-damage="psychic"], .chat [data-damage="necrotic"] { color: #d7adff; }
+.chat [data-damage] i { font-size: .78em; }
+.chat :is(.chat-inline-roll,.chat-spoiler,.rule-condition) {
+  display: inline; font: inherit; padding: 1px 5px; border-radius: 4px; white-space: normal;
+  overflow-wrap: anywhere; text-align: left; color: var(--crit); background: #16151b; border: 1px solid var(--brass);
+}
+.chat .chat-inline-roll { font-weight: 600; font-variant-numeric: tabular-nums; padding-inline: 6px; }
+.chat .chat-inline-roll i { margin-right: 5px; font-size: .84em; }
+.chat .chat-inline-roll:disabled { cursor: default; opacity: .8; }
+.chat .rule-condition { padding: 0; background: transparent; color: #bcdafa; border: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+.chat .rule-definition { display: block; font-size: .9rem; margin: 6px 0; padding: 8px; background: var(--bg); border-left: 2px solid #bcdafa; color: var(--text); font-weight: normal; }
+.chat .chat-spoiler { color: var(--muted); border-color: var(--edge); }
+.chat .chat-spoiler[aria-expanded=true] { color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .chat .chat-spoiler[aria-expanded=true] { animation: reveal-spoiler 140ms ease-out; }
+}
+@keyframes reveal-spoiler { from { opacity: .35; } }
+.chat :is(.chat-inline-roll,.rule-condition,.chat-spoiler):hover { color: white; background: var(--accent-soft); }
+.prose-table { max-width: 100%; overflow-x: auto; }
+.prose-table table { border-collapse: collapse; width: 100%; text-align: left; font-size: .94em; }
+.prose-table :is(td,th) { padding: .36em .55em; vertical-align: top; min-width: 3em; overflow-wrap: anywhere; }
+.prose-table th { font-weight: 600; text-align: left; border-bottom: 1px solid currentColor; }
+.prose-table tr:nth-child(even) { background: color-mix(in srgb,currentColor 6%,transparent); }
+.chat .prose-table th { color: var(--accent); }
+.chat .composer { position: relative; }
+.chat .format-actions { flex-wrap: wrap; min-width: 0; }
+.chat .chat-tools {
+  position: absolute; bottom: 44px; right: 6px; z-index: 3; width: min(238px, 96%);
+  padding: 5px; background: var(--raised); border: 1px solid var(--field-border);
+  border-radius: 9px; box-shadow: 0 8px 24px #0008; max-height: 45vh; overflow: auto;
+}
+.chat .chat-tools button {
+  width: 100%; display: flex; justify-content: space-between; padding: 0 9px;
+  color: var(--text); font-size: .93rem; gap: 4px;
+}
+.chat .chat-tools button:is(:hover, :focus-visible), .chat-more button[data-preview=true] {
+  background: var(--accent-soft); color: var(--accent);
+}
+.chat .chat-tools button[aria-pressed] { border-top: 1px solid var(--edge); margin-top: 3px; color: var(--accent); }
+.chat-tools kbd { font: inherit; font-size: .8rem; color: var(--muted); }
+.chat .chat-preview {
+  grid-column: 1 / -1; overflow: auto; max-height: 24vh; padding: 6px;
+  border-bottom: 1px solid var(--edge); overflow-wrap: anywhere;
+}

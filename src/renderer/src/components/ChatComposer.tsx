@@ -1,17 +1,30 @@
-import { type SyntheticEvent, type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useId, useRef, useState } from 'react';
 import { sendIntent } from '../store/table';
 import { DiceTray } from './DiceTray';
 import { Icon } from './Icon';
 import { createNativeDicePreferences } from '../dice/native/table-preferences';
 
 import { parseChatInput } from './chat-command';
+import { ChatMessage } from './ChatText';
+import { applyProseFormat, proseShortcut, type ProseFormat } from './prose-format';
 
-const tools = [
-  { label: 'Negrito', mark: '**', face: <b>N</b> },
-  { label: 'Itálico', mark: '*', face: <i>I</i> },
-  { label: 'Código', mark: '`', face: <code>&lt;/&gt;</code> },
-  { label: 'Citação', mark: '> ', face: <span className="quote-mark">“</span> },
-  { label: 'Lista', mark: '- ', face: <Icon name="list" /> },
+const tools: readonly { label: string; format: ProseFormat; face: ReactNode }[] = [
+  { label: 'Negrito', format: 'bold', face: <b>N</b> },
+  { label: 'Itálico', format: 'italic', face: <i>I</i> },
+  { label: 'Código', format: 'code', face: <code>&lt;/&gt;</code> },
+  { label: 'Citação', format: 'quote', face: <span className="quote-mark">“</span> },
+  { label: 'Lista', format: 'bullet', face: <Icon name="list" /> },
+];
+
+const extraTools: readonly { label: string; format: ProseFormat; shortcut?: string }[] = [
+  { label: 'Tachado', format: 'strike', shortcut: 'Ctrl+Shift+X' },
+  { label: 'Título', format: 'heading', shortcut: 'Ctrl+Alt+1' },
+  { label: 'Lista numerada', format: 'numbered', shortcut: 'Ctrl+Shift+7' },
+  { label: 'Separador', format: 'divider' },
+  { label: 'Tabela', format: 'table' },
+  { label: 'Rolagem pública', format: 'roll' },
+  { label: 'Rolagem secreta', format: 'secret-roll' },
+  { label: 'Spoiler', format: 'spoiler' },
 ];
 
 /** O rascunho muda a cada tecla sem renderizar o histórico de novo. */
@@ -20,31 +33,20 @@ export function ChatComposer({ campaignId, playerId }: { campaignId: string; pla
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const toolsId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
 
-  const format = (mark: string) => {
+  const format = (kind: ProseFormat) => {
     const field = box.current;
     if (!field) return;
-    const block = mark.endsWith(' ');
-    const start = block ? input.slice(0, field.selectionStart).lastIndexOf('\n') + 1 : field.selectionStart;
-    const end = field.selectionEnd;
-    const selection = input.slice(start, end);
-    const lines = selection.split('\n');
-    const before = input.slice(0, start);
-    const after = input.slice(end);
-    const boldOnly = mark === '*' && before.endsWith('**') && !before.endsWith('***');
-    const undo = block ? lines.every((line) => line.startsWith(mark))
-      : !boldOnly && before.endsWith(mark) && after.startsWith(mark);
-    const replacement = block
-      ? lines.map((line) => undo ? line.slice(mark.length) : mark + line).join('\n')
-      : undo ? selection.replaceAll(mark + '\n' + mark, '\n')
-        : mark + lines.join(mark + '\n' + mark) + mark;
-    const trim = !block && undo ? mark.length : 0;
-    const inset = !block && !undo ? mark.length : 0;
-    field.setRangeText(replacement, start - trim, end + trim);
+    setMore(false);
+    const next = applyProseFormat(input, field.selectionStart, field.selectionEnd, kind);
+    field.setRangeText(next.value, 0, field.value.length);
     field.focus();
-    field.setSelectionRange(start - trim + inset, start - trim + replacement.length - inset);
-    if (block && start === end) field.setSelectionRange(start + replacement.length, start + replacement.length);
-    setInput(field.value);
+    field.setSelectionRange(next.start, next.end);
+    setInput(next.value);
     setError(null);
   };
 
@@ -74,9 +76,10 @@ export function ChatComposer({ campaignId, playerId }: { campaignId: string; pla
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.nativeEvent.isComposing) return;
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && ['b', 'i'].includes(event.key.toLowerCase())) {
+    const shortcut = proseShortcut(event);
+    if (shortcut) {
       event.preventDefault();
-      format(event.key.toLowerCase() === 'b' ? '**' : '*');
+      format(shortcut);
     } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       void submit();
@@ -87,6 +90,9 @@ export function ChatComposer({ campaignId, playerId }: { campaignId: string; pla
     <>
       <DiceTray busy={busy} onRoll={(command) => void submit(undefined, command)} />
       <form className="composer" onSubmit={(e) => void submit(e)}>
+        {preview && input.trim() && <div className="chat-preview" aria-label="Prévia de formatação" role="region">
+          <ChatMessage text={input.trim()} />
+        </div>}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -105,12 +111,36 @@ export function ChatComposer({ campaignId, playerId }: { campaignId: string; pla
           aria-label="Mensagem"
         />
         <div role="group" aria-label="Formatação" className="format-actions">
-          {tools.map(({ label, mark, face }) => (
-            <button key={mark} type="button" aria-label={label} title={label}
-              onMouseDown={(event) => { event.preventDefault(); }} onClick={() => { format(mark); }}>
+          {tools.map(({ label, format: kind, face }) => (
+            <button key={kind} type="button" aria-label={label} title={label}
+              onMouseDown={(event) => { event.preventDefault(); }} onClick={() => { format(kind); }}>
               {face}
             </button>
           ))}
+          <div className="chat-more" onBlur={e => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setMore(false);
+          }} onKeyDown={e => {
+            if (e.key === 'Escape') { setMore(false); toggle.current?.focus(); }
+            if (more && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+              e.preventDefault();
+              const entries = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.chat-tools button'));
+              const current = entries.findIndex(button => button === document.activeElement);
+              const step = e.key === 'ArrowUp' ? -1 : 1;
+              const index = current < 0 && step < 0 ? entries.length - 1 : (current + step + entries.length) % entries.length;
+              entries[index]?.focus();
+            }
+          }}>
+            <button type="button" ref={toggle} aria-controls={more ? toolsId : undefined} aria-expanded={more} data-preview={preview} aria-label="Mais opções de formatação"
+              title="Mais opções de formatação" onClick={() => { setMore(!more); }}>{preview ? <i aria-hidden="true" className="fa-solid fa-eye" /> : '•••'}</button>
+            {more && <div className="chat-tools" id={toolsId}>
+              {extraTools.map(tool => <button type="button" key={tool.format} onClick={() => { format(tool.format); }}>
+                {tool.label}{tool.shortcut && <kbd>{tool.shortcut}</kbd>}
+              </button>)}
+              <button type="button" aria-pressed={preview} onClick={() => {
+                setPreview(!preview); setMore(false); box.current?.focus();
+              }}>{preview ? 'Ocultar prévia' : 'Mostrar prévia'}</button>
+            </div>}
+          </div>
         </div>
         <button type="submit" disabled={busy || !input.trim()} aria-label="Enviar" title="Enviar (Enter)">
           <Icon name="paper-plane" />

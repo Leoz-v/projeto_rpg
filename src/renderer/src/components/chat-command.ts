@@ -17,7 +17,7 @@ export function parseChatInput(input: string): ChatCommand {
 
   if (!text.startsWith('/')) {
     const parsed = ChatTextSchema.safeParse(text);
-    return parsed.success ? { ok: true, intent: { kind: 'chat.message', data: { text: parsed.data } } } : { ok: false, message: 'Mensagem longa demais (até 2000 caracteres)' };
+    return parsed.success ? { ok: true, intent: { kind: 'chat.message', data: { text: parsed.data } } } : { ok: false, message: 'Mensagem longa demais (até 2000 caracteres ou 32000 em descrições compartilhadas)' };
   }
 
   const [command = '', formula = '', ...rest] = text.split(/\s+/);

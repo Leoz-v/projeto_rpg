@@ -48,7 +48,7 @@ it('shows native declared spell effects in NPC reference windows without indepen
 it('shares the same visible spell metadata from NPC rows and the reference, never block notes', () => {
   const entry: MonsterSpellEntry = {...base, note:'Private block note', action:{id:'quick',name:'Quick magic'},
     activation:'bonus_action', presentation:{...base.presentation,range:'150 feet',chatDescription:'Short public prose'}};
-  expect(npcSpellChatMessage(entry)).toBe('Magia: Fireball\n\n4º círculo · Bonus Action · 150 feet · V, S, M\n\nShort public prose');
+  expect(npcSpellChatMessage(entry)).toBe('Magia: Fireball\n\nNível: 4º círculo\nEscola: Evocação\nConjuração: Bonus Action\nAlcance: 150 feet\nComponentes: V, S, M\nSalvaguarda: Destreza\n\nShort public prose');
   expect(npcSpellChatMessage({...entry,presentation:{...base.presentation,chatDescription:' '}})).toContain('Fire spreads.');
   expect(npcSpellChatMessage(entry)).not.toContain('Private block note');
   expect(npcSpellReference(entry,'token').chatDescription).toBe('Short public prose');
