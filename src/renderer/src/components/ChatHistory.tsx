@@ -40,7 +40,7 @@ function VirtualLog({ log, messages, pending, older, renderEntry, children, onSc
         {rows.getVirtualItems().map((row) => {
           const entry = messages[row.index];
           return (
-            <ol role="presentation" key={row.key} data-index={row.index} ref={rows.measureElement}
+            <ol role="presentation" key={row.key} data-index={row.index} data-entry-id={entry?.id} ref={rows.measureElement}
               style={{ transform: `translateY(${row.start}px)` }}>
               {entry ? renderEntry(entry) : pending[row.index - messages.length]}
             </ol>
