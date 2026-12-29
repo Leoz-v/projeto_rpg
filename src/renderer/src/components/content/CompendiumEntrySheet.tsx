@@ -98,6 +98,10 @@ export function compendiumSheetChatMessage(item: TidyItemSheetData): string {
     ...(typeof d?.castingTime==='string'?{castingTime:d.castingTime}:{}),
     ...(typeof d?.range==='string'?{range:d.range}:{}),
     ...(typeof d?.components==='string'?{components:d.components}:{}),
+    ...(typeof d?.school==='string'?{school:d.school}:{}),
+    ...(typeof d?.duration==='string'?{duration:d.duration}:{}),
+    concentration: d?.concentration === true,
+    ritual: d?.ritual === true,
     ...(item.chatDescription!==undefined?{chatDescription:item.chatDescription}:{}),
   },item.description);
 }

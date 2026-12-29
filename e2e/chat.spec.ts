@@ -53,6 +53,13 @@ test('shared rules, player signatures and formatted messages survive the trip to
   await expect(box).toHaveValue('- Luz\n- Nevoeiro');
   await chat(player).getByRole('button', { name: 'Lista', exact: true }).click();
   await expect(box).toHaveValue('Luz\nNevoeiro');
+  await box.press('Control+Shift+7');
+  await expect(box).toHaveValue('1. Luz\n2. Nevoeiro');
+  await box.press('Control+Shift+8');
+  await expect(box).toHaveValue('- Luz\n- Nevoeiro');
+  await chat(player).getByRole('button', { name: 'Mais opções de formatação' }).click();
+  await chat(player).getByText('Tabela', {exact: true}).click();
+  await expect(box).toHaveValue(/^\| d6 .*\n[^]*- Luz\n- Nevoeiro$/u);
 });
 
 test('resolved saves show opposite outcomes, manual dice stay neutral', async ({ table: { gm, player } }) => {
@@ -134,4 +141,22 @@ test('older pages preserve the reading position and only the GM can clear the sh
   await say(player, 'Nova sessão');
   await expect(log.locator('.entry')).toHaveCount(1);
   await expect(log.getByText('Nova sessão')).toBeInViewport();
+});
+
+test('players can read complete cards, inspect conditions and request their own manual roll', async ({ table: { gm, player } }) => {
+  const feed = chat(player);
+  await say(gm, 'Item: Diário\n\n' + 'A passagem segue para o norte. '.repeat(80) + '\n\nÚltimo trecho.');
+  await feed.getByRole('button', { name: 'Ler descrição completa' }).click();
+  await expect(feed.getByText('Último trecho.')).toBeVisible();
+  await feed.getByRole('button', { name: 'Recolher descrição' }).click();
+  await say(gm, 'Magia: Bruma\n\nNível: 1º círculo\nFórmula: 2d6\n\nO alvo fica Cego. ||Pista secreta||');
+  await expect(feed.getByText('Pista secreta')).toHaveCount(0);
+  await feed.getByRole('button', { name: 'Revelar spoiler' }).click();
+  await expect(feed.getByText('Pista secreta')).toBeVisible();
+  await expect(chat(gm).getByText('Pista secreta')).toHaveCount(0);
+  await feed.getByRole('button', { name: 'Cego', exact: true }).click();
+  await expect(feed.locator('.rule-definition')).toBeVisible();
+  await feed.locator('.chat-inline-roll').click();
+  await expect(chat(gm).locator('.entry.manual code')).toHaveText('2d6');
+  await expect(feed.locator('.entry.manual .chat-author small')).toHaveText('você');
 });

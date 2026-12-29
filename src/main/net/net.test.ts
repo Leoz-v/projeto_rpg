@@ -556,6 +556,20 @@ describe('chat window (note 0047)', () => {
     expect(state.chat.at(-1)).toMatchObject({ kind: 'message', text: 'nova' });
   });
 
+  it('pages large card descriptions by encoded bytes without losing entries', async () => {
+    const { session, url } = await host();
+    for (let i = 0; i < 20; i++) {
+      session.handle(GM.playerId, { kind: 'chat.message', data: { text: `Item: Livro ${i}\n\n` + '星'.repeat(24000) } });
+    }
+    const client = await join(url, 'Ana');
+    const latest = await client.requestChatHistory(20, 20);
+    expect(latest.from).toBeGreaterThan(0);
+    expect(latest.entries.length).toBeGreaterThan(0);
+    const older = await client.requestChatHistory(latest.from, 20);
+    expect(older.from).toBe(0);
+    expect([...older.entries, ...latest.entries]).toEqual(session.state.chat);
+  });
+
   it('delivers more images than the Host queue holds', async () => {
     const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-many-'));
     try {

@@ -348,6 +348,9 @@ describe('intents', () => {
   it('rejects out-of-range values', () => {
     expect(intent('chat.message', { text: '' })).toBe(false);
     expect(intent('chat.message', { text: 'a'.repeat(2001) })).toBe(false);
+    expect(intent('chat.message', { text: 'Magia: Luz\n\n' + 'a'.repeat(12000) })).toBe(true);
+    expect(intent('chat.message', { text: 'Item: Livro\n\n' + 'a'.repeat(32000) })).toBe(false);
+    expect(intent('chat.message', { text: 'Item: ' + 'a'.repeat(2001) })).toBe(false);
     expect(intent('map.create', { name: 'Caverna', width: 201, height: 20 })).toBe(false);
     expect(intent('map.create', { name: 'Caverna', width: 30, height: 20, background: SHA, cellPx: 0 })).toBe(false);
     expect(intent('map.create', { name: 'Caverna', width: 30, height: 20, background: SHA, cellPx: 4097 })).toBe(false);

@@ -17,7 +17,7 @@ import {
   type Intent,
 } from '../../../../shared/protocol';
 import { confirmThen } from '../../store/confirm';
-import { TidyItemSheet, TidySettingsScope, itemSheetChatMessage, type TidyItemDefinitionSaveResult } from '../../tidy';
+import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveResult } from '../../tidy';
 import { EffectStudioButton } from '../effects/EffectStudio';
 import { EntryContextMenu, type ContextMenuItem, type ContextMenuState } from '../EntryContextMenu';
 import { Icon } from '../Icon';
@@ -30,7 +30,7 @@ import {
 } from '../tidy-definition';
 import { BatchContentPublish } from './BatchContentPublish';
 import { CONTENT_EDITORS, ITEM_EDITOR, contentEditorOf, newContentId } from './content-kinds';
-import { nativeReferencePreview, projectPayload } from './CompendiumEntrySheet';
+import { compendiumSheetChatMessage, nativeReferencePreview, projectPayload } from './CompendiumEntrySheet';
 import { sendIntent } from '../../store/table';
 import { ContentSheet, useContentRefs } from './ContentWorkspace';
 import type { ContentRefs } from './references';
@@ -1213,7 +1213,7 @@ export function HomebrewWindow({
             key={itemSheetRecord.id}
             item={itemPreview}
             {...(itemDefinitionPreview ? { definitionPreview: itemDefinitionPreview } : {})}
-            shareDescription={()=>sendIntent({kind:'chat.message',data:{text:itemSheetChatMessage(itemPreview)}})}
+            shareDescription={()=>sendIntent({kind:'chat.message',data:{text:compendiumSheetChatMessage(itemPreview)}})}
             canEdit={false}
             instancePanel={<p className="hint">Definição publicada; somente leitura.</p>}
             onClose={() => {

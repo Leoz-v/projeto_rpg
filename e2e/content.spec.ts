@@ -616,7 +616,7 @@ test('GM publishes a native loot definition and players filter by its category a
   const publicSheet = player.page.getByRole('dialog', { name: 'Jade do Sol', exact: true });
   await expect(publicSheet).toContainText('Lapidação antiga');
   await publicSheet.getByRole('button', { name: 'Compartilhar descrição no chat' }).click();
-  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Jade do Sol\n\nUma joia de jade.' });
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Jade do Sol\n\nRaridade: Raro\n\nUma joia de jade.' });
 });
 
 test('GM publishes a classified consumable and player filters by its declared subtype', async ({ table: { gm, player } }) => {

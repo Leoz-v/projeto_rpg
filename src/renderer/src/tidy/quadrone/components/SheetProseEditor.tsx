@@ -1,7 +1,8 @@
+import { applyProseFormat, proseShortcut, type ProseFormat } from '../../../components/prose-format';
 import { useRef, useState, type TextareaHTMLAttributes } from 'react';
 import { SheetProse } from './SheetProse';
 
-type Format = 'bold' | 'italic' | 'strike' | 'heading' | 'subheading' | 'bullet' | 'numbered' | 'quote' | 'divider' | 'paragraph';
+type Format = Extract<ProseFormat, 'bold' | 'italic' | 'strike' | 'heading' | 'subheading' | 'bullet' | 'numbered' | 'quote' | 'divider' | 'table' | 'paragraph'>;
 const buttons: { format: Format; label: string; icon: string }[] = [
   { format: 'bold', label: 'Negrito', icon: 'fa-bold' },
   { format: 'italic', label: 'Itálico', icon: 'fa-italic' },
@@ -12,32 +13,14 @@ const buttons: { format: Format; label: string; icon: string }[] = [
   { format: 'bullet', label: 'Lista com marcadores', icon: 'fa-list-ul' },
   { format: 'numbered', label: 'Lista numerada', icon: 'fa-list-ol' },
   { format: 'quote', label: 'Citação', icon: 'fa-quote-left' },
+  { format: 'table', label: 'Tabela', icon: 'fa-table' },
   { format: 'divider', label: 'Separador', icon: 'fa-minus' },
 ];
 
+const SHEET_SHORTCUTS = new Set<ProseFormat>(['bold', 'italic', 'strike', 'heading', 'bullet', 'numbered']);
+
 export function formatProse(value: string, first: number, last: number, format: Format) {
-  if (format === 'bold' || format === 'italic' || format === 'strike') {
-    const marker = format === 'bold' ? '**' : format === 'italic' ? '*' : '~~';
-    const selected = value.slice(first, last);
-    // A second press on the selected formatted text toggles the same format off.
-    if (first >= marker.length && value.slice(first - marker.length, first) === marker && value.slice(last, last + marker.length) === marker)
-      return { value: value.slice(0, first - marker.length) + selected + value.slice(last + marker.length), start: first - marker.length, end: last - marker.length };
-    return { value: value.slice(0, first) + marker + selected + marker + value.slice(last), start: first + marker.length, end: last + marker.length };
-  }
-  if (format === 'divider') {
-    const start = first === 0 || value[first - 1] === '\n' ? first : value.indexOf('\n', last);
-    const position = start < 0 ? value.length : start;
-    const insertion = (position && value[position - 1] !== '\n' ? '\n' : '') + '---\n';
-    return { value: value.slice(0, position) + insertion + value.slice(position), start: position + insertion.length, end: position + insertion.length };
-  }
-  const start = first <= 0 ? 0 : value.lastIndexOf('\n', first - 1) + 1;
-  const following = value.indexOf('\n', last > first && value[last - 1] === '\n' ? last - 1 : last);
-  const end = following < 0 ? value.length : following;
-  const replacement = value.slice(start, end).split('\n').map((line, index) => {
-    const prefix = format === 'heading' ? '# ' : format === 'subheading' ? '## ' : format === 'bullet' ? '- ' : format === 'quote' ? '> ' : format === 'paragraph' ? '' : String(index + 1) + '. ';
-    return prefix + line.replace(/^(?:#{1,3} |[-+] |\d+\. |> )/, '');
-  }).join('\n');
-  return { value: value.slice(0, start) + replacement + value.slice(end), start, end: start + replacement.length };
+  return applyProseFormat(value, first, last, format);
 }
 
 type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & {
@@ -67,9 +50,9 @@ export function SheetProseEditor({ value, onValueChange, disabled, maxLength, sh
     <textarea {...props} ref={input} value={value} disabled={disabled} maxLength={maxLength} onChange={event => onValueChange(event.target.value)}
       onKeyDown={event => {
         props.onKeyDown?.(event);
-        if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-        const key = event.key.toLowerCase();
-        if (key === 'b' || key === 'i') { event.preventDefault(); format(key === 'b' ? 'bold' : 'italic'); }
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        const shortcut = proseShortcut(event);
+        if (shortcut && SHEET_SHORTCUTS.has(shortcut)) { event.preventDefault(); format(shortcut as Format); }
       }}/>
     {showPreviewToggle && preview && <div className="tidy-prose-preview" role="region" aria-label="Prévia de formatação">
       <h5 className="font-label-medium color-text-lighter">Prévia</h5>
