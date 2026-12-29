@@ -9,7 +9,7 @@ import { createDiceChatReveal, type DiceChatReveal } from '../dice/chat-reveal';
 import { type ChatEntry, MAX_CHAT_HISTORY, type Role, type SessionState } from '../../../shared/protocol';
 import { ChatAuthor, chatAuthors } from './ChatAuthor';
 import { ChatHistory } from './ChatHistory';
-import { useRollEffects } from './use-roll-effects';
+import { useChatEffects } from './use-roll-effects';
 import { ChatComposer } from './ChatComposer';
 import { ChatMessage } from './ChatText';
 import { RollOutcome } from './RollOutcome';
@@ -471,7 +471,7 @@ export function Chat(props: ChatProps) {
   const { state, viewer } = props;
   const reveal = props.diceReveal ?? immediateReveal;
   const awaitingDice = useSyncExternalStore(reveal.subscribe, reveal.snapshot);
-  const chat = useRollEffects(state.chat, props.chatFrom, awaitingDice, props.visible);
+  const chat = useChatEffects(state.chat, props.chatFrom, awaitingDice, props.visible);
   const [error, setError] = useState<string | null>(null);
   const clear = async () => {
     if (!(await confirmAction({ title: 'Apagar todas as mensagens e rolagens da campanha para todos?', detail: 'As ações dessas rolagens ficarão indisponíveis. Isso não pode ser desfeito.', action: 'Apagar tudo', danger: true }))) return;

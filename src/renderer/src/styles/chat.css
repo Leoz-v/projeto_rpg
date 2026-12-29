@@ -1,6 +1,43 @@
 /* O mesmo autor assina conversas e jogadas, inclusive no papel claro. */
 .chat .entry { overflow-wrap: anywhere; }
 .chat-dice-pending { color: var(--muted); }
+
+/* Animate inside the measured row so the virtual list keeps its scroll anchor. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .chat .entry[data-incoming] {
+    animation: chat-arrive 180ms cubic-bezier(.2,.7,.3,1);
+  }
+  .chat .message[data-incoming] .shared-rule {
+    animation: chat-unfold 290ms cubic-bezier(.22,.72,.28,1);
+  }
+  .chat .combat-event[data-incoming] {
+    animation: chat-combat 230ms ease-out;
+  }
+  .chat .roll[data-incoming] {
+    animation: chat-land 250ms ease-out;
+  }
+  .chat .roll.secret[data-incoming] {
+    animation: chat-land 250ms ease-out, chat-secret 780ms ease-out;
+  }
+}
+
+@keyframes chat-arrive {
+  from { opacity: 0; translate: 0 6px; }
+}
+@keyframes chat-unfold {
+  from { clip-path: inset(0 0 85% 0 round 8px); }
+  to { clip-path: inset(0 round 8px); }
+}
+@keyframes chat-combat {
+  from { opacity: 0; translate: -12px 0; }
+}
+@keyframes chat-land {
+  from { opacity: 0; scale: .955; }
+  70% { opacity: 1; scale: 1.008; }
+}
+@keyframes chat-secret {
+  22% { box-shadow: inset 0 0 16px #ab7aee45, 0 0 10px #b988f35c; }
+}
 .chat-author {
   --tone: #ded6c8;
   --dye: #463f37;
