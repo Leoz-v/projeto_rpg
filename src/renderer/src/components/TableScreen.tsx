@@ -460,7 +460,7 @@ export function TableScreen({ view }: { view: TableView }) {
         role={view.info.role} open={settingsWindow === 'dice'} onClose={() => { setSettingsWindow(null); }} />
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
       <VttSettingsWindow open={settingsWindow === 'vtt' || settingsWindow === 'measurements'}
-        initialSection={settingsWindow === 'measurements' ? 'measurements' : 'effects'}
+        initialSection={settingsWindow === 'measurements' ? 'measurements' : undefined}
         onClose={() => { setSettingsWindow(null); }}
         gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} dice={dicePreferences} />
       {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}

@@ -69,17 +69,17 @@ const vttGroups = [
 ] as const;
 export type VttSection = keyof typeof vttSections;
 
-export function VttSettingsWindow({ open, onClose, initialSection = 'effects', gm, targeting, onTargetingChange, display, dice }: WindowProps & {
-  initialSection?: VttSection;
+export function VttSettingsWindow({ open, onClose, initialSection, gm, targeting, onTargetingChange, display, dice }: WindowProps & {
+  initialSection?: VttSection | undefined;
   gm: boolean; targeting: TargetingSettings; onTargetingChange: (settings: TargetingSettings) => void;
   display: ReturnType<typeof useWindowDisplay>;
   dice: NativeDicePreferences;
 }) {
-  const [section, setSection] = useState<VttSection>(initialSection);
+  const [section, setSection] = useState<VttSection>(initialSection ?? 'effects');
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setSection(initialSection);
+    if (open && initialSection !== undefined) setSection(initialSection);
   }
   const playback = useSyncExternalStore(dice.subscribePlayback, dice.getPlayback);
   const [performanceError, setPerformanceError] = useState(false);

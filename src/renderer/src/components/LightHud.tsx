@@ -181,9 +181,9 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
                 : 'Ajuste os dois alcances separadamente.'}</small>
             )}
             {(editable.kind === 'light' ? [
-              { field: 'brightFeet' as const, label: 'Luz clara' },
-              { field: 'dimFeet' as const, label: 'Penumbra' },
-            ] : [{ field: 'darknessFeet' as const, label: 'Escuridão' }]).map(({ field, label }) => (
+              { field: 'brightFeet' as const, label: `Luz clara (${lengthUnitLabel()})` },
+              { field: 'dimFeet' as const, label: `Penumbra (${lengthUnitLabel()})` },
+            ] : [{ field: 'darknessFeet' as const, label: `Escuridão (${lengthUnitLabel()})` }]).map(({ field, label }) => (
               <label className="light-hud-range" key={field}>
                 <span>{label} <strong>{formatLength(radii[field])}</strong></span>
                 <input type="range" min={0} max={300} step={1}
