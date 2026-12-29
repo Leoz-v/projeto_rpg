@@ -18,6 +18,7 @@ import './table.css';
 import '../components/react-bits/Counter.css';
 import './battle.css';
 import './chat.css';
+import '../components/roll-effects.css';
 import './visual-active-effects.css';
 import './content.css';
 import './roll-tables.css';
