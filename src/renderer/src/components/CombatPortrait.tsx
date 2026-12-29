@@ -8,6 +8,7 @@ import type { TableView } from '../../../shared/ipc';
 import type { Combatant, Intent, Token } from '../../../shared/protocol';
 import { buildActiveEffects, type VisualEffectEntry } from './active-effects-model';
 import { ActiveEffectIcon } from './active-effects-icons';
+import { Counter } from './react-bits/Counter';
 import { useDockStats } from './useDockStats';
 import type { useDockPreferences } from './DockPreferences';
 
@@ -100,12 +101,20 @@ export function CombatPortrait({ view, token, entry, initiativePending, prefs, m
         <span><b style={{ height: String(100 * value / max) + '%' }} /></span>
         {(pool || temp > 0) && <span><b style={{ height: String(secondaryPercent) + '%' }} /></span>}
       </div>}
-      {numbers && <div className="life"><em>{value}</em>/{max}{pool ? <strong title={pool.name}> {pool.value}/{secondaryMax}</strong> : temp > 0 && <strong> +{temp}</strong>}</div>}
+      {numbers && <div className="life">
+        <em><Counter value={value} /></em>/{max}
+        {pool ? <strong title={pool.name}> {pool.value}/{secondaryMax}</strong> : temp > 0 && <strong> +<Counter value={temp} /></strong>}
+      </div>}
     </>}
     {initiativePending && prefs.initiative && <span className="initiative" role="status" aria-label={`Iniciativa de ${name} em andamento`}>
       <i aria-hidden className="fa-solid fa-hourglass-half" />
     </span>}
-    {!initiativePending && !entry.pendingRoll && prefs.initiative && entry.initiative !== null && <span className="initiative">{prefs.initiativeImage ? <img alt="" src={'vtt-asset://' + prefs.initiativeImage} /> : <i aria-hidden className="fa-solid fa-dice-d20" />}<b>{entry.initiative}</b></span>}
+    {!initiativePending && !entry.pendingRoll && prefs.initiative && entry.initiative !== null && (
+      <span className="initiative">
+        {prefs.initiativeImage && <img alt="" src={'vtt-asset://' + prefs.initiativeImage} />}
+        <b>{entry.initiative}</b>
+      </span>
+    )}
     {prefs.effects && <div className="dock-effects">
       {effects.slice(0, 8).map(effect => {
         const action = effect.action;

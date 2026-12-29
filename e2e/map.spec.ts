@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
-import { captureStep, chat, confirm, expect, openTool, test } from './support/app';
+import { captureStep, chat, confirm, expect, openTool, type Person, test } from './support/app';
 import { canvas, createMap, createSceneMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
 async function expectInsideMap(card: Locator) {
@@ -679,6 +679,12 @@ test('combat carousel stays clear of map tools at desktop sizes', async ({ table
   }
 });
 
+async function openCarouselSettings(gm: Person) {
+  await openTool(gm, 'Opções');
+  await gm.page.getByRole('button', { name: 'Carrossel de combate', exact: true }).click();
+  return gm.page.getByRole('dialog', { name: 'Carrossel de combate' });
+}
+
 test('combat carousel keeps its size and proportions across viewer replacements', async ({ hostedTable: { gm } }) => {
   const { page } = gm;
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -692,11 +698,7 @@ test('combat carousel keeps its size and proportions across viewer replacements'
   await expect(dock.locator('.portrait')).toHaveCount(3);
   const portrait = dock.locator('.turn-order li:not(.current)').first();
   const viewer = page.getByRole('group', { name: 'Visualizador' });
-  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  const appearance = dock.locator('details.dock-settings').filter({
-    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
-  });
-  await appearance.locator('summary').click();
+  const appearance = await openCarouselSettings(gm);
   await appearance.getByRole('combobox', { name: 'Tamanho', exact: true }).selectOption('140');
   await expect(appearance.getByLabel('Ajustar ao espaço')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -714,9 +716,8 @@ test('combat carousel keeps its size and proportions across viewer replacements'
   await page.setViewportSize({ width: 1600, height: 900 });
   await expect(portrait).toHaveCSS('width', '140px');
 
-  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  await openCarouselSettings(gm);
   const aspect = appearance.getByRole('slider', { name: /Proporção/ });
-  if (!(await aspect.isVisible())) await appearance.locator('summary').click();
   await aspect.press('End');
   await expect(portrait).toHaveCSS('height', '280px');
   await page.keyboard.press('Escape');
@@ -763,16 +764,11 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await expect(dock.locator('.initiative > b')).toHaveCount(1);
   await dock.getByRole('button', { name: 'Rolar todas as iniciativas' }).click();
   await expect(dock.locator('.initiative > b')).toHaveCount(3);
-  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  const appearance = dock.locator('details.dock-settings').filter({
-    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
-  });
-  await appearance.getByText('Aparência do carrossel', { exact: true }).click();
-  await expect(appearance).toHaveAttribute('open', '');
+  const appearance = await openCarouselSettings(gm);
   const size = appearance.getByRole('combobox', { name: 'Tamanho', exact: true });
   await expect(size).toBeVisible();
   await expect(size).toHaveValue('70');
-  await dock.getByLabel('Ajustar ao espaço').uncheck();
+  await appearance.getByLabel('Ajustar ao espaço').uncheck();
   const portrait = dock.locator('.turn-order li:not(.current)').first();
   await expect(portrait).toHaveCSS('width', '70px');
   await size.selectOption({ label: 'Médio (150%)' });
@@ -784,8 +780,8 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await expect.poll(() => page.evaluate(() => localStorage.getItem('vtt.combat-dock.v1'))).toContain('"size":140');
   await size.selectOption({ label: 'Pequeno (100%)' });
   await expect(size).toHaveValue('70');
-  await dock.getByLabel('Ajustar ao espaço').check();
-  await dock.getByLabel('Posição').selectOption('left');
+  await appearance.getByLabel('Ajustar ao espaço').check();
+  await appearance.getByLabel('Posição', { exact: true }).selectOption('left');
   await expect(dock).toHaveClass(/dock-left/);
   await page.keyboard.press('Escape');
   await expect(dock.locator('.current')).toBeInViewport();
@@ -816,9 +812,8 @@ test('combat carousel separates initiative preparation and tracker flags from ma
   expect((await tokenOf(gm, 'Goblin'))?.dead).toBe(false);
   await goblin.getByTitle('Revelar no carrossel').click();
   await expect(player.page.locator('.turn-order')).toContainText('Goblin');
-  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  await dock.getByText('Aparência do carrossel').click();
-  await dock.getByLabel('Posição').selectOption('float');
+  const appearance = await openCarouselSettings(gm);
+  await appearance.getByLabel('Posição', { exact: true }).selectOption('float');
   await gm.page.keyboard.press('Escape');
   const handle = dock.getByRole('button', { name: 'Mover carrossel' });
   const before = await handle.boundingBox();

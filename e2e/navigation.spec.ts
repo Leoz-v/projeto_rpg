@@ -305,15 +305,14 @@ test('app settings windows update the live map and carousel, including contextua
   await expect(vtt.getByLabel('Ataques e magias')).toHaveValue('off');
   await vtt.getByRole('button', { name: 'Fechar', exact: true }).click();
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  const appearance = dock.locator('details.dock-settings').filter({
-    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
-  });
-  await appearance.locator('summary').click();
-  await expect(appearance.getByLabel('Posição')).toHaveValue('bottom');
-  await appearance.getByLabel('Posição').selectOption('top');
-  await expect(dock).toHaveClass(/dock-top/);
+  await expect(dock.getByLabel('Iniciativa de Lobo', { exact: true })).toBeVisible();
+  await expect(dock.getByText('Regras e automação')).toBeVisible();
+  await expect(dock.getByText('Aparência do carrossel')).toHaveCount(0);
+  await expect(dock.getByRole('combobox', { name: 'Posição' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  await dock.getByRole('button', { name: 'Configurações do carrossel', exact: true }).click();
-  await expect(carousel.getByRole('combobox', { name: 'Posição', exact: true })).toHaveValue('top');
+  await options.getByRole('button', { name: 'Carrossel de combate' }).click();
+  const position = carousel.getByRole('combobox', { name: 'Posição', exact: true });
+  await expect(position).toHaveValue('bottom');
+  await position.selectOption('top');
+  await expect(dock).toHaveClass(/dock-top/);
 });
