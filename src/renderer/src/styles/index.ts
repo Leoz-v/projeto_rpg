@@ -14,6 +14,7 @@ import '../canvas3d/ui/styles.css';
 import '../styles.css';
 import './lobby.css';
 import './table.css';
+import '../components/react-bits/Counter.css';
 import './battle.css';
 import './chat.css';
 import './visual-active-effects.css';
