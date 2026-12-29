@@ -754,6 +754,7 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await expect.poll(async () => (await stateOf(player)).combat?.combatants.some(c => c.event?.name === 'Tempestade')).toBe(true);
   await expect(player.page.locator('.turn-order .event-portrait')).toContainText('Tempestade');
   await page.keyboard.press('Escape');
+  await dock.locator('.event-portrait').filter({ hasText: 'Tempestade' }).hover();
   await dock.getByRole('button', { name: 'Remover evento Tempestade' }).click();
   await expect(player.page.locator('.turn-order .event-portrait')).toHaveCount(0);
   await dock.getByRole('button', { name: 'Zerar iniciativas' }).click();
@@ -781,7 +782,7 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await size.selectOption({ label: 'Pequeno (100%)' });
   await expect(size).toHaveValue('70');
   await appearance.getByLabel('Ajustar ao espaço').check();
-  await appearance.getByLabel('Posição', { exact: true }).selectOption('left');
+  await appearance.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('left');
   await expect(dock).toHaveClass(/dock-left/);
   await page.keyboard.press('Escape');
   await expect(dock.locator('.current')).toBeInViewport();
@@ -804,6 +805,7 @@ test('combat carousel separates initiative preparation and tracker flags from ma
   await player.page.getByRole('button', { name: 'Ação de Lobo', exact: true }).click();
   await expect(dock.getByRole('button', { name: 'Ação de Lobo', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const goblin = dock.locator('.portrait').filter({ hasText: 'Goblin' });
+  await goblin.hover();
   await goblin.getByTitle('Ocultar no carrossel').click();
   await expect(player.page.locator('.turn-order')).not.toContainText('Goblin');
   expect(await tokenOf(player, 'Goblin')).toBeDefined();
@@ -813,7 +815,7 @@ test('combat carousel separates initiative preparation and tracker flags from ma
   await goblin.getByTitle('Revelar no carrossel').click();
   await expect(player.page.locator('.turn-order')).toContainText('Goblin');
   const appearance = await openCarouselSettings(gm);
-  await appearance.getByLabel('Posição', { exact: true }).selectOption('float');
+  await appearance.getByRole('combobox', { name: 'Posição', exact: true }).selectOption('float');
   await gm.page.keyboard.press('Escape');
   const handle = dock.getByRole('button', { name: 'Mover carrossel' });
   const before = await handle.boundingBox();
