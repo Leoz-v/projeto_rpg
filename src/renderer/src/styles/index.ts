@@ -12,6 +12,7 @@ import '../components/party-transfer.css';
 import './effects.css';
 import '../canvas3d/ui/styles.css';
 import '../styles.css';
+import '../components/react-bits/ShinyText.css';
 import './lobby.css';
 import './table.css';
 import './battle.css';
