@@ -1,4 +1,5 @@
 import { confirmThen } from '../store/confirm';
+import { formatLength, useMeasurements } from '../store/measurements';
 import { createPortal } from 'react-dom';
 import { splitTokenName } from '../canvas/token-names';
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
@@ -50,6 +51,7 @@ interface PortraitProps extends DockProps {
 
 export function CombatPortrait({ view, token, entry, initiativePending, prefs, maxima, pass, controlled, busy, send, manage,
   onSelect, onOpen, onHover, onTarget, targeted, selected }: PortraitProps) {
+  useMeasurements();
   const { state, info } = view;
   const gm = info.role === 'gm';
   const { id, name, characterId } = token;
@@ -170,7 +172,7 @@ export function CombatPortrait({ view, token, entry, initiativePending, prefs, m
       {prefs.details && stats && <div>
         {prefs.showAc && <span>CA {stats.ac}</span>}
         {prefs.showAc && prefs.showSpeed && ' · '}
-        {prefs.showSpeed && <span>{stats.speed} ft</span>}
+        {prefs.showSpeed && <span>{formatLength(stats.speed)}</span>}
         {prefs.showPools && stats.resources.map(r => <div key={r.id}>{r.name} {r.value}/{r.max}</div>)}</div>}
       {token.hidden && <div>Oculto no mapa</div>}
       {entry.hidden && <div>Oculto no carrossel</div>}

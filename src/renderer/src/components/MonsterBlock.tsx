@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatLength, useMeasurements } from '../store/measurements';
 import { ABILITIES, type Creature } from 'rules-engine/schemas';
 import { availableMonsterUses, LEGENDARY_ACTIONS_ID, monsterUseMax, type MonsterUseLimit } from 'rules-engine/monster-uses';
 import type { MonsterBlockView } from '../../../shared/ipc';
@@ -182,6 +183,7 @@ export function MonsterBlock({ token, isGm, onClose }: { token: Token; isGm: boo
       alive = false;
     };
   }, [monsterId]);
+  useMeasurements();
   const hasLair = creature !== null && (creature.legendaryActionUses?.lairCount !== undefined || [...creature.actions, ...creature.traits].some((f) => f.limit && 'lairCount' in f.limit));
   const hasLimits = creature !== null && [...creature.actions, ...creature.traits].some((f) => f.limit);
   return (
@@ -232,11 +234,11 @@ export function MonsterBlock({ token, isGm, onClose }: { token: Token; isGm: boo
               CA {creature.ac} · PV {creature.hp.average} ({creature.hp.formula}) · Iniciativa {signed(creature.initiative)} · ND {creature.cr} ({creature.xp} XP)
             </p>
             <p>
-              Deslocamento {creature.speed.walk} ft
-              {creature.speed.fly !== undefined ? `, voo ${creature.speed.fly} ft${creature.speed.hover === true ? ' (paira)' : ''}` : ''}
-              {creature.speed.swim !== undefined ? `, natação ${creature.speed.swim} ft` : ''}
-              {creature.speed.climb !== undefined ? `, escalada ${creature.speed.climb} ft` : ''}
-              {creature.speed.burrow !== undefined ? `, escavação ${creature.speed.burrow} ft` : ''}
+              Deslocamento {formatLength(creature.speed.walk)}
+              {creature.speed.fly !== undefined ? `, voo ${formatLength(creature.speed.fly)}${creature.speed.hover === true ? ' (paira)' : ''}` : ''}
+              {creature.speed.swim !== undefined ? `, natação ${formatLength(creature.speed.swim)}` : ''}
+              {creature.speed.climb !== undefined ? `, escalada ${formatLength(creature.speed.climb)}` : ''}
+              {creature.speed.burrow !== undefined ? `, escavação ${formatLength(creature.speed.burrow)}` : ''}
               {creature.speed.note !== undefined ? ` (${creature.speed.note})` : ''}
             </p>
             <p>
@@ -249,7 +251,7 @@ export function MonsterBlock({ token, isGm, onClose }: { token: Token; isGm: boo
               Percepção passiva {creature.passivePerception}
               {Object.keys(creature.skills).length > 0 && ` · ${Object.entries(creature.skills).map(([k, v]) => `${SKILL_LABEL[k as keyof typeof SKILL_LABEL]} ${signed(v)}`).join(', ')}`}
               {creature.languages !== undefined && ` · Idiomas: ${creature.languages}`}
-              {creature.telepathy !== undefined && ` · Telepatia ${creature.telepathy} ft`}
+              {creature.telepathy !== undefined && ` · Telepatia ${formatLength(creature.telepathy)}`}
             </p>
             {(creature.effects.length > 0 || creature.notes.length > 0) && <p className="hint">{[...creature.effects.map(describeEffect), ...creature.notes].join(' · ')}</p>}
             {creature.traits.length > 0 && (

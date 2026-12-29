@@ -1,3 +1,4 @@
+import { formatWeight, useMeasurements, weightUnitLabel } from '../../../store/measurements';
 import { signed } from '../labels';
 import { capacityPresentation } from '../sheets/container-capacity';
 
@@ -54,6 +55,7 @@ export function ContainerCapacityTooltip({
   unknownItems?: number;
   coinWeight?: number;
 }) {
+  const { weight: weightUnit } = useMeasurements();
   const capacity = { ...(value === undefined ? {} : { value }), max, units, type: capacityType ?? (units === 'itens' ? 'items' as const : 'weight' as const), ...(unknownItems === undefined ? {} : { unknownItems }), ...(coinWeight === undefined ? {} : { coinWeight }) };
   const display = capacityPresentation(capacity);
   return (
@@ -65,7 +67,7 @@ export function ContainerCapacityTooltip({
       {display && <div className="label flexrow"><i className={capacity.type === 'weight' ? 'fas fa-weight-hanging text-label-icon' : 'fas fa-box text-label-icon'} aria-hidden="true" /><span className="row"><span className="value font-weight-label">{display.current}</span><span className="separator">/</span><span className="max color-text-default">{display.maximum}</span></span><span className="units color-text-lightest">{display.units}</span></div>}
       {display && <div className="font-default-small color-text-lighter">{display.usageLabel}{display.severity === 'exceeded' && max !== 0 ? ' (acima da capacidade)' : ''}</div>}
       {display?.note && <div className="font-default-small color-text-lighter">{display.note}</div>}
-      {coinWeight !== undefined && Number.isFinite(coinWeight) && coinWeight >= 0 && <div className="font-default-small color-text-lighter">Peso das moedas: {coinWeight.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} lb</div>}
+      {coinWeight !== undefined && Number.isFinite(coinWeight) && coinWeight >= 0 && <div className="font-default-small color-text-lighter">Peso das moedas: {formatWeight(coinWeight, weightUnit)}</div>}
       {itemCount !== undefined && <div className="font-default-small color-text-lighter">Entradas armazenadas: {itemCount}</div>}
     </div>
   );
@@ -240,7 +242,7 @@ export function OccupantSummaryTooltip({
 
 export function WeightDistributionTooltip({
   entries,
-  units = 'lb',
+  units = weightUnitLabel(),
   total = entries.reduce((sum, e) => sum + e.weight, 0),
   partial = false,
   notices = [],

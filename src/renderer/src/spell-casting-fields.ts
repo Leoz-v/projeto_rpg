@@ -1,3 +1,5 @@
+import { formatLength, formatTravelDistance, getMeasurements } from './store/measurements';
+
 /** Lossless editing projection of the native English rules strings.
  * Reading or opening a field never normalizes the saved value. */
 export type CastingField = 'castingTime' | 'range' | 'duration';
@@ -133,9 +135,14 @@ export function spellCastingDisplay(field:CastingField,value:string|undefined,fl
     const quantity=castingAmountText(parsed);
     const prefix=parsed.prefix??'';
     const durationPrefix=/^Concentration/i.test(prefix)?(/up to/i.test(prefix)?'Concentração, até ':'Concentração, '):/up to/i.test(prefix)?'Até ':'';
-    const label=parsed.amount!==undefined&&units&&quantity!==undefined
-      ? (field==='duration'?durationPrefix:'')+quantity.replace('.',',')+' '+units[parsed.amount===1?0:1]
-      : castingOptions[field].find(option=>option.unit===parsed.unit)?.label;
+    const measurements = field === 'range' ? getMeasurements() : undefined;
+    const label=parsed.amount!==undefined&&field==='range'&&parsed.unit==='feet'&&measurements?.length==='m'
+      ? formatLength(parsed.amount,'m')
+      : parsed.amount!==undefined&&field==='range'&&parsed.unit==='mile'&&measurements?.travel==='km'
+        ? formatTravelDistance(parsed.amount,'km')
+        : parsed.amount!==undefined&&units&&quantity!==undefined
+          ? (field==='duration'?durationPrefix:'')+quantity.replace('.',',')+' '+units[parsed.amount===1?0:1]
+          : castingOptions[field].find(option=>option.unit===parsed.unit)?.label;
     if(label)display=label+value.slice(parsed.base.length);
   }
   if(field==='castingTime'&&flags?.ritual&&!/ritual/i.test(display))display+=', Ritual';

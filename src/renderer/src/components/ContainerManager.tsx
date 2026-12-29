@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
+import { formatWeightNumber, useMeasurements, weightUnitLabel } from '../store/measurements';
 import { CONTAINER_DRAG_TYPE, readContainerDrag, writeContainerDrag } from './container-drag';
 import type { DerivedSheet } from 'rules-engine';
 import { CONTAINER_RULES } from 'rules-engine/containers';
@@ -8,7 +9,6 @@ import type { Intent, SessionCharacter, SessionState } from '../../../shared/pro
 
 const ROOT = '';
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
-const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 type Coin = typeof COINS[number];
 const locationId = (value: string): string | null => value === ROOT ? null : value;
 
@@ -18,6 +18,7 @@ export function ContainerManager({ character, sheet, state, canEdit, scope, isGm
   inheritCharacterTheme?: boolean;
   isGm?: boolean;
 }) {
+  useMeasurements();
   const containers = sheet.containers ?? [];
   const stored = character.inventory.containers ?? [];
   const themeOwner = { id: character.id, type: 'character' as const };
@@ -98,7 +99,7 @@ export function ContainerManager({ character, sheet, state, canEdit, scope, isGm
       {containers.map((c) => <li key={c.id} onDragOver={allowDrop} onDrop={(event) => { drop(event, c.id); }}>
         <div className="stack">
           <button type="button" className="link" draggable={editable && !busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: c.id, sourceId: c.parentId, quantity: 1, kind: 'container' }); }} onClick={() => { setInspectingId(c.id); }}>{c.name} · {c.id.slice(0, 8)}</button>
-          <span className="hint">{c.parentId === null ? 'Inventário principal' : `Dentro de ${nameOf(c.parentId)}`} · {fmt(c.contentWeight)}{c.unknownItems ? '+' : ''}{c.capacity === undefined ? '' : ` / ${fmt(c.capacity)}`} lb · {c.items.length} entrada(s)</span>
+          <span className="hint">{c.parentId === null ? 'Inventário principal' : `Dentro de ${nameOf(c.parentId)}`} · {formatWeightNumber(c.contentWeight)}{c.unknownItems ? '+' : ''}{c.capacity === undefined ? '' : ` / ${formatWeightNumber(c.capacity)}`} {weightUnitLabel()} · {c.items.length} entrada(s)</span>
           {c.weightlessContents && <span className="hint">Conteúdo sem peso na carga transportada</span>}
           {editable && c.items.length > 0 && <ul>{c.items.map((entry) => <li key={entry.id} draggable={!busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: entry.id, sourceId: c.id, quantity: entry.quantity, kind: 'item' }); }}>{entry.name} × {entry.quantity}</li>)}</ul>}
         </div>

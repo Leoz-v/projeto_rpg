@@ -1,3 +1,4 @@
+import { useMeasurements } from '../../../store/measurements';
 import { SpellMaterialSupplies } from '../components/SpellMaterialSupplies';
 import { confirmAction } from '../../../store/confirm';
 import { TooltipButton } from '../tooltips/TooltipButton';
@@ -55,6 +56,7 @@ export function SpellCellValue({ column, value, concentration, ritual, materials
   ritual: boolean | undefined;
   materials?: string;
 }) {
+  useMeasurements();
   if (column === 'school') {
     const icon = schoolIcon(value);
     return icon ? <TidyTooltip content={value} renderTrigger={trigger => <span {...trigger} className="spell-school-icon" role="img" aria-label={value} tabIndex={0}><GameIcon name={icon} /></span>} /> : value;

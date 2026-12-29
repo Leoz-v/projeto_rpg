@@ -4,6 +4,7 @@ import { ContainerCapacityBar } from './ContainerCapacityBar';
 import { childContainer, containerCapacity, containerPreview } from '../sheets/container-preview';
 import { TidyItemTable, TidyItemRow, matchesItem, sortItems, type ItemTableControls, type ItemColumn } from './TidyItemTable';
 import { GameIcon } from './GameIcon';
+import { useMeasurements, weightUnitLabel } from '../../../store/measurements';
 import { formatWeight } from './EncumbranceBar';
 import { TidyContainerSheet } from '../sheets/TidyContainerSheet';
 import type { InventoryContainerView, TidyContainerItem } from '../host-api';
@@ -67,6 +68,8 @@ export function containerSectionKeys(nodes: readonly ContainerNode[], parent = '
  * Stored items are read-only here; the host transfer manager owns mutation
  * permissions, capacity validation and partial quantity operations. */
 export function InlineContainerTables({ ctx, controls, nodes }: { ctx: TidyCharacterContext; controls: ItemTableControls; nodes: ContainerNode[] }) {
+  const { weight: weightUnit } = useMeasurements();
+  const unitLabel = weightUnitLabel(weightUnit);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [navigation, setNavigation] = useState<readonly string[]>([]);
   const panelActive = useTabPanelActive();
@@ -84,7 +87,7 @@ export function InlineContainerTables({ ctx, controls, nodes }: { ctx: TidyChara
         const open = searching || expanded.has(c.id);
         const toggle = () => setExpanded(previous => { const next = new Set(previous); if (next.has(c.id)) next.delete(c.id); else next.add(c.id); return next; });
         return <TidyItemRow key={c.id} id={c.id} kind="container" name={c.name} icon="other"
-          subtitle={formatWeight(c.contentWeight) + (c.unknownItems ? '+' : '') + (c.capacity === undefined ? '' : ' / ' + formatWeight(c.capacity)) + ' lb'}
+          subtitle={formatWeight(c.contentWeight) + (c.unknownItems ? '+' : '') + (c.capacity === undefined ? '' : ' / ' + formatWeight(c.capacity)) + ' ' + unitLabel}
           columns={visible} cell={key => key === 'quantity' ? '1' : formatWeight(c.carriedWeight) + (c.carriedUnknown ? '+' : '')}
           expanded={open} onExpand={toggle} onOpen={() => setNavigation([c.id])}
           afterRow={open && <div className="inline-content-view full-height" data-item-id={c.id}>

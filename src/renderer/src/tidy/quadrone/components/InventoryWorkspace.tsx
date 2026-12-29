@@ -1,3 +1,4 @@
+import { formatLength, useMeasurements, weightUnitLabel } from '../../../store/measurements';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { WeightDistributionTooltip } from '../tooltips/QuadroneTooltips';
@@ -11,14 +12,15 @@ export function CompactInventoryLoad({ load, strength, size }: {
   strength?: number;
   size?: string | null;
 }) {
+  const { weight: weightUnit, length: lengthUnit } = useMeasurements();
   const { capacity, weight, unknownItems, movementPenalty, melded, status } = load;
   const knownCapacity = capacity !== undefined && capacity > 0;
   const percentage = knownCapacity ? Math.min(100, weight / capacity * 100) : 0;
-  const total = `${formatWeight(weight)}${unknownItems > 0 ? '+' : ''} / ${capacity === undefined ? '—' : formatWeight(capacity)} lb`;
+  const total = `${formatWeight(weight)}${unknownItems > 0 ? '+' : ''} / ${capacity === undefined ? '—' : formatWeight(capacity)} ${weightUnitLabel(weightUnit)}`;
   const notices = [
     status === 'overloaded' ? 'Carga acima da capacidade' : '',
     unknownItems ? 'Peso parcial' : '',
-    movementPenalty ? '−' + movementPenalty + ' ft' : '',
+    movementPenalty ? '−' + formatLength(movementPenalty, lengthUnit) : '',
     melded ? 'Carga fundida' : '',
   ].filter(Boolean);
   return <div className="inventory-load-summary">

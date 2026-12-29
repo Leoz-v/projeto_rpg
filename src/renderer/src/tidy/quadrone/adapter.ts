@@ -1,3 +1,4 @@
+import { convertLength, lengthUnitLabel } from '../../store/measurements';
 import type { FoundryBridgeAdapter } from './FoundryBridgeAdapter';
 import type {
   CharacterSheetView,
@@ -113,12 +114,13 @@ export function buildSkills(sheet: ProjetoRpgDerivedSheet): TidySkillEntry[] {
 }
 
 export function buildSpeeds(sheet: ProjetoRpgDerivedSheet): TidySpeedSenseEntry[] {
+  const units = lengthUnitLabel();
   const entries: TidySpeedSenseEntry[] = [
     {
       key: 'walk',
       label: 'Deslocamento',
-      value: sheet.speed.walk.total,
-      units: 'ft',
+      value: convertLength(sheet.speed.walk.total),
+      units,
       stat: sheet.speed.walk,
     },
   ];
@@ -133,8 +135,8 @@ export function buildSpeeds(sheet: ProjetoRpgDerivedSheet): TidySpeedSenseEntry[
       entries.push({
         key: k,
         label,
-        value: sheet.speed[k].total,
-        units: 'ft',
+        value: convertLength(sheet.speed[k].total),
+        units,
         stat: sheet.speed[k],
       });
     }
@@ -143,11 +145,12 @@ export function buildSpeeds(sheet: ProjetoRpgDerivedSheet): TidySpeedSenseEntry[
 }
 
 export function buildSenses(sheet: ProjetoRpgDerivedSheet): TidySpeedSenseEntry[] {
+  const units = lengthUnitLabel();
   return sheet.senses.map((s) => ({
     key: s.sense,
     label: senseLabel(s.sense),
-    value: s.range,
-    units: 'ft',
+    value: convertLength(s.range),
+    units,
   }));
 }
 

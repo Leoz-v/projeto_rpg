@@ -1,3 +1,4 @@
+import { formatWeight } from '../../../store/measurements';
 import type { TidyContainerItem } from '../host-api';
 import { humanizeId } from '../labels';
 import { validDragIdentity, type TidyDragPayload } from '../features/drag-and-drop';
@@ -47,7 +48,8 @@ export function containerInventoryColumns(kind: string) {
 export function containerItemValue(item: TidyContainerItem, key: string): string {
   const value = key==='quantity' ? item.quantity : key==='weight' ? item.weight : undefined;
   if (value===undefined || !Number.isFinite(value) || value<0) return '—';
-  return value.toLocaleString('pt-BR', {maximumFractionDigits:2}) + (key==='weight' ? ' lb' : '');
+  if (key === 'weight') return formatWeight(value);
+  return value.toLocaleString('pt-BR', {maximumFractionDigits:2});
 }
 
 /** Bounded path-local traversal: imported cycles or ambiguous sibling IDs

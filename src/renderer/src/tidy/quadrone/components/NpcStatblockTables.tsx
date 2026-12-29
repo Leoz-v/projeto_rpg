@@ -1,3 +1,4 @@
+import { formatLength } from '../../../store/measurements';
 import type { ProjetoRpgTidyApi } from '../ProjetoRpgTidyApi';
 import { SpellMaterialSupplies } from './SpellMaterialSupplies';
 import { createPortal } from 'react-dom';
@@ -173,8 +174,8 @@ export function publishedDetails(feature: Feature): string {
   return [
     publishedRoll(feature),
     action.damage?.map(damage => damage.dice + ' ' + damageLabel(damage.type)).join(' + '),
-    action.reach !== undefined ? 'Alcance corpo a corpo: ' + action.reach + ' ft' : '',
-    action.range !== undefined ? 'Alcance: ' + action.range + ' ft' : '',
+    action.reach !== undefined ? 'Alcance corpo a corpo: ' + formatLength(action.reach) : '',
+    action.range !== undefined ? 'Alcance: ' + formatLength(action.range) : '',
   ].filter(Boolean).join(' · ');
 }
 
@@ -194,7 +195,7 @@ export function publishedFeatureCell(feature: Feature, key: string, uses?: strin
     return 'recharge' in feature.limit ? 'Recarga ' + feature.limit.recharge + (feature.limit.recharge === 6 ? '' : '–6') : PER_LABEL[feature.limit.per] ?? feature.limit.per;
   }
   if (key === 'uses' && uses && feature.limit && 'count' in feature.limit) return uses.split(' ')[0] ?? uses;
-  return key === 'roll' ? publishedRoll(feature) || '—' : key === 'damage' ? action?.damage?.map(d => d.dice + ' ' + damageLabel(d.type)).join(' + ') || '—' : key === 'range' ? [action?.reach !== undefined ? action.reach + ' ft (corpo a corpo)' : '', action?.range !== undefined ? action.range + ' ft' : ''].filter(Boolean).join(' / ') || '—' : uses ?? '—';
+  return key === 'roll' ? publishedRoll(feature) || '—' : key === 'damage' ? action?.damage?.map(d => d.dice + ' ' + damageLabel(d.type)).join(' + ') || '—' : key === 'range' ? [action?.reach !== undefined ? formatLength(action.reach) + ' (corpo a corpo)' : '', action?.range !== undefined ? formatLength(action.range) : ''].filter(Boolean).join(' / ') || '—' : uses ?? '—';
 }
 
 function npcFeatureRowKeys(feature: Feature, controls: ItemTableControls, resources: ResourceProps, combatActions: NpcCombatActions | undefined, menusEnabled: boolean) {

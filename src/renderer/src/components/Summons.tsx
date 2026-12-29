@@ -3,6 +3,7 @@ import type { DamageType } from 'rules-engine/schemas';
 import { spaceSquares } from 'rules-engine/space';
 import type { ChatEntry, IntentData, SessionState, SummonOffer, Token } from '../../../shared/protocol';
 import { cancelAreaPlacement, startAreaPlacement } from '../store/area-placement';
+import { formatLength, useMeasurements } from '../store/measurements';
 import { sendIntent } from '../store/table';
 import type { ChatViewer } from './Chat';
 
@@ -48,6 +49,7 @@ const DAMAGE_NAMES: Partial<Record<string, string>> = { acid: 'Ácido', cold: 'F
  * a Resistência que quem conjura ganha.
  */
 function BlockSummonForm({ offer, block, label, from, mapId, onDone }: { offer: SummonOffer; block: NonNullable<SummonOffer['block']>; label: string; from: From; mapId: string | null; onDone?: () => void }) {
+  useMeasurements();
   const first = block.variants[0]?.id ?? '';
   const [picks, setPicks] = useState<string[]>([first]);
   const [shared, setShared] = useState<DamageType | undefined>(block.sharedResistances?.[0]);
@@ -119,7 +121,7 @@ function BlockSummonForm({ offer, block, label, from, mapId, onDone }: { offer: 
         </label>
       )}
       <p className="hint">
-        Até {offer.range} ft de quem invoca · age logo depois de quem invocou{block.lifeBond ? ' · Life Bond' : ''}
+        Até {formatLength(offer.range)} de quem invoca · age logo depois de quem invocou{block.lifeBond ? ' · Life Bond' : ''}
         {block.params ? ` · ${block.params.level}º círculo` : ''}
       </p>
       <div className="row">
@@ -148,6 +150,7 @@ export function SummonForm({ offer, label, from, mapId, onDone }: { offer: Summo
 }
 
 function CompendiumSummonForm({ offer, label, from, mapId, onDone }: { offer: SummonOffer; label: string; from: From; mapId: string | null; onDone?: () => void }) {
+  useMeasurements();
   const first = offer.options[0]?.monsterId ?? '';
   const [picks, setPicks] = useState<string[]>([first]);
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +225,7 @@ function CompendiumSummonForm({ offer, label, from, mapId, onDone }: { offer: Su
       )}
       {picks.length > limit && <p className="hint">No máximo {limit} com estas escolhas.</p>}
       <p className="hint">
-        Até {offer.range} ft de quem invoca · {offer.initiative === 'after' ? 'age logo depois de quem invocou' : 'rola a própria iniciativa'}
+        Até {formatLength(offer.range)} de quem invoca · {offer.initiative === 'after' ? 'age logo depois de quem invocou' : 'rola a própria iniciativa'}
         {offer.duration !== undefined ? ` · ${offer.duration}` : ''}
       </p>
       <div className="row">

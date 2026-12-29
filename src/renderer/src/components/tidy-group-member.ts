@@ -6,6 +6,7 @@ import type { TidyGroupMember } from '../tidy';
 import { purseInCp, COIN_VALUE_CP } from 'rules-engine/coins';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import type { SessionCharacter } from '../../../shared/protocol';
+import { convertLength, lengthUnitLabel } from '../store/measurements';
 import { nameOf, SENSE_LABEL } from './sheet-labels';
 
 const SPEED_LABEL = { walk: 'Caminhada', fly: 'Voo', swim: 'Natação', climb: 'Escalada', burrow: 'Escavação' } as const;
@@ -25,15 +26,15 @@ export function projectGroupStatistics(sheet: DerivedSheet, names: Readonly<Reco
       ability: sheet.skills[key].ability, total: sheet.skills[key].total,
       passive: sheet.skills[key].passive.total, proficient: sheet.skills[key].proficiency !== 'none',
     }])),
-    speed: { value: sheet.speed.walk.total, units: 'ft' },
+    speed: { value: convertLength(sheet.speed.walk.total), units: lengthUnitLabel() },
     traits: {
       languages: sheet.proficiencies.languages.map(key => ({ key, label: nameOf(key, names) })),
       speeds: (Object.keys(SPEED_LABEL) as (keyof typeof SPEED_LABEL)[]).flatMap(key => {
         const value = sheet.speed[key].total;
-        return value > 0 ? [{ key, label: SPEED_LABEL[key], value, units: 'ft' }] : [];
+        return value > 0 ? [{ key, label: SPEED_LABEL[key], value: convertLength(value), units: lengthUnitLabel() }] : [];
       }),
       senses: [...new Set(sheet.senses.map(sense => sense.sense))].map(key => ({
-        key, label: SENSE_LABEL[key], value: Math.max(...sheet.senses.filter(sense => sense.sense === key).map(sense => sense.range)), units: 'ft',
+        key, label: SENSE_LABEL[key], value: convertLength(Math.max(...sheet.senses.filter(sense => sense.sense === key).map(sense => sense.range))), units: lengthUnitLabel(),
       })),
       tools: sheet.proficiencies.tools.filter(tool => tool.level !== 'none').map(tool => ({
         key: tool.id, label: nameOf(tool.id, names), proficiency: PROFICIENCY_LABEL[tool.level],

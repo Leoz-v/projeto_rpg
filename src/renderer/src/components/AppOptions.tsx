@@ -5,10 +5,11 @@ interface Props {
   onOpenSheets: () => void;
   onOpenDice: () => void;
   onOpenCarousel: () => void;
+  onOpenMeasurements: () => void;
   onOpenVtt: () => void;
 }
 
-export function AppOptions({ onOpenSheets, onOpenDice, onOpenCarousel, onOpenVtt }: Props) {
+export function AppOptions({ onOpenSheets, onOpenDice, onOpenCarousel, onOpenMeasurements, onOpenVtt }: Props) {
   return <div className="app-options">
     <SidebarSection id="options-sheets-dice" title="Fichas e dados">
       <div className="stack">
@@ -24,6 +25,9 @@ export function AppOptions({ onOpenSheets, onOpenDice, onOpenCarousel, onOpenVtt
       <div className="stack">
         <button type="button" className="secondary" aria-haspopup="dialog" onClick={onOpenCarousel}>
           <Icon name="users" /> Carrossel de combate
+        </button>
+        <button type="button" className="secondary" aria-haspopup="dialog" onClick={onOpenMeasurements}>
+          <Icon name="ruler" /> Unidades de medida
         </button>
         <button type="button" className="secondary" aria-haspopup="dialog" onClick={onOpenVtt}>
           <Icon name="gear" /> VTT
