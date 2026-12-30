@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { Affliction, AfflictionState } from 'rules-engine/schemas';
 import type { ChatEntry, CreatureTarget, Intent, SessionState } from '../../../shared/protocol';
+import { formatLength } from '../store/measurements';
 import { sendIntent } from '../store/table';
 import { TargetChecklist } from './SaveEffect';
 import { ABILITY_LABEL, CONDITION_LABEL } from './sheet-labels';
@@ -39,7 +40,7 @@ function summary(a: Affliction): string {
   if (a.source) parts.push('pelo acerto ou pela falha na ação do monstro');
   if (a.maxHpLoss !== undefined) parts.push(`PV máximos −${a.maxHpLoss} a cada amanhecer`);
   if (a.fight) parts.push(`combate ${a.fight.at === 'dawn' ? 'ao amanhecer' : 'no descanso longo'} (${ABILITY_LABEL[a.fight.ability].short} CD ${a.fight.dc})`);
-  if (a.spread?.kind === 'emanation') parts.push(`espalha a ${a.spread.radius} ft no início do turno`);
+  if (a.spread?.kind === 'emanation') parts.push(`espalha a ${formatLength(a.spread.radius)} no início do turno`);
   if (a.spread?.kind === 'contact') parts.push('espalha pelo contato (aplique aqui)');
   return parts.join(' · ');
 }

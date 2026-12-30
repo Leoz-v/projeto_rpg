@@ -1,3 +1,4 @@
+import { formatLength, formatLengthRange } from '../store/measurements';
 import { type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spaceSquares } from 'rules-engine/space';
 import {
@@ -61,8 +62,8 @@ function controlsToken(token: Token, playerId: string, characters: SessionState[
 }
 
 function lightRadiusLabel(light: MapLightSource): string {
-  if (light.kind === 'darkness') return `${light.darknessFeet} ft escuridão`;
-  return `${light.brightFeet}/${light.dimFeet} ft`;
+  if (light.kind === 'darkness') return `${formatLength(light.darknessFeet)} escuridão`;
+  return formatLengthRange(light.brightFeet, light.dimFeet);
 }
 
 const COLOR_COMMIT_DEBOUNCE_MS = 180;

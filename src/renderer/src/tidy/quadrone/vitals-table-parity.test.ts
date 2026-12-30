@@ -35,7 +35,7 @@ describe('Quadrone vitals and table structure', () => {
     expect(inventory).toContain('<div {...panel}');
     const table = source('./components/TidyItemTable.tsx');
     expect(inventory).toContain("key: 'quantity', label: 'Qtd', widthRems: 5");
-    expect(inventory).toContain("key: 'weight', label: 'Peso (lb)', widthRems: 5");
+    expect(inventory).toContain("key: 'weight', label: `Peso (${unitLabel})`, widthRems: 5");
     expect(inventory).toContain('columns={visible}');
     expect(table).toContain('data-tidy-column-key={column.key}');
     expect(table).toContain('aria-expanded={open}');

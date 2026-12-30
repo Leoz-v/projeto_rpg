@@ -16,6 +16,7 @@ import { useTidySetting } from '../settings/store';
 import { buildItemContextMenu } from '../context-menu/builders';
 import { inventoryActivityRoute, visibleInventoryRow } from '../features/inventory-activity';
 import { InventoryWorkspace } from '../components/InventoryWorkspace';
+import { useMeasurements, weightUnitLabel } from '../../../store/measurements';
 import { formatWeight } from '../components/EncumbranceBar';
 import { CompendiumBrowser } from '../components/CompendiumBrowser';
 import { InlineContainerTables, containerForest, filterContainerForest, containerSectionKeys, containerSectionOptions } from '../components/InlineContainerTables';
@@ -138,10 +139,12 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
   const visible = (id: string) => panelActive && visibleInventoryRow(id, sections, controls.layout.sections.hidden, controls.collapsed);
   if (usingId !== null && (!canEdit || !visible(usingId))) setUsingId(null);
   const route = (line: InventoryLine) => inventoryActivityRoute(line, { canEdit: canEdit && panelActive, useForm: !!slots.itemUseForm, chargesForm: !!slots.itemChargesControl, itemSheet: !!slots.inventoryItemSheet });
+  const { weight: weightUnit } = useMeasurements();
+  const unitLabel = weightUnitLabel(weightUnit);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const columns: ItemColumn[] = [{ key: 'quantity', label: 'Qtd', widthRems: 5, priority: 3 }];
   if (showActivityUses || sections.some(section => section.rows.some(line => inventoryUses(line).length))) columns.push({ key: 'uses', label: 'Usos', widthRems: 4, priority: 2 });
-  if (!showActivityUses && sheet.inventoryLoad) columns.push({ key: 'weight', label: 'Peso (lb)', widthRems: 5, priority: 1 });
+  if (!showActivityUses && sheet.inventoryLoad) columns.push({ key: 'weight', label: `Peso (${unitLabel})`, widthRems: 5, priority: 1 });
   return <>
     {controls.orderSections(sections).map(section => {
       const rowKeys = (line: InventoryLine) => controls.actionKeys('inventory', resolveRowActions(INVENTORY_ROW_ACTIONS, {
@@ -215,7 +218,7 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
             }), ...rowExtensions.menu], ctx.theme) : undefined}
             summary={<div className="inventory-row-summary flexcol">
               <div className="flexrow inventory-row-summary-stats"><span>Quantidade:</span>{quantity}
-                {line.totalWeight !== undefined && <span>Peso total: {formatWeight(line.totalWeight)} lb</span>}
+                {line.totalWeight !== undefined && <span>Peso total: {formatWeight(line.totalWeight)} {unitLabel}</span>}
                 {uses.map((entry, index) => <span key={index}>{entry.label}: {entry.summary}</span>)}
                 {inspect && <TooltipButton type="button" className="button button-tertiary" aria-label="Abrir ficha do item" onClick={inspect}><i className="fas fa-book-open" /> Abrir ficha</TooltipButton>}
               </div>
@@ -231,7 +234,7 @@ export function InventoryTables({ ctx, controls, sections, showActivityUses = fa
               {line.requiresAttunement && !rowActionKeys.includes('attune') && <i title={line.attuned ? 'Sintonizado' : 'Não sintonizado'} aria-label={line.attuned ? 'Sintonizado' : 'Não sintonizado'} role="img" className={`item-state-indicator ${line.attuned ? 'fas fa-sun color-icon-theme-highlight highlighted' : 'far fa-sun color-text-lightest'}`} />}
               {line.unidentifiedDescription === undefined && line.active === false && <i className="fas fa-circle-minus color-text-lightest item-state-indicator" title="Efeitos do item inativos" role="img" aria-label="Efeitos do item inativos" />}
             </>}
-            columns={visible} actionWidthRems={actionWidth} cell={key => key === 'quantity' ? quantity : key === 'uses' ? <span className="inline-uses" title={uses.map(entry => entry.label + ': ' + entry.summary).join(' \u00b7 ') || 'Sem usos limitados'}>{uses.length === 1 ? uses[0]?.summary : uses.length > 1 ? uses.length + ' reservas' : '\u2014'}</span> : <span className="font-data-small" title={line.unitWeight === undefined ? 'Peso não informado' : `${formatWeight(line.unitWeight)} lb por unidade`}>{line.totalWeight === undefined ? '—' : formatWeight(line.totalWeight)}</span>}
+            columns={visible} actionWidthRems={actionWidth} cell={key => key === 'quantity' ? quantity : key === 'uses' ? <span className="inline-uses" title={uses.map(entry => entry.label + ': ' + entry.summary).join(' \u00b7 ') || 'Sem usos limitados'}>{uses.length === 1 ? uses[0]?.summary : uses.length > 1 ? uses.length + ' reservas' : '\u2014'}</span> : <span className="font-data-small" title={line.unitWeight === undefined ? 'Peso não informado' : `${formatWeight(line.unitWeight)} ${unitLabel} por unidade`}>{line.totalWeight === undefined ? '—' : formatWeight(line.totalWeight)}</span>}
             actions={<><RowActionsColumn keys={rowActionKeys} renderers={{
               section: () => <SectionAssignmentAction controls={controls} id={favKey} name={line.name} />,
           favorite: () => <FavoriteAction active={ctx.favorites.has(favKey)} toggle={() => ctx.toggleFavorite(favKey)} />,

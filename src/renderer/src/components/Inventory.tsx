@@ -1,4 +1,5 @@
 import { confirmThen } from '../store/confirm';
+import { formatWeight, useMeasurements } from '../store/measurements';
 import { InventoryLoad } from './InventoryLoad';
 import { EncumbranceRuleControl } from './EncumbranceRuleControl';
 import { ContainerManager } from './ContainerManager';
@@ -102,6 +103,7 @@ function Coins({ character, canEdit, onError }: { character: SessionCharacter; c
 }
 
 function AddItem({ character, onError, isGm }: { character: SessionCharacter; onError: (m: string | null) => void; isGm: boolean }) {
+  useMeasurements();
   const [query, setQuery] = useState('');
   const [item, setItem] = useState<ItemSummary | null>(null);
   const [variantId, setVariantId] = useState('');
@@ -286,7 +288,7 @@ function AddItem({ character, onError, isGm }: { character: SessionCharacter; on
       {item?.service && item.cost && <p className="hint">{servicePriceLabel(item.cost, item.service.per)}. As moedas saem da bolsa, com troco; o serviço não vai para o inventário.</p>}
       {item?.mount && (
         <p className="hint">
-          Montaria: o bloco é {item.mount.monsterName} no compêndio de monstros (o mestre cria o token pelo painel). Carga {item.mount.carryingCapacity.toLocaleString('pt-BR')} lb; puxando um veículo, até cinco vezes isso.
+          Montaria: o bloco é {item.mount.monsterName} no compêndio de monstros (o mestre cria o token pelo painel). Carga {formatWeight(item.mount.carryingCapacity)}; puxando um veículo, até cinco vezes isso.
         </p>
       )}
       {item?.attunementBy && <p className="hint">Sintonização {item.attunementBy}.</p>}
@@ -305,6 +307,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
   renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
   inheritCharacterTheme?: boolean;
 }) {
+  useMeasurements();
   const [inspectingId, setInspectingId] = useState<string | null>(null);
   const inspectedItem = sheet.inventory.find((line) => line.instanceId === inspectingId);
   const [usingId, setUsingId] = useState<string | null>(null);
@@ -347,7 +350,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
                 {line.scroll?.problem !== undefined && <span className="tag">{line.scroll.problem}</span>}
                 {line.scroll?.checkDc !== undefined && <span className="hint"> teste CD {line.scroll.checkDc}</span>}
                 {line.quantity > 1 && <span className="hint"> × {line.quantity}</span>}
-                <span className="hint" title="Peso da pilha"> · {line.totalWeight === undefined ? 'peso não informado' : `${line.totalWeight.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} lb`}</span>
+                <span className="hint" title="Peso da pilha"> · {line.totalWeight === undefined ? 'peso não informado' : formatWeight(line.totalWeight, undefined, 3)}</span>
                 {(line.equipped || line.attuned) && !line.active && <span className="tag">sem efeito</span>}
               </span>
               {canEdit ? (

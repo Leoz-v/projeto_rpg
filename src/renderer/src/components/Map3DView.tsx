@@ -1,3 +1,4 @@
+import { useMeasurements } from '../store/measurements';
 import { reportError } from '../store/diagnostics';
 import { LoadingNotice } from './LoadingNotice';
 import { WORLD_UNITS_PER_CELL, type Point } from '../../../shared/protocol';
@@ -193,7 +194,13 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const [error, setError] = useState<string | null>(null);
   const [camMode, setCamMode] = useState<CameraViewMode>(draftOnly?'top_down':'perspective');
   const [gridVisible, setGridVisible] = useState(true);
-  const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
+  const { length: preferredLengthUnit } = useMeasurements();
+  const [rulerOptions, setRulerOptions] = useState<RulerOptions>(() => ({ ...DEFAULT_RULER_OPTIONS, unit: preferredLengthUnit }));
+  const [syncedLengthUnit, setSyncedLengthUnit] = useState(preferredLengthUnit);
+  if (syncedLengthUnit !== preferredLengthUnit) {
+    setSyncedLengthUnit(preferredLengthUnit);
+    if (rulerOptions.unit !== preferredLengthUnit) setRulerOptions({ ...rulerOptions, unit: preferredLengthUnit });
+  }
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const { hud, hudEvents, selectedLight } = useMapHud();
   useEffect(() => { if (!showGmLightIcons) hudEvents.onCloseHud(); }, [showGmLightIcons, hudEvents]);

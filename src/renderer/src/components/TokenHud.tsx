@@ -12,6 +12,7 @@ import type { CreatureTarget, IntentData, Token } from '../../../shared/protocol
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { normalizeRotation } from '../canvas/geometry';
 import { isTokenDead, tokenHealth } from '../canvas/health';
+import { formatLength, formatLengthNumber, useMeasurements } from '../store/measurements';
 import { sendIntent } from '../store/table';
 import { ConditionsControl } from './Conditions';
 import { TokenConcentration } from './Concentration';
@@ -45,6 +46,7 @@ const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus;
 ];
 
 export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargeted, onToggleTarget, onOpenSheet, onClose }: Props) {
+  const { length: lengthUnit } = useMeasurements();
   const { state, info } = view;
   const isGm = info.role === 'gm';
   const canControl = isGm || token.ownerIds.includes(info.playerId) ||
@@ -187,11 +189,11 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
                 <span>{isGm ? 'Elevação (mestre)' : 'Elevação'}</span>
                 <div className="token-hud-stepper-controls">
                   <button type="button" className="secondary small" disabled={busy || (!isGm && token.mounted !== null)} onClick={() => { adjustElevation(-5); }}>
-                    −5
+                    −{formatLengthNumber(5, lengthUnit)}
                   </button>
-                  <strong>{token.elevation} ft</strong>
+                  <strong>{formatLength(token.elevation, lengthUnit)}</strong>
                   <button type="button" className="secondary small" disabled={busy || (!isGm && token.mounted !== null)} onClick={() => { adjustElevation(5); }}>
-                    +5
+                    +{formatLengthNumber(5, lengthUnit)}
                   </button>
                 </div>
               </div>
@@ -255,7 +257,7 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
             {visionProfile && (
               <div className="token-hud-stepper">
                 <span title="Alcance calculado pela Percepção Passiva, sujeito a obstáculos sonoros.">Audição</span>
-                <strong>{hearingBlocked ? 'Indisponível' : hearingRange > 0 ? `${hearingRange} ft` : 'Sem audição'}</strong>
+                <strong>{hearingBlocked ? 'Indisponível' : hearingRange > 0 ? formatLength(hearingRange, lengthUnit) : 'Sem audição'}</strong>
               </div>
             )}
             <div className="token-hud-stepper">

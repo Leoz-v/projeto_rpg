@@ -1,3 +1,4 @@
+import { formatLengthNumber, lengthUnitLabel, useMeasurements } from '../../../store/measurements';
 import { ReorderList, ReorderRow } from '../features/list-reorder';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { skillReference, toolReference } from '../tooltips/character-reference';
@@ -117,6 +118,8 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
       setBusy(previous => { const next = new Set(previous); next.delete(pool.key); return next; });
     }
   };
+  const { length: lengthUnit } = useMeasurements();
+  const lengthUnits = lengthUnitLabel(lengthUnit);
   const rows = new Map<string, FavoriteRow>();
   for (const pin of liveSheetPins(ctx, 'actions', '')) {
     const id = pin.id.slice(pin.kind.length + 1);
@@ -129,7 +132,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
       row.use = canEdit && ctx.roller ? () => ctx.roller?.attack(attack) : undefined;
       row.inspect = () => ctx.setDetail({ title: attack.name, stat: attack.attack, signedTotal: true });
       row.primary = <Modifier total={attack.attack.total} />;
-      row.secondary = <span className="range">{attack.range ? attack.range.normal + '/' + attack.range.long : attack.reach}<span className="units">ft</span></span>;
+      row.secondary = <span className="range">{attack.range ? `${formatLengthNumber(attack.range.normal, lengthUnit)}/${formatLengthNumber(attack.range.long, lengthUnit)}` : formatLengthNumber(attack.reach, lengthUnit)}<span className="units">{lengthUnits}</span></span>;
     } else if (pin.kind === 'item') {
       const line = sheet.inventory.find(entry => entry.instanceId === id);
       if (!line) continue;
@@ -139,7 +142,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
       row.primary = charge ? <span className="inline-uses"><span className="uses-value font-label-medium color-text-default">{charge.available}</span><span className="separator">/</span><span className="uses-max font-default-medium color-text-default">{charge.max}</span></span>
         : attack ? <Modifier total={attack.attack.total} />
         : <><span className="sign font-default-medium color-text-lightest">×</span><span className="value font-data-medium">{line.quantity}</span></>;
-      if (attack) row.secondary = <span className="range">{attack.range ? attack.range.normal + '/' + attack.range.long : attack.reach}<span className="units">ft</span></span>;
+      if (attack) row.secondary = <span className="range">{attack.range ? `${formatLengthNumber(attack.range.normal, lengthUnit)}/${formatLengthNumber(attack.range.long, lengthUnit)}` : formatLengthNumber(attack.reach, lengthUnit)}<span className="units">{lengthUnits}</span></span>;
       row.inspect = slots.inventoryItemSheet ? () => setInspecting(id) : undefined;
       if (row.inspect) row.referenceText = inventoryReferenceDescription(sheetView.inventoryDetails, line.instanceId);
       const use = canEdit && line.use != null && slots.itemUseForm;

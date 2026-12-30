@@ -1,4 +1,5 @@
 import { confirmThen } from '../../store/confirm';
+import { useMeasurements } from '../../store/measurements';
 import { SheetModeToggle } from './components/SheetModeToggle';
 import { TooltipButton } from './tooltips/TooltipButton';
 import { createPortal } from 'react-dom';
@@ -347,6 +348,8 @@ function CharacterSheetInstance({
   }, [characterId, automaticDeathTray]);
 
 
+  const measurements = useMeasurements();
+
   const ctx: TidyCharacterContext | null = useMemo(() => {
     if (!record || !sheetView || !sheet) return null;
     const hp = computeHpSummary(sheet, record);
@@ -428,6 +431,7 @@ function CharacterSheetInstance({
     selectTab,
     progressionRequest,
     openProgression,
+    measurements,
     onProgressionRequestHandled,
     theme,
     portraitShape,

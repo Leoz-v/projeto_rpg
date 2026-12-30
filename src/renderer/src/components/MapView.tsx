@@ -1,3 +1,4 @@
+import { useMeasurements } from '../store/measurements';
 import { Icon } from './Icon';
 import { ScenePins } from './ScenePins';
 import { MapToolbar } from './MapToolbar';
@@ -165,7 +166,13 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   const [background, setBackground] = useState<BackgroundStatus>('ready');
   const pendingTeleport=useRef<AreaPlacementRequest|null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
+  const { length: preferredLengthUnit } = useMeasurements();
+  const [rulerOptions, setRulerOptions] = useState<RulerOptions>(() => ({ ...DEFAULT_RULER_OPTIONS, unit: preferredLengthUnit }));
+  const [syncedLengthUnit, setSyncedLengthUnit] = useState(preferredLengthUnit);
+  if (syncedLengthUnit !== preferredLengthUnit) {
+    setSyncedLengthUnit(preferredLengthUnit);
+    if (rulerOptions.unit !== preferredLengthUnit) setRulerOptions({ ...rulerOptions, unit: preferredLengthUnit });
+  }
   const [wallTool, setWallTool] = useState<WallTool>('none');
   const [wallHeightFeet, setWallHeightFeet] = useState<number | undefined>();
   const [convertWallKind, setConvertWallKind] = useState<WallKind>('wall');

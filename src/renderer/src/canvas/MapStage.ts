@@ -1,5 +1,6 @@
 // O PixiJS gera código de shader com `new Function`, que a CSP da tela bloqueia; este módulo troca por versões prontas.
 import 'pixi.js/unsafe-eval';
+import { formatLength } from '../store/measurements';
 import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
@@ -1094,7 +1095,7 @@ export class MapStage {
       this.updateTokenPips(view, token, pips, targeting, visualSig);
       view.body.rotation = (token.rotation * Math.PI) / 180;
       if (token.elevation !== 0) {
-        view.elevationLabel.text = token.elevation > 0 ? `↑ ${token.elevation} ft` : `↓ ${Math.abs(token.elevation)} ft`;
+        view.elevationLabel.text = token.elevation > 0 ? `↑ ${formatLength(token.elevation)}` : `↓ ${formatLength(Math.abs(token.elevation))}`;
         view.elevationLabel.visible = true;
       } else {
         view.elevationLabel.visible = false;

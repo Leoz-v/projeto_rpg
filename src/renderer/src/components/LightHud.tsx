@@ -1,3 +1,4 @@
+import { formatLength, lengthUnitLabel, useMeasurements } from '../store/measurements';
 import type { HudAnchor } from '../canvas/map-hud';
 import { MapHudDialog } from './MapHudDialog';
 import { useState } from 'react';
@@ -21,6 +22,7 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
   const [linked, setLinked] = useState(true);
   const [tintDraft, setTintDraft] = useState<number | null>(null);
   const [tintQueue] = useState(() => createLatestSaveQueue<number>());
+  useMeasurements();
   const [radiusDraft, setRadiusDraft] = useState<LightRadii | null>(null);
   const [radiusStatus, setRadiusStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [radiusError, setRadiusError] = useState<string | null>(null);
@@ -165,7 +167,7 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
           )}
           <div className="light-hud-ranges" role="group" aria-label="Alcance da iluminação">
             <div className="light-hud-range-header">
-              <strong>Alcance (ft)</strong>
+              <strong>Alcance ({lengthUnitLabel()})</strong>
               {editable.kind === 'light' && (
                 <button type="button" className="secondary small light-hud-link" aria-pressed={linked}
                   aria-label="Vincular alcances" onClick={() => { setLinked((current) => !current); }}>
@@ -179,17 +181,17 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
                 : 'Ajuste os dois alcances separadamente.'}</small>
             )}
             {(editable.kind === 'light' ? [
-              { field: 'brightFeet' as const, label: 'Luz clara (ft)' },
-              { field: 'dimFeet' as const, label: 'Penumbra (ft)' },
-            ] : [{ field: 'darknessFeet' as const, label: 'Escuridão (ft)' }]).map(({ field, label }) => (
+              { field: 'brightFeet' as const, label: `Luz clara (${lengthUnitLabel()})` },
+              { field: 'dimFeet' as const, label: `Penumbra (${lengthUnitLabel()})` },
+            ] : [{ field: 'darknessFeet' as const, label: `Escuridão (${lengthUnitLabel()})` }]).map(({ field, label }) => (
               <label className="light-hud-range" key={field}>
-                <span>{label} <strong>{radii[field]} ft</strong></span>
+                <span>{label} <strong>{formatLength(radii[field])}</strong></span>
                 <input type="range" min={0} max={300} step={1}
-                  aria-label={label} aria-valuetext={`${radii[field]} pés`}
+                  aria-label={label} aria-valuetext={formatLength(radii[field])}
                   value={radii[field]} onChange={(e) => { changeRadius(field, e.currentTarget.valueAsNumber); }} />
               </label>
             ))}
-            {editable.kind === 'light' && <small className="hint">Alcance total: {radii.brightFeet + radii.dimFeet} ft (luz clara + penumbra)</small>}
+            {editable.kind === 'light' && <small className="hint">Alcance total: {formatLength(radii.brightFeet + radii.dimFeet)} (luz clara + penumbra)</small>}
             <div className="light-hud-save-status" role="status" aria-live="polite">
               {radiusStatus === 'saving' ? 'Salvando alcances…' : radiusStatus === 'saved' ? 'Alcances salvos' : radiusStatus === 'failed' ? 'Alcances não salvos' : 'Os alcances são salvos automaticamente.'}
             </div>

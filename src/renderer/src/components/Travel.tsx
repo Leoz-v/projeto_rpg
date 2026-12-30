@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { TravelModeChoice, TravelPace } from 'rules-engine/schemas';
 import { exertionPerHour, maxTravelPace, PACE_NAME, TERRAIN_NAME, TRAVEL, TRAVEL_CHECK, TRAVEL_DAY_HOURS, travelMiles, travelSetupProblem, travelTerrain } from 'rules-engine/travel';
 import type { ChatEntry, SessionState, SessionTravel } from '../../../shared/protocol';
+import { formatLength, formatTravelDistance, formatTravelSpeed, useMeasurements } from '../store/measurements';
 import { sendIntent } from '../store/table';
 
 /**
@@ -35,7 +36,6 @@ const PACES: readonly TravelPace[] = ['fast', 'normal', 'slow'];
 const ORDER: readonly TravelPace[] = ['slow', 'normal', 'fast'];
 const CHECK_LABEL = { forage: 'Forragear', navigate: 'Navegar', search: 'Buscar' } as const;
 const SKILL_LABEL = { survival: 'Sobrevivência', perception: 'Percepção' } as const;
-const miles = (n: number): string => `${Number.isInteger(n) ? n : n.toFixed(1).replace('.', ',')} mi`;
 const terrainName = (id: string): string => TERRAIN_NAME[id] ?? travelTerrain(id)?.name ?? id;
 
 /** O formulário começa com a viagem em andamento, se houver. */
@@ -64,6 +64,7 @@ export function TravelPanel({ state, onError }: { state: SessionState; onError: 
 }
 
 function TravelForm({ state, onError }: { state: SessionState; onError: (message: string | null) => void }) {
+  const { length: lengthUnit, travel: travelUnit } = useMeasurements();
   const vessels = useVessels();
   const travel = state.travel;
   const [form, setForm] = useState(() => initial(travel));
@@ -115,7 +116,7 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
       {terrain && (
         <p className="hint">
           Ritmo máximo: {terrain.maxPace === 'special' ? 'o do navio' : PACE_NAME[terrain.maxPace]}
-          {terrain.fastNeedsEquipment ? ' (com esquis)' : ''} · encontro a {terrain.encounterDistance} × 10 ft · CD forragear {terrain.foragingDc}, navegar {terrain.navigationDc}, buscar {terrain.searchDc}
+          {terrain.fastNeedsEquipment ? ' (com esquis)' : ''} · encontro a {terrain.encounterDistance} × {formatLength(10, lengthUnit)} · CD forragear {terrain.foragingDc}, navegar {terrain.navigationDc}, buscar {terrain.searchDc}
         </p>
       )}
       <div className="row">
@@ -151,7 +152,7 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
             <select disabled={!!linked} value={vessel?.id ?? ''} onChange={(e) => { update({ vesselId: e.target.value }); }}>
               {vessels.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name} ({String(v.mph).replace('.', ',')} mph)
+                  {v.name} ({formatTravelSpeed(v.mph, travelUnit)})
                 </option>
               ))}
             </select>
@@ -188,7 +189,7 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
           </label>
         </div>
       )}
-      {previewMode && problem === undefined && <p className="hint">Num dia de {TRAVEL_DAY_HOURS} horas: {miles(travelMiles(previewMode, TRAVEL_DAY_HOURS))}</p>}
+      {previewMode && problem === undefined && <p className="hint">Num dia de {TRAVEL_DAY_HOURS} horas: {formatTravelDistance(travelMiles(previewMode, TRAVEL_DAY_HOURS), travelUnit)}</p>}
       <fieldset className="target-list">
         <legend>Quem viaja</legend>
         {characters.length === 0 && <p className="hint">Nenhum personagem na mesa.</p>}
@@ -241,6 +242,7 @@ function TravelDay({
   setGallop: (v: boolean) => void;
   send: (intent: Parameters<typeof sendIntent>[0]) => void;
 }) {
+  const { length: lengthUnit, travel: travelUnit } = useMeasurements();
   const terrain = travelTerrain(travel.terrainId);
   const n = Math.trunc(Number(hours));
   const vessel = travel.mode.kind === 'vessel';
@@ -250,7 +252,7 @@ function TravelDay({
   return (
     <div className="stack" aria-label="Dia de viagem">
       <p>
-        <strong>{terrainName(travel.terrainId)}</strong>, {travel.mode.kind === 'vessel' ? travel.mode.name : `ritmo ${PACE_NAME[travel.mode.pace]}`} · hoje {travel.hours} h, {miles(travelMiles(travel.mode, travel.hours, travel.gallopHours))}
+        <strong>{terrainName(travel.terrainId)}</strong>, {travel.mode.kind === 'vessel' ? travel.mode.name : `ritmo ${PACE_NAME[travel.mode.pace]}`} · hoje {travel.hours} h, {formatTravelDistance(travelMiles(travel.mode, travel.hours, travel.gallopHours), travelUnit)}
       </p>
       {left !== undefined && <p className="hint">{left > 0 ? `Mais ${left} hora(s) antes da viagem estendida` : 'Viagem estendida: cada hora pede CON (uma por vez)'}</p>}
       <div className="row">
@@ -278,7 +280,7 @@ function TravelDay({
       </div>
       <div className="row">
         <button type="button" className="secondary small" onClick={() => { send({ kind: 'travel.roll', data: { roll: 'encounter' } }); }}>
-          Distância do encontro{terrain ? ` (${terrain.encounterDistance} × 10 ft)` : ''}
+          Distância do encontro{terrain ? ` (${terrain.encounterDistance} × ${formatLength(10, lengthUnit)})` : ''}
         </button>
         {(['forage', 'navigate', 'search'] as const).map((check) => (
           <button

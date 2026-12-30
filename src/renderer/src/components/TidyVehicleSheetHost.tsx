@@ -1,4 +1,5 @@
 import { confirmThen } from '../store/confirm';
+import { formatTravelSpeed, formatWeightNumber, useMeasurements, weightUnitLabel } from '../store/measurements';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TidyVehicleSheet, type TidyVehicleSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
@@ -10,7 +11,6 @@ import { vehicleOccupantRoleIntent } from './tidy-vehicle-role';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 type Coin = typeof COINS[number];
-const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const positive = (raw: string) => /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) > 0 ? Number(raw) : 0;
 
 function useVehicleAction() {
@@ -137,6 +137,8 @@ function VehicleCargo({ vehicle, view, action, unlocked }: PanelProps) {
   const source = direction === 'load' ? character?.inventory : vehicle.cargo;
   const labelItem = useInventoryLabels(source?.items ?? [], true);
   const items = (source?.items ?? []).filter((e) => !e.equipped && !e.attuned && !e.pact);
+  const { weight: weightUnit } = useMeasurements();
+  const unit = weightUnitLabel(weightUnit);
   const selected = items.find((e) => e.instanceId === itemId);
   const editable = !!character && !view.state.combat && !character.form && !busy;
   const base = { vehicleId: vehicle.id, expectedRevision: vehicle.revision, characterId, direction };
@@ -144,7 +146,7 @@ function VehicleCargo({ vehicle, view, action, unlocked }: PanelProps) {
     {error && <p role="alert" className="error">{error}</p>}
     {unlocked && <StockIdentification holder={{ kind: 'vehicle', id: vehicle.id, revision: vehicle.revision }} entries={vehicle.cargo.items} disabled={busy}/>}
     <h3>Transferências de carga</h3>
-    <p className="hint">Carga: {fmt(vehicle.cargoWeight)}{vehicle.cargoUnknown ? '+' : ''} / {fmt(vehicle.cargoTons * 2000)} lb. Apenas inventário principal dos ocupantes.</p>
+    <p className="hint">Carga: {formatWeightNumber(vehicle.cargoWeight, weightUnit, 3)}{vehicle.cargoUnknown ? '+' : ''} / {formatWeightNumber(vehicle.cargoTons * 2000, weightUnit, 3)} {unit}. Apenas inventário principal dos ocupantes.</p>
     <p className="hint">Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>
     <div className="row"><label>Ocupante<select value={characterId} onChange={(e) => { setCharacterId(e.target.value); setItemId(''); }}><option value="">Selecionar…</option>
       {vehicle.occupants.map((o) => <option key={o.characterId} value={o.characterId}>{view.state.characters[o.characterId]?.name ?? o.characterId}</option>)}</select></label>
@@ -163,6 +165,7 @@ function VehicleCargo({ vehicle, view, action, unlocked }: PanelProps) {
 }
 
 export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: RegisteredVehicle; view: TableView; onClose: () => void }) {
+  const { travel: travelUnit } = useMeasurements();
   const gm = view.info.role === 'gm';
   const action = useVehicleAction();
   const latest = useRef({ view, action });
@@ -180,7 +183,7 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
   const data: TidyVehicleSheetData = {
     id: vehicle.id, name: vehicle.name, vehicleType: vehicle.typeName,
     ac: vehicle.ac, hp: { value: vehicle.hp, max: vehicle.hpMax },
-    speed: `${vehicle.speedMph} mph`, description: vehicle.description,
+    speed: formatTravelSpeed(vehicle.speedMph, travelUnit), description: vehicle.description,
     ...(vehicle.damageThreshold === undefined ? {} : { damageThreshold: vehicle.damageThreshold }),
     cargoCapacity: { value: vehicle.cargoWeight, max: vehicle.cargoTons * 2000, units: 'lb' },
     crewCapacity: vehicle.crewRequired, passengerCapacity: vehicle.passengerCapacity,

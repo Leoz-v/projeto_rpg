@@ -1,3 +1,4 @@
+import { formatLength, formatLengthRange, useMeasurements } from '../../../store/measurements';
 import { MASTERY_SUMMARIES } from '../../../../../shared/reference-summaries';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
@@ -37,6 +38,7 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
   const { roller, setDetail, sheet, canEdit } = ctx;
   const { openMenu } = useTidyContextMenu();
   const [menusEnabled] = useTidySetting('useContextMenu');
+  const { length: lengthUnit } = useMeasurements();
   const [masteryReferences] = useTidySetting('referenceTooltipMastery');
   const canRoll = canEdit && roller !== undefined;
   const { rows } = section;
@@ -48,7 +50,7 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
     rows={rows} columns={ATTACK_COLUMNS} controls={controls} actionWidthRems={actionWidth} renderRow={(a, visible) => {
       const damage = attackDamageParts(a);
       const hasDamageDice = [...damage.map(part => part.formula), a.versatileDice ?? ''].some(formula => /[1-9]\d*d(?:\d+|[abeg-z])/u.test(formula));
-      const reach = a.range ? `${a.range.normal}/${a.range.long} ft` : `${a.reach} ft`;
+      const reach = a.range ? formatLengthRange(a.range.normal, a.range.long, lengthUnit) : formatLength(a.reach, lengthUnit);
       const favKey = 'attack:' + a.instanceId;
       const mastery = a.mastery?.available ? 'Maestria: ' + humanizeId(a.mastery.property) : undefined;
       const masterySummary = a.mastery?.available && a.mastery.property in MASTERY_SUMMARIES

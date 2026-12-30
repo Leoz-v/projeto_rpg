@@ -128,7 +128,7 @@ function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: st
 
 export function TableScreen({ view }: { view: TableView }) {
   const [tool, selectTool] = useState<TableTool | null>(() => readSectionOpen('tool-drawer', true) ? 'sheets' : null);
-  const [settingsWindow, setSettingsWindow] = useState<'dice' | 'carousel' | 'vtt' | null>(null);
+  const [settingsWindow, setSettingsWindow] = useState<'dice' | 'carousel' | 'vtt' | 'measurements' | null>(null);
   const display = useWindowDisplay();
   const [diceReveal] = useState(createDiceChatReveal);
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1080px)').matches);
@@ -385,7 +385,8 @@ export function TableScreen({ view }: { view: TableView }) {
         </div>
         <div className="tool-panel" hidden={tool !== 'options'}>
           <AppOptions onOpenSheets={sheetWindows.openWorldSettings} onOpenDice={() => { setSettingsWindow('dice'); }}
-            onOpenCarousel={() => { setSettingsWindow('carousel'); }} onOpenVtt={() => { setSettingsWindow('vtt'); }} />
+            onOpenCarousel={() => { setSettingsWindow('carousel'); }} onOpenMeasurements={() => { setSettingsWindow('measurements'); }}
+            onOpenVtt={() => { setSettingsWindow('vtt'); }} />
         </div>
         <div className="tool-panel" hidden={tool !== 'sheets'}>
           <Characters view={view} stage={stage} onOpen={sheetWindows.openCharacter} />
@@ -458,7 +459,9 @@ export function TableScreen({ view }: { view: TableView }) {
       <IntegratedDice key={'dice-settings:' + campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId} preferences={dicePreferences}
         role={view.info.role} open={settingsWindow === 'dice'} onClose={() => { setSettingsWindow(null); }} />
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
-      <VttSettingsWindow open={settingsWindow === 'vtt'} onClose={() => { setSettingsWindow(null); }}
+      <VttSettingsWindow open={settingsWindow === 'vtt' || settingsWindow === 'measurements'}
+        initialSection={settingsWindow === 'measurements' ? 'measurements' : undefined}
+        onClose={() => { setSettingsWindow(null); }}
         gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} dice={dicePreferences} />
       {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}
         targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {

@@ -1,3 +1,4 @@
+import { formatLength } from '../../store/measurements';
 import type {
   Ability,
   Condition,
@@ -204,29 +205,29 @@ export function formatVisionSummary(profile: VisionProfile | undefined): string[
   if (!profile) return [];
   if (profile.blinded) {
     const out = ['Cego (sentidos visuais desativados)'];
-    if (profile.blindsightFeet > 0) out.push(`Percepção às Cegas: ${profile.blindsightFeet} ft`);
-    if (profile.tremorsenseFeet > 0) out.push(`Sentido Sísmico: ${profile.tremorsenseFeet} ft`);
+    if (profile.blindsightFeet > 0) out.push(`Percepção às Cegas: ${formatLength(profile.blindsightFeet)}`);
+    if (profile.tremorsenseFeet > 0) out.push(`Sentido Sísmico: ${formatLength(profile.tremorsenseFeet)}`);
     return out;
   }
   const lines: string[] = [
     profile.normalRangeFeet === null
       ? 'Visão normal: ilimitada (na luz)'
-      : `Visão normal: ${profile.normalRangeFeet} ft`,
+      : `Visão normal: ${formatLength(profile.normalRangeFeet)}`,
   ];
   if (profile.darkvisionFeet > 0) {
-    lines.push(`Visão no Escuro: ${profile.darkvisionFeet} ft (P&B na escuridão)`);
+    lines.push(`Visão no Escuro: ${formatLength(profile.darkvisionFeet)} (P&B na escuridão)`);
   }
   if (profile.magicalDarknessVisionFeet > 0) {
-    lines.push(`Escuridão mágica: ${profile.magicalDarknessVisionFeet} ft`);
+    lines.push(`Escuridão mágica: ${formatLength(profile.magicalDarknessVisionFeet)}`);
   }
   if (profile.blindsightFeet > 0) {
-    lines.push(`Percepção às Cegas: ${profile.blindsightFeet} ft`);
+    lines.push(`Percepção às Cegas: ${formatLength(profile.blindsightFeet)}`);
   }
   if (profile.tremorsenseFeet > 0) {
-    lines.push(`Sentido Sísmico: ${profile.tremorsenseFeet} ft`);
+    lines.push(`Sentido Sísmico: ${formatLength(profile.tremorsenseFeet)}`);
   }
   if (profile.truesightFeet > 0) {
-    lines.push(`Visão Verdadeira: ${profile.truesightFeet} ft`);
+    lines.push(`Visão Verdadeira: ${formatLength(profile.truesightFeet)}`);
   }
   return lines;
 }

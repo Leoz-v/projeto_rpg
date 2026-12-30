@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { convertLength, lengthUnitLabel, useMeasurements } from '../../../store/measurements';
 import { CREATURE_TYPE_SUMMARIES } from '../../../../../shared/reference-summaries';
 import type { CreatureData, NpcDefenseTraits } from '../host-api';
 import { humanizeId, senseLabel, sizeLabel } from '../labels';
@@ -31,6 +32,7 @@ export function npcCreatureTypeLabel(creature: Pick<CreatureData, 'type' | 'tags
 }
 
 export function npcMovementPills(speed: CreatureData['speed']): TraitPill[] {
+  const units = lengthUnitLabel();
   const modes = [
     ['walk', 'Caminhada'], ['fly', 'Voo'], ['swim', 'Natação'],
     ['climb', 'Escalada'], ['burrow', 'Escavação'],
@@ -38,7 +40,7 @@ export function npcMovementPills(speed: CreatureData['speed']): TraitPill[] {
   const entries: TraitPill[] = modes.flatMap(([key, label]) => {
     const value = speed[key];
     if (value === undefined) return [];
-    return [{ key, label: key === 'fly' && speed.hover ? label + ' (pairar)' : label, value, units: 'ft' }];
+    return [{ key, label: key === 'fly' && speed.hover ? label + ' (pairar)' : label, value: convertLength(value), units }];
   });
   if (speed.note) entries.push({ key: 'note', label: speed.note });
   return entries;
@@ -73,13 +75,15 @@ export function NpcTraits({ creature, base, effective, status, hitDice }: {
   status?: 'loading' | 'unavailable';
   hitDice?: ReactNode;
 }) {
+  const { length: lengthUnit } = useMeasurements();
+  const units = lengthUnitLabel(lengthUnit);
   const defenses = effective ?? base;
   const senseSource = effective?.senseEntries !== undefined ? effective : base;
   const senses: TraitPill[] = senseSource?.senseEntries !== undefined
-    ? senseSource.senseEntries.map(entry => ({ label: senseLabel(entry.sense), value: entry.feet, units: 'ft', title: effective?.senseEntries !== undefined ? 'Sentido efetivo' : 'Sentido do bloco' }))
+    ? senseSource.senseEntries.map(entry => ({ label: senseLabel(entry.sense), value: convertLength(entry.feet, lengthUnit), units, title: effective?.senseEntries !== undefined ? 'Sentido efetivo' : 'Sentido do bloco' }))
     : pills(senseSource?.senses);
   const languages = pills(creature.languages ? [creature.languages] : []);
-  if (creature.telepathy !== undefined) languages.push({ label: 'Telepatia', value: creature.telepathy, units: 'ft' });
+  if (creature.telepathy !== undefined) languages.push({ label: 'Telepatia', value: convertLength(creature.telepathy, lengthUnit), units });
   const common = { configButtonLocation: 'label' as const };
   return <div className="list traits">
     {hitDice}

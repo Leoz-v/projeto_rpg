@@ -1,4 +1,5 @@
 import { confirmThen } from '../store/confirm';
+import { formatLength, formatLengthRange, useMeasurements } from '../store/measurements';
 import { sendIntent } from '../store/table';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -166,6 +167,7 @@ function NpcNamedActivity({ activity, entry, catalog, targets, canUse, isGm, bus
 }
 
 function ItemRow({ entry, activityContext, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
+  useMeasurements();
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -249,7 +251,7 @@ function ItemRow({ entry, activityContext, name, editable, configure, canUse, is
         }}>{loadout?.armorId === entry.instanceId || loadout?.shieldId === entry.instanceId ? 'Retirar da CA efetiva' : 'Usar na CA efetiva'}</button>}
       </>}
       {show('attack') && capability?.weapon && <>
-        <p className="hint">Ataque adicional à ficha · {capability.weapon.reach !== undefined && `Corpo a corpo: ${capability.weapon.reach} ft · `}{capability.weapon.range && `Distância: ${capability.weapon.range.normal}/${capability.weapon.range.long} ft · `}{proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
+        <p className="hint">Ataque adicional à ficha · {capability.weapon.reach !== undefined && `Corpo a corpo: ${formatLength(capability.weapon.reach)} · `}{capability.weapon.range && `Distância: ${formatLengthRange(capability.weapon.range.normal, capability.weapon.range.long)} · `}{proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
         {isGm && configure && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
         {(capability.weapon.attackBonus !== undefined || capability.weapon.damageBonus !== undefined) && <p className="hint">Bônus mágico: ataque {capability.weapon.attackBonus ?? 0} · dano {capability.weapon.damageBonus ?? 0}.</p>}
         {capability.weapon.extraDamage?.length ? <p className="hint">Dano adicional: {capability.weapon.extraDamage.join(' + ')}.</p> : null}

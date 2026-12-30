@@ -1,3 +1,4 @@
+import { formatLength } from '../../store/measurements';
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import { type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
@@ -554,7 +555,7 @@ export class TokenRenderer3d {
       entry.condLabel.text = condText;
       entry.condLabel.visible = condText.length > 0;
       if (!imprecise && token.elevation !== 0) {
-        entry.elevLabel.text = token.elevation > 0 ? `↑ ${token.elevation} ft` : `↓ ${Math.abs(token.elevation)} ft`;
+        entry.elevLabel.text = token.elevation > 0 ? `↑ ${formatLength(token.elevation)}` : `↓ ${formatLength(Math.abs(token.elevation))}`;
         entry.elevLabel.visible = true;
       } else {
         entry.elevLabel.visible = false;

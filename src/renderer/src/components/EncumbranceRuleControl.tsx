@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { SessionCharacter } from '../../../shared/protocol';
+import { formatLength, useMeasurements } from '../store/measurements';
 export function EncumbranceRuleControl({ character }: { character: SessionCharacter }) {
+  const { length: lengthUnit } = useMeasurements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -15,6 +17,6 @@ export function EncumbranceRuleControl({ character }: { character: SessionCharac
     finally { pending.current = false; setBusy(false); }
   }
   return <div className="stack"><label className="check"><input type="checkbox" disabled={busy} checked={character.movementEncumbrance ?? false} onChange={(e) => { void update(e.target.checked); }} /> Regra opcional: penalidade de deslocamento por carga</label>
-    <p className="hint">Acima de 1/3 da capacidade: −10 ft; acima de 2/3: −20 ft. Não altera testes ou salvaguardas. Peso conhecido é limite inferior.</p>
+    <p className="hint">Acima de 1/3 da capacidade: −{formatLength(10, lengthUnit)}; acima de 2/3: −{formatLength(20, lengthUnit)}. Não altera testes ou salvaguardas. Peso conhecido é limite inferior.</p>
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }

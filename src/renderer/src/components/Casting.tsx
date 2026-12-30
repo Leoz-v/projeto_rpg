@@ -1,3 +1,5 @@
+import { spellCastingDisplay } from '../spell-casting-fields';
+import { useMeasurements } from '../store/measurements';
 import { SpellMaterialSupplies } from '../tidy/quadrone/components/SpellMaterialSupplies';
 import { ChatText } from './ChatText';
 import { missingSpellMaterial, requiredSpellMaterials, waysToCastFromSource } from './sheet-availability';
@@ -42,6 +44,7 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-la
 const levelLabel = (level: number): string => (level === 0 ? 'truque' : `${level}º`);
 
 export function CastSpellForm({ character, sheet, names, initialSpellId, initialSourceKey, initialPreferPact, spellDetails, onDone, onCancel, onPendingChange }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string; initialSourceKey?: string | undefined; initialPreferPact?: boolean | undefined; spellDetails?: Record<string, SpellPresentation> | undefined; onDone?: (() => void) | undefined; onCancel?: (() => void) | undefined; onPendingChange?: ((pending: boolean) => void) | undefined }) {
+  useMeasurements();
   const castable = [...sheet.spellcasting.castable].sort((a, b) => a.level - b.level || (names[a.spellId] ?? a.spellId).localeCompare(names[b.spellId] ?? b.spellId));
   const [selectedSpellId, setSpellId] = useState(() => initialSpellId ?? '');
   const spellId = castable.some((entry) => entry.spellId === selectedSpellId) ? selectedSpellId : '';
@@ -196,7 +199,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, initial
       {inDialog && initialSpellId !== undefined && known && <p className="font-label-medium">{levelLabel(known.level)}{known.level > 0 ? ' círculo' : ''}{known.ritual ? ' · Ritual' : ''}</p>}
       {inDialog && definition && <div className="spell-cast-summary">
         <span><i className="fas fa-clock" aria-hidden="true" /> {definition.castingTime}</span>
-        <span><i className="fas fa-bullseye" aria-hidden="true" /> {definition.range}</span>
+        <span><i className="fas fa-bullseye" aria-hidden="true" /> {spellCastingDisplay('range', definition.range)}</span>
         <span><i className="fas fa-hourglass-half" aria-hidden="true" /> {definition.duration}</span>
         {definition.concentration && <span><i className="fas fa-brain" aria-hidden="true" /> Concentração</span>}
       </div>}
@@ -971,6 +974,7 @@ export function SpellDamageBody({ entry, header, proposals }: { entry: SpellDama
 }
 
 export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEntry; header: ReactNode; state: SessionState; viewer: ChatViewer }) {
+  useMeasurements();
   // Anulada pelo Counterspell (nota 0138): sem as partes, a invocação e a forma.
   const countered = castCountered(state, entry.id);
   return (
@@ -985,7 +989,7 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
         {countered && <span className="tag miss-tag">anulada</span>}
       </p>
       <p className="hint">
-        {entry.castingTime} · {entry.range} · {entry.duration}
+        {entry.castingTime} · {spellCastingDisplay('range', entry.range)} · {entry.duration}
       </p>
       {entry.counter && <CounterResult counter={entry.counter} />}
       {entry.overchannel?.backlash && (
