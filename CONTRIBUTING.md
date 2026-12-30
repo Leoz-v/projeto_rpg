@@ -101,15 +101,15 @@ Edite `src/renderer/src/tidy` para mudanças nas fichas e `src/renderer/src/comp
 
 Só o dono do repositório cria releases. No Claude Code, `/release X.Y.Z` segue estes passos e para antes de publicar.
 
-1. Num PR, suba a `version` do `package.json` (SemVer: `0.2.0` → `0.3.0` para funcionalidades, `0.2.1` para correções) e mergeie.
+1. Num PR, suba a `version` do `package.json` (SemVer: `0.2.0` → `0.3.0` para funcionalidades, `0.2.1` para correções) e escreva as notas para os jogadores em `docs/releases/X.Y.Z.md`, no formato da versão anterior. Mergeie.
 2. Na `main` atualizada, crie e envie a tag com o mesmo número:
 
    ```bash
    git tag v0.3.0 && git push origin v0.3.0
    ```
 
-3. O workflow `Release` cria o rascunho, confere que a tag bate com o `package.json`, roda as verificações e sobe os instaladores (Windows e Linux) para um **rascunho** de release.
-4. Espere o job `check` ficar verde (ele confere os 7 arquivos num rascunho só) e confira o rascunho no GitHub: os 7 arquivos (o `.exe` com o `.blockmap`, o `.AppImage`, o `latest.yml`, o `latest-linux.yml` e os dois `sourcemaps-*.tar.gz`) e as notas da versão. Só então publique: um build que termina depois da publicação não sobe os arquivos (o electron-builder só envia para rascunho). Edite as notas pela página do GitHub: um `PATCH` pela API sem `tag_name` desliga o rascunho da tag. Se faltar algo, volte a release para rascunho (`gh release edit vX.Y.Z --draft=true`), rode de novo o job que faltou e publique outra vez. Publicada, os apps do grupo baixam a versão nova, que é instalada quando cada um fecha o app.
+3. O workflow `Release` cria o rascunho com essas notas, confere que a tag bate com o `package.json`, roda as verificações e sobe os instaladores (Windows e Linux) para um **rascunho** de release.
+4. Espere o job `check` ficar verde (ele confere os 7 arquivos num rascunho só) e confira o rascunho no GitHub: os 7 arquivos (o `.exe` com o `.blockmap`, o `.AppImage`, o `latest.yml`, o `latest-linux.yml` e os dois `sourcemaps-*.tar.gz`) e as notas da versão. Só então publique: um build que termina depois da publicação não sobe os arquivos (o electron-builder só envia para rascunho). Para corrigir as notas depois da tag, edite-as pela página do GitHub: um `PATCH` pela API sem `tag_name` desliga o rascunho da tag. Se faltar algo, volte a release para rascunho (`gh release edit vX.Y.Z --draft=true`), rode de novo o job que faltou e publique outra vez. Publicada, os apps do grupo baixam a versão nova, que é instalada quando cada um fecha o app.
 
 **Ler um erro relatado:** peça o texto de "Sobre" → "Copiar diagnóstico" (nota 0272). A tela do app instalado é minificada (nota 0266). Baixe da release o `sourcemaps-<versão>-<sistema>.tar.gz` da versão e do sistema de quem relatou, extraia numa pasta e rode `node scripts/resolve-stack.mjs <pasta> < erro.txt`. A saída mostra o arquivo e a linha originais.
 

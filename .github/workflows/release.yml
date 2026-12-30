@@ -25,8 +25,16 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v5
+
+      # As notas vêm do PR da versão (nota 0390).
       - name: Create the draft release
         run: |
+          notes="docs/releases/${GITHUB_REF_NAME#v}.md"
+          if [ ! -s "$notes" ]; then
+            echo "Faltam as notas da versão em $notes." >&2
+            exit 1
+          fi
           # A lista inclui os rascunhos (o token tem escrita). Rodar de novo reaproveita o que existe.
           count=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$GITHUB_REF_NAME\")] | length")
           if [ "$count" -gt 1 ]; then
@@ -34,7 +42,7 @@ jobs:
             exit 1
           fi
           if [ "$count" -eq 0 ]; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes ""
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes-file "$notes"
           fi
 
   build:
