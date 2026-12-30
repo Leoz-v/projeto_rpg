@@ -5,7 +5,7 @@
 
 ## Contexto
 
-A revisão geral (`docs/revisao-2026-11.md`) apontou os descansos como a lacuna de maior impacto numa sessão real. Sem eles, o mestre curava os PV à mão, ninguém controlava os Dados de Vida, e a Exaustão só descia pelo controle de condições.
+A revisão geral (`docs/historico/revisao-2026-11.md`) apontou os descansos como a lacuna de maior impacto numa sessão real. Sem eles, o mestre curava os PV à mão, ninguém controlava os Dados de Vida, e a Exaustão só descia pelo controle de condições.
 
 A Fase 6 (Recursos e descansos) foi dividida em 4 PRs, aprovados pelo usuário:
 1. descansos e Dados de Vida;

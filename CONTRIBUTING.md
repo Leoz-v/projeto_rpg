@@ -42,10 +42,10 @@ pnpm dev       # abre o app com hot reload
 ### Onde está cada coisa
 
 - [`CLAUDE.md`](CLAUDE.md): visão geral, princípios, arquitetura e convenções. **Leia antes de contribuir.** A tabela "Guias por área" aponta o `CLAUDE.md` da pasta em que você vai mexer.
-- [`docs/network-protocol.md`](docs/network-protocol.md): contrato das mensagens entre Host e clientes.
+- [`docs/network-protocol.md`](docs/network-protocol.md): contrato das mensagens entre Host e clientes: o índice, com um arquivo por área em `docs/protocol/`.
 - [`docs/effects-spec.md`](docs/effects-spec.md): catálogo de efeitos que o motor de regras entende.
 - [`docs/decisions/`](docs/decisions/): registro das decisões de arquitetura.
-- [`docs/roadmap.md`](docs/roadmap.md): histórico do projeto (o roadmap original está encerrado). As revisões estão em [`docs/revisao-2026-11.md`](docs/revisao-2026-11.md).
+- [`docs/historico/roadmap.md`](docs/historico/roadmap.md): histórico do projeto (o roadmap original está encerrado). As revisões estão em [`docs/historico/revisao-2026-11.md`](docs/historico/revisao-2026-11.md).
 
 ## Fluxo
 
@@ -87,7 +87,7 @@ pnpm dev       # abre o app com hot reload
 
 - **A ficha é sempre derivada** das escolhas; nunca edite valores finais à mão.
 - **Regras de D&D só em `packages/rules-engine`**, que não importa `react`, `pixi.js`, `electron` nem `node:*` (o lint barra).
-- **Contratos fechados:** precisa de uma nova mensagem de rede ou de um novo tipo de efeito? Primeiro atualize `docs/network-protocol.md` ou `docs/effects-spec.md` no mesmo PR, depois o código.
+- **Contratos fechados:** precisa de uma nova mensagem de rede ou de um novo tipo de efeito? Primeiro atualize o arquivo da área em `docs/protocol/` ou `docs/effects-spec.md` no mesmo PR, depois o código.
 - **Só conteúdo do SRD 5.2.1.** Nada copiado de livros oficiais fora do SRD; o resto é homebrew nosso.
 - **TypeScript estrito:** sem `any` e sem `@ts-ignore`.
 - Toda regra, condição, maestria ou efeito novo vem **com teste**.
@@ -125,4 +125,4 @@ Os commits aparecem com o nome e o e-mail configurados no Git. Para não expor o
 - **Mensagens de commit** no imperativo, com prefixo: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
   Ex.: `feat(rules-engine): add set_base_ac effect`.
 - **Decisões relevantes** (trocar biblioteca, mudar arquitetura) ganham uma nota em `docs/decisions/NNNN-titulo.md` e atualização no guia da área (o `CLAUDE.md` da pasta). O `CLAUDE.md` da raiz só muda quando a regra vale para o projeto inteiro (nota 0385).
-- Mudou algo incompatível no protocolo ou no banco? Incremente `PROTOCOL_VERSION`, ou acrescente uma migração em `src/main/db/` (nunca edite uma migração já publicada).
+- Mudou algo incompatível no protocolo ou no banco? Incremente `PROTOCOL_VERSION` no código e em `docs/network-protocol.md`, com uma linha em `docs/protocol/changelog.md` (um teste confere), ou acrescente uma migração em `src/main/db/` (nunca edite uma migração já publicada).

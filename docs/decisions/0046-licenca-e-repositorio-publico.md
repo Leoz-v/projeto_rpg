@@ -7,7 +7,7 @@
 
 Com as Fases 1 a 5 concluídas, o usuário decidiu tornar o repositório público. Isso destrava o que dependia dele: releases no GitHub, `electron-updater` sem token e proteção de branch gratuita.
 
-Sem licença, ninguém pode legalmente usar ou modificar o código, nem os amigos que contribuem. Revisão completa em `docs/revisao-2026-11.md`. Antes de abrir o repositório, apareceram:
+Sem licença, ninguém pode legalmente usar ou modificar o código, nem os amigos que contribuem. Revisão completa em `docs/historico/revisao-2026-11.md`. Antes de abrir o repositório, apareceram:
 
 - o histórico não tem segredos (busca por tokens, chaves e `.env` em todos os commits);
 - há um segundo autor, o MOTHblank (calibração do grid), que concordou com a licença;

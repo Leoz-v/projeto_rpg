@@ -1,6 +1,6 @@
 # Interface da mesa virtual
 
-A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma cena. Quem joga informa o endereço e abre uma ficha. A [pesquisa de referências](02-references.md) explica por que mapa, documentos e conversa têm áreas independentes.
+A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma cena. Quem joga informa o endereço e abre uma ficha. A [pesquisa de referências](02-references.md) explica por que mapa, documentos e conversa têm áreas independentes. As medidas da última revisão estão em [estado do desenho](state.md).
 
 ## Acesso durante a partida
 

@@ -22,10 +22,10 @@ Este arquivo tem só o que vale para qualquer tarefa. Os detalhes de cada área 
 
 Contratos e especificações em `docs/`:
 
-- [`network-protocol.md`](docs/network-protocol.md): lista fechada das mensagens entre Host e clientes. Os schemas em `src/shared/` seguem exatamente esse contrato.
+- [`network-protocol.md`](docs/network-protocol.md): contrato fechado das mensagens entre Host e clientes. É um índice curto, que aponta o arquivo de `docs/protocol/` de cada área. Os schemas em `src/shared/` seguem exatamente esse contrato.
 - [`effects-spec.md`](docs/effects-spec.md): catálogo fechado dos tipos de efeito.
 - **Não inventar** mensagens ou tipos de efeito fora deles. Precisou de um novo? Primeiro atualizar o documento, depois o código.
-- [`decisions/`](docs/decisions/): notas de decisão, citadas como "nota NNNN". [`roadmap.md`](docs/roadmap.md): histórico encerrado, não é fila de trabalho.
+- [`decisions/`](docs/decisions/): notas de decisão, citadas como "nota NNNN". [`roadmap.md`](docs/historico/roadmap.md): histórico encerrado, não é fila de trabalho.
 - [`design/DESIGN.md`](design/DESIGN.md): navegação e estilos.
 
 ## Evolução do Projeto
