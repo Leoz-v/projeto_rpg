@@ -76,6 +76,8 @@ test('NPC inventory filters, pins, sections and native container drops respect t
   await expect(custom).toContainText('Ring of Protection');
   await expect(row(dagger.instanceId).locator('.item-name')).toHaveAttribute('draggable','false');
   await captureStep(gm.page, 'npc-inventory-interactions.png');
+  // Rolar com o botão já apertado tira a corda do lugar, e o arraste não começa.
+  await live.locator('[data-npc-drop-container="' + bagId + '"]').scrollIntoViewIfNeeded();
   await row(rope.instanceId).locator('.item-name').dragTo(live.locator('[data-npc-drop-container="' + bagId + '"]'));
   await expect.poll(async () => (await stateOf(player)).tokens[token.id]?.npcInventory?.inventory.containers?.find(c => c.shell.instanceId === bagId)?.items).toEqual([expect.objectContaining({itemId:'rope',quantity:2})]);
   await expect(pins).toHaveCount(0);
