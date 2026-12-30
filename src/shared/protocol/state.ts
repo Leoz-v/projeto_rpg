@@ -1,5 +1,5 @@
 import { ActiveStudioPackagesSchema } from './studio-packages';
-import { EquipmentGrantSchema, EquipmentChoiceLockSchema, InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
+import { EquipmentGrantSchema, EquipmentChoiceLockSchema, HomebrewRulesSchema, InterceptionElementSchema, SpellAnimationSchema, teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, EffectDiceSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema, EnvironmentSchema, CreatureTypeSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MapEffectsSchema } from '../map-effect';
 import { MonsterEnvironmentsSchema, RollTablesSchema } from '../roll-tables';
@@ -1632,6 +1632,8 @@ export interface PendingZeroHp {
   characterName: string;
   options: { featureId: string; name: string; dc?: number | undefined }[];
   restore: SessionAdjustment[];
+  /** Níveis de Exaustão aplicados na queda (regra homebrew anti-ioiô), revertidos se evitar cair a 0 PV. */
+  exhaustionAdded?: number | undefined;
 }
 /** Anotado: o tipo inferido (com os ajustes) passaria do limite que o compilador serializa no estado. */
 export const PendingZeroHpSchema: z.ZodType<PendingZeroHp> = z.strictObject({
@@ -1640,6 +1642,7 @@ export const PendingZeroHpSchema: z.ZodType<PendingZeroHp> = z.strictObject({
   characterName: NameSchema,
   options: z.array(z.strictObject({ featureId: IdSchema, name: LabelSchema, dc: z.int().min(1).max(30).optional() })).min(1).max(10),
   restore: z.array(SessionAdjustmentSchema).max(MAX_ADJUSTMENTS),
+  exhaustionAdded: z.int().min(1).max(6).optional(),
 });
 
 /** Usos gastos das ações e traços de um monstro, pelo id do bloco, e se ele está no covil (nota 0064). */
@@ -2411,6 +2414,8 @@ export const SessionStateSchema = z.strictObject({
   monsterEnvironments: MonsterEnvironmentsSchema.optional(),
   compendiumPackages: ActiveStudioPackagesSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
+  /** Regras homebrew opcionais da campanha (nota 0384). Ausente = padrões SRD 5.2.1. */
+  homebrewRules: HomebrewRulesSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
   chat: z.array(ChatEntrySchema),

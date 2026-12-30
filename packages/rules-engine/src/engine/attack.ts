@@ -1,9 +1,11 @@
 import type { Ability, Damage, DamageType } from '../schemas/common';
 import type { Creature } from '../schemas/creature';
+import type { CriticalHitRule } from '../schemas/homebrew-rules';
 import { type D20RollInput, type D20RollResult, rollD20 } from './d20';
 import { applyDamage, type DamageInstance, type DamageResult } from './damage';
 import { monsterSaveBreakdown, monsterSaveBonus } from './math';
 import { type Rng, rollDice } from './dice';
+import { rollCriticalDice } from './homebrew-rules';
 import type { DamageGroup } from './sheet-roll';
 import type { DerivedSheet, Defenses, SourceLabel, WeaponAttack } from './types';
 
@@ -43,11 +45,19 @@ export function criticalDice(expression: string): string {
 }
 
 /** Dano de uma ação de monstro: cada parte com a sua expressão (o fixo já vem nela, ex.: `1d6+2`). */
-export function rollActionDamage(damage: readonly Damage[], critical: boolean, rng: Rng): DamageGroup[] {
+export function rollActionDamage(
+  damage: readonly Damage[],
+  critical: boolean,
+  rng: Rng,
+  criticalRule: CriticalHitRule = 'srd',
+): DamageGroup[] {
   return damage.map((part) => {
-    const dice = critical ? criticalDice(part.dice) : part.dice;
-    const roll = rollDice(dice, rng);
-    return { dice, type: part.type, rolls: roll.rolls, total: Math.max(0, roll.total) };
+    if (critical) {
+      const rolled = rollCriticalDice(part.dice, criticalRule, rng);
+      return { dice: rolled.dice, type: part.type, rolls: rolled.rolls, total: Math.max(0, rolled.total) };
+    }
+    const roll = rollDice(part.dice, rng);
+    return { dice: part.dice, type: part.type, rolls: roll.rolls, total: Math.max(0, roll.total) };
   });
 }
 

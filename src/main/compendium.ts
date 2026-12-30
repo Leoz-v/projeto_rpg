@@ -1,6 +1,7 @@
 import { SUGGESTED_ENVIRONMENTS } from 'rules-engine';
 import type { MonsterEnvironmentRow } from '../shared/roll-tables';
-import { planSpellMaterials, materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { filterSpellMaterials, planSpellMaterials, materialDefinitionAllowed, itemActivities, SKILLS, monsterSkillBreakdown, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, monsterProficiencyBonus, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { type HomebrewRules, resolveHomebrewRules } from 'rules-engine/schemas';
 import { consumableTypeOf, lootTypeOf, weaponReach } from 'rules-engine/schemas';
 import { initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { presentSpell, npcComponentExemption } from './spell-presentation';
@@ -163,13 +164,14 @@ export function monsterBlock({ creatures, spells, items, classes }: Pick<Compend
 }
 
 /** O bloco de uma criatura qualquer, inclusive o rascunho do editor de criaturas (nota 0240). */
-export function presentMonsterBlock(creature: Creature, spells: Compendium['spells'], items: Compendium['items'] = [], token?: Token, sourceCr = creature.cr, classes: Compendium['classes'] = []): MonsterBlockView {
+export function presentMonsterBlock(creature: Creature, spells: Compendium['spells'], items: Compendium['items'] = [], token?: Token, sourceCr = creature.cr, classes: Compendium['classes'] = [], homebrewRules?: HomebrewRules): MonsterBlockView {
+  const spellMaterialsRule = resolveHomebrewRules(homebrewRules).spellMaterials;
   const stat = (a: keyof Creature['abilities']) => ({ modifier: abilityModifier(creature.abilities[a]), save: creatureSaveBonus(creature, a) });
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);
     if (!spell) return [];
     const exemption = npcComponentExemption(creature.actions.find(action => action.id === s.sourceActionId)?.description, s.note);
-    const materialPlan = planSpellMaterials(exemption ? [] : spell.materialRequirements ?? [], token?.form || token?.shift ? undefined : token?.npcInventory?.inventory, id => items.find(item => item.id === id));
+    const materialPlan = planSpellMaterials(exemption ? [] : filterSpellMaterials(spell.materialRequirements ?? [], spellMaterialsRule), token?.form || token?.shift ? undefined : token?.npcInventory?.inventory, id => items.find(item => item.id === id));
     return [
       {
         spellId: s.spellId,
@@ -258,7 +260,7 @@ function presentMonsterActions(creatures: Compendium['creatures'], creature: Cre
 }
 
 /** Calculado somente sobre o token já visível no snapshot local; não revela o inventário de terceiros. */
-export function npcDefenseView(compendium: Compendium, token: Token): NpcDefenseView | null {
+export function npcDefenseView(compendium: Compendium, token: Token, homebrewRules?: HomebrewRules): NpcDefenseView | null {
   if (token.characterId !== null) return null;
   const creature = tokenBlock(id => resolveCreature(compendium.creatures, compendium.spells, id), token);
   if (!creature) return null;
@@ -291,7 +293,7 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   const missingShift = !!token.shift && !!variantBase && !shift;
   const resolved = missingForm || missingShift ? undefined : {
     key: npcBlockKey(token),
-    block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells, compendium.items, token, npcToolSourceCr(creature, token, id => resolveCreature(compendium.creatures, compendium.spells, id)), compendium.classes),
+    block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells, compendium.items, token, npcToolSourceCr(creature, token, id => resolveCreature(compendium.creatures, compendium.spells, id)), compendium.classes, homebrewRules),
     actions: presentMonsterActions(compendium.creatures, creature),
     ...(formLabel ? { formLabel } : {}),
   };

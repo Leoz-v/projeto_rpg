@@ -32,6 +32,7 @@ export const campaignColumns = {
   rollTables: ['roll_tables_json', (state: SessionState) => JSON.stringify(state.rollTables ?? null)],
   monsterEnvironments: ['monster_environments_json', (state: SessionState) => JSON.stringify(state.monsterEnvironments ?? null)],
   bankedInspiration: ['banked_inspiration_json', (state: SessionState) => JSON.stringify(state.bankedInspiration ?? null)],
+  homebrewRules: ['homebrew_rules_json', (state: SessionState) => JSON.stringify(state.homebrewRules ?? null)],
 } as const;
 
 type CampaignField = keyof typeof campaignColumns;

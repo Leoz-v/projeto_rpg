@@ -838,7 +838,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const token = view?.state.tokens[id];
     if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
     const compendium = getCompendium();
-    const defenses = decorateNpcDefenses(npcDefenseView(compendium, token), lookupArtwork(), lookupSpellPublication(compendium));
+    const defenses = decorateNpcDefenses(npcDefenseView(compendium, token, view.state.homebrewRules), lookupArtwork(), lookupSpellPublication(compendium));
     if (!defenses?.resolved) return defenses;
     // Derive from the already-filtered local snapshot; no hidden state, RNG,
     // mutation or chat entry is available to this preview context.
@@ -926,7 +926,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const record = view?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
     const catalog = getCompendium();
-    const sheet = characterSheet(record, catalog);
+    const sheet = characterSheet(record, catalog, undefined, view.state.homebrewRules);
     return decorateCharacterArtwork(view.info.role === 'gm' ? sheet : presentItemIdentification(sheet, record), lookupArtwork(), lookupSpellPublication(catalog));
   });
 }

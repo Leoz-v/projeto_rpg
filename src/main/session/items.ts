@@ -1,5 +1,5 @@
 import { withRecordedDamageTerms } from './damage-playback';
-import { abilityModifier, creatureD20, monsterProficiencyBonus, activityUsesAvailable, applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, planActivityCosts, type Ability, type ConditionOrigin, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { abilityModifier, creatureD20, criticalRuleNote, healingPotionMaximized, isHealingPotion, monsterProficiencyBonus, activityUsesAvailable, applyDamage, availableCharges, chargedItem, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, itemActivities, itemActivityProblem, planActivityCosts, type Ability, type ConditionOrigin, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { modifierDiceFields } from './d20-playback';
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
@@ -14,6 +14,7 @@ import { applyBuff, applyConditionPart, applyHealing, applyRestoration, Conditio
 import { proposalOp } from './proposals';
 import { changeSpellSlot } from './spell-slots';
 import { worthProposing } from './monster-damage';
+import { campaignHomebrewRules, criticalRuleFor } from './homebrew-rules';
 
 /** A origem das condições de um item: mágica, usada por um personagem (nota 0142). */
 const ITEM_ORIGIN = { creatureType: 'humanoid', magical: true } as const;
@@ -33,6 +34,9 @@ export type ItemEffectUsing = {
   targets: Token[];
   charges: number;
   magical?: boolean | undefined;
+  forceMaxHealing?: boolean | undefined;
+  healingMaxNote?: string | undefined;
+  healingExtraNote?: string | undefined;
 };
 
 const itemActorName = (using: ItemEffectUsing) => 'character' in using.actor ? using.actor.character.name : using.actor.token.name;
@@ -50,7 +54,16 @@ function actorStats(ctx: SessionContext, using: ItemEffectUsing): { proficiencyB
   return { proficiencyBonus: monsterProficiencyBonus(creature.cr), modifier: a => abilityModifier(creature.abilities[a]) };
 }
 
-const effectUsing = (using: Using): ItemEffectUsing => ({ playerId: using.playerId, actor: { character: using.character }, name: using.name, targets: using.targets, charges: using.charges });
+const effectUsing = (using: Using): ItemEffectUsing => ({
+  playerId: using.playerId,
+  actor: { character: using.character },
+  name: using.name,
+  targets: using.targets,
+  charges: using.charges,
+  ...(using.forceMaxHealing ? { forceMaxHealing: true } : {}),
+  ...(using.healingMaxNote !== undefined ? { healingMaxNote: using.healingMaxNote } : {}),
+  ...(using.healingExtraNote !== undefined ? { healingExtraNote: using.healingExtraNote } : {}),
+});
 
 interface Using {
   playerId: string;
@@ -66,6 +79,9 @@ interface Using {
   /** As cargas gastas no uso, para o dano por carga (Ring of the Ram; nota 0117). */
   charges: number;
   buffUntil?: TurnExpiry | undefined;
+  forceMaxHealing?: boolean | undefined;
+  healingMaxNote?: string | undefined;
+  healingExtraNote?: string | undefined;
 }
 
 /**
@@ -186,7 +202,26 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     const source = chargedItem(item);
     if (!source || availableCharges(source.max, entry) < charges) throw violation('Cargas insuficientes');
   }
-  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1, buffUntil };
+  const potionRule = campaignHomebrewRules(ctx).healingPotions;
+  const potion = isHealingPotion(item, use);
+  if (data.potionAction === 'action' && (!potion || potionRule !== 'bonus_roll_action_max')) {
+    throw violation('Cura máxima por ação completa não está ativa para este item');
+  }
+  const forceMaxHealing = potion && healingPotionMaximized(potionRule, data.potionAction);
+  const healingMaxNote = !forceMaxHealing
+    ? undefined
+    : potionRule === 'bonus_roll_action_max'
+      ? 'Poção (ação completa): cura máxima'
+      : 'Poção de cura: cura máxima';
+  const healingExtraNote = potion && potionRule === 'bonus_roll_action_max' && !forceMaxHealing
+    ? 'Poção (ação bônus): rolagem normal'
+    : undefined;
+  const using: Using = {
+    playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1, buffUntil,
+    ...(forceMaxHealing ? { forceMaxHealing: true } : {}),
+    ...(healingMaxNote !== undefined ? { healingMaxNote } : {}),
+    ...(healingExtraNote !== undefined ? { healingExtraNote } : {}),
+  };
   // A arma escolhida (Oil of Sharpness; nota 0116): só no uso que age numa arma, conferida antes de gastar.
   const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
   if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
@@ -426,11 +461,13 @@ function itemAttack(ctx: SessionContext, using: ItemEffectUsing, part: Extract<I
     const damage = part.perCharge ? part.damage.map((d) => ({ ...d, dice: multiplyDice(d.dice, using.charges) })) : part.damage;
     // Ray of Enfeeblement (nota 0142): −1d8 no dano de quem usa.
     const penaltyLog = createDamagePenaltyLog();
+    const critRule = criticalRuleFor(ctx, 'token' in actor);
+    const critNote = criticalRuleNote(critRule);
     let result = resolveAttack(
       {
         d20: d20.input,
         targetAc: defender.ac,
-        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken, { weapon: false }) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }), penaltyLog),
+        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken, { weapon: false }) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng, critRule) : [], bonus: 0 }), penaltyLog),
         defenses: defender.defenses,
         noCritical: defender.critImmune,
       },
@@ -472,7 +509,7 @@ function itemAttack(ctx: SessionContext, using: ItemEffectUsing, part: Extract<I
         fumble: result.roll.fumble,
         advantage: d20.advantage,
         disadvantage: d20.disadvantage,
-        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(mirror?.notes ?? []), ...(damageField ? penaltyLog.notes : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
+        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(result.critical && critNote !== undefined ? [critNote] : []), ...(mirror?.notes ?? []), ...(damageField ? penaltyLog.notes : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
         reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
         hit: result.hit,
         ...(mirror?.dice ? { mirrorDice: mirror.dice } : {}),
@@ -490,7 +527,16 @@ function itemAttack(ctx: SessionContext, using: ItemEffectUsing, part: Extract<I
 export function resolveCommonItemPart(ctx: SessionContext, using: ItemEffectUsing, part: ItemUsePart, spellOf: SpellOf): PatchOp[] {
   const common = { casterName: itemActorName(using), label: using.name.slice(0, 100), spellOf, targets: using.targets };
   switch (part.kind) {
-    case 'heal': return applyHealing(ctx, using.playerId, { ...common, healing: part.dice, temporary: part.temporary === true, endConditions: [] });
+    case 'heal':
+      return applyHealing(ctx, using.playerId, {
+        ...common,
+        healing: part.dice,
+        temporary: part.temporary === true,
+        endConditions: [],
+        ...(using.forceMaxHealing ? { forceMax: true } : {}),
+        ...(using.healingMaxNote !== undefined ? { maxNote: using.healingMaxNote } : {}),
+        ...(using.healingExtraNote !== undefined ? { extraNote: using.healingExtraNote } : {}),
+      });
     case 'restore': return applyRestoration(ctx, using.playerId, { ...common, conditions: part.conditions, exhaustion: part.exhaustion });
     case 'condition': return applyConditionPart(ctx, using.playerId, { ...common, conditions: part.conditions, timing: 'token' in using.actor ? { origin: itemOrigin(ctx, using) } : {} });
     case 'attack': return itemAttack(ctx, using, part);

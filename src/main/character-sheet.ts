@@ -1,4 +1,5 @@
-import { type Character, type Compendium, crLabel, deriveSheet, itemActivities, planActivityCosts, planSpellMaterials, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
+import { type Character, type Compendium, crLabel, deriveSheet, filterSpellMaterials, itemActivities, planActivityCosts, planSpellMaterials, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
+import { type HomebrewRules, resolveHomebrewRules } from 'rules-engine/schemas';
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
@@ -114,8 +115,11 @@ const sheetViews = new WeakMap<Compendium, WeakMap<SessionCharacter, CharacterSh
  * o resultado é guardado por compêndio e registro (nota 0265): quem recebe a
  * ficha não pode alterá-la. O teste de ferramenta pedido na hora não é guardado.
  */
-export function characterSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
-  if (requestedToolCheck !== undefined) return computeSheet(record, compendium, requestedToolCheck);
+export function characterSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget, homebrewRules?: HomebrewRules): CharacterSheetView {
+  const spellMaterialsRule = resolveHomebrewRules(homebrewRules).spellMaterials;
+  if (requestedToolCheck !== undefined || spellMaterialsRule !== 'srd') {
+    return computeSheet(record, compendium, requestedToolCheck, spellMaterialsRule);
+  }
   let views = sheetViews.get(compendium);
   if (!views) {
     views = new WeakMap();
@@ -123,7 +127,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium,
   }
   let view = views.get(record);
   if (!view) {
-    view = computeSheet(record, compendium);
+    view = computeSheet(record, compendium, undefined, 'srd');
     views.set(record, view);
   }
   return view;
@@ -141,7 +145,7 @@ export function deriveSessionCharacter(record: SessionCharacter, compendium: Com
   return deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) }, requestedToolCheck);
 }
 
-function computeSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
+function computeSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget, spellMaterialsRule: HomebrewRules['spellMaterials'] = 'srd'): CharacterSheetView {
   const sheet = deriveSessionCharacter(record, compendium, requestedToolCheck);
   if (!sheet) return { sheet: null, names: {}, details: {} };
   const index = indexOf(compendium);
@@ -171,7 +175,7 @@ function computeSheet(record: SessionCharacter, compendium: Compendium, requeste
   const spellDetails: Record<string, SpellPresentation> = {};
   for (const spell of compendium.spells) {
     if (spellIds.has(spell.id)) {
-      const plan = planSpellMaterials(spell.materialRequirements ?? [], record.form && !record.form.keepItems ? undefined : record.inventory, id => compendium.items.find(item => item.id === id));
+      const plan = planSpellMaterials(filterSpellMaterials(spell.materialRequirements ?? [], spellMaterialsRule), record.form && !record.form.keepItems ? undefined : record.inventory, id => compendium.items.find(item => item.id === id));
       spellDetails[spell.id] = { ...presentSpell(spell, true, undefined, compendium.classes),
         ...(plan.statuses.length ? { materialSupplies: plan.statuses, ...(plan.problem ? { materialProblem: plan.problem } : {}) } : {}) };
     }

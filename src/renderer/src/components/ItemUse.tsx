@@ -36,6 +36,8 @@ export function ItemUseForm({ character, line, use, activity, state, onDone }: P
   const [choice, setTargets] = useFollowedChoice<string[]>(follows);
   const targets = choice ?? (follows.length > 0 ? follows : [SELF]);
   const [option, setOption] = useState(0);
+  const potionRule = state.homebrewRules?.healingPotions ?? 'srd';
+  const [potionAction, setPotionAction] = useState<'bonus' | 'action'>('bonus');
   // A arma de quem usa que recebe os efeitos: corpo a corpo (Oil of Sharpness; nota 0116) ou qualquer uma (o veneno; nota 0127). O Host confere.
   const weapons = useOwnWeapons(character.id, use.weapon === true, use.weaponRanged === true);
   const [weaponId, setWeaponId] = useState('');
@@ -75,6 +77,7 @@ export function ItemUseForm({ character, line, use, activity, state, onDone }: P
         ...(template ? { templateId: template.id } : {}),
         ...(use.weapon && weaponId !== '' ? { weaponId } : {}),
         ...(use.maxCharges !== undefined ? { charges } : {}),
+        ...(use.healingPotion && potionRule === 'bonus_roll_action_max' ? { potionAction } : {}),
       },
     }).then((refused) => {
       setError(refused);
@@ -170,6 +173,22 @@ export function ItemUseForm({ character, line, use, activity, state, onDone }: P
             </label>
           ))}
         </fieldset>
+      )}
+      {use.healingPotion && potionRule === 'bonus_roll_action_max' && (
+        <label>
+          Ação da poção
+          <select value={potionAction} disabled={busy} onChange={(e) => { setPotionAction(e.target.value === 'action' ? 'action' : 'bonus'); }}>
+            <option value="bonus">Ação bônus — rolar ({use.healingPotion.dice})</option>
+            <option value="action">
+              Ação completa — cura máxima{use.healingPotion.max !== undefined ? ` (${use.healingPotion.max} PV)` : ''}
+            </option>
+          </select>
+        </label>
+      )}
+      {use.healingPotion && potionRule === 'always_max' && (
+        <p className="hint">
+          Regra da mesa: poção restaura o máximo{use.healingPotion.max !== undefined ? ` (${use.healingPotion.max} PV)` : ''} sem rolar.
+        </p>
       )}
       {use.options.length > 0 && (
         <label>

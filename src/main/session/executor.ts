@@ -38,6 +38,7 @@ import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
 import { changeSpellSlot, convertSpellSlot } from './spell-slots';
 import { changeResource } from './resources';
 import { mutateBankedInspiration } from './banked-inspiration';
+import { configureHomebrewRules } from './homebrew-rules';
 import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
 import { assignSpellClassSource } from './spell-class-sources';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision, setTokenVisionMode, setTokenVisionStatus } from './fog';
@@ -145,6 +146,7 @@ export class HostSession extends SessionContext {
       ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
+      ...(restored?.homebrewRules === undefined ? {} : { homebrewRules: restored.homebrewRules }),
       encounters: restored?.encounters ?? {},
       proposals: {},
       pendingSaves: {},
@@ -451,6 +453,8 @@ export class HostSession extends SessionContext {
       case 'banked_inspiration.source':
       case 'banked_inspiration.change':
         return mutateBankedInspiration(this, playerId, role, intent);
+      case 'homebrew_rules.configure':
+        return configureHomebrewRules(this, role, intent.data);
       case 'heroic.set': {
         // Inspiração Heroica: o mestre dá ou tira (nota 0112).
         this.requireGm(role);

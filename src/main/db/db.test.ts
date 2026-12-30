@@ -524,6 +524,28 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('round-trips campaign homebrew rules via full and incremental saves', () => {
+    const rules = {
+      criticalHit: 'max_plus_roll' as const,
+      criticalHitAppliesToMonsters: false,
+      zeroHpExhaustion: 'combat_only' as const,
+      zeroHpExhaustionAppliesToNpcs: true,
+      spellMaterials: 'priced_only' as const,
+      healingPotions: 'bonus_roll_action_max' as const,
+      flanking: 'bonus_2' as const,
+      flankingRequiresOppositeSides: true,
+      flankingAppliesToMonsters: false,
+      flankingBlockedWhenFlanked: true,
+    };
+    const s = state();
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().homebrewRules).toBeUndefined();
+    db.save({ ...s, homebrewRules: rules }, [{ op: 'add', path: '/homebrewRules', value: rules }]);
+    expect(db.load().homebrewRules).toEqual(rules);
+    db.close();
+  });
+
   it('saves, loads and clears the combat in progress', () => {
     const effects = [{ id: randomUUID(), kind: 'sap' as const, sourceTokenId: HERO_TOKEN, targetTokenId: TOKEN, until: { at: 'turn_start' as const, tokenId: HERO_TOKEN, round: 4 } }];
     const combat = { round: 3, turn: 1, combatants: [{ tokenId: HERO_TOKEN, initiative: 18, modifier: 2 }, { tokenId: TOKEN, initiative: 9, modifier: 2 }], effects };

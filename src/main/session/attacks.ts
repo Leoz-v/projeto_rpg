@@ -1,7 +1,7 @@
 import { mapEffectFor } from './map-effects';
 import { recordedDiceTerms, withRecordedDamageTerms } from './damage-playback';
 import { tokenEquipmentRollEffects } from './token-block';
-import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, creatureSaveContributions, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
+import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, creatureSaveContributions, criticalDamageBonus, type CriticalHitRule, criticalRuleNote, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
 import { recordedSheetDiceTerms, mergedModifierDice, modifierDiceFields, type ModifierDice } from './d20-playback';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
 import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty, createDamagePenaltyLog } from './spell-modifiers';
@@ -20,6 +20,7 @@ import { canInspire, inspirableHolder, pendingAttack, pendingInspiration } from 
 import { useRiderOption } from './features';
 import { changeCharges } from './item-charges';
 import { changeResource } from './resources';
+import { criticalRuleFor, flankingForAttack } from './homebrew-rules';
 import { changeSpellSlot } from './spell-slots';
 import { hasLegendaryResistance, spendMonsterUse } from './monsters';
 import { changeCharacterHp } from './vitality';
@@ -99,7 +100,7 @@ export function prepareSheetDamage(ctx: SessionContext, playerId: string, role: 
 /** Dano de uma arma equipada (crítico dobra os dados, Versatile com as duas mãos). */
 export function rollDamage(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.damage'>, sheetLaunch?: SharedDieFlick): ChatEntry {
   const { character, attack } = prepareSheetDamage(ctx, playerId, role, data);
-  const result = rollWeaponDamage(attack, { critical: data.critical, versatile: data.versatile }, ctx.deps.rng);
+  const result = rollWeaponDamage(attack, { critical: data.critical, criticalRule: criticalRuleFor(ctx, false), versatile: data.versatile }, ctx.deps.rng);
   return {
     kind: 'damage_roll',
     ...ctx.entryBase(playerId),
@@ -229,6 +230,9 @@ export function attackCircumstances(
     miss: effects.miss,
     bonus: [],
   };
+  const flanking = flankingForAttack(ctx, attackerToken, target, attack?.range);
+  if (flanking.advantage !== undefined) result.advantage.push(flanking.advantage);
+  if (flanking.bonus !== undefined) result.bonus.push(flanking.bonus);
   const combat = ctx.current.combat;
   if (combat && attackerToken) {
     // `spent`: já gastos por um ataque anterior da mesma ação (os raios do Scorching Ray).
@@ -299,8 +303,8 @@ export function targetDamageOf(ctx: SessionContext, caster: { characterId: strin
 }
 
 /** Rola o dano extra (dobrado no crítico), um grupo por fonte. */
-export function rollTargetDamage(ctx: SessionContext, damage: readonly TargetDamage[], critical: boolean): ReturnType<typeof rollActionDamage> {
-  return damage.flatMap((d) => rollActionDamage([{ dice: d.dice, type: d.type }], critical, ctx.deps.rng).map((g) => ({ ...g, source: d.source.slice(0, 100) })));
+export function rollTargetDamage(ctx: SessionContext, damage: readonly TargetDamage[], critical: boolean, criticalRule: CriticalHitRule = 'srd'): ReturnType<typeof rollActionDamage> {
+  return damage.flatMap((d) => rollActionDamage([{ dice: d.dice, type: d.type }], critical, ctx.deps.rng, criticalRule).map((g) => ({ ...g, source: d.source.slice(0, 100) })));
 }
 
 /** Nota do crítico que veio da condição do alvo, não do 20 natural. */
@@ -540,6 +544,9 @@ function rollAttack(
   /** Lembretes do dano extra que o Host não aplica no monstro (nota 0143). */
   const extraNotes: string[] = [];
 
+  const critRule = criticalRuleFor(ctx, !('characterId' in data.attacker));
+  const critNote = criticalRuleNote(critRule);
+
   if ('characterId' in data.attacker) {
     const { character, sheet, instanceId, attack, roll, use, pactType, swap } = prepareCharacterWeapon(ctx, playerId, role, data.attacker, data);
     const carried = character.inventory.items.find((entry) => entry.instanceId === instanceId);
@@ -571,13 +578,18 @@ function rollAttack(
     // "Uma vez por turno" pelos usos do turno no combate, como o dano extra (nota 0077).
     const twiceNow = twice !== undefined && !(twice.oncePerTurn && riders.used.has(DAMAGE_TWICE));
     rollDamage = (critical) => {
-      const rolled = rollWeaponDamage(attack, { critical, twice: twiceNow }, ctx.deps.rng);
+      const rolled = rollWeaponDamage(attack, { critical, criticalRule: critRule, twice: twiceNow }, ctx.deps.rng);
       if (twice && rolled.twice) savage = { name: twice.source.name, type: pactType ?? attack.damage.type, ...rolled.twice, oncePerTurn: twice.oncePerTurn };
       // O tipo do pacto troca o da arma, no primeiro grupo (os dados da arma).
       const groups = pactType === undefined ? rolled.groups : rolled.groups.map((g, i) => (i === 0 ? { ...g, type: pactType } : g));
       // Cleave e o ataque extra da Light: sem o modificador de atributo, a menos que seja negativo (a Light o mantém com Two-Weapon Fighting).
-      const bonus =
-        cleaveOf !== undefined ? cleaveDamageBonus(rolled.bonus, abilityModifier) : use === 'light' ? lightAttackDamageBonus(rolled.bonus, abilityModifier, sheet.attackAction.twoWeaponFighting) : rolled.bonus;
+      const baseBonus =
+        cleaveOf !== undefined
+          ? cleaveDamageBonus(attack.damage.bonus.total, abilityModifier)
+          : use === 'light'
+            ? lightAttackDamageBonus(attack.damage.bonus.total, abilityModifier, sheet.attackAction.twoWeaponFighting)
+            : attack.damage.bonus.total;
+      const bonus = criticalDamageBonus(baseBonus, critical, critRule);
       return { groups, bonus };
     };
     weapon = {
@@ -627,7 +639,7 @@ function rollAttack(
     // O dano extra dos efeitos de magia nas ações de ataque (Enlarge; nota 0143).
     const bonusDamage = monsterExtraDamage(ctx, token, action.damage[0]?.type);
     extraNotes.push(...bonusDamage.reminders);
-    rollDamage = (critical) => ({ groups: [...rollActionDamage(action.damage, critical, ctx.deps.rng), ...rollTargetDamage(ctx, bonusDamage.damage, critical)], bonus: 0 });
+    rollDamage = (critical) => ({ groups: [...rollActionDamage(action.damage, critical, ctx.deps.rng, critRule), ...rollTargetDamage(ctx, bonusDamage.damage, critical, critRule)], bonus: 0 });
   }
   // A defesa contra o alcance do ataque, que é com arma (ou a ação do monstro; nota 0116).
   const targetDefenses = withDefenseAgainst(ctx, target, targetOf(ctx, target), incoming?.range, true);
@@ -636,7 +648,7 @@ function rollAttack(
     ignored.length > 0
       ? { ...targetDefenses, defenses: { ...targetDefenses.defenses, resistances: targetDefenses.defenses.resistances.filter((r) => !ignoreResistance.includes(r.damageType)) } }
       : targetDefenses;
-  const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming);
+  const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming ?? { kind: weaponUnderwater.kind, range: weaponUnderwater.kind });
   if (npcWeapon) around.disadvantage.push(...npcWeapon.disadvantages);
   // Debaixo d'água (nota 0136): a arma de quem está submerso.
   if (attackerToken?.underwater) {
@@ -657,7 +669,7 @@ function rollAttack(
     if (riders) onHitRiders = ridersOnHit(riders.riders, riders.chosen, { target: riderTarget, natural, used: riders.used });
     // Sem os dados trocados pelas opções (Cunning Strike; nota 0085); trocados todos, o dano extra não rola.
     const riderDamage = onHitRiders.applied.flatMap((a) => (a.dice === '0' ? [] : [{ dice: a.dice, type: a.type, source: a.rider.name }]));
-    const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage, ...(hit ? stored : [])], critical)];
+    const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage, ...(hit ? stored : [])], critical, critRule)];
     return { ...rolled, groups: hit && 'characterId' in data.attacker ? [...groups, ...natural20Groups(ctx, data.attacker.characterId, natural, groups)] : groups };
   };
   // Ray of Enfeeblement (nota 0142): −1d8 no dano dos ataques de quem falhou; Reduce (nota 0143): −1d4, mínimo 1.
@@ -814,6 +826,7 @@ function rollAttack(
       ...(resume?.notes ?? []),
       ...d20StepNotes(result.roll.steps),
       ...autoCriticalNote,
+      ...(result.critical && critNote !== undefined ? [critNote] : []),
       ...(weapon?.swapped !== undefined ? [weapon.swapped] : []),
       ...ignoredNote(ignored.map((r) => r.damageType), result.damage?.groups.map((g) => g.type) ?? [], target.name),
       ...(studied?.note !== undefined ? [studied.note] : []),

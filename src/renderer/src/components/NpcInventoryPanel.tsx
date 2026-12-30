@@ -118,6 +118,7 @@ interface ItemRowProps {
   /** Undefined retains the inline inventory controls; instance or a specific activity embeds only that part. */
   mode?: string | undefined;
   suppliedCatalog?: ItemSummary | null | undefined;
+  healingPotionRule?: 'srd' | 'bonus_roll_action_max' | 'always_max' | undefined;
 }
 
 function NpcNamedActivity({ activity, entry, catalog, targets, canUse, isGm, busy, run, activityContext }: { activity: ItemActivity; entry: InventoryEntry; catalog: ItemSummary | null | undefined; targets: Token[]; canUse: boolean; isGm: boolean; busy: boolean; run: Run; activityContext: ItemRowProps['activityContext'] }) {
@@ -166,7 +167,7 @@ function NpcNamedActivity({ activity, entry, catalog, targets, canUse, isGm, bus
   </div>;
 }
 
-function ItemRow({ entry, activityContext, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
+function ItemRow({ entry, activityContext, name, editable, configure, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog, healingPotionRule = 'srd' }: ItemRowProps) {
   useMeasurements();
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
@@ -271,7 +272,14 @@ function ItemRow({ entry, activityContext, name, editable, configure, canUse, is
           <p className="hint">O Host confere alcance e munição. O mestre controla mãos livres, recarga, outros inimigos próximos e economia de ações; não aplica maestria.</p>
         </form>}
       </>}
-      {show('heal') && capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Consumir uma unidade para curar este NPC?', action: 'Curar' }, () => void run({ kind: 'use.heal', instanceId: entry.instanceId })); }}>Usar em si</button>}
+      {show('heal') && capability?.healing && canUse && (healingPotionRule === 'bonus_roll_action_max' ? (
+        <div className="row">
+          <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Consumir uma unidade como ação bônus (rolar cura)?', action: 'Curar' }, () => void run({ kind: 'use.heal', instanceId: entry.instanceId, potionAction: 'bonus' })); }}>Usar em si (ação bônus · rolar)</button>
+          <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Consumir uma unidade como ação completa (cura máxima)?', action: 'Curar máximo' }, () => void run({ kind: 'use.heal', instanceId: entry.instanceId, potionAction: 'action' })); }}>Usar em si (ação completa · máximo)</button>
+        </div>
+      ) : (
+        <button type="button" disabled={busy} onClick={() => { confirmThen({ title: healingPotionRule === 'always_max' ? 'Consumir uma unidade para curar este NPC (cura máxima)?' : 'Consumir uma unidade para curar este NPC?', action: 'Curar' }, () => void run({ kind: 'use.heal', instanceId: entry.instanceId })); }}>Usar em si{healingPotionRule === 'always_max' ? ' (máximo)' : ''}</button>
+      ))}
       {show('restore') && capability?.restoration && canUse && <button type="button" disabled={busy} onClick={() => { confirmThen({ title: 'Consumir uma unidade para restaurar este NPC?', action: 'Restaurar' }, () => void run({ kind: 'use.restore', instanceId: entry.instanceId })); }}>Restaurar em si</button>}
       {show('instance') && isGm && configure && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
         const toggle = () => void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
@@ -650,6 +658,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
   };
   const rowProps = (entry: InventoryEntry): Omit<ItemRowProps, 'run'> => ({
     entry, name: label(entry), editable, configure, canUse, isGm,
+    healingPotionRule: view.state.homebrewRules?.healingPotions ?? 'srd',
     approved: token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false,
     saveApproved: token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false,
     passiveApproved: token.npcInventory?.passiveItemIds?.includes(entry.instanceId) ?? false,

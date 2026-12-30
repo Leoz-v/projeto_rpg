@@ -185,7 +185,8 @@ function CharacterSheetInstance({
   const record = view.state.characters[characterId];
   const isGm = view.info.role === 'gm';
   const canEdit = record !== undefined && (isGm || record.ownerId === view.info.playerId);
-  const revision = useMemo(() => JSON.stringify([record ?? null, catalogRevision]), [record, catalogRevision]);
+  const spellMaterialsRule = view.state.homebrewRules?.spellMaterials ?? 'srd';
+  const revision = useMemo(() => JSON.stringify([record ?? null, catalogRevision, spellMaterialsRule]), [record, catalogRevision, spellMaterialsRule]);
   useTidyExtensions(api);
   const load = useSheet(api, characterId, revision);
 

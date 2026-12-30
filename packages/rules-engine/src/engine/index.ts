@@ -213,3 +213,20 @@ export { npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItem
 export { npcScrollReading, type NpcScrollPermission } from './npc-scrolls';
 
 export { climbingDistance, creatureMovementSpeeds } from './movement';
+export {
+  criticalDamageBonus,
+  type CriticalDiceRoll,
+  criticalRuleNote,
+  filterSpellMaterials,
+  flankingOutcome,
+  type FlankingOutcome,
+  footprintsOnOppositeSides,
+  type HealingPotionInfo,
+  healingPotionInfo,
+  healingPotionMaximized,
+  isFlankedByPair,
+  isHealingPotion,
+  type PotionActionMode,
+  rollCriticalDice,
+  shouldApplyZeroHpExhaustion,
+} from './homebrew-rules';
