@@ -41,7 +41,7 @@ pnpm dev       # abre o app com hot reload
 
 ### Onde está cada coisa
 
-- [`CLAUDE.md`](CLAUDE.md): visão geral, princípios, arquitetura e convenções. **Leia antes de contribuir.**
+- [`CLAUDE.md`](CLAUDE.md): visão geral, princípios, arquitetura e convenções. **Leia antes de contribuir.** A tabela "Guias por área" aponta o `CLAUDE.md` da pasta em que você vai mexer.
 - [`docs/network-protocol.md`](docs/network-protocol.md): contrato das mensagens entre Host e clientes.
 - [`docs/effects-spec.md`](docs/effects-spec.md): catálogo de efeitos que o motor de regras entende.
 - [`docs/decisions/`](docs/decisions/): registro das decisões de arquitetura.
@@ -124,5 +124,5 @@ Os commits aparecem com o nome e o e-mail configurados no Git. Para não expor o
 - **Código, identificadores e commits em inglês;** interface e documentação em português (pt-BR).
 - **Mensagens de commit** no imperativo, com prefixo: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
   Ex.: `feat(rules-engine): add set_base_ac effect`.
-- **Decisões relevantes** (trocar biblioteca, mudar arquitetura) ganham uma nota em `docs/decisions/NNNN-titulo.md` e atualização no `CLAUDE.md`.
+- **Decisões relevantes** (trocar biblioteca, mudar arquitetura) ganham uma nota em `docs/decisions/NNNN-titulo.md` e atualização no guia da área (o `CLAUDE.md` da pasta). O `CLAUDE.md` da raiz só muda quando a regra vale para o projeto inteiro (nota 0385).
 - Mudou algo incompatível no protocolo ou no banco? Incremente `PROTOCOL_VERSION`, ou acrescente uma migração em `src/main/db/` (nunca edite uma migração já publicada).
