@@ -22,7 +22,10 @@ export class TeleportMist {
   play(events:readonly TeleportMistEvent[]):void{
     this.active=[...this.active,...events.map(event=>({event,started:null}))].slice(-12);
   }
+  /** Se há névoa na tela: o quadro seguinte ao fim ainda a apaga. */
+  get playing():boolean{return this.active.length>0;}
   tick(project:Project,visible:(event:TeleportMistEvent)=>boolean):void{
+    if(!this.playing)return;
     const g=this.graphics.clear();
     const reduced=prefersReducedMistMotion();
     const now=performance.now();
