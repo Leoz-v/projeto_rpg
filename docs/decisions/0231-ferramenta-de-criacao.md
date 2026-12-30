@@ -25,4 +25,4 @@ Pedido do usuário (14/12/2026): pausar os conversores, porque o resultado depen
 
 - A base comum muda o protocolo e o banco da campanha (migração dos rascunhos e publicados de itens para o catálogo genérico).
 - O homebrew de itens é a área do MOTHblank: a mudança para o catálogo genérico é combinada com ele.
-- O roadmap (`docs/roadmap.md`) marca os conversores 24c a 24f como pausados e registra a ferramenta de criação como o trabalho atual.
+- O roadmap (`docs/historico/roadmap.md`) marca os conversores 24c a 24f como pausados e registra a ferramenta de criação como o trabalho atual.

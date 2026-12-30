@@ -2,7 +2,7 @@
 
 ## Contexto
 
-O compêndio tem todo o SRD 5.2.1 (12 classes, 12 subclasses, 339 magias, 330 monstros, 258 itens mágicos), mas o SRD traz só uma subclasse por classe e 4 antecedentes. O grupo quer usar também o conteúdo dos livros oficiais que cada um tem, e o próprio homebrew, sem que o app distribua nada fora do SRD (princípio 6). Pedido de 28/11/2026. Antes do editor vem completar o SRD: o resto do backlog de automação, as áreas de efeito, o que ficou fora da importação e os conversores de texto em TypeScript (`docs/roadmap.md`), para o editor reutilizar o que já existir em vez de criar blocos só para ele.
+O compêndio tem todo o SRD 5.2.1 (12 classes, 12 subclasses, 339 magias, 330 monstros, 258 itens mágicos), mas o SRD traz só uma subclasse por classe e 4 antecedentes. O grupo quer usar também o conteúdo dos livros oficiais que cada um tem, e o próprio homebrew, sem que o app distribua nada fora do SRD (princípio 6). Pedido de 28/11/2026. Antes do editor vem completar o SRD: o resto do backlog de automação, as áreas de efeito, o que ficou fora da importação e os conversores de texto em TypeScript (`docs/historico/roadmap.md`), para o editor reutilizar o que já existir em vez de criar blocos só para ele.
 
 ## Decisão
 

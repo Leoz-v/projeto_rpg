@@ -167,9 +167,9 @@ Registro histórico do roadmap original, encerrado: cada fase, os PRs em que foi
 
 Feitas por outros contribuidores ao lado das fases.
 
-- **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D por clique direito ([nota 0150](decisions/0150-hud-contextual-luzes.md)), com edição de luzes dinâmicas e embutidas (cor, raios, chama), protocolo 105 e persistência de ajustes no mapa.
-- **Posicionamento de luzes:** criação e deslocamento das luzes pontuais do mestre por clique no mapa 2D ou 3D, sem alterar protocolo ou banco ([nota 0151](decisions/0151-posicionamento-de-luzes.md)).
-- **Infraestrutura:** streaming de arquivos 3D com limite de 512 MiB (nota 0149); prazo de resposta das ações remotas ([nota 0152](decisions/0152-prazo-acoes-remotas.md)).
+- **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D por clique direito ([nota 0150](../decisions/0150-hud-contextual-luzes.md)), com edição de luzes dinâmicas e embutidas (cor, raios, chama), protocolo 105 e persistência de ajustes no mapa.
+- **Posicionamento de luzes:** criação e deslocamento das luzes pontuais do mestre por clique no mapa 2D ou 3D, sem alterar protocolo ou banco ([nota 0151](../decisions/0151-posicionamento-de-luzes.md)).
+- **Infraestrutura:** streaming de arquivos 3D com limite de 512 MiB (nota 0149); prazo de resposta das ações remotas ([nota 0152](../decisions/0152-prazo-acoes-remotas.md)).
 
 - **✅ Ferramentas de mapa (reservada para outro contribuidor, [issue #59](https://github.com/Leoz-v/projeto_rpg/issues/59)):**
    - ✅ Régua de distância local (linha com curvas via `Shift`, raio de área de impacto e alternância `ft`/`m`) no mapa 2D (`MapStage`) e no mapa 3D (`Map3DView` / `RulerTool3d`), com medições unificadas por `rules-engine/space` (`cellDistanceFeet`/`distanceFeet` e `FEET_PER_SQUARE`). Ver `docs/decisions/0057-regua-de-distancia.md`.
@@ -196,12 +196,12 @@ Feitas por outros contribuidores ao lado das fases.
 
 ## Revisões
 
-- **Revisão geral (novembro de 2026):** antes de abrir o repositório, uma revisão de tudo o que foi feito; plano completo e situação de cada item em `docs/revisao-2026-11.md`:
+- **Revisão geral (novembro de 2026):** antes de abrir o repositório, uma revisão de tudo o que foi feito; plano completo e situação de cada item em `docs/historico/revisao-2026-11.md`:
    - ✅ Preparar para público: licença MIT, `NOTICE`, tela "Sobre" com a atribuição do SRD, `README` (nota 0046).
    - ✅ Janela do chat (`PROTOCOL_VERSION = 17`): o snapshot e a tela recebem só as últimas 200 entradas (`chatFrom`), e as anteriores vêm sob demanda (`ChatHistoryRequest`, botão "Carregar mensagens anteriores"). Antes, o snapshot passaria de 1 MB em algumas sessões e ninguém conseguiria entrar. Ver `docs/decisions/0047-janela-do-chat.md`.
    - ✅ Release pelo GitHub Actions (rascunho a cada tag `vX.Y.Z`) e atualização automática ao fechar o app; o Mac deixou de ser suportado em 14/12/2026 (nota 0233). Ver `docs/decisions/0048-releases-e-atualizacao-automatica.md`.
    - ✅ Executor da sessão dividido por área (`context.ts` + mapa, personagens, PV e morte, condições, combate, ataques), sem mudar comportamento. Ver `docs/decisions/0049-executor-por-area.md`.
-- **Revisão focada (28/11/2026):** iluminação e visão (#94–#100), documentos e desempenho do Host; achados e situação em `docs/revisao-2026-11.md`.
+- **Revisão focada (28/11/2026):** iluminação e visão (#94–#100), documentos e desempenho do Host; achados e situação em `docs/historico/revisao-2026-11.md`.
 
 ## Propostas posteriores e adiadas (registro histórico)
 
@@ -217,7 +217,7 @@ Feitas por outros contribuidores ao lado das fases.
    - ✅ Exportar e importar o homebrew em arquivo: as entradas escolhidas num JSON validado entrada por entrada, a importação sempre como rascunho e a escolha entre pular e substituir o que já existe; fecha a ferramenta de criação (ver `docs/decisions/0247-exportar-e-importar-homebrew.md`).
    - ✅ Regras dos itens publicados: o formulário gerado edita a mecânica de um item já publicado, o mestre vê antes de salvar o que muda em cada cópia, e o Host ajusta as cópias da mesa (variante, item base, sintonização, cargas, arma do pacto, pergaminho); outro tipo de item exige uma cópia (ver `docs/decisions/0248-regras-dos-itens-publicados.md`).
 - **Editor de conteúdo e automações (homebrew)** (pedido de 28/11/2026, depois da Fase 10): o usuário cria à mão, de forma facilitada, monstros, magias, itens, subclasses, talentos, antecedentes e espécies (inclusive dos livros que tiver), com formulários validados pelos schemas, colar e converter o texto, as automações declaradas pelos mesmos blocos da curadoria do SRD, um botão de testar contra um alvo e pacotes exportáveis. Sem scripts: mecânica nova vira código no motor. Ver `docs/decisions/0084-editor-de-conteudo-e-automacoes.md`.
-- **Redesenho da ficha** (pedido de 01/12/2026, depois do editor de conteúdo): as ideias de layout do Tidy 5e Sheets (cabeçalho com PV, CA e iniciativa, atributos em selos, barra lateral recolhível, abas, listas em seções com colunas, favoritos e botões de uso na linha), reimplementadas em React sobre a ficha derivada, sem código do Tidy. Em PRs, com as escolhas de layout levadas ao usuário. Ver `docs/decisions/0108-redesenho-da-ficha.md`. Substituído pela adoção direta do fork do Tidy 5e Sheets (Quadrone, PR #160): ver `docs/decisions/0118-adaptacao-tidy-5e-sheets.md`. A ficha passou a fazer parte diretamente do renderer na [nota 0215](decisions/0215-tidy-no-renderer.md); a integração de outros tipos de ficha depende dos contratos da mesa.
+- **Redesenho da ficha** (pedido de 01/12/2026, depois do editor de conteúdo): as ideias de layout do Tidy 5e Sheets (cabeçalho com PV, CA e iniciativa, atributos em selos, barra lateral recolhível, abas, listas em seções com colunas, favoritos e botões de uso na linha), reimplementadas em React sobre a ficha derivada, sem código do Tidy. Em PRs, com as escolhas de layout levadas ao usuário. Ver `docs/decisions/0108-redesenho-da-ficha.md`. Substituído pela adoção direta do fork do Tidy 5e Sheets (Quadrone, PR #160): ver `docs/decisions/0118-adaptacao-tidy-5e-sheets.md`. A ficha passou a fazer parte diretamente do renderer na [nota 0215](../decisions/0215-tidy-no-renderer.md); a integração de outros tipos de ficha depende dos contratos da mesa.
 
 **Nos intervalos:** os extras de conforto do mestre.
 

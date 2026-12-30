@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O executor da sessão do Host (`src/main/session/executor.ts`, nota 0020) cresceu a cada PR das Fases 2 a 5 e chegou a 1.763 linhas numa só classe, com cerca de 60 métodos privados de áreas diferentes. A revisão geral (`docs/revisao-2026-11.md`) apontou que isso dificulta achar uma regra e revisar um PR, e aumenta a chance de conflito quando duas pessoas mexem no executor.
+O executor da sessão do Host (`src/main/session/executor.ts`, nota 0020) cresceu a cada PR das Fases 2 a 5 e chegou a 1.763 linhas numa só classe, com cerca de 60 métodos privados de áreas diferentes. A revisão geral (`docs/historico/revisao-2026-11.md`) apontou que isso dificulta achar uma regra e revisar um PR, e aumenta a chance de conflito quando duas pessoas mexem no executor.
 
 ## Decisão
 

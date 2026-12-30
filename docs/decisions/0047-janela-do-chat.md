@@ -5,7 +5,7 @@
 
 ## Contexto
 
-A revisão geral (`docs/revisao-2026-11.md`) achou um problema que só aparece com o uso. O chat da campanha só cresce, e o `StateSnapshot` mandava o log inteiro a quem entrava na mesa. Uma mensagem WebSocket tem no máximo 1 MB (`MAX_FRAME_BYTES`), e uma luta simulada deu cerca de 670 bytes por entrada. Por volta de 1.500 entradas (4 a 8 sessões com combate), o snapshot passaria do limite e ninguém mais conseguiria entrar.
+A revisão geral (`docs/historico/revisao-2026-11.md`) achou um problema que só aparece com o uso. O chat da campanha só cresce, e o `StateSnapshot` mandava o log inteiro a quem entrava na mesa. Uma mensagem WebSocket tem no máximo 1 MB (`MAX_FRAME_BYTES`), e uma luta simulada deu cerca de 670 bytes por entrada. Por volta de 1.500 entradas (4 a 8 sessões com combate), o snapshot passaria do limite e ninguém mais conseguiria entrar.
 
 A mesma causa pesava em cada ação: o processo main mandava o estado inteiro à tela pelo IPC, e a tela redesenhava o chat inteiro.
 
