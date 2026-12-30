@@ -23,6 +23,7 @@ import { addDice } from './spells';
 import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './feature-uses';
 import { resolveDamageReactions, resolveRollReactions } from './damage-reactions';
 import { resolveSelfInspirations } from './inspiration';
+import { healingPotionInfo } from './homebrew-rules';
 import { activityUsesAvailable, itemActivities, itemActivityProblem, itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
@@ -1010,13 +1011,21 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
     const charged = chargedItem(item);
     const scroll = scrollOf(item, entry.variantId);
     const use = item && r ? itemUse(item, entry.variantId) : undefined;
+    const potionUse = item && use ? healingPotionInfo(item, use) : undefined;
     const summon = item && r ? itemSummon(item, entry.variantId) : undefined;
-    const named = item && r ? itemActivities(item, entry.variantId).map(activity => ({
-      id: activity.id, name: activity.name, activation: activity.activation, time: activity.time, quantity: activity.quantity,
-      problem: itemActivityProblem(item, entry, activity),
-      ...(activity.uses ? { uses: { ...activity.uses, available: activityUsesAvailable(activity, entry) } } : {}),
-      use: { targets: activity.use.targets, options: itemUseOptions(activity.use), area: activity.use.area, charges: activity.use.charges, maxCharges: activity.use.maxCharges },
-    })) : [];
+    const named = item && r ? itemActivities(item, entry.variantId).map(activity => {
+      const activityPotion = healingPotionInfo(item, activity.use);
+      return {
+        id: activity.id, name: activity.name, activation: activity.activation, time: activity.time, quantity: activity.quantity,
+        problem: itemActivityProblem(item, entry, activity),
+        ...(activity.uses ? { uses: { ...activity.uses, available: activityUsesAvailable(activity, entry) } } : {}),
+        use: {
+          targets: activity.use.targets, options: itemUseOptions(activity.use), area: activity.use.area,
+          charges: activity.use.charges, maxCharges: activity.use.maxCharges,
+          ...(activityPotion ? { healingPotion: activityPotion } : {}),
+        },
+      };
+    }) : [];
 
     const active = r === undefined ? false : r.magic ? magicActive(r.magic, entry) : isItemActive(r.item.activation, entry);
     return {
@@ -1046,6 +1055,7 @@ export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTar
               ...(use.maxCharges !== undefined ? { maxCharges: use.maxCharges } : {}),
               ...(use.parts.some((p) => p.kind === 'buff' && p.weapon !== undefined) ? { weapon: true as const } : {}),
               ...(use.parts.some((p) => p.kind === 'buff' && p.weapon?.ranged === true) ? { weaponRanged: true as const } : {}),
+              ...(potionUse ? { healingPotion: potionUse } : {}),
             },
           }
         : {}),

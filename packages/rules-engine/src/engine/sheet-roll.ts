@@ -1,9 +1,10 @@
 import type { Ability, Condition, DamageType, Skill } from '../schemas/common';
+import type { CriticalHitRule } from '../schemas/homebrew-rules';
 import type { Predicate } from '../schemas/predicate';
-import { criticalDice } from './attack';
 import { CONDITION_NAME } from './names';
 import type { D20RollInput, D20Step } from './d20';
 import { type DiceRoll, type Rng, rollDice } from './dice';
+import { criticalDamageBonus, rollCriticalDice } from './homebrew-rules';
 import type { Contribution, DerivedSheet, RollState, RollStat, SourceLabel, SpellCaster, ToolCheckTarget, WeaponAttack } from './types';
 
 /**
@@ -216,6 +217,8 @@ export function d20StepNotes(steps: readonly D20Step[]): string[] {
 export interface DamageOptions {
   /** Acerto Crítico: os dados de dano são rolados duas vezes (SRD 5.2.1, "Critical Hits"). */
   critical?: boolean | undefined;
+  /** Regra homebrew de dano crítico da campanha (padrão SRD: dobrar dados). */
+  criticalRule?: CriticalHitRule | undefined;
   /** Arma Versatile empunhada com as duas mãos. */
   versatile?: boolean | undefined;
   /** Os dados da arma rolados duas vezes, fica o maior (Savage Attacker; nota 0086). */
@@ -247,18 +250,25 @@ export function rollWeaponDamage(attack: WeaponAttack, options: DamageOptions, r
   const versatile = options.versatile === true && attack.versatileDice !== undefined;
   const base = versatile ? (attack.versatileDice ?? attack.damage.dice) : attack.damage.dice;
   const minimum = versatile ? attack.versatileDieMinimum : attack.damage.dieMinimum;
-  const dice = (expression: string): string => (options.critical ? criticalDice(expression) : expression);
+  const critRule = options.criticalRule ?? 'srd';
+  const rollOne = (expression: string, min?: number) =>
+    options.critical
+      ? rollCriticalDice(expression, critRule, rng, { minimumDie: min })
+      : (() => {
+          const r = rollDice(expression, rng, { minimumDie: min });
+          return { dice: expression, rolls: r.rolls, total: r.total };
+        })();
 
-  const first = rollDice(dice(base), rng, { minimumDie: minimum?.value });
-  const second = options.twice ? rollDice(dice(base), rng, { minimumDie: minimum?.value }) : undefined;
+  const first = rollOne(base, minimum?.value);
+  const second = options.twice ? rollOne(base, minimum?.value) : undefined;
   const weapon = second && second.total > first.total ? second : first;
   const discarded = second ? (weapon === first ? second : first) : undefined;
-  const groups: DamageGroup[] = [{ dice: dice(base), type: attack.damage.type, rolls: weapon.rolls, total: weapon.total }];
+  const groups: DamageGroup[] = [{ dice: weapon.dice, type: attack.damage.type, rolls: weapon.rolls, total: weapon.total }];
   for (const extra of attack.extraDamage) {
-    const rolled = rollDice(dice(extra.dice), rng);
-    groups.push({ dice: dice(extra.dice), type: extra.type, source: extra.source.name, rolls: rolled.rolls, total: rolled.total });
+    const rolled = rollOne(extra.dice);
+    groups.push({ dice: rolled.dice, type: extra.type, source: extra.source.name, rolls: rolled.rolls, total: rolled.total });
   }
-  const bonus = attack.damage.bonus.total;
+  const bonus = criticalDamageBonus(attack.damage.bonus.total, options.critical === true, critRule);
   const total = Math.max(0, groups.reduce((sum, g) => sum + g.total, 0) + bonus);
   return {
     groups,

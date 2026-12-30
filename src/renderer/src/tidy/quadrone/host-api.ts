@@ -236,6 +236,18 @@ export interface BankedInspiration {
 }
 export interface SessionState {
   bankedInspiration?: BankedInspiration;
+  homebrewRules?: {
+    criticalHit?: string;
+    criticalHitAppliesToMonsters?: boolean;
+    zeroHpExhaustion?: string;
+    zeroHpExhaustionAppliesToNpcs?: boolean;
+    spellMaterials?: string;
+    healingPotions?: string;
+    flanking?: string;
+    flankingRequiresOppositeSides?: boolean;
+    flankingAppliesToMonsters?: boolean;
+    flankingBlockedWhenFlanked?: boolean;
+  };
   campaign: { id: string; name: string };
   players: Readonly<Record<string, { displayName: string; role: Role; connected: boolean }>>;
   characters: Readonly<Record<string, SessionCharacter>>;

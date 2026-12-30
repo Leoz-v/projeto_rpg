@@ -1315,3 +1315,14 @@ encounter.plan.placeholders ({ encounterId, expectedRevision, variant, memberKey
 ### Concessões de equipamento (0353)
 
 `character.equipment_claim` (mestre, fora de combate/transformação) recebe `characterId, key, expected, choices`. O Host resolve a ficha completa, confere os itens/moedas e escolhas observadas, e entrega o lote ao inventário junto ao registro persistente em `equipmentClaims`. Uma chave já entregue ou escolha incompatível não pode ser repetida.
+
+### Regras homebrew da campanha (307, nota 0384)
+
+`SessionState` recebe `homebrewRules?` (opcional; ausente equivale aos padrões do SRD 5.2.1), sincronizado com todos os jogadores da mesa e persistido em `campaign.homebrew_rules_json`:
+- `criticalHit` (`srd` | `max_plus_roll` | `double_rolled_dice` | `double_total` | `max_all`) e `criticalHitAppliesToMonsters` (booleano).
+- `zeroHpExhaustion` (`off` | `always` | `combat_only`) e `zeroHpExhaustionAppliesToNpcs` (booleano). `PendingZeroHp` recebe `exhaustionAdded?` para reverter o nível de Exaustão caso o personagem evite cair a 0 PV via característica (ex.: Relentless Endurance).
+- `spellMaterials` (`srd` | `priced_only` | `priced_consumed_only` | `none`).
+- `healingPotions` (`srd` | `bonus_roll_action_max` | `always_max`). `item.use` e `npc.inventory` (`use.heal`) aceitam `potionAction?: 'bonus' | 'action'`.
+- `flanking` (`off` | `advantage` | `bonus_2` | `bonus_1`), `flankingRequiresOppositeSides`, `flankingAppliesToMonsters` e `flankingBlockedWhenFlanked`.
+
+`homebrew_rules.configure` (exclusivo do mestre) recebe o objeto completo validado por `HomebrewRulesSchema` e atualiza `/homebrewRules`.
