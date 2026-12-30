@@ -18,6 +18,7 @@ import { allowsMapShortcut } from '../../canvas/map-keyboard';
 import { DEFAULT_MAP_SIZE, TILE_SIZE_METERS } from '../terrain/constants';
 import type { Ray3 } from '../terrain/raycast';
 import { StylizedSkybox } from './skybox';
+import { usesSoftwareRendering } from './softwareRendering';
 
 export type CameraViewMode = 'perspective' | 'orthographic' | 'top_down';
 
@@ -157,11 +158,13 @@ export class SceneManager {
     mapLength = DEFAULT_MAP_SIZE,
     options: { ambientOcclusion?: boolean } = {},
   ): Promise<SceneManager> {
+    // Sem aceleração de vídeo, a oclusão e a suavização tomam mais da metade do quadro (nota 0388).
+    const softwareRendering = usesSoftwareRendering();
     const app = new Application();
     await app.init({
       resizeTo: hostElement,
       backgroundColor: 0x8ea9c4,
-      antialias: true,
+      antialias: !softwareRendering,
       preference: 'webgl',
     });
     hostElement.appendChild(app.canvas);
@@ -169,7 +172,7 @@ export class SceneManager {
     // Native depth-based contact shadows for terrain and props, independent of
     // the sun and local shadow maps. Reconstruct normals from depth to retain
     // WebGL MSAA; no additional scene-normal attachment is needed.
-    const ssao = options.ambientOcclusion === false ? null : new SsaoEffect({
+    const ssao = options.ambientOcclusion === false || softwareRendering ? null : new SsaoEffect({
       radius: TILE_SIZE_METERS * 0.8,
       intensity: 1.6,
       fadeDistance: [80, 160],
