@@ -59,7 +59,7 @@ pnpm dev       # abre o app com hot reload
    git merge origin/main
    ```
 
-5. **Números por último**, depois de atualizar a branch: `PROTOCOL_VERSION`, migração do banco e nota de `docs/decisions/` usam o próximo número livre da `main`. Uma migração nova vai sempre no **fim** da lista. O Git não acusa duas notas com o mesmo número. Antes de abrir o PR, confira os identificadores (em Bash, com as alterações no índice):
+5. **Números por último**, depois de atualizar a branch: `PROTOCOL_VERSION`, migração do banco e nota de `docs/decisions/` usam o próximo número livre da `main`. Uma migração nova vai sempre no **fim** da lista. O `pnpm next-numbers` mostra os próximos números livres, contando também os PRs abertos (precisa do `gh` com login). O Git não acusa duas notas com o mesmo número. Antes de abrir o PR, confira os identificadores (em Bash, com as alterações no índice):
 
    ```bash
    duplicates=$(git ls-files 'docs/decisions/*.md' | sed -n 's|^docs/decisions/\([0-9][0-9][0-9][0-9]\)-.*$|\1|p' | sort | uniq -d)
@@ -70,7 +70,7 @@ pnpm dev       # abre o app com hot reload
    ```
 
    A verificação também roda automaticamente na CI (`.github/workflows/ci.yml`) para impedir novas duplicidades.
-6. Antes de abrir o Pull Request, rode tudo e deixe verde:
+6. Durante o trabalho, `pnpm check:changed` roda o typecheck, o lint e os testes ligados aos arquivos que mudaram, e só mostra o que falhou. Antes de abrir o Pull Request, rode tudo e deixe verde:
 
    ```bash
    pnpm typecheck && pnpm lint && pnpm test
@@ -99,7 +99,7 @@ Edite `src/renderer/src/tidy` para mudanças nas fichas e `src/renderer/src/comp
 
 ## Como sai uma versão nova
 
-Só o dono do repositório cria releases.
+Só o dono do repositório cria releases. No Claude Code, `/release X.Y.Z` segue estes passos e para antes de publicar.
 
 1. Num PR, suba a `version` do `package.json` (SemVer: `0.2.0` → `0.3.0` para funcionalidades, `0.2.1` para correções) e mergeie.
 2. Na `main` atualizada, crie e envie a tag com o mesmo número:
