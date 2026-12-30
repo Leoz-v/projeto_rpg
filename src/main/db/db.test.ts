@@ -8,7 +8,7 @@ import { APP_DB_SCHEMA_VERSION, AppDb } from './app-db';
 import { CAMPAIGN_DB_MIGRATIONS, CAMPAIGN_DB_SCHEMA_VERSION, CampaignDb, CampaignDbError } from './campaign-db';
 import { CampaignLibrary, CampaignNotFoundError } from './library';
 import { DatabaseTooNewError, migrate } from './migrate';
-import { openDatabase, userVersion } from './sqlite';
+import { type Database, openDatabase, userVersion } from './sqlite';
 import { readRecovery, recoveryDetails } from '../recovery';
 import { makeToken } from '../../shared/protocol/test-fixtures';
 
@@ -63,6 +63,28 @@ describe('migrate', () => {
     expect(() => migrate(db, [V1])).toThrow(DatabaseTooNewError);
     expect(() => migrate(db, [V1])).toThrow('Atualize o app');
     db.close();
+  });
+
+  it('leaves a new database empty when any of its migrations fails', () => {
+    const db = openDatabase(':memory:');
+    expect(() => migrate(db, [V1, 'SELECT * FROM tabela_que_nao_existe;'])).toThrow();
+    expect(userVersion(db)).toBe(0);
+    expect(db.prepare('SELECT name FROM sqlite_schema').all()).toEqual([]);
+    migrate(db, [V1, V2]);
+    expect(userVersion(db)).toBe(2);
+    db.close();
+  });
+
+  it('builds the same campaign schema in one transaction or one migration at a time', () => {
+    const schema = (db: Database) => db.prepare('SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name').all();
+    const fresh = openDatabase(':memory:');
+    migrate(fresh, CAMPAIGN_DB_MIGRATIONS);
+    const stepped = openDatabase(':memory:');
+    CAMPAIGN_DB_MIGRATIONS.forEach((_, i) => migrate(stepped, CAMPAIGN_DB_MIGRATIONS.slice(0, i + 1)));
+    expect(schema(fresh)).toEqual(schema(stepped));
+    expect(userVersion(fresh)).toBe(CAMPAIGN_DB_SCHEMA_VERSION);
+    fresh.close();
+    stepped.close();
   });
 
   it('rolls back a failing migration and keeps the previous version', () => {
