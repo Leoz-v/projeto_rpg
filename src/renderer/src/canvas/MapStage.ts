@@ -73,6 +73,7 @@ import { fxAudio } from './fx-sound';
 import { prefersReducedMistMotion, TeleportMist } from './teleport-mist';
 import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
 import { loadMediaTexture } from './animated-media';
+import { RenderOnDemand } from './render-on-demand';
 import { TextureCache } from './texture-cache';
 
 /**
@@ -357,6 +358,8 @@ export function createWorldLayers(): WorldLayers {
 }
 
 export class MapStage {
+  /** Toda mudança na cena pede um quadro aqui (nota 0389). */
+  private readonly frames = new RenderOnDemand();
   private readonly world: Container;
   private readonly teleportMist=new TeleportMist();
 
@@ -470,7 +473,16 @@ export class MapStage {
     this.sceneLayer = layers.sceneLayer;
     this.sceneLayer.addChild(this.teleportMist.graphics, this.combatFx.view);
     this.world.addChild(this.combatFx.labels);
-    app.ticker.add(()=>{this.tickTeleportMist();this.combatFx.tick(this.scene.map?.id, (id) => this.fxAnchor(id));});
+    // O PixiJS desenharia todo quadro, mesmo com o mapa parado.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- o contexto vai no segundo argumento.
+    app.ticker.remove(app.render, app);
+    app.ticker.add(() => {
+      // Lido antes do avanço: o fim de um efeito ainda precisa de um quadro para apagá-lo.
+      const animating = this.teleportMist.playing || this.combatFx.playing;
+      this.tickTeleportMist();
+      this.combatFx.tick(this.scene.map?.id, (id) => this.fxAnchor(id));
+      if (this.frames.take(performance.now(), animating)) app.render();
+    });
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
     this.lightTintLayer = layers.lightTintLayer;
@@ -500,18 +512,23 @@ export class MapStage {
     app.stage.hitArea = app.screen;
     app.stage.on('pointerdown', (e) => {
       this.stageDown(e);
+      this.frames.request();
     });
     app.stage.on('globalpointermove', (e) => {
       this.pointerMove(e);
+      this.frames.request();
     });
     app.stage.on('pointerup', (e) => {
       this.pointerUp(e);
+      this.frames.request();
     });
     app.stage.on('pointerupoutside', (e) => {
       this.pointerUp(e);
+      this.frames.request();
     });
     app.stage.on('pointercancel', () => {
       this.pointerCancel();
+      this.frames.request();
     });
     app.canvas.tabIndex = 0;
     app.canvas.setAttribute('aria-label', 'Mapa: setas ou WASD para mover os tokens selecionados');
@@ -605,6 +622,7 @@ export class MapStage {
 
   setScene(scene: Scene): void {
     if (this.destroyed) return;
+    this.frames.request();
     if (this.scene.map?.id !== scene.map?.id) this.cancelDrag();
     this.scene = scene;
     this.refreshTeleportSight();
@@ -638,6 +656,7 @@ export class MapStage {
   /** Liga ou desliga o modo de posicionar uma área (nota 0099). */
   setAreaPlacement(placement: AreaPlacement | null): void {
     if (this.destroyed) return;
+    this.frames.request();
     this.areaPlacement = placement ?? undefined;
     this.refreshTeleportSight();
     this.areaPreview = undefined;
@@ -806,6 +825,7 @@ export class MapStage {
   /** Atualiza modo (linha/raio) e unidade (`ft`/`m`) da régua. */
   setRulerOptions(options: RulerOptions): void {
     if (this.destroyed) return;
+    this.frames.request();
     const shapeChanged = this.rulerOptions.shape !== options.shape;
     this.rulerOptions = { ...options };
     if (shapeChanged) {
@@ -817,6 +837,7 @@ export class MapStage {
 
   /** Limpa a medição atual da régua. */
   clearRuler(): void {
+    this.frames.request();
     this.rulerDragging = false;
     this.rulerPoints = [];
     this.rulerLayer.clear();
@@ -831,6 +852,7 @@ export class MapStage {
 
   /** O Host recusou o movimento: o token volta para onde o estado diz. */
   revert(tokenId: string): void {
+    this.frames.request();
     const token = this.scene.tokens.find((t) => t.id === tokenId);
     const view = this.views.get(tokenId);
     if (token && view) {
@@ -841,6 +863,7 @@ export class MapStage {
   }
 
   private setCamera(camera: Camera): void {
+    this.frames.request();
     const zoomChanged = this.camera.zoom !== camera.zoom;
     this.camera = camera;
     this.world.position.set(camera.x, camera.y);
@@ -850,6 +873,7 @@ export class MapStage {
   }
 
   private renderRuler(): void {
+    this.frames.request();
     this.rulerLayer.clear();
     const firstCell = this.rulerPoints[0];
     const lastCell = this.rulerPoints[this.rulerPoints.length - 1];
@@ -948,6 +972,7 @@ export class MapStage {
 
   /** Pede de novo a imagem de fundo que falhou. */
   retryBackground(): void {
+    this.frames.request();
     this.drawMap(this.scene.map, this.scene.renderedBackground ?? null);
   }
 
@@ -1028,12 +1053,18 @@ export class MapStage {
           sprite.mask = clip;
         }
         this.backgroundLayer.addChild(sprite);
+        this.frames.request();
       });
     }
   }
 
   private texture(sha256: string): Promise<Texture | null> {
-    return this.textures.get(sha256, () => loadTexture(sha256));
+    return this.textures.get(sha256, async () => {
+      const texture = await loadTexture(sha256);
+      // Vídeo e WebP animado avisam a cada quadro novo.
+      texture?.source.on('update', this.frames.request);
+      return texture;
+    });
   }
 
   private customImageTexture(url: string): Promise<Texture | null> {
@@ -1242,6 +1273,7 @@ export class MapStage {
         sprite.mask = mask;
         body.addChildAt(mask, 1);
         body.addChildAt(sprite, 2);
+        this.frames.request();
       });
     }
 
@@ -1370,6 +1402,7 @@ export class MapStage {
           view.targetCustomSprite.addChild(sprite);
           view.targetCustomSprite.visible = this.scene.targetedIds.includes(token.id);
           view.targetRing.visible = false;
+          this.frames.request();
         });
       } else {
         const style = targeting.indicatorStyle === 'custom-image' ? 'default' : targeting.indicatorStyle;
@@ -1424,6 +1457,7 @@ export class MapStage {
           sprite.mask = mask;
           pipContainer.addChildAt(mask, 1);
           pipContainer.addChildAt(sprite, 2);
+          this.frames.request();
         });
         if (borderW > 0) {
           const border = new Graphics()
@@ -2387,6 +2421,7 @@ export class MapStage {
   }
 
   private readonly focusCanvas = (): void => {
+    this.frames.request();
     this.app.canvas.focus({ preventScroll: true });
   };
 
@@ -2433,6 +2468,7 @@ export class MapStage {
           const next = stepRotation(token.rotation, e.deltaY, fast);
           const view = this.views.get(token.id);
           if (view) view.body.rotation = (next * Math.PI) / 180;
+          this.frames.request();
           if (next !== token.rotation) this.events.onRotate(token.id, next);
         }
         return;
