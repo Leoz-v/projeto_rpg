@@ -286,6 +286,12 @@ pnpm test:e2e
 # Checagem de tipos (4 projetos em paralelo) e lint em todo o workspace
 pnpm typecheck && pnpm lint
 
+# Durante o trabalho: typecheck, lint e testes ligados ao que mudou, com saída curta
+pnpm check:changed
+
+# Próximo número livre de nota e de protocolo, contando os PRs abertos
+pnpm next-numbers
+
 # Lint completo, sem cache, em processos isolados (CI; notas 0249 e 0304)
 pnpm lint:full
 
