@@ -1,0 +1,7 @@
+# Mapas e editor 3D
+
+Motor e editor de mapas 3D (`@pixi/3d`): terreno, líquidos, props, iluminação e estúdio do mestre.
+
+- **Mescla do solo base 3D:** alcance, intensidade, variação de cores e escala das manchas são aparência do mapa, independentes por camada e gravados opcionalmente no snapshot. O padrão reproduz a janela RS2 10 × 10; a tabela de somas prefixadas mantém a consulta O(1), e a invalidação dos chunks respeita a janela escolhida. Presets e desfazer/refazer não alteram os materiais, revestimentos ou colisão (nota 0367).
+- O Estúdio 3D usa rótulos pt-BR para materiais, formas, líquidos, modelos distribuídos e mensagens; a busca mantém os nomes originais e aceita termos em português sem acentos. Chaves e valores internos não são traduzidos (nota 0366).
+- Geometria usada pelo Host: nota 0245, no guia do main. Efeitos nativos em 3D: nota 0380, no guia do renderer.
