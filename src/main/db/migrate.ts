@@ -25,7 +25,8 @@ export interface MigrateResult {
 }
 
 /**
- * Aplica as migrações que faltam, cada uma na sua transação.
+ * Aplica as migrações que faltam: num banco novo, todas numa transação só (cada
+ * COMMIT espera o disco, e são dezenas); num banco existente, uma por vez.
  * `path` é o arquivo do banco (`undefined` em memória: sem backup).
  */
 export function migrate(db: Database, migrations: readonly string[], path?: string): MigrateResult {
@@ -42,11 +43,15 @@ export function migrate(db: Database, migrations: readonly string[], path?: stri
     copyFileSync(path, backup);
   }
 
-  for (let version = from; version < to; version++) {
-    transaction(db, () => {
-      db.exec(migrations[version] ?? '');
-      db.exec(`PRAGMA user_version = ${version + 1}`);
-    });
+  const apply = (version: number) => {
+    db.exec(migrations[version] ?? '');
+    db.exec(`PRAGMA user_version = ${version + 1}`);
+  };
+  const pending = Array.from({ length: to - from }, (_, i) => from + i);
+  if (from === 0) {
+    transaction(db, () => { pending.forEach(apply); });
+  } else {
+    for (const version of pending) transaction(db, () => { apply(version); });
   }
   return { from, to, ...(backup !== undefined ? { backup } : {}) };
 }
