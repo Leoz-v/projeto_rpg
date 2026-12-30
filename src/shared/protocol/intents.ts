@@ -1,4 +1,4 @@
-import { EquipmentGrantSchema, EquipmentChoiceLockSchema } from 'rules-engine/schemas';
+import { EquipmentGrantSchema, EquipmentChoiceLockSchema, HomebrewRulesSchema } from 'rules-engine/schemas';
 import { ActiveStudioPackageSchema } from './studio-packages';
 import { InterceptionElementSchema, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CreatureSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, RandomTableSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, ItemIdentificationSchema, ItemAppearanceSchema, ToolProficiencyOverrideSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
@@ -104,7 +104,7 @@ const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('weapon.attack'), instanceId: InstanceIdSchema, targetTokenId: UuidSchema, twoHanded: z.boolean(), mode: z.enum(['melee', 'ranged']).optional(), advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
   z.strictObject({ kind: z.literal('activity.use'), instanceId: InstanceIdSchema, activityId: IdSchema, self: z.boolean(), targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS), charges: z.int().min(1).max(10).optional() }),
   z.strictObject({ kind: z.literal('activity.uses'), instanceId: InstanceIdSchema, activityId: IdSchema, expectedAvailable: z.int().min(0).max(1000), available: z.int().min(0).max(1000) }),
-  z.strictObject({ kind: z.literal('use.heal'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('use.heal'), instanceId: InstanceIdSchema, potionAction: z.enum(['bonus', 'action']).optional() }),
   z.strictObject({ kind: z.literal('use.restore'), instanceId: InstanceIdSchema }),
   z.strictObject({ kind: z.literal('save.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
   z.strictObject({ kind: z.literal('passive.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
@@ -478,6 +478,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Dá ou tira a Inspiração Heroica (nota 0112). */
   z.strictObject({ kind: z.literal('heroic.set'), data: z.strictObject({ characterId: UuidSchema, value: z.boolean() }) }),
   z.strictObject({ kind: z.literal('banked_inspiration.configure'), data: z.strictObject({ enabled: z.boolean(), gmOnly: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('homebrew_rules.configure'), data: HomebrewRulesSchema }),
   z.strictObject({ kind: z.literal('banked_inspiration.source'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema.nullable() }) }),
   z.strictObject({ kind: z.literal('banked_inspiration.change'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema, direction: z.enum(['spend', 'restore']), expectedAvailable: z.int().nonnegative() }) }),
   z.strictObject({ kind: z.literal('item.read'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }) }),
@@ -508,6 +509,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       weaponId: InstanceIdSchema.optional(),
       /** As cargas gastas, quando o uso deixa escolher (Ring of the Ram: 1 a 3; nota 0117). */
       charges: z.int().min(1).max(10).optional(),
+      /** Modo de uso de poção de cura quando a regra homebrew bonus/ação completa está ativa (nota 0384). */
+      potionAction: z.enum(['bonus', 'action']).optional(),
     }),
   }),
   z.strictObject({

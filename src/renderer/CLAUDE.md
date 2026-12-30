@@ -18,6 +18,7 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. Fichas, homebrew, editor 3
 - As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](../../docs/decisions/0219-ferramentas-no-cabecalho.md)).
 - Opções centraliza as preferências e Sobre; Sessão mantém participantes, conexão e operações da campanha (nota 0309).
 - A preferência pessoal de unidades de medida (`ft`/`m`, `lb`/`kg`, `mi`/`km`) fica em **Opções → Unidades de medida** (`store/measurements.ts`) e usa conversões arredondadas apenas na exibição, sem alterar regras nem estado compartilhado ([nota 0383](../../docs/decisions/0383-unidades-de-medida.md)).
+- As regras homebrew opcionais da campanha (crítico, Exaustão ao cair a 0 PV, componentes materiais, poções de cura e flanqueamento) ficam em **Opções → Campanha → Regras homebrew**, persistidas na campanha (`homebrewRules`), visíveis a todos os jogadores e editadas apenas pelo mestre via Host (`homebrew_rules.configure`), com toda a resolução no motor de regras ([nota 0384](../../docs/decisions/0384-regras-homebrew.md)).
 - A janela abre maximizada por padrão e o menu nativo fica oculto; Tela e janela permite escolher a inicialização, escala da interface, restaurar a posição e o menu e alternar tela cheia, também pelo botão no cabeçalho e F11 (nota 0311).
 
 ## Mapa

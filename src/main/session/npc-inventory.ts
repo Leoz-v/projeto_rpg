@@ -2,7 +2,7 @@ import { resolveCommonItemPart } from './items';
 import { requireCombatTargets } from './combat-targets';
 import { rollItemTable } from './item-wonders';
 import { singleTest } from './roll-advantage';
-import { activityUsesAvailable, itemActivities, itemActivityProblem, npcActivityUnsupported, planNpcActivityCosts, npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, hasActivityUses, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { activityUsesAvailable, healingPotionMaximized, isHealingPotion, itemActivities, itemActivityProblem, itemUse, npcActivityUnsupported, planNpcActivityCosts, npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, hasActivityUses, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { homebrewRestoration, MAX_SAVE_TARGETS, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
@@ -15,6 +15,7 @@ import { applyHealing, applyRestoration } from './spell-effects';
 import { healingBlocked } from './monster-damage';
 import { mutateInventoryContainers } from './containers';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
+import { campaignHomebrewRules } from './homebrew-rules';
 
 const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
 
@@ -233,11 +234,34 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const item = entry ? ctx.deps.item(entry.itemId) : undefined;
     const part = item && entry ? npcHealingUse(item, entry.variantId) : undefined;
     if (!entry || !item || !part || ctx.deps.itemProblems(entry).length) throw violation('Este item não tem cura simples suportada para NPC');
+    const potionRule = campaignHomebrewRules(ctx).healingPotions;
+    const potion = isHealingPotion(item, itemUse(item, entry.variantId));
+    if (action.potionAction === 'action' && (!potion || potionRule !== 'bonus_roll_action_max')) {
+      throw violation('Cura máxima por ação completa não está ativa para este item');
+    }
+    const forceMax = potion && healingPotionMaximized(potionRule, action.potionAction);
+    const maxNote = !forceMax ? undefined : potionRule === 'bonus_roll_action_max' ? 'Poção (ação completa): cura máxima' : 'Poção de cura: cura máxima';
+    const extraNote = potion && potionRule === 'bonus_roll_action_max' && !forceMax ? 'Poção (ação bônus): rolagem normal' : undefined;
     const name = usedItemName(item, entry.variantId).slice(0, 100);
     const base = ctx.entryBase(playerId);
     const left = entry.quantity - 1;
     if (left === 0) inventory.items.splice(index, 1); else entry.quantity = left;
-    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: [`Item consumido; restante: ${left}`] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
+    return [
+      patch(inventory),
+      ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: [`Item consumido; restante: ${left}`] }),
+      ...applyHealing(ctx, playerId, {
+        casterName: token.name,
+        label: name,
+        spellOf: { entryId: base.id, part: 0 },
+        healing: part.dice,
+        temporary: part.temporary === true,
+        endConditions: [],
+        targets: [token],
+        ...(forceMax ? { forceMax: true } : {}),
+        ...(maxNote !== undefined ? { maxNote } : {}),
+        ...(extraNote !== undefined ? { extraNote } : {}),
+      }),
+    ];
   }
   if (action.kind === 'use.restore') {
     if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');

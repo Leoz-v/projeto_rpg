@@ -4,12 +4,14 @@ import { SidebarSection } from './SidebarSection';
 interface Props {
   onOpenSheets: () => void;
   onOpenDice: () => void;
+  onOpenHomebrew: () => void;
+  activeHomebrewCount: number;
   onOpenCarousel: () => void;
   onOpenMeasurements: () => void;
   onOpenVtt: () => void;
 }
 
-export function AppOptions({ onOpenSheets, onOpenDice, onOpenCarousel, onOpenMeasurements, onOpenVtt }: Props) {
+export function AppOptions({ onOpenSheets, onOpenDice, onOpenHomebrew, activeHomebrewCount, onOpenCarousel, onOpenMeasurements, onOpenVtt }: Props) {
   return <div className="app-options">
     <SidebarSection id="options-sheets-dice" title="Fichas e dados">
       <div className="stack">
@@ -18,6 +20,14 @@ export function AppOptions({ onOpenSheets, onOpenDice, onOpenCarousel, onOpenMea
         </button>
         <button type="button" className="secondary" aria-haspopup="dialog" onClick={onOpenDice}>
           <Icon name="dice-d20" /> Dados 3D
+        </button>
+      </div>
+    </SidebarSection>
+    <SidebarSection id="options-campaign" title="Campanha">
+      <div className="stack">
+        <button type="button" className="secondary" aria-haspopup="dialog" onClick={onOpenHomebrew}>
+          <Icon name="feather-pointed" /> Regras homebrew
+          {activeHomebrewCount > 0 && <span className="tag">{activeHomebrewCount}</span>}
         </button>
       </div>
     </SidebarSection>

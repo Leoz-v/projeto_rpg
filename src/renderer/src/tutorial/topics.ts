@@ -214,7 +214,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     icon: 'gear',
     places: TABLE,
     steps: [
-      { title: 'Deixe do seu jeito', text: 'Aqui você muda a aparência dos dados 3D, os temas da ficha, o carrossel de combate e as preferências do VTT.', target: '.app-options', needs: { tool: 'options' } },
+      { title: 'Deixe do seu jeito', text: 'Aqui você muda a aparência dos dados 3D, os temas da ficha, as regras homebrew da campanha, o carrossel de combate e as preferências do VTT.', target: '.app-options', needs: { tool: 'options' } },
     ],
   },
   {

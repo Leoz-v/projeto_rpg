@@ -1,7 +1,7 @@
 import { singleTest } from './roll-advantage';
 import { modifierDiceFields, recordedSheetDiceTerms, type ModifierDice } from './d20-playback';
-import { applyHitPointChange, clampHitPoints, withInstanceMaximum, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
-import { MAX_HIT_POINTS, type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
+import { applyHitPointChange, clampHitPoints, withInstanceMaximum, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, shouldApplyZeroHpExhaustion, withoutDependents } from 'rules-engine';
+import { MAX_EXHAUSTION_LEVEL, MAX_HIT_POINTS, type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { damageEndsConditions } from './conditions';
 import { canInspire, pendingInspiration } from './inspiration';
@@ -13,6 +13,7 @@ import { deathWard } from './revival';
 import { deathBurst } from './monster-auras';
 import { npcDeathDamage } from './npc-death';
 import { curseBlocksHealing } from './afflictions';
+import { campaignHomebrewRules } from './homebrew-rules';
 
 /** Pontos de vida, Salvaguardas contra a Morte (nota 0044) e Concentração (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -215,12 +216,27 @@ export function changeCharacterHp(
   const notes: string[] = [];
   const hasUnconscious = conditions.active.some((c) => c.condition === 'unconscious');
   let condition: { kind: 'added' | 'removed'; note: string } | undefined;
+  let zeroHpExhaustion: { from: number; to: number } | undefined;
   if (change.kind === 'damage') {
     const death = deathAfterDamage(deathSaves, result, critical);
     deathSaves = death.state;
     if (death.event === 'unconscious' && !hasUnconscious) {
       conditions = { ...conditions, active: [...conditions.active, { condition: 'unconscious' }] };
       condition = { kind: 'added', note: 'Caiu a 0 PV' };
+    }
+    if (result.droppedToZero && !deathSaves.dead) {
+      const zeroRule = campaignHomebrewRules(ctx).zeroHpExhaustion;
+      const immuneToExhaustion = sheet.defenses.conditionImmunities.some((c) => c.condition === 'exhaustion');
+      if (shouldApplyZeroHpExhaustion(zeroRule, inCombat(ctx, character.id)) && !immuneToExhaustion && conditions.exhaustion < MAX_EXHAUSTION_LEVEL) {
+        const from = conditions.exhaustion;
+        const to = Math.min(MAX_EXHAUSTION_LEVEL, from + 1);
+        conditions = { ...conditions, exhaustion: to };
+        zeroHpExhaustion = { from, to };
+        if (to >= MAX_EXHAUSTION_LEVEL) {
+          deathSaves = { ...deathSaves, dead: true };
+          notes.push(`Exaustão ${MAX_EXHAUSTION_LEVEL} (0 PV): morto`);
+        }
+      }
     }
     if (death.event === 'dead') notes.push(result.massiveDamage ? 'Dano massivo: morte instantânea' : 'Três falhas: morto');
     if (death.event === 'failure') notes.push('Dano com 0 PV: uma falha');
@@ -236,8 +252,10 @@ export function changeCharacterHp(
   }
   const deathChanged = JSON.stringify(deathSaves) !== JSON.stringify(character.deathSaves);
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('characters', character.id, 'hp'), value: result.state }, ...warded];
-  if (condition) {
+  if (condition || zeroHpExhaustion) {
     ops.push({ op: 'replace', path: toPointer('characters', character.id, 'conditions'), value: conditions });
+  }
+  if (condition) {
     ops.push(
       ctx.appendChat({
         kind: 'condition_changed',
@@ -247,6 +265,22 @@ export function changeCharacterHp(
         change: { kind: condition.kind, condition: 'unconscious' },
         ...(revealWith ? { revealWith } : {}),
         notes: [condition.note],
+      }),
+    );
+  }
+  if (zeroHpExhaustion) {
+    ops.push(
+      ctx.appendChat({
+        kind: 'condition_changed',
+        ...ctx.entryBase(playerId),
+        target: { characterId: character.id },
+        targetName: character.name,
+        change: { kind: 'exhaustion', from: zeroHpExhaustion.from, to: zeroHpExhaustion.to },
+        ...(revealWith ? { revealWith } : {}),
+        notes: [
+          'Regra da mesa: caiu a 0 PV (+1 Exaustão)',
+          ...(zeroHpExhaustion.to >= MAX_EXHAUSTION_LEVEL ? [`Exaustão ${MAX_EXHAUSTION_LEVEL}: ${character.name} morre (SRD)`] : []),
+        ],
       }),
     );
   }
@@ -268,7 +302,7 @@ export function changeCharacterHp(
   // Dano interrompe o descanso de quem o sofre.
   if (change.kind === 'damage' && Math.trunc(change.amount) > 0) ops.push(...ctx.leaveRest(playerId, character, 'Sofreu dano: o descanso não vale'));
   // Caiu a 0 sem morrer, com um uso à mão (Relentless Endurance): espera a decisão até a próxima mudança de PV (nota 0089).
-  ops.push(...zeroHpWait(ctx, character, sheet, change.kind === 'damage' && result.droppedToZero && !deathSaves.dead));
+  ops.push(...zeroHpWait(ctx, character, sheet, change.kind === 'damage' && result.droppedToZero && !deathSaves.dead, zeroHpExhaustion ? zeroHpExhaustion.to - zeroHpExhaustion.from : 0));
   return { ops, result, after: { ...character, hp: result.state, conditions, deathSaves, concentration } };
 }
 

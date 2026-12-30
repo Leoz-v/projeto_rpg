@@ -1,11 +1,12 @@
-import { shapeShiftOf, creatureD20, d20StepNotes, rollD20, currentHitPoints, deathAfterDamage, NO_DEATH_SAVES, resolveDeathSave, stabilized, withoutDependents, type DeathSaveState, type HitPointResult } from 'rules-engine';
-import { type IntentData, type PatchOp, type Role, type SessionState, type Token, toPointer } from '../../shared/protocol';
+import { shapeShiftOf, creatureD20, d20StepNotes, rollD20, currentHitPoints, deathAfterDamage, NO_DEATH_SAVES, resolveDeathSave, shouldApplyZeroHpExhaustion, stabilized, withoutDependents, type DeathSaveState, type HitPointResult } from 'rules-engine';
+import { MAX_EXHAUSTION_LEVEL, type IntentData, type PatchOp, type Role, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { tokenEquipmentRollEffects } from './token-block';
 import { monsterTraitRoll } from './monster-traits';
 import { deathBurst } from './monster-auras';
 import { endTokenConcentration } from './monster-concentration';
+import { campaignHomebrewRules } from './homebrew-rules';
 
 export function independentNpc(token: Token): boolean {
   return !!token.monsterId && token.characterId === null && token.summon === null && token.hp !== null;
@@ -24,7 +25,33 @@ export function npcDeathDamage(ctx: SessionContext, playerId: string, token: Tok
   if (!token.npcDeathSaves) return [];
   const next = deathAfterDamage(token.npcDeathSaves, result, critical);
   if (next.event === 'none') return [];
-  return [...saveState(token, next.state), ...(next.state.dead && !token.dead ? deathBurst(ctx, playerId, token) : [])];
+  let state = next.state;
+  const extraOps: PatchOp[] = [];
+  if (result.droppedToZero && !state.dead) {
+    const rules = campaignHomebrewRules(ctx);
+    const inCombat = ctx.current.combat?.combatants.some((c) => c.tokenId === token.id) === true;
+    const immune = ctx.creatureOf(token)?.defenses.conditionImmunities.some((c) => c.condition === 'exhaustion') === true;
+    if (rules.zeroHpExhaustionAppliesToNpcs && shouldApplyZeroHpExhaustion(rules.zeroHpExhaustion, inCombat) && !immune && token.conditions.exhaustion < MAX_EXHAUSTION_LEVEL) {
+      const from = token.conditions.exhaustion;
+      const to = Math.min(MAX_EXHAUSTION_LEVEL, from + 1);
+      extraOps.push(
+        { op: 'replace', path: toPointer('tokens', token.id, 'conditions'), value: { ...token.conditions, exhaustion: to } },
+        ctx.appendChat({
+          kind: 'condition_changed',
+          ...ctx.entryBase(playerId),
+          target: { tokenId: token.id },
+          targetName: token.name,
+          change: { kind: 'exhaustion', from, to },
+          notes: [
+            'Regra da mesa: caiu a 0 PV (+1 Exaustão)',
+            ...(to >= MAX_EXHAUSTION_LEVEL ? [`Exaustão ${MAX_EXHAUSTION_LEVEL}: ${token.name} morre (SRD)`] : []),
+          ],
+        }),
+      );
+      if (to >= MAX_EXHAUSTION_LEVEL) state = { ...state, dead: true, stable: false };
+    }
+  }
+  return [...saveState(token, state), ...extraOps, ...(state.dead && !token.dead ? deathBurst(ctx, playerId, token) : [])];
 }
 
 export function configureNpcDeath(ctx: SessionContext, data: IntentData<'monster.death_saves'>): PatchOp[] {

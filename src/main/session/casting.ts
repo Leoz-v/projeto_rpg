@@ -7,6 +7,8 @@ import {
   applyDamage,
   applySpellBoosts,
   consumeSpellMaterials,
+  criticalRuleNote,
+  filterSpellMaterials,
   planSpellMaterials,
   availableSpellSlots,
   availableUses,
@@ -70,6 +72,7 @@ import { prepareRollInterruption } from './roll-interruption';
 import { prepareInterception, storedElements } from './elemental-interception';
 import { npcComponentExemption } from '../spell-presentation';
 import { inventoryValue } from './npc-inventory';
+import { campaignHomebrewRules, criticalRuleFor } from './homebrew-rules';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -174,10 +177,13 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     notes.push(...meta.notes);
   }
   // O Host já validou o uso da Metamagia. Subtle dispensa somente materiais
-  // sem custo que não são consumidos; ritual e uso gratuito não dispensam.
+  // sem custo que não são consumidos; a regra homebrew da campanha pode aliviar ainda mais.
   const subtle = meta !== undefined && data.metamagic?.options.includes('subtle') === true;
-  const materialPlan = planSpellMaterials((spell.materialRequirements ?? []).filter(row => !subtle || row.costGp > 0 || row.consumed),
-    character.form && !character.form.keepItems ? undefined : character.inventory, id => ctx.deps.item(id));
+  const materialPlan = planSpellMaterials(
+    filterSpellMaterials(spell.materialRequirements ?? [], campaignHomebrewRules(ctx).spellMaterials, { subtle }),
+    character.form && !character.form.keepItems ? undefined : character.inventory,
+    id => ctx.deps.item(id),
+  );
   if (materialPlan.problem) throw violation(materialPlan.problem);
   if (materialPlan.spent.size) ops.push({ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items'), value: consumeSpellMaterials(character.inventory, materialPlan).items });
   notes.push(...materialPlan.statuses.map(row => row.label + ': ' + String(row.quantity) + (row.consumed ? ' consumidos' : ' usados sem consumo')).map(note => note.slice(0, 200)));
@@ -632,7 +638,11 @@ function monsterCast(
   const creature = !source ? ctx.blockOf(current) : undefined;
   const exemption = npcComponentExemption(creature?.actions.find(action => action.id === known.sourceActionId)?.description, known.note);
   const stock = current.form || current.shift ? undefined : current.npcInventory;
-  const materialPlan = planSpellMaterials(source || exemption ? [] : spell.materialRequirements ?? [], stock?.inventory, id => ctx.deps.item(id));
+  const materialPlan = planSpellMaterials(
+    source || exemption ? [] : filterSpellMaterials(spell.materialRequirements ?? [], campaignHomebrewRules(ctx).spellMaterials),
+    stock?.inventory,
+    id => ctx.deps.item(id),
+  );
   if (materialPlan.problem) throw violation(materialPlan.problem);
   const materialOps: PatchOp[] = materialPlan.spent.size && stock ? [{ op: 'replace', path: toPointer('tokens', token.id, 'npcInventory'),
     value: inventoryValue(stock, stock.revision + 1, consumeSpellMaterials(stock.inventory, materialPlan)) }] : [];
@@ -1216,6 +1226,8 @@ function spellAttack(
   const again = reroll ? rollD20({ mode: reroll.of.mode, modifier: reroll.of.total - reroll.of.natural }, ctx.deps.rng) : undefined;
   // Ray of Enfeeblement (nota 0142): −1d8 no dano de quem conjura sob ele.
   const penaltyLog = createDamagePenaltyLog();
+  const critRule = criticalRuleFor(ctx, 'tokenId' in user.link);
+  const critNote = criticalRuleNote(critRule);
   let result = resolveAttack(
     {
       d20: d20.input,
@@ -1224,7 +1236,7 @@ function spellAttack(
         ctx,
         damagePenaltyOf(ctx, attackerToken, { weapon: false }),
         (critical, hit, natural) => {
-          const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, [...extra.damage, ...stored], critical) : [])];
+          const groups = [...rollActionDamage(rolled, critical, shared.damageRng, critRule), ...(hit ? rollTargetDamage(ctx, [...extra.damage, ...stored], critical, critRule) : [])];
           // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.
           return { groups: hit && 'characterId' in user.link ? [...groups, ...natural20Groups(ctx, user.link.characterId, natural, groups)] : groups, bonus: 0 };
         },
@@ -1296,6 +1308,7 @@ function spellAttack(
       ...(options.unaffected ?? []),
       ...shared.notes,
       ...autoCriticalNotes(result, around.autoCritical),
+      ...(result.critical && critNote !== undefined ? [critNote] : []),
       ...around.miss.map((m) => `Erra sozinho: ${m}`),
       ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []),
       ...(mirror?.notes ?? []),

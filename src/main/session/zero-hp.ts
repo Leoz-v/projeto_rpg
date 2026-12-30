@@ -1,6 +1,7 @@
 import { singleTest } from './roll-advantage';
-import { availableUses, currentHitPoints, d20StepNotes, type DerivedSheet, rollD20, sheetD20, zeroHpDc } from 'rules-engine';
+import { availableUses, clampExhaustionCauses, currentHitPoints, d20StepNotes, type DerivedSheet, rollD20, sheetD20, zeroHpDc } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingZeroHp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
+import { withCauses } from './conditions';
 import { type SessionContext, violation } from './context';
 import { changeResource } from './resources';
 import { changeCharacterHp } from './vitality';
@@ -21,7 +22,7 @@ const withoutChat = (ops: PatchOp[]): PatchOp[] => ops.filter((op) => !op.path.s
  * A espera inteira é trocada (`replace`), para duas mudanças na mesma ação não
  * removerem a mesma chave duas vezes.
  */
-export function zeroHpWait(ctx: SessionContext, character: SessionCharacter, sheet: DerivedSheet, dropped: boolean): PatchOp[] {
+export function zeroHpWait(ctx: SessionContext, character: SessionCharacter, sheet: DerivedSheet, dropped: boolean, exhaustionAdded = 0): PatchOp[] {
   const all = ctx.current.pendingZeroHp;
   const others = Object.fromEntries(Object.entries(all).filter(([, p]) => p.characterId !== character.id));
   const options = dropped ? zeroHpOptions(character, sheet) : [];
@@ -34,6 +35,7 @@ export function zeroHpWait(ctx: SessionContext, character: SessionCharacter, she
     options,
     // Os estados que a queda encerra (a Rage acaba com Inconsciente) voltam se ele recuperar PV.
     restore: character.adjustments.filter((a) => a.feature?.endsOn.some((e) => e === 'unconscious' || e === 'incapacitated') === true),
+    ...(exhaustionAdded > 0 ? { exhaustionAdded } : {}),
   };
   return [{ op: 'replace', path: '/pendingZeroHp', value: { ...others, [id]: pending } }];
 }
@@ -92,6 +94,16 @@ export function resolveZeroHp(ctx: SessionContext, playerId: string, role: Role,
   }
   // De 0 PV, a cura põe os PV no valor do uso (e tira o Inconsciente); ela mesma tira a espera.
   const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: use.hp }, false, false, false, save ? base.id : undefined);
+  const revertExhaustionOps: PatchOp[] = [];
+  if (pending.exhaustionAdded && healed.after.conditions.exhaustion > 0) {
+    const nextExhaustion = Math.max(0, healed.after.conditions.exhaustion - pending.exhaustionAdded);
+    const revertedConditions = withCauses(
+      { ...healed.after.conditions, exhaustion: nextExhaustion },
+      clampExhaustionCauses(healed.after.conditions.exhaustionFrom, nextExhaustion),
+    );
+    revertExhaustionOps.push({ op: 'replace', path: toPointer('characters', character.id, 'conditions'), value: revertedConditions });
+    notes.push('Exaustão da queda revertida');
+  }
   const back = pending.restore.filter((a) => !character.adjustments.some((x) => x.id === a.id));
   if (back.length > 0) notes.push(`Voltou: ${back.map((a) => a.name).join(', ')}`);
   notes.unshift(`${use.hp} PV em vez de 0`);
@@ -99,6 +111,7 @@ export function resolveZeroHp(ctx: SessionContext, playerId: string, role: Role,
     ctx.appendChat({ kind: 'zero_hp', ...base, featureName: use.name.slice(0, 100), used: true, ...(save ? { save } : {}), hp: use.hp, notes: notes.slice(0, 50) }),
     ...spend,
     ...healed.ops,
+    ...revertExhaustionOps,
     ...(back.length > 0 ? [{ op: 'replace' as const, path: toPointer('characters', character.id, 'adjustments'), value: [...character.adjustments, ...back] }] : []),
   ];
 }

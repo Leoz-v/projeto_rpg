@@ -257,6 +257,12 @@ export function applyHealing(
     targets: Token[];
     /** A cura dividida, alvo a alvo (Mass Heal; nota 0140): o total é o teto. */
     amounts?: readonly number[] | undefined;
+    /** Força o valor máximo dos dados de cura (regra homebrew de poções; nota 0384). */
+    forceMax?: boolean | undefined;
+    /** Nota opcional exibida quando `forceMax` é aplicado. */
+    maxNote?: string | undefined;
+    /** Nota opcional adicionada a cada alvo (ex.: ação bônus de poção). */
+    extraNote?: string | undefined;
   },
 ): PatchOp[] {
   const { label, targets } = options;
@@ -272,6 +278,9 @@ export function applyHealing(
   const amountFor = (index: number, maxHealing: boolean, all: number): { amount: number; usesRoll: boolean; note?: string } => {
     if (options.amounts) return { amount: options.amounts[index] ?? 0, usesRoll: true };
     if (full) return { amount: all, usesRoll: false };
+    if (options.forceMax && !options.temporary) {
+      return { amount: maxed, usesRoll: false, note: options.maxNote ?? 'Cura máxima' };
+    }
     if (maxHealing && !options.temporary) {
       return { amount: Math.max(maxed, rolled), usesRoll: false, ...(maxed > rolled ? { note: 'Cura máxima' } : {}) };
     }
@@ -294,6 +303,7 @@ export function applyHealing(
         const { amount, note, usesRoll: targetUsesRoll } = amountFor(index, sheet.maxHealing === true, sheet.hpMax.total);
         usesRoll ||= targetUsesRoll;
         if (note !== undefined) notes.push(note);
+        else if (options.extraNote !== undefined) notes.push(options.extraNote);
         const changed = changeCharacterHp(ctx, playerId, character, sheet, { kind: options.temporary ? 'temp' : 'healing', amount },
           false, true, false, targetUsesRoll && roll?.rolls.length ? base.id : undefined);
         ops.push(...changed.ops);
@@ -318,6 +328,7 @@ export function applyHealing(
       const { amount, note, usesRoll: targetUsesRoll } = amountFor(index, target.spellEffects.some((a) => a.effects.some((e) => e.type === 'max_healing')), target.hp.max);
       usesRoll ||= targetUsesRoll;
       if (note !== undefined) notes.push(note);
+      else if (options.extraNote !== undefined) notes.push(options.extraNote);
       const result = applyHitPointChange(target.hp.max, target.hp, { kind: options.temporary ? 'temp' : 'healing', amount });
       ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { ...target.hp, ...result.state } });
       if (!options.temporary && currentHitPoints(target.hp.max, result.state) > 0 && target.dead) {
