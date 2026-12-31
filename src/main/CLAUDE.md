@@ -8,7 +8,7 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. O main orquestra e faz I/O
 
 - **Topologia multiplayer (sem nuvem):**
   - Todos os jogadores instalam o mesmo app. Qualquer instalação pode **hospedar** ou **entrar** em uma campanha (qualquer um pode mestrar).
-  - Conexão direta entre máquinas via WebSocket puro (`ws://`, biblioteca `ws` no processo main) sobre rede virtual (Tailscale/ZeroTier) — sem TLS próprio, pois o túnel da rede virtual já criptografa e autentica o tráfego.
+  - Conexão direta entre máquinas via WebSocket (`ws://`, biblioteca `ws` no processo main) sobre LAN ou rede virtual (Tailscale/ZeroTier) — sem TLS próprio no Host; o cliente também aceita endereços `https://` / `wss://` para túneis ou proxies TLS (como Cloudflare Tunnel).
   - Cada identidade remota prova posse de uma chave Ed25519 num desafio único do Host. A chave privada fica no `app.db` do jogador; só a chave pública vinculada ao id fica no banco da campanha, fora do estado da sessão. O mestre pode autorizar a chave pública de um jogador antigo no lobby, com a campanha fechada e confirmação por canal independente (notas 0228 e 0254).
   - O mestre escolhe o máximo de jogadores conectados ao hospedar: 8 por padrão, até 20 (nota 0273).
   - Envios de imagens de jogadores têm limites por conexão e por Host, controle de taxa e prazo fixo (nota 0223).
