@@ -42,11 +42,28 @@ export const HostTableRequestSchema = z.strictObject({
 });
 export type HostTableRequest = z.infer<typeof HostTableRequestSchema>;
 
-/** Endereço do Host: IPv4, nome ou `[IPv6]`, com porta opcional (ex.: `100.64.0.7:47820`). */
+const HOST_PATTERN = '(?:\\[[0-9a-fA-F:]+\\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,253}[A-Za-z0-9])?)';
+const BARE_HOST_ADDRESS_RE = new RegExp(`^${HOST_PATTERN}(?::(\\d{1,5}))?$`);
+const TLS_HOST_ADDRESS_RE = new RegExp(`^(?:https|wss):\\/\\/${HOST_PATTERN}(?::(\\d{1,5}))?(?:\\/(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*\\/?)?)?$`, 'i');
+
+function isValidHostAddress(value: string): boolean {
+  const match = BARE_HOST_ADDRESS_RE.exec(value) ?? TLS_HOST_ADDRESS_RE.exec(value);
+  if (!match) return false;
+  const port = match[1];
+  if (port === undefined) return true;
+  const parsed = Number(port);
+  return parsed >= 1 && parsed <= 65535;
+}
+
+/**
+ * Endereço do Host: IPv4, nome ou `[IPv6]` com porta opcional (`100.64.0.7:47820`),
+ * ou URL `https://` / `wss://` de túnel/proxy TLS (`https://….trycloudflare.com`).
+ */
 export const HostAddressSchema = z
   .string()
   .trim()
-  .regex(/^(\[[0-9a-fA-F:]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,253}[A-Za-z0-9])?)(:\d{1,5})?$/, 'Endereço inválido');
+  .max(2048, 'Endereço inválido')
+  .refine(isValidHostAddress, 'Endereço inválido');
 
 export const JoinTableRequestSchema = z.strictObject({
   address: HostAddressSchema,
