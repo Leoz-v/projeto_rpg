@@ -15,6 +15,7 @@ import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
+import { artworkKindOf, artworkSize } from '../../canvas/token-artwork';
 import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
@@ -57,6 +58,9 @@ const COLORS = {
 const HEALTH_BAR_WIDTH = 56;
 const HEALTH_BAR_HEIGHT = 6;
 const TEX_SIZE = 256;
+/** O retrato é visto de perto na câmera 3D: textura maior que a dos anéis. */
+const ARTWORK_SIZE = 512;
+const ARTWORK_UNIT = ARTWORK_SIZE / TEX_SIZE;
 const DRAG_THRESHOLD_PX = 5;
 const DOUBLE_CLICK_MS = 350;
 
@@ -129,56 +133,63 @@ function loadTokenImage(sha256: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Gera a textura circular do token (medalhão colorido + retrato recortado ou iniciais), com marcas de oculto e morto. */
+/** Gera a textura do token (medalhão com retrato ou iniciais, ou a arte pronta inteira; nota 0393), com marcas de oculto e morto. */
 function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, flags: { hidden: boolean; dead: boolean }): Texture {
   const canvas = document.createElement('canvas');
-  canvas.width = TEX_SIZE;
-  canvas.height = TEX_SIZE;
+  canvas.width = ARTWORK_SIZE;
+  canvas.height = ARTWORK_SIZE;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const half = TEX_SIZE / 2;
+    const half = ARTWORK_SIZE / 2;
     const outerR = half * 0.92;
     const innerR = half * 0.84;
+    const kind = img ? artworkKindOf(img) : 'portrait';
+    ctx.imageSmoothingQuality = 'high';
 
     ctx.save();
     if (flags.hidden) ctx.globalAlpha = 0.5;
-    ctx.beginPath();
-    ctx.arc(half, half, outerR, 0, Math.PI * 2);
-    ctx.fillStyle = fillCss;
-    ctx.fill();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = flags.hidden ? '#a799ff' : COLORS.outline;
-    if (flags.hidden) ctx.setLineDash([14, 10]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (kind === 'portrait') {
+      ctx.beginPath();
+      ctx.arc(half, half, outerR, 0, Math.PI * 2);
+      ctx.fillStyle = fillCss;
+      ctx.fill();
+      ctx.lineWidth = ARTWORK_UNIT * 10;
+      ctx.strokeStyle = flags.hidden ? '#a799ff' : COLORS.outline;
+      if (flags.hidden) ctx.setLineDash([ARTWORK_UNIT * 14, ARTWORK_UNIT * 10]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
-    if (img) {
+    if (img && kind === 'ready') {
+      const size = artworkSize(kind, img.naturalWidth, img.naturalHeight, ARTWORK_SIZE);
+      if (flags.dead) ctx.filter = 'brightness(0.47)';
+      ctx.drawImage(img, half - size.width / 2, half - size.height / 2, size.width, size.height);
+      ctx.filter = 'none';
+    } else if (img) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(half, half, innerR, 0, Math.PI * 2);
       ctx.clip();
-      const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-      let drawW = innerR * 2;
-      let drawH = innerR * 2;
-      if (aspect > 1) drawW = drawH * aspect;
-      else drawH = drawW / aspect;
-      ctx.drawImage(img, half - drawW / 2, half - drawH / 2, drawW, drawH);
+      const size = artworkSize(kind, img.naturalWidth, img.naturalHeight, innerR * 2);
+      ctx.drawImage(img, half - size.width / 2, half - size.height / 2, size.width, size.height);
       ctx.restore();
     } else {
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 84px system-ui, sans-serif';
+      ctx.font = `700 ${ARTWORK_UNIT * 84}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(initialsOf(name), half, half + 4);
+      ctx.fillText(initialsOf(name), half, half + ARTWORK_UNIT * 4);
     }
     ctx.restore();
 
     if (flags.dead) {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(half, half, innerR + 4, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(20, 18, 28, 0.55)';
-      ctx.fill();
+      if (kind === 'portrait') {
+        ctx.beginPath();
+        ctx.arc(half, half, innerR + ARTWORK_UNIT * 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(20, 18, 28, 0.55)';
+        ctx.fill();
+      }
       const inset = half * 0.45;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -186,16 +197,16 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
       ctx.lineTo(half + inset, half + inset);
       ctx.moveTo(half + inset, half - inset);
       ctx.lineTo(half - inset, half + inset);
-      ctx.lineWidth = 28;
+      ctx.lineWidth = ARTWORK_UNIT * 28;
       ctx.strokeStyle = COLORS.outline;
       ctx.stroke();
-      ctx.lineWidth = 16;
+      ctx.lineWidth = ARTWORK_UNIT * 16;
       ctx.strokeStyle = '#ff5555';
       ctx.stroke();
       ctx.restore();
     }
   }
-  return new Texture({ source: new ImageSource({ resource: canvas }) });
+  return new Texture({ source: new ImageSource({ resource: canvas, autoGenerateMipmaps: true }) });
 }
 
 /** Gera uma textura circular para a base ou o turno. */

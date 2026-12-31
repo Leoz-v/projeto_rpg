@@ -62,6 +62,7 @@ import {
   targetingVisualSignature,
   type TargetPipEntry,
 } from './targeting';
+import { artworkKindOf, artworkSize } from './token-artwork';
 import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
@@ -1162,6 +1163,8 @@ export class MapStage {
       .circle(radius, radius, radius * 0.92)
       .fill({ color, alpha: imprecise ? 0.55 : 1 })
       .stroke({ width: Math.max(3, side * 0.04), color: strokeColor });
+    /** Disco, seta de frente e escurecimento de morto: somem quando a arte já vem pronta. */
+    const frame: Graphics[] = [disc];
     if (token.hidden) body.alpha = 0.5;
     if (imprecise) {
       // Silhueta anônima (1-para-1 com `#impreciseMesh` em `vision-5e/scripts/token.mjs`).
@@ -1185,6 +1188,7 @@ export class MapStage {
         .closePath()
         .fill({ color: COLORS.facing, alpha: 0.9 })
         .stroke({ width: Math.max(2, side * 0.025), color: COLORS.outline });
+      frame.push(facing);
       body.addChild(disc, facing);
     }
 
@@ -1265,23 +1269,33 @@ export class MapStage {
       const sha = token.image;
       void this.texture(sha).then((texture) => {
         if (!texture || container.destroyed) return;
+        const kind = artworkKindOf(texture.source.resource);
+        // Versões reduzidas da imagem: sem elas, um retrato grande fica serrilhado no tamanho do token.
+        if (texture.source instanceof ImageSource) texture.source.autoGenerateMipmaps = true;
         const sprite = new Sprite(texture);
-        sprite.width = side * 0.84;
-        sprite.height = side * 0.84;
-        sprite.position.set(side * 0.08, side * 0.08);
-        const mask = new Graphics().circle(radius, radius, radius * 0.84).fill(0xffffff);
-        sprite.mask = mask;
-        body.addChildAt(mask, 1);
-        body.addChildAt(sprite, 2);
+        const size = artworkSize(kind, texture.width, texture.height, kind === 'ready' ? side : side * 0.84);
+        sprite.setSize(size.width, size.height);
+        sprite.anchor.set(0.5);
+        sprite.position.set(radius, radius);
+        if (kind === 'ready') {
+          for (const part of frame) part.visible = false;
+          if (dead) sprite.tint = 0x777777;
+          body.addChild(sprite);
+        } else {
+          const mask = new Graphics().circle(radius, radius, radius * 0.84).fill(0xffffff);
+          sprite.mask = mask;
+          body.addChildAt(mask, 1);
+          body.addChildAt(sprite, 2);
+        }
         this.frames.request();
       });
     }
 
     if (dead) {
       const crossInset = radius * 0.45;
+      const shade = new Graphics().circle(radius, radius, radius * 0.88).fill({ color: COLORS.outline, alpha: 0.55 });
+      frame.push(shade);
       const deadOverlay = new Graphics()
-        .circle(radius, radius, radius * 0.88)
-        .fill({ color: COLORS.outline, alpha: 0.55 })
         .moveTo(radius - crossInset, radius - crossInset)
         .lineTo(radius + crossInset, radius + crossInset)
         .moveTo(radius + crossInset, radius - crossInset)
@@ -1292,7 +1306,7 @@ export class MapStage {
         .moveTo(radius + crossInset, radius - crossInset)
         .lineTo(radius - crossInset, radius + crossInset)
         .stroke({ width: Math.max(6, side * 0.08), color: COLORS.deadCross, cap: 'round' });
-      container.addChild(deadOverlay);
+      container.addChild(shade, deadOverlay);
     }
 
     const label = new Text({
