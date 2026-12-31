@@ -78,9 +78,17 @@ type Lifecycle =
 
 const hasCode = (err: unknown, code: string): boolean => err instanceof Error && 'code' in err && err.code === code;
 
-/** `100.64.0.7` → `ws://100.64.0.7:47820`; mantém a porta se vier. */
+/**
+ * `100.64.0.7` → `ws://100.64.0.7:47820` (mantém a porta se vier);
+ * `https://…` ou `wss://…` → `wss://…` (usa a porta padrão 443 do TLS).
+ */
 export function hostUrl(address: string): string {
-  return /:\d+$/.test(address) ? `ws://${address}` : `ws://${address}:${DEFAULT_PORT}`;
+  const trimmed = address.trim();
+  if (/^(?:https|wss):\/\//i.test(trimmed)) {
+    const rest = trimmed.replace(/^(?:https|wss):\/\//i, '');
+    return `wss://${rest.endsWith('/') && !rest.slice(0, -1).includes('/') ? rest.slice(0, -1) : rest}`;
+  }
+  return /:\d+$/.test(trimmed) ? `ws://${trimmed}` : `ws://${trimmed}:${DEFAULT_PORT}`;
 }
 
 export class TableController {
