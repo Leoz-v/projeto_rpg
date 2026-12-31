@@ -24,6 +24,9 @@ export function tokenHealth(token: Token, characters: SessionState['characters']
   return { current: currentHitPoints(token.hp.max, token.hp), max: token.hp.max, temp: token.hp.temp };
 }
 
+/** O trecho da barra que já foi perdido. */
+export const LOST_HP_COLOR = 0x4a2a33;
+
 /** Cor da barra: verde acima da metade, amarela até um quarto, vermelha abaixo (0 PV: cinza). */
 export function healthColor(health: Health): number {
   if (health.current === 0) return 0x6b6878;

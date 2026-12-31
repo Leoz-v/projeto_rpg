@@ -21,7 +21,7 @@ import {
   type SessionCharacter,
   type Token,
 } from '../../../shared/protocol';
-import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
+import { tokenMarks } from '../canvas/conditions';
 import type { FogTool, FogViewer } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import type { MapStageHandle } from '../canvas/MapStage';
@@ -812,11 +812,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       targetedIds,
       targeting: targetingSettings,
       activeId: highlightId ?? (state.combat && !state.combat.preparing && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null),
-      conditions: (token) => [
-        ...conditionLabels(tokenConditions(token, state.characters)),
-        ...spellEffectLabels(token, state.characters),
-        ...timedEffectLabels(token, { combat: state.combat, tokens: state.tokens }),
-      ],
+      marks: (token) => tokenMarks(token, { characters: state.characters, combat: state.combat, tokens: state.tokens }),
       health: (token) => tokenHealth(token, state.characters, maxima),
       isDead: (token) => isTokenDead(token, state.characters),
       viewer: viewerInfo,

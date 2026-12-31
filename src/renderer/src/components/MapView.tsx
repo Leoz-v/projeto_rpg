@@ -10,7 +10,7 @@ import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
 import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, type WallKind, wallIsDoor, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
-import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
+import { tokenMarks } from '../canvas/conditions';
 import { type CombatFxEvent, numbersOnly } from '../canvas/combat-fx-events';
 import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
@@ -486,7 +486,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
       targeting: targetingSettings,
       otherTargets,
       activeId: highlightId ?? (state.combat && !state.combat.preparing && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null),
-      conditions: (token) => [...conditionLabels(tokenConditions(token, state.characters)), ...spellEffectLabels(token, state.characters), ...timedEffectLabels(token, { combat: state.combat, tokens: state.tokens })],
+      marks: (token) => tokenMarks(token, { characters: state.characters, combat: state.combat, tokens: state.tokens }),
       health: (token) => tokenHealth(token, state.characters, maxima),
       isDead: (token) => isTokenDead(token, state.characters),
       viewer: { role: info.role, playerId: info.playerId, previewTokenId: previewId },

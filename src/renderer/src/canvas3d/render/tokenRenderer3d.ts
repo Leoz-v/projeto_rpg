@@ -1,6 +1,6 @@
 import { formatLength } from '../../store/measurements';
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
-import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
+import { Container, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
 import { type Point, type Token, type TokenLook, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { CombatFx, type FxAnchor } from '../../canvas/combat-fx';
 import { type CombatFxEvent, visibleFx } from '../../canvas/combat-fx-events';
@@ -12,13 +12,15 @@ import { type LightHudTarget, pickLightHudMarker } from '../../components/lighti
 import type { MapHudEvents } from '../../canvas/map-hud';
 import { allowsMapShortcut } from '../../canvas/map-keyboard';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
-import { type Health, healthColor } from '../../canvas/health';
+import { type Health, healthColor, LOST_HP_COLOR } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
 import { artworkSpan, DEFAULT_TOKEN_LOOK, paintTokenArtwork, resolveArtworkKind, SQUARE_CORNER } from '../../canvas/token-frame';
 import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
+import { TokenGlide } from '../../canvas/token-glide';
+import { fitMarks, MarkTextures, tokenTitle } from '../../canvas/token-marks';
 import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
 import { mapMoveDirection } from '../../canvas/token-movement';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
@@ -50,13 +52,13 @@ const COLORS = {
   active: 0x5fd38d,
   target: 0xff5a5f,
   elevation: 0x6fb6ff,
-  condition: 0xffd166,
   label: 0xe8e6ef,
   tempHp: 0x6fb6ff,
 };
 
 const HEALTH_BAR_WIDTH = 56;
-const HEALTH_BAR_HEIGHT = 6;
+const HEALTH_BAR_HEIGHT = 7;
+const MARK_SIZE = 20;
 const TEX_SIZE = 256;
 /** O retrato é visto de perto na câmera 3D: textura maior que a dos anéis. */
 const ARTWORK_SIZE = 512;
@@ -103,7 +105,12 @@ interface Token3dEntry {
   /** HUD 2D projetada na tela (nome, PV, condições, elevação). */
   hud: Container;
   nameLabel: Text;
-  condLabel: Text;
+  /** Ícones de condições e efeitos, centrados acima do token. */
+  marks: Container;
+  marksSig: string;
+  title: string;
+  /** Canto do token no mapa como está desenhado; `null` depois de um arrasto. */
+  shown: Point | null;
   elevLabel: Text;
   hpBar: Graphics;
   /** Posição 3D atual (metros), atualizada ao arrastar. */
@@ -269,6 +276,7 @@ function drawScreenHealthBar(bar: Graphics, health: Health | null): void {
   const x = -HEALTH_BAR_WIDTH / 2;
   const total = Math.max(health.max, health.current + health.temp);
   bar.roundRect(x - 1, -1, HEALTH_BAR_WIDTH + 2, HEALTH_BAR_HEIGHT + 2, 2).fill(0x14121c);
+  bar.rect(x, 0, HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT).fill(LOST_HP_COLOR);
   if (health.current > 0) {
     bar.rect(x, 0, (HEALTH_BAR_WIDTH * health.current) / total, HEALTH_BAR_HEIGHT).fill(healthColor(health));
   }
@@ -304,6 +312,11 @@ export class TokenRenderer3d {
   private readonly entries = new Map<string, Token3dEntry>();
   private visionMask: [Texture, number, number, boolean, boolean] | null = null;
   private scatterOffsets = new Map<string, Point>();
+  /** Deslize até a posição que o Host confirmou (nota 0395). */
+  private readonly glide = new TokenGlide(prefersReducedMistMotion);
+  private readonly markTextures = new MarkTextures();
+  private glideMapId: string | undefined;
+  private hoverTitle = '';
   private readonly imageCache = new Map<string, Promise<HTMLImageElement | null>>();
   private readonly eventAbort = new AbortController();
 
@@ -314,7 +327,7 @@ export class TokenRenderer3d {
     selectedIds: [],
     targetedIds: [],
     activeId: null,
-    conditions: () => [],
+    marks: () => [],
     health: () => null,
     isDead: () => false,
     viewer: { role: 'player', playerId: '' },
@@ -391,6 +404,12 @@ export class TokenRenderer3d {
 
   playTeleportMist(events:readonly TeleportMistEvent[]):TeleportMistEvent[]{
     if(this.destroyed)return [];
+    // Um teletransporte não desliza: o token aparece no destino.
+    for (const event of events) {
+      this.glide.jump(event.tokenId, performance.now());
+      const entry = this.entries.get(event.tokenId);
+      if (entry) this.showAt(entry, entry.token.position);
+    }
     // During a vision preview, only what the chosen token sees.
     const shown=events.filter(event=>this.sceneState.effectTokens?.some(token=>token.id===event.tokenId));
     this.teleportMist.play(shown);
@@ -520,6 +539,7 @@ export class TokenRenderer3d {
       }
       this.disposeEntry(entry);
       this.entries.delete(id);
+      this.glide.stop(id);
     }
 
     const selectedSet = new Set(scene.selectedIds);
@@ -528,14 +548,21 @@ export class TokenRenderer3d {
       isDead: scene.isDead,
     });
 
+    // Noutro mapa, o mesmo token aparece direto na posição nova.
+    const sameMap = this.glideMapId === mapId;
+    this.glideMapId = mapId;
+    if (!sameMap) this.glide.clear();
+    const now = performance.now();
+
     for (const token of visible) {
-      const conditions = scene.conditions(token);
       const dead = scene.isDead(token);
       const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, token.detectionLevel ?? 'precise', JSON.stringify(token.look ?? null)].join('|');
       let entry = this.entries.get(token.id);
       if (entry?.signature !== signature) {
+        const shown = entry?.shown ?? null;
         if (entry) this.disposeEntry(entry);
         entry = this.createEntry(token, signature, dead);
+        entry.shown = shown;
         this.entries.set(token.id, entry);
       } else {
         entry.token = token;
@@ -548,9 +575,21 @@ export class TokenRenderer3d {
 
       const imprecise = token.detectionLevel === 'imprecise';
       entry.nameLabel.visible = !imprecise;
-      const condText = imprecise ? '' : conditions.join(' · ');
-      entry.condLabel.text = condText;
-      entry.condLabel.visible = condText.length > 0;
+      const marks = imprecise ? [] : scene.marks(token);
+      entry.title = imprecise ? '' : tokenTitle(token.name, marks);
+      const marksSig = JSON.stringify(marks);
+      if (entry.marksSig !== marksSig) {
+        entry.marksSig = marksSig;
+        entry.marks.removeChildren().forEach((child) => { child.destroy(); });
+        const row = fitMarks(marks, 4);
+        row.forEach((mark, i) => {
+          const icon = new Sprite(this.markTextures.get(mark));
+          icon.setSize(MARK_SIZE, MARK_SIZE);
+          icon.position.set((i - row.length / 2) * (MARK_SIZE + 2), -MARK_SIZE);
+          entry.marks.addChild(icon);
+        });
+      }
+      entry.marks.visible = marks.length > 0;
       if (!imprecise && token.elevation !== 0) {
         entry.elevLabel.text = token.elevation > 0 ? `↑ ${formatLength(token.elevation)}` : `↓ ${formatLength(Math.abs(token.elevation))}`;
         entry.elevLabel.visible = true;
@@ -561,8 +600,9 @@ export class TokenRenderer3d {
 
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === token.id);
       if (!isDragged) {
-        const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface, this.scatterOffsets.get(token.id));
-        this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
+        this.showAt(entry, sameMap && entry.shown ? this.glide.moveTo(token.id, entry.shown, token.position, now) : token.position);
+      } else {
+        this.glide.stop(token.id);
       }
     }
 
@@ -695,8 +735,40 @@ export class TokenRenderer3d {
     for (const entry of this.entries.values()) {
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === entry.token.id);
       if (isDragged) continue;
-      const fp = tokenTo3dFootprint(entry.token, this.grid, this.groundSurface, this.scatterOffsets.get(entry.token.id));
-      this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
+      this.showAt(entry, entry.shown ?? entry.token.position);
+    }
+  }
+
+  /** Desenha o token com o canto em `corner`, na altura do chão desse ponto. */
+  private showAt(entry: Token3dEntry, corner: Point): void {
+    const token = entry.token;
+    const fp = tokenTo3dFootprint({ position: corner, size: token.size, elevation: token.elevation }, this.grid, this.groundSurface, this.scatterOffsets.get(token.id));
+    entry.shown = corner;
+    this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
+  }
+
+  /** Nome, condições e efeitos do token sob o mouse, como no mapa 2D. */
+  private updateHoverTitle(e: PointerEvent): void {
+    const canvas = this.sceneMgr.app.canvas;
+    let title = '';
+    if (e.target === canvas && e.buttons === 0 && this.interactionEnabled) {
+      const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
+      const tokens = [...this.entries.values()].map((entry) => entry.token);
+      const hit = pickToken3d(ray, tokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
+      title = hit ? (this.entries.get(hit.id)?.title ?? '') : '';
+    }
+    if (title === this.hoverTitle) return;
+    this.hoverTitle = title;
+    if (title) canvas.title = title;
+    else canvas.removeAttribute('title');
+  }
+
+  private tickGlide(): void {
+    const now = performance.now();
+    for (const id of this.glide.ids()) {
+      const at = this.glide.at(id, now);
+      const entry = this.entries.get(id);
+      if (at && entry) this.showAt(entry, at);
     }
   }
 
@@ -705,14 +777,15 @@ export class TokenRenderer3d {
     const entry = this.entries.get(tokenId);
     const token = this.sceneState.tokens.find((t) => t.id === tokenId);
     if (!entry || !token) return;
-    const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface, this.scatterOffsets.get(token.id));
-    this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
+    this.glide.stop(tokenId);
+    this.showAt(entry, token.position);
     entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
   }
 
   /** Atualiza visibilidade por modo de câmera e projeta rótulos/barras de PV na HUD 2D. */
   tick(): void {
     if (this.destroyed) return;
+    this.tickGlide();
     this.projectLightMarkers();
     if(this.teleportMist.graphics.parent===this.hudContainer&&this.hudContainer.children.at(-1)!==this.teleportMist.graphics)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
     this.tickTeleportMist();
@@ -755,8 +828,8 @@ export class TokenRenderer3d {
       entry.hud.visible = true;
       entry.hpBar.position.set(baseScreen.x, baseScreen.y + 4);
       entry.nameLabel.position.set(baseScreen.x, baseScreen.y + (entry.hpBar.visible ? HEALTH_BAR_HEIGHT + 8 : 4));
-      entry.condLabel.position.set(topScreen.x, topScreen.y - 4);
-      entry.elevLabel.position.set(topScreen.x, topScreen.y - (entry.condLabel.visible ? 18 : 4));
+      entry.marks.position.set(topScreen.x, topScreen.y - 4);
+      entry.elevLabel.position.set(topScreen.x, topScreen.y - (entry.marks.visible ? MARK_SIZE + 6 : 4));
     }
   }
 
@@ -822,6 +895,7 @@ export class TokenRenderer3d {
     this.turnRingTex.destroy(true);
     this.targetMarkerMat.destroy();
     this.targetMarkerTex.destroy(true);
+    this.markTextures.destroy();
   }
 
   private getImage(sha256: string): Promise<HTMLImageElement | null> {
@@ -923,20 +997,6 @@ export class TokenRenderer3d {
     });
     nameLabel.anchor.set(0.5, 0);
 
-    const condLabel = new Text({
-      text: '',
-      style: {
-        fill: COLORS.condition,
-        fontSize: 11,
-        fontWeight: '600',
-        fontFamily: 'system-ui, sans-serif',
-        stroke: { color: COLORS.background, width: 3 },
-      },
-      resolution: 2,
-    });
-    condLabel.anchor.set(0.5, 1);
-    condLabel.visible = false;
-
     const elevLabel = new Text({
       text: '',
       style: {
@@ -953,7 +1013,8 @@ export class TokenRenderer3d {
 
     const hpBar = new Graphics();
     hpBar.visible = false;
-    hud.addChild(hpBar, nameLabel, condLabel, elevLabel);
+    const marks = new Container();
+    hud.addChild(hpBar, nameLabel, marks, elevLabel);
     this.hudContainer.addChild(hud);
 
     const entry: Token3dEntry = {
@@ -975,7 +1036,10 @@ export class TokenRenderer3d {
       baseTex,
       hud,
       nameLabel,
-      condLabel,
+      marks,
+      marksSig: '',
+      title: '',
+      shown: null,
       elevLabel,
       hpBar,
       worldX: 0,
@@ -1192,6 +1256,13 @@ export class TokenRenderer3d {
           const groundHit = pickGroundSurface(this.grid, ray, surfaces);
           const groupIds = !e.shiftKey && alreadySelected ? this.sceneState.selectedIds : [hit.id];
           const items: { id: string; originWorldX: number; originWorldZ: number; offsetX: number; offsetZ: number }[] = [];
+          // O arrasto parte da posição final, não do meio de um deslize.
+          for (const id of [hit.id, ...this.sceneState.selectedIds]) {
+            const target = this.glide.targetOf(id);
+            const gliding = this.entries.get(id);
+            this.glide.stop(id);
+            if (target && gliding) this.showAt(gliding, target);
+          }
           for (const gid of groupIds) {
             const entry = this.entries.get(gid);
             if (entry && this.sceneState.canDrag(entry.token)) {
@@ -1225,7 +1296,10 @@ export class TokenRenderer3d {
         if (this.downClient?.button === 2 && Math.hypot(e.clientX - this.downClient.x, e.clientY - this.downClient.y) >= DRAG_THRESHOLD_PX) {
           this.events.onCloseHud();
         }
-        if (!this.drag) return;
+        if (!this.drag) {
+          this.updateHoverTitle(e);
+          return;
+        }
         e.stopImmediatePropagation();
         e.stopPropagation();
         // Apertar o direito com o esquerdo já apertado não gera `pointerdown` (Pointer Events):
@@ -1239,6 +1313,7 @@ export class TokenRenderer3d {
             return;
           }
           this.drag.started = true;
+          for (const item of this.drag.items) this.glide.stop(item.id);
           canvas.style.cursor = 'grabbing';
         }
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
@@ -1364,6 +1439,7 @@ export class TokenRenderer3d {
         }
 
         this.placeEntry(entry, snappedFp.centerX, snappedFp.groundY, snappedFp.centerZ, snappedFp.sideMeters);
+        entry.shown = to;
 
         if (moved) {
           this.events.onMove(entry.token.id, to, 'drag');

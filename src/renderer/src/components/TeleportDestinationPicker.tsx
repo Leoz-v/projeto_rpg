@@ -58,7 +58,7 @@ export function TeleportDestinationPicker({ map, token, distanceFeet, requiresSi
       map, tokens: Object.values(view.state.tokens), characters: view.state.characters, visionProfiles: profiles,
       viewer: { role: view.info.role, playerId: view.info.playerId },
       canDrag: () => false, selectedIds: [], targetedIds: [], activeId: null,
-      conditions: () => [], health: () => null, isDead: t => t.dead,
+      marks: () => [], health: () => null, isDead: t => t.dead,
       fogTool: 'none', keyboardMovementBlocked: true,
     });
   }, [stage, map, profiles, view]);
