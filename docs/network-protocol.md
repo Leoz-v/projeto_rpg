@@ -3,7 +3,7 @@
 > **Contrato fechado.** Só existem as mensagens e os tipos de `Intent` descritos aqui e nos arquivos de [`protocol/`](protocol/). Para criar um novo, primeiro atualize o arquivo da área (e `PROTOCOL_VERSION`, se a mudança for incompatível) e só depois o código. Os schemas Zod em `src/shared/protocol/` devem seguir estes documentos exatamente.
 
 - **Versão do protocolo:** `PROTOCOL_VERSION = 311`. O que mudou em cada versão está no [histórico](protocol/changelog.md). Mudou a versão? Atualize este número e acrescente uma linha lá; um teste confere os dois.
-- **Transporte:** WebSocket (`ws://` na porta padrão `47820` sobre LAN ou rede virtual como Tailscale/ZeroTier; o cliente também aceita `https://` / `wss://` quando há túnel ou proxy TLS na frente do Host).
+- **Transporte:** WebSocket (`ws://` na porta padrão `47820` sobre LAN ou rede virtual; o cliente também aceita `https://` / `wss://` quando há túnel ou proxy TLS na frente do Host).
 - **Formato:** um objeto JSON (UTF-8) por frame de texto. Frames binários não são usados.
 - **Validação:** toda mensagem recebida, nos dois lados, passa pelo schema Zod antes de qualquer processamento. Mensagem inválida gera `Error` com `code: "invalid_message"` e é descartada. A conexão **não** cai por causa disso.
 - **Tamanho máximo de frame:** 1 MiB. Assets maiores trafegam em `AssetChunk`; snapshots e patches maiores trafegam em `StateTransferChunk`. Um frame maior fecha a conexão com o código WebSocket `1009` (o limite é aplicado antes de ler a mensagem, sobre o tamanho descomprimido).
