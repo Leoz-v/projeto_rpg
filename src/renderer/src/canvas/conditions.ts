@@ -1,5 +1,6 @@
 import { type ConditionState, NO_CONDITIONS, type SessionState, type Token } from '../../../shared/protocol';
 
+import type { TokenMark } from './token-marks';
 import { CONDITION_LABEL, DAMAGE_LABEL, TIMED_LABEL } from '../components/sheet-labels';
 
 /** As condições que valem para o token: as do personagem que ele representa, ou as dele. */
@@ -28,6 +29,18 @@ export function timedEffectLabels(token: Token, state: Pick<SessionState, 'comba
 export function spellEffectLabels(token: Token, characters: SessionState['characters']): string[] {
   const list = token.characterId === null ? token.spellEffects : (characters[token.characterId]?.adjustments ?? []).filter((a) => a.spell);
   return list.map((e) => e.name);
+}
+
+/** Marcas do token no mapa: um ícone por condição e um só para os efeitos de magia e temporários (nota 0395). */
+export function tokenMarks(token: Token, state: Pick<SessionState, 'characters' | 'combat' | 'tokens'>): TokenMark[] {
+  const conditions = tokenConditions(token, state.characters);
+  const effects = [...spellEffectLabels(token, state.characters), ...timedEffectLabels(token, state)];
+  return [
+    ...conditions.active.map((c) => ({ icon: c.condition, labels: [CONDITION_LABEL[c.condition]] })),
+    ...(conditions.exhaustion > 0
+      ? [{ icon: 'exhaustion' as const, labels: conditionLabels({ active: [], exhaustion: conditions.exhaustion }), badge: String(conditions.exhaustion) }] : []),
+    ...(effects.length > 0 ? [{ icon: 'effects' as const, labels: effects, ...(effects.length > 1 ? { badge: String(effects.length) } : {}) }] : []),
+  ];
 }
 
 /** Combatentes do combate em andamento, para escolher a duração de uma condição. */

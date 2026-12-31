@@ -40,7 +40,7 @@ import {
   worldToFogCell,
 } from './fog-render';
 import { type Camera, fitMap, placeToken, screenToWorld, stepRotation, toggleSelection, tokenSide, worldToScreen, zoomAt } from './geometry';
-import { type Health, healthColor } from './health';
+import { type Health, healthColor, LOST_HP_COLOR } from './health';
 import { composeSmooth2dVisionAndLight, LIGHT_TINT_LAYER_ALPHA, type VisionMaskBuffer } from './lighting-2d';
 import { backgroundWorldRect, backgroundWorldSize } from './map-grid';
 import {
@@ -65,6 +65,8 @@ import {
 } from './targeting';
 import { DEFAULT_TOKEN_LOOK, type FrameTone, GOLD, placeArtwork, resolveArtworkKind, SQUARE_CORNER, STUD_RADIUS, TOKEN_ACCENTS, TOKEN_FRAMES } from './token-frame';
 import { TOKEN_SELECTION_MARKER } from './token-indicators';
+import { TokenGlide } from './token-glide';
+import { fitMarks, MarkTextures, tokenTitle, type TokenMark } from './token-marks';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
@@ -107,8 +109,8 @@ export interface Scene {
   targetedIds: readonly string[];
   /** Token do combatente da vez, ou `null` (sem combate). */
   activeId: string | null;
-  /** Condições do token em pt-BR, para o rótulo acima dele. */
-  conditions: (token: Token) => readonly string[];
+  /** Condições e efeitos do token, para os ícones acima dele. */
+  marks: (token: Token) => readonly TokenMark[];
   /** PV para a barra do token, ou `null` (sem barra). */
   health: (token: Token) => Health | null;
   /** Se o token deve exibir a marca visual de morto (0 PV / `deathSaves.dead` / override do mestre). */
@@ -195,7 +197,6 @@ const COLORS = {
   target: 0xff5a5f,
   facing: 0xffffff,
   elevation: 0x6fb6ff,
-  condition: 0xffd166,
   label: 0xe8e6ef,
   rulerLine: 0xffd166,
   rulerStart: 0x38bdf8,
@@ -209,7 +210,12 @@ const COLORS = {
 };
 
 const ZOOM_SPEED = 0.0015;
-const HEALTH_BAR_HEIGHT = 10;
+const HEALTH_BAR_HEIGHT = 13;
+const NAME_FONT_SIZE = 23;
+/** Abaixo disto na tela o nome não se lê: some, menos no selecionado e no da vez, que crescem até aqui. */
+const MIN_NAME_PX = 10;
+const MARK_SIZE = 35;
+const MARK_GAP = 2;
 const TEMP_HP_COLOR = 0x6fb6ff;
 const DRAG_THRESHOLD_PX = 5;
 const DOUBLE_CLICK_MS = 350;
@@ -244,13 +250,21 @@ function drawHealthBar(bar: Graphics, side: number, health: Health | null): void
   const width = side * 0.9;
   const x = (side - width) / 2;
   const total = Math.max(health.max, health.current + health.temp);
-  bar.roundRect(x - 2, -2, width + 4, HEALTH_BAR_HEIGHT + 4, 4).fill(COLORS.outline);
-  if (health.current > 0) bar.rect(x, 0, (width * health.current) / total, HEALTH_BAR_HEIGHT).fill(healthColor(health));
+  bar.roundRect(x - 2, -2, width + 4, HEALTH_BAR_HEIGHT + 4, 5).fill(COLORS.outline);
+  // O trecho perdido continua visível, para comparar com o total.
+  bar.rect(x, 0, width, HEALTH_BAR_HEIGHT).fill(LOST_HP_COLOR);
+  if (health.current > 0) {
+    const filled = (width * health.current) / total;
+    bar.rect(x, 0, filled, HEALTH_BAR_HEIGHT).fill(healthColor(health));
+    bar.rect(x, 0, filled, HEALTH_BAR_HEIGHT * 0.35).fill({ color: 0xffffff, alpha: 0.22 });
+  }
   if (health.temp > 0) bar.rect(x + (width * health.current) / total, 0, (width * health.temp) / total, HEALTH_BAR_HEIGHT).fill(TEMP_HP_COLOR);
 }
 
 interface TokenView {
   container: Container;
+  /** Área de clique, em coordenadas do `container`. */
+  hit: Rectangle;
   /** Corpo rotacionável do token (disco, retrato e indicador de frente). */
   body: Container;
   /** Contorno de seleção: só aparece ou some, sem redesenhar o token. */
@@ -269,7 +283,13 @@ interface TokenView {
   pipsSig: string;
   /** Rótulo de elevação (visível quando `elevation !== 0`). */
   elevationLabel: Text;
+  /** Fundo da etiqueta de elevação. */
+  elevationPlate: Graphics;
   nameLabel: Text;
+  /** Redução do nome para caber na largura do token. */
+  nameScale: number;
+  /** Falso quando a criatura é só pressentida. */
+  nameAllowed: boolean;
   /** Barra de PV, redesenhada a cada cena (barata). */
   bar: Graphics;
   /** O que, se mudar, exige redesenhar (posição, seleção, rotação e cursor não exigem). */
@@ -372,8 +392,40 @@ export class MapStage {
   private readonly world: Container;
   private readonly teleportMist=new TeleportMist();
 
+  /** Deslize dos tokens até a posição que o Host confirmou (nota 0395). */
+  private readonly glide = new TokenGlide(prefersReducedMistMotion);
+  private readonly markTextures = new MarkTextures();
+  private glideMapId: string | undefined;
+
+  private tickGlide(): void {
+    const now = performance.now();
+    for (const id of this.glide.ids()) {
+      const at = this.glide.at(id, now);
+      const view = this.views.get(id);
+      if (at && view) this.showAt(view, at, this.glide.targetOf(id));
+    }
+  }
+
+  /** Desenha o token em `at`; o clique vale em `target`, onde ele está de verdade durante um deslize. */
+  private showAt(view: TokenView, at: Point, target: Point = at): void {
+    view.container.position.set(at.x, at.y);
+    view.hit.x = target.x - at.x;
+    view.hit.y = target.y - at.y;
+  }
+
+  /** Encerra o deslize na posição final: o arrasto parte de lá. */
+  private settle(ids: readonly string[]): void {
+    for (const id of ids) {
+      const target = this.glide.targetOf(id);
+      const view = this.views.get(id);
+      this.glide.stop(id);
+      if (target && view) this.showAt(view, target);
+    }
+  }
+
   playTeleportMist(events:readonly TeleportMistEvent[]):TeleportMistEvent[]{
     if(this.destroyed)return [];
+    for (const event of events) this.placeTeleported(event.tokenId);
     // During a vision preview, only what the chosen token sees.
     const shown=events.filter(event=>this.scene.effectTokens?.some(token=>token.id===event.tokenId));
     this.teleportMist.play(shown);
@@ -419,6 +471,8 @@ export class MapStage {
   private readonly rulerBadgeBg = new Graphics();
   private readonly rulerBadgeText: Text;
   private readonly views = new Map<string, TokenView>();
+  /** Tokens cujo nome cairia sobre outro token. */
+  private coveredNames: ReadonlySet<string> = new Set();
   private scatterOffsets = new Map<string, Point>();
   private readonly textures = new TextureCache<Texture>();
   private visionMask: VisionMaskBuffer | undefined;
@@ -440,7 +494,7 @@ export class MapStage {
     selectedIds: [],
     targetedIds: [],
     activeId: null,
-    conditions: () => [],
+    marks: () => [],
     health: () => null,
     isDead: () => false,
     viewer: { role: 'player', playerId: '' },
@@ -487,7 +541,8 @@ export class MapStage {
     app.ticker.remove(app.render, app);
     app.ticker.add(() => {
       // Lido antes do avanço: o fim de um efeito ainda precisa de um quadro para apagá-lo.
-      const animating = this.teleportMist.playing || this.combatFx.playing;
+      const animating = this.teleportMist.playing || this.combatFx.playing || this.glide.playing;
+      this.tickGlide();
       this.tickTeleportMist();
       this.combatFx.tick(this.scene.map?.id, (id) => this.fxAnchor(id));
       if (this.frames.take(performance.now(), animating)) app.render();
@@ -583,6 +638,7 @@ export class MapStage {
     this.visionFilter?.destroy();
     this.visionFilter = undefined;
     this.combatFx.destroy();
+    this.glide.clear();
     this.visionMaskSprite?.destroy();
     if (this.visionMaskTexture !== Texture.EMPTY) this.visionMaskTexture?.destroy(true);
     this.lightTintSprite?.destroy();
@@ -591,6 +647,7 @@ export class MapStage {
     this.app.canvas.removeEventListener('keydown', this.onKeyDown);
     this.app.canvas.removeEventListener('wheel', this.onWheel);
     this.app.canvas.removeEventListener('contextmenu', this.onContextMenu);
+    this.markTextures.destroy();
     this.app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true, texture: true });
   }
 
@@ -859,14 +916,34 @@ export class MapStage {
     return { x: token.position.x + offset.x, y: token.position.y + offset.y };
   }
 
+  /** Um teletransporte não desliza: o token aparece no destino. */
+  private placeTeleported(tokenId: string): void {
+    this.glide.jump(tokenId, performance.now());
+    const token = this.scene.tokens.find((t) => t.id === tokenId);
+    const view = this.views.get(tokenId);
+    if (!token || !view) return;
+    const pos = this.visualPosition(token);
+    this.showAt(view, pos);
+    this.frames.request();
+  }
+
+  /** Nome legível: some com o mapa afastado, menos no token selecionado e no da vez. */
+  private updateNameLabel(id: string, view: TokenView): void {
+    const size = NAME_FONT_SIZE * this.camera.zoom;
+    const important = view.selection.visible || view.turn.visible;
+    view.nameLabel.visible = view.nameAllowed && (size >= MIN_NAME_PX || important) && (important || !this.coveredNames.has(id));
+    view.nameLabel.scale.set(view.nameScale * Math.max(1, MIN_NAME_PX / size));
+  }
+
   /** O Host recusou o movimento: o token volta para onde o estado diz. */
   revert(tokenId: string): void {
     this.frames.request();
+    this.glide.stop(tokenId);
     const token = this.scene.tokens.find((t) => t.id === tokenId);
     const view = this.views.get(tokenId);
     if (token && view) {
       const pos = this.visualPosition(token);
-      view.container.position.set(pos.x, pos.y);
+      this.showAt(view, pos);
       view.body.rotation = (token.rotation * Math.PI) / 180;
     }
   }
@@ -877,7 +954,10 @@ export class MapStage {
     this.camera = camera;
     this.world.position.set(camera.x, camera.y);
     this.world.scale.set(camera.zoom);
-    if (zoomChanged) this.zoomListeners.forEach((listener) => { listener(); });
+    if (zoomChanged) {
+      for (const [id, view] of this.views) this.updateNameLabel(id, view);
+      this.zoomListeners.forEach((listener) => { listener(); });
+    }
     this.positionRulerHud();
   }
 
@@ -1098,6 +1178,7 @@ export class MapStage {
       if (this.drag?.items.some((item) => item.id === id)) this.drag = undefined;
       view.container.destroy({ children: true });
       this.views.delete(id);
+      this.glide.stop(id);
     }
     const selectedSet = new Set(this.scene.selectedIds);
     const targetedSet = new Set(this.scene.targetedIds);
@@ -1106,29 +1187,35 @@ export class MapStage {
     this.scatterOffsets = calculateTokenScatterOffsets(visible, {
       isDead: this.scene.isDead,
     });
-    const covered = coveredLabels(visible.map((token) => {
+    // Noutro mapa, o mesmo token aparece direto na posição nova.
+    const sameMap = this.glideMapId === mapId;
+    this.glideMapId = mapId;
+    if (!sameMap) this.glide.clear();
+    const now = performance.now();
+    this.coveredNames = coveredLabels(visible.map((token) => {
       const side = tokenSide(token.size);
       return { id: token.id, ...this.visualPosition(token), width: side, height: side };
     }), HEALTH_BAR_HEIGHT + 8, 34);
     for (const token of visible) {
-      const conditions = this.scene.conditions(token);
+      const marks = this.scene.marks(token);
       const dead = this.scene.isDead(token);
       const detLevel = token.detectionLevel ?? 'precise';
       const detFilters = token.detectionFilters?.join(',') ?? '';
-      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, conditions.join(','), detLevel, detFilters, JSON.stringify(token.look ?? null)].join('|');
+      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, JSON.stringify(marks), detLevel, detFilters, JSON.stringify(token.look ?? null)].join('|');
       let view = this.views.get(token.id);
       if (view?.signature !== signature) {
         const old = view?.container;
-        view = { ...this.drawToken(token, conditions, dead), signature };
-        // Redesenhado no meio de um arrasto: continua onde o ponteiro está.
-        if (old && this.drag?.items.some((item) => item.id === token.id)) view.container.position.copyFrom(old.position);
+        view = { ...this.drawToken(token, marks, dead), signature };
+        // Redesenhado no meio de um arrasto ou deslize: continua onde estava.
+        const pos = old ? old.position : this.visualPosition(token);
+        view.container.position.set(pos.x, pos.y);
         old?.destroy({ children: true });
         this.views.set(token.id, view);
         this.tokenLayer.addChild(view.container);
       }
       view.selection.visible = selectedSet.has(token.id);
-      view.nameLabel.visible = detLevel !== 'imprecise' && !covered.has(token.id);
       view.turn.visible = this.scene.activeId === token.id;
+      this.updateNameLabel(token.id, view);
       const isTargeted = targetedSet.has(token.id);
       this.updateTokenReticle(view, token, isTargeted, targeting, visualSig);
       const pips = this.scene.otherTargets?.[token.id] ?? [];
@@ -1137,9 +1224,14 @@ export class MapStage {
       if (token.elevation !== 0) {
         view.elevationLabel.text = token.elevation > 0 ? `↑ ${formatLength(token.elevation)}` : `↓ ${formatLength(Math.abs(token.elevation))}`;
         view.elevationLabel.visible = true;
+        const plate = view.elevationLabel;
+        view.elevationPlate.clear()
+          .roundRect(plate.x - 6, plate.y - 2, plate.width + 12, plate.height + 4, 8)
+          .fill({ color: COLORS.outline, alpha: 0.9 }).stroke({ color: COLORS.elevation, width: 2 });
       } else {
         view.elevationLabel.visible = false;
       }
+      view.elevationPlate.visible = view.elevationLabel.visible;
       if (token.detectionLevel === 'imprecise') {
         view.bar.clear();
       } else {
@@ -1149,13 +1241,15 @@ export class MapStage {
       if (!isDragged) {
         view.container.cursor = this.rulerMode ? 'crosshair' : this.scene.canDrag(token) ? 'grab' : 'pointer';
         // Quem está sendo arrastado fica onde o ponteiro está, até soltar.
-        const pos = this.visualPosition(token);
-        view.container.position.set(pos.x, pos.y);
+        const target = this.visualPosition(token);
+        const shown = view.container.position;
+        const pos = sameMap ? this.glide.moveTo(token.id, { x: shown.x, y: shown.y }, target, now) : target;
+        this.showAt(view, pos, target);
       }
     }
   }
 
-  private drawToken(token: Token, conditions: readonly string[], dead: boolean): Omit<TokenView, 'signature'> {
+  private drawToken(token: Token, marks: readonly TokenMark[], dead: boolean): Omit<TokenView, 'signature'> {
     const side = tokenSide(token.size);
     const radius = side / 2;
     const container = new Container();
@@ -1331,7 +1425,7 @@ export class MapStage {
 
     const label = new Text({
       text: token.hidden ? `${token.name} (oculto)` : token.name,
-      style: { fill: COLORS.label, fontSize: 23, fontFamily: 'Signika Negative', stroke: { color: COLORS.background, width: 6 } },
+      style: { fill: COLORS.label, fontSize: NAME_FONT_SIZE, fontFamily: 'Signika Negative', stroke: { color: COLORS.background, width: 6 } },
       resolution: 2,
     });
     if (label.width > side - 4) {
@@ -1351,33 +1445,36 @@ export class MapStage {
 
     const elevationLabel = new Text({
       text: '',
-      style: { fill: COLORS.elevation, fontSize: 20, fontWeight: '700', fontFamily: 'system-ui, sans-serif', stroke: { color: COLORS.background, width: 6 } },
+      style: { fill: COLORS.elevation, fontSize: 20, fontWeight: '700', fontFamily: 'system-ui, sans-serif' },
       resolution: 2,
     });
-    elevationLabel.anchor.set(1, 0);
-    elevationLabel.position.set(side, 0);
+    // Da beirada direita para fora, sem cobrir o rosto ou a inicial.
+    elevationLabel.position.set(side - 30, 0);
+    const elevationPlate = new Graphics();
+    elevationPlate.visible = false;
     elevationLabel.visible = false;
 
-    if (imprecise) label.visible = false;
-    container.addChild(label, bar, elevationLabel);
-    if (conditions.length > 0 && !imprecise) {
-      // Condições acima do token.
-      const tags = new Text({
-        text: conditions.join(' · '),
-        style: { fill: COLORS.condition, fontSize: 20, fontWeight: '600', fontFamily: 'system-ui, sans-serif', stroke: { color: COLORS.background, width: 6 } },
-        resolution: 2,
+    container.addChild(label, bar, elevationPlate, elevationLabel);
+    if (!imprecise) {
+      // Condições e efeitos numa fila acima do token.
+      const step = MARK_SIZE + MARK_GAP;
+      const row = fitMarks(marks, Math.max(3, Math.floor((side * 1.1) / step)));
+      row.forEach((mark, i) => {
+        const icon = new Sprite(this.markTextures.get(mark));
+        icon.setSize(MARK_SIZE, MARK_SIZE);
+        icon.position.set(radius - (row.length * step - MARK_GAP) / 2 + i * step, -MARK_SIZE - 6);
+        container.addChild(icon);
       });
-      tags.anchor.set(0.5, 1);
-      tags.position.set(radius, -6);
-      container.addChild(tags);
     }
 
     container.eventMode = 'static';
-    container.hitArea = new Rectangle(0, 0, side, side);
+    const hit = new Rectangle(0, 0, side, side);
+    container.hitArea = hit;
     if (!imprecise) {
       const canvas = this.app.canvas;
-      const clearTitle = () => { if (canvas.title === token.name) canvas.removeAttribute('title'); };
-      container.on('pointerenter', () => { canvas.title = token.name; });
+      const title = tokenTitle(token.name, marks);
+      const clearTitle = () => { if (canvas.title === title) canvas.removeAttribute('title'); };
+      container.on('pointerenter', () => { canvas.title = title; });
       container.on('pointerleave', clearTitle);
       container.on('destroyed', clearTitle);
     }
@@ -1386,6 +1483,7 @@ export class MapStage {
     });
     return {
       container,
+      hit,
       body,
       selection,
       turn,
@@ -1395,7 +1493,10 @@ export class MapStage {
       reticleSig: '',
       pipsSig: '',
       elevationLabel,
+      elevationPlate,
       nameLabel: label,
+      nameScale: label.scale.x,
+      nameAllowed: !imprecise,
       bar,
     };
   }
@@ -1520,7 +1621,7 @@ export class MapStage {
     for (const item of drag.items) {
       const view = this.views.get(item.id);
       if (view) {
-        view.container.position.set(item.origin.x, item.origin.y);
+        this.showAt(view, item.origin);
       }
     }
     this.updateCursor();
@@ -1572,6 +1673,7 @@ export class MapStage {
     const token = this.scene.tokens.find((t) => t.id === id);
     const container = this.views.get(id)?.container;
     if (!token || !container) return;
+    this.settle([id, ...this.scene.selectedIds]);
     if (this.scene.selectingRouteToken) {
       if (this.scene.canDrag(token)) this.events.onSelect([id]);
       return;
@@ -1858,6 +1960,7 @@ export class MapStage {
         this.drag.started = true;
         for (const item of this.drag.items) {
           const c = this.views.get(item.id)?.container;
+          this.settle([item.id]);
           if (c) {
             c.cursor = 'grabbing';
             this.tokenLayer.addChild(c);
