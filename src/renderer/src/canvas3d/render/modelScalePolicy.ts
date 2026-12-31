@@ -372,6 +372,22 @@ export function getRotatedFootprint(
     : { widthTiles: w, lengthTiles: l };
 }
 
+/** Center snapping reserves the whole footprint. Other modes allow anchors on map edges. */
+export function fitsPlacement(
+  grid: { width: number; length: number },
+  centered: boolean,
+  entry: WorldLabAssetEntry,
+  rotationDegrees: number,
+  tileX: number,
+  tileZ: number,
+): boolean {
+  const footprint = getRotatedFootprint(entry, rotationDegrees);
+  const halfX = centered ? footprint.widthTiles / 2 : 0;
+  const halfZ = centered ? footprint.lengthTiles / 2 : 0;
+  return tileX >= halfX && tileX <= grid.width - halfX &&
+    tileZ >= halfZ && tileZ <= grid.length - halfZ;
+}
+
 /**
  * Computes the tile origin (SW corner) and continuous center tile coordinate
  * for a `widthTiles x lengthTiles` footprint hovered at `(tileX, tileZ)`.

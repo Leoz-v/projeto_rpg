@@ -75,7 +75,7 @@ import type {
   LightingSettings,
 } from '../render/lightingSystem';
 import type { LiquidRenderer } from '../render/liquidRenderer';
-import { computeSnappedFootprint, getRotatedFootprint } from '../render/modelScalePolicy';
+import { computeSnappedFootprint, fitsPlacement, getRotatedFootprint } from '../render/modelScalePolicy';
 import {
   getGizmoRingBasis,
   intersectRayGizmoPlane,
@@ -105,6 +105,7 @@ import {
   type TerrainTransaction,
 } from './history';
 import {
+  computeGroupCentroid,
   computeGroupDragUpdates,
   computeGroupYawRotationUpdates,
   mergeSelectionIds,
@@ -113,8 +114,10 @@ import {
   selectItemsInScreenRect,
   toggleSelectionId,
   type PropPositionSnapshot,
-  type PropRotationSnapshot,
+  type GroupPivot,
+  type TilePoint,
 } from './multiSelect';
+import { arrangements, planArrangement, type Arrangement } from './placementArrangement';
 import { copyPlacements, planPaste, type PlacementClipboard } from './placementClipboard';
 import {
   applyGradeStroke,
@@ -186,6 +189,8 @@ export interface ShadowBrushSettings {
   strength: number; // 0.1..1.0
   maxDarkness: number; // 0.2..1.0
 }
+
+const rotationKey = { x: 'rotationXDegrees', y: 'rotationDegrees', z: 'rotationZDegrees' } as const;
 
 export interface AssetTransformState {
   rotationDegrees: number;
@@ -345,7 +350,7 @@ export class ToolController {
   private activePointerId: number | null = null;
 
   onHoverChange?: (telemetry: HoverTelemetry) => void;
-  onClipboardMessage?: (message: string, isError?: boolean) => void;
+  onAssetMessage?: (message: string, isError?: boolean) => void;
   onStateChange?: () => void;
   onSaveShortcut?: () => void;
   private readonly eventAbort = new AbortController();
@@ -370,15 +375,16 @@ export class ToolController {
     activated: boolean;
   } | null = null;
   private hoveredGizmoAxis: RotationAxis | null = null;
+  groupPivot: GroupPivot = 'median';
+  pickingGroupPivot = false;
+  lastArrangement: Arrangement | null = null;
   private gizmoDrag: {
-    id: string;
     axis: RotationAxis;
     center: Vec3;
     basis: GizmoRingBasis;
     startAngleRad: number;
     currentAngleRad: number;
-    startAxisDegrees: number;
-    snapshots: PropRotationSnapshot[];
+    blocked: boolean;
     beforePropSnapshots: PlacedPropSnapshot[];
   } | null = null;
   private strokeRecorder: TerrainStrokeRecorder | null = null;
@@ -508,6 +514,7 @@ export class ToolController {
     }
     const validLayerIds = new Set(this.assets.getPlacedForLayer(this.activeLayer).map((p) => p.id));
     const surviving = this.assetTool.selectedPlacedIds.filter((id) => validLayerIds.has(id));
+    if (surviving.length < 2) this.cancelGroupPivotPick();
     this.assetTool.selectedPlacedIds = surviving;
     this.assetTool.selectedPlacedId =
       this.assetTool.selectedPlacedId && surviving.includes(this.assetTool.selectedPlacedId)
@@ -807,6 +814,8 @@ export class ToolController {
     this.finishActiveTerrainStroke(false);
     const prevOffset = this.activeLayerOffsetY;
     this.activeLayer = layer;
+    this.cancelGroupPivotPick();
+    if (typeof this.groupPivot === 'object') this.groupPivot = 'median';
     const nextOffset = this.activeLayerOffsetY;
 
     this.assetTool.selectedPlacedId = null;
@@ -1076,6 +1085,9 @@ export class ToolController {
   }
 
   private resetTransientSessionState(): void {
+    this.groupPivot = 'median';
+    this.cancelGroupPivotPick();
+    this.lastArrangement = null;
     this.isLeftDragging = false;
     this.draggingPlacedProp = false;
     this.dragActivated = false;
@@ -1221,6 +1233,7 @@ export class ToolController {
       this.scene.setRulerLabel(null, '');
     }
     if (tool !== 'ASSET') {
+      this.cancelGroupPivotPick();
       this.assets.hideGhostPreview();
       this.hoveredGizmoAxis = null;
       this.gizmoDrag = null;
@@ -1373,6 +1386,7 @@ export class ToolController {
   /** Switches asset sub-mode cleanly; returning to `place` clears selection so ghost placement transform is immediately active. */
   setAssetSubMode(mode: AssetSubMode): void {
     this.assetTool.subMode = mode;
+    this.cancelGroupPivotPick();
     if (mode === 'place' && this.assetTool.selectedPlacedIds.length > 0) {
       this.selectPlacedProp(null);
       return;
@@ -1416,6 +1430,7 @@ export class ToolController {
           ? validIds[validIds.length - 1]!
           : null;
 
+    this.cancelGroupPivotPick();
     this.assetTool.selectedPlacedIds = validIds;
     this.assetTool.selectedPlacedId = resolvedPrimary;
     this.hoveredGizmoAxis = null;
@@ -1455,6 +1470,7 @@ export class ToolController {
     }
     this.assetTool.selectedPlacedId = null;
     this.assetTool.selectedPlacedIds = [];
+    this.cancelGroupPivotPick();
     this.hoveredGizmoAxis = null;
     this.gizmoDrag = null;
     if (removedCount > 0) {
@@ -1467,6 +1483,57 @@ export class ToolController {
     return removedCount;
   }
 
+  arrangeSelectedProps(operation: Arrangement): void {
+    if (this.hasActivePointerDrag()) return;
+    const ids = this.assetTool.selectedPlacedIds;
+    const before = this.snapshotPropsByIds(ids);
+    if (before.length !== ids.length || before.some(p => p.layer !== this.activeLayer)) return;
+    const plan = planArrangement(
+      operation, before, this.assetTool.selectedPlacedId, this.grid, this.assetTool.snapMode === 'center',
+    );
+    if ('error' in plan) {
+      this.onAssetMessage?.(plan.error, true);
+      return;
+    }
+    if (!plan.changes.length) return;
+    const changed = new Set(plan.changes.map(p => p.id));
+    for (const { id, tileX, tileZ, yOffsetFeet } of plan.changes) {
+      this.assets.updatePlacedTransform(id, { tileX, tileZ, yOffsetFeet });
+    }
+    this.lastArrangement = operation;
+    this.recordPropsCommand(arrangements[operation].label, before.filter(p => changed.has(p.id)), plan.changes);
+    const primary = this.assets.getById(this.assetTool.selectedPlacedId)!;
+    this.syncSelectionTransformFromProp(primary);
+    this.refreshSelectionRing();
+    this.syncDynamicLights();
+    this.scene.fitSunShadows();
+    this.onStateChange?.();
+  }
+
+  private cancelGroupPivotPick(): void {
+    if (!this.pickingGroupPivot) return;
+    this.pickingGroupPivot = false;
+    this.scene.app.canvas.style.cursor = '';
+    this.renderer.setBrushPreview([], []);
+  }
+
+  setGroupPivot(pivot: GroupPivot | 'pick'): void {
+    if (this.hasActivePointerDrag()) return;
+    this.pickingGroupPivot = pivot === 'pick';
+    this.scene.app.canvas.style.cursor = this.pickingGroupPivot ? 'crosshair' : '';
+    if (pivot !== 'pick') this.groupPivot = pivot;
+    this.hoveredGizmoAxis = null;
+    this.refreshAssetPreview();
+    this.onStateChange?.();
+  }
+
+  private resolveGroupPivot(selected: readonly PropPositionSnapshot[]): TilePoint | null {
+    if (this.groupPivot === 'individual') return null;
+    if (this.groupPivot === 'median') return computeGroupCentroid(selected);
+    if (this.groupPivot === 'active') return selected.find(p => p.id === this.assetTool.selectedPlacedId) ?? null;
+    return this.groupPivot;
+  }
+
   copySelectedPlacedProps(): boolean {
     const ids = this.assetTool.selectedPlacedIds;
     const snapshots = this.snapshotPropsByIds(ids);
@@ -1475,7 +1542,7 @@ export class ToolController {
     if (!clipboard) return false;
     this.placementClipboard = clipboard;
     const summary = clipboard.length === 1 ? 'Objeto copiado' : `${clipboard.length} objetos copiados`;
-    this.onClipboardMessage?.(`${summary}. Use Ctrl+V para colar no cursor.`);
+    this.onAssetMessage?.(`${summary}. Use Ctrl+V para colar no cursor.`);
     return true;
   }
 
@@ -1484,7 +1551,7 @@ export class ToolController {
     // Recast in case the camera or active layer moved under a stationary cursor.
     const hit = this.cursor && this.pickTerrainForActiveTool(this.scene.clientPointToRay(this.cursor.x, this.cursor.y));
     if (!hit) {
-      this.onClipboardMessage?.('Posicione o cursor sobre o mapa para colar.', true);
+      this.onAssetMessage?.('Posicione o cursor sobre o mapa para colar.', true);
       return [];
     }
     const grid = this.grid;
@@ -1494,7 +1561,7 @@ export class ToolController {
       (entry, rotation) => this.snapAssetCoord(hit, entry, rotation, false),
     );
     if ('error' in plan) {
-      this.onClipboardMessage?.(plan.error, true);
+      this.onAssetMessage?.(plan.error, true);
       return [];
     }
 
@@ -1506,7 +1573,7 @@ export class ToolController {
       );
     } catch (error) {
       console.error('Failed to paste objects', error);
-      this.onClipboardMessage?.('Não foi possível carregar o grupo. Nenhum objeto foi colado.', true);
+      this.onAssetMessage?.('Não foi possível carregar o grupo. Nenhum objeto foi colado.', true);
       return [];
     }
     if (!copies.length) return [];
@@ -1551,24 +1618,21 @@ export class ToolController {
     if (selected.length === 1) {
       return this.assets.getWorldGizmoAnchor(selected[0]!);
     }
-    const anchors = selected.map((p) => this.assets.getWorldGizmoAnchor(p));
-    let sumX = 0;
-    let sumY = 0;
-    let sumZ = 0;
-    for (const a of anchors) {
-      sumX += a.x;
-      sumY += a.y;
-      sumZ += a.z;
-    }
-    const cx = sumX / anchors.length;
-    const cy = sumY / anchors.length;
-    const cz = sumZ / anchors.length;
+    const primary = this.assets.getById(this.assetTool.selectedPlacedId) ?? selected[selected.length - 1]!;
+    const pivot = this.resolveGroupPivot(selected) ?? primary;
+    const cx = pivot.tileX * TILE_SIZE_METERS;
+    const cz = pivot.tileZ * TILE_SIZE_METERS;
+    const anchors = selected.map(p => this.assets.getWorldGizmoAnchor(p));
+    const cy = this.groupPivot === 'median'
+      ? anchors.reduce((sum, a) => sum + a.y, 0) / anchors.length
+      : typeof this.groupPivot === 'object'
+        ? heightUnitsToMeters(this.grid.sampleHeightAtTileCoord(pivot.tileX, pivot.tileZ)) + 1
+        : anchors[selected.indexOf(primary)]!.y;
     let maxExtent = 0;
     for (const a of anchors) {
       const dist = Math.hypot(a.x - cx, a.y - cy, a.z - cz) + a.radius * 0.45;
       if (dist > maxExtent) maxExtent = dist;
     }
-    const primary = this.assets.getById(this.assetTool.selectedPlacedId) ?? selected[selected.length - 1]!;
     return {
       x: cx,
       y: cy,
@@ -1637,79 +1701,60 @@ export class ToolController {
     this.onStateChange?.();
   }
 
-  /** Rotates the selected prop(s) or ghost preview by `deltaDegrees` around the specified axis (`x`, `y`, or `z`). */
-  rotateAssetAxis(axis: RotationAxis, deltaDegrees: number): void {
-    const selected = this.getSelectedPlacedProps();
-    const target = selected.length > 0 ? this.selectionTransform : this.assetTool;
-    if (axis === 'x') {
-      target.rotationXDegrees = normalizeAngleDegrees(target.rotationXDegrees + deltaDegrees);
-    } else if (axis === 'y') {
-      target.rotationDegrees = normalizeAngleDegrees(target.rotationDegrees + deltaDegrees);
+  /** Both discrete turns and live gizmo drags start from an immutable selection snapshot. */
+  private applyRotationDelta(before: readonly PlacedPropSnapshot[], axis: RotationAxis, delta: number): boolean {
+    const primary = before.find(p => p.id === this.assetTool.selectedPlacedId);
+    if (!primary || before.length !== this.assetTool.selectedPlacedIds.length ||
+        before.some(p => p.layer !== this.activeLayer)) return false;
+    const key = rotationKey[axis];
+    if (axis === 'y' && before.length > 1) {
+      const updates = computeGroupYawRotationUpdates(
+        before, delta, this.grid.width, this.grid.length, this.resolveGroupPivot(before),
+      );
+      if (!updates.length) return false;
+      const centered = this.assetTool.snapMode === 'center';
+      if (delta !== 0 && updates.some((u, i) =>
+        !fitsPlacement(this.grid, centered, before[i]!.entry, u.rotationDegrees, u.tileX, u.tileZ)
+      )) return false;
+      for (const { id, ...patch } of updates) this.assets.updatePlacedTransform(id, patch);
     } else {
-      target.rotationZDegrees = normalizeAngleDegrees(target.rotationZDegrees + deltaDegrees);
-    }
-
-    if (selected.length > 1) {
-      const ids = selected.map((p) => p.id);
-      const before = this.snapshotPropsByIds(ids);
-      if (axis === 'y') {
-        const snapshots: PropRotationSnapshot[] = selected.map((p) => ({
-          id: p.id,
-          tileX: p.tileX,
-          tileZ: p.tileZ,
-          yOffsetFeet: p.yOffsetFeet,
-          rotationDegrees: p.rotationDegrees,
-          rotationXDegrees: p.rotationXDegrees,
-          rotationZDegrees: p.rotationZDegrees,
-        }));
-        const updates = computeGroupYawRotationUpdates(
-          snapshots,
-          deltaDegrees,
-          this.grid.width,
-          this.grid.length
-        );
-        for (const u of updates) {
-          this.assets.updatePlacedTransform(u.id, {
-            tileX: u.tileX,
-            tileZ: u.tileZ,
-            rotationDegrees: u.rotationDegrees,
-          });
-        }
-      } else if (axis === 'x') {
-        for (const p of selected) {
-          this.assets.updatePlacedTransform(p.id, {
-            rotationXDegrees: normalizeAngleDegrees(p.rotationXDegrees + deltaDegrees),
-          });
-        }
-      } else {
-        for (const p of selected) {
-          this.assets.updatePlacedTransform(p.id, {
-            rotationZDegrees: normalizeAngleDegrees(p.rotationZDegrees + deltaDegrees),
-          });
-        }
+      for (const p of before) {
+        this.assets.updatePlacedTransform(p.id, { [key]: normalizeAngleDegrees(p[key] + delta) });
       }
-      const after = this.snapshotPropsByIds(ids);
-      this.recordPropsCommand('Girar objetos', before, after, `prop:rotate:${axis}`);
+    }
+    this.selectionTransform[key] = normalizeAngleDegrees(primary[key] + delta);
+    return true;
+  }
+
+  rotateAssetAxis(axis: RotationAxis, deltaDegrees: number, fromSlider = false): void {
+    if (this.hasActivePointerDrag() || deltaDegrees % 360 === 0) return;
+    const ids = this.assetTool.selectedPlacedIds;
+    if (ids.length > 1) {
+      const before = this.snapshotPropsByIds(ids);
+      if (!this.applyRotationDelta(before, axis, deltaDegrees)) {
+        this.onAssetMessage?.('O giro levaria objetos para fora do mapa.', true);
+        return;
+      }
+      const mergeKey = fromSlider ? `prop:rotate:${axis}:${ids.join(',')}` : undefined;
+      this.recordPropsCommand('Girar objetos', before, this.snapshotPropsByIds(ids), mergeKey);
       this.refreshSelectionRing();
       this.syncDynamicLights();
       this.scene.fitSunShadows();
       this.updatePreview(this.lastHoverHit, this.lastHoverRay);
-      this.onStateChange?.();
-      return;
-    }
-
-    if (axis === 'x') {
-      this.applyAssetTransformChange({ rotationXDegrees: target.rotationXDegrees });
-    } else if (axis === 'y') {
-      this.applyAssetTransformChange({ rotationDegrees: target.rotationDegrees });
     } else {
-      this.applyAssetTransformChange({ rotationZDegrees: target.rotationZDegrees });
+      const key = rotationKey[axis];
+      const target = this.getActiveAssetTransformState();
+      this.applyAssetTransformChange({ [key]: normalizeAngleDegrees(target[key] + deltaDegrees) });
     }
-    this.onStateChange?.();
+    if (!fromSlider) this.onStateChange?.();
   }
 
   /** Resets rotation on a single axis (`x`, `y`, `z`) or all axes when omitted. */
   resetAssetRotation(axis?: RotationAxis): void {
+    if (axis === 'y' && this.assetTool.selectedPlacedIds.length > 1) {
+      this.rotateAssetAxis('y', -this.selectionTransform.rotationDegrees);
+      return;
+    }
     const target = this.getActiveAssetTransformState();
     const patch: Partial<{
       rotationDegrees: number;
@@ -1788,6 +1833,10 @@ export class ToolController {
   ): void {
     const selected = this.getSelectedPlacedProps();
     const target = selected.length > 0 ? this.selectionTransform : this.assetTool;
+    if (selected.length > 1 && patch?.rotationDegrees !== undefined && Object.keys(patch).length === 1) {
+      this.rotateAssetAxis('y', patch.rotationDegrees - target.rotationDegrees, true);
+      return;
+    }
     const resolvedPatch = patch ?? {
       rotationDegrees: target.rotationDegrees,
       rotationXDegrees: target.rotationXDegrees,
@@ -2181,49 +2230,17 @@ export class ToolController {
           let deltaDeg = ((planeHit.angleRad - this.gizmoDrag.startAngleRad) * 180) / Math.PI;
           const snapStep = e.shiftKey ? 15 : 1;
           deltaDeg = Math.round(deltaDeg / snapStep) * snapStep;
-          const nextDeg = normalizeAngleDegrees(this.gizmoDrag.startAxisDegrees + deltaDeg);
-          this.gizmoDrag.currentAngleRad = planeHit.angleRad;
-
-          if (this.gizmoDrag.snapshots.length > 1) {
-            if (this.gizmoDrag.axis === 'y') {
-              this.selectionTransform.rotationDegrees = nextDeg;
-              const updates = computeGroupYawRotationUpdates(
-                this.gizmoDrag.snapshots,
-                deltaDeg,
-                this.grid.width,
-                this.grid.length
-              );
-              for (const u of updates) {
-                this.assets.updatePlacedTransform(u.id, {
-                  tileX: u.tileX,
-                  tileZ: u.tileZ,
-                  rotationDegrees: u.rotationDegrees,
-                });
-              }
-            } else if (this.gizmoDrag.axis === 'x') {
-              this.selectionTransform.rotationXDegrees = nextDeg;
-              for (const s of this.gizmoDrag.snapshots) {
-                this.assets.updatePlacedTransform(s.id, {
-                  rotationXDegrees: normalizeAngleDegrees(s.rotationXDegrees + deltaDeg),
-                });
-              }
-            } else {
-              this.selectionTransform.rotationZDegrees = nextDeg;
-              for (const s of this.gizmoDrag.snapshots) {
-                this.assets.updatePlacedTransform(s.id, {
-                  rotationZDegrees: normalizeAngleDegrees(s.rotationZDegrees + deltaDeg),
-                });
-              }
-            }
-          } else if (this.gizmoDrag.axis === 'x') {
-            this.selectionTransform.rotationXDegrees = nextDeg;
-            this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationXDegrees: nextDeg });
-          } else if (this.gizmoDrag.axis === 'y') {
-            this.selectionTransform.rotationDegrees = nextDeg;
-            this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationDegrees: nextDeg });
+          const drag = this.gizmoDrag;
+          const valid = this.applyRotationDelta(drag.beforePropSnapshots, drag.axis, deltaDeg);
+          if (valid) {
+            drag.blocked = false;
+            drag.currentAngleRad = planeHit.angleRad;
           } else {
-            this.selectionTransform.rotationZDegrees = nextDeg;
-            this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationZDegrees: nextDeg });
+            if (drag.blocked) return;
+            drag.blocked = true;
+            this.applyRotationDelta(drag.beforePropSnapshots, drag.axis, 0);
+            drag.currentAngleRad = drag.startAngleRad;
+            this.onAssetMessage?.('O giro levaria objetos para fora do mapa.', true);
           }
           this.refreshSelectionRing();
           this.onStateChange?.();
@@ -2353,7 +2370,7 @@ export class ToolController {
       if (this.isLeftDragging && hit) {
         this.handleDrag(hit, e);
       }
-      if (this.activeTool === 'ASSET' && !this.draggingPlacedProp) {
+      if (this.activeTool === 'ASSET' && !this.draggingPlacedProp && !this.pickingGroupPivot) {
         const gizmoHit = this.pickSelectedPropGizmo(ray);
         const nextHover = gizmoHit?.axis ?? null;
         if (nextHover !== this.hoveredGizmoAxis) {
@@ -2639,6 +2656,10 @@ export class ToolController {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (e.code === 'Escape' && this.pickingGroupPivot) {
+        this.setGroupPivot(this.groupPivot);
         return;
       }
       if (e.code === 'Escape' && this.activeTool === 'ASSET' && this.assetTool.selectedPlacedIds.length > 0) {
@@ -3032,6 +3053,10 @@ export class ToolController {
   }
 
   private handleAssetPointerDown(hit: TerrainPickHit | null, ray: Ray3, e: PointerEvent): void {
+    if (this.pickingGroupPivot) {
+      if (hit) this.setGroupPivot({ tileX: hit.tileX + 0.5, tileZ: hit.tileZ + 0.5 });
+      return;
+    }
     // Alt+Click always deletes picked/nearest placed prop (raycast picks top stacked prop first!)
     if (e.altKey) {
       const target = this.assets.pickPlacedByRay(ray) ?? (hit ? this.assets.findNearest(hit.tileFloatX, hit.tileFloatZ, 1.5) : null);
@@ -3059,15 +3084,6 @@ export class ToolController {
     const activeAnchor = gizmoPick ? this.getActiveGizmoAnchor() : null;
     if (gizmoPick && activeAnchor && this.assetTool.selectedPlacedId) {
       const selected = this.getSelectedPlacedProps();
-      const snapshots: PropRotationSnapshot[] = selected.map((p) => ({
-        id: p.id,
-        tileX: p.tileX,
-        tileZ: p.tileZ,
-        yOffsetFeet: p.yOffsetFeet,
-        rotationDegrees: p.rotationDegrees,
-        rotationXDegrees: p.rotationXDegrees,
-        rotationZDegrees: p.rotationZDegrees,
-      }));
       const beforePropSnapshots = this.snapshotPropsByIds(selected.map((p) => p.id));
       const worldCenter: Vec3 = {
         x: activeAnchor.x,
@@ -3079,21 +3095,13 @@ export class ToolController {
         activeAnchor.rotationXDegrees,
         activeAnchor.rotationDegrees
       );
-      const startAxisDegrees =
-        gizmoPick.axis === 'x'
-          ? activeAnchor.rotationXDegrees
-          : gizmoPick.axis === 'y'
-            ? activeAnchor.rotationDegrees
-            : activeAnchor.rotationZDegrees;
       this.gizmoDrag = {
-        id: this.assetTool.selectedPlacedId,
+        blocked: false,
         axis: gizmoPick.axis,
         center: worldCenter,
         basis,
         startAngleRad: gizmoPick.angleRad,
         currentAngleRad: gizmoPick.angleRad,
-        startAxisDegrees,
-        snapshots,
         beforePropSnapshots,
       };
       this.hoveredGizmoAxis = gizmoPick.axis;
@@ -3275,6 +3283,11 @@ export class ToolController {
     }
 
     if (this.activeTool === 'ASSET') {
+      if (this.pickingGroupPivot) {
+        this.assets.hideGhostPreview();
+        this.renderer.setBrushPreview([], hit ? [{ tx: hit.tileX, tz: hit.tileZ, color: [0.3, 0.88, 1] }] : []);
+        return;
+      }
       if (this.assetTool.subMode === 'place' && this.assetTool.selectedAsset) {
         const stackHit = this.resolveAssetStack(ray);
         if (stackHit) {

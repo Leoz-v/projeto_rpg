@@ -1,6 +1,6 @@
 import type { MapLayerId } from '../map/mapDocument';
 import type { PlacedPropSnapshot, WorldLabAssetEntry } from '../render/assetManager';
-import { getRotatedFootprint } from '../render/modelScalePolicy';
+import { fitsPlacement } from '../render/modelScalePolicy';
 
 /** The first entry anchors the group. All coordinates are offsets in tile units. */
 export type PlacementClipboard = readonly (
@@ -50,12 +50,7 @@ export function planPaste(
     anchor ??= snapAnchor(entry, properties.rotationDegrees);
     const tileX = anchor.x + dx;
     const tileZ = anchor.z + dz;
-    // Corner, wall and free placement allow anchors on the outer grid edges.
-    const footprint = getRotatedFootprint(entry, properties.rotationDegrees);
-    const halfX = centered ? footprint.widthTiles / 2 : 0;
-    const halfZ = centered ? footprint.lengthTiles / 2 : 0;
-    if (!(tileX >= halfX && tileX <= grid.width - halfX &&
-          tileZ >= halfZ && tileZ <= grid.length - halfZ)) {
+    if (!fitsPlacement(grid, centered, entry, properties.rotationDegrees, tileX, tileZ)) {
       return { error: 'O grupo não cabe nessa posição. Aproxime o cursor do centro do mapa.' };
     }
     props.push({ ...properties, entry, layer, tileX, tileZ });

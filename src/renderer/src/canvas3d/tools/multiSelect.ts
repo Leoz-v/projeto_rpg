@@ -189,46 +189,37 @@ export function computeGroupDragUpdates(
   }));
 }
 
-/**
- * Rotates a group of props around their shared `(tileX, tileZ)` centroid around the
- * world Y axis by `deltaDegrees`, matching Pixi3D right-handed Y-up yaw convention,
- * and increments each prop's individual `rotationDegrees`.
- */
+export type TilePoint = Pick<PropPositionSnapshot, 'tileX' | 'tileZ'>;
+export type GroupPivot = 'median' | 'active' | 'individual' | TilePoint;
+
+/** Null means each object turns in place. Reject the entire turn if an origin would leave the map. */
 export function computeGroupYawRotationUpdates(
   snapshots: readonly PropRotationSnapshot[],
   deltaDegrees: number,
   mapWidth: number,
-  mapLength: number
+  mapLength: number,
+  pivot: TilePoint | null = computeGroupCentroid(snapshots),
 ): { id: string; tileX: number; tileZ: number; rotationDegrees: number }[] {
-  if (snapshots.length === 0) return [];
-  if (snapshots.length === 1) {
-    const only = snapshots[0]!;
-    return [
-      {
-        id: only.id,
-        tileX: only.tileX,
-        tileZ: only.tileZ,
-        rotationDegrees: normalizeAngleDegrees(only.rotationDegrees + deltaDegrees),
-      },
-    ];
-  }
-
-  const centroid = computeGroupCentroid(snapshots);
   const rad = (deltaDegrees * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-
-  return snapshots.map((s) => {
-    const relX = s.tileX - centroid.tileX;
-    const relZ = s.tileZ - centroid.tileZ;
-    // Matches buildPropRotationQuaternion(0, deltaDegrees, 0) in propTransform.ts
-    const rotX = relX * cos + relZ * sin;
-    const rotZ = -relX * sin + relZ * cos;
-    return {
+  // Keep quarter turns exact at the map edges.
+  const cos = deltaDegrees % 90 === 0 ? Math.round(Math.cos(rad)) : Math.cos(rad);
+  const sin = deltaDegrees % 90 === 0 ? Math.round(Math.sin(rad)) : Math.sin(rad);
+  const updates = [];
+  for (const s of snapshots) {
+    let { tileX, tileZ } = s;
+    if (pivot && snapshots.length > 1 && deltaDegrees % 360 !== 0) {
+      const dx = tileX - pivot.tileX;
+      const dz = tileZ - pivot.tileZ;
+      tileX = pivot.tileX + (dx * cos + dz * sin);
+      tileZ = pivot.tileZ + (dz * cos - dx * sin);
+    }
+    if (!(tileX >= 0 && tileX <= mapWidth && tileZ >= 0 && tileZ <= mapLength)) return [];
+    updates.push({
       id: s.id,
-      tileX: Math.max(0, Math.min(mapWidth, centroid.tileX + rotX)),
-      tileZ: Math.max(0, Math.min(mapLength, centroid.tileZ + rotZ)),
+      tileX,
+      tileZ,
       rotationDegrees: normalizeAngleDegrees(s.rotationDegrees + deltaDegrees),
-    };
-  });
+    });
+  }
+  return updates;
 }

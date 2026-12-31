@@ -4,7 +4,7 @@
 
 import { confirmThen } from '../../store/confirm';
 import type { Asset3dCatalogStatus } from '../../../../shared/ipc';
-import { heightUnitsToFeet, MAX_HEIGHT_UNITS, MIN_HEIGHT_UNITS } from '../terrain/constants';
+import { heightUnitsToFeet, MAX_HEIGHT_UNITS, MIN_HEIGHT_UNITS, MIN_PROP_OFFSET_FEET, MAX_PROP_OFFSET_FEET } from '../terrain/constants';
 import {
   LIQUID_PRESETS,
   findAdjacentNeighbor,
@@ -21,6 +21,7 @@ import {
 } from '../terrain/terrainGrid';
 import { OVERLAY_SHAPE_NAMES, getShapeById, overlayShapeLabel } from '../terrain/tileSurface';
 import { DEFAULT_VARIATION_PERCENT, MAX_PATCH_SCALE, MAX_UNDERLAY_BLEND_WINDOW, MAX_VARIATION_STRENGTH, MIN_PATCH_SCALE, UNDERLAY_BLEND_PRESETS, sameUnderlayBlend } from '../terrain/underlayBlend';
+import { arrangements, type Arrangement } from '../tools/placementArrangement';
 import type { MapLayerId } from '../map/mapDocument';
 import { describeSaveTarget } from '../map/mapStorage';
 import type { AssetScalePolicy, WorldLabAssetEntry } from '../render/assetManager';
@@ -367,7 +368,7 @@ export class EditorUI {
     this.mapModals.destroy();
     this.controller.onStateChange = undefined;
     this.controller.onHoverChange = undefined;
-    this.controller.onClipboardMessage = undefined;
+    this.controller.onAssetMessage = undefined;
     this.controller.onSaveShortcut = undefined;
     this.controller.onSaveAsShortcut = undefined;
     this.controller.onLoadShortcut = undefined;
@@ -375,7 +376,7 @@ export class EditorUI {
   }
 
   private bindGlobalShortcuts(): void {
-    this.controller.onClipboardMessage = (message, isError) => { this.mapModals.showToast(message, isError); };
+    this.controller.onAssetMessage = (message, isError) => { this.mapModals.showToast(message, isError); };
     this.keydownAbort?.abort();
     const ac = new AbortController();
     this.keydownAbort = ac;
@@ -1612,7 +1613,10 @@ export class EditorUI {
       }
       return head.join(' · ');
     })();
-    const anySelectedElevated = selectedProps.some((p) => Math.abs(p.yOffsetFeet) > 0.1);
+    const { groupPivot, pickingGroupPivot, lastArrangement } = this.controller;
+    const pivotOptions = { median: 'Centro do grupo', active: 'Objeto principal', individual: 'Individual', pick: 'Escolher célula' };
+    const pivotMode = pickingGroupPivot || typeof groupPivot === 'object' ? 'pick' : groupPivot;
+    const canRepeat = lastArrangement && selectedProps.length >= arrangements[lastArrangement].minimum;
 
     const filtered = this.getFilteredCatalogAssets();
     const visibleSlice = filtered.slice(0, this.assetVisibleLimit);
@@ -1705,6 +1709,7 @@ export class EditorUI {
           </div>
           <div class="hint-box" style="margin-bottom:6px">
             ${multiSummary}
+            ${selectedProp ? `<br>Principal · ${escapeHtml(getAssetDisplayName(selectedProp.entry))} (${formatEditorNumber(selectedProp.tileX, 1)}; ${formatEditorNumber(selectedProp.tileZ, 1)})` : ''}
           </div>
           <div class="grid-2">
             <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Trocar todos os ${selectedProps.length} objetos selecionados por '${escapeHtml(a.selectedAsset ? getAssetDisplayName(a.selectedAsset) : '')}'">
@@ -1723,11 +1728,28 @@ export class EditorUI {
             <button class="btn small danger" id="as-del-sel" title="Excluir todos os objetos selecionados (Del)">Excluir (${selectedProps.length})</button>
             <button class="btn small" id="as-desel" title="Limpar seleção (Esc)">Desmarcar</button>
           </div>
-          ${
-            anySelectedElevated
-              ? `<button class="btn small" id="as-drop-ground" title="Zerar a elevação (0 ft) em todos os objetos selecionados">Colocar todos no chão</button>`
-              : ''
-          }
+        </div>
+        <div class="section">
+          <div class="section-title">Organizar seleção</div>
+          <div class="grid-2">
+            ${Object.entries(arrangements).map(([key, { label, minimum }]) => `
+              <button class="btn small" data-arrange="${key}"
+                ${selectedProps.length < minimum ? 'disabled title="Selecione pelo menos três objetos"' : ''}>${label}</button>
+            `).join('')}
+          </div>
+          ${canRepeat ? `<button class="btn small" id="as-repeat-arrangement" data-arrange="${lastArrangement}">Repetir · ${arrangements[lastArrangement].label}</button>` : ''}
+          <div class="field-row">Pivô do giro (Y)</div>
+          <div class="grid-2">
+            ${Object.entries(pivotOptions).map(([mode, label]) => `
+              <button class="btn small ${pivotMode === mode ? 'active' : ''}" data-group-pivot="${mode}"
+                aria-pressed="${pivotMode === mode}">${label}</button>
+            `).join('')}
+          </div>
+          ${pickingGroupPivot
+            ? '<div class="hint-box" role="status">Clique em uma célula do mapa para definir o pivô. Esc cancela.</div>'
+            : typeof groupPivot === 'object'
+              ? `<div class="hint-box">Pivô na célula X ${Math.floor(groupPivot.tileX)} · Z ${Math.floor(groupPivot.tileZ)}</div>`
+              : ''}
         </div>`
           : selectedProp
             ? `
@@ -1785,11 +1807,7 @@ export class EditorUI {
             <button class="btn small danger" id="as-del-sel">Excluir</button>
             <button class="btn small" id="as-desel">Desmarcar</button>
           </div>
-          ${
-            Math.abs(selectedProp.yOffsetFeet) > 0.1
-              ? `<button class="btn small" id="as-drop-ground" title="Zerar a elevação relativa para 0 ft">Colocar no chão (atual ${selectedProp.yOffsetFeet >= 0 ? '+' : ''}${formatEditorNumber(selectedProp.yOffsetFeet, 1)} ft)</button>`
-              : ''
-          }
+          <button class="btn small" data-arrange="ground">${arrangements.ground.label}</button>
         </div>`
             : a.subMode === 'select'
               ? `
@@ -1932,7 +1950,7 @@ export class EditorUI {
 
         <div class="field">
           <div class="field-row"><span>Elevação relativa</span><strong>${tx.yOffsetFeet >= 0 ? '+' : ''}${formatEditorNumber(tx.yOffsetFeet, 1)} ft</strong></div>
-          <input type="range" id="as-yoff" min="-10" max="40" step="0.5" value="${tx.yOffsetFeet}" />
+          <input type="range" id="as-yoff" min="${MIN_PROP_OFFSET_FEET}" max="${MAX_PROP_OFFSET_FEET}" step="0.5" value="${tx.yOffsetFeet}" />
         </div>
 
         <div class="grid-2">
@@ -2150,13 +2168,12 @@ export class EditorUI {
         this.renderInspector();
       };
     }
-    const dropGroundBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-drop-ground');
-    if (dropGroundBtn) {
-      dropGroundBtn.onclick = () => {
-        this.controller.setAssetElevationFeet(0);
-        this.renderInspector();
-      };
-    }
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-arrange]').forEach(btn => {
+      btn.onclick = () => { this.controller.arrangeSelectedProps(btn.dataset.arrange as Arrangement); };
+    });
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-group-pivot]').forEach(btn => {
+      btn.onclick = () => { this.controller.setGroupPivot(btn.dataset.groupPivot as keyof typeof pivotOptions); };
+    });
     const propLightCol = this.inspectorEl.querySelector<HTMLInputElement>('#as-prop-light-col');
     if (propLightCol && selectedProp) {
       propLightCol.oninput = () => {
@@ -2304,7 +2321,9 @@ export class EditorUI {
         const val = Number(el.value);
         const patch = fn(val);
         this.controller.applyAssetTransformChange(patch);
-        this.updateSliderReadout(el, format(val));
+        const applied = patch?.rotationDegrees === undefined ? val : tx.rotationDegrees;
+        if (applied !== val) el.value = String(applied);
+        this.updateSliderReadout(el, format(applied));
         if (!wasDirty && this.controller.isDirty) this.renderTopbar();
       };
     };

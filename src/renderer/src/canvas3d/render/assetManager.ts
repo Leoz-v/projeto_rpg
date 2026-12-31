@@ -32,6 +32,8 @@ import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d
 import {
   METERS_PER_FOOT,
   METERS_PER_HEIGHT_UNIT,
+  MIN_PROP_OFFSET_FEET,
+  MAX_PROP_OFFSET_FEET,
   TILE_SIZE_METERS,
 } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
@@ -1767,7 +1769,9 @@ export class AssetManager {
     if (patch.scaleX !== undefined) p.scaleX = Math.max(0.1, Math.min(8, patch.scaleX));
     if (patch.scaleY !== undefined) p.scaleY = Math.max(0.1, Math.min(8, patch.scaleY));
     if (patch.scaleZ !== undefined) p.scaleZ = Math.max(0.1, Math.min(8, patch.scaleZ));
-    if (patch.yOffsetFeet !== undefined) p.yOffsetFeet = Math.max(-20, Math.min(40, patch.yOffsetFeet));
+    if (patch.yOffsetFeet !== undefined) {
+      p.yOffsetFeet = Math.max(MIN_PROP_OFFSET_FEET, Math.min(MAX_PROP_OFFSET_FEET, patch.yOffsetFeet));
+    }
     if (patch.wallDecorMode !== undefined) p.wallDecorMode = patch.wallDecorMode;
     if (patch.wallSide !== undefined) p.wallSide = patch.wallSide;
 
