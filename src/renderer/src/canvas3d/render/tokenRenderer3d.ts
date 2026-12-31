@@ -34,6 +34,7 @@ import {
 } from './groundSurface3d';
 import type { CameraViewMode, SceneManager } from './sceneManager';
 import { FxRenderer3d } from './fxRenderer3d';
+import { MiniatureModel, MiniatureSources } from './tokenMiniature';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 import { cameraTargetToWorld2d, pieceHeight, pieceLiesFlat, pieceThickness, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
@@ -98,6 +99,8 @@ interface Token3dEntry {
   bodyMat: Material3D;
   /** Deitado sobre o pedestal: arte pronta ou morto. */
   flat: boolean;
+  /** Miniatura própria, quando já carregou; até lá vale a peça padrão (nota 0397). */
+  mini: MiniatureModel | null;
   /** Contorno de seleção, coplanar ao retrato. */
   selection: Mesh3D;
   /** Anel verde do combatente da vez no chão. */
@@ -326,6 +329,7 @@ export class TokenRenderer3d {
   /** Deslize até a posição que o Host confirmou (nota 0395). */
   private readonly glide = new TokenGlide(prefersReducedMistMotion);
   private readonly markTextures = new MarkTextures();
+  private readonly miniatures = new MiniatureSources();
   private glideMapId: string | undefined;
   private hoverTitle = '';
   private readonly imageCache = new Map<string, Promise<HTMLImageElement | null>>();
@@ -570,7 +574,7 @@ export class TokenRenderer3d {
 
     for (const token of visible) {
       const dead = scene.isDead(token);
-      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, token.detectionLevel ?? 'precise', JSON.stringify(token.look ?? null)].join('|');
+      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, token.detectionLevel ?? 'precise', JSON.stringify([token.look, token.miniature])].join('|');
       let entry = this.entries.get(token.id);
       if (entry?.signature !== signature) {
         const shown = entry?.shown ?? null;
@@ -620,6 +624,7 @@ export class TokenRenderer3d {
       }
     }
 
+    this.syncMiniatureShadows();
     this.syncLightMarkers();
     this.applyViewMode(this.sceneMgr.viewMode);
     this.syncKeyboardPanMode();
@@ -722,7 +727,7 @@ export class TokenRenderer3d {
   private applyEntryVisionMask(entry: Token3dEntry): void {
     const mask: readonly [Texture, number, number, boolean, boolean] =
       this.visionMask ?? [Texture.WHITE, 1, 1, false, false];
-    for (const material of [entry.topDownMat, entry.baseMat, entry.standMat, entry.bodyMat]) {
+    for (const material of [entry.topDownMat, entry.baseMat, entry.standMat, entry.bodyMat, ...(entry.mini?.materials ?? [])]) {
       applyVisionMaskToMaterial(material, ...mask);
     }
   }
@@ -768,7 +773,7 @@ export class TokenRenderer3d {
     if (e.target === canvas && e.buttons === 0 && this.interactionEnabled) {
       const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
       const tokens = [...this.entries.values()].map((entry) => entry.token);
-      const hit = pickToken3d(ray, tokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.liesFlat);
+      const hit = pickToken3d(ray, tokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.tokenHeight);
       title = hit ? (this.entries.get(hit.id)?.title ?? '') : '';
     }
     if (title === this.hoverTitle) return;
@@ -777,7 +782,10 @@ export class TokenRenderer3d {
     else canvas.removeAttribute('title');
   }
 
-  private readonly liesFlat = (tokenId: string): boolean => this.entries.get(tokenId)?.flat ?? false;
+  private readonly tokenHeight = (tokenId: string): number | undefined => {
+    const entry = this.entries.get(tokenId);
+    return entry && this.heightOf(entry);
+  };
 
   private tickGlide(): void {
     const now = performance.now();
@@ -802,6 +810,7 @@ export class TokenRenderer3d {
   tick(): void {
     if (this.destroyed) return;
     this.tickGlide();
+    for (const [id, entry] of this.entries) entry.mini?.tick(this.sceneMgr.app.ticker, this.glide.targetOf(id) !== undefined);
     this.projectLightMarkers();
     if(this.teleportMist.graphics.parent===this.hudContainer&&this.hudContainer.children.at(-1)!==this.teleportMist.graphics)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
     this.tickTeleportMist();
@@ -819,7 +828,7 @@ export class TokenRenderer3d {
       const from = mode === 'orthographic' ? this.sceneMgr.orbit.target : { x: entry.worldX, z: entry.worldZ };
       const dx = camera.x - from.x;
       const dz = camera.z - from.z;
-      if (!isTopDown && !entry.flat) {
+      if (!isTopDown && !entry.flat && !entry.mini) {
         entry.stand.rotation.y = Math.atan2(dx, dz);
         // As marcas ficam no plano do retrato, um pouco à frente para evitar z-fighting.
         const offset = (pieceThickness(entry.sideMeters) / 2 + 0.025) / (Math.hypot(dx, dz) || 1);
@@ -828,7 +837,7 @@ export class TokenRenderer3d {
         entry.targetMarker.position.set(dx * offset, markerY, dz * offset);
       }
       const edge = (entry.sideMeters * 0.5) / (Math.hypot(dx, dz) || 1);
-      const topY = isTopDown ? entry.groundY + 0.06 : entry.groundY + pieceHeight(entry.sideMeters, entry.flat) + entry.sideMeters * 0.09;
+      const topY = isTopDown ? entry.groundY + 0.06 : entry.groundY + this.heightOf(entry) + entry.sideMeters * 0.09;
       const baseScreen = this.sceneMgr.view.worldToScreen({
         // PV e nome na beirada mais próxima da câmera, sem cobrir a arte deitada nem a seta de frente.
         x: entry.worldX + (isTopDown ? 0 : dx * edge),
@@ -919,6 +928,7 @@ export class TokenRenderer3d {
     this.targetMarkerMat.destroy();
     this.targetMarkerTex.destroy(true);
     this.markTextures.destroy();
+    this.miniatures.destroy();
   }
 
   private getImage(sha256: string): Promise<HTMLImageElement | null> {
@@ -1080,6 +1090,7 @@ export class TokenRenderer3d {
       standMat,
       bodyMat,
       flat: pieceLiesFlat('portrait', flags.dead),
+      mini: null,
       selection,
       turnRing,
       targetMarker,
@@ -1119,7 +1130,37 @@ export class TokenRenderer3d {
       });
     }
 
+    if (!imprecise && token.miniature) {
+      const { model } = token.miniature;
+      void this.miniatures.get(model).then((source) => {
+        if (!source || this.destroyed || this.entries.get(token.id) !== entry) return;
+        try {
+          entry.mini = new MiniatureModel(source, { ghost: token.hidden, still: flags.dead });
+        } catch (err: unknown) {
+          // Um modelo que a tela não consegue montar deixa a peça padrão no lugar.
+          console.warn('Miniatura 3D não montada', err);
+          return;
+        }
+        entry.facingGroup.addChild(entry.mini.root);
+        this.applyEntryVisionMask(entry);
+        this.placeEntry(entry, entry.worldX, entry.groundY, entry.worldZ, entry.sideMeters);
+        this.syncMiniatureShadows();
+        this.applyViewMode(this.sceneMgr.viewMode);
+      });
+    }
+
     return entry;
+  }
+
+  /** Quem carrega uma luz não faz sombra: a miniatura taparia a própria tocha. */
+  private syncMiniatureShadows(): void {
+    const carriers = new Set((this.sceneState.map?.lights ?? []).flatMap((light) => (light.attach.kind === 'token' ? [light.attach.tokenId] : [])));
+    for (const entry of this.entries.values()) entry.mini?.setCastShadow(!entry.token.hidden && !carriers.has(entry.token.id));
+  }
+
+  /** Altura da peça acima do chão (metros). */
+  private heightOf(entry: Token3dEntry): number {
+    return entry.mini ? pieceThickness(entry.sideMeters) + entry.mini.height : pieceHeight(entry.sideMeters, entry.flat);
   }
 
   private placeEntry(entry: Token3dEntry, worldX: number, groundY: number, worldZ: number, sideMeters: number): void {
@@ -1146,6 +1187,7 @@ export class TokenRenderer3d {
     entry.standBody.scale.set(artSize, thickness, artSize);
     entry.standArt.scale.set(artSize, artSize, 1);
     entry.standArt.position.set(0, 0, thickness / 2 + 0.008);
+    if (entry.mini && entry.token.miniature) entry.mini.place(entry.token.miniature, sideMeters, thickness, this.sceneState.isDead(entry.token));
 
     entry.selection.scale.set(sideMeters * TOKEN_MARKER_PLANE_SCALE, sideMeters * TOKEN_MARKER_PLANE_SCALE, 1);
 
@@ -1158,9 +1200,11 @@ export class TokenRenderer3d {
   private applyViewMode(mode: CameraViewMode): void {
     const isTopDown = mode === 'top_down';
     for (const entry of this.entries.values()) {
-      const lying = isTopDown || entry.flat;
+      // Com miniatura, as marcas ficam na base, como numa peça deitada.
+      const lying = isTopDown || entry.flat || entry.mini !== null;
       const thickness = pieceThickness(entry.sideMeters);
-      entry.topDownMesh.visible = lying;
+      entry.topDownMesh.visible = isTopDown || (entry.flat && !entry.mini);
+      if (entry.mini) entry.mini.root.visible = !isTopDown;
       entry.topDownMesh.position.set(0, isTopDown ? 0.05 : thickness + 0.03, 0);
       entry.baseMesh.visible = !isTopDown;
       entry.plinth.visible = !isTopDown && !entry.token.hidden;
@@ -1178,6 +1222,11 @@ export class TokenRenderer3d {
   }
 
   private disposeEntry(entry: Token3dEntry): void {
+    if (entry.mini) {
+      entry.facingGroup.removeChild(entry.mini.root);
+      entry.mini.destroy();
+      entry.mini = null;
+    }
     this.tokensRoot.removeChild(entry.root);
     entry.root.destroy({ children: true });
     entry.topDownMat.destroy();
@@ -1248,7 +1297,7 @@ export class TokenRenderer3d {
           if(this.teleportPicker){this.downClient=null;return;}
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.liesFlat);
+          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.tokenHeight);
           const light = this.pickLightMarker(e.clientX, e.clientY);
           this.downClient = { x: e.clientX, y: e.clientY, button: 2, tokenId: hit?.id ?? null, light };
           return;
@@ -1266,7 +1315,7 @@ export class TokenRenderer3d {
 
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.liesFlat);
+        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.tokenHeight);
         if (!hit && this.sceneState.onMapPing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
           e.preventDefault();
           e.stopImmediatePropagation();

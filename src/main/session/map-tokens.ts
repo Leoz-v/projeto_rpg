@@ -24,6 +24,7 @@ import {
 } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { sniffImageMime } from '../assets/store';
+import { glbProblem } from '../assets/glb';
 import { rollChatDice } from './custom-dice';
 import { recordExploredOps } from './fog';
 import { targetVisibilityFor } from './visibility';
@@ -186,6 +187,16 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
     const path = toPointer('tokens', token.id, 'look');
     if (data.look !== null) ops.push({ op: token.look === undefined ? 'add' : 'replace', path, value: data.look });
     else if (token.look !== undefined) ops.push({ op: 'remove', path });
+  }
+  if (data.miniature !== undefined) {
+    if (role !== 'gm') throw notAllowed('Só o mestre escolhe a miniatura 3D');
+    const path = toPointer('tokens', token.id, 'miniature');
+    if (data.miniature !== null) {
+      ctx.requireAsset(data.miniature.model);
+      const bytes = ctx.deps.readAsset?.(data.miniature.model);
+      if (!bytes || glbProblem(bytes) !== null) throw violation('Modelo 3D inválido no Host');
+      ops.push({ op: token.miniature === undefined ? 'add' : 'replace', path, value: data.miniature });
+    } else if (token.miniature !== undefined) ops.push({ op: 'remove', path });
   }
   if (data.rotation !== undefined) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'rotation'), value: data.rotation });
   const { elevation, elevationMode } = data;
@@ -448,6 +459,11 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
   const image = data.image ?? linkedCharacter?.portrait ?? defaultToken ?? null;
   // A mesma imagem já ajustada em outro token da campanha não precisa ser ajustada de novo (nota 0394).
   const look = image === null ? undefined : Object.values(ctx.current.tokens).findLast((t) => t.image === image && t.look !== undefined)?.look;
+  // A miniatura acompanha a criatura: o mesmo personagem ou monstro já a tem em outro token (nota 0397).
+  const { characterId, monsterId } = data;
+  const miniature = characterId === undefined && monsterId === undefined ? undefined
+    : Object.values(ctx.current.tokens).findLast((t) => t.miniature !== undefined &&
+      (characterId !== undefined ? t.characterId === characterId : t.characterId === null && t.monsterId === monsterId))?.miniature;
   const token: Token = {
     id,
     mapId: data.mapId,
@@ -457,6 +473,7 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     monsterId: data.monsterId ?? null,
     image,
     ...(look ? { look } : {}),
+    ...(miniature ? { miniature } : {}),
     ...(portrait ? { npcPortrait: portrait } : {}),
     ownerIds,
     ...(data.characterId === undefined && data.monsterId !== undefined ? { npcJournal: [], npcBiography: {} } : {}),

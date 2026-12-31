@@ -600,6 +600,7 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
   if (viewer.role !== 'gm' && detection && detection.level === DETECTION_LEVELS.IMPRECISE) {
     token = { ...token };
     delete token.look;
+    delete token.miniature;
     delete token.diceFinish;
     delete token.diceStyles;
     delete token.npcPublicBiography;

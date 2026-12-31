@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { glbProblem, hasGlbHeader } from './glb';
 import { isSafeSvg, MAX_SVG_BYTES } from './svg';
 import { type AssetMime, MAX_ASSET_BYTES, Sha256Schema } from '../../shared/protocol';
 
@@ -48,6 +49,7 @@ async function downloadMime(file: FileHandle, size: number, signal: AbortSignal)
   const head = await readSlice(file, 0, Math.min(size, 4_096));
   const media = sniffRasterMime(head) ?? sniffVideoMime(head) ?? sniffAudioMime(head);
   if (media) return media;
+  if (hasGlbHeader(head)) return 'model/gltf-binary';
   let start = startsWith(head, [0xef, 0xbb, 0xbf]) ? 3 : 0;
   let offset = 0;
   let part = head;
@@ -123,10 +125,11 @@ export function sniffAudioMime(bytes: Uint8Array): Extract<AssetMime, `audio/${s
   return undefined;
 }
 
-/** O tipo do asset, ou `undefined` se não for imagem, vídeo, áudio nem objeto JSON válido. */
+/** O tipo do asset, ou `undefined` se não for imagem, vídeo, áudio, modelo GLB nem objeto JSON válido. */
 export function sniffMime(bytes: Uint8Array): AssetMime | undefined {
   const media = sniffVisualMime(bytes) ?? sniffAudioMime(bytes);
   if (media) return media;
+  if (hasGlbHeader(bytes)) return glbProblem(bytes) === null ? 'model/gltf-binary' : undefined;
   // Objeto JSON UTF-8 (documentos de mapa 3D).
   let i = 0;
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) i = 3;
@@ -199,7 +202,7 @@ export class AssetStore {
     if (bytes.length === 0) throw new AssetError('Arquivo vazio');
     if (bytes.length > MAX_ASSET_BYTES) throw new AssetError('Arquivo maior que 32 MiB');
     const mime = sniffMime(bytes);
-    if (!mime) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, SVG estático, WebM, MP4, MP3, OGG, WAV, FLAC ou JSON de mapa 3D');
+    if (!mime) throw new AssetError('Formato não suportado: use PNG, JPEG, WebP, SVG estático, WebM, MP4, MP3, OGG, WAV, FLAC, GLB ou JSON de mapa 3D');
     const sha256 = sha256Hex(bytes);
     if (expected !== undefined && expected !== sha256) throw new AssetError('O conteúdo não confere com o SHA-256');
 

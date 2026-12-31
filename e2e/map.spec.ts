@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { makeGlb } from '../src/main/assets/test-glb';
 import type { Locator, Page } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { captureStep, chat, confirm, expect, openTool, type Person, test } from './support/app';
@@ -86,6 +90,34 @@ test('the token look is previewed, saved from the HUD and reaches the player', a
   await hud.getByRole('button', { name: 'Voltar ao padrão' }).click();
   await save.click();
   await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.look ?? null).toBeNull();
+});
+
+test('the GM gives a token a 3D miniature and the player downloads the model', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Miniaturas');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo' });
+  const scratch = mkdtempSync(join(tmpdir(), 'vtt-mini-'));
+  try {
+    const path = join(scratch, 'lobo.glb');
+    writeFileSync(path, makeGlb());
+    await gm.app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+    }, path);
+    const hud = await openHud(gm, 'Lobo');
+    await hud.getByRole('button', { name: 'Aparência', exact: true }).click();
+    const section = hud.getByRole('region', { name: 'Miniatura 3D' });
+    await section.getByRole('button', { name: 'Escolher modelo' }).click();
+    await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.miniature?.scale).toBe(100);
+    const model = (await tokenOf(player, 'Lobo'))?.miniature?.model ?? '';
+    // O pedido da tela do jogador passa pelo download do Host e pela conferência do arquivo.
+    expect(await player.page.evaluate(async (sha) => {
+      const response = await fetch(`vtt-asset://${sha}`);
+      return [response.status, response.headers.get('content-type')];
+    }, model)).toEqual([200, 'model/gltf-binary']);
+    await section.getByRole('button', { name: 'Remover miniatura' }).click();
+    await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.miniature ?? null).toBeNull();
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });
 
 test('the map and the token reach the player, without the monster HP', async ({ table: { gm, player } }) => {

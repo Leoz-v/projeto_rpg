@@ -18,6 +18,10 @@ export const STATE_TRANSFER_TIMEOUT_MS = 30_000;
 export const ASSET_CHUNK_BYTES = 512 * 1024;
 /** Tamanho máximo de um asset. */
 export const MAX_ASSET_BYTES = 32 * 1024 * 1024;
+/** Modelos 3D das miniaturas (nota 0397): cabem num download curto e em várias cópias na mesa. */
+export const MAX_MODEL_BYTES = 16 * 1024 * 1024;
+export const MAX_MODEL_TRIANGLES = 100_000;
+export const MAX_MODEL_JOINTS = 256;
 /** Sem pedaço novo nesse tempo, o pedido de asset falha. */
 export const ASSET_TIMEOUT_MS = 30_000;
 /** Tempo que o Host espera pelo `Handshake` depois de abrir a conexão. */

@@ -2,6 +2,7 @@
 
 Parte do [protocolo de rede](../network-protocol.md). Uma linha por versão, da mais nova para a mais antiga, com o número da nota. As versões sem linha não foram registradas aqui.
 
+- **309:** miniaturas 3D dos tokens e modelos GLB como asset, nota 0397
 - **308:** aparência do token (enquadramento e moldura), nota 0394
 - **307:** regras homebrew opcionais da campanha, nota 0384
 - **306:** descrições completas no chat

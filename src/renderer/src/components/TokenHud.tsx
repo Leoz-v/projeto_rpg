@@ -20,6 +20,7 @@ import { DismissSummon } from './Summons';
 import { MountControls } from './Mounts';
 import { TokenEffects } from './TokenEffects';
 import { TokenLookEditor } from './TokenLookEditor';
+import { TokenMiniatureEditor } from './TokenMiniatureEditor';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 
 /**
@@ -289,6 +290,10 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
           <div>
             <TokenLookEditor key={`${token.image ?? ''}|${JSON.stringify(token.look ?? null)}`} token={token} busy={busy}
               onSave={(look) => { updateField({ look }); }} />
+            {isGm && (
+              <TokenMiniatureEditor key={`mini|${JSON.stringify(token.miniature ?? null)}`} token={token} busy={busy}
+                onSave={(miniature) => { updateField({ miniature }); }} onError={setError} />
+            )}
           </div>
         )}
         {isGm && <div hidden={activePage !== 'gm'}>

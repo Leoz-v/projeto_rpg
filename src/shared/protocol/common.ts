@@ -32,6 +32,19 @@ export const TokenLookSchema = z.strictObject({
 });
 export type TokenLook = z.infer<typeof TokenLookSchema>;
 
+/** Miniatura 3D do token (nota 0397): o modelo e o ajuste sobre o encaixe automático na base. */
+export const TokenMiniatureSchema = z.strictObject({
+  /** SHA-256 do arquivo GLB. */
+  model: Sha256Schema,
+  /** Tamanho em %, sobre o encaixe automático. */
+  scale: z.int().min(25).max(400),
+  /** Giro do modelo em graus, para a frente dele coincidir com a do token. */
+  rotation: z.int().min(0).max(359),
+  /** Altura sobre a base, em % do lado do token. */
+  lift: z.int().min(-100).max(100),
+});
+export type TokenMiniature = z.infer<typeof TokenMiniatureSchema>;
+
 /** Elevação do token em pés (−1000..1000). */
 export const TokenElevationSchema = z.int().min(-1000).max(1000);
 

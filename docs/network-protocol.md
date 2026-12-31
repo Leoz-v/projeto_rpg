@@ -2,7 +2,7 @@
 
 > **Contrato fechado.** Só existem as mensagens e os tipos de `Intent` descritos aqui e nos arquivos de [`protocol/`](protocol/). Para criar um novo, primeiro atualize o arquivo da área (e `PROTOCOL_VERSION`, se a mudança for incompatível) e só depois o código. Os schemas Zod em `src/shared/protocol/` devem seguir estes documentos exatamente.
 
-- **Versão do protocolo:** `PROTOCOL_VERSION = 308`. O que mudou em cada versão está no [histórico](protocol/changelog.md). Mudou a versão? Atualize este número e acrescente uma linha lá; um teste confere os dois.
+- **Versão do protocolo:** `PROTOCOL_VERSION = 309`. O que mudou em cada versão está no [histórico](protocol/changelog.md). Mudou a versão? Atualize este número e acrescente uma linha lá; um teste confere os dois.
 - **Transporte:** WebSocket puro (`ws://`) sobre rede virtual (Tailscale/ZeroTier). Porta padrão do Host: `47820`.
 - **Formato:** um objeto JSON (UTF-8) por frame de texto. Frames binários não são usados.
 - **Validação:** toda mensagem recebida, nos dois lados, passa pelo schema Zod antes de qualquer processamento. Mensagem inválida gera `Error` com `code: "invalid_message"` e é descartada. A conexão **não** cai por causa disso.

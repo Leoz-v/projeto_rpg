@@ -60,6 +60,7 @@ export const IpcChannel = {
   getTable: 'table:get',
   importAsset: 'assets:import',
   importSound: 'assets:import-sound',
+  importModel: 'assets:import-model',
   effectTargets: 'compendium:effect-targets',
   save3dMapAsset: 'assets:save-3d-map',
   list3dAssetFolders: 'assets3d:list-folders',
@@ -360,6 +361,7 @@ export type MonsterAction =
 
 /** Um asset importado ou salvo: use `vtt-asset://<sha256>` para exibir/carregar e o `sha256` nos `Intent`. */
 export interface ImportedSound { sha256: string; name: string }
+export interface ImportedModel { sha256: string; name: string }
 export interface EffectTargets { spells: { id: string; name: string }[]; weapons: { id: string; name: string }[] }
 
 export interface ImportedAsset {
@@ -652,6 +654,8 @@ export interface VttApi {
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Escolhe e guarda um áudio para os efeitos (nota 0290); `name` vem do arquivo. `null` se o usuário cancelou. Só o mestre. */
   importSound(): Promise<IpcResult<ImportedSound | null>>;
+  /** Escolhe e guarda um modelo GLB para a miniatura de um token (nota 0397). `null` se cancelou. Só o mestre. */
+  importModel(): Promise<IpcResult<ImportedModel | null>>;
   /** As magias e armas da campanha que podem ter um efeito próprio. */
   effectTargets(): Promise<IpcResult<EffectTargets>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */
