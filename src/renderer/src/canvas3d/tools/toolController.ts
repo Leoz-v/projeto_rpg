@@ -115,6 +115,7 @@ import {
   type PropPositionSnapshot,
   type PropRotationSnapshot,
 } from './multiSelect';
+import { copyPlacements, planPaste, type PlacementClipboard } from './placementClipboard';
 import {
   applyGradeStroke,
   applySlopeLimit,
@@ -344,6 +345,7 @@ export class ToolController {
   private activePointerId: number | null = null;
 
   onHoverChange?: (telemetry: HoverTelemetry) => void;
+  onClipboardMessage?: (message: string, isError?: boolean) => void;
   onStateChange?: () => void;
   onSaveShortcut?: () => void;
   private readonly eventAbort = new AbortController();
@@ -384,6 +386,8 @@ export class ToolController {
   private gradeDirtyBounds: { minX: number; maxX: number; minZ: number; maxZ: number } | null = null;
   private measureStart: { x: number; y: number; z: number; tx: number; tz: number; hUnits: number } | null = null;
   private lastHoverHit: TerrainPickHit | null = null;
+  private cursor: { x: number; y: number } | null = null;
+  private placementClipboard: PlacementClipboard | null = null;
   private lastHoverRay: Ray3 | null = null;
   private lastPaintTile: { tx: number; tz: number } | null = null;
   private lastStampTime = 0;
@@ -495,8 +499,12 @@ export class ToolController {
         this.assets.removeById(oldSnap.id);
       }
     }
-    for (const nextSnap of to) {
-      await this.assets.restorePlacedSnapshot(nextSnap);
+    if (!from.length && to.length > 1) {
+      await this.assets.placePropGroup(to);
+    } else {
+      for (const nextSnap of to) {
+        await this.assets.restorePlacedSnapshot(nextSnap);
+      }
     }
     const validLayerIds = new Set(this.assets.getPlacedForLayer(this.activeLayer).map((p) => p.id));
     const surviving = this.assetTool.selectedPlacedIds.filter((id) => validLayerIds.has(id));
@@ -1077,6 +1085,7 @@ export class ToolController {
     this.gradeDirtyBounds = null;
     this.measureStart = null;
     this.lastHoverHit = null;
+    this.cursor = null;
     this.assetTool.selectedPlacedId = null;
     this.assetTool.selectedPlacedIds = [];
     this.dragAnchorId = null;
@@ -1456,6 +1465,57 @@ export class ToolController {
       this.onStateChange?.();
     }
     return removedCount;
+  }
+
+  copySelectedPlacedProps(): boolean {
+    const ids = this.assetTool.selectedPlacedIds;
+    const snapshots = this.snapshotPropsByIds(ids);
+    if (snapshots.length !== ids.length) return false;
+    const clipboard = copyPlacements(snapshots, this.assetTool.selectedPlacedId, this.activeLayer);
+    if (!clipboard) return false;
+    this.placementClipboard = clipboard;
+    const summary = clipboard.length === 1 ? 'Objeto copiado' : `${clipboard.length} objetos copiados`;
+    this.onClipboardMessage?.(`${summary}. Use Ctrl+V para colar no cursor.`);
+    return true;
+  }
+
+  async pastePlacedPropsAtCursor(): Promise<PlacedAsset[]> {
+    if (!this.placementClipboard || this.hasActivePointerDrag()) return [];
+    // Recast in case the camera or active layer moved under a stationary cursor.
+    const hit = this.cursor && this.pickTerrainForActiveTool(this.scene.clientPointToRay(this.cursor.x, this.cursor.y));
+    if (!hit) {
+      this.onClipboardMessage?.('Posicione o cursor sobre o mapa para colar.', true);
+      return [];
+    }
+    const grid = this.grid;
+    const catalog = this.assets.entries;
+    const plan = planPaste(
+      this.placementClipboard, catalog, this.activeLayer, grid, this.assetTool.snapMode === 'center',
+      (entry, rotation) => this.snapAssetCoord(hit, entry, rotation, false),
+    );
+    if ('error' in plan) {
+      this.onClipboardMessage?.(plan.error, true);
+      return [];
+    }
+
+    let copies: PlacedAsset[];
+    try {
+      copies = await this.assets.placePropGroup(plan.props, () =>
+        !this.eventAbort.signal.aborted && this.grid === grid && this.assets.entries === catalog &&
+        this.activeTool === 'ASSET' && !this.hasActivePointerDrag()
+      );
+    } catch (error) {
+      console.error('Failed to paste objects', error);
+      this.onClipboardMessage?.('Não foi possível carregar o grupo. Nenhum objeto foi colado.', true);
+      return [];
+    }
+    if (!copies.length) return [];
+    const ids = copies.map(p => p.id);
+    this.recordPropsCommand('Colar objetos', [], this.snapshotPropsByIds(ids));
+    this.syncDynamicLights();
+    this.scene.fitSunShadows();
+    this.setSelectedPlacedProps(ids, ids[0]);
+    return copies;
   }
 
   /** Duplicates all currently selected placed props as a group (+1 tile X) and selects the copies. */
@@ -1858,7 +1918,8 @@ export class ToolController {
   private snapAssetCoord(
     hit: TerrainPickHit,
     entry: WorldLabAssetEntry | null = this.assetTool.selectedAsset,
-    rotationDegrees = this.assetTool.rotationDegrees
+    rotationDegrees = this.assetTool.rotationDegrees,
+    clampToGrid = true
   ): {
     x: number;
     z: number;
@@ -1910,7 +1971,8 @@ export class ToolController {
       rot.widthTiles,
       rot.lengthTiles,
       this.grid.width,
-      this.grid.length
+      this.grid.length,
+      clampToGrid
     );
     if (this.assetTool.snapMode === 'center') {
       return {
@@ -2051,6 +2113,7 @@ export class ToolController {
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); }, { signal });
 
     canvas.addEventListener('pointerleave', () => {
+      this.cursor = null;
       if (this.hasActivePointerDrag()) return;
       this.lastHoverHit = null;
       this.lastHoverRay = null;
@@ -2073,6 +2136,7 @@ export class ToolController {
     }, { signal });
 
     canvas.addEventListener('pointermove', (e) => {
+      this.cursor = { x: e.clientX, y: e.clientY };
       const ray = this.scene.clientPointToRay(e.clientX, e.clientY);
       const hit = this.pickTerrainForActiveTool(ray);
       this.lastHoverRay = ray;
@@ -2302,6 +2366,7 @@ export class ToolController {
     }, { signal });
 
     canvas.addEventListener('pointerdown', (e) => {
+      this.cursor = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       if (this.activeTool === 'ORBIT') return;
       if (this.activeTool === 'LIGHT' && this.lightTool.subMode === 'environment') return;
@@ -2547,6 +2612,19 @@ export class ToolController {
         e.preventDefault();
         void this.redo();
         return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && this.activeTool === 'ASSET' &&
+          !e.defaultPrevented && !e.isComposing && !this.hasActivePointerDrag()) {
+        if (e.code === 'KeyC' && this.assetTool.selectedPlacedIds.length) {
+          e.preventDefault();
+          if (!e.repeat) this.copySelectedPlacedProps();
+          return;
+        }
+        if (e.code === 'KeyV' && this.placementClipboard) {
+          e.preventDefault();
+          if (!e.repeat) void this.pastePlacedPropsAtCursor();
+          return;
+        }
       }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA' && this.activeTool === 'ASSET') {
         e.preventDefault();

@@ -1365,6 +1365,37 @@ export class AssetManager {
     transform: Partial<AssetTransformOptions> = {}
   ): Promise<PlacedAsset> {
     const source = await this.loadSource(entry);
+    return this.placeLoadedAsset(source, entry, tileX, tileZ, transform);
+  }
+
+  /** Resolve every model before changing the scene. Only history restores supply IDs. */
+  async placePropGroup(
+    props: readonly (Omit<PlacedPropSnapshot, 'id'> & { readonly id?: string })[],
+    canCommit?: () => boolean,
+  ): Promise<PlacedAsset[]> {
+    const sources = await Promise.all(props.map(p => this.loadSource(p.entry)));
+    if (canCommit && !canCommit()) return [];
+    const added: PlacedAsset[] = [];
+    try {
+      for (const [i, prop] of props.entries()) {
+        added.push(this.placeLoadedAsset(sources[i]!, prop.entry, prop.tileX, prop.tileZ, {
+          ...prop, caveVoid: prop.caveVoidEnabled,
+        }));
+      }
+      return added;
+    } catch (error) {
+      for (const prop of added) this.removeById(prop.id);
+      throw error;
+    }
+  }
+
+  private placeLoadedAsset(
+    source: Scene3DSource,
+    entry: WorldLabAssetEntry,
+    tileX: number,
+    tileZ: number,
+    transform: Partial<AssetTransformOptions>,
+  ): PlacedAsset {
     const id = transform.id ?? `prop_${this.nextId++}`;
     const hasEmbedded = Object.keys(source.animations).length > 0;
     const model = new Model3D({
@@ -1377,7 +1408,6 @@ export class AssetManager {
     });
     const layer: MapLayerId = transform.layer ?? this.activeLayer;
     const { materials: flatMaterials, flameMaterials } = this.applyWorldLabFlatShading(model, false);
-    const shadowDisc = this.createShadowDisc(entry, layer);
 
     const policy = transform.scalePolicy ?? 'auto_dnd';
     const metrics = this.measureModel(model, entry, policy);
@@ -1386,9 +1416,6 @@ export class AssetManager {
     const savedMaterialAlphas = flatMaterials.map((m) => ({ alphaMode: m.alphaMode, alpha: m.alpha }));
     const caveVoidEnabled = transform.caveVoid ?? (this._autoCaveVoidEnabled && isCaveMouthEntry(entry));
     const roofLayer = transform.roofLayer ?? isRoofCutawayEntry(entry);
-    const caveVoidMesh = caveVoidEnabled
-      ? this.createCaveVoidForPlaced(entry, id, metrics.localSizeX, metrics.localSizeY, layer)
-      : null;
 
     if (hasEmbedded) {
       this.startEmbeddedAnimations(model, source, animPhase);
@@ -1410,8 +1437,8 @@ export class AssetManager {
       flatMaterials,
       savedMaterialAlphas,
       flameMaterials,
-      shadowDisc,
-      caveVoidMesh,
+      shadowDisc: null,
+      caveVoidMesh: null,
       caveVoidEnabled,
       roofLayer,
       decoration: Boolean(transform.decoration),
@@ -1441,10 +1468,19 @@ export class AssetManager {
       animPhase,
     };
 
-    this.applyPlacedTransform(placed);
-    this.applySurfaceGhostToProp(placed);
-    this.applyVisionMaskToProp(placed);
-    this.rootForLayer(layer).addChild(model);
+    try {
+      placed.shadowDisc = this.createShadowDisc(entry, layer);
+      if (caveVoidEnabled) {
+        placed.caveVoidMesh = this.createCaveVoidForPlaced(entry, id, metrics.localSizeX, metrics.localSizeY, layer);
+      }
+      this.applyPlacedTransform(placed);
+      this.applySurfaceGhostToProp(placed);
+      this.applyVisionMaskToProp(placed);
+      this.rootForLayer(layer).addChild(model);
+    } catch (error) {
+      this.disposePlacedResources(placed);
+      throw error;
+    }
     this.placed.push(placed);
     this.invalidateWalkableSurfaceCache(layer);
     this.invalidatePropSpatialHash(layer);

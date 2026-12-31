@@ -367,6 +367,7 @@ export class EditorUI {
     this.mapModals.destroy();
     this.controller.onStateChange = undefined;
     this.controller.onHoverChange = undefined;
+    this.controller.onClipboardMessage = undefined;
     this.controller.onSaveShortcut = undefined;
     this.controller.onSaveAsShortcut = undefined;
     this.controller.onLoadShortcut = undefined;
@@ -374,6 +375,7 @@ export class EditorUI {
   }
 
   private bindGlobalShortcuts(): void {
+    this.controller.onClipboardMessage = (message, isError) => { this.mapModals.showToast(message, isError); };
     this.keydownAbort?.abort();
     const ac = new AbortController();
     this.keydownAbort = ac;
@@ -617,7 +619,7 @@ export class EditorUI {
 
     const assetHintBySub: Record<AssetSubMode, string> = {
       place: 'Clique coloca · Ctrl+Clique seleciona · R gira · [ / ] escala · Alt+Clique exclui · L troca de camada',
-      select: 'Clique seleciona · Shift+Clique alterna · Arraste caixa para multisseleção · Arraste move · R gira · Ctrl+D duplica · Del exclui',
+      select: 'Shift+Clique alterna · Arraste move ou seleciona · Ctrl+C copia · Ctrl+V cola no cursor · Ctrl+D duplica · R gira · Del exclui',
       replace: 'Clique num objeto para trocar pelo modelo escolhido · Alt+Clique exclui · L troca de camada',
     };
 
