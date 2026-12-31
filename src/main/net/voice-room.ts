@@ -1,6 +1,6 @@
-import type { VoiceCommand, VoiceRoster, VoiceSignal } from '../../shared/protocol';
+import type { VoiceAudio, VoiceCommand, VoiceRoster, VoiceSignal } from '../../shared/protocol';
 
-export type VoiceEvent = { kind: 'roster'; roster: VoiceRoster } | { kind: 'signal'; signal: VoiceSignal };
+export type VoiceEvent = { kind: 'roster'; roster: VoiceRoster } | { kind: 'signal'; signal: VoiceSignal } | { kind: 'audio'; audio: VoiceAudio };
 
 interface VoiceRoomOptions {
   isGm: (playerId: string) => boolean;
@@ -11,14 +11,18 @@ interface VoiceRoomOptions {
   now?: () => number;
 }
 
+interface RateWindow { start: number; count: number }
+
 const RATE_WINDOW_MS = 10_000;
 /** Uma entrada com a mesa cheia troca algumas dezenas de sinais por pessoa. */
 const MAX_COMMANDS_PER_WINDOW = 600;
+/** Quem fala sem parar manda 250 pacotes; a folga cobre os que chegam juntos depois de uma falha da rede. */
+const MAX_PACKETS_PER_WINDOW = 400;
 
 /**
  * A sala de voz da mesa (nota 0398): quem está nela, quem o mestre silenciou e
- * a conversa reservada. O som não passa por aqui, só o que os participantes
- * precisam para se conectar. Dura enquanto a mesa está aberta.
+ * a conversa reservada. Repassa o que os participantes precisam para se conectar
+ * e, a quem não tem caminho direto, o próprio som (nota 0400). Dura enquanto a mesa está aberta.
  */
 export class VoiceRoom {
   private readonly members = new Map<string, { session: string; muted: boolean }>();
@@ -26,12 +30,14 @@ export class VoiceRoom {
   private readonly silenced = new Set<string>();
   /** O mestre e os escolhidos por ele; vazio sem conversa reservada. */
   private readonly reserved = new Set<string>();
-  private readonly rate = new Map<string, { start: number; count: number }>();
+  private readonly commandRate = new Map<string, RateWindow>();
+  private readonly packetRate = new Map<string, RateWindow>();
 
   constructor(private readonly options: VoiceRoomOptions) {}
 
   command(playerId: string, command: VoiceCommand): void {
-    if (!this.allow(playerId)) return;
+    const audio = command.action === 'audio';
+    if (!this.allow(audio ? this.packetRate : this.commandRate, playerId, audio ? MAX_PACKETS_PER_WINDOW : MAX_COMMANDS_PER_WINDOW)) return;
     switch (command.action) {
       case 'join':
         this.members.set(playerId, { session: this.options.newId(), muted: command.muted });
@@ -52,6 +58,15 @@ export class VoiceRoom {
         this.options.send(command.to, { kind: 'signal', signal: { from: playerId, session: from.session, data: command.data } });
         return;
       }
+      case 'audio': {
+        if (!this.members.has(playerId) || this.silenced.has(playerId)) return;
+        const inside = this.reserved.has(playerId);
+        for (const id of new Set(command.to)) {
+          if (id === playerId || !this.members.has(id) || this.reserved.has(id) !== inside) continue;
+          this.options.send(id, { kind: 'audio', audio: { from: playerId, data: command.data } });
+        }
+        return;
+      }
       case 'silence':
         if (!this.options.isGm(playerId) || this.options.isGm(command.playerId)) return;
         if (command.silenced) this.silenced.add(command.playerId);
@@ -70,7 +85,8 @@ export class VoiceRoom {
 
   /** A conexão com a mesa caiu. */
   disconnected(playerId: string): void {
-    this.rate.delete(playerId);
+    this.commandRate.delete(playerId);
+    this.packetRate.delete(playerId);
     if (this.remove(playerId)) this.announce();
   }
 
@@ -96,14 +112,14 @@ export class VoiceRoom {
     for (const id of this.options.audience()) this.options.send(id, { kind: 'roster', roster: this.rosterFor(id) });
   }
 
-  private allow(playerId: string): boolean {
+  private allow(rate: Map<string, RateWindow>, playerId: string, limit: number): boolean {
     const now = (this.options.now ?? Date.now)();
-    const window = this.rate.get(playerId);
+    const window = rate.get(playerId);
     if (!window || now - window.start >= RATE_WINDOW_MS) {
-      this.rate.set(playerId, { start: now, count: 1 });
+      rate.set(playerId, { start: now, count: 1 });
       return true;
     }
     window.count += 1;
-    return window.count <= MAX_COMMANDS_PER_WINDOW;
+    return window.count <= limit;
   }
 }

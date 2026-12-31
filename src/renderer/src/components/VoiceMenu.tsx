@@ -106,13 +106,14 @@ function Member({ member, name, self, speaking, connection, inside, volume, gm, 
   const { playerId } = member;
   const chosen = reserved.includes(playerId);
   const note = member.silenced ? 'silenciado pelo mestre' : member.muted ? 'mudo'
-    : self || !inside || connection === 'connected' ? speaking ? 'falando' : '' : connection === 'failed' ? 'sem conexão' : 'conectando…';
+    : self || !inside || connection !== 'connecting' ? speaking ? 'falando' : '' : 'conectando…';
   return (
     <li data-speaking={speaking}>
       <div className="voice-member">
         <span className="dot" aria-hidden />
         <strong>{name}</strong>
         {self && <span className="tag">você</span>}
+        {connection === 'relayed' && <span className="tag" title="Não há caminho direto entre vocês. O som passa pelo computador do mestre, com um pouco mais de atraso.">pela mesa</span>}
         {note && <span className="hint">{note}</span>}
       </div>
       {!self && inside && (

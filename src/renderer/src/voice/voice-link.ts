@@ -1,9 +1,14 @@
 import type { VoiceSignalData } from '../../../shared/protocol';
 
-export type LinkStatus = 'connecting' | 'connected' | 'failed';
+/** `relayed`: sem caminho direto, o som passa pela mesa (nota 0400). */
+export type LinkStatus = 'connecting' | 'connected' | 'relayed';
 
 /** Tempo para uma queda passageira se resolver antes de refazer o caminho. */
 const RETRY_MS = 4_000;
+/** Sem caminho entre os dois, as tentativas ficam cada vez mais raras. */
+const MAX_RETRY_MS = 60_000;
+/** Prazo para o caminho direto antes de mostrar que o som vai pela mesa. */
+const DIRECT_MS = 4_000;
 
 /**
  * A conexão de voz com uma pessoa (nota 0398). Só um dos dois lados chama
@@ -19,6 +24,8 @@ export class VoiceLink {
   private work: Promise<void> = Promise.resolve();
   private readonly early: RTCIceCandidateInit[] = [];
   private retry: ReturnType<typeof setTimeout> | undefined;
+  private retryMs = RETRY_MS;
+  private deadline: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
 
   constructor(private readonly options: {
@@ -35,6 +42,7 @@ export class VoiceLink {
       void this.audio.play().catch(() => undefined);
     };
     this.pc.onconnectionstatechange = () => { this.changed(); };
+    this.waitDirect();
     if (options.caller) {
       this.sender = this.pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
       this.offer(false);
@@ -91,6 +99,7 @@ export class VoiceLink {
   close(): void {
     this.closed = true;
     clearTimeout(this.retry);
+    clearTimeout(this.deadline);
     this.pc.onicecandidate = null;
     this.pc.ontrack = null;
     this.pc.onconnectionstatechange = null;
@@ -114,12 +123,27 @@ export class VoiceLink {
 
   private changed(): void {
     const { connectionState } = this.pc;
-    this.status = connectionState === 'connected' ? 'connected' : connectionState === 'failed' ? 'failed' : 'connecting';
     clearTimeout(this.retry);
+    if (connectionState === 'connected') {
+      clearTimeout(this.deadline);
+      this.status = 'connected';
+      this.retryMs = RETRY_MS;
+    } else if (this.status === 'connected') {
+      this.status = 'connecting';
+      this.waitDirect();
+    }
     if (this.options.caller && (connectionState === 'failed' || connectionState === 'disconnected')) {
-      this.retry = setTimeout(() => { this.offer(true); }, RETRY_MS);
+      this.retry = setTimeout(() => { this.offer(true); }, this.retryMs);
+      this.retryMs = Math.min(MAX_RETRY_MS, this.retryMs * 2);
     }
     this.options.onStatus();
+  }
+
+  private waitDirect(): void {
+    this.deadline = setTimeout(() => {
+      this.status = 'relayed';
+      this.options.onStatus();
+    }, DIRECT_MS);
   }
 
   /** Uma negociação por vez. Um sinal inválido não derruba as outras conexões. */

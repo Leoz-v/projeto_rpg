@@ -248,6 +248,8 @@ describe('voice', () => {
     const data = { kind: 'description', type: 'offer', sdp: 'v=0' } as const;
     bruno.command({ action: 'signal', to: ana.playerId, session, data });
     expect(await ana.next()).toMatchObject({ type: 'VoiceSignal', payload: { from: bruno.playerId, data } });
+    bruno.command({ action: 'audio', to: [ana.playerId], data: 'AAAA' });
+    expect(await ana.next()).toMatchObject({ type: 'VoiceAudio', payload: { from: bruno.playerId, data: 'AAAA' } });
     bruno.socket.terminate();
     expect((await ana.roster()).members).toMatchObject([{ playerId: ana.playerId }]);
   });

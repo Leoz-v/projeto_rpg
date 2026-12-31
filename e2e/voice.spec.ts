@@ -19,6 +19,16 @@ async function fakeMicrophone(person: Person): Promise<void> {
   });
 }
 
+/** Como por um túnel: nenhum endereço de um chega ao outro. */
+async function blockDirectVoice({ page }: Person): Promise<void> {
+  await page.evaluate(() => {
+    const Direct = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Direct {
+      constructor(config?: RTCConfiguration) { super({ ...config, iceTransportPolicy: 'relay' }); }
+    };
+  });
+}
+
 async function joinVoice(person: Person): Promise<Locator> {
   await person.page.getByRole('button', { name: /^Voz/ }).click();
   const panel = person.page.getByRole('group', { name: 'Voz da mesa' });
@@ -62,6 +72,38 @@ test('the GM and a player hear each other, with mute, GM silence and private tal
   // Voltar abre outra conexão, sem recarregar a mesa.
   await playerPanel.getByRole('button', { name: 'Sair da voz' }).click();
   await expect(onGm).toHaveCount(0);
+  await playerPanel.getByRole('button', { name: 'Entrar na voz' }).click();
+  await expect(onGm).toContainText('falando', { timeout: 20_000 });
+});
+
+test('without a direct path, the voice goes through the table', async ({ table: { gm, player } }) => {
+  for (const person of [gm, player]) {
+    await fakeMicrophone(person);
+    await blockDirectVoice(person);
+  }
+  const gmPanel = await joinVoice(gm);
+  const playerPanel = await joinVoice(player);
+  const onGm = gmPanel.getByRole('listitem').filter({ hasText: player.name });
+  const onPlayer = playerPanel.getByRole('listitem').filter({ hasText: gm.name });
+  for (const row of [onGm, onPlayer]) {
+    await expect(row).toContainText('pela mesa', { timeout: 20_000 });
+    await expect(row).toContainText('falando', { timeout: 20_000 });
+  }
+  await captureStep(gm.page, 'voz-pela-mesa.png');
+
+  await player.page.getByRole('button', { name: 'Silenciar microfone' }).click();
+  await expect(onGm).toHaveAttribute('data-speaking', 'false');
+  await player.page.getByRole('button', { name: 'Ativar microfone' }).click();
+  await expect(onGm).toContainText('falando');
+  await onGm.getByRole('slider', { name: `Volume de ${player.name}` }).fill('0');
+  await expect(onGm).toHaveAttribute('data-speaking', 'false');
+  await onGm.getByRole('slider', { name: `Volume de ${player.name}` }).fill('100');
+  await onGm.getByRole('button', { name: `Silenciar ${player.name} para todos` }).click();
+  await expect(onGm).toHaveAttribute('data-speaking', 'false');
+  await onGm.getByRole('button', { name: `Silenciar ${player.name} para todos` }).click();
+  await expect(onGm).toContainText('falando');
+  // Voltar para a voz também funciona sem o caminho direto.
+  await playerPanel.getByRole('button', { name: 'Sair da voz' }).click();
   await playerPanel.getByRole('button', { name: 'Entrar na voz' }).click();
   await expect(onGm).toContainText('falando', { timeout: 20_000 });
 });

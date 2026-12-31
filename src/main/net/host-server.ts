@@ -27,7 +27,7 @@ import { PROTOCOL_VERSION } from '../../shared/versions';
 import { type AssetDownloadSource, AssetError, sniffVisualMime } from '../assets';
 import type { HostSession, IntentOutcome, StateChange } from '../session';
 import { AssetDownloads } from './asset-downloads';
-import { DOWNLOAD_HIGH_WATER_BYTES, waitForDownloadSocket, writeDownloadFrame } from './download-socket';
+import { DOWNLOAD_HIGH_WATER_BYTES, voiceFits, waitForDownloadSocket, writeDownloadFrame } from './download-socket';
 import { type VoiceEvent, VoiceRoom } from './voice-room';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 import { planStateTransfer, STATE_CLOSE } from './state-transfer';
@@ -171,6 +171,10 @@ export class HostServer {
   }
 
   private sendVoice(peer: Peer, event: VoiceEvent): void {
+    if (event.kind === 'audio') {
+      if (voiceFits(peer.socket)) this.send(peer, { type: 'VoiceAudio', payload: event.audio });
+      return;
+    }
     this.send(peer, event.kind === 'roster' ? { type: 'VoiceRoster', payload: event.roster } : { type: 'VoiceSignal', payload: event.signal });
   }
 
