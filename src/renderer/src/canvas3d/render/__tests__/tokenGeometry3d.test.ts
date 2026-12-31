@@ -7,6 +7,9 @@ import { TerrainGrid } from '../../terrain/terrainGrid';
 import {
   cameraTargetToWorld2d,
   pickToken3d,
+  pieceHeight,
+  pieceLiesFlat,
+  pieceThickness,
   stepTokenByCameraDirection,
   tokenTo3dFootprint,
   world3dToTokenCorner,
@@ -15,6 +18,15 @@ import {
 const thorin = (overrides: Partial<Token> = {}): Token => makeToken({ name: 'Thorin', position: { x: 200, y: 300 }, ...overrides });
 
 describe('tokenGeometry3d', () => {
+  it('lays ready artwork and the dead flat, and keeps portraits standing', () => {
+    expect(pieceLiesFlat('portrait', false)).toBe(false);
+    expect(pieceLiesFlat('ready', false)).toBe(true);
+    expect(pieceLiesFlat('portrait', true)).toBe(true);
+    expect(pieceHeight(1.5, true)).toBeLessThan(0.3);
+    expect(pieceHeight(1.5, false)).toBeGreaterThan(1.5);
+    expect(pieceThickness(6)).toBe(0.24);
+  });
+
   it('maps 2D token position & D&D creature sizes to 3D meters accurately', () => {
     const grid = new TerrainGrid(16, 16);
 

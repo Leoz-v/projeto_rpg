@@ -1,5 +1,5 @@
 import { formatLength } from '../../store/measurements';
-import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
+import { Container3D, CubeGeometry, CylinderGeometry, FlatMaterial, Material3D, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
 import { type Point, type Token, type TokenLook, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { CombatFx, type FxAnchor } from '../../canvas/combat-fx';
@@ -16,6 +16,7 @@ import { type Health, healthColor, LOST_HP_COLOR } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
 import { artworkSpan, DEFAULT_TOKEN_LOOK, paintTokenArtwork, resolveArtworkKind, SQUARE_CORNER } from '../../canvas/token-frame';
+import type { TokenArtworkKind } from '../../canvas/token-artwork';
 import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
@@ -34,13 +35,13 @@ import {
 import type { CameraViewMode, SceneManager } from './sceneManager';
 import { FxRenderer3d } from './fxRenderer3d';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
-import { cameraTargetToWorld2d, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
+import { cameraTargetToWorld2d, pieceHeight, pieceLiesFlat, pieceThickness, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
 /**
  * Renderização e interação de tokens (jogadores e NPCs) no mapa 3D:
  * - Modo `top_down`: sprites planos dimensionados pelo tamanho D&D, como no mapa 2D.
- * - Modos `perspective` e `orthographic`: sprites verticais com billboard cilíndrico
- *   sobre uma base colorida no terreno.
+ * - Modos `perspective` e `orthographic`: peças com pedestal e volume (nota 0396). O
+ *   retrato fica em pé, de frente para a câmera; a arte pronta e os mortos, deitados.
  * - HUD 2D sincronizada (nome, barra de PV e condições), seleção e arrasto com `token.move`.
  */
 
@@ -87,9 +88,16 @@ interface Token3dEntry {
   /** Base colorida no chão (visível em `perspective`/`orthographic`). */
   baseMesh: Mesh3D;
   baseMat: FlatMaterial;
-  /** Sprite vertical com billboard cilíndrico (visível em `perspective`/`orthographic`). */
-  billboardMesh: Mesh3D;
-  billboardMat: FlatMaterial;
+  /** Pedestal sólido, na cor do token. */
+  plinth: Mesh3D;
+  /** Retrato em pé: gira para ficar de frente para a câmera. */
+  stand: Container3D;
+  standBody: Mesh3D;
+  standArt: Mesh3D;
+  standMat: FlatMaterial;
+  bodyMat: Material3D;
+  /** Deitado sobre o pedestal: arte pronta ou morto. */
+  flat: boolean;
   /** Contorno de seleção, coplanar ao retrato. */
   selection: Mesh3D;
   /** Anel verde do combatente da vez no chão. */
@@ -147,7 +155,7 @@ function loadTokenImage(sha256: string): Promise<HTMLImageElement | null> {
  * 0393 e 0394), com marcas de oculto e morto. `span` diz quanto a arte passa da
  * área do token: o plano cresce na mesma proporção, para não cortá-la.
  */
-function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, look: TokenLook, flags: { hidden: boolean; dead: boolean }): { texture: Texture; span: number } {
+function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, look: TokenLook, flags: { hidden: boolean; dead: boolean }): { texture: Texture; span: number; kind: TokenArtworkKind } {
   const kind = img ? resolveArtworkKind(look, img) : 'portrait';
   const span = artworkSpan(kind, look);
   const canvas = document.createElement('canvas');
@@ -199,7 +207,7 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
       ctx.restore();
     }
   }
-  return { texture: new Texture({ source: new ImageSource({ resource: canvas, autoGenerateMipmaps: true }) }), span };
+  return { texture: new Texture({ source: new ImageSource({ resource: canvas, autoGenerateMipmaps: true }) }), span, kind };
 }
 
 /** Gera uma textura circular para a base ou o turno. */
@@ -303,6 +311,9 @@ export class TokenRenderer3d {
   private readonly lightMarkers = new Container();
   private lightEntries: { target: LightHudTarget; badge: Container; x: number; z: number; elevation: number; tokenId: string | null }[] = [];
   private readonly planeGeo: PlaneGeometry;
+  private readonly plinthGeo: CylinderGeometry;
+  private readonly coinGeo: CylinderGeometry;
+  private readonly squareGeo: CubeGeometry;
   private readonly selectionTex: Texture;
   private readonly selectionMat: FlatMaterial;
   private readonly turnRingTex: Texture;
@@ -477,6 +488,9 @@ export class TokenRenderer3d {
     this.hudContainer.addChild(this.lightMarkers);
 
     this.planeGeo = new PlaneGeometry({ width: 1, height: 1, flipV: true });
+    this.plinthGeo = new CylinderGeometry({ radiusTop: 0.46, radiusBottom: 0.49, height: 1, radialSegments: 40 });
+    this.coinGeo = new CylinderGeometry({ radiusTop: 0.478, radiusBottom: 0.478, height: 1, radialSegments: 40 });
+    this.squareGeo = new CubeGeometry({ width: 0.95, height: 1, depth: 0.95 });
     this.selectionTex = createMarkerTexture(TOKEN_SELECTION_MARKER);
     this.selectionMat = new FlatMaterial({
       baseColorTexture: this.selectionTex,
@@ -708,7 +722,7 @@ export class TokenRenderer3d {
   private applyEntryVisionMask(entry: Token3dEntry): void {
     const mask: readonly [Texture, number, number, boolean, boolean] =
       this.visionMask ?? [Texture.WHITE, 1, 1, false, false];
-    for (const material of [entry.topDownMat, entry.baseMat, entry.billboardMat]) {
+    for (const material of [entry.topDownMat, entry.baseMat, entry.standMat, entry.bodyMat]) {
       applyVisionMaskToMaterial(material, ...mask);
     }
   }
@@ -754,7 +768,7 @@ export class TokenRenderer3d {
     if (e.target === canvas && e.buttons === 0 && this.interactionEnabled) {
       const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
       const tokens = [...this.entries.values()].map((entry) => entry.token);
-      const hit = pickToken3d(ray, tokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
+      const hit = pickToken3d(ray, tokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.liesFlat);
       title = hit ? (this.entries.get(hit.id)?.title ?? '') : '';
     }
     if (title === this.hoverTitle) return;
@@ -762,6 +776,8 @@ export class TokenRenderer3d {
     if (title) canvas.title = title;
     else canvas.removeAttribute('title');
   }
+
+  private readonly liesFlat = (tokenId: string): boolean => this.entries.get(tokenId)?.flat ?? false;
 
   private tickGlide(): void {
     const now = performance.now();
@@ -798,22 +814,26 @@ export class TokenRenderer3d {
 
     const isTopDown = mode === 'top_down';
     for (const entry of this.entries.values()) {
-      if (!isTopDown && (entry.selection.visible || entry.targetMarker.visible)) {
-        // Na perspectiva, o retrato e a barra de PV podem encobrir o chão.
-        // Mantém as marcas no plano do retrato, um pouco à frente para evitar z-fighting.
-        const camera = this.sceneMgr.view.camera.position;
-        const dx = camera.x - entry.worldX;
-        const dz = camera.z - entry.worldZ;
-        const offset = 0.025 / (Math.hypot(dx, dz) || 1);
-        const markerY = 0.04 + entry.sideMeters * 0.47;
+      // Na ortográfica todos olham na mesma direção; na perspectiva, cada um para a câmera.
+      const camera = this.sceneMgr.view.camera.position;
+      const from = mode === 'orthographic' ? this.sceneMgr.orbit.target : { x: entry.worldX, z: entry.worldZ };
+      const dx = camera.x - from.x;
+      const dz = camera.z - from.z;
+      if (!isTopDown && !entry.flat) {
+        entry.stand.rotation.y = Math.atan2(dx, dz);
+        // As marcas ficam no plano do retrato, um pouco à frente para evitar z-fighting.
+        const offset = (pieceThickness(entry.sideMeters) / 2 + 0.025) / (Math.hypot(dx, dz) || 1);
+        const markerY = entry.stand.position.y;
         entry.selection.position.set(dx * offset, markerY, dz * offset);
         entry.targetMarker.position.set(dx * offset, markerY, dz * offset);
       }
-      const topY = isTopDown ? entry.groundY + 0.06 : entry.groundY + entry.sideMeters * 1.24;
+      const edge = (entry.sideMeters * 0.5) / (Math.hypot(dx, dz) || 1);
+      const topY = isTopDown ? entry.groundY + 0.06 : entry.groundY + pieceHeight(entry.sideMeters, entry.flat) + entry.sideMeters * 0.09;
       const baseScreen = this.sceneMgr.view.worldToScreen({
-        x: entry.worldX,
+        // PV e nome na beirada mais próxima da câmera, sem cobrir a arte deitada nem a seta de frente.
+        x: entry.worldX + (isTopDown ? 0 : dx * edge),
         y: entry.groundY + 0.04,
-        z: entry.worldZ + (isTopDown ? entry.sideMeters * 0.54 : 0),
+        z: entry.worldZ + (isTopDown ? entry.sideMeters * 0.54 : dz * edge),
       });
       const topScreen = this.sceneMgr.view.worldToScreen({
         x: entry.worldX,
@@ -889,6 +909,9 @@ export class TokenRenderer3d {
     this.sceneMgr.hudLayer.removeChild(this.hudContainer);
     this.hudContainer.destroy({ children: true });
     this.planeGeo.destroy(true);
+    this.plinthGeo.destroy(true);
+    this.coinGeo.destroy(true);
+    this.squareGeo.destroy(true);
     this.selectionMat.destroy();
     this.selectionTex.destroy(true);
     this.turnRingMat.destroy();
@@ -942,15 +965,39 @@ export class TokenRenderer3d {
 
     facingGroup.addChild(baseMesh, topDownMesh);
 
-    const billboardMat = createTokenArtworkMaterial(medallionTex);
-    const billboardMesh = new Mesh3D({
+    const square = look.shape === 'square';
+    const bodyMat = new Material3D({ baseColor: fillCss, roughness: 0.6, metallic: 0.08, extraBits: [visionLighting3dBit] });
+    const plinth = new Mesh3D({
+      geometry: square ? this.squareGeo : this.plinthGeo,
+      material: bodyMat,
+      castShadow: true,
+      receiveShadow: true,
+      label: `token_plinth_${token.id}`,
+    });
+    facingGroup.addChild(plinth);
+
+    const stand = new Container3D({ label: `token_stand_${token.id}` });
+    const standMat = createTokenArtworkMaterial(medallionTex);
+    const standArt = new Mesh3D({
       geometry: this.planeGeo,
-      material: billboardMat,
-      billboardMode: 'cylindrical',
+      material: standMat,
       castShadow: false,
       receiveShadow: false,
-      label: `token_billboard_${token.id}`,
+      label: `token_portrait_${token.id}`,
     });
+    // Sem sombra: ela giraria com a câmera e taparia a luz que o próprio token carrega.
+    const standBody = new Mesh3D({
+      geometry: square ? this.squareGeo : this.coinGeo,
+      material: bodyMat,
+      castShadow: false,
+      receiveShadow: false,
+      label: `token_coin_${token.id}`,
+    });
+    standBody.rotation.set(Math.PI / 2, 0, 0);
+    // Um token oculto é uma imagem translúcida, sem corpo.
+    plinth.visible = !token.hidden;
+    standBody.visible = !token.hidden;
+    stand.addChild(standBody, standArt);
 
     const selection = new Mesh3D({
       geometry: this.planeGeo,
@@ -980,7 +1027,7 @@ export class TokenRenderer3d {
     });
     targetMarker.visible = false;
 
-    root.addChild(turnRing, targetMarker, facingGroup, selection, billboardMesh);
+    root.addChild(turnRing, targetMarker, facingGroup, selection, stand);
 
     const hud = new Container();
     if (token.hidden) hud.alpha = 0.65;
@@ -1026,8 +1073,13 @@ export class TokenRenderer3d {
       topDownMat,
       baseMesh,
       baseMat,
-      billboardMesh,
-      billboardMat,
+      plinth,
+      stand,
+      standBody,
+      standArt,
+      standMat,
+      bodyMat,
+      flat: pieceLiesFlat('portrait', flags.dead),
       selection,
       turnRing,
       targetMarker,
@@ -1054,14 +1106,16 @@ export class TokenRenderer3d {
       const sha = token.image;
       void this.getImage(sha).then((img) => {
         if (!img || this.destroyed || this.entries.get(token.id) !== entry) return;
-        const { texture: nextTex, span } = createMedallionTexture(token.name, fillCss, img, look, flags);
+        const { texture: nextTex, span, kind } = createMedallionTexture(token.name, fillCss, img, look, flags);
         const prevTex = entry.medallionTex;
         entry.medallionTex = nextTex;
         entry.topDownMat.textures.baseColor = nextTex;
-        entry.billboardMat.textures.baseColor = nextTex;
+        entry.standMat.textures.baseColor = nextTex;
         prevTex.destroy(true);
         entry.artworkSpan = span;
+        entry.flat = pieceLiesFlat(kind, flags.dead);
         this.placeEntry(entry, entry.worldX, entry.groundY, entry.worldZ, entry.sideMeters);
+        this.applyViewMode(this.sceneMgr.viewMode);
       });
     }
 
@@ -1078,13 +1132,20 @@ export class TokenRenderer3d {
 
     const artSize = sideMeters * 0.94 * entry.artworkSpan;
     entry.topDownMesh.scale.set(artSize, artSize, 1);
-    entry.topDownMesh.position.set(0, 0.05, 0);
+    const thickness = pieceThickness(sideMeters);
+    const isTopDown = this.sceneMgr.viewMode === 'top_down';
+    entry.topDownMesh.position.set(0, isTopDown ? 0.05 : thickness + 0.03, 0);
 
-    entry.baseMesh.scale.set(sideMeters * 0.96, sideMeters * 0.96, 1);
-    entry.baseMesh.position.set(0, 0.03, 0);
+    entry.baseMesh.scale.set(sideMeters * 0.9, sideMeters * 0.9, 1);
+    entry.baseMesh.position.set(0, thickness + 0.015, 0);
+    entry.plinth.scale.set(sideMeters, thickness, sideMeters);
+    entry.plinth.position.set(0, thickness / 2, 0);
 
-    entry.billboardMesh.scale.set(artSize, artSize, 1);
-    entry.billboardMesh.position.set(0, 0.04 + artSize * 0.5, 0);
+    // A borda de baixo encaixa um pouco no pedestal.
+    entry.stand.position.set(0, thickness * 0.8 + artSize * 0.48, 0);
+    entry.standBody.scale.set(artSize, thickness, artSize);
+    entry.standArt.scale.set(artSize, artSize, 1);
+    entry.standArt.position.set(0, 0, thickness / 2 + 0.008);
 
     entry.selection.scale.set(sideMeters * TOKEN_MARKER_PLANE_SCALE, sideMeters * TOKEN_MARKER_PLANE_SCALE, 1);
 
@@ -1097,16 +1158,21 @@ export class TokenRenderer3d {
   private applyViewMode(mode: CameraViewMode): void {
     const isTopDown = mode === 'top_down';
     for (const entry of this.entries.values()) {
-      entry.topDownMesh.visible = isTopDown;
+      const lying = isTopDown || entry.flat;
+      const thickness = pieceThickness(entry.sideMeters);
+      entry.topDownMesh.visible = lying;
+      entry.topDownMesh.position.set(0, isTopDown ? 0.05 : thickness + 0.03, 0);
       entry.baseMesh.visible = !isTopDown;
-      entry.billboardMesh.visible = !isTopDown;
+      entry.plinth.visible = !isTopDown && !entry.token.hidden;
+      entry.stand.visible = !lying;
       for (const marker of [entry.selection, entry.targetMarker]) {
-        marker.billboardMode = isTopDown ? 'none' : 'cylindrical';
-        marker.rotation.set(isTopDown ? -Math.PI / 2 : 0, 0, 0);
+        marker.billboardMode = lying ? 'none' : 'cylindrical';
+        marker.rotation.set(lying ? -Math.PI / 2 : 0, 0, 0);
       }
-      if (isTopDown) {
-        entry.selection.position.set(0, 0.06, 0);
-        entry.targetMarker.position.set(0, 0.055, 0);
+      if (lying) {
+        const markerY = isTopDown ? 0.055 : thickness + 0.04;
+        entry.selection.position.set(0, markerY + 0.005, 0);
+        entry.targetMarker.position.set(0, markerY, 0);
       }
     }
   }
@@ -1116,7 +1182,8 @@ export class TokenRenderer3d {
     entry.root.destroy({ children: true });
     entry.topDownMat.destroy();
     entry.baseMat.destroy();
-    entry.billboardMat.destroy();
+    entry.standMat.destroy();
+    entry.bodyMat.destroy();
     entry.medallionTex.destroy(true);
     entry.baseTex.destroy(true);
     this.hudContainer.removeChild(entry.hud);
@@ -1181,7 +1248,7 @@ export class TokenRenderer3d {
           if(this.teleportPicker){this.downClient=null;return;}
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
+          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.liesFlat);
           const light = this.pickLightMarker(e.clientX, e.clientY);
           this.downClient = { x: e.clientX, y: e.clientY, button: 2, tokenId: hit?.id ?? null, light };
           return;
@@ -1199,7 +1266,7 @@ export class TokenRenderer3d {
 
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
+        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.liesFlat);
         if (!hit && this.sceneState.onMapPing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
           e.preventDefault();
           e.stopImmediatePropagation();

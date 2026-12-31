@@ -100,6 +100,24 @@ export function stepTokenByCameraDirection(
   );
 }
 
+/**
+ * Peça do token na câmera 3D (nota 0396): o retrato fica em pé sobre o pedestal;
+ * a arte pronta, vista de cima, e quem morreu ficam deitados sobre ele.
+ */
+export function pieceLiesFlat(kind: 'portrait' | 'ready', dead: boolean): boolean {
+  return dead || kind === 'ready';
+}
+
+/** Altura do pedestal e espessura do retrato em pé (metros), sem exagero nas criaturas enormes. */
+export function pieceThickness(sideMeters: number): number {
+  return Math.min(0.24, sideMeters * 0.075);
+}
+
+/** Até onde a peça sobe acima do chão (metros), para o clique e as etiquetas. */
+export function pieceHeight(sideMeters: number, flat: boolean): number {
+  return flat ? pieceThickness(sideMeters) + sideMeters * 0.06 : sideMeters * 1.15;
+}
+
 function intersectRayAabb(
   ray: Ray3,
   minX: number,
@@ -159,6 +177,7 @@ export function pickToken3d(
   viewMode: CameraViewMode,
   groundSurface?: GroundSurfaceSampler,
   scatterOffsets?: ReadonlyMap<string, Point>,
+  liesFlat?: (tokenId: string) => boolean,
 ): Token | null {
   let best: Token | null = null;
   let bestT = Infinity;
@@ -170,7 +189,7 @@ export function pickToken3d(
 
     if (viewMode !== 'top_down') {
       const halfW = fp.sideMeters * 0.46;
-      const height = fp.sideMeters * 1.15;
+      const height = pieceHeight(fp.sideMeters, liesFlat?.(token.id) ?? false);
       const boxT = intersectRayAabb(
         ray,
         fp.centerX - halfW,

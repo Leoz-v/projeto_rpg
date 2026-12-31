@@ -8,3 +8,4 @@ Motor e editor de mapas 3D (`@pixi/3d`): terreno, líquidos, props, iluminação
 - Sem aceleração de vídeo (`softwareRendering.ts`), as cenas abrem sem oclusão de ambiente nem suavização. A cena redesenha o tempo todo, então um efeito novo por quadro pesa mesmo com ela parada (nota 0388).
 - No editor, Ctrl+C copia os objetos selecionados e Ctrl+V usa a seleção principal como âncora no cursor da camada ativa. Valide e carregue o grupo inteiro antes de inserir as cópias com novos IDs e registrar uma única ação no histórico (nota 0391).
 - A organização de objetos usa o principal para alinhar e nivelar, e preserva os extremos ao distribuir. Os controles de giro em Y compartilham o pivô e validam o grupo inteiro antes de mover as peças (nota 0392).
+- **Peças dos tokens:** retrato em pé, de frente para a câmera, sobre um pedestal que gira com o token; arte pronta e mortos ficam deitados. Só o pedestal faz sombra: um corpo alto taparia a luz que o token carrega (nota 0396).
