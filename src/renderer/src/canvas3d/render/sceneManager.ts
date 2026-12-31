@@ -107,7 +107,7 @@ export class SceneManager {
       text: '',
       style: {
         fill: 0xffffff,
-        fontFamily: 'Inter, Segoe UI, system-ui, sans-serif',
+        fontFamily: 'system-ui, sans-serif',
         fontSize: 13,
         fontWeight: '600',
         stroke: { color: 0x0b1018, width: 4 },
