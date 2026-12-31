@@ -182,6 +182,11 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
       ops.push({ op: token.npcPortrait === undefined ? 'add' : 'replace', path: toPointer('tokens', token.id, 'npcPortrait'), value: data.npcPortrait });
     }
   }
+  if (data.look !== undefined) {
+    const path = toPointer('tokens', token.id, 'look');
+    if (data.look !== null) ops.push({ op: token.look === undefined ? 'add' : 'replace', path, value: data.look });
+    else if (token.look !== undefined) ops.push({ op: 'remove', path });
+  }
   if (data.rotation !== undefined) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'rotation'), value: data.rotation });
   const { elevation, elevationMode } = data;
   if (elevation === undefined || elevation === token.elevation) return ops;
@@ -440,6 +445,9 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
   const defaultToken = variant ?? (artwork?.token && ctx.deps.assetExists(artwork.token) ? artwork.token : undefined)
     ?? (artwork?.image && ctx.deps.assetExists(artwork.image) ? artwork.image : undefined);
   const portrait = artwork?.image && ctx.deps.assetExists(artwork.image) ? artwork.image : undefined;
+  const image = data.image ?? linkedCharacter?.portrait ?? defaultToken ?? null;
+  // A mesma imagem já ajustada em outro token da campanha não precisa ser ajustada de novo (nota 0394).
+  const look = image === null ? undefined : Object.values(ctx.current.tokens).findLast((t) => t.image === image && t.look !== undefined)?.look;
   const token: Token = {
     id,
     mapId: data.mapId,
@@ -447,7 +455,8 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     position: data.position,
     size: data.size,
     monsterId: data.monsterId ?? null,
-    image: data.image ?? linkedCharacter?.portrait ?? defaultToken ?? null,
+    image,
+    ...(look ? { look } : {}),
     ...(portrait ? { npcPortrait: portrait } : {}),
     ownerIds,
     ...(data.characterId === undefined && data.monsterId !== undefined ? { npcJournal: [], npcBiography: {} } : {}),

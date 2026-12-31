@@ -2,6 +2,7 @@
 
 Parte do [protocolo de rede](../network-protocol.md). Uma linha por versão, da mais nova para a mais antiga, com o número da nota. As versões sem linha não foram registradas aqui.
 
+- **308:** aparência do token (enquadramento e moldura), nota 0394
 - **307:** regras homebrew opcionais da campanha, nota 0384
 - **306:** descrições completas no chat
 - **305:** limpeza de estados mortos do protocolo e envio de vídeo por jogadores, nota 0379

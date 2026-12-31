@@ -15,6 +15,23 @@ export type Point = z.infer<typeof PointSchema>;
 /** Orientação do token em graus (0..359, sentido horário). */
 export const TokenRotationSchema = z.int().min(0).max(359);
 
+/**
+ * Aparência da imagem no token (nota 0394). `auto` reconhece a arte pronta pela
+ * transparência; `ready` a mostra inteira, sem moldura; `portrait` a recorta na
+ * forma escolhida. Zoom em %, deslocamento em % do lado do token.
+ */
+export const TokenLookSchema = z.strictObject({
+  style: z.enum(['auto', 'portrait', 'ready']),
+  shape: z.enum(['circle', 'square']),
+  frame: z.enum(['classic', 'thin', 'ornate', 'none']),
+  /** Cor do fundo e da moldura, ou `null` para a cor de jogador ou de NPC. */
+  color: z.string().regex(/^#[0-9a-f]{6}$/, 'cor inválida').nullable(),
+  zoom: z.int().min(50).max(300),
+  offsetX: z.int().min(-100).max(100),
+  offsetY: z.int().min(-100).max(100),
+});
+export type TokenLook = z.infer<typeof TokenLookSchema>;
+
 /** Elevação do token em pés (−1000..1000). */
 export const TokenElevationSchema = z.int().min(-1000).max(1000);
 

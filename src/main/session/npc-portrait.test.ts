@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { IntentSchema, SessionStateSchema } from '../../shared/protocol';
+import { IntentSchema, SessionStateSchema, type TokenLook } from '../../shared/protocol';
 import { HostSession } from './executor';
 import { sessionAssets } from '../assets/session-assets';
 
@@ -129,5 +129,41 @@ describe('NPC portrait token update', () => {
     expect(session.state).toBe(before);
     expect(session.handle(OWNER.playerId, { kind: 'token.update', data: { tokenId: id('A'), rotation: 90 } }).result.status).toBe('applied');
     expect(session.state.tokens[id('A')]).toMatchObject({ image: IMAGE, rotation: 90 });
+  });
+});
+
+describe('token look', () => {
+  const look: TokenLook = { style: 'portrait', shape: 'square', frame: 'thin', color: '#336699', zoom: 150, offsetX: 10, offsetY: -20 };
+
+  it('is changed by the GM or the owner, cleared with null, and seen by the table', () => {
+    const { session, id } = setup();
+    const change = (who: string, next: TokenLook | null) =>
+      session.handle(who, { kind: 'token.update', data: { tokenId: id('A'), look: next } }).result.status;
+    expect(change(STRANGER.playerId, look)).toBe('rejected');
+    expect(change(OWNER.playerId, look)).toBe('applied');
+    expect(session.state.tokens[id('A')]?.look).toEqual(look);
+    expect(session.viewFor(STRANGER.playerId).tokens[id('A')]?.look).toEqual(look);
+    expect(session.state.tokens[id('B')]?.look).toBeUndefined();
+    expect(change(GM.playerId, null)).toBe('applied');
+    expect(session.state.tokens[id('A')]).not.toHaveProperty('look');
+  });
+
+  it('carries over to a new token with the same image only', () => {
+    const { session, id } = setup();
+    const mapId = session.state.activeMapId ?? '';
+    session.handle(GM.playerId, { kind: 'token.update', data: { tokenId: id('A'), look } });
+    for (const [name, image] of [['Same', IMAGE_B], ['Other', IMAGE]] as const) {
+      session.handle(GM.playerId, { kind: 'token.create', data: { name, mapId, position: { x: 500, y: 0 }, size: 'small', image } });
+    }
+    expect(session.state.tokens[id('Same')]?.look).toEqual(look);
+    expect(session.state.tokens[id('Other')]?.look).toBeUndefined();
+  });
+
+  it('refuses values out of range', () => {
+    const parse = (patch: object) => IntentSchema.safeParse({ kind: 'token.update', data: { tokenId: randomUUID(), look: { ...look, ...patch } } }).success;
+    expect(parse({})).toBe(true);
+    expect(parse({ zoom: 10 })).toBe(false);
+    expect(parse({ offsetX: 101 })).toBe(false);
+    expect(parse({ color: 'red' })).toBe(false);
   });
 });

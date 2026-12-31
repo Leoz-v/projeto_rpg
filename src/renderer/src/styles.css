@@ -2878,6 +2878,19 @@ button.map-card-preview:hover .map-card-image {
 .token-hud-editor .row > label { min-width: 0; max-width: 100%; }
 .token-hud-editor .condition-tag { white-space: normal; max-width: 100%; }
 
+.token-look { display: grid; gap: 8px; }
+.token-look-preview { display: grid; justify-items: center; gap: 4px; }
+.token-look-preview canvas { width: 144px; height: 144px; border: 1px solid var(--border); border-radius: 8px; background: #3a5a34; }
+.token-look-preview canvas.movable { cursor: grab; touch-action: none; }
+.token-look-preview canvas.movable:active { cursor: grabbing; }
+.token-look-field { display: grid; grid-template-columns: 92px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+.token-look-field select { grid-column: 2 / -1; }
+.token-look-field input[type='range'] { width: 100%; margin: 0; padding: 0; background: transparent; border: none; }
+.token-look-field input[type='color'] { width: 100%; height: 32px; padding: 2px; }
+.token-look-field output { text-align: right; font-variant-numeric: tabular-nums; }
+.token-look-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.token-look-buttons button { flex: 1 1 auto; }
+
 .map-ping {
   position: absolute;
   top: 0;

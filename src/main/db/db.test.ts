@@ -418,6 +418,28 @@ describe('CampaignDb', () => {
     reopened.close();
   });
 
+  it('persists the token look and keeps older tokens without one', () => {
+    const path = join(tempDir(), 'token-look.db');
+    const priorVersion = CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.includes('tokens ADD COLUMN look'));
+    const legacy = openDatabase(path);
+    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, priorVersion));
+    legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
+    legacy.prepare('INSERT INTO maps (id, name, width, height, background) VALUES (?, ?, ?, ?, ?)').run(MAP, 'Mapa', 30, 20, null);
+    legacy.prepare('INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(TOKEN, MAP, 'Barril', 0, 0, 'small', null, null, '[]');
+    legacy.close();
+    const db = CampaignDb.open(path);
+    const loaded = db.load();
+    const token = loaded.tokens[TOKEN];
+    if (!token) throw new Error('Missing token');
+    expect(token.look).toBeUndefined();
+    const look = { style: 'portrait', shape: 'square', frame: 'ornate', color: '#336699', zoom: 140, offsetX: -10, offsetY: 25 } as const;
+    db.save({ ...loaded, tokens: { ...loaded.tokens, [TOKEN]: { ...token, look } } });
+    expect(db.load().tokens[TOKEN]?.look).toEqual(look);
+    db.save(loaded);
+    expect(db.load().tokens[TOKEN]?.look).toBeUndefined();
+    db.close();
+  });
+
   it('round-trips optional preferred spell classes in character build data', () => {
     const s = state();
     const hero = s.characters[HERO];

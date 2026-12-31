@@ -1,7 +1,7 @@
 import { formatLength } from '../../store/measurements';
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
-import { type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
+import { type Point, type Token, type TokenLook, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { CombatFx, type FxAnchor } from '../../canvas/combat-fx';
 import { type CombatFxEvent, visibleFx } from '../../canvas/combat-fx-events';
 import { preciselySeen } from '../../canvas/live-entries';
@@ -15,7 +15,7 @@ import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
-import { artworkKindOf, artworkSize } from '../../canvas/token-artwork';
+import { artworkSpan, DEFAULT_TOKEN_LOOK, paintTokenArtwork, resolveArtworkKind, SQUARE_CORNER } from '../../canvas/token-frame';
 import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
@@ -96,6 +96,8 @@ interface Token3dEntry {
   targetMarker: Mesh3D;
   /** Textura procedural do medalhão (descartada ao atualizar/destruir). */
   medallionTex: Texture;
+  /** Quanto a arte passa da área do token (1 = cabe nela). */
+  artworkSpan: number;
   /** Textura da base circular (descartada ao atualizar/destruir). */
   baseTex: Texture;
   /** HUD 2D projetada na tela (nome, PV, condições, elevação). */
@@ -133,47 +135,29 @@ function loadTokenImage(sha256: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Gera a textura do token (medalhão com retrato ou iniciais, ou a arte pronta inteira; nota 0393), com marcas de oculto e morto. */
-function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, flags: { hidden: boolean; dead: boolean }): Texture {
+/**
+ * Gera a textura do token (retrato emoldurado, iniciais ou arte pronta; notas
+ * 0393 e 0394), com marcas de oculto e morto. `span` diz quanto a arte passa da
+ * área do token: o plano cresce na mesma proporção, para não cortá-la.
+ */
+function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, look: TokenLook, flags: { hidden: boolean; dead: boolean }): { texture: Texture; span: number } {
+  const kind = img ? resolveArtworkKind(look, img) : 'portrait';
+  const span = artworkSpan(kind, look);
   const canvas = document.createElement('canvas');
   canvas.width = ARTWORK_SIZE;
   canvas.height = ARTWORK_SIZE;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const half = ARTWORK_SIZE / 2;
-    const outerR = half * 0.92;
-    const innerR = half * 0.84;
-    const kind = img ? artworkKindOf(img) : 'portrait';
-    ctx.imageSmoothingQuality = 'high';
-
+    ctx.translate(half, half);
+    ctx.scale(1 / span, 1 / span);
+    ctx.translate(-half, -half);
     ctx.save();
     if (flags.hidden) ctx.globalAlpha = 0.5;
-    if (kind === 'portrait') {
-      ctx.beginPath();
-      ctx.arc(half, half, outerR, 0, Math.PI * 2);
-      ctx.fillStyle = fillCss;
-      ctx.fill();
-      ctx.lineWidth = ARTWORK_UNIT * 10;
-      ctx.strokeStyle = flags.hidden ? '#a799ff' : COLORS.outline;
-      if (flags.hidden) ctx.setLineDash([ARTWORK_UNIT * 14, ARTWORK_UNIT * 10]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    if (img && kind === 'ready') {
-      const size = artworkSize(kind, img.naturalWidth, img.naturalHeight, ARTWORK_SIZE);
-      if (flags.dead) ctx.filter = 'brightness(0.47)';
-      ctx.drawImage(img, half - size.width / 2, half - size.height / 2, size.width, size.height);
-      ctx.filter = 'none';
-    } else if (img) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(half, half, innerR, 0, Math.PI * 2);
-      ctx.clip();
-      const size = artworkSize(kind, img.naturalWidth, img.naturalHeight, innerR * 2);
-      ctx.drawImage(img, half - size.width / 2, half - size.height / 2, size.width, size.height);
-      ctx.restore();
-    } else {
+    if (flags.dead && kind === 'ready') ctx.filter = 'brightness(0.47)';
+    paintTokenArtwork(ctx, ARTWORK_SIZE, { look, kind, image: img, accent: fillCss, ink: flags.hidden ? '#a799ff' : COLORS.outline });
+    ctx.filter = 'none';
+    if (!img) {
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 ${ARTWORK_UNIT * 84}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
@@ -185,8 +169,10 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
     if (flags.dead) {
       ctx.save();
       if (kind === 'portrait') {
+        const shade = half * 0.87;
         ctx.beginPath();
-        ctx.arc(half, half, innerR + ARTWORK_UNIT * 4, 0, Math.PI * 2);
+        if (look.shape === 'square') ctx.roundRect(half - shade, half - shade, shade * 2, shade * 2, shade * SQUARE_CORNER);
+        else ctx.arc(half, half, shade, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(20, 18, 28, 0.55)';
         ctx.fill();
       }
@@ -206,7 +192,7 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
       ctx.restore();
     }
   }
-  return new Texture({ source: new ImageSource({ resource: canvas, autoGenerateMipmaps: true }) });
+  return { texture: new Texture({ source: new ImageSource({ resource: canvas, autoGenerateMipmaps: true }) }), span };
 }
 
 /** Gera uma textura circular para a base ou o turno. */
@@ -545,7 +531,7 @@ export class TokenRenderer3d {
     for (const token of visible) {
       const conditions = scene.conditions(token);
       const dead = scene.isDead(token);
-      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, token.detectionLevel ?? 'precise'].join('|');
+      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, token.detectionLevel ?? 'precise', JSON.stringify(token.look ?? null)].join('|');
       let entry = this.entries.get(token.id);
       if (entry?.signature !== signature) {
         if (entry) this.disposeEntry(entry);
@@ -849,9 +835,10 @@ export class TokenRenderer3d {
 
   private createEntry(token: Token, signature: string, dead: boolean): Token3dEntry {
     const imprecise = token.detectionLevel === 'imprecise';
-    const fillCss = imprecise ? '#334155' : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+    const look = (imprecise ? undefined : token.look) ?? DEFAULT_TOKEN_LOOK;
+    const fillCss = imprecise ? '#334155' : look.color !== null ? look.color : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
     const flags = { hidden: token.hidden, dead: !imprecise && dead };
-    const medallionTex = createMedallionTexture(imprecise ? '?' : token.name, fillCss, null, flags);
+    const { texture: medallionTex } = createMedallionTexture(imprecise ? '?' : token.name, fillCss, null, look, flags);
     const baseTex = createRingTexture(token.hidden ? '#a799ff' : fillCss, `${fillCss}${token.hidden ? '1c' : '38'}`, 18, !imprecise);
 
     const root = new Container3D({ label: `token_${token.id}` });
@@ -984,6 +971,7 @@ export class TokenRenderer3d {
       turnRing,
       targetMarker,
       medallionTex,
+      artworkSpan: 1,
       baseTex,
       hud,
       nameLabel,
@@ -1002,12 +990,14 @@ export class TokenRenderer3d {
       const sha = token.image;
       void this.getImage(sha).then((img) => {
         if (!img || this.destroyed || this.entries.get(token.id) !== entry) return;
-        const nextTex = createMedallionTexture(token.name, fillCss, img, flags);
+        const { texture: nextTex, span } = createMedallionTexture(token.name, fillCss, img, look, flags);
         const prevTex = entry.medallionTex;
         entry.medallionTex = nextTex;
         entry.topDownMat.textures.baseColor = nextTex;
         entry.billboardMat.textures.baseColor = nextTex;
         prevTex.destroy(true);
+        entry.artworkSpan = span;
+        this.placeEntry(entry, entry.worldX, entry.groundY, entry.worldZ, entry.sideMeters);
       });
     }
 
@@ -1022,15 +1012,15 @@ export class TokenRenderer3d {
 
     entry.root.position.set(worldX, groundY, worldZ);
 
-    entry.topDownMesh.scale.set(sideMeters * 0.94, sideMeters * 0.94, 1);
+    const artSize = sideMeters * 0.94 * entry.artworkSpan;
+    entry.topDownMesh.scale.set(artSize, artSize, 1);
     entry.topDownMesh.position.set(0, 0.05, 0);
 
     entry.baseMesh.scale.set(sideMeters * 0.96, sideMeters * 0.96, 1);
     entry.baseMesh.position.set(0, 0.03, 0);
 
-    const standeeSize = sideMeters * 0.94;
-    entry.billboardMesh.scale.set(standeeSize, standeeSize, 1);
-    entry.billboardMesh.position.set(0, 0.04 + standeeSize * 0.5, 0);
+    entry.billboardMesh.scale.set(artSize, artSize, 1);
+    entry.billboardMesh.position.set(0, 0.04 + artSize * 0.5, 0);
 
     entry.selection.scale.set(sideMeters * TOKEN_MARKER_PLANE_SCALE, sideMeters * TOKEN_MARKER_PLANE_SCALE, 1);
 
