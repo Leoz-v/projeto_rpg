@@ -68,6 +68,7 @@ export class TerrainRenderer {
   private lastSkirtMinHeight = Number.NaN;
   private holeOverlayLines: DynamicLineMesh | null = null;
   private brushPreviewLines: DynamicLineMesh | null = null;
+  private pathPreviewLines: DynamicLineMesh | null = null;
   private rulerLines: DynamicLineMesh | null = null;
   private selectionRingLines: DynamicLineMesh | null = null;
   private rotationGizmoLines: DynamicLineMesh | null = null;
@@ -228,6 +229,7 @@ export class TerrainRenderer {
     this.rebuildHoleOverlay();
     this.holeOverlayLines?.mesh.invalidate();
     this.brushPreviewLines?.mesh.invalidate();
+    this.pathPreviewLines?.mesh.invalidate();
     this.rulerLines?.mesh.invalidate();
     this.selectionRingLines?.mesh.invalidate();
     this.rotationGizmoLines?.mesh.invalidate();
@@ -468,6 +470,7 @@ export class TerrainRenderer {
     markers: readonly BrushMarker[],
     tileOutlines: readonly { tx: number; tz: number; color: readonly [number, number, number] }[] = [],
     wallEdges: readonly {
+      groundOnly?: boolean;
       x0: number;
       z0: number;
       x1: number;
@@ -481,9 +484,13 @@ export class TerrainRenderer {
       maxZ: number;
       y: number;
       color: readonly [number, number, number];
-    }[] = []
+    }[] = [],
+    pathPreview = false,
   ): void {
+    if (!pathPreview) this.pathPreviewLines?.hide();
+    else this.brushPreviewLines?.hide();
     if (markers.length === 0 && tileOutlines.length === 0 && wallEdges.length === 0 && surfaceBoxes.length === 0) {
+      this.pathPreviewLines?.hide();
       this.brushPreviewLines?.hide();
       return;
     }
@@ -538,6 +545,11 @@ export class TerrainRenderer {
       const y1 = this.grid.sampleHeightAtTileCoord(edge.x1, edge.z1) * METERS_PER_HEIGHT_UNIT + lift;
       const wallH = 2.25; // 1.5 tiles (7.5 ft) visual wall-mount frame
       const [cr, cg, cb] = edge.color;
+      if (edge.groundOnly) {
+        positions.push(wx0, y0, wz0, wx1, y1, wz1);
+        colors.push(cr, cg, cb, 1, cr, cg, cb, 1);
+        continue;
+      }
       positions.push(
         wx0, y0, wz0, wx1, y1, wz1,
         wx0, y0 + wallH, wz0, wx1, y1 + wallH, wz1,
@@ -569,6 +581,11 @@ export class TerrainRenderer {
       }
     }
 
+    if (pathPreview) {
+      this.pathPreviewLines ??= new DynamicLineMesh(this.gizmoLineMaterial, this.overlayRoot, 'path_preview', 512);
+      this.pathPreviewLines.update(positions, colors);
+      return;
+    }
     if (!this.brushPreviewLines) {
       this.brushPreviewLines = new DynamicLineMesh(this.lineMaterial, this.overlayRoot, 'brush_preview', 512);
     }
@@ -846,6 +863,8 @@ export class TerrainRenderer {
     this.holeOverlayLines?.destroy();
     this.holeOverlayLines = null;
     this.brushPreviewLines?.destroy();
+    this.pathPreviewLines?.destroy();
+    this.pathPreviewLines = null;
     this.brushPreviewLines = null;
     this.rulerLines?.destroy();
     this.rulerLines = null;

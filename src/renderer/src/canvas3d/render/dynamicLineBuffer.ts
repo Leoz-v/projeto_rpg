@@ -3,7 +3,7 @@
  * (brush markers, ruler, selection rings, rotation gizmo, liquid handles, hole markers).
  *
  * Pre-allocates grow-only dynamic vertex + color + sequential index buffers and updates
- * vertices in-place via `buffer.update()` + `geometry.indexCount`, avoiding per-frame
+ * vertices in-place via `buffer.update()`, avoiding per-frame
  * Geometry3D destruction and WebGL/WebGPU buffer reallocation.
  */
 
@@ -31,7 +31,7 @@ export class DynamicLineMesh {
   ) {
     this.parent = parent;
     this.capacityVerts = Math.max(2, initialCapacityVerts);
-    const geometry = this.allocateGeometry(this.capacityVerts, 2);
+    const geometry = this.allocateGeometry(this.capacityVerts);
     this.mesh = new Mesh3D({
       geometry,
       material,
@@ -43,12 +43,13 @@ export class DynamicLineMesh {
     parent.addChild(this.mesh);
   }
 
-  private allocateGeometry(capacityVerts: number, activeVerts: number): Geometry3D {
+  private allocateGeometry(capacityVerts: number): Geometry3D {
     return new Geometry3D({
       positions: new Float32Array(capacityVerts * 3),
       colors: new Float32Array(capacityVerts * 4),
       indices: buildSequentialIndices(capacityVerts),
-      indexCount: Math.max(2, activeVerts),
+      // Pixi can reuse the draw command (and its count) for the lifetime of this geometry.
+      indexCount: capacityVerts,
       topology: 'line-list',
       dynamic: true,
     });
@@ -65,8 +66,7 @@ export class DynamicLineMesh {
   update(positions: readonly number[] | Float32Array, colors: readonly number[] | Float32Array): void {
     const vertCount = Math.floor(positions.length / 3);
     if (vertCount < 2) {
-      this.mesh.visible = false;
-      this.activeVerts = 0;
+      this.hide();
       return;
     }
 
@@ -75,7 +75,7 @@ export class DynamicLineMesh {
       while (nextCap < vertCount) {
         nextCap *= 2;
       }
-      const nextGeo = this.allocateGeometry(nextCap, vertCount);
+      const nextGeo = this.allocateGeometry(nextCap);
       const posAttr = nextGeo.attributes.aPosition;
       const colAttr = nextGeo.attributes.aColor;
       if (posAttr && colAttr) {
@@ -99,17 +99,16 @@ export class DynamicLineMesh {
     const posAttr = geo.attributes.aPosition;
     const colAttr = geo.attributes.aColor;
     if (posAttr && colAttr) {
-      (posAttr.buffer.data as Float32Array).set(positions);
+      const vertices = posAttr.buffer.data as Float32Array;
+      vertices.set(positions);
+      // Collapse retired segments to zero length, including after hide → show with a shorter brush.
+      if (vertCount < this.activeVerts) vertices.fill(0, positions.length, this.activeVerts * 3);
       (colAttr.buffer.data as Float32Array).set(colors);
       posAttr.buffer.update();
       colAttr.buffer.update();
     }
 
-    if (vertCount !== this.activeVerts) {
-      geo.indexCount = vertCount;
-      this.activeVerts = vertCount;
-      this.mesh.invalidate();
-    }
+    this.activeVerts = vertCount;
     this.mesh.visible = true;
   }
 

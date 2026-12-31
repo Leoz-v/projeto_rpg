@@ -110,6 +110,7 @@ export function Map3DEditorModal({ editingMap, onClose }: Props) {
       }
 
       scene.app.ticker.add((ticker) => {
+        controller.syncPathCursor();
         assets.tickAnimations(ticker);
         lighting.tick(ticker.deltaMS / 1000, assets.animationsActive);
       });

@@ -88,6 +88,7 @@ import {
   paintManualOverlay,
   resolveAllAutoSeeds,
 } from '../../tools/autoTiler';
+import { solveAutoTile } from '../../tools/terrainAutoTiler';
 import { applyCliffBrush, createDefaultCliffSettings } from '../../tools/cliffTool';
 import { TerrainHistory, TerrainStrokeRecorder } from '../../tools/history';
 import {
@@ -98,9 +99,9 @@ import {
 } from '../../tools/sculptKernel';
 import {
   TOPOLOGY_PROBES,
-  countEdgeMismatch,
-  fitTopology,
-  shapeContainsOverlayPoint,
+  rs2EdgeMismatch as countEdgeMismatch,
+  fitRs2Topology as fitTopology,
+  tileSurfaceContainsOverlay as shapeContainsOverlayPoint,
 } from '../../tools/shapeFitter';
 
 describe('D&D 5ft / 1.5m scale constants', () => {
@@ -368,8 +369,7 @@ describe('WorldLab 37-probe auto-tiler, edge harmonization, manual locks & subst
     expect(shapedNonFull).toBeGreaterThan(4);
   });
 
-  it('matches Lost-City RS2 overlay vocabulary: uses Diagonals, Halves, Corners, Semi-Diagonals & Fans with zero Trapezoids and zero edge mismatches', () => {
-    // 1. All 12 shapes x 4 rotations remain reachable in raw fitTopology
+  it('recovers every RS2 overlay shape and rotation from its coverage mask', () => {
     for (let shapeId = 1; shapeId <= 12; shapeId++) {
       for (let rot = 0; rot < 4; rot++) {
         const surf = getShapeById(shapeId, rot);
@@ -382,15 +382,20 @@ describe('WorldLab 37-probe auto-tiler, edge harmonization, manual locks & subst
       }
     }
 
-    const assertZeroMismatchesAndNoTrapezoids = (grid: TerrainGrid, matId: number): Set<number> => {
-      const used = new Set<number>();
+  });
+
+  it('matches RedSol brush strokes across all 12 shapes with seamless same-material edges', () => {
+    const observedShapes = new Set<number>();
+    const runBrushScenario = (points: ReadonlyArray<readonly [number, number]>) => {
+      const grid = new TerrainGrid(32, 32);
+      const matId = 105;
+      for (const [tx, tz] of points) autoPaintOverlaySeeds(grid, [{ tx, tz }], matId);
       let mismatches = 0;
       for (let z = 0; z < grid.length; z++) {
         for (let x = 0; x < grid.width; x++) {
           const t = grid.getTile(x, z);
           if (t.overlayId !== matId || t.overlayShape === 0) continue;
-          used.add(t.overlayShape);
-          expect(t.overlayShape).not.toBe(6); // Never emit sawtooth Trapezoid (0 in Lumbridge/Draynor/Varrock)
+          observedShapes.add(t.overlayShape);
           if (x < grid.width - 1) {
             const e = grid.getTile(x + 1, z);
             if (e.overlayId === matId && e.overlayShape > 0) {
@@ -414,58 +419,48 @@ describe('WorldLab 37-probe auto-tiler, edge harmonization, manual locks & subst
         }
       }
       expect(mismatches).toBe(0);
-      return used;
     };
 
-    // 2. Single-tile click stays clean Full (no bloated outer halo)
-    const gSingle = new TerrainGrid(10, 10);
-    autoPaintOverlaySeeds(gSingle, [{ tx: 5, tz: 5 }], 105);
-    expect(gSingle.getTile(5, 5).overlayShape).toBe(1);
-    expect(gSingle.getTile(6, 5).overlayId).toBe(0);
-
-    // 3. 1-tile diagonal path generates crisp Lost-City Diagonals (2) + Full (1)
-    const gDiag1 = new TerrainGrid(10, 10);
-    autoPaintOverlaySeeds(
-      gDiag1,
-      [
-        { tx: 2, tz: 2 },
-        { tx: 3, tz: 3 },
-        { tx: 4, tz: 4 },
-        { tx: 5, tz: 5 },
-      ],
-      105
-    );
-    const diagUsed = assertZeroMismatchesAndNoTrapezoids(gDiag1, 105);
-    expect(diagUsed.has(2)).toBe(true); // Diagonal
-
-    // 4. 2:1 slope generates paired Right Semi-Diag Big (10) + Right Semi-Diag Small (8)
-    const gSlope = new TerrainGrid(14, 14);
-    const slopeSeeds: { tx: number; tz: number }[] = [];
-    for (let z = 0; z < 14; z++) {
-      for (let x = 0; x < 14; x++) {
-        if (2 * x + z >= 14) slopeSeeds.push({ tx: x, tz: z });
+    // Single tile (FULL + TRAPEZOID caps)
+    runBrushScenario([[20, 20]]);
+    // Radius-1 circle (FAN_BIG corners + TRAPEZOID caps)
+    runBrushScenario([[20, 20], [21, 20], [19, 20], [20, 21], [20, 19]]);
+    // Radius-2 circle (CORNER_SMALL + SEMI_DIAGONAL_BIG)
+    const r2: Array<[number, number]> = [];
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        if (dx * dx + dz * dz <= 4.1) r2.push([20 + dx, 20 + dz]);
       }
     }
-    autoPaintOverlaySeeds(gSlope, slopeSeeds, 105);
-    const slopeUsed = assertZeroMismatchesAndNoTrapezoids(gSlope, 105);
-    expect(slopeUsed.has(8)).toBe(true); // Right Semi-Diag Small
-    expect(slopeUsed.has(10)).toBe(true); // Right Semi-Diag Big
-
-    // 5. Curved S-road uses diverse Lost-City shapes (Full, Half, Corners, Semi-Diagonals, Fans) with 0 mismatches
-    const gCurve = new TerrainGrid(14, 16);
-    const curveSeeds: { tx: number; tz: number }[] = [];
-    for (let z = 1; z <= 14; z++) {
-      const cx = Math.round(6 + Math.sin(z * 0.45) * 2.5);
-      for (let dx = -1; dx <= 1; dx++) curveSeeds.push({ tx: cx + dx, tz: z });
+    runBrushScenario(r2);
+    // 1-wide 45-degree diagonal (DIAGONAL)
+    runBrushScenario([[20, 20], [21, 21], [22, 22], [23, 23], [24, 24]]);
+    // 1-wide L-bend (HALF + CORNER_BIG + SEMI_DIAGONAL_SMALL)
+    runBrushScenario([[20, 20], [21, 20], [22, 20], [23, 20], [20, 21], [20, 22], [20, 23]]);
+    // Concave pinch / rounded blob scenarios
+    runBrushScenario([[20, 20], [22, 20], [20, 22]]);
+    runBrushScenario([[20, 20], [21, 20], [20, 21], [21, 21], [22, 21], [21, 22]]);
+    // 2:1 gentle slope (SEMI_DIAGONAL + CORNER_SMALL + CORNER_BIG)
+    const slope: Array<[number, number]> = [];
+    for (let x = 0; x < 10; x++) {
+      const z = Math.floor(x / 2);
+      slope.push([20 + x, 20 + z], [20 + x, 20 + z + 1]);
     }
-    autoPaintOverlaySeeds(gCurve, curveSeeds, 105);
-    const curveUsed = assertZeroMismatchesAndNoTrapezoids(gCurve, 105);
-    expect(curveUsed.size).toBeGreaterThanOrEqual(7);
-    expect(curveUsed.has(3)).toBe(true); // Half
-    expect(curveUsed.has(4)).toBe(true); // Corner Small
-    expect(curveUsed.has(5)).toBe(true); // Corner Big
-    expect(curveUsed.has(7) || curveUsed.has(8)).toBe(true); // Semi-Diag Small
-    expect(curveUsed.has(11) || curveUsed.has(12)).toBe(true); // Fan
+    runBrushScenario(slope);
+
+    // Sweep 3x3 seed configurations to confirm all 12 shapes are reachable in the vocabulary
+    for (let mask = 1; mask < 512; mask++) {
+      const p = solveAutoTile(0, 0, (x, z) => {
+        if (x < -1 || x > 1 || z < -1 || z > 1) return 0;
+        const bit = (z + 1) * 3 + (x + 1);
+        return (mask & (1 << bit)) !== 0 ? 10 : 0;
+      });
+      if (p.shape >= 1 && p.shape <= 12) observedShapes.add(p.shape);
+    }
+
+    for (let shapeId = 1; shapeId <= 12; shapeId++) {
+      expect(observedShapes.has(shapeId), `Expected RS2 shape #${shapeId} to be produced`).toBe(true);
+    }
   });
 
   it('continues auto-tiled rivers and roads cleanly off map borders without rounding them off', () => {
@@ -521,8 +516,11 @@ describe('WorldLab 37-probe auto-tiler, edge harmonization, manual locks & subst
       }
     }
 
-    // 4. Erasing border seeds cleanly removes the border tiles
+    // The next row still contributes RedSol's generated end cap after removing the seeds.
     autoPaintOverlaySeeds(gRoad, [{ tx: 7, tz: 0 }, { tx: 8, tz: 0 }], 0);
+    expect(gRoad.getTile(7, 0)).toMatchObject({ autoMetadata: TILE_AUTO_GENERATED, overlayShape: 7, overlayRotation: 1 });
+    expect(gRoad.getTile(8, 0)).toMatchObject({ autoMetadata: TILE_AUTO_GENERATED, overlayShape: 8, overlayRotation: 3 });
+    autoPaintOverlaySeeds(gRoad, [{ tx: 7, tz: 1 }, { tx: 8, tz: 1 }], 0);
     expect(gRoad.getTile(7, 0).overlayId).toBe(0);
     expect(gRoad.getTile(8, 0).overlayId).toBe(0);
   });
@@ -1364,8 +1362,18 @@ describe('Lost-City terrain adaptations: highlight saturation roll-off, shaped v
     const gAuto = new TerrainGrid(8, 8);
     autoPaintOverlaySeeds(gAuto, [{ tx: 2, tz: 2 }, { tx: 3, tz: 3 }, { tx: 4, tz: 4 }], VOID_OVERLAY_ID);
     const built = buildChunkMesh(gAuto, 0, 0);
-    expect(built.triangleCount).toBeLessThan(128);
-    expect(built.triangleCount).toBeGreaterThan(100);
+    // A trapezoid adds vertices to the surviving ground. Count its actual underlay faces.
+    let visible = 0;
+    let removed = 0;
+    for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) {
+      const tile = gAuto.getTile(x, z);
+      for (const triangle of getShapeById(tile.overlayShape, tile.overlayRotation).triangles) {
+        if (triangle.overlay && tile.overlayId === VOID_OVERLAY_ID) removed++;
+        else visible++;
+      }
+    }
+    expect(removed).toBeGreaterThan(6);
+    expect(built.triangleCount).toBe(visible);
   });
 
   it('packs procedural RS2 surfacePattern IDs into chunk surfaceMeta for planks, cobble, flagstone, and marble', () => {

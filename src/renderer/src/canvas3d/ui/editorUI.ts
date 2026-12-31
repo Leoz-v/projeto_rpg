@@ -75,6 +75,7 @@ import type {
 import type { Asset3dFolder } from '../../../../shared/ipc';
 import { MapModalsController } from './mapModals';
 import { formatEditorNumber } from './editorLocale';
+import { renderPathInspector } from './pathInspector';
 
 const SCULPT_MODES: readonly TerrainBrushMode[] = [
   'RAISE',
@@ -597,6 +598,7 @@ export class EditorUI {
       { id: 'LIGHT', label: 'Luz', key: '6' },
       { id: 'MEASURE', label: 'Régua', key: '7' },
       { id: 'ORBIT', label: 'Órbita', key: '8' },
+      { id: 'PATH', label: 'Traçados', key: '9' },
     ];
 
     const cliffHintBySub: Record<CliffSubMode, string> = {
@@ -625,6 +627,8 @@ export class EditorUI {
     };
 
     const toolHints: Record<ActiveToolId, string> = {
+      PATH: c.pathMode === 'select' ? 'Selecione um traçado · Arraste os pontos · Shift + clique insere · Enter aplica' :
+        'Clique para marcar pontos · Enter aplica · Backspace remove o último · Esc cancela',
       SCULPT: 'Clique para esculpir · Shift inverte · [ / ] ajusta o raio · L troca de camada',
       PAINT: 'Clique para pintar · R gira · [ / ] ajusta o raio · L troca de camada',
       CLIFF: cliffHintBySub[c.cliffSubMode],
@@ -821,6 +825,8 @@ export class EditorUI {
 
     if (tool === 'SCULPT') {
       this.renderSculptInspector();
+    } else if (tool === 'PATH') {
+      renderPathInspector(this.inspectorEl, this.controller);
     } else if (tool === 'PAINT') {
       this.renderPaintInspector();
     } else if (tool === 'CLIFF') {

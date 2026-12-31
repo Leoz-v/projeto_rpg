@@ -24,6 +24,7 @@ import {
   type VttMapDocument,
 } from '../map/mapDocument';
 import type { MapSaveTarget } from '../map/mapStorage';
+import { remapPathProps, type AuthoredPath } from '../map/pathData';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { UnderlayBlendSettings } from '../terrain/underlayBlend';
 import {
@@ -100,6 +101,7 @@ import { applyCliffBrush, createDefaultCliffSettings, type CliffSettings } from 
 import {
   EditorHistory,
   TerrainStrokeRecorder,
+  applyTerrainTransaction,
   createTerrainTransactionCommand,
   isTerrainTransactionEmpty,
   type TerrainTransaction,
@@ -118,6 +120,13 @@ import {
   type TilePoint,
 } from './multiSelect';
 import { arrangements, planArrangement, type Arrangement } from './placementArrangement';
+import {
+  nearestSegment, pathCurve, pathDefaults, pathLabels, PathPlanningError,
+  type PathPoint, type PathSettings,
+} from './pathTool';
+import { planPathProps } from './pathProps';
+import { preparePathTerrain, withoutPath } from './pathEdit';
+import { pathPreviewEdges } from './pathPreview';
 import { copyPlacements, planPaste, type PlacementClipboard } from './placementClipboard';
 import {
   applyGradeStroke,
@@ -130,7 +139,7 @@ import {
   type SculptSettings,
 } from './sculptKernel';
 
-export type ActiveToolId = 'SCULPT' | 'PAINT' | 'CLIFF' | 'LIQUID' | 'ASSET' | 'LIGHT' | 'MEASURE' | 'ORBIT';
+export type ActiveToolId = 'SCULPT' | 'PAINT' | 'CLIFF' | 'LIQUID' | 'ASSET' | 'LIGHT' | 'MEASURE' | 'ORBIT' | 'PATH';
 export type PaintLayer = 'UNDERLAY' | 'OVERLAY' | 'ERASE_OVERLAY';
 export type AssetSubMode = 'place' | 'select' | 'replace';
 export type CliffSubMode = 'cliff' | 'hole' | 'shadow';
@@ -254,6 +263,14 @@ export class ToolController {
   saveTarget: MapSaveTarget | null = null;
 
   activeTool: ActiveToolId = 'SCULPT';
+  path = pathDefaults('stone');
+  pathPoints: readonly PathPoint[] = [];
+  pathMode: 'draw' | 'select' = 'draw';
+  paths: readonly AuthoredPath[] = [];
+  selectedPath: AuthoredPath | null = null;
+  pathPointIndex = -1;
+  private draggingPathPoint = false;
+  applyingPath = false;
   readonly sculpt: SculptSettings = createDefaultSculptSettings();
   readonly paint: PaintSettings = {
     layer: 'UNDERLAY',
@@ -811,6 +828,9 @@ export class ToolController {
   /** Switches active editing & viewing layer between intact Surface terrain and subterranean Interior terrain. */
   setActiveLayer(layer: MapLayerId): void {
     if (this.activeLayer === layer) return;
+    this.lastHoverHit = null;
+    this.lastHoverRay = null;
+    this.resetPathDraft();
     this.finishActiveTerrainStroke(false);
     const prevOffset = this.activeLayerOffsetY;
     this.activeLayer = layer;
@@ -1060,6 +1080,7 @@ export class ToolController {
       interiorGrid: this.interiorGrid,
       interiorDepthFeet: this.interiorDepthFeet,
       liquids: this.liquids.serializeSurfaces(),
+      paths: remapPathProps(this.paths, new Map(this.assets.placedAssets.map((p, i) => [p.id, i]))),
       props: this.assets.serializePlacedProps(),
       lights: this.lighting.serializeCustomLights(),
       shadingMode: this.surfaceRenderer.currentShadingMode,
@@ -1085,6 +1106,9 @@ export class ToolController {
   }
 
   private resetTransientSessionState(): void {
+    this.resetPathDraft();
+    this.paths = [];
+    this.pathMode = 'draw';
     this.groupPivot = 'median';
     this.cancelGroupPivotPick();
     this.lastArrangement = null;
@@ -1212,6 +1236,7 @@ export class ToolController {
     this.syncLayerVisibility();
 
     const { loaded, missing } = await this.assets.loadSerializedProps(doc.props);
+    this.paths = remapPathProps(doc.paths ?? [], new Map(this.assets.placedAssets.map(p => [p.docPropIndex, p.id])));
     this.scene.configureForMap(nextSurface.width, nextSurface.length);
     this.lighting.setMapBounds(nextSurface.width, nextSurface.length);
     this.lighting.loadSettings(doc.settings.lighting);
@@ -1222,6 +1247,10 @@ export class ToolController {
   }
 
   setActiveTool(tool: ActiveToolId): void {
+    if (this.activeTool === 'PATH' && tool !== 'PATH') {
+      this.resetPathDraft();
+      this.renderer.setBrushPreview([], []);
+    }
     this.finishActiveTerrainStroke(false);
     this.activeTool = tool;
     this.scene.setLeftButtonOrbitMode(
@@ -2117,6 +2146,7 @@ export class ToolController {
 
   private hasActivePointerDrag(): boolean {
     return (
+      this.draggingPathPoint ||
       this.isLeftDragging ||
       this.draggingPlacedProp ||
       this.draggingCustomLight ||
@@ -2168,7 +2198,8 @@ export class ToolController {
       this.lastHoverRay = null;
       this.emitHover(null);
       this.assets.hideGhostPreview();
-      this.renderer.setBrushPreview([], []);
+      if (this.activeTool === 'PATH') this.updatePreview(null);
+      else this.renderer.setBrushPreview([], []);
       if (this.hoveredLiquidEdge !== null || this.liquidPreviewRect !== null || this.activeLiquidSnapLines.length > 0) {
         this.hoveredLiquidEdge = null;
         this.liquidPreviewRect = null;
@@ -2188,9 +2219,15 @@ export class ToolController {
       this.cursor = { x: e.clientX, y: e.clientY };
       const ray = this.scene.clientPointToRay(e.clientX, e.clientY);
       const hit = this.pickTerrainForActiveTool(ray);
+      const previous = this.lastHoverHit;
       this.lastHoverRay = ray;
       this.lastHoverHit = hit;
       this.emitHover(hit);
+
+      if (this.activeTool === 'PATH') {
+        this.movePathCursor(previous, hit);
+        return;
+      }
 
       if (this.activeTool === 'LIQUID') {
         this.handleLiquidPointerMove(ray, hit);
@@ -2393,6 +2430,11 @@ export class ToolController {
       this.lastHoverRay = ray;
       this.lastHoverHit = hit;
 
+      if (this.activeTool === 'PATH') {
+        if (hit && !this.applyingPath) this.pathPointerDown(hit, e);
+        return;
+      }
+
       if (this.activeTool === 'LIGHT') {
         if (this.lightTool.subMode === 'place') {
           if (!hit) return;
@@ -2491,6 +2533,10 @@ export class ToolController {
     }, { signal });
 
     const endStroke = (e?: PointerEvent): void => {
+      if (this.draggingPathPoint) {
+        this.draggingPathPoint = false;
+        this.onStateChange?.();
+      }
       if (e) {
         this.releaseCapturedPointer(e.pointerId);
       } else {
@@ -2658,6 +2704,13 @@ export class ToolController {
       if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
+      if (this.activeTool === 'PATH' && ['Escape', 'Backspace', 'Enter', 'NumpadEnter'].includes(e.code)) {
+        e.preventDefault();
+        if (e.code === 'Escape') this.setPathMode(this.pathMode);
+        else if (e.code === 'Backspace') this.removePathPoint();
+        else if (!e.repeat) void this.applyPath();
+        return;
+      }
       if (e.code === 'Escape' && this.pickingGroupPivot) {
         this.setGroupPivot(this.groupPivot);
         return;
@@ -2728,6 +2781,8 @@ export class ToolController {
         this.setActiveTool('MEASURE');
       } else if (e.code === 'Digit8') {
         this.setActiveTool('ORBIT');
+      } else if (e.code === 'Digit9') {
+        this.setActiveTool('PATH');
       }
     }, { signal });
   }
@@ -2815,6 +2870,11 @@ export class ToolController {
   }
 
   private handleDrag(hit: TerrainPickHit, e: PointerEvent): void {
+    // Paint is discrete. Throttling by time can lose the last tile on a quick drag.
+    if (this.activeTool === 'PAINT') {
+      if (this.lastPaintTile?.tx !== hit.tileX || this.lastPaintTile.tz !== hit.tileZ) this.stampPaint(hit);
+      return;
+    }
     const now = performance.now();
     if (now - this.lastStampTime < 22) return;
     this.lastStampTime = now;
@@ -2851,8 +2911,6 @@ export class ToolController {
       } else {
         this.stampSculpt(hit, e.shiftKey);
       }
-    } else if (this.activeTool === 'PAINT') {
-      this.stampPaint(hit);
     } else if (this.activeTool === 'CLIFF') {
       if (this.cliffSubMode === 'hole') {
         this.stampHoleBrush(hit, e.shiftKey);
@@ -2955,6 +3013,226 @@ export class ToolController {
       }
     }
     this.renderer.syncDirtyChunks();
+  }
+
+
+  private resetPathDraft(): void {
+    if (this.draggingPathPoint) this.releaseCapturedPointer();
+    this.draggingPathPoint = false;
+    this.pathPointIndex = -1;
+    this.selectedPath = null;
+    this.pathPoints = [];
+  }
+
+  /** The camera can still be panning or zooming after the last pointer event. */
+  syncPathCursor(): void {
+    if (this.activeTool !== 'PATH' || !this.cursor || (this.pathMode === 'select' && !this.draggingPathPoint)) return;
+    const ray = this.scene.clientPointToRay(this.cursor.x, this.cursor.y);
+    const last = this.lastHoverRay;
+    if (last && last.originX === ray.originX && last.originY === ray.originY && last.originZ === ray.originZ &&
+        last.dirX === ray.dirX && last.dirY === ray.dirY && last.dirZ === ray.dirZ) return;
+    const previous = this.lastHoverHit;
+    this.lastHoverRay = ray;
+    this.lastHoverHit = this.pickTerrainForActiveTool(ray);
+    this.movePathCursor(previous, this.lastHoverHit);
+  }
+
+  private movePathCursor(previous: TerrainPickHit | null, hit: TerrainPickHit | null): void {
+    if (hit?.tileX === previous?.tileX && hit?.tileZ === previous?.tileZ) return;
+    if (this.draggingPathPoint && hit && this.pathPointIndex >= 0) {
+      this.pathPoints = this.pathPoints.with(this.pathPointIndex, { x: hit.tileX + 0.5, z: hit.tileZ + 0.5 });
+    } else if (this.pathMode === 'select') return;
+    this.previewPath(hit);
+  }
+
+  setPathMode(mode: 'draw' | 'select'): void {
+    this.resetPathDraft();
+    this.pathMode = mode;
+    this.updatePreview(this.lastHoverHit);
+    this.onStateChange?.();
+  }
+
+  selectPath(path: AuthoredPath | null): void {
+    this.resetPathDraft();
+    this.pathMode = 'select';
+    if (path?.layer === this.activeLayer && this.paths.includes(path)) {
+      this.selectedPath = path;
+      this.path = { ...path.settings };
+      this.pathPoints = path.points;
+    }
+    this.updatePreview(null);
+    this.onStateChange?.();
+  }
+
+  setPathPoints(points: readonly PathPoint[]): void {
+    this.pathPoints = points;
+    this.pathPointIndex = -1;
+    this.updatePreview(this.lastHoverHit);
+    this.onStateChange?.();
+  }
+
+  removePathPoint(): void {
+    if (!this.pathPoints.length || (this.selectedPath && this.pathPoints.length <= 2)) return;
+    const index = this.pathPointIndex >= 0 ? this.pathPointIndex : this.pathPoints.length - 1;
+    this.setPathPoints(this.pathPoints.filter((_, i) => i !== index));
+  }
+
+  setPathSettings(settings: PathSettings, notify = true): void {
+    this.path = settings;
+    this.updatePreview(this.lastHoverHit);
+    if (notify) this.onStateChange?.();
+  }
+
+  private pathPointerDown(hit: TerrainPickHit, event: PointerEvent): void {
+    const point = { x: hit.tileX + 0.5, z: hit.tileZ + 0.5 };
+    if (this.pathMode === 'draw') {
+      const last = this.pathPoints.at(-1);
+      if (last?.x !== point.x || last.z !== point.z) this.setPathPoints([...this.pathPoints, point]);
+      return;
+    }
+    if (this.selectedPath) {
+      const index = this.pathPoints.findIndex(p => p.x === point.x && p.z === point.z);
+      if (index >= 0) {
+        this.pathPointIndex = index;
+        this.draggingPathPoint = true;
+        this.capturePointer(event.pointerId);
+        this.previewPath(hit);
+        this.onStateChange?.();
+        return;
+      }
+      if (event.shiftKey) {
+        const nearest = nearestSegment(this.pathPoints, point.x, point.z);
+        this.setPathPoints(this.pathPoints.toSpliced(nearest.index + 1, 0, point));
+        return;
+      }
+    }
+    let best: AuthoredPath | null = null;
+    let closest = Infinity;
+    for (const path of this.paths) {
+      if (path.layer !== this.activeLayer) continue;
+      const curve = pathCurve(path.points, path.settings.rounded);
+      const d = nearestSegment(curve, hit.tileFloatX, hit.tileFloatZ).distance;
+      if (d <= Math.max(0.8, path.settings.width / 2) && d <= closest) {
+        best = path;
+        closest = d;
+      }
+    }
+    if (best !== this.selectedPath) this.selectPath(best);
+  }
+
+  private previewPath(hit: TerrainPickHit | null): void {
+    const points = [...this.pathPoints];
+    if (this.pathMode === 'draw' && hit && !this.applyingPath &&
+        (points.at(-1)?.x !== hit.tileX + 0.5 || points.at(-1)?.z !== hit.tileZ + 0.5)) {
+      points.push({ x: hit.tileX + 0.5, z: hit.tileZ + 0.5 });
+    }
+    if (!points.length) {
+      this.renderer.setBrushPreview([], []);
+      return;
+    }
+    const curve = pathCurve(points, this.path.rounded);
+    const markers: BrushMarker[] = points.map(({ x, z }, i) => ({
+      x: x * TILE_SIZE_METERS, z: z * TILE_SIZE_METERS,
+      y: this.grid.sampleHeightAtTileCoord(x, z) * METERS_PER_HEIGHT_UNIT,
+      weight: 1, color: i === this.pathPointIndex ? [0.2, 1, 1] :
+        i === this.pathPoints.length ? [1, 1, 1] : [1, 0.75, 0.16],
+    }));
+    const base = this.selectedPath ? withoutPath(this.grid, this.paths, this.selectedPath).base : this.grid;
+    const edges = pathPreviewEdges(base, curve, this.path, this.activeLayer, this.assets, this.selectedPath?.props ?? []);
+    this.renderer.setBrushPreview(markers, [], edges, [], true);
+  }
+
+  async applyPath(deleting = false): Promise<void> {
+    const { path: settings, pathPoints: points, activeLayer: layer, grid, renderer, selectedPath: old, paths } = this;
+    if (this.activeTool !== 'PATH' || points.length < 2 || this.applyingPath || (deleting && !old)) return;
+    const curve = pathCurve(points, settings.rounded);
+    if (!deleting && curve.length < 2) return;
+    const catalog = this.assets.entries;
+    const revision = this.history.currentRevision;
+    const valid = () => !this.eventAbort.signal.aborted && this.grid === grid && this.pathPoints === points &&
+      this.path === settings && this.assets.entries === catalog && this.history.currentRevision === revision;
+    this.applyingPath = true;
+    this.onStateChange?.();
+    try {
+      const { base, remaining, result, change, ownedTiles } = preparePathTerrain(grid, paths, old, curve, settings, deleting);
+      const previousProps = this.snapshotPropsByIds(old?.props ?? []).filter(p => p.layer === layer);
+      const previousWater = (old?.water ?? []).flatMap(id => {
+        const s = this.liquids.getById(id);
+        return s?.layer === layer ? [{ ...s }] : [];
+      });
+      const plan = deleting ? [] : planPathProps(base, curve, settings, layer, catalog,
+        this.assets.getPlacedForLayer(layer).filter(p => !old?.props.includes(p.id)));
+      const water: LiquidSurface[] = (result?.water ?? []).map(rect => ({
+        ...rect, layer, id: this.liquids.allocateId(), preset: 'clear_water',
+      }));
+      if (!old && !plan.length && !water.length && (!change || isTerrainTransactionEmpty(change))) {
+        this.onAssetMessage?.('O traçado não altera esta camada.');
+        return;
+      }
+      // The old route remains live until the replacement models have all loaded.
+      const placed = plan.length ? await this.assets.placePropGroup(plan, valid) : [];
+      if (plan.length && !placed.length) return;
+      const snapshots = plan.map((prop, i) => ({ ...prop, id: placed[i]!.id }));
+      const next: AuthoredPath = {
+        settings: { ...settings }, points, layer, heights: result?.terrain.heights ?? [], tiles: ownedTiles,
+        props: snapshots.map(p => p.id), water: water.map(s => s.id),
+      };
+      const after = deleting ? remaining : [...remaining, next];
+      const refresh = () => {
+        if (change) {
+          renderer.syncDirtyChunks();
+          this.liquids.refreshDepths(layer);
+          this.assets.reseatAllOnTerrain(layer);
+        }
+        this.syncDynamicLights();
+        this.scene.fitSunShadows();
+        this.refreshSelectionRing();
+        this.refreshLiquidOverlay();
+      };
+      const swap = (undo: boolean) => {
+        const incoming = undo ? previousWater : water;
+        const outgoing = undo ? water : previousWater;
+        try {
+          if (change) applyTerrainTransaction(grid, change, undo ? 'undo' : 'redo');
+          for (const surface of incoming) this.liquids.addSurface({ ...surface });
+        } catch (error) {
+          for (const surface of incoming) this.liquids.removeSurface(surface.id);
+          if (change) applyTerrainTransaction(grid, change, undo ? 'redo' : 'undo');
+          for (const p of undo ? previousProps : snapshots) this.assets.removeById(p.id);
+          refresh();
+          throw error;
+        }
+        for (const p of undo ? snapshots : previousProps) this.assets.removeById(p.id);
+        for (const surface of outgoing) {
+          this.liquids.removeSurface(surface.id);
+          if (this.liquidTool.selectedLiquidId === surface.id) this.liquidTool.selectedLiquidId = null;
+        }
+        this.paths = undo ? paths : after;
+        this.resetPathDraft();
+        refresh();
+        if (this.activeTool === 'PATH') this.previewPath(null);
+      };
+      swap(false);
+      this.editorHistory.push({
+        label: pathLabels[settings.preset],
+        undo: async () => {
+          if (previousProps.length) await this.assets.placePropGroup(previousProps);
+          swap(true);
+        },
+        redo: async () => {
+          if (snapshots.length) await this.assets.placePropGroup(snapshots);
+          swap(false);
+        },
+      });
+    } catch (error) {
+      this.onAssetMessage?.(error instanceof PathPlanningError ? error.message : 'Não foi possível aplicar o traçado.', true);
+    } finally {
+      this.applyingPath = false;
+      if (!this.eventAbort.signal.aborted) {
+        this.updatePreview(this.lastHoverHit);
+        this.onStateChange?.();
+      }
+    }
   }
 
   private stampPaint(hit: TerrainPickHit): void {
@@ -3276,6 +3554,10 @@ export class ToolController {
   }
 
   private updatePreview(hit: TerrainPickHit | null, ray: Ray3 | null = this.lastHoverRay): void {
+    if (this.activeTool === 'PATH') {
+      this.previewPath(hit);
+      return;
+    }
     if (this.activeTool === 'ORBIT' || this.activeTool === 'MEASURE' || this.activeTool === 'LIGHT') {
       this.renderer.setBrushPreview([], []);
       this.assets.hideGhostPreview();

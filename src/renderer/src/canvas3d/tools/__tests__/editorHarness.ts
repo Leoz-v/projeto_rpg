@@ -9,6 +9,7 @@ import {
 } from '../../render/lightingSystem';
 import type { AssetManager, PlacedAsset, WorldLabAssetEntry } from '../../render/assetManager';
 import { ToolController } from '../toolController';
+import type { LiquidRenderer } from '../../render/liquidRenderer';
 
 export function makeLightingHost(): LightingSceneHost {
   return {
@@ -68,7 +69,7 @@ export function makePropEntry(key = 'prop.crate'): WorldLabAssetEntry {
   };
 }
 
-export function createHarness(assetManager?: AssetManager, surfaceGrid = new TerrainGrid(16, 16)): {
+export function createHarness(assetManager?: AssetManager, surfaceGrid = new TerrainGrid(16, 16), liquidRenderer?: LiquidRenderer): {
   controller: ToolController;
   canvas: ReturnType<typeof makeFakeCanvas>;
   surfaceRenderer: { setBrushPreview: Mock };
@@ -204,7 +205,7 @@ export function createHarness(assetManager?: AssetManager, surfaceGrid = new Ter
     scene as never,
     surfaceRenderer as never,
     interiorRenderer as never,
-    liquids as never,
+    liquidRenderer ?? (liquids as never),
     assetManager ?? (assets as never),
     lighting,
   );
