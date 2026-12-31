@@ -68,7 +68,9 @@ import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { TokenGlide } from './token-glide';
 import { fitMarks, MarkTextures, tokenTitle, type TokenMark } from './token-marks';
 import { calculateTokenScatterOffsets } from './token-scatter';
-import { coveredLabels, splitTokenName } from './token-names';
+import {
+  coveredLabels, fitTokenNameLabel, splitTokenName, TOKEN_INITIAL_FONT, TOKEN_MIN_NAME_PX, TOKEN_NAME_FONT, TOKEN_NAME_FONT_SIZE,
+} from './token-names';
 import { VisionLightingFilter } from './vision-filter';
 import { CombatFx, type FxAnchor } from './combat-fx';
 import { visibleFx, type CombatFxEvent } from './combat-fx-events';
@@ -211,9 +213,6 @@ const COLORS = {
 
 const ZOOM_SPEED = 0.0015;
 const HEALTH_BAR_HEIGHT = 13;
-const NAME_FONT_SIZE = 23;
-/** Abaixo disto na tela o nome não se lê: some, menos no selecionado e no da vez, que crescem até aqui. */
-const MIN_NAME_PX = 10;
 const MARK_SIZE = 35;
 const MARK_GAP = 2;
 const TEMP_HP_COLOR = 0x6fb6ff;
@@ -929,10 +928,10 @@ export class MapStage {
 
   /** Nome legível: some com o mapa afastado, menos no token selecionado e no da vez. */
   private updateNameLabel(id: string, view: TokenView): void {
-    const size = NAME_FONT_SIZE * this.camera.zoom;
+    const size = TOKEN_NAME_FONT_SIZE * this.camera.zoom;
     const important = view.selection.visible || view.turn.visible;
-    view.nameLabel.visible = view.nameAllowed && (size >= MIN_NAME_PX || important) && (important || !this.coveredNames.has(id));
-    view.nameLabel.scale.set(view.nameScale * Math.max(1, MIN_NAME_PX / size));
+    view.nameLabel.visible = view.nameAllowed && (size >= TOKEN_MIN_NAME_PX || important) && (important || !this.coveredNames.has(id));
+    view.nameLabel.scale.set(view.nameScale * Math.max(1, TOKEN_MIN_NAME_PX / size));
   }
 
   /** O Host recusou o movimento: o token volta para onde o estado diz. */
@@ -1258,7 +1257,7 @@ export class MapStage {
     body.position.set(radius, radius);
 
     const imprecise = token.detectionLevel === 'imprecise';
-    const { mark, number, stem } = splitTokenName(token.name);
+    const { mark } = splitTokenName(token.name);
     const look = (imprecise ? undefined : token.look) ?? DEFAULT_TOKEN_LOOK;
     const color = imprecise ? 0x334155 : look.color !== null ? Number.parseInt(look.color.slice(1), 16)
       : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
@@ -1369,7 +1368,7 @@ export class MapStage {
       }
       const initial = new Text({
         text: mark,
-        style: { fill: 0xfff5df, fontSize: side * 0.48, fontFamily: 'Girassol', stroke: { color: COLORS.outline, width: side * 0.035 } },
+        style: { fill: 0xfff5df, fontSize: side * 0.48, fontFamily: TOKEN_INITIAL_FONT, stroke: { color: COLORS.outline, width: side * 0.035 } },
         resolution: 2,
       });
       initial.anchor.set(0.5);
@@ -1425,18 +1424,10 @@ export class MapStage {
 
     const label = new Text({
       text: token.hidden ? `${token.name} (oculto)` : token.name,
-      style: { fill: COLORS.label, fontSize: NAME_FONT_SIZE, fontFamily: 'Signika Negative', stroke: { color: COLORS.background, width: 6 } },
+      style: { fill: COLORS.label, fontSize: TOKEN_NAME_FONT_SIZE, fontFamily: TOKEN_NAME_FONT, stroke: { color: COLORS.background, width: 6 } },
       resolution: 2,
     });
-    if (label.width > side - 4) {
-      const suffix = number ? ` ${number}` : '';
-      const prefix = Array.from(stem).slice(0, Math.max(2, Math.floor(side / 13) - suffix.length));
-      do {
-        prefix.pop();
-        label.text = `${prefix.join('')}…${suffix}${token.hidden ? ' (oculto)' : ''}`;
-      } while (prefix.length > 1 && label.width > side - 4);
-      if (label.width > side - 4) label.scale.set((side - 4) / label.width);
-    }
+    fitTokenNameLabel(label, token.name, token.hidden, side);
     if (token.hidden) label.alpha = 0.7;
     label.anchor.set(0.5, 0);
     label.position.set(radius, side + 4 + HEALTH_BAR_HEIGHT + 4);

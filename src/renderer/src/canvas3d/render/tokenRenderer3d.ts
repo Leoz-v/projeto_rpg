@@ -11,7 +11,7 @@ import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-m
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
 import type { MapHudEvents } from '../../canvas/map-hud';
 import { allowsMapShortcut } from '../../canvas/map-keyboard';
-import { stepRotation, toggleSelection } from '../../canvas/geometry';
+import { stepRotation, toggleSelection, tokenSide } from '../../canvas/geometry';
 import { type Health, healthColor, LOST_HP_COLOR } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
@@ -22,7 +22,11 @@ import {
 } from '../../canvas/token-indicators';
 import { TokenGlide } from '../../canvas/token-glide';
 import { fitMarks, MarkTextures, tokenTitle } from '../../canvas/token-marks';
-import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
+import {
+  coveredScreenLabels, fitTokenNameLabel, resolveTokenNameLabel, splitTokenName,
+  TOKEN_INITIAL_FONT, TOKEN_MIN_NAME_PX, TOKEN_NAME_FONT, TOKEN_NAME_FONT_SIZE,
+} from '../../canvas/token-names';
+import { calculateTokenScatterOffsets, type Rect } from '../../canvas/token-scatter';
 import { mapMoveDirection } from '../../canvas/token-movement';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
@@ -116,6 +120,9 @@ interface Token3dEntry {
   /** HUD 2D projetada na tela (nome, PV, condições, elevação). */
   hud: Container;
   nameLabel: Text;
+  /** Redução do nome para caber na largura do token em unidades do mundo. */
+  nameScale: number;
+  nameAllowed: boolean;
   /** Ícones de condições e efeitos, centrados acima do token. */
   marks: Container;
   marksSig: string;
@@ -129,13 +136,6 @@ interface Token3dEntry {
   worldZ: number;
   groundY: number;
   sideMeters: number;
-}
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
 }
 
 /** Carrega uma imagem do `AssetStore` por `<img>` (respeitando CSP). */
@@ -158,7 +158,7 @@ function loadTokenImage(sha256: string): Promise<HTMLImageElement | null> {
  * 0393 e 0394), com marcas de oculto e morto. `span` diz quanto a arte passa da
  * área do token: o plano cresce na mesma proporção, para não cortá-la.
  */
-function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, look: TokenLook, flags: { hidden: boolean; dead: boolean }): { texture: Texture; span: number; kind: TokenArtworkKind } {
+function createMedallionTexture(name: string, fillCss: string, img: HTMLImageElement | null, look: TokenLook, flags: { hidden: boolean; dead: boolean; imprecise?: boolean }): { texture: Texture; span: number; kind: TokenArtworkKind } {
   const kind = img ? resolveArtworkKind(look, img) : 'portrait';
   const span = artworkSpan(kind, look);
   const canvas = document.createElement('canvas');
@@ -176,11 +176,54 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
     paintTokenArtwork(ctx, ARTWORK_SIZE, { look, kind, image: img, accent: fillCss, ink: flags.hidden ? '#a799ff' : COLORS.outline });
     ctx.filter = 'none';
     if (!img) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `700 ${ARTWORK_UNIT * 84}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(initialsOf(name), half, half + ARTWORK_UNIT * 4);
+      if (flags.imprecise) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = `700 ${ARTWORK_SIZE * 0.45}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', half, half);
+      } else if (!flags.dead) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(half, half, half * 0.89, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 227, 172, 0.8)';
+        ctx.lineWidth = ARTWORK_SIZE * 0.022;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(half, half, half * 0.76, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(20, 18, 28, 0.33)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 227, 172, 0.6)';
+        ctx.lineWidth = ARTWORK_SIZE * 0.012;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffe3ac';
+        for (const direction of [-1, 1]) {
+          ctx.beginPath();
+          ctx.arc(half * (1 + direction * 0.82), half, ARTWORK_SIZE * 0.027, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const { mark } = splitTokenName(name);
+        ctx.font = `${ARTWORK_SIZE * 0.48}px '${TOKEN_INITIAL_FONT}', Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const maxMarkWidth = ARTWORK_SIZE * 0.64;
+        const measured = ctx.measureText(mark).width;
+        ctx.translate(half, half);
+        if (measured > maxMarkWidth && measured > 0) {
+          const scale = maxMarkWidth / measured;
+          ctx.scale(scale, scale);
+        }
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = ARTWORK_SIZE * 0.035;
+        ctx.strokeStyle = COLORS.outline;
+        ctx.strokeText(mark, 0, 0);
+        ctx.fillStyle = '#fff5df';
+        ctx.fillText(mark, 0, 0);
+        ctx.restore();
+      }
     }
     ctx.restore();
 
@@ -516,6 +559,24 @@ export class TokenRenderer3d {
 
     this.lastViewMode = this.sceneMgr.viewMode;
     this.attachPointerListeners();
+    const fonts: FontFaceSet | undefined = typeof document !== 'undefined' ? document.fonts : undefined;
+    if (fonts) {
+      void fonts.ready.then(() => {
+        if (this.destroyed) return;
+        for (const entry of this.entries.values()) {
+          if (entry.token.image !== null || entry.token.detectionLevel === 'imprecise') continue;
+          const look = entry.token.look ?? DEFAULT_TOKEN_LOOK;
+          const fillCss = look.color !== null ? look.color : entry.token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+          const flags = { hidden: entry.token.hidden, dead: this.sceneState.isDead(entry.token), imprecise: false };
+          const { texture: nextTex } = createMedallionTexture(entry.token.name, fillCss, null, look, flags);
+          const prevTex = entry.medallionTex;
+          entry.medallionTex = nextTex;
+          entry.topDownMat.textures.baseColor = nextTex;
+          entry.standMat.textures.baseColor = nextTex;
+          prevTex.destroy(true);
+        }
+      });
+    }
   }
 
   /** Habilita ou pausa a seleção e o arrasto de tokens (ex.: durante o uso da régua). */
@@ -592,7 +653,7 @@ export class TokenRenderer3d {
       entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
 
       const imprecise = token.detectionLevel === 'imprecise';
-      entry.nameLabel.visible = !imprecise;
+      entry.nameAllowed = !imprecise;
       const marks = imprecise ? [] : scene.marks(token);
       entry.title = imprecise ? '' : tokenTitle(token.name, marks);
       const marksSig = JSON.stringify(marks);
@@ -822,6 +883,10 @@ export class TokenRenderer3d {
     }
 
     const isTopDown = mode === 'top_down';
+    const az = this.sceneMgr.orbit.azimuthAngle;
+    const cosAz = Math.cos(az);
+    const sinAz = Math.sin(az);
+    const projectedLabels: { id: string; entry: Token3dEntry; body: Rect; label: Rect; cellScreenPx: number }[] = [];
     for (const entry of this.entries.values()) {
       // Na ortográfica todos olham na mesma direção; na perspectiva, cada um para a câmera.
       const camera = this.sceneMgr.view.camera.position;
@@ -856,9 +921,42 @@ export class TokenRenderer3d {
       }
       entry.hud.visible = true;
       entry.hpBar.position.set(baseScreen.x, baseScreen.y + 4);
-      entry.nameLabel.position.set(baseScreen.x, baseScreen.y + (entry.hpBar.visible ? HEALTH_BAR_HEIGHT + 8 : 4));
+      const labelY = baseScreen.y + (entry.hpBar.visible ? HEALTH_BAR_HEIGHT + 8 : 4);
+      entry.nameLabel.position.set(baseScreen.x, labelY);
       entry.marks.position.set(topScreen.x, topScreen.y - 4);
       entry.elevLabel.position.set(topScreen.x, topScreen.y - (entry.marks.visible ? MARK_SIZE + 6 : 4));
+
+      const centerScreen = this.sceneMgr.view.worldToScreen({ x: entry.worldX, y: entry.groundY + 0.04, z: entry.worldZ });
+      const rightScreen = this.sceneMgr.view.worldToScreen({
+        x: entry.worldX + cosAz * TILE_SIZE_METERS,
+        y: entry.groundY + 0.04,
+        z: entry.worldZ - sinAz * TILE_SIZE_METERS,
+      });
+      const cellScreenPx = centerScreen && rightScreen ? Math.hypot(rightScreen.x - centerScreen.x, rightScreen.y - centerScreen.y) : 0;
+      const tokenScreenWidth = (entry.sideMeters / TILE_SIZE_METERS) * cellScreenPx;
+      const bodyHeight = Math.max(tokenScreenWidth * 0.5, baseScreen.y - topScreen.y);
+      const labelHeight = Math.max(TOKEN_MIN_NAME_PX, (TOKEN_NAME_FONT_SIZE * cellScreenPx) / WORLD_UNITS_PER_CELL);
+      projectedLabels.push({
+        id: entry.token.id,
+        entry,
+        cellScreenPx,
+        body: { x: baseScreen.x - tokenScreenWidth / 2, y: baseScreen.y - bodyHeight, width: tokenScreenWidth, height: bodyHeight },
+        label: { x: baseScreen.x - tokenScreenWidth / 2, y: labelY, width: tokenScreenWidth, height: labelHeight },
+      });
+    }
+
+    const covered = coveredScreenLabels(projectedLabels);
+    for (const item of projectedLabels) {
+      const important = item.entry.selection.visible || item.entry.turnRing.visible;
+      const state = resolveTokenNameLabel({
+        allowed: item.entry.nameAllowed,
+        important,
+        covered: covered.has(item.id),
+        cellScreenPx: item.cellScreenPx,
+        baseScale: item.entry.nameScale,
+      });
+      item.entry.nameLabel.visible = state.visible;
+      item.entry.nameLabel.scale.set(state.scale);
     }
   }
 
@@ -944,7 +1042,7 @@ export class TokenRenderer3d {
     const imprecise = token.detectionLevel === 'imprecise';
     const look = (imprecise ? undefined : token.look) ?? DEFAULT_TOKEN_LOOK;
     const fillCss = imprecise ? '#334155' : look.color !== null ? look.color : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
-    const flags = { hidden: token.hidden, dead: !imprecise && dead };
+    const flags = { hidden: token.hidden, dead: !imprecise && dead, imprecise };
     const { texture: medallionTex } = createMedallionTexture(imprecise ? '?' : token.name, fillCss, null, look, flags);
     const baseTex = createRingTexture(token.hidden ? '#a799ff' : fillCss, `${fillCss}${token.hidden ? '1c' : '38'}`, 18, !imprecise);
 
@@ -1045,14 +1143,15 @@ export class TokenRenderer3d {
       text: token.hidden ? `${token.name} (oculto)` : token.name,
       style: {
         fill: COLORS.label,
-        fontSize: 12,
-        fontWeight: '600',
-        fontFamily: 'system-ui, sans-serif',
-        stroke: { color: COLORS.background, width: 3 },
+        fontSize: TOKEN_NAME_FONT_SIZE,
+        fontFamily: TOKEN_NAME_FONT,
+        stroke: { color: COLORS.background, width: 6 },
       },
       resolution: 2,
     });
+    const nameScale = fitTokenNameLabel(nameLabel, token.name, token.hidden, tokenSide(token.size));
     nameLabel.anchor.set(0.5, 0);
+    nameLabel.visible = false;
 
     const elevLabel = new Text({
       text: '',
@@ -1099,6 +1198,8 @@ export class TokenRenderer3d {
       baseTex,
       hud,
       nameLabel,
+      nameScale,
+      nameAllowed: !imprecise,
       marks,
       marksSig: '',
       title: '',
