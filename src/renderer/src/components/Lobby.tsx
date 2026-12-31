@@ -171,7 +171,7 @@ function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
       <PlayerKeyDetails value={returningPlayerId} change={setReturningPlayerId} busy={busy} />
       <p>Use o endereço que o mestre enviou para você.</p>
       <label>Endereço do Host
-        <input required placeholder={`100.64.0.7:${DEFAULT_PORT}`} value={address} onChange={(e) => { setAddress(e.target.value); }} />
+        <input required placeholder={`100.64.0.7:${DEFAULT_PORT} ou https://…`} value={address} onChange={(e) => { setAddress(e.target.value); }} />
       </label>
       <label>Seu nome
         <input required maxLength={100} placeholder="Nome do jogador" value={displayName} onChange={(e) => { setDisplayName(e.target.value); }} />

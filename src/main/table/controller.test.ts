@@ -569,15 +569,41 @@ describe('TableController: images', () => {
 });
 
 describe('host address', () => {
-  it('accepts IPv4, names and [IPv6], with or without port', () => {
-    for (const ok of ['100.64.0.7', '100.64.0.7:47820', 'mesa.tail1234.ts.net', '[fd7a:115c::1]:47820']) expect(HostAddressSchema.safeParse(ok).success, ok).toBe(true);
-    for (const bad of ['ws://100.64.0.7', '100.64.0.7/x', 'a b', '', '-mesa']) expect(HostAddressSchema.safeParse(bad).success, bad).toBe(false);
+  it('accepts IPv4, names, [IPv6] and https/wss URLs', () => {
+    for (const ok of [
+      '100.64.0.7',
+      '100.64.0.7:47820',
+      'mesa.tail1234.ts.net',
+      '[fd7a:115c::1]:47820',
+      'https://mesa.trycloudflare.com',
+      'https://mesa.trycloudflare.com/',
+      'wss://mesa.example.com:8443/vtt',
+      'HTTPS://[fd7a:115c::1]:8443/mesa/',
+    ]) expect(HostAddressSchema.safeParse(ok).success, ok).toBe(true);
+    for (const bad of [
+      'ws://100.64.0.7',
+      'http://mesa.trycloudflare.com',
+      '100.64.0.7/x',
+      'https://mesa.trycloudflare.com?a=1',
+      'https://mesa.trycloudflare.com#x',
+      'https://user@mesa.trycloudflare.com',
+      'https://mesa.trycloudflare.com//x',
+      '100.64.0.7:0',
+      '100.64.0.7:70000',
+      'a b',
+      '',
+      '-mesa',
+    ]) expect(HostAddressSchema.safeParse(bad).success, bad).toBe(false);
   });
 
-  it('adds the default port only when missing', () => {
+  it('builds ws:// with default port for bare hosts and wss:// for TLS URLs', () => {
     expect(hostUrl('100.64.0.7')).toBe('ws://100.64.0.7:47820');
     expect(hostUrl('100.64.0.7:5000')).toBe('ws://100.64.0.7:5000');
     expect(hostUrl('[fd7a:115c::1]')).toBe('ws://[fd7a:115c::1]:47820');
+    expect(hostUrl('https://mesa.trycloudflare.com')).toBe('wss://mesa.trycloudflare.com');
+    expect(hostUrl('https://mesa.trycloudflare.com/')).toBe('wss://mesa.trycloudflare.com');
+    expect(hostUrl('wss://mesa.example.com:8443/vtt')).toBe('wss://mesa.example.com:8443/vtt');
+    expect(hostUrl('HTTPS://mesa.example.com/vtt/')).toBe('wss://mesa.example.com/vtt/');
   });
 });
 
