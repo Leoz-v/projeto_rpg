@@ -31,6 +31,13 @@ export function onMapPing(listener: (ping: MapPing) => void): () => void {
   return () => { pingListeners.delete(listener); };
 }
 
+type VoiceEvent = Extract<TableEvent, { kind: 'voice' }>['event'];
+const voiceListeners = new Set<(event: VoiceEvent) => void>();
+export function onVoiceEvent(listener: (event: VoiceEvent) => void): () => void {
+  voiceListeners.add(listener);
+  return () => { voiceListeners.delete(listener); };
+}
+
 const replica = new TableReplica();
 let resyncing = false;
 
@@ -104,6 +111,10 @@ function start(): void {
     // Fora da mesa, o número anunciado ainda conta: `open` percebe o que faltou.
     const applied = event.kind === 'state' || event.kind === 'patch' ? replica.accept(event) : undefined;
     if (snapshot.status !== 'table') return;
+    if (event.kind === 'voice') {
+      for (const listener of voiceListeners) listener(event.event);
+      return;
+    }
     if (event.kind === 'mapPing') {
       const { state } = snapshot.view;
       if (!state.combat && state.activeMapId === event.ping.mapId) {

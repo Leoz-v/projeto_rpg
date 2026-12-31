@@ -7,7 +7,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet, InventoryLine, SpellMaterialStatus } from 'rules-engine';
 import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, LootType, ConsumableType, ConsumableSubtype, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget, SpellEffectPart } from './protocol';
+import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, VoiceCommand, VoiceRoster, VoiceSignal, NpcRollTarget, SpellEffectPart } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
@@ -61,6 +61,8 @@ export const IpcChannel = {
   importAsset: 'assets:import',
   importSound: 'assets:import-sound',
   importModel: 'assets:import-model',
+  voiceCommand: 'voice:command',
+  voiceRoster: 'voice:roster',
   effectTargets: 'compendium:effect-targets',
   save3dMapAsset: 'assets:save-3d-map',
   list3dAssetFolders: 'assets3d:list-folders',
@@ -503,6 +505,7 @@ export interface SyncedTableView extends TableView {
 /** O que acontece na mesa, com o estado completo. À tela chega como `TableFeedEvent`. */
 export type TableEvent =
   | { kind: 'mapPing'; ping: MapPing }
+  | { kind: 'voice'; event: { kind: 'roster'; roster: VoiceRoster } | { kind: 'signal'; signal: VoiceSignal } }
   | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; chatEpoch?: number; persistence?: CampaignPersistence }
   | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
   | { kind: 'closed'; message: string }
@@ -656,6 +659,10 @@ export interface VttApi {
   importSound(): Promise<IpcResult<ImportedSound | null>>;
   /** Escolhe e guarda um modelo GLB para a miniatura de um token (nota 0397). `null` se cancelou. Só o mestre. */
   importModel(): Promise<IpcResult<ImportedModel | null>>;
+  /** Entra, sai, silencia ou repassa um sinal na sala de voz da mesa (nota 0398). */
+  voiceCommand(command: VoiceCommand): Promise<IpcResult<null>>;
+  /** A sala de voz agora, para a tela que acabou de abrir. */
+  voiceRoster(): Promise<IpcResult<VoiceRoster>>;
   /** As magias e armas da campanha que podem ter um efeito próprio. */
   effectTargets(): Promise<IpcResult<EffectTargets>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

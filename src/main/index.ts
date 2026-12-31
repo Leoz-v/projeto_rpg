@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { release } from 'node:os';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION, itemRefName } from 'rules-engine';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW
 import { buildRollTableFile, MAX_ROLL_TABLE_FILE_BYTES, MAX_ROLL_TABLES, readRollTableFile, type RollTableFile, RollTableFileError } from '../shared/roll-tables';
 import { HostTableRequestSchema, JoinTableRequestSchema, WindowDisplayPatchSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema, ItemSchema } from 'rules-engine/schemas';
-import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, MAX_MODEL_BYTES, UuidSchema, type SessionState } from '../shared/protocol';
+import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, MAX_MODEL_BYTES, VoiceCommandSchema, UuidSchema, type SessionState } from '../shared/protocol';
 import { captureConsole, describeError, ErrorLog } from './diagnostics';
 import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
@@ -545,6 +545,11 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     if (table.view()?.info.role !== 'gm') throw new TableError('Só o mestre escolhe miniaturas');
     return importModel(assets);
   });
+  handle(IpcChannel.voiceCommand, (payload) => {
+    table.voiceCommand(parse(VoiceCommandSchema, payload));
+    return null;
+  });
+  handle(IpcChannel.voiceRoster, () => table.voiceRoster());
   handle(IpcChannel.effectTargets, () => effectTargets(getCompendium()));
   handle(IpcChannel.save3dMapAsset, (payload) => {
     const json = parse(z.string().min(2).max(MAX_ASSET_BYTES), payload);
@@ -990,7 +995,16 @@ protocol.registerSchemesAsPrivileged([
   { scheme: VTT_3D_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
+// Voz (nota 0398): quem só ouve, sem microfone, também precisa anunciar o endereço da rede virtual aos outros da mesa.
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
+
 void app.whenReady().then(() => {
+  // A tela só usa o microfone; câmera e captura de tela nunca.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    if (permission === 'display-capture') callback(false);
+    else if (permission === 'media') callback('mediaTypes' in details && details.mediaTypes?.includes('video') !== true);
+    else callback(true);
+  });
   const appDb = openAppDb();
   if (!appDb) {
     app.quit();

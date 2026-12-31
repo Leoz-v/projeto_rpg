@@ -7,7 +7,7 @@ import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { ASSET_CHUNK_BYTES, ClientMessageSchema, HandshakeChallengeSchema, type ClientMessage, defaultMapFog, defaultMapLighting, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
+import { ASSET_CHUNK_BYTES, ClientMessageSchema, HandshakeChallengeSchema, type ClientMessage, defaultMapFog, defaultMapLighting, MAX_FRAME_BYTES, type SessionState, type VoiceCommand, type VoiceRoster, VoiceRosterSchema } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import { AssetStore, sha256Hex } from '../assets';
 import { HostSession } from '../session';
@@ -221,6 +221,38 @@ describe('handshake', () => {
   });
 });
 
+describe('voice', () => {
+  it('sends the room to who arrives, relays signals and clears who drops', async () => {
+    const { url } = await host();
+    const connected = async () => {
+      const playerId = randomUUID();
+      const peer = await raw(url);
+      await rawHandshake(peer.socket, peer.next, playerId);
+      const roster = async (): Promise<VoiceRoster> => {
+        for (;;) {
+          const message = await peer.next();
+          if (message.type === 'VoiceRoster') return VoiceRosterSchema.parse(message.payload);
+        }
+      };
+      const command = (payload: VoiceCommand) => { peer.socket.send(JSON.stringify({ type: 'VoiceCommand', id: randomUUID(), payload })); };
+      return { ...peer, playerId, roster, command };
+    };
+    const ana = await connected();
+    expect((await ana.roster()).members).toEqual([]);
+    ana.command({ action: 'join', muted: false });
+    const session = (await ana.roster()).members[0]?.session ?? '';
+    const bruno = await connected();
+    expect((await bruno.roster()).members).toMatchObject([{ playerId: ana.playerId, audible: false }]);
+    bruno.command({ action: 'join', muted: true });
+    expect((await ana.roster()).members).toHaveLength(2);
+    const data = { kind: 'description', type: 'offer', sdp: 'v=0' } as const;
+    bruno.command({ action: 'signal', to: ana.playerId, session, data });
+    expect(await ana.next()).toMatchObject({ type: 'VoiceSignal', payload: { from: bruno.playerId, data } });
+    bruno.socket.terminate();
+    expect((await ana.roster()).members).toMatchObject([{ playerId: ana.playerId }]);
+  });
+});
+
 describe('invalid messages', () => {
   it('answers with invalid_message and keeps the connection', async () => {
     const { url } = await host();
@@ -228,6 +260,7 @@ describe('invalid messages', () => {
     await rawHandshake(socket, next);
     await next(); // HandshakeAccept
     await next(); // StateSnapshot
+    await next(); // VoiceRoster
 
     socket.send('isto não é JSON');
     expect(await next()).toMatchObject({ type: 'Error', payload: { code: 'invalid_message' } });

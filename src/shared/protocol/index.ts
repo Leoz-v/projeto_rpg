@@ -16,3 +16,4 @@ export * from './item-definitions';
 export * from './content';
 
 export * from './studio-packages';
+export * from './voice';

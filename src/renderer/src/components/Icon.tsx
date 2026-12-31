@@ -53,6 +53,9 @@ const paths = {
   search: 'M11 4a7 7 0 1 0 .01 14A7 7 0 0 0 11 4m5 12 4.5 4.5',
   download: 'M12 3v12m-5-5 5 5 5-5M4 19h16',
   upload: 'M12 15V3m-5 5 5-5 5 5M4 19h16',
+  headset: 'M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v7H5a1 1 0 0 1-1-1ZM20 13h-3v7h2a1 1 0 0 0 1-1ZM20 19q0 3-6 3',
+  microphone: 'M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v4M8 22h8',
+  'microphone-off': 'M9 9v2a3 3 0 0 0 5 2M15 10V5a3 3 0 0 0-6-1M5 11a7 7 0 0 0 11 6M19 11a7 7 0 0 1-1 3M12 18v4M8 22h8M3 3l18 18',
   folder: 'M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
 } as const;
 

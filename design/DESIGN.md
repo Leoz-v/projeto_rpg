@@ -18,6 +18,7 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | Sessão | Consultar participantes e pedidos de rolagem. O anfitrião pode copiar o endereço e exportar a campanha com pacotes ativos | Ambos |
 | Mapa | Alternar visualização, mirar, medir e acessar o menu do token. Em 2D, usar os controles de zoom e enquadramento no canto inferior direito. O mestre coloca gabaritos em Área livre. Ferramentas de edição seguem as permissões do mestre | Ambos |
 | Chat | Responder às pendências, enviar mensagens ou rolar dados | Ambos |
+| Voz | Botão de fone no cabeçalho: entrar e sair, volume de cada pessoa e modo do microfone. O mudo fica ao lado durante a conversa; o mestre também silencia e reserva conversas. Aparelhos e tecla ficam em Opções → VTT → Voz | Ambos |
 | Ajuda | Botão "?" no canto superior direito da tela inicial e da mesa: tutorial completo ou um tópico, que aparece sozinho na primeira visita, e Guias avançados, por ferramenta | Ambos |
 | Janelas abertas | Trazer uma ficha à frente ou restaurá-la pelo cabeçalho | Ambos, quando há janelas abertas |
 

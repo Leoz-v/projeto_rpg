@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NameSchema, Sha256Schema, UuidSchema } from './common';
 import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, MAX_STATE_TRANSFER_BYTES, STATE_CHUNK_BYTES } from './constants';
 import { IntentSchema, MapPingDataSchema } from './intents';
+import { VoiceCommandSchema, VoiceRosterSchema, VoiceSignalSchema } from './voice';
 import { ChatEntrySchema, RoleSchema, SessionStateSchema } from './state';
 
 /** Mensagens WebSocket (docs/network-protocol.md, seção 2). */
@@ -138,6 +139,9 @@ export const AssetUploadChunkSchema = message(
 export const AssetUploadAckSchema = reply('AssetUploadAck', z.strictObject({ sha256: Sha256Schema }));
 export const MapPingSchema = message('MapPing', MapPingDataSchema.extend({ playerId: UuidSchema }));
 export type MapPing = z.infer<typeof MapPingSchema>['payload'];
+export const VoiceCommandMessageSchema = message('VoiceCommand', VoiceCommandSchema);
+export const VoiceRosterMessageSchema = message('VoiceRoster', VoiceRosterSchema);
+export const VoiceSignalMessageSchema = message('VoiceSignal', VoiceSignalSchema);
 export const PingSchema = message('Ping', z.strictObject({ t: z.int().nonnegative() }));
 export const PongSchema = reply('Pong', z.strictObject({ t: z.int().nonnegative() }));
 export const ErrorMessageSchema = message('Error', z.strictObject({ code: ErrorCodeSchema, message: z.string().min(1) }));
@@ -150,6 +154,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   ChatHistoryRequestSchema,
   AssetRequestSchema,
   AssetUploadChunkSchema,
+  VoiceCommandMessageSchema,
   PingSchema,
   PongSchema,
   ErrorMessageSchema,
@@ -173,6 +178,8 @@ export type HostMessage =
   | z.infer<typeof AssetChunkSchema>
   | z.infer<typeof AssetUploadAckSchema>
   | z.infer<typeof MapPingSchema>
+  | z.infer<typeof VoiceRosterMessageSchema>
+  | z.infer<typeof VoiceSignalMessageSchema>
   | z.infer<typeof PingSchema>
   | z.infer<typeof PongSchema>
   | z.infer<typeof ErrorMessageSchema>;
@@ -188,6 +195,8 @@ export const HostMessageSchema: z.ZodType<HostMessage> = z.discriminatedUnion('t
   AssetChunkSchema,
   AssetUploadAckSchema,
   MapPingSchema,
+  VoiceRosterMessageSchema,
+  VoiceSignalMessageSchema,
   PingSchema,
   PongSchema,
   ErrorMessageSchema,

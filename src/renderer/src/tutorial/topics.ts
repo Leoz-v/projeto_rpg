@@ -225,6 +225,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     places: GM,
     steps: [
       { title: 'Endereço da mesa', text: 'Copie o endereço e envie aos jogadores. Na rede virtual, use o endereço dela: no Tailscale, ele começa com 100.', target: '.addresses', needs: { tool: 'session' }, missing: 'O endereço aparece para quem hospeda a mesa.' },
+      { title: 'Conversar por voz', text: 'Entre na voz para falar com a mesa sem outro programa. O microfone abre quando você fala ou com uma tecla. Aqui também ficam o mudo e o volume de cada pessoa.', target: '.voice-menu' },
       { title: 'Quem está na mesa', text: 'Veja quem está conectado. Neste painel você também pede testes ao grupo.', target: '.players', needs: { tool: 'session' } },
       { title: 'Tudo pronto', text: 'Boa sessão! Se surgir uma dúvida, abra a ajuda e escolha o tópico.', target: '.help-button' },
     ],
@@ -236,6 +237,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     icon: 'users',
     places: PLAYER,
     steps: [
+      { title: 'Conversar por voz', text: 'Entre na voz para falar com a mesa sem outro programa. O microfone abre quando você fala ou com uma tecla. Aqui também ficam o mudo e o volume de cada pessoa.', target: '.voice-menu' },
       { title: 'Quem está na mesa', text: 'Veja quem está conectado.', target: '.players', needs: { tool: 'session' } },
       { title: 'Sair da mesa', text: 'Seu personagem fica salvo com o mestre. Para voltar, entre pelo mesmo endereço.', target: '.leave' },
       { title: 'Tudo pronto', text: 'Boa aventura! Se surgir uma dúvida, abra a ajuda e escolha o tópico.', target: '.help-button' },

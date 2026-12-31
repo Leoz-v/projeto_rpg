@@ -17,6 +17,8 @@ import {
   type HandshakeRejectReason,
   type Intent,
   type MapPing,
+  type VoiceCommand,
+  type VoiceRoster,
   MAX_FRAME_BYTES,
   PING_INTERVAL_MS,
   PONG_TIMEOUT_MS,
@@ -26,6 +28,7 @@ import { type AssetDownloadSource, AssetError, sniffVisualMime } from '../assets
 import type { HostSession, IntentOutcome, StateChange } from '../session';
 import { AssetDownloads } from './asset-downloads';
 import { DOWNLOAD_HIGH_WATER_BYTES, waitForDownloadSocket, writeDownloadFrame } from './download-socket';
+import { type VoiceEvent, VoiceRoom } from './voice-room';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 import { planStateTransfer, STATE_CLOSE } from './state-transfer';
 import { hostUploadBudget, hostUploadRate, PendingUploads, playerUploadRate, uploadChunkBytes, type UploadRate } from './upload-limits';
@@ -52,6 +55,8 @@ export interface HostServerOptions {
   /** Prazos (só os testes mudam). */
   timings?: Partial<{ handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number }>;
   onMapPing?: (ping: MapPing) => void;
+  /** Voz para a tela do mestre, que não passa pela rede. */
+  onVoice?: (event: VoiceEvent) => void;
   packageAssetHashes?: (state: SessionState) => Iterable<string>;
   /** Cada mudança de estado, para a tela do mestre (visão completa). */
   onChange?: (change: StateChange) => void;
@@ -95,11 +100,22 @@ export class HostServer {
   private readonly peers = new Set<Peer>();
   private readonly uploadBudget = hostUploadBudget();
   private readonly uploadRate = hostUploadRate();
+  private readonly voice: VoiceRoom;
   private readonly identityKeys: PlayerIdentityKeys;
   private readonly timings: { handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number };
 
   constructor(private readonly options: HostServerOptions) {
     this.identityKeys = options.identityKeys ?? memoryIdentityKeys();
+    const { session } = options;
+    this.voice = new VoiceRoom({
+      isGm: (id) => session.roleOf(id) === 'gm',
+      audience: () => Object.entries(session.state.players).flatMap(([id, player]) => (player.connected ? [id] : [])),
+      newId: randomUUID,
+      send: (id, event) => {
+        if (session.roleOf(id) === 'gm') options.onVoice?.(event);
+        else for (const peer of this.peers) if (peer.playerId === id) this.sendVoice(peer, event);
+      },
+    });
     this.timings = {
       handshakeMs: options.timings?.handshakeMs ?? HANDSHAKE_TIMEOUT_MS,
       pingIntervalMs: options.timings?.pingIntervalMs ?? PING_INTERVAL_MS,
@@ -143,6 +159,19 @@ export class HostServer {
     if (outcome.mapPing) this.broadcastMapPing(outcome.mapPing);
     if (outcome.change) this.broadcast(outcome.change);
     return outcome;
+  }
+
+  /** Voz: um comando do mestre local ou de um jogador (nota 0398). */
+  voiceCommand(playerId: string, command: VoiceCommand): void {
+    this.voice.command(playerId, command);
+  }
+
+  voiceRoster(playerId: string): VoiceRoster {
+    return this.voice.rosterFor(playerId);
+  }
+
+  private sendVoice(peer: Peer, event: VoiceEvent): void {
+    this.send(peer, event.kind === 'roster' ? { type: 'VoiceRoster', payload: event.roster } : { type: 'VoiceSignal', payload: event.signal });
   }
 
   /** Quantos jogadores remotos já passaram do handshake. */
@@ -200,6 +229,9 @@ export class HostServer {
         return;
       case 'Intent':
         this.intent(peer, peer.playerId, message);
+        return;
+      case 'VoiceCommand':
+        this.voiceCommand(peer.playerId, message.payload);
         return;
       case 'AssetRequest':
         this.sendAsset(peer, message.id, message.payload.sha256);
@@ -411,6 +443,7 @@ export class HostServer {
       payload: { protocolVersion: PROTOCOL_VERSION, hostAppVersion: this.options.appVersion, campaignId: campaign.id, campaignName: campaign.name, role: 'player' },
     });
     this.snapshot(peer, hello.playerId);
+    this.sendVoice(peer, { kind: 'roster', roster: this.voice.rosterFor(hello.playerId) });
     // Os outros recebem a entrada como patch; o novo já a tem no snapshot.
     this.broadcast(change, peer);
   }
@@ -487,6 +520,7 @@ export class HostServer {
     if (peer.playerId === undefined) return;
     const change = this.options.session.disconnect(peer.playerId);
     if (change) this.broadcast(change);
+    this.voice.disconnected(peer.playerId);
   }
 
   /** Manda `Ping` a todos e derruba quem não respondeu dentro do prazo. */

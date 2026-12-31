@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { TableError } from './error';
 import type { Rng } from 'rules-engine';
 import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResultPayload, JoinTableRequest, TableEvent, TableInfo, TableView } from '../../shared/ipc';
-import { type AssetMime, type SessionState, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
+import { type AssetMime, type SessionState, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp, type VoiceCommand, type VoiceRoster } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
 import { sniffVisualMime } from '../assets/store';
@@ -138,6 +138,20 @@ export class TableController {
     }
   }
 
+  /** Voz (nota 0398): o mestre fala com a sala local; o jogador, com o Host. */
+  voiceCommand(command: VoiceCommand): void {
+    const table = this.table;
+    if (!table) throw new TableError('Você não está em uma mesa');
+    if (table.mode === 'host') table.server.voiceCommand(table.info.playerId, command);
+    else table.client.sendVoice(command);
+  }
+
+  voiceRoster(): VoiceRoster {
+    const table = this.table;
+    if (!table) return { members: [], privateWith: null };
+    return table.mode === 'host' ? table.server.voiceRoster(table.info.playerId) : table.client.voiceRoster;
+  }
+
   host(request: HostTableRequest): Promise<TableView> {
     return this.openTable((opening) => this.startHosting(request, opening));
   }
@@ -174,6 +188,10 @@ export class TableController {
         onMapPing: (ping) => {
           const table = this.table;
           if (table?.mode === 'host' && table.session === session && !table.stopped) deps.emit({ kind: 'mapPing', ping });
+        },
+        onVoice: (event) => {
+          const table = this.table;
+          if (table?.mode === 'host' && table.session === session && !table.stopped) deps.emit({ kind: 'voice', event });
         },
         // Salva e avisa a tela (o mestre vê o estado completo). Depois de encerrar, as quedas dos jogadores são ignoradas.
         onChange: (change) => {
@@ -319,6 +337,10 @@ export class TableController {
         onMapPing: (ping) => {
           const table = this.table;
           if (table?.mode === 'player' && table.client === client) deps.emit({ kind: 'mapPing', ping });
+        },
+        onVoice: (event) => {
+          const table = this.table;
+          if (table?.mode === 'player' && table.client === client) deps.emit({ kind: 'voice', event });
         },
         onAccepted: () => { deps.emit({ kind: 'connecting' }); },
         onAssetProgress: (sha256, received, total) => {
