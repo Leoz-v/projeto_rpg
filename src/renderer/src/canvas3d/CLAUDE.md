@@ -6,3 +6,4 @@ Motor e editor de mapas 3D (`@pixi/3d`): terreno, líquidos, props, iluminação
 - O Estúdio 3D usa rótulos pt-BR para materiais, formas, líquidos, modelos distribuídos e mensagens; a busca mantém os nomes originais e aceita termos em português sem acentos. Chaves e valores internos não são traduzidos (nota 0366).
 - Geometria usada pelo Host: nota 0245, no guia do main. Efeitos nativos em 3D: nota 0380, no guia do renderer.
 - Sem aceleração de vídeo (`softwareRendering.ts`), as cenas abrem sem oclusão de ambiente nem suavização. A cena redesenha o tempo todo, então um efeito novo por quadro pesa mesmo com ela parada (nota 0388).
+- No editor, Ctrl+C copia os objetos selecionados e Ctrl+V usa a seleção principal como âncora no cursor da camada ativa. Valide e carregue o grupo inteiro antes de inserir as cópias com novos IDs e registrar uma única ação no histórico (nota 0391).

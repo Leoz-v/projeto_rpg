@@ -7,7 +7,7 @@ import {
   LightingManager,
   type LightingSceneHost,
 } from '../../render/lightingSystem';
-import type { PlacedAsset, WorldLabAssetEntry } from '../../render/assetManager';
+import type { AssetManager, PlacedAsset, WorldLabAssetEntry } from '../../render/assetManager';
 import { ToolController } from '../toolController';
 
 export function makeLightingHost(): LightingSceneHost {
@@ -68,7 +68,7 @@ export function makePropEntry(key = 'prop.crate'): WorldLabAssetEntry {
   };
 }
 
-export function createHarness(): {
+export function createHarness(assetManager?: AssetManager): {
   controller: ToolController;
   canvas: ReturnType<typeof makeFakeCanvas>;
   surfaceRenderer: { setBrushPreview: Mock };
@@ -206,7 +206,7 @@ export function createHarness(): {
     surfaceRenderer as never,
     interiorRenderer as never,
     liquids as never,
-    assets as never,
+    assetManager ?? (assets as never),
     lighting,
   );
 

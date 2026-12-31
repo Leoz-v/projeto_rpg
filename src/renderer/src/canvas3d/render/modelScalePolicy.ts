@@ -382,14 +382,15 @@ export function computeSnappedFootprint(
   widthTiles: number,
   lengthTiles: number,
   gridWidth: number,
-  gridLength: number
+  gridLength: number,
+  clampToGrid = true
 ): { startX: number; startZ: number; centerX: number; centerZ: number } {
   const w = Math.max(1, widthTiles);
   const l = Math.max(1, lengthTiles);
   const rawStartX = tileX - Math.floor((w - 1) / 2);
   const rawStartZ = tileZ - Math.floor((l - 1) / 2);
-  const startX = Math.max(0, Math.min(Math.max(0, gridWidth - w), rawStartX));
-  const startZ = Math.max(0, Math.min(Math.max(0, gridLength - l), rawStartZ));
+  const startX = clampToGrid ? Math.max(0, Math.min(Math.max(0, gridWidth - w), rawStartX)) : rawStartX;
+  const startZ = clampToGrid ? Math.max(0, Math.min(Math.max(0, gridLength - l), rawStartZ)) : rawStartZ;
   return {
     startX,
     startZ,
