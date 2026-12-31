@@ -10,7 +10,7 @@ import { CHUNK_SIZE, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from './constant
 import { VOID_OVERLAY_ID } from './materials';
 import type { TerrainGrid } from './terrainGrid';
 import { getTileShape } from './tileSurface';
-import { shapeContainsOverlayPoint } from '../tools/shapeFitter';
+import { tileSurfaceContainsOverlay } from '../tools/shapeFitter';
 
 export interface Ray3 {
   originX: number;
@@ -267,7 +267,7 @@ export function pickTerrain(grid: TerrainGrid, ray: Ray3, options: TerrainPickOp
           if (voidShape !== null) {
             const hitU = (ray.originX + ray.dirX * t) / TILE_SIZE_METERS - tx;
             const hitV = (ray.originZ + ray.dirZ * t) / TILE_SIZE_METERS - tz;
-            if (shapeContainsOverlayPoint(voidShape, hitU, hitV)) return false;
+            if (tileSurfaceContainsOverlay(voidShape, hitU, hitV)) return false;
           }
           return true;
         };

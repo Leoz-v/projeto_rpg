@@ -20,6 +20,7 @@ import {
   type LiquidSurface,
 } from '../terrain/liquidSurface';
 import { TerrainGrid, type TerrainSnapshot } from '../terrain/terrainGrid';
+import { parsePaths, type AuthoredPath } from './pathData';
 import { DEFAULT_UNDERLAY_BLEND, normalizeUnderlayBlend, sameUnderlayBlend } from '../terrain/underlayBlend';
 import {
   createDefaultLightingSettings,
@@ -139,6 +140,7 @@ export interface VttMapDocument {
   interior?: TerrainSnapshot;
   /** Optional independent flat liquid surface planes (water, swamp, sewer sludge, magma, acid, etc.). */
   liquids?: LiquidSurface[];
+  paths?: AuthoredPath<number>[];
   props: SerializedProp[];
   /** Optional standalone point light sources placed without a 3D prop object. */
   lights?: SerializedPointLight[];
@@ -224,6 +226,7 @@ export function serializeMapDocument(params: {
   interiorGrid?: TerrainGrid;
   interiorDepthFeet?: number;
   liquids?: readonly LiquidSurface[];
+  paths?: readonly AuthoredPath<number>[];
   props: readonly SerializedProp[];
   lights?: readonly SerializedPointLight[];
   shadingMode: TerrainShadingMode;
@@ -257,6 +260,7 @@ export function serializeMapDocument(params: {
     ...(params.interiorGrid ? { interior: params.interiorGrid.toSnapshot() } : {}),
     ...(params.liquids && params.liquids.length > 0 ? { liquids: params.liquids.map((l) => ({ ...l })) } : {}),
     props: params.props.map((p) => ({ ...p })),
+    ...(params.paths?.length ? { paths: structuredClone([...params.paths]) } : {}),
     ...(params.lights && params.lights.length > 0 ? { lights: params.lights.map((l) => ({ ...l })) } : {}),
   };
 }
@@ -557,6 +561,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Mapa importado'):
     terrain: surfaceTerrain,
     ...(interiorTerrain ? { interior: interiorTerrain } : {}),
     ...(liquids.length > 0 ? { liquids } : {}),
+    ...(Array.isArray(obj.paths) ? { paths: parsePaths(obj.paths, width, length) } : {}),
     props,
     ...(lights.length > 0 ? { lights } : {}),
   };
