@@ -6,7 +6,7 @@ import { MonsterEnvironmentsSchema, RollTablesSchema } from '../roll-tables';
 import { CustomDiceTermsSchema, CustomDieScoreSchema, CustomRollFaceSchema } from './custom-dice';
 import { ActorDiceStylesSchema, DiceRoleStylesSchema, DiceRollEffectsSchema, DiceRollFinishesSchema, InteractiveDicePolicySchema, SharedDiceAccessSchema, SharedDiceGroupPlaybackSchema, SharedDiceSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDiePlaybackSchema, DiceStyleSchema, WorldDiceDesignsSchema, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_COINS, MAX_TABLE_CREATURES, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, MapGridOffsetPxSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenLookSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, NpcHitDieSchema, NpcHitDiceSpentSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, NpcLoyaltySchema, RollAgainstSchema, HitPointStateSchema, TokenHitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, MapGridOffsetPxSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenLookSchema, TokenMiniatureSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
@@ -1759,6 +1759,8 @@ export const TokenSchema = z.strictObject({
   image: Sha256Schema.nullable(),
   /** Enquadramento e moldura da imagem no mapa; ausente usa o padrão (nota 0394). */
   look: TokenLookSchema.optional(),
+  /** Modelo 3D nos mapas 3D; ausente usa a peça padrão (nota 0397). */
+  miniature: TokenMiniatureSchema.optional(),
   /** Retrato da ficha de NPC: ausente herda a imagem do mapa; null limpa somente o retrato. */
   npcPortrait: Sha256Schema.nullable().optional(),
   ownerIds: z.array(UuidSchema),

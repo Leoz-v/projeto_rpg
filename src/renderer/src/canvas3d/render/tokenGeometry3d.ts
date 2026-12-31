@@ -177,7 +177,7 @@ export function pickToken3d(
   viewMode: CameraViewMode,
   groundSurface?: GroundSurfaceSampler,
   scatterOffsets?: ReadonlyMap<string, Point>,
-  liesFlat?: (tokenId: string) => boolean,
+  heightOf?: (tokenId: string) => number | undefined,
 ): Token | null {
   let best: Token | null = null;
   let bestT = Infinity;
@@ -189,7 +189,7 @@ export function pickToken3d(
 
     if (viewMode !== 'top_down') {
       const halfW = fp.sideMeters * 0.46;
-      const height = pieceHeight(fp.sideMeters, liesFlat?.(token.id) ?? false);
+      const height = heightOf?.(token.id) ?? pieceHeight(fp.sideMeters, false);
       const boxT = intersectRayAabb(
         ray,
         fp.centerX - halfW,

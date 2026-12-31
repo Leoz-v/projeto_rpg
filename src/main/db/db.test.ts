@@ -432,9 +432,10 @@ describe('CampaignDb', () => {
     const token = loaded.tokens[TOKEN];
     if (!token) throw new Error('Missing token');
     expect(token.look).toBeUndefined();
+    const miniature = { model: 'c'.repeat(64), scale: 120, rotation: 90, lift: -5 };
     const look = { style: 'portrait', shape: 'square', frame: 'ornate', color: '#336699', zoom: 140, offsetX: -10, offsetY: 25 } as const;
-    db.save({ ...loaded, tokens: { ...loaded.tokens, [TOKEN]: { ...token, look } } });
-    expect(db.load().tokens[TOKEN]?.look).toEqual(look);
+    db.save({ ...loaded, tokens: { ...loaded.tokens, [TOKEN]: { ...token, look, miniature } } });
+    expect(db.load().tokens[TOKEN]).toMatchObject({ look, miniature });
     db.save(loaded);
     expect(db.load().tokens[TOKEN]?.look).toBeUndefined();
     db.close();

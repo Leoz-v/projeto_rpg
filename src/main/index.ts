@@ -8,18 +8,19 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell, type I
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION, itemRefName } from 'rules-engine';
 import { z } from 'zod';
-import { type AppInfo, type Asset3dFolder, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
+import { type AppInfo, type Asset3dFolder, type ImportedModel, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { buildRollTableFile, MAX_ROLL_TABLE_FILE_BYTES, MAX_ROLL_TABLES, readRollTableFile, type RollTableFile, RollTableFileError } from '../shared/roll-tables';
 import { HostTableRequestSchema, JoinTableRequestSchema, WindowDisplayPatchSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema, ItemSchema } from 'rules-engine/schemas';
-import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, MAX_MODEL_BYTES, UuidSchema, type SessionState } from '../shared/protocol';
 import { captureConsole, describeError, ErrorLog } from './diagnostics';
 import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import { sniffAudioMime, sniffVisualMime } from './assets/store';
+import { glbProblem } from './assets/glb';
 import { MAX_SOUND_BYTES } from '../shared/map-effect';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
 import studioPreviewWorkerPath from './compendium-studio/preview-worker?modulePath';
@@ -268,6 +269,24 @@ async function importSound(assets: AssetStore): Promise<ImportedSound | null> {
   const bytes = readFileSync(file);
   if (!sniffAudioMime(bytes)) throw new AssetError('Formato não suportado: use MP3, OGG, WAV ou FLAC');
   return { sha256: assets.put(bytes).sha256, name: basename(file, extname(file)).trim().slice(0, 60) || 'Som' };
+}
+
+/** Escolhe um modelo GLB para a miniatura de um token (nota 0397). */
+async function importModel(assets: AssetStore): Promise<ImportedModel | null> {
+  const win = BrowserWindow.getFocusedWindow();
+  const options: Electron.OpenDialogOptions = {
+    title: 'Escolher miniatura 3D',
+    properties: ['openFile'],
+    filters: [{ name: 'Modelos 3D (GLB)', extensions: ['glb'] }],
+  };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const file = result.filePaths[0];
+  if (result.canceled || file === undefined) return null;
+  if (statSync(file).size > MAX_MODEL_BYTES) throw new AssetError('Modelo maior que 16 MiB');
+  const bytes = readFileSync(file);
+  const problem = glbProblem(bytes);
+  if (problem !== null) throw new AssetError(problem);
+  return { sha256: assets.put(bytes).sha256, name: basename(file, extname(file)).trim().slice(0, 60) || 'Miniatura' };
 }
 
 async function listAsset3dFolders(appDb: AppDb): Promise<Asset3dFolder[]> {
@@ -521,6 +540,10 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.importSound, () => {
     if (table.view()?.info.role !== 'gm') throw new TableError('Só o mestre importa sons');
     return importSound(assets);
+  });
+  handle(IpcChannel.importModel, () => {
+    if (table.view()?.info.role !== 'gm') throw new TableError('Só o mestre escolhe miniaturas');
+    return importModel(assets);
   });
   handle(IpcChannel.effectTargets, () => effectTargets(getCompendium()));
   handle(IpcChannel.save3dMapAsset, (payload) => {

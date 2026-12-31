@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { IntentSchema, SessionStateSchema, type TokenLook } from '../../shared/protocol';
 import { HostSession } from './executor';
 import { sessionAssets } from '../assets/session-assets';
+import { makeGlb } from '../assets/test-glb';
 
 const creature = loadSrdCompendium().creatures.find(c => c.id === 'goblin_warrior');
 const GM = { playerId: randomUUID(), displayName: 'Mestre' };
@@ -13,12 +14,13 @@ const IMAGE = 'a'.repeat(64);
 const IMAGE_B = 'b'.repeat(64);
 const JSON_ASSET = 'c'.repeat(64);
 const MISSING = 'd'.repeat(64);
+const MODEL = 'e'.repeat(64);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function setup() {
   if (!creature) throw new Error('Missing Goblin Warrior');
   const source = creature;
-  const assets = new Map([[IMAGE, PNG], [IMAGE_B, PNG], [JSON_ASSET, Buffer.from('{}')]]);
+  const assets = new Map([[IMAGE, PNG], [IMAGE_B, PNG], [JSON_ASSET, Buffer.from('{}')], [MODEL, makeGlb()]]);
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: sides => sides }, now: Date.now, newId: randomUUID,
     monsterExists: id => id === source.id,
@@ -165,5 +167,41 @@ describe('token look', () => {
     expect(parse({ zoom: 10 })).toBe(false);
     expect(parse({ offsetX: 101 })).toBe(false);
     expect(parse({ color: 'red' })).toBe(false);
+  });
+});
+
+describe('token miniature', () => {
+  const miniature = { model: MODEL, scale: 100, rotation: 0, lift: 0 };
+
+  it('is chosen only by the GM, from a valid model, and offered to who sees the token', () => {
+    const { session, id } = setup();
+    const change = (who: string, next: typeof miniature | null) =>
+      session.handle(who, { kind: 'token.update', data: { tokenId: id('A'), miniature: next } }).result.status;
+    expect(change(OWNER.playerId, miniature)).toBe('rejected');
+    expect(change(GM.playerId, { ...miniature, model: IMAGE })).toBe('rejected');
+    expect(change(GM.playerId, { ...miniature, model: MISSING })).toBe('rejected');
+    expect(sessionAssets(session.viewFor(STRANGER.playerId)).has(MODEL)).toBe(false);
+    expect(change(GM.playerId, miniature)).toBe('applied');
+    expect(session.viewFor(STRANGER.playerId).tokens[id('A')]?.miniature).toEqual(miniature);
+    expect(sessionAssets(session.viewFor(STRANGER.playerId)).has(MODEL)).toBe(true);
+    session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: id('A'), hidden: true } });
+    expect(sessionAssets(session.viewFor(STRANGER.playerId)).has(MODEL)).toBe(false);
+    expect(change(GM.playerId, null)).toBe('applied');
+    expect(session.state.tokens[id('A')]).not.toHaveProperty('miniature');
+  });
+
+  it('follows the same monster to a new token, not other creatures', () => {
+    const { session, id, characterId } = setup();
+    const mapId = session.state.activeMapId ?? '';
+    session.handle(GM.playerId, { kind: 'token.update', data: { tokenId: id('A'), miniature } });
+    const create = (name: string, extra: object) =>
+      session.handle(GM.playerId, { kind: 'token.create', data: { name, mapId, position: { x: 500, y: 0 }, size: 'small', ...extra } });
+    create('Another', { monsterId: 'goblin_warrior' });
+    create('Hero', { characterId });
+    create('Barrel', {});
+    expect(session.state.tokens[id('Another')]?.miniature).toEqual(miniature);
+    expect(session.state.tokens[id('B')]?.miniature).toBeUndefined();
+    expect(session.state.tokens[id('Hero')]?.miniature).toBeUndefined();
+    expect(session.state.tokens[id('Barrel')]?.miniature).toBeUndefined();
   });
 });

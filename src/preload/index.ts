@@ -29,6 +29,7 @@ const api: VttApi = {
   sendIntent: (intent) => ipcRenderer.invoke(IpcChannel.sendIntent, intent),
   importAsset: () => ipcRenderer.invoke(IpcChannel.importAsset),
   importSound: () => ipcRenderer.invoke(IpcChannel.importSound),
+  importModel: () => ipcRenderer.invoke(IpcChannel.importModel),
   effectTargets: () => ipcRenderer.invoke(IpcChannel.effectTargets),
   save3dMapAsset: (json) => ipcRenderer.invoke(IpcChannel.save3dMapAsset, json),
   list3dAssetFolders: () => ipcRenderer.invoke(IpcChannel.list3dAssetFolders),
