@@ -5,6 +5,8 @@
 
 import {
   HEIGHT_UNITS_PER_TILE,
+  MIN_PROP_OFFSET_FEET,
+  MAX_PROP_OFFSET_FEET,
   TILE_SIZE_FEET,
   TILE_SIZE_METERS,
   feetToHeightUnits,
@@ -400,7 +402,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Mapa importado'):
     const scaleX = typeof p.scaleX === 'number' && Number.isFinite(p.scaleX) ? Math.max(0.1, Math.min(8, p.scaleX)) : 1;
     const scaleY = typeof p.scaleY === 'number' && Number.isFinite(p.scaleY) ? Math.max(0.1, Math.min(8, p.scaleY)) : 1;
     const scaleZ = typeof p.scaleZ === 'number' && Number.isFinite(p.scaleZ) ? Math.max(0.1, Math.min(8, p.scaleZ)) : 1;
-    const yOffsetFeet = typeof p.yOffsetFeet === 'number' && Number.isFinite(p.yOffsetFeet) ? Math.max(-20, Math.min(40, p.yOffsetFeet)) : 0;
+    const yOffsetFeet = typeof p.yOffsetFeet === 'number' && Number.isFinite(p.yOffsetFeet) ? Math.max(MIN_PROP_OFFSET_FEET, Math.min(MAX_PROP_OFFSET_FEET, p.yOffsetFeet)) : 0;
     const wallDecorMode =
       p.wallDecorMode === 'straight_offset' ||
       p.wallDecorMode === 'straight_no_offset' ||

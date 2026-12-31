@@ -30,6 +30,9 @@ export const DEFAULT_MAP_SIZE = 32;
 export const MIN_HEIGHT_UNITS = -1024;
 export const MAX_HEIGHT_UNITS = 2048;
 
+export const MIN_PROP_OFFSET_FEET = -20;
+export const MAX_PROP_OFFSET_FEET = 40;
+
 /** Classic WorldLab asymmetric 10-tile RS2 underlay blend window (-4..+5). */
 export const RS2_BLEND_MIN_OFFSET = -4;
 export const RS2_BLEND_MAX_OFFSET = 5;

@@ -68,14 +68,13 @@ export function makePropEntry(key = 'prop.crate'): WorldLabAssetEntry {
   };
 }
 
-export function createHarness(assetManager?: AssetManager): {
+export function createHarness(assetManager?: AssetManager, surfaceGrid = new TerrainGrid(16, 16)): {
   controller: ToolController;
   canvas: ReturnType<typeof makeFakeCanvas>;
   surfaceRenderer: { setBrushPreview: Mock };
   assets: { hideGhostPreview: Mock };
   placedMap: Map<string, PlacedAsset>;
 } {
-  const surfaceGrid = new TerrainGrid(16, 16);
   const interiorGrid = new TerrainGrid(16, 16);
   const canvas = makeFakeCanvas();
 
