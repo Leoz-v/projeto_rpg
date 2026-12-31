@@ -12,6 +12,8 @@ import {
   HostMessageSchema,
   type Intent,
   type MapPing,
+  type VoiceCommand,
+  type VoiceRoster,
   MAX_FRAME_BYTES,
   PatchError,
   type Role,
@@ -20,6 +22,7 @@ import {
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import type { IntentResultPayload } from '../session';
+import type { VoiceEvent } from './voice-room';
 import { decode, encode, type OutgoingClientMessage } from './codec';
 import { STATE_CLOSE, stateCloseMessage, StateReceiver, StateTransferError } from './state-transfer';
 
@@ -46,6 +49,7 @@ export interface ConnectOptions {
   /** Só os testes mudam a versão anunciada. */
   protocolVersion?: number;
   onMapPing?: (ping: MapPing) => void;
+  onVoice?: (event: VoiceEvent) => void;
   /** O Host aceitou a entrada; falta o primeiro snapshot. */
   onAccepted?: () => void;
   /** A cada pedaço recebido de um asset. */
@@ -127,6 +131,7 @@ export class HostClient {
   private readonly downloadsBySha = new Map<string, Promise<{ bytes: Buffer; mime: AssetMime }>>();
   /** Envios de imagens em andamento, indexados por cada `id` de `AssetUploadChunk`. */
   private readonly uploads = new Map<string, AssetUpload>();
+  private roster: VoiceRoster = { members: [], privateWith: null };
   /** Prazo sem pedaço novo (só os testes mudam). */
   assetTimeoutMs = ASSET_TIMEOUT_MS;
 
@@ -137,6 +142,7 @@ export class HostClient {
     private readonly intentTimeoutMs = INTENT_TIMEOUT_MS,
     private readonly onMapPing?: (ping: MapPing) => void,
     private readonly onAssetProgress?: AssetProgress,
+    private readonly onVoice?: (event: VoiceEvent) => void,
   ) {
     this.current = snapshot.state;
     this.revision = snapshot.rev;
@@ -242,7 +248,7 @@ export class HostClient {
             stateReceiver.clear();
             socket.removeAllListeners('message');
             socket.removeAllListeners('close');
-            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.onMapPing, options.onAssetProgress));
+            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.onMapPing, options.onAssetProgress, options.onVoice));
           } catch (err: unknown) {
             if (!(err instanceof StateTransferError)) throw err;
             fail(new ConnectError('connection_failed', 'O Host enviou um estado inválido'));
@@ -251,6 +257,11 @@ export class HostClient {
       });
       options.signal?.addEventListener('abort', abort, { once: true });
     });
+  }
+
+  /** A sala de voz como o Host a mandou por último (nota 0398). */
+  get voiceRoster(): VoiceRoster {
+    return this.roster;
   }
 
   get state(): SessionState {
@@ -458,6 +469,10 @@ export class HostClient {
     }
   }
 
+  sendVoice(command: VoiceCommand): void {
+    this.write({ type: 'VoiceCommand', payload: command });
+  }
+
   private write(message: OutgoingClientMessage): void {
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send(encode(message));
   }
@@ -484,6 +499,13 @@ export class HostClient {
 
   private route(message: Exclude<HostMessage, { type: 'StateTransferChunk' }>): void {
     switch (message.type) {
+      case 'VoiceRoster':
+        this.roster = message.payload;
+        this.onVoice?.({ kind: 'roster', roster: message.payload });
+        return;
+      case 'VoiceSignal':
+        this.onVoice?.({ kind: 'signal', signal: message.payload });
+        return;
       case 'MapPing':
         if (!this.resyncing) this.onMapPing?.(message.payload);
         return;

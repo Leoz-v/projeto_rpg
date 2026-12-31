@@ -2,6 +2,7 @@ import { confirmAction } from '../store/confirm';
 import { tokenSide } from '../canvas/geometry';
 import { allowsMapShortcut } from '../canvas/map-keyboard';
 import { Icon } from './Icon';
+import { VoiceMenu } from './VoiceMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createDiceChatReveal } from '../dice/chat-reveal';
 import { DiceChatRevealContext } from '../dice/chat-reveal-context';
@@ -130,7 +131,7 @@ function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: st
 
 export function TableScreen({ view }: { view: TableView }) {
   const [tool, selectTool] = useState<TableTool | null>(() => readSectionOpen('tool-drawer', true) ? 'sheets' : null);
-  const [settingsWindow, setSettingsWindow] = useState<'dice' | 'homebrew' | 'carousel' | 'vtt' | 'measurements' | null>(null);
+  const [settingsWindow, setSettingsWindow] = useState<'dice' | 'homebrew' | 'carousel' | 'vtt' | 'measurements' | 'voice' | null>(null);
   const display = useWindowDisplay();
   const [diceReveal] = useState(createDiceChatReveal);
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1080px)').matches);
@@ -345,6 +346,7 @@ export function TableScreen({ view }: { view: TableView }) {
           <Icon name="comments" /> Chat
           {pending > 0 && <span className="tag">{pending} pendente(s)</span>}
         </button>
+        <VoiceMenu view={view} onOpenSettings={() => { setSettingsWindow('voice'); }} />
         {persistence && (
           <div className={`campaign-persistence campaign-persistence--${persistence.status}`}>
             <span role="status" title={persistence.recoveryOnly ? 'Rede encerrada; salve antes de sair.' : saveLabel}>{saveLabel}</span>
@@ -469,8 +471,8 @@ export function TableScreen({ view }: { view: TableView }) {
       <HomebrewRulesSettingsWindow open={settingsWindow === 'homebrew'} onClose={() => { setSettingsWindow(null); }}
         rules={view.state.homebrewRules} gm={gm} />
       <CarouselSettingsWindow open={settingsWindow === 'carousel'} onClose={() => { setSettingsWindow(null); }} />
-      <VttSettingsWindow open={settingsWindow === 'vtt' || settingsWindow === 'measurements'}
-        initialSection={settingsWindow === 'measurements' ? 'measurements' : undefined}
+      <VttSettingsWindow open={settingsWindow === 'vtt' || settingsWindow === 'measurements' || settingsWindow === 'voice'}
+        initialSection={settingsWindow === 'measurements' || settingsWindow === 'voice' ? settingsWindow : undefined}
         onClose={() => { setSettingsWindow(null); }}
         gm={gm} targeting={targetingSettings} onTargetingChange={updateTargetingSettings} display={display} dice={dicePreferences} />
       {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}

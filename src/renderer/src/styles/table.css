@@ -137,14 +137,15 @@
   .table-tools button { flex-shrink: 0; }
 }
 
-.table-header > button, .panel-title button {
+
+.table-header > button, .voice-menu > button, .panel-title button {
   background: transparent;
   color: var(--muted);
   font-weight: 500;
   flex-shrink: 0;
 }
 
-.table-header > button {
+.table-header > button, .voice-menu > button {
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -153,7 +154,7 @@
   padding: 0 12px;
 }
 
-.table-header > button:is([aria-pressed='true'], [aria-expanded='true']) {
+.table-header > button:is([aria-pressed='true'], [aria-expanded='true']), .voice-menu > button[aria-expanded='true'] {
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -169,7 +170,7 @@
 }
 
 .table-header .selected button { color: var(--accent); flex-shrink: 0; }
-.table-header > button:hover, .panel-title button:hover, .sidebar-section-toggle:hover {
+.table-header > button:hover, .voice-menu > button:hover, .panel-title button:hover, .sidebar-section-toggle:hover {
   background: var(--raised);
   color: var(--text);
 }
@@ -658,7 +659,7 @@
   .table { grid-template-columns: 0 minmax(0, 1fr) 0; }
   .feed { position: absolute; right: 0; top: 60px; bottom: 0; width: min(var(--activity), 100%); z-index: 29; }
   .tool-drawer { position: absolute; left: 0; top: 60px; bottom: 0; width: min(var(--drawer), 100%); z-index: 30; }
-  .table-header > button { padding-inline: 8px; }
+  .table-header > button, .voice-menu > button { padding-inline: 8px; }
   .table-header .selected span, .scene-name { display: none; }
 }
 
@@ -834,3 +835,40 @@
   border-radius: 0;
 }
 .map-light-gizmo.native-3d .light-gizmo-axis span { visibility: hidden; }
+
+/* Voz da mesa (nota 0398) */
+.voice-menu { position: relative; display: flex; align-items: center; }
+.voice-menu > button[data-active='true'] { color: var(--accent); }
+.voice-menu > .voice-mute { padding-inline: 9px; }
+@media (max-width: 1460px) {
+  /* Cede espaço ao cabeçalho: fica o ícone, e o aviso de campanha salva só para leitores de tela. */
+  .voice-menu .voice-name { display: none; }
+  .campaign-persistence--saved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.voice-menu > .voice-mute[aria-pressed='true'] { color: var(--error); }
+.voice-menu > .voice-mute[data-speaking='true'] { color: #5fd38d; }
+.voice-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 320px; max-height: 70vh; overflow-y: auto;
+  display: grid; gap: 10px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.voice-panel p { margin: 0; }
+.voice-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.voice-panel li { display: grid; gap: 4px; }
+.voice-member { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.voice-member strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-member .hint { margin-left: auto; white-space: nowrap; }
+.voice-member .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.voice-panel li[data-speaking='true'] .dot { background: #5fd38d; box-shadow: 0 0 0 3px rgba(95, 211, 141, 0.3); }
+.voice-controls { display: flex; align-items: center; gap: 6px; padding-left: 15px; }
+.voice-controls input[type='range'] { flex: 1; min-width: 0; margin: 0; padding: 0; background: transparent; border: none; }
+.voice-controls button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.voice-private { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--accent); border-radius: 8px; }
+.voice-private span { flex: 1; }
+.voice-mode { display: grid; gap: 4px; }
+.voice-actions { display: flex; gap: 6px; }
+.voice-actions button { flex: 1; }
+.voice-test { display: flex; align-items: center; gap: 8px; }
+.voice-meter { position: relative; flex: 1; min-width: 120px; height: 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; }
+.voice-meter > span { position: absolute; inset: 0; background: #5fd38d; transform-origin: left; }
+.voice-meter > i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); }

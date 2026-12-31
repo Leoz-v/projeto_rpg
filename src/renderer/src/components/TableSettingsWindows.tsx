@@ -1,3 +1,5 @@
+import { parseVoiceSettings, setVoiceSettings } from '../voice/voice-settings';
+import { VoiceSettingsPanel } from './VoiceSettingsPanel';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { NativeDicePreferences } from '../dice/native/table-preferences';
 import { DEFAULT_TARGETING_SETTINGS, type TargetingSettings } from '../canvas/targeting';
@@ -61,11 +63,11 @@ export function CarouselSettingsWindow({ open, onClose }: WindowProps) {
   </SettingsWindow>;
 }
 
-const vttSections = { effects: 'Efeitos e som', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', display: 'Tela e janela', measurements: 'Unidades de medida', performance: 'Desempenho', about: 'Sobre' } as const;
-const vttIcons = { effects: 'sparkles', aim: 'crosshairs', indicators: 'users', display: 'window-maximize', measurements: 'ruler', performance: 'gear', about: 'gear' } as const;
+const vttSections = { effects: 'Efeitos e som', voice: 'Voz', aim: 'Mira de tokens', indicators: 'Indicadores de alvo', display: 'Tela e janela', measurements: 'Unidades de medida', performance: 'Desempenho', about: 'Sobre' } as const;
+const vttIcons = { effects: 'sparkles', voice: 'headset', aim: 'crosshairs', indicators: 'users', display: 'window-maximize', measurements: 'ruler', performance: 'gear', about: 'gear' } as const;
 const vttGroups = [
   { name: 'Mapa', items: ['effects', 'aim', 'indicators'] },
-  { name: 'Aplicativo', items: ['display', 'measurements', 'performance', 'about'] },
+  { name: 'Aplicativo', items: ['voice', 'display', 'measurements', 'performance', 'about'] },
 ] as const;
 export type VttSection = keyof typeof vttSections;
 
@@ -94,9 +96,10 @@ export function VttSettingsWindow({ open, onClose, initialSection, gm, targeting
     setMapEffects(parseMapEffects(null, null));
     onTargetingChange({ ...DEFAULT_TARGETING_SETTINGS });
     resetMeasurements();
+    setVoiceSettings(parseVoiceSettings(null));
     changeDice(true);
     void display.change({ showMenuBar: false, startupMode: 'maximized', interfaceScale: 100, rememberPlacement: true });
-  }, 'Restaurar as preferências locais de efeitos, som, mira, janela, unidades de medida e desempenho? O modo de tela cheia atual e a campanha não serão alterados.');
+  }, 'Restaurar as preferências locais de efeitos, som, voz, mira, janela, unidades de medida e desempenho? O modo de tela cheia atual e a campanha não serão alterados.');
   return <SettingsWindow title="VTT" icon="gear" navigationLabel="Configurações do VTT"
     open={open} onClose={() => { clear(); onClose(); }} sections={vttSections} icons={vttIcons} groups={vttGroups}
     section={section} onSection={setSection} scope={section === 'about' ? 'Aplicativo' : 'Só para mim'} {...reset}>
@@ -106,6 +109,7 @@ export function VttSettingsWindow({ open, onClose, initialSection, gm, targeting
       <TargetHudControls settings={targeting} isGm={gm} onChange={onTargetingChange} section={section} />
     </>}
     {open && section === 'display' && <DisplaySettings display={display} />}
+    {open && section === 'voice' && <VoiceSettingsPanel />}
     {open && section === 'measurements' && <MeasurementSettingsPanel />}
     {open && section === 'performance' && <div className="window-settings">
       <p className="hint">Preferências pessoais nesta campanha.</p>
