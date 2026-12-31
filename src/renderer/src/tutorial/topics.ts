@@ -103,7 +103,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     places: TABLE,
     steps: [
       { title: 'Mover tokens', text: 'Clique para selecionar um token que você controla e arraste para movê-lo. As teclas W, A, S e D também movem. Duplo clique abre a ficha.', target: '.map', missing: NO_MAP },
-      { title: 'Menu rápido do token', text: 'Clique com o botão direito em um token para ver PV, marcar como alvo ou abrir a ficha.', target: '.map', missing: NO_MAP },
+      { title: 'Menu rápido do token', text: 'Clique com o botão direito em um token para ver PV, marcar como alvo ou abrir a ficha. Nos seus tokens, Aparência ajusta a imagem e a moldura.', target: '.map', missing: NO_MAP },
       { title: 'Zoom e enquadramento', text: 'Use a roda do mouse ou estes botões para aproximar. O último enquadra o mapa inteiro.', target: '.map-zoom', missing: 'Aparece com um mapa 2D aberto.' },
     ],
   },

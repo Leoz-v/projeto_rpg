@@ -19,6 +19,7 @@ import { TokenConcentration } from './Concentration';
 import { DismissSummon } from './Summons';
 import { MountControls } from './Mounts';
 import { TokenEffects } from './TokenEffects';
+import { TokenLookEditor } from './TokenLookEditor';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 
 /**
@@ -58,12 +59,12 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
   const [busy, setBusy] = useState(false);
   const [elevationMode, setElevationMode] = useState<'fly' | 'climb'>('fly');
 
-  const [page, setPage] = useState<'general' | 'conditions' | 'vision' | 'gm'>('general');
+  const [page, setPage] = useState<'general' | 'conditions' | 'vision' | 'look' | 'gm'>('general');
   const pageId = useId();
   const pages: { id: typeof page; label: string }[] = [
     { id: 'general', label: 'Geral' },
     { id: 'conditions', label: 'Condições' },
-    ...(canControl ? [{ id: 'vision' as const, label: 'Visão' }] : []),
+    ...(canControl ? [{ id: 'vision' as const, label: 'Visão' }, { id: 'look' as const, label: 'Aparência' }] : []),
     ...(isGm ? [{ id: 'gm' as const, label: 'Mestre' }] : []),
   ];
   const activePage = pages.some((item) => item.id === page) ? page : 'general';
@@ -284,6 +285,12 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
           </div>
 
         </div>}
+        {canControl && activePage === 'look' && (
+          <div>
+            <TokenLookEditor key={`${token.image ?? ''}|${JSON.stringify(token.look ?? null)}`} token={token} busy={busy}
+              onSave={(look) => { updateField({ look }); }} />
+          </div>
+        )}
         {isGm && <div hidden={activePage !== 'gm'}>
           <div className="token-hud-section">
             <label className="check">

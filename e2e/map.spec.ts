@@ -71,6 +71,23 @@ test('token HUD follows its target, flips at the edge and keeps effect cards on 
   await expectInsideMap(await openHud(gm, 'Lobo'));
 });
 
+test('the token look is previewed, saved from the HUD and reaches the player', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Molduras');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo' });
+  const hud = await openHud(gm, 'Lobo');
+  await hud.getByRole('button', { name: 'Aparência', exact: true }).click();
+  await expect(hud.getByRole('img', { name: 'Prévia do token' })).toBeVisible();
+  const save = hud.getByRole('button', { name: 'Salvar aparência' });
+  await expect(save).toBeDisabled();
+  await hud.getByLabel('Forma').selectOption({ label: 'Quadrada' });
+  await hud.getByLabel('Moldura').selectOption({ label: 'Ornamentada' });
+  await save.click();
+  await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.look).toMatchObject({ shape: 'square', frame: 'ornate' });
+  await hud.getByRole('button', { name: 'Voltar ao padrão' }).click();
+  await save.click();
+  await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.look ?? null).toBeNull();
+});
+
 test('the map and the token reach the player, without the monster HP', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });

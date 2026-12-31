@@ -345,6 +345,10 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(views[ANA.playerId]?.tokens[nearId]?.name).toBe('Desconhecido');
     applyAndCheckViews(session, GM.playerId, { kind: 'npc.biography', data: { tokenId: nearId, edits: [{ field: 'biography', expected: '', value: 'Segredo' }] } }, views);
     applyAndCheckViews(session, GM.playerId, { kind: 'npc.public_biography', data: { tokenId: nearId, expected: '', value: 'Vigia conhecido' } }, views);
+    const look = { style: 'portrait', shape: 'square', frame: 'thin', color: '#336699', zoom: 120, offsetX: 0, offsetY: 0 } as const;
+    applyAndCheckViews(session, GM.playerId, { kind: 'token.update', data: { tokenId: nearId, look } }, views);
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.look).toEqual(look);
+    expect(views[ANA.playerId]?.tokens[nearId]?.look).toBeUndefined();
     expect(views[BRUNO.playerId]?.tokens[nearId]?.npcPublicBiography).toBe('Vigia conhecido');
     expect(views[BRUNO.playerId]?.tokens[nearId]?.npcBiography).toBeUndefined();
     expect(views[ANA.playerId]?.tokens[nearId]?.npcPublicBiography).toBeUndefined();

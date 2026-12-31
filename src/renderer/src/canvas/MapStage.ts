@@ -21,6 +21,7 @@ import {
   pointToSegmentDistance,
   type SessionState,
   type Token,
+  type TokenLook,
   type WallKind,
   wallIsDoor,
   type WallSegment,
@@ -62,7 +63,7 @@ import {
   targetingVisualSignature,
   type TargetPipEntry,
 } from './targeting';
-import { artworkKindOf, artworkSize } from './token-artwork';
+import { DEFAULT_TOKEN_LOOK, type FrameTone, GOLD, placeArtwork, resolveArtworkKind, SQUARE_CORNER, STUD_RADIUS, TOKEN_ACCENTS, TOKEN_FRAMES } from './token-frame';
 import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
@@ -187,8 +188,8 @@ const COLORS = {
   mapFloor: 0x252b33,
   grid: 0xffffff,
   border: 0xe9b66f,
-  playerToken: 0x347286,
-  otherToken: 0x9f4032,
+  playerToken: TOKEN_ACCENTS.player,
+  otherToken: TOKEN_ACCENTS.other,
   outline: 0x0e191c,
   active: 0x5fd38d,
   target: 0xff5a5f,
@@ -226,6 +227,13 @@ function templateAnchor(shape: AreaShape): GridPoint {
     case 'emanation':
       return { x: shape.around.x + 0.5, y: shape.around.y + 0.5 };
   }
+}
+
+/** Contorno do token na forma dele, a partir do centro. */
+function traceToken(g: Graphics, shape: TokenLook['shape'], center: number, radius: number): Graphics {
+  return shape === 'square'
+    ? g.roundRect(center - radius, center - radius, radius * 2, radius * 2, radius * SQUARE_CORNER)
+    : g.circle(center, center, radius);
 }
 
 /** Barra de PV sob o token: fundo, PV atuais na cor do estado e os temporários em azul por cima. */
@@ -1107,7 +1115,7 @@ export class MapStage {
       const dead = this.scene.isDead(token);
       const detLevel = token.detectionLevel ?? 'precise';
       const detFilters = token.detectionFilters?.join(',') ?? '';
-      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, conditions.join(','), detLevel, detFilters].join('|');
+      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, conditions.join(','), detLevel, detFilters, JSON.stringify(token.look ?? null)].join('|');
       let view = this.views.get(token.id);
       if (view?.signature !== signature) {
         const old = view?.container;
@@ -1157,14 +1165,24 @@ export class MapStage {
 
     const imprecise = token.detectionLevel === 'imprecise';
     const { mark, number, stem } = splitTokenName(token.name);
-    const color = imprecise ? 0x334155 : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+    const look = (imprecise ? undefined : token.look) ?? DEFAULT_TOKEN_LOOK;
+    const color = imprecise ? 0x334155 : look.color !== null ? Number.parseInt(look.color.slice(1), 16)
+      : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
     const strokeColor = imprecise ? 0x94a3b8 : token.hidden ? COLORS.hiddenRing : COLORS.outline;
-    const disc = new Graphics()
-      .circle(radius, radius, radius * 0.92)
-      .fill({ color, alpha: imprecise ? 0.55 : 1 })
-      .stroke({ width: Math.max(3, side * 0.04), color: strokeColor });
-    /** Disco, seta de frente e escurecimento de morto: somem quando a arte já vem pronta. */
-    const frame: Graphics[] = [disc];
+    const frame = TOKEN_FRAMES[look.frame];
+    const tones: Record<FrameTone, number> = { ink: strokeColor, accent: color, gold: GOLD };
+    const disc = traceToken(new Graphics(), look.shape, radius, frame.base * side).fill({ color, alpha: imprecise ? 0.55 : 1 });
+    for (const ring of frame.under) traceToken(disc, look.shape, radius, ring.radius * side).stroke({ width: ring.width * side, color: tones[ring.tone] });
+    // Contornos por cima do retrato.
+    const trim = new Graphics();
+    for (const ring of frame.over) traceToken(trim, look.shape, radius, ring.radius * side).stroke({ width: ring.width * side, color: tones[ring.tone] });
+    if (frame.studs !== undefined) {
+      for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+        trim.circle(radius + x * frame.studs * side, radius + y * frame.studs * side, side * STUD_RADIUS).fill(GOLD);
+      }
+    }
+    /** Fundo, moldura, seta de frente e escurecimento de morto: somem quando a arte já vem pronta. */
+    const portraitParts: Graphics[] = [disc, trim];
     if (token.hidden) body.alpha = 0.5;
     if (imprecise) {
       // Silhueta anônima (1-para-1 com `#impreciseMesh` em `vision-5e/scripts/token.mjs`).
@@ -1188,8 +1206,8 @@ export class MapStage {
         .closePath()
         .fill({ color: COLORS.facing, alpha: 0.9 })
         .stroke({ width: Math.max(2, side * 0.025), color: COLORS.outline });
-      frame.push(facing);
-      body.addChild(disc, facing);
+      portraitParts.push(facing);
+      body.addChild(disc, trim, facing);
     }
 
     // Sobreposições de filtros de detecção (`vision-5e`: ping, outline, auras de Detect Magic/Evil/Thoughts/Life/Thermal).
@@ -1230,10 +1248,12 @@ export class MapStage {
     }
 
     const selection = new Graphics();
-    drawTokenMarker(selection, side, TOKEN_SELECTION_MARKER);
+    if (look.shape === 'square' && look.style !== 'ready') {
+      for (const part of TOKEN_SELECTION_MARKER) traceToken(selection, 'square', radius, side * 0.492).stroke({ color: part.color, width: part.width * side });
+    } else drawTokenMarker(selection, side, TOKEN_SELECTION_MARKER);
     selection.visible = false;
-    // Combatente da vez: um anel verde por fora do token.
-    const turn = new Graphics().circle(radius, radius, radius * 1.1).stroke({ width: Math.max(4, side * 0.05), color: COLORS.active });
+    // Combatente da vez: um contorno verde por fora do token.
+    const turn = traceToken(new Graphics(), look.style === 'ready' ? 'circle' : look.shape, radius, radius * 1.1).stroke({ width: Math.max(4, side * 0.05), color: COLORS.active });
     turn.visible = false;
 
     // Retículo de alvo e indicadores de outros jogadores (desenhados sob demanda em `syncTokens`).
@@ -1269,20 +1289,20 @@ export class MapStage {
       const sha = token.image;
       void this.texture(sha).then((texture) => {
         if (!texture || container.destroyed) return;
-        const kind = artworkKindOf(texture.source.resource);
+        const kind = resolveArtworkKind(look, texture.source.resource);
         // Versões reduzidas da imagem: sem elas, um retrato grande fica serrilhado no tamanho do token.
         if (texture.source instanceof ImageSource) texture.source.autoGenerateMipmaps = true;
         const sprite = new Sprite(texture);
-        const size = artworkSize(kind, texture.width, texture.height, kind === 'ready' ? side : side * 0.84);
-        sprite.setSize(size.width, size.height);
+        const place = placeArtwork(kind, look, texture.width, texture.height, side);
+        sprite.setSize(place.width, place.height);
         sprite.anchor.set(0.5);
-        sprite.position.set(radius, radius);
+        sprite.position.set(radius + place.x, radius + place.y);
         if (kind === 'ready') {
-          for (const part of frame) part.visible = false;
+          for (const part of portraitParts) part.visible = false;
           if (dead) sprite.tint = 0x777777;
           body.addChild(sprite);
         } else {
-          const mask = new Graphics().circle(radius, radius, radius * 0.84).fill(0xffffff);
+          const mask = traceToken(new Graphics(), look.shape, radius, frame.picture * side).fill(0xffffff);
           sprite.mask = mask;
           body.addChildAt(mask, 1);
           body.addChildAt(sprite, 2);
@@ -1293,8 +1313,8 @@ export class MapStage {
 
     if (dead) {
       const crossInset = radius * 0.45;
-      const shade = new Graphics().circle(radius, radius, radius * 0.88).fill({ color: COLORS.outline, alpha: 0.55 });
-      frame.push(shade);
+      const shade = traceToken(new Graphics(), look.shape, radius, radius * 0.88).fill({ color: COLORS.outline, alpha: 0.55 });
+      portraitParts.push(shade);
       const deadOverlay = new Graphics()
         .moveTo(radius - crossInset, radius - crossInset)
         .lineTo(radius + crossInset, radius + crossInset)
