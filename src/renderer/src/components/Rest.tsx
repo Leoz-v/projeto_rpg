@@ -183,7 +183,7 @@ export function HitDieBody({ entry, header }: { entry: Extract<ChatEntry, { kind
         <span className="modifier" title="Modificador de Constituição">
           {signed(entry.conModifier)}
         </span>
-        <span className="total">= recupera {entry.healed} PV{entry.kind === 'hit_die' && entry.halved ? ' (metade: contágio)' : entry.kind === 'npc_hit_die' && entry.blocked ? ' (' + entry.blocked + ')' : ''}</span>
+        <span className="total">= {entry.healed} <small>PV recuperados{entry.kind === 'hit_die' && entry.halved ? ' (metade: contágio)' : entry.kind === 'npc_hit_die' && entry.blocked ? ' (' + entry.blocked + ')' : ''}</small></span>
       </p>
     </li>
   );

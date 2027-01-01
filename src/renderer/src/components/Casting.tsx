@@ -1,4 +1,5 @@
 import { spellCastingDisplay } from '../spell-casting-fields';
+import { DamageBreakdown } from './DamageBreakdown';
 import { useMeasurements } from '../store/measurements';
 import { SpellMaterialSupplies } from '../tidy/quadrone/components/SpellMaterialSupplies';
 import { ChatText } from './ChatText';
@@ -921,7 +922,7 @@ export function SpellAppliedBody({ entry, header }: { entry: SpellAppliedEntry; 
                 </span>
               ))}
               <span className="total">
-                = {healing.total} {healing.temporary ? 'PV temporários' : 'de cura'}
+                = {healing.total} <small>{healing.temporary ? 'PV temporários' : 'de cura'}</small>
               </span>
             </>
           )}
@@ -946,26 +947,7 @@ export function SpellDamageBody({ entry, header, proposals }: { entry: SpellDama
       </p>
       {entry.results.map((r, i) => (
         <div key={i}>
-          <p className="roll-result">
-            <span className="hint">{r.targetName}:</span>
-            {r.groups.map((g, gi) => (
-              <span key={gi} className="damage-group">
-                <code>{g.dice}</code>
-                {g.rolls.map((roll, ri) => (
-                  <span key={ri} className="die">
-                    {roll.custom?.effectiveScore ?? roll.custom?.score ?? roll.value}
-                  </span>
-                ))}
-                <span className="hint">{DAMAGE_LABEL[g.type].toLowerCase()}</span>
-              </span>
-            ))}
-            <span className="total">= {r.total} de dano</span>
-          </p>
-          {r.defenses.map((d, di) => (
-            <p key={di} className="hint">
-              {d}
-            </p>
-          ))}
+          <DamageBreakdown groups={r.groups} defenses={r.defenses} total={r.total} label={<>Dano em {r.targetName}</>} />
           {r.proposalId !== undefined && r.proposalId in proposals && <ProposalActions proposalId={r.proposalId} />}
         </div>
       ))}
@@ -1001,7 +983,7 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
             </span>
           ))}
           <span className="total">
-            = {entry.overchannel.backlash.total} {DAMAGE_LABEL[entry.overchannel.backlash.type].toLowerCase()}
+            = {entry.overchannel.backlash.total} <small>{DAMAGE_LABEL[entry.overchannel.backlash.type].toLowerCase()}</small>
           </span>
           {entry.overchannel.backlash.proposalId !== undefined && entry.overchannel.backlash.proposalId in state.proposals && <span className="tag">proposto</span>}
         </p>

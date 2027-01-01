@@ -172,11 +172,33 @@
   background: color-mix(in srgb, var(--verdict) 12%, transparent);
 }
 .roll-outcome .line-icon { flex: none; stroke-width: 2.7; }
-.roll-outcome.hit-tag, .roll-result:has(> .hit-tag) { --verdict: var(--ok); }
-.roll-outcome.miss-tag, .roll-result:has(> .miss-tag) { --verdict: var(--error); }
-.chat .roll-result:has(> .roll-outcome) .total:not(:has(~ .total)) { color: var(--verdict); }
-.chat .entry.roll .roll-result:has(> .roll-outcome) .die:not(.dropped) { border-color: var(--verdict); }
+.roll-outcome.hit-tag, .roll-result:has(.hit-tag) { --verdict: var(--ok); }
+.roll-outcome.miss-tag, .roll-result:has(.miss-tag) { --verdict: var(--error); }
+.chat .roll-result:has(.roll-outcome) .total:not(:has(~ .total)) { color: var(--verdict); }
+.chat .entry.roll .roll-result:has(.roll-outcome) .die:not(.dropped) { border-color: var(--verdict); }
 .chat .save-results .roll-result > strong { flex-basis: 100%; }
+
+/* A nota 0402: o total fica sempre na margem direita, com qualquer largura de coluna. O
+   veredito anda junto dele: sem espaço, os dois descem de linha, em vez de um só. */
+.roll-score { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; margin-left: auto; }
+.roll-score > :not(.total) { order: -1; }
+.chat .entry.roll .total { text-align: right; font-variant-numeric: tabular-nums; }
+.chat .total small { font: 600 .9rem/1 var(--body); color: var(--muted); }
+.chat .manual:not(.secret) .total small { color: #66523e; }
+.damage-groups {
+  display: grid;
+  grid-template-columns: fit-content(36%) minmax(0, 1fr) fit-content(40%);
+  gap: 6px 10px;
+  padding-top: 8px;
+}
+.chat .damage-groups > p { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; margin: 0; }
+.damage-kind { grid-column: -2 / -1; text-align: right; color: var(--muted); font-size: .92rem; }
+.damage-kind b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.chat .damage-defense { margin: 6px 0 0; }
+.chat .entry.roll .damage-total { margin-top: 8px; border-top: 1px solid var(--edge); font-weight: 600; }
+.proposal button.link { align-self: center; }
+.chat .entry.roll .save-results .damage-total { border-top: 0; margin-top: 0; padding-top: 4px; }
+.chat .entry.roll .save-results .damage-total .total { font-size: 1.4rem; }
 .chat .entry.roll .die.crit { color: var(--ok); border-color: var(--ok); }
 .chat .entry.roll .die.fumble { color: var(--error); border-color: var(--error); }
 .chat .entry.roll.manual:not(.secret) .die:is(.crit, .fumble) { color: white; }

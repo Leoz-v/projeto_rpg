@@ -1943,17 +1943,10 @@ button.small {
   color: var(--muted);
 }
 
-.damage-group {
+.damage-dice {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 0.3rem;
-  max-width: 100%;
-}
-
-.damage-group code,
-.damage-group .hint {
-  white-space: nowrap;
 }
 
 .proposal {

@@ -126,8 +126,10 @@ export function ConcentrationSaveBody({ entry, header }: { entry: Extract<ChatEn
           </span>
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
-        <span className="total">= {entry.total}</span>
-        <RollOutcome success={entry.success}>{entry.success ? 'mantém' : 'perde'}</RollOutcome>
+        <span className="roll-score">
+          <span className="total">= {entry.total}</span>
+          <RollOutcome success={entry.success}>{entry.success ? 'mantém' : 'perde'}</RollOutcome>
+        </span>
       </p>
       {(entry.advantage.length > 0 || entry.disadvantage.length > 0) && (
         <p className="hint">

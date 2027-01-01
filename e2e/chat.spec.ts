@@ -86,6 +86,50 @@ test('any die from 1 to 100 sides rolls from the quick field and the formula', a
   await captureStep(gm.page, 'dado-livre-chat.png');
 });
 
+test('roll details stay aligned at every width of the chat column', async ({ hostedTable: { gm } }) => {
+  await gm.page.setViewportSize({ width: 1600, height: 1000 });
+  await createMap(gm, 'Ninho');
+  await placeMonster(gm, 'Adult Black Dragon', { name: 'Adult Black Dragon 1' });
+  await placeMonster(gm, 'Air Elemental', { name: 'Air Elemental 1' });
+  const [dragon, target] = [await tokenOf(gm, 'Adult Black Dragon 1'), await tokenOf(gm, 'Air Elemental 1')];
+  if (!dragon || !target) throw new Error('Token ausente');
+  const send = (intent: Intent) => gm.page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
+  const feed = chat(gm);
+  const attacks = feed.locator('.entry.attack');
+  // O dragão tem +11: poucas tentativas bastam para um acerto com os dois tipos de dano.
+  await expect(async () => {
+    expect(await send({ kind: 'attack.make', data: { attacker: { tokenId: dragon.id, actionId: 'rend' }, targetTokenId: target.id, visibility: 'public' } })).toMatchObject({ ok: true });
+    await expect(attacks.filter({ has: gm.page.locator('.damage-groups') }).first()).toBeAttached({ timeout: 1_500 });
+  }).toPass();
+  expect(await send({ kind: 'save.force', data: {
+    source: { custom: { name: 'Sopro ácido', ability: 'dex', dc: 40, damage: [{ dice: '12d8', type: 'acid' }, { dice: '2d6+6', type: 'slashing' }], onSuccess: 'half' } },
+    targetTokenIds: [dragon.id, target.id], visibility: 'public',
+  } })).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect(feed.locator('.save-results .damage-total')).toHaveCount(2);
+
+  // A menor largura, uma do meio e a maior que o divisor permite.
+  for (const width of [308, 400, 540]) {
+    await gm.page.locator('.table').evaluate((node, px) => { node.style.setProperty('--activity', `${String(px)}px`); }, width);
+    await feed.locator('.log').evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await captureStep(gm.page.locator('.feed'), `rolagens-${String(width)}.png`);
+    await captureStep(attacks.filter({ has: gm.page.locator('.damage-groups') }).first(), `ataque-${String(width)}.png`);
+    const cards = await feed.locator('.entry.roll').evaluateAll(nodes => nodes.map(card => {
+      const edge = (node: Element) => Math.round(node.getBoundingClientRect().right);
+      const box = card.getBoundingClientRect();
+      return {
+        rights: [...card.querySelectorAll('.total, .damage-kind')].map(edge),
+        overflow: [...card.querySelectorAll('*')].some(node => node.getBoundingClientRect().right > box.right + 1),
+      };
+    }));
+    expect(cards.length).toBeGreaterThan(1);
+    for (const { rights, overflow } of cards) {
+      expect(overflow).toBe(false);
+      // Totais e subtotais terminam todos na mesma margem.
+      expect(Math.max(...rights) - Math.min(...rights)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('resolved saves show opposite outcomes, manual dice stay neutral', async ({ table: { gm, player } }) => {
   await gm.page.setViewportSize({ width: 1600, height: 900 });
   await player.page.setViewportSize({ width: 1920, height: 1080 });

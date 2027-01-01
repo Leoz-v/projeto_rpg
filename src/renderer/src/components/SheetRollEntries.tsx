@@ -1,3 +1,4 @@
+import { DamageBreakdown, DamageTotal } from './DamageBreakdown';
 import { RollOutcome } from './RollOutcome';
 import { useTargetChoice } from './marked-targets';
 import { type ReactNode, useState } from 'react';
@@ -59,9 +60,11 @@ export function D20RollBody({ entry, header }: { entry: D20Entry; header: ReactN
         <span className="modifier" title={breakdown}>
           {signed(entry.modifier)}
         </span>
-        <span className="total">= {entry.total}</span>
-        {entry.critical && <span className="tag crit-tag">crítico</span>}
-        {entry.fumble && <span className="tag fumble-tag">falha crítica</span>}
+        <span className="roll-score">
+          <span className="total">= {entry.total}</span>
+          {entry.critical && <span className="tag crit-tag">crítico</span>}
+          {entry.fumble && <span className="tag fumble-tag">falha crítica</span>}
+        </span>
       </p>
       {(entry.advantage.length > 0 || entry.disadvantage.length > 0) && (
         <p className="hint">
@@ -93,24 +96,7 @@ export function DamageRollBody({ entry, header }: { entry: DamageEntry; header: 
         {entry.critical && <span className="tag crit-tag">crítico</span>}
         {entry.visibility === 'gm' && <span className="tag">secreta</span>}
       </p>
-      {entry.groups.map((g, gi) => (
-        <p key={gi} className="roll-result">
-          <code>{g.dice}</code>
-          {g.rolls.map((r, i) => (
-            <span key={i} className="die" title={r.rolled !== undefined ? `rolou ${r.rolled}` : `d${r.sides}`}>
-              {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
-            </span>
-          ))}
-          <span className="hint">
-            {DAMAGE_LABEL[g.type].toLowerCase()}
-            {g.source ? ` (${g.source})` : ''}
-          </span>
-        </p>
-      ))}
-      <p className="roll-result">
-        {entry.bonus !== 0 && <span className="modifier">{signed(entry.bonus)}</span>}
-        <span className="total">= {entry.total}</span>
-      </p>
+      <DamageBreakdown groups={entry.groups} bonus={entry.bonus} total={entry.total} />
       {entry.dieMinimum && (
         <p className="hint">
           Dados abaixo de {entry.dieMinimum.value} valem {entry.dieMinimum.value} ({entry.dieMinimum.source})
@@ -249,8 +235,10 @@ export function AttackRollBody({ entry, header, pending, mastery }: { entry: Att
           </span>
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
-        <span className="total">= {entry.total}</span>
-        <RollOutcome success={entry.hit}>{entry.critical ? 'acerto crítico' : entry.hit ? 'acertou' : 'errou'}</RollOutcome>
+        <span className="roll-score">
+          <span className="total">= {entry.total}</span>
+          <RollOutcome success={entry.hit}>{entry.critical ? 'acerto crítico' : entry.hit ? 'acertou' : 'errou'}</RollOutcome>
+        </span>
       </p>
       {(entry.advantage.length > 0 || entry.disadvantage.length > 0) && (
         <p className="hint">
@@ -266,26 +254,7 @@ export function AttackRollBody({ entry, header, pending, mastery }: { entry: Att
       ))}
       {entry.damage && (
         <>
-          <p className="roll-result">
-            {entry.damage.groups.map((g, gi) => (
-              <span key={gi} className="damage-group">
-                <code>{g.dice}</code>
-                {g.rolls.map((r, i) => (
-                  <span key={i} className="die">
-                    {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
-                  </span>
-                ))}
-                <span className="hint">{DAMAGE_LABEL[g.type].toLowerCase()}</span>
-              </span>
-            ))}
-            {entry.damage.bonus !== 0 && <span className="modifier">{signed(entry.damage.bonus)}</span>}
-            <span className="total">= {entry.damage.total} de dano</span>
-          </p>
-          {entry.damage.defenses.map((d, i) => (
-            <p key={`d${i}`} className="hint">
-              {d}
-            </p>
-          ))}
+          <DamageBreakdown groups={entry.damage.groups} bonus={entry.damage.bonus} defenses={entry.damage.defenses} total={entry.damage.total} />
           {pending && <ProposalActions proposalId={entry.damage.proposalId} />}
         </>
       )}
@@ -318,16 +287,11 @@ export function MasteryDamageBody({ entry, header, pending }: { entry: MasteryDa
         · {entry.label}
         {entry.visibility === 'gm' && <span className="tag">secreta</span>}
       </p>
-      <p className="roll-result">
-        <span className="modifier">{entry.amount}</span>
-        <span className="hint">{DAMAGE_LABEL[entry.damageType].toLowerCase()}</span>
-        <span className="total">= {entry.total} de dano</span>
-      </p>
-      {entry.defenses.map((d, i) => (
-        <p key={i} className="hint">
-          {d}
-        </p>
-      ))}
+      <div className="damage-groups">
+        <p><span className="damage-kind">{DAMAGE_LABEL[entry.damageType].toLowerCase()} <b>{entry.amount}</b></span></p>
+      </div>
+      {entry.defenses.map((d, i) => <p key={i} className="hint damage-defense">{d}</p>)}
+      <DamageTotal>{entry.total}</DamageTotal>
       {pending && entry.proposalId !== undefined && <ProposalActions proposalId={entry.proposalId} />}
     </li>
   );
@@ -347,20 +311,7 @@ export function TraitDamageBody({ entry, header, proposals }: { entry: TraitDama
         </span>
         {entry.visibility === 'gm' && <span className="tag">secreta</span>}
       </p>
-      <p className="roll-result">
-        {groups.map((group, gi) => (
-          <span key={gi} className="damage-group">
-            <code>{group.dice}</code>
-            {group.rolls.map((roll, i) => (
-              <span key={i} className="die">
-                {roll.custom?.effectiveScore ?? roll.custom?.score ?? roll.value}
-              </span>
-            ))}
-            <span className="hint">{DAMAGE_LABEL[group.type].toLowerCase()}</span>
-          </span>
-        ))}
-        <span className="total">= {groups.reduce((sum, g) => sum + g.total, 0)}</span>
-      </p>
+      <DamageBreakdown groups={groups} total={groups.reduce((sum, g) => sum + g.total, 0)} />
       {entry.results.map((r, i) => (
         <div key={i}>
           <p>
@@ -513,21 +464,8 @@ export function SaveRollBody({
         <span className="roll-label">{entry.label}</span> · {entry.actorName} · salvaguarda de {ABILITY_LABEL[entry.ability].long} CD {entry.dc}
       </p>
       {entry.damage && (
-        <p className="roll-result">
-          {entry.damage.groups.map((g, gi) => (
-            <span key={gi} className="damage-group">
-              <code>{g.dice}</code>
-              {g.rolls.map((r, i) => (
-                <span key={i} className="die">
-                  {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
-                </span>
-              ))}
-              <span className="hint">{DAMAGE_LABEL[g.type].toLowerCase()}</span>
-            </span>
-          ))}
-          <span className="total">= {entry.damage.total}</span>
-          <span className="hint">{entry.onSuccess === 'half' ? 'metade no sucesso' : 'nada no sucesso'}</span>
-        </p>
+        <DamageBreakdown groups={entry.damage.groups} total={entry.damage.total}
+          label={<>Dano <span className="hint">{entry.onSuccess === 'half' ? 'metade no sucesso' : 'nada no sucesso'}</span></>} />
       )}
       <ul className="save-results">
         {entry.results.map((r) => {
@@ -538,22 +476,22 @@ export function SaveRollBody({
           return (
             <li key={r.targetTokenId}>
               <p className="roll-result">
-                <strong>{r.targetName}</strong>
+                <strong>{r.targetName}{r.mode !== 'normal' && <span className="tag">{MODE_LABEL[r.mode]}</span>}</strong>
                 {r.dice.map((value, i) => (
                   <span key={i} className={`die${i !== kept ? ' dropped' : ''}`}>
                     {value}
                   </span>
                 ))}
                 <span className="modifier">{signed(r.modifier)}</span>
-                <span className="total">= {r.total}</span>
-                {changed && (
-                  <span className="total" title={changed.by}>
-                    → {changed.total}
-                  </span>
-                )}
-                <RollOutcome success={success} />
-                {r.mode !== 'normal' && <span className="tag">{MODE_LABEL[r.mode]}</span>}
-                {r.damage && <span className="hint">{proposal ? proposal.amount : r.damage.total} de dano</span>}
+                <span className="roll-score">
+                  <span className="total">= {r.total}</span>
+                  {changed && (
+                    <span className="total" title={changed.by}>
+                      → {changed.total}
+                    </span>
+                  )}
+                  <RollOutcome success={success} />
+                </span>
               </p>
               {(r.advantage.length > 0 || r.disadvantage.length > 0) && (
                 <p className="hint">
@@ -567,6 +505,7 @@ export function SaveRollBody({
                   {n}
                 </p>
               ))}
+              {r.damage && <DamageTotal>{proposal ? proposal.amount : r.damage.total}</DamageTotal>}
               {proposal && <ProposalActions proposalId={proposal.id} />}
               {Object.values(state.pendingSaves)
                 .filter((p) => p.entryId === entry.id && p.targetTokenId === r.targetTokenId)

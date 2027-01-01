@@ -118,8 +118,10 @@ export function DeathSaveBody({ entry, header }: { entry: Extract<ChatEntry, { k
           </span>
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
-        <span className="total">= {entry.total}</span>
-        <RollOutcome success={good}>{OUTCOME_LABEL[entry.outcome]}</RollOutcome>
+        <span className="roll-score">
+          <span className="total">= {entry.total}</span>
+          <RollOutcome success={good}>{OUTCOME_LABEL[entry.outcome]}</RollOutcome>
+        </span>
       </p>
       <p>
         <DeathSavesTally state={entry.deathSaves} />
