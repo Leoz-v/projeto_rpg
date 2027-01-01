@@ -81,7 +81,7 @@ const entryBase = {
 const LogText = z.string().min(1).max(200);
 const LogList = z.array(LogText).max(50);
 const RecordedDiceTermSchema = z.strictObject({
-  sides: z.int().min(2).max(100),
+  sides: z.int().min(1).max(100),
   count: z.int().min(1).max(200),
   total: z.int(),
   sign: z.union([z.literal(1), z.literal(-1)]).optional(),

@@ -26,7 +26,7 @@ export function parseChatInput(input: string): ChatCommand {
   if (!visibility) return { ok: false, message: `Comando desconhecido. ${CHAT_HELP}` };
 
   const parsedFormula = StyledChatDiceFormulaSchema.safeParse(formula.toLowerCase());
-  if (!parsedFormula.success) return { ok: false, message: 'Fórmula inválida: use algo como 2d6+3 (até 100 dados comuns ou da campanha)' };
+  if (!parsedFormula.success) return { ok: false, message: 'Fórmula inválida: use algo como 2d6+3 (até 100 dados, de d1 a d100 ou da campanha)' };
 
   const label = rest.join(' ');
   if (tray) {

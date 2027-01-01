@@ -2,6 +2,7 @@
 
 Parte do [protocolo de rede](../network-protocol.md). Uma linha por versão, da mais nova para a mais antiga, com o número da nota. As versões sem linha não foram registradas aqui.
 
+- **312:** dados de 1 a 100 lados nas fórmulas do chat, nota 0401
 - **311:** som da voz pela mesa quando não há caminho direto (`VoiceAudio`), nota 0400
 - **310:** chat de voz (`VoiceCommand`, `VoiceRoster`, `VoiceSignal`), nota 0398
 - **309:** miniaturas 3D dos tokens e modelos GLB como asset, nota 0397

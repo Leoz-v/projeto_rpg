@@ -26,7 +26,8 @@ describe('parseChatInput', () => {
     expect(parseChatInput('   ')).toEqual({ ok: false, message: 'Mensagem vazia' });
     expect(errorOf('/x 1d20')).toContain('Comando desconhecido');
     expect(errorOf('/r')).toContain('Fórmula inválida');
-    expect(errorOf('/r 2d7')).toContain('Fórmula inválida');
+    expect(errorOf('/r 2d7')).toBe('');
+    expect(errorOf('/r 2d101')).toContain('Fórmula inválida');
     expect(errorOf('/r 101d6')).toContain('Fórmula inválida');
     expect(errorOf(`/r 1d20 ${'a'.repeat(101)}`)).toContain('Rótulo');
     expect(errorOf('a'.repeat(2001))).toContain('longa demais');

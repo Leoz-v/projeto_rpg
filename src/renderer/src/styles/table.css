@@ -621,7 +621,7 @@
   margin-bottom: 4px;
   gap: 4px;
 }
-.roll-settings output { min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.roll-settings output { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
 .roll-settings button {
   background: var(--raised);
   color: var(--text);
@@ -629,14 +629,18 @@
   width: 30px;
   height: 30px;
 }
-.roll-settings button:last-child {
+.roll-settings > button:last-child {
   margin-left: auto;
   width: auto;
   background: transparent;
   padding: 0 8px;
   color: var(--accent);
   font-size: .92rem;
+  white-space: nowrap;
 }
+.custom-die { display: flex; align-items: center; gap: 3px; color: var(--accent); }
+.custom-die input { width: 48px; height: 30px; padding: 4px 2px; text-align: center; font-size: .85rem; }
+.custom-die input[aria-invalid='true'] { border-color: var(--error); }
 .roll-settings button[aria-pressed='true'] { color: #dfc6fa; background: #382d46; }
 .dice-tray .polyhedron {
   background: transparent;

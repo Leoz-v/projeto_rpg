@@ -62,6 +62,15 @@ describe('interactive presentation preferences', () => {
     expect(session.state.sharedDice).toBeUndefined();
     expect(rolls()).toBe(18);
   });
+
+  it('sends dice without a 3D shape straight to the chat', () => {
+    const { session, owner } = table();
+    for (const formula of ['1d7', '1d20+2d37', '1d1']) {
+      expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula, interactive: 'always' } }).result.status).toBe('applied');
+      expect(session.state.chat.at(-1)).toMatchObject({ kind: 'roll', formula });
+    }
+    expect(session.state.pendingTrayRolls).toBeUndefined();
+  });
 });
 
 describe('public tray presentation', () => {

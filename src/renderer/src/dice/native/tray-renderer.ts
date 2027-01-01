@@ -10,7 +10,7 @@ import {
 } from 'three'
 import type { DieKind, DieQuaternion, Vec3 } from './geometry'
 import { createDieGeometry, orientationForValue } from './geometry'
-import type { SharedDie, SharedDieFlick } from '../../../../shared/protocol'
+import { SHAPED_DIE_SIDES, type SharedDie, type SharedDieFlick } from '../../../../shared/protocol'
 import { nativeAppearance } from './native-appearance'
 import { createNativeDiceVisual, nativeDiceAppearanceKey, previewOrientation, type NativeDiceAppearance } from './preview'
 
@@ -261,7 +261,7 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
     const appearances: Record<string, NativeDiceAppearance> = {}
     const radius = 0.73
     for (const die of parked) {
-      if (![2, 3, 4, 6, 8, 10, 12, 20, 100].includes(die.sides)) continue
+      if (!SHAPED_DIE_SIDES.includes(die.sides)) continue
       if (die.face !== null && (die.face < 1 || die.face > die.sides)) continue
       const held = grab?.id === die.id && grab.revision === die.revision ? grab : undefined
       const point = held?.position ?? die.position

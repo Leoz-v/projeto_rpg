@@ -1,6 +1,6 @@
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { chat, confirm, expect, say, test } from './support/app';
+import { captureStep, chat, confirm, expect, say, test } from './support/app';
 import { createMap, placeMonster, tokenOf } from './support/map';
 
 test('shared rules, player signatures and formatted messages survive the trip to the other client', async ({ table: { gm, player } }) => {
@@ -60,6 +60,30 @@ test('shared rules, player signatures and formatted messages survive the trip to
   await chat(player).getByRole('button', { name: 'Mais opções de formatação' }).click();
   await chat(player).getByText('Tabela', {exact: true}).click();
   await expect(box).toHaveValue(/^\| d6 .*\n[^]*- Luz\n- Nevoeiro$/u);
+});
+
+test('any die from 1 to 100 sides rolls from the quick field and the formula', async ({ table: { gm, player } }) => {
+  const tray = chat(player).getByRole('group', { name: 'Rolagem rápida' });
+  const sides = tray.getByLabel('Lados do dado, de 1 a 100');
+  await sides.fill('101');
+  await expect(sides).toHaveAttribute('aria-invalid', 'true');
+  await expect(tray.getByRole('button', { name: 'Digite de 1 a 100 lados' })).toBeDisabled();
+  await sides.fill('37');
+  await captureStep(player.page, 'dado-livre.png');
+  await tray.getByRole('button', { name: 'Rolar d37 em público' }).click();
+  await expect(chat(gm).locator('.log')).toContainText('1d37');
+  // O campo não empurra o botão de visibilidade para fora do painel.
+  await tray.getByRole('button', { name: 'Pública' }).click();
+  const secret = tray.getByRole('button', { name: 'Secreta' });
+  expect(await secret.evaluate((node) => node.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+  await captureStep(player.page, 'dado-livre-secreta.png');
+  await secret.click();
+  await sides.fill('7');
+  await sides.press('Enter');
+  await expect(chat(gm).locator('.log')).toContainText('1d7');
+  await say(player, '/r 2d13+1d20+1');
+  await expect(chat(gm).locator('.log')).toContainText('2d13+1d20+1');
+  await captureStep(gm.page, 'dado-livre-chat.png');
 });
 
 test('resolved saves show opposite outcomes, manual dice stay neutral', async ({ table: { gm, player } }) => {

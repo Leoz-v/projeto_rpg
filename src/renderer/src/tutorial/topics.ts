@@ -173,7 +173,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     icon: 'dice-d20',
     places: TABLE,
     steps: [
-      { title: 'Rolagem rápida', text: 'Escolha quantos dados e clique no tipo para rolar. O botão Pública alterna para Secreta: só quem rolou e o mestre veem o resultado.', target: '.dice-tray', needs: { chat: true } },
+      { title: 'Rolagem rápida', text: 'Escolha quantos dados e clique no tipo para rolar. Para outro tamanho, de 1 a 100 lados, digite o número ao lado do d. O botão Pública alterna para Secreta: só quem rolou e o mestre veem o resultado.', target: '.dice-tray', needs: { chat: true } },
       { title: 'Mensagens e fórmulas', text: 'Escreva para a mesa ou digite uma fórmula: /r 2d6+3 rola em público, /gr 1d20 em segredo e /tray 2d6 permite arremessar os dados.', target: '.composer', needs: { chat: true } },
     ],
   },
