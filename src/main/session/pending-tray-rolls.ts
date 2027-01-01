@@ -1,5 +1,5 @@
 import {
-  chatDiceParts, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE, TRAY_ROLL_TTL_MS,
+  chatDiceParts, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE, SHAPED_DIE_SIDES, TRAY_ROLL_TTL_MS,
   type ChatEntry, type Intent, type IntentData, type PatchOp, type PendingTrayRoll, type Role,
 } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
@@ -43,7 +43,12 @@ export function chatRollOps(ctx: SessionContext, playerId: string,
     return ordinary();
   }
   let count = 0;
-  for (const part of chatDiceParts(data.formula)) if ('count' in part) count += part.count;
+  for (const part of chatDiceParts(data.formula)) {
+    if (!('count' in part)) continue;
+    // Um d7 não tem peça para arremessar: o resultado vai direto ao chat.
+    if (/^\d/u.test(part.denomination) && !SHAPED_DIE_SIDES.includes(Number(part.denomination))) return ordinary();
+    count += part.count;
+  }
   if (count < 1 || count > MAX_SHARED_THROW_DICE) {
     if (requested) throw violation('O arremesso precisa de 1 a 8 dados.');
     return ordinary();

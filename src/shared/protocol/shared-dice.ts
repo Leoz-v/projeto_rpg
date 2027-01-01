@@ -66,6 +66,8 @@ export type DiceRollEffects = z.infer<typeof DiceRollEffectsSchema>;
 export const SharedDieLiveEffectSchema = z.enum(['confetti', 'sparkles']);
 
 export const SHARED_DIE_SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
+/** Dados com forma 3D; os outros tamanhos aparecem só no chat (nota 0401). */
+export const SHAPED_DIE_SIDES: readonly number[] = [2, 3, ...SHARED_DIE_SIDES];
 export const InteractiveDicePolicySchema = z.enum(['disabled', 'opt_in', 'opt_out']);
 export type InteractiveDicePolicy = z.infer<typeof InteractiveDicePolicySchema>;
 export const InteractiveDicePreferenceSchema = z.enum(['table', 'never', 'requested', 'always']);

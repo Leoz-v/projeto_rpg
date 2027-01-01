@@ -15,6 +15,10 @@ const dice = [
 export function DiceTray({ busy, onRoll }: { busy: boolean; onRoll: (command: string) => void }) {
   const [secret, setSecret] = useState(false);
   const [count, setCount] = useState(1);
+  const [custom, setCustom] = useState('');
+  const sides = /^\d{1,3}$/u.test(custom) && Number(custom) >= 1 && Number(custom) <= 100 ? Number(custom) : null;
+  const roll = (die: number) => { onRoll(`${secret ? '/gr' : '/r'} ${count}d${die}`); };
+  const customLabel = sides === null ? 'Digite de 1 a 100 lados' : `Rolar ${count > 1 ? count : ''}d${sides} ${secret ? 'em segredo' : 'em público'}`;
   const visibility = secret ? 'em segredo' : 'em público';
   return (
     <div className="dice-tray" role="group" aria-label="Rolagem rápida">
@@ -22,6 +26,15 @@ export function DiceTray({ busy, onRoll }: { busy: boolean; onRoll: (command: st
         <button type="button" disabled={busy || count === 1} aria-label="Remover dado" onClick={() => { setCount(count - 1); }}>−</button>
         <output aria-label="Quantidade de dados">{count}×</output>
         <button type="button" disabled={busy || count === 100} aria-label="Adicionar dado" onClick={() => { setCount(count + 1); }}>+</button>
+        <form className="custom-die" onSubmit={(event) => {
+          event.preventDefault();
+          if (sides !== null && !busy) roll(sides);
+        }}>
+          <span aria-hidden>d</span>
+          <input type="text" inputMode="numeric" maxLength={3} value={custom} placeholder="1–100" title="Dado de qualquer tamanho, de 1 a 100 lados"
+            aria-label="Lados do dado, de 1 a 100" aria-invalid={custom !== '' && sides === null} onChange={(event) => { setCustom(event.target.value.trim()); }} />
+          <button type="submit" disabled={busy || sides === null} aria-label={customLabel} title={customLabel}><Icon name="dice-d20" /></button>
+        </form>
         <button type="button" aria-pressed={secret} disabled={busy} onClick={() => { setSecret(!secret); }}
           title={secret ? 'Só você e o mestre veem a rolagem rápida' : 'Todos veem a rolagem rápida'}>
           <Icon name={secret ? 'lock' : 'users'} /> {secret ? 'Secreta' : 'Pública'}
@@ -31,7 +44,7 @@ export function DiceTray({ busy, onRoll }: { busy: boolean; onRoll: (command: st
         const label = `Rolar ${count > 1 ? count : ''}d${die} ${visibility}`;
         return (
           <button className="polyhedron" key={die} type="button" disabled={busy} aria-label={label} title={label}
-            onClick={() => { onRoll(`${secret ? '/gr' : '/r'} ${count}d${die}`); }}>
+            onClick={() => { roll(die); }}>
             <svg aria-hidden viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round">
               <path d={shape} />
               <text x="20" y={die === 4 ? 28 : 25} textAnchor="middle" stroke="var(--panel)" strokeWidth="3" paintOrder="stroke" fill="var(--text)">{die}</text>

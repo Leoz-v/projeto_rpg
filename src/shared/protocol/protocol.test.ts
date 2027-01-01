@@ -330,7 +330,8 @@ describe('intents', () => {
     expect(intent('dice.roll', { formula: '100d6', visibility: 'public' })).toBe(true);
     expect(intent('dice.roll', { formula: '101d6', visibility: 'public' })).toBe(false);
     expect(intent('dice.roll', { formula: '60d6+41d4', visibility: 'public' })).toBe(false);
-    expect(intent('dice.roll', { formula: '2d7', visibility: 'public' })).toBe(false);
+    expect(intent('dice.roll', { formula: '2d7', visibility: 'public' })).toBe(true);
+    expect(intent('dice.roll', { formula: '2d101', visibility: 'public' })).toBe(false);
     expect(intent('dice.roll', { formula: '2d6 + 3', visibility: 'public' })).toBe(false);
     expect(intent('dice.roll', { formula: `1${'+1'.repeat(50)}`, visibility: 'public' })).toBe(false);
   });

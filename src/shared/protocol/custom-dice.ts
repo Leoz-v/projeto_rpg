@@ -26,8 +26,9 @@ export const CustomRollFaceSchema = z.strictObject({
 export type CustomRollFace = z.infer<typeof CustomRollFaceSchema>;
 
 const WORLD_DESIGN = '\\[die:world:[a-z][a-z0-9_]{0,23}\\]';
-const dicePart = (includeStyle: boolean) => '(?:\\d+d(?:(?:3|4|6|8|10|12|20|100)'
-  + (includeStyle ? '(?:' + WORLD_DESIGN + ')?' : '') + '|[abeg-z])|\\d+)';
+// Qualquer dado de 1 a 100 lados (nota 0401); um visual da campanha só existe para os que têm forma 3D.
+const dicePart = (includeStyle: boolean) => '(?:\\d+d(?:'
+  + (includeStyle ? '(?:3|4|6|8|10|12|20|100)' + WORLD_DESIGN + '|' : '') + '100|[1-9]\\d?|[abeg-z])|\\d+)';
 
 function diceFormulaSchema(includeStyle: boolean) {
   const part = dicePart(includeStyle);
