@@ -3,9 +3,13 @@ import { UuidSchema } from './common';
 
 /**
  * Chat de voz (nota 0398): o som vai direto entre os computadores (WebRTC); o
- * Host só apresenta os participantes e diz quem pode ouvir quem. Nada disto
- * entra no estado da sessão nem na campanha salva.
+ * Host apresenta os participantes e diz quem pode ouvir quem. Onde o caminho
+ * direto não abre, o som passa pela mesa (nota 0400). Nada disto entra no estado
+ * da sessão nem na campanha salva.
  */
+
+/** Um pacote Opus de 40 ms, em base64: cerca de 160 caracteres na taxa que o app usa. */
+export const VoicePacketSchema = z.base64().min(4).max(2_000);
 
 /** O que dois participantes trocam para abrir a conexão entre eles. */
 export const VoiceSignalDataSchema = z.discriminatedUnion('kind', [
@@ -25,6 +29,8 @@ export const VoiceCommandSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('mute'), muted: z.boolean() }),
   /** `session` é a entrada de quem recebe: um sinal para uma entrada antiga é descartado. */
   z.strictObject({ action: z.literal('signal'), to: UuidSchema, session: UuidSchema, data: VoiceSignalDataSchema }),
+  /** Som para quem não tem caminho direto até quem fala. */
+  z.strictObject({ action: z.literal('audio'), to: z.array(UuidSchema).min(1).max(64), data: VoicePacketSchema }),
   /** Só o mestre: silencia alguém para a mesa toda. */
   z.strictObject({ action: z.literal('silence'), playerId: UuidSchema, silenced: z.boolean() }),
   /** Só o mestre: conversa reservada com estes jogadores; lista vazia a encerra. */
@@ -53,3 +59,6 @@ export type VoiceRoster = z.infer<typeof VoiceRosterSchema>;
 
 export const VoiceSignalSchema = z.strictObject({ from: UuidSchema, session: UuidSchema, data: VoiceSignalDataSchema });
 export type VoiceSignal = z.infer<typeof VoiceSignalSchema>;
+
+export const VoiceAudioSchema = z.strictObject({ from: UuidSchema, data: VoicePacketSchema });
+export type VoiceAudio = z.infer<typeof VoiceAudioSchema>;

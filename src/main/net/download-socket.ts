@@ -5,6 +5,10 @@ import { encode, type OutgoingHostMessage } from './codec';
 
 export const DOWNLOAD_HIGH_WATER_BYTES = MAX_FRAME_BYTES;
 
+/** Som parado na fila de saída já chegaria tarde: melhor perder um trecho do que atrasar a conversa. */
+const VOICE_HIGH_WATER_BYTES = 512 * 1024;
+export const voiceFits = (socket: Pick<WebSocket, 'bufferedAmount'>): boolean => socket.bufferedAmount <= VOICE_HIGH_WATER_BYTES;
+
 /** Não compete com estado e chat se o socket já tem uma fila de saída. */
 export async function waitForDownloadSocket(socket: Pick<WebSocket, 'readyState' | 'bufferedAmount'>, signal: AbortSignal): Promise<void> {
   for (;;) {

@@ -24,6 +24,7 @@ import { PROTOCOL_VERSION } from '../../shared/versions';
 import type { IntentResultPayload } from '../session';
 import type { VoiceEvent } from './voice-room';
 import { decode, encode, type OutgoingClientMessage } from './codec';
+import { voiceFits } from './download-socket';
 import { STATE_CLOSE, stateCloseMessage, StateReceiver, StateTransferError } from './state-transfer';
 
 /**
@@ -470,6 +471,7 @@ export class HostClient {
   }
 
   sendVoice(command: VoiceCommand): void {
+    if (command.action === 'audio' && !voiceFits(this.socket)) return;
     this.write({ type: 'VoiceCommand', payload: command });
   }
 
@@ -505,6 +507,9 @@ export class HostClient {
         return;
       case 'VoiceSignal':
         this.onVoice?.({ kind: 'signal', signal: message.payload });
+        return;
+      case 'VoiceAudio':
+        this.onVoice?.({ kind: 'audio', audio: message.payload });
         return;
       case 'MapPing':
         if (!this.resyncing) this.onMapPing?.(message.payload);

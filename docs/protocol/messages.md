@@ -26,6 +26,7 @@ Parte do [protocolo de rede](../network-protocol.md).
 | `VoiceCommand`    | cliente → Host   | Entrar e sair da voz, mudo, controles do mestre e sinais de conexão (seção 2.14). |
 | `VoiceRoster`     | Host → cliente   | A sala de voz como aquele cliente a vê. |
 | `VoiceSignal`     | Host → cliente   | Sinal de conexão vindo de outro participante. |
+| `VoiceAudio`      | Host → cliente   | Som de um participante sem caminho direto até aquele cliente. |
 | `Ping`            | ambos            | Keep-alive. |
 | `Pong`            | ambos            | Resposta ao `Ping`. |
 | `Error`           | ambos            | Erro que não pertence a um `Intent` específico. |
@@ -281,11 +282,12 @@ O sinal dura 1,8 s na tela e mantém a câmera no lugar. O `IntentResult` usa a 
 
 ### 2.14 Voz
 
-Desde a versão 310 (nota 0398). O som vai direto entre os participantes por WebRTC; o Host só guarda a sala, em memória, e repassa os sinais. Nada entra no estado da sessão, nos snapshots nem na campanha salva.
+Desde a versão 310 (nota 0398). O som vai direto entre os participantes por WebRTC; o Host guarda a sala, em memória, e repassa os sinais. Desde a versão 311 (nota 0400), quem não tem caminho direto até alguém manda o som pela mesa. Nada entra no estado da sessão, nos snapshots nem na campanha salva.
 
-- **`VoiceCommand`**: `{ action: "join", muted }`, `{ action: "leave" }`, `{ action: "mute", muted }`, `{ action: "signal", to, session, data }`, `{ action: "silence", playerId, silenced }` e `{ action: "private", playerIds }`. `silence` e `private` são só do mestre, e o mestre não pode ser silenciado. Um comando sem permissão, ou de quem não está na voz, é ignorado, sem resposta.
+- **`VoiceCommand`**: `{ action: "join", muted }`, `{ action: "leave" }`, `{ action: "mute", muted }`, `{ action: "signal", to, session, data }`, `{ action: "audio", to, data }`, `{ action: "silence", playerId, silenced }` e `{ action: "private", playerIds }`. `silence` e `private` são só do mestre, e o mestre não pode ser silenciado. Um comando sem permissão, ou de quem não está na voz, é ignorado, sem resposta.
 - **`data`** de um sinal: `{ kind: "description", type: "offer" | "answer", sdp (até 20000) }` ou `{ kind: "candidate", candidate (até 1000), sdpMid, sdpMLineIndex }`. `session` identifica a entrada de quem recebe; um sinal para uma entrada antiga é descartado.
 - **`VoiceRoster`**: `{ members: { playerId, session, muted, silenced, audible }[], privateWith: string[] | null }`, enviado a todos os conectados a cada mudança e a quem entra na mesa. `audible` diz se o destinatário e aquele participante se ouvem agora. `privateWith` só vem para quem está na conversa reservada.
 - **`VoiceSignal`**: `{ from, session, data }`, com a entrada de quem enviou.
+- **`VoiceAudio`**: `{ from, data }`. `data` é um pacote Opus de 40 ms, mono, em base64 (até 2000 caracteres). No comando `audio`, `to` lista até 64 participantes; o Host entrega só a quem pode ouvir quem fala e descarta o som de quem está silenciado. Os pacotes seguem a ordem da conexão. Host e cliente descartam pacotes quando a fila de saída passa de 512 KiB.
 - Cada participante aplica a lista: não envia som a quem não é `audible`, para de enviar se foi silenciado e não toca quem está silenciado.
-- O Host aceita até 600 comandos por pessoa a cada 10 s.
+- O Host aceita até 600 comandos e 400 pacotes de som por pessoa a cada 10 s.

@@ -1,11 +1,14 @@
 import type { GateMode } from './voice-gate';
 import type { GateReport, GateSettings } from './voice-gate.worklet';
 import gateUrl from './voice-gate.worklet?worker&url';
+import { RELAY_RATE } from './voice-playout';
 
 /** O microfone depois do filtro: uma trilha só, enviada a todos. */
 export interface Microphone {
   track: MediaStreamTrack;
   setGate: (mode: GateMode, threshold: number) => void;
+  /** Entrega também o som em pacotes, para ir pela mesa; `null` para de entregar. */
+  relay: (listener: ((packet: Float32Array<ArrayBuffer>) => void) | null) => void;
   stop: () => void;
 }
 
@@ -19,7 +22,7 @@ export async function openMicrophone(deviceId: string, onReport: (report: GateRe
       }
       throw err;
     });
-  const context = new AudioContext();
+  const context = new AudioContext({ sampleRate: RELAY_RATE });
   const release = (): void => {
     for (const track of raw.getTracks()) track.stop();
     void context.close().catch(() => undefined);
@@ -28,7 +31,12 @@ export async function openMicrophone(deviceId: string, onReport: (report: GateRe
     await context.audioWorklet.addModule(gateUrl);
     await context.resume();
     const gate = new AudioWorkletNode(context, 'voice-gate', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] });
-    gate.port.onmessage = (event: MessageEvent<GateReport>) => { onReport(event.data); };
+    const settings: GateSettings = { mode: 'closed', threshold: 1, relay: false };
+    let onPacket: ((packet: Float32Array<ArrayBuffer>) => void) | null = null;
+    gate.port.onmessage = ({ data }: MessageEvent<GateReport | Float32Array<ArrayBuffer>>) => {
+      if (data instanceof Float32Array) onPacket?.(data);
+      else onReport(data);
+    };
     const destination = context.createMediaStreamDestination();
     context.createMediaStreamSource(raw).connect(gate).connect(destination);
     const track = destination.stream.getAudioTracks()[0];
@@ -36,7 +44,11 @@ export async function openMicrophone(deviceId: string, onReport: (report: GateRe
     raw.getAudioTracks()[0]?.addEventListener('ended', onEnded);
     return {
       track,
-      setGate: (mode, threshold) => { gate.port.postMessage({ mode, threshold } satisfies GateSettings); },
+      setGate: (mode, threshold) => { gate.port.postMessage(Object.assign(settings, { mode, threshold })); },
+      relay: (listener) => {
+        onPacket = listener;
+        if (settings.relay !== (listener !== null)) gate.port.postMessage(Object.assign(settings, { relay: listener !== null }));
+      },
       stop: () => {
         gate.port.onmessage = null;
         track.stop();

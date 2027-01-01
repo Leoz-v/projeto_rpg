@@ -1,6 +1,8 @@
 import { captureStep, expect, openTool, test } from './support/app';
 
 test('draws a river and a bridge in the 3D editor and undoes each path separately', async ({ hostedTable: { gm } }) => {
+  // Sem placa de vídeo, como na CI, cada clique no editor 3D leva alguns segundos.
+  test.setTimeout(180_000);
   const { page } = gm;
   await openTool(gm, 'Mapas');
   await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();

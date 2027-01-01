@@ -22,6 +22,7 @@ function start(playerId: string): () => void {
   let heard = false;
   const stop = onVoiceEvent((event) => {
     if (event.kind === 'signal') current.onSignal(event.signal);
+    else if (event.kind === 'audio') current.onAudio(event.audio);
     else {
       heard = true;
       current.onRoster(event.roster);

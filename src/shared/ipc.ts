@@ -7,7 +7,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet, InventoryLine, SpellMaterialStatus } from 'rules-engine';
 import type { ItemActivity, Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, LootType, ConsumableType, ConsumableSubtype, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, VoiceCommand, VoiceRoster, VoiceSignal, NpcRollTarget, SpellEffectPart } from './protocol';
+import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, VoiceAudio, VoiceCommand, VoiceRoster, VoiceSignal, NpcRollTarget, SpellEffectPart } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
@@ -505,7 +505,7 @@ export interface SyncedTableView extends TableView {
 /** O que acontece na mesa, com o estado completo. À tela chega como `TableFeedEvent`. */
 export type TableEvent =
   | { kind: 'mapPing'; ping: MapPing }
-  | { kind: 'voice'; event: { kind: 'roster'; roster: VoiceRoster } | { kind: 'signal'; signal: VoiceSignal } }
+  | { kind: 'voice'; event: { kind: 'roster'; roster: VoiceRoster } | { kind: 'signal'; signal: VoiceSignal } | { kind: 'audio'; audio: VoiceAudio } }
   | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; chatEpoch?: number; persistence?: CampaignPersistence }
   | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
   | { kind: 'closed'; message: string }

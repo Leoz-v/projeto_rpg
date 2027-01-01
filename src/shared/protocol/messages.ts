@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NameSchema, Sha256Schema, UuidSchema } from './common';
 import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, MAX_STATE_TRANSFER_BYTES, STATE_CHUNK_BYTES } from './constants';
 import { IntentSchema, MapPingDataSchema } from './intents';
-import { VoiceCommandSchema, VoiceRosterSchema, VoiceSignalSchema } from './voice';
+import { VoiceAudioSchema, VoiceCommandSchema, VoiceRosterSchema, VoiceSignalSchema } from './voice';
 import { ChatEntrySchema, RoleSchema, SessionStateSchema } from './state';
 
 /** Mensagens WebSocket (docs/network-protocol.md, seção 2). */
@@ -142,6 +142,7 @@ export type MapPing = z.infer<typeof MapPingSchema>['payload'];
 export const VoiceCommandMessageSchema = message('VoiceCommand', VoiceCommandSchema);
 export const VoiceRosterMessageSchema = message('VoiceRoster', VoiceRosterSchema);
 export const VoiceSignalMessageSchema = message('VoiceSignal', VoiceSignalSchema);
+export const VoiceAudioMessageSchema = message('VoiceAudio', VoiceAudioSchema);
 export const PingSchema = message('Ping', z.strictObject({ t: z.int().nonnegative() }));
 export const PongSchema = reply('Pong', z.strictObject({ t: z.int().nonnegative() }));
 export const ErrorMessageSchema = message('Error', z.strictObject({ code: ErrorCodeSchema, message: z.string().min(1) }));
@@ -180,6 +181,7 @@ export type HostMessage =
   | z.infer<typeof MapPingSchema>
   | z.infer<typeof VoiceRosterMessageSchema>
   | z.infer<typeof VoiceSignalMessageSchema>
+  | z.infer<typeof VoiceAudioMessageSchema>
   | z.infer<typeof PingSchema>
   | z.infer<typeof PongSchema>
   | z.infer<typeof ErrorMessageSchema>;
@@ -197,6 +199,7 @@ export const HostMessageSchema: z.ZodType<HostMessage> = z.discriminatedUnion('t
   MapPingSchema,
   VoiceRosterMessageSchema,
   VoiceSignalMessageSchema,
+  VoiceAudioMessageSchema,
   PingSchema,
   PongSchema,
   ErrorMessageSchema,
