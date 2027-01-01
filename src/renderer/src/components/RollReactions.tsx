@@ -226,10 +226,12 @@ export function RollReactionBody({ entry, header }: { entry: Extract<ChatEntry, 
           </span>
         ))}
         {!entry.reroll && <span className="modifier">{entry.value >= 0 ? `+${entry.value}` : `−${-entry.value}`}</span>}
-        <span className="total">
-          {entry.before} → {entry.after}
+        <span className="roll-score">
+          <span className="total">
+            {entry.before} → {entry.after}
+          </span>
+          {entry.target && <RollOutcome success={entry.target.after} />}
         </span>
-        {entry.target && <RollOutcome success={entry.target.after} />}
       </p>
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">

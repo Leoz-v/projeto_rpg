@@ -130,8 +130,10 @@ export function PendingAttackEntry({ pending, state, viewer }: { pending: Pendin
             {value}
           </span>
         ))}
-        <span className="total">= {pending.roll.total}</span>
-        <span className="tag">errou</span>
+        <span className="roll-score">
+          <span className="total">= {pending.roll.total}</span>
+          <span className="tag">errou</span>
+        </span>
       </p>
       {mine && character ? (
         <div className="proposal">
@@ -173,8 +175,10 @@ export function PendingInspirationEntry({ pending, state, viewer }: { pending: P
             {value}
           </span>
         ))}
-        <span className="total">= {pending.roll.total}</span>
-        <span className="tag">falhou</span>
+        <span className="roll-score">
+          <span className="total">= {pending.roll.total}</span>
+          <span className="tag">falhou</span>
+        </span>
       </p>
       {mine && character ? (
         <div className="proposal">
@@ -202,8 +206,10 @@ export function InspirationRollBody({ entry, header }: { entry: Extract<ChatEntr
       <p className="roll-result">
         {entry.effect === 'twenty' ? <span className="hint">o d20 vira</span> : entry.effect === 'reroll' ? <span className="hint">rolou de novo</span> : <code>{entry.dice}</code>}
         <span className="die">{entry.value}</span>
-        <span className="total">novo total = {entry.total}</span>
-        {entry.success !== undefined && <RollOutcome success={entry.success}>{entry.success ? 'passou' : 'falhou'}</RollOutcome>}
+        <span className="roll-score">
+          <span className="total"><small>novo total</small> = {entry.total}</span>
+          {entry.success !== undefined && <RollOutcome success={entry.success}>{entry.success ? 'passou' : 'falhou'}</RollOutcome>}
+        </span>
       </p>
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">

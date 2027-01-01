@@ -172,7 +172,7 @@ export function MonsterActionBody({ entry, header }: { entry: Extract<ChatEntry,
               {r.value}
             </span>
           ))}
-          <span className="total">= {entry.tempHp.total} PV temporários</span>
+          <span className="total">= {entry.tempHp.total} <small>PV temporários</small></span>
         </p>
       )}
       {entry.notes.map((n, i) => (

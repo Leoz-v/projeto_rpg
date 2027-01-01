@@ -157,8 +157,10 @@ export function ScrollCheckBody({ entry, header }: { entry: Extract<ChatEntry, {
           </span>
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
-        <span className="total">= {entry.total}</span>
-        <RollOutcome success={entry.success}>{entry.success ? 'sucesso' : 'falha: o pergaminho se perdeu'}</RollOutcome>
+        <span className="roll-score">
+          <span className="total">= {entry.total}</span>
+          <RollOutcome success={entry.success}>{entry.success ? 'sucesso' : 'falha: o pergaminho se perdeu'}</RollOutcome>
+        </span>
       </p>
       {[...entry.advantage.map((a) => `Vantagem: ${a}`), ...entry.disadvantage.map((d) => `Desvantagem: ${d}`), ...entry.notes].map((n, i) => (
         <p key={i} className="hint">

@@ -84,8 +84,10 @@ export function ZeroHpBody({ entry, header }: { entry: Extract<ChatEntry, { kind
             Salvaguarda de {ABILITY_LABEL[entry.save.ability].short} · CD {entry.save.dc}
           </span>
           <RecoveryDice save={entry.save} />
-          <span className="total">= {entry.save.total}</span>
-          <RollOutcome success={entry.save.success}>{entry.save.success ? 'sucesso' : 'falhou'}</RollOutcome>
+          <span className="roll-score">
+            <span className="total">= {entry.save.total}</span>
+            <RollOutcome success={entry.save.success}>{entry.save.success ? 'sucesso' : 'falhou'}</RollOutcome>
+          </span>
         </p>
       )}
       {entry.notes.map((n, i) => (

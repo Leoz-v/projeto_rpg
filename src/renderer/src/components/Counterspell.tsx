@@ -154,8 +154,10 @@ export function CounterResult({ counter }: { counter: NonNullable<CastEntry['cou
         <span key={index} className={value === counter.natural ? 'die' : 'die dropped'}>{value}</span>
       ))}
       <span className="modifier">{signed(counter.modifier)}</span>
-      <span className="total">= {counter.total}</span>
-      <RollOutcome success={counter.success}>{counter.success ? 'sucesso' : 'falha · a magia continua'}</RollOutcome>
+      <span className="roll-score">
+        <span className="total">= {counter.total}</span>
+        <RollOutcome success={counter.success}>{counter.success ? 'sucesso' : 'falha · a magia continua'}</RollOutcome>
+      </span>
     </p>
     {[...counter.advantage.map(a => 'Vantagem · ' + a), ...counter.disadvantage.map(d => 'Desvantagem · ' + d), ...counter.notes].map((note, i) =>
       <p key={i} className="hint">{note}</p>)}

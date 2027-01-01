@@ -55,7 +55,7 @@
   .chat .manual:not(.secret)[data-roll-fx="fumble"] .total {
     --flare: #80051e;
   }
-  .chat [data-roll-fx="save"] .roll-result:has(> .hit-tag) {
+  .chat [data-roll-fx="save"] .roll-result:has(.hit-tag) {
     animation: roll-save 900ms ease-out;
   }
   .chat .death-event[data-roll-fx] .total {
