@@ -62,6 +62,7 @@ import { type CombatFxEvent, numbersOnly } from '../canvas/combat-fx-events';
 import { MapEffectsMenu } from './MapEffectsMenu';
 import { recordFx, useCombatFx } from './use-combat-fx';
 import { useEffectTokens } from './use-effect-tokens';
+import { useOtherTargets } from './use-other-targets';
 import { useTeleportMist } from './use-teleport-mist';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
@@ -112,6 +113,7 @@ interface Props {
   onToggleTarget: (tokenId: string) => void;
   onTargetToken: (tokenId: string, shiftKey: boolean) => void;
   onClearTargets: () => void;
+  targetRefused?: string | null;
   onOpenSheet: (tokenId: string) => void;
   onStage: (stage: MapStageHandle | null) => void;
   isGm: boolean;
@@ -174,7 +176,7 @@ function load2dBackgroundImage(sha256: string): Promise<HTMLImageElement> {
   });
 }
 
-export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap, draftTeleport }: Props) {
+export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, targetRefused = null, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap, draftTeleport }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const draftOnly=draftTeleport!==undefined;
   const draftRef=useRef(draftTeleport);
@@ -767,6 +769,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   }, [map.id, sceneHash, bgHash, cellPx, gridOffsetX, gridOffsetY, mapWidth, mapHeight, hudEvents, draftOnly, attempt]);
 
   const { state, info } = view;
+  const otherTargets = useOtherTargets(state, info.playerId, targetingSettings.useTokenImage);
   const globalPlacement=useAreaPlacement();
   const placing=draftOnly?null:globalPlacement;
   const teleport=placing?.teleport;
@@ -811,6 +814,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       selectedIds,
       targetedIds,
       targeting: targetingSettings,
+      ...(draftOnly ? {} : { otherTargets }),
       activeId: highlightId ?? (state.combat && !state.combat.preparing && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null),
       marks: (token) => tokenMarks(token, { characters: state.characters, combat: state.combat, tokens: state.tokens }),
       health: (token) => tokenHealth(token, state.characters, maxima),
@@ -821,7 +825,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       bakedPropLights,
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
-  }, [showGmLightIcons, effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
+  }, [showGmLightIcons, effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
 
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&effectsMode==='full',events=>{recordFx(hostRef.current,viewer?.tokens3d.playTeleportMist(events).map(()=>({style:'teleport'})));});
@@ -1061,9 +1065,9 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}
       <ActiveEffectsHud view={view} selectedIds={selectedIds} />
       {loading && <LoadingNotice className="map-loading" label={stage ? `Carregando mapa 3D… (${stage})` : 'Carregando mapa 3D…'} asset={stage ? null : sceneHash ?? bgHash} />}
-      {error && (
+      {(error ?? targetRefused) && (
         <p className="map-error error" role="alert">
-          {error}
+          {error ?? targetRefused}
           {failed && <button type="button" className="secondary" onClick={() => { setAttempt(n => n + 1); }}>Tentar de novo</button>}
         </p>
       )}

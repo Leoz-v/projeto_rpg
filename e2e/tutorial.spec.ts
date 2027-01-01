@@ -80,7 +80,7 @@ test('the full tutorial jumps to the next topic', async ({ hostedTable: { gm } }
   const overlay = tutorial(gm);
   await expect(overlay.locator('.tutorial-topic')).toHaveText('Visão geral da mesa');
   await overlay.getByRole('button', { name: 'Próximo tópico' }).click();
-  await expect(overlay.locator('.tutorial-topic')).toHaveText('Fichas de personagem');
+  await expect(overlay.locator('.tutorial-topic')).toHaveText('Personagens');
   await expect(overlay.getByRole('heading')).toHaveText('Personagens');
 });
 

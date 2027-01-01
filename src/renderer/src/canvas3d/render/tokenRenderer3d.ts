@@ -20,6 +20,7 @@ import type { TokenArtworkKind } from '../../canvas/token-artwork';
 import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
+import { TargetPips } from '../../canvas/target-pips';
 import { TokenGlide } from '../../canvas/token-glide';
 import { fitMarks, MarkTextures, tokenTitle } from '../../canvas/token-marks';
 import {
@@ -123,6 +124,8 @@ interface Token3dEntry {
   /** Redução do nome para caber na largura do token em unidades do mundo. */
   nameScale: number;
   nameAllowed: boolean;
+  /** Quem mais está mirando este token. */
+  pips: TargetPips;
   /** Ícones de condições e efeitos, centrados acima do token. */
   marks: Container;
   marksSig: string;
@@ -375,6 +378,7 @@ export class TokenRenderer3d {
   private readonly miniatures = new MiniatureSources();
   private glideMapId: string | undefined;
   private hoverTitle = '';
+  private readonly pipTextures = new Map<string, Promise<Texture | null>>();
   private readonly imageCache = new Map<string, Promise<HTMLImageElement | null>>();
   private readonly eventAbort = new AbortController();
 
@@ -650,6 +654,7 @@ export class TokenRenderer3d {
       entry.selection.visible = selectedSet.has(token.id);
       entry.turnRing.visible = scene.activeId === token.id;
       entry.targetMarker.visible = targetedSet.has(token.id);
+      entry.pips.update(tokenSide(token.size), scene.otherTargets?.[token.id] ?? [], scene.targeting ?? DEFAULT_TARGETING_SETTINGS);
       entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
 
       const imprecise = token.detectionLevel === 'imprecise';
@@ -935,6 +940,12 @@ export class TokenRenderer3d {
       const cellScreenPx = centerScreen && rightScreen ? Math.hypot(rightScreen.x - centerScreen.x, rightScreen.y - centerScreen.y) : 0;
       const tokenScreenWidth = (entry.sideMeters / TILE_SIZE_METERS) * cellScreenPx;
       const bodyHeight = Math.max(tokenScreenWidth * 0.5, baseScreen.y - topScreen.y);
+      // O quadrado do token na tela: de longe, as bolinhas param de encolher para continuarem visíveis.
+      const pipScale = Math.max(0.5, tokenScreenWidth / tokenSide(entry.token.size));
+      const pipSide = pipScale * tokenSide(entry.token.size);
+      const atBottom = (this.sceneState.targeting ?? DEFAULT_TARGETING_SETTINGS).pipPosition.includes('bottom');
+      entry.pips.view.scale.set(pipScale);
+      entry.pips.view.position.set(baseScreen.x - pipSide / 2, atBottom ? baseScreen.y - pipSide : topScreen.y);
       const labelHeight = Math.max(TOKEN_MIN_NAME_PX, (TOKEN_NAME_FONT_SIZE * cellScreenPx) / WORLD_UNITS_PER_CELL);
       projectedLabels.push({
         id: entry.token.id,
@@ -1025,6 +1036,7 @@ export class TokenRenderer3d {
     this.turnRingTex.destroy(true);
     this.targetMarkerMat.destroy();
     this.targetMarkerTex.destroy(true);
+    for (const texture of this.pipTextures.values()) void texture.then((t) => { t?.destroy(true); });
     this.markTextures.destroy();
     this.miniatures.destroy();
   }
@@ -1036,6 +1048,15 @@ export class TokenRenderer3d {
       this.imageCache.set(sha256, p);
     }
     return p;
+  }
+
+  private pipTexture(sha256: string): Promise<Texture | null> {
+    let texture = this.pipTextures.get(sha256);
+    if (!texture) {
+      texture = this.getImage(sha256).then((img) => (img && !this.destroyed ? new Texture({ source: new ImageSource({ resource: img, autoGenerateMipmaps: true }) }) : null));
+      this.pipTextures.set(sha256, texture);
+    }
+    return texture;
   }
 
   private createEntry(token: Token, signature: string, dead: boolean): Token3dEntry {
@@ -1170,7 +1191,8 @@ export class TokenRenderer3d {
     const hpBar = new Graphics();
     hpBar.visible = false;
     const marks = new Container();
-    hud.addChild(hpBar, nameLabel, marks, elevLabel);
+    const pips = new TargetPips((sha) => this.pipTexture(sha), () => undefined);
+    hud.addChild(hpBar, nameLabel, marks, elevLabel, pips.view);
     this.hudContainer.addChild(hud);
 
     const entry: Token3dEntry = {
@@ -1200,6 +1222,7 @@ export class TokenRenderer3d {
       nameLabel,
       nameScale,
       nameAllowed: !imprecise,
+      pips,
       marks,
       marksSig: '',
       title: '',

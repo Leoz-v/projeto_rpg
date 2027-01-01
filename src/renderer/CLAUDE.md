@@ -7,7 +7,7 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. Fichas, homebrew, editor 3
 
 ## Interface
 
-- **Fichas da campanha (0403)** A engrenagem administra pasta, dono e compartilhamento de personagens, NPCs, itens e magias. Somente o mestre abre o Compêndio e copia entradas para Fichas.
+- **Fichas da campanha (0404)** A engrenagem administra pasta, dono e compartilhamento de personagens, NPCs, itens e magias. Somente o mestre abre o Compêndio e copia entradas para Fichas.
 
 - Uso do carrossel de turnos: [`carrossel-de-combate.md`](../../docs/carrossel-de-combate.md).
 - A capa do lobby usa componentes locais do React Bits em `src/renderer/src/components/react-bits/`. O registro em `components.json` usa as variantes TypeScript com CSS. O brilho e as brasas respeitam a preferência de movimento reduzido (nota 0382).
@@ -29,6 +29,7 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. Fichas, homebrew, editor 3
 
 ## Mapa
 
+- **Alvos marcados pelos outros** aparecem no 2D e no 3D com o mesmo desenho (`canvas/target-pips.ts`, [nota 0403](../../docs/decisions/0403-alvos-dos-outros-no-3d.md)).
 - **O mapa 2D só é desenhado quando algo muda:** código que altera a cena do `MapStage` por um caminho novo chama `frames.request()`; sem isso, a mudança demora até 1 s para aparecer ([nota 0389](../../docs/decisions/0389-mapa-2d-desenhado-sob-demanda.md)).
 - **Arte dos tokens:** `canvas/token-artwork.ts` reconhece pela transparência a arte pronta, desenhada inteira e sem moldura; o resto é retrato recortado no disco. Vale no 2D e no 3D ([nota 0393](../../docs/decisions/0393-arte-pronta-nos-tokens.md)). Zoom, posição, forma, moldura e cor ficam em `token.look`, editados em Aparência no menu do token; as molduras são dados em `canvas/token-frame.ts`, usados pelos dois mapas e pela prévia ([nota 0394](../../docs/decisions/0394-aparencia-dos-tokens.md)).
 - **Marcas e movimento dos tokens:** condições e efeitos viram ícones (`canvas/token-marks.ts`), e o token desliza até a posição confirmada (`canvas/token-glide.ts`). O deslize é só aparência: regras, visão, efeitos e o clique usam `token.position`, nunca a posição desenhada ([nota 0395](../../docs/decisions/0395-leitura-e-movimento-dos-tokens.md)).

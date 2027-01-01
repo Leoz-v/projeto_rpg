@@ -617,9 +617,9 @@ test('GM updates a character class revision and both clients derive the new shee
   await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.version).toBe('1.0.0');
-  const options = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.contentTemplates('class'));
-  if (!options.ok) throw new Error('No class templates');
-  const classId = options.value.find(entry => entry.name === name)?.id;
+  const options = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
+  if (!options.ok) throw new Error(options.error.message);
+  const classId = options.value.classes.find(entry => entry.name === name)?.id;
   if (!classId) throw new Error('Missing imported class');
   expect(await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Migrating character' } })))
     .toMatchObject({ ok: true, value: { status: 'applied' } });

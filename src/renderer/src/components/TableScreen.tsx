@@ -214,8 +214,9 @@ export function TableScreen({ view }: { view: TableView }) {
     setTargetingSettings(next);
     saveTargetingSettings(next);
   }, []);
+  const [targetRefused, setTargetRefused] = useState<string | null>(null);
   const sendTargets = useCallback((tokenIds: string[]) => {
-    void sendIntent({ kind: 'token.target', data: { tokenIds } });
+    void sendIntent({ kind: 'token.target', data: { tokenIds } }).then(setTargetRefused);
   }, []);
   const toggleTarget = useCallback(
     (tokenId: string) => {
@@ -460,6 +461,7 @@ export function TableScreen({ view }: { view: TableView }) {
           onTargetToken={handleTargetToken}
           onTargetTemplate={handleTargetTemplate}
           onClearTargets={handleClearTargets}
+          targetRefused={targetRefused}
           onOpenSheet={openTokenSheet}
           onStage={setStage}
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
