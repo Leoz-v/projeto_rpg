@@ -71,6 +71,7 @@ import { useTokenVisionPreview } from './use-token-vision-preview';
 import { MapHud, useMapHud } from './MapHud';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import type { MapViewerMode } from './MapView';
+import { RouteControls } from './RouteControls';
 import { RulerOptionsBar } from './RulerControls';
 import { TargetHudControls } from './TargetHudControls';
 
@@ -126,7 +127,7 @@ interface ActiveViewer {
   lightGizmo: LightTranslationGizmo;
   setGridVisible: (visible: boolean) => void;
   tokens3d: TokenRenderer3d;
-  ruler3d: RulerTool3d | null;
+  ruler3d: RulerTool3d;
   fog3d: FogLayer3d;
   teleportGeometry: TeleportPreviewScene;
   syncLightingAndVision: (
@@ -375,9 +376,11 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         },
       });
 
+      const ruler3d = new RulerTool3d(scene, surfaceGrid, tokens3d);
       scene.app.ticker.add((ticker) => {
         lighting.tick(ticker.deltaMS / 1000, true);
         tokens3d.tick();
+        ruler3d.tick();
       });
 
       let lastFlatLightsSig = '';
@@ -393,7 +396,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
           gridOverlay.mesh.visible = visible;
         },
         tokens3d,
-        ruler3d: null,
+        ruler3d,
         fog3d,
         teleportGeometry:{heightfield:null,models:[],bakedPropLights:[]},
         syncLightingAndVision: (nextMap, tokens, viewerInfo, profiles, characters) => {
@@ -426,6 +429,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         width: mapWidth,
         length: mapHeight,
         destroy: () => {
+          ruler3d.destroy();
           fog3d.destroy();
           lightGizmo.destroy();
           tokens3d.destroy();
@@ -531,7 +535,10 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
 
       scene.configureForMap(surfaceGrid.width, surfaceGrid.length);
 
-      const ruler3d = new RulerTool3d(scene, surfaceRenderer, surfaceGrid);
+      const ground = {
+        getWalkableSurfaces: () => assets.getWalkableSurfaceColliders('surface'),
+        getBlockingObstacles: () => assets.getBlockingObstacleColliders('surface'),
+      };
       const fog3d = new FogLayer3d(
         scene,
         surfaceGrid,
@@ -580,12 +587,10 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
             latest.current.onTargetToken(tokenId, shiftKey);
           },
         },
-        {
-          getWalkableSurfaces: () => assets.getWalkableSurfaceColliders('surface'),
-          getBlockingObstacles: () => assets.getBlockingObstacleColliders('surface'),
-        },
+        ground,
       );
 
+      const ruler3d = new RulerTool3d(scene, surfaceGrid, tokens3d, ground);
       scene.app.ticker.add((ticker) => {
         assets.tickAnimations(ticker);
         lighting.tick(ticker.deltaMS / 1000, assets.animationsActive);
@@ -778,16 +783,12 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const pickSight=draftTeleport?.requiresSight??teleport?.requiresSight;
   const picking=draftOnly||teleport!==undefined;
   const tools = useMapToolPanel(fogTool, onFogTool, next => {
-    if (next === 'pins') cancelAreaPlacement();
+    if (next === 'pins' || next === 'ruler') cancelAreaPlacement();
+    if (next === 'ruler') setError(null);
   });
   const { active, toggle, panelProps } = tools;
-  const hasRuler = map.scene3d !== null;
-  const rulerActive = active === 'ruler' && hasRuler;
+  const rulerActive = active === 'ruler';
   const lightingHudOpen = active === 'lighting';
-
-  useEffect(() => {
-    if (!hasRuler && active === 'ruler') toggle('ruler');
-  }, [hasRuler, active, toggle]);
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !picking ? primarySelectedId : null);
@@ -806,7 +807,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
     viewer.tokens3d.setScene({
       map: renderedMap,
       showGmLightIcons: showGmLightIcons && !draftOnly,
-      ...(!state.combat && previewId === null && !lightPlacement.pending && !draftOnly && !loading && !placing
+      ...(!state.combat && previewId === null && !lightPlacement.pending && !draftOnly && !loading && !placing && !rulerActive
         ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
       tokens,
       effectTokens: effectTokens(state.tokens, previewId, preview?.tokens),
@@ -825,7 +826,7 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
       bakedPropLights,
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
-  }, [showGmLightIcons, effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
+  }, [showGmLightIcons, effectTokens, viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending, rulerActive]);
 
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&effectsMode==='full',events=>{recordFx(hostRef.current,viewer?.tokens3d.playTeleportMist(events).map(()=>({style:'teleport'})));});
@@ -835,15 +836,15 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
     const activeFog = isGm && fogTool !== 'none' && !picking;
-    const activeRuler = rulerActive && viewer.ruler3d !== null && !activeFog && !picking;
+    const activeRuler = rulerActive && !activeFog && !picking;
     viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog && !picking);
-    viewer.ruler3d?.setActive(activeRuler);
+    // Both tools set the canvas cursor. Activate the one that owns it last.
     if (activeFog) {
+      viewer.ruler3d.setActive(false);
       viewer.fog3d.setTool(fogTool);
     } else {
       viewer.fog3d.setTool('none');
-      // Restaura cursor/ação da régua se ela estiver ativa.
-      if (activeRuler) viewer.ruler3d?.setActive(true);
+      viewer.ruler3d.setActive(activeRuler);
     }
   }, [viewer, rulerActive, isGm, fogTool, picking]);
 
@@ -909,8 +910,8 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
-    viewer.ruler3d?.setOptions(rulerOptions);
-  }, [viewer, rulerOptions]);
+    if (rulerActive) viewer.ruler3d.setRulerOptions(rulerOptions);
+  }, [viewer, rulerOptions, rulerActive]);
 
 
   const setCamera = (mode: CameraViewMode): void => {
@@ -1007,7 +1008,6 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
         onEscape={() => { cancelAreaPlacement(); hudEvents.onCloseHud(); }}
         tools={tools}
         isGm={isGm}
-        showRuler={hasRuler}
         lightIcons={toggleGmLightIcons ? { visible: showGmLightIcons, toggle: toggleGmLightIcons } : undefined}
         targetCount={targetedIds.length}
         onClearTargets={onClearTargets}
@@ -1028,7 +1028,17 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
               onClearTargets={onClearTargets}
             />
           )}
-          {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
+          {rulerActive && (
+            <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions}>
+              {viewer && !loading && !picking && !placing && (
+                <RouteControls
+                  path={viewer.ruler3d.rulerPath} movement={viewer.tokens3d} map={map} tokens={state.tokens}
+                  playerId={info.playerId} role={info.role} surface={viewer.tokens3d.movementSurface()}
+                  unit={rulerOptions.unit} onClose={() => { toggle('ruler'); }} onError={setError}
+                />
+              )}
+            </RulerOptionsBar>
+          )}
           {lightingHudOpen && (
             <LightingHudControls
               map={map}

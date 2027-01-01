@@ -318,14 +318,13 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   const teleportPlacement = placing?.teleport;
   const tools = useMapToolPanel(
     isGm ? fogTool : 'none', onFogTool, useCallback((next) => {
-      if (next === 'lighting' || next === 'route' || next === 'pins') cancelAreaPlacement();
-      if (next === 'route') setError(null);
+      if (next === 'lighting' || next === 'ruler' || next === 'pins') cancelAreaPlacement();
+      if (next === 'ruler') setError(null);
       setWallTool('none');
     }, []),
   );
   const { active, panelProps } = tools;
   const rulerActive = active === 'ruler';
-  const routeActive = active === 'route';
   const lightingHudOpen = active === 'lighting';
   const stageWallTool = isGm && active === 'walls' ? wallTool : 'none';
   const lightPlacement = useLightPlacement(
@@ -334,8 +333,6 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const routeToken = selectedIds.length === 1 && selectedToken && selectedToken.mapId === map?.id
-    && (isGm || selectedToken.ownerIds.includes(info.playerId)) ? selectedToken : null;
   const effectTokens = useEffectTokens();
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !teleportPlacement ? primarySelectedId : null);
   const scene3dHash = map?.scene3d ?? null;
@@ -452,7 +449,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
       effectTokens: effectTokens(state.tokens, previewId, preview?.tokens),
       map: renderedMap,
       showGmLightIcons,
-      ...(renderedMap && !state.combat && previewId === null && !lightPlacement.pending && !routeActive && !rendering3d
+      ...(renderedMap && !state.combat && previewId === null && !lightPlacement.pending && !rulerActive && !rendering3d
         ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
       templates: templateShapes,
       // As armadilhas escondidas (nota 0128): o estado do jogador chega sempre sem elas.
@@ -476,10 +473,9 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
       visionProfiles,
       characters: state.characters,
       bakedPropLights,
-      keyboardMovementBlocked: lightPlacement.pending !== null || routeActive,
-      selectingRouteToken: routeActive && !routeToken,
+      keyboardMovementBlocked: lightPlacement.pending !== null || rulerActive,
     });
-  }, [showGmLightIcons, effectTokens, stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, routeActive, routeToken]);
+  }, [showGmLightIcons, effectTokens, stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d, rulerActive]);
 
   const { mode: effectsMode } = useMapEffects();
   useTeleportMist(view,stage!==null&&effectsMode==='full',events=>{recordFx(host.current,stage?.playTeleportMist(events).map(()=>({style:'teleport'})));});
@@ -593,21 +589,17 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
                   onClearTargets={onClearTargets}
                 />
               )}
-              {routeActive && (
-                stage && routeToken && !placing ? (
-                  <RouteControls
-                    key={`${map.id}:${routeToken.id}:${routeToken.position.x}:${routeToken.position.y}:${routeToken.size}`}
-                    stage={stage} map={map} token={routeToken} role={info.role}
-                    surface={activeRenderedBg?.movementSurface} unit={rulerOptions.unit}
-                    onClose={() => { tools.toggle('route'); }} onError={setError}
-                  />
-                ) : (
-                  <div className="ruler-popover" role="status">
-                    {placing ? 'Conclua ou cancele o posicionamento da área.' : 'Selecione um token que você controla.'}
-                  </div>
-                )
+              {rulerActive && (
+                <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions}>
+                  {stage && !placing && (
+                    <RouteControls
+                      path={stage.rulerPath} movement={stage} map={map} tokens={state.tokens}
+                      playerId={info.playerId} role={info.role} surface={activeRenderedBg?.movementSurface}
+                      unit={rulerOptions.unit} onClose={() => { tools.toggle('ruler'); }} onError={setError}
+                    />
+                  )}
+                </RulerOptionsBar>
               )}
-              {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
               {lightingHudOpen && (
                 <LightingHudControls
                   map={map}

@@ -4,6 +4,20 @@ import { mediaBytes, mediaImage } from './media';
 export const atlasPatterns = new Set([
   'alienrock', 'brick', 'fiber', 'fuel', 'hell', 'lava', 'portal', 'radial', 'stone', 'tile', 'watercolor',
 ]);
+
+/** The dice tray and the token editor use the same two passes over the base tint. */
+export function paintDicePattern(ctx: CanvasRenderingContext2D, image: CanvasImageSource, pattern: string, opacity?: number) {
+  const { width, height } = ctx.canvas;
+  ctx.save();
+  ctx.globalCompositeOperation = pattern === 'marble' || pattern === 'stars' ? 'screen' : 'overlay';
+  ctx.globalAlpha = 0.78;
+  ctx.drawImage(image, 0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-over';
+  const strong = atlasPatterns.has(pattern) || pattern === 'bronze' || pattern === 'fire' || pattern === 'stainedglass';
+  ctx.globalAlpha = opacity ?? (strong ? 0.55 : 0.16);
+  ctx.drawImage(image, 0, 0, width, height);
+  ctx.restore();
+}
 const size = z.number().int().nonnegative().max(4096);
 const Atlas = z.object({
   frames: z.record(z.string(), z.object({

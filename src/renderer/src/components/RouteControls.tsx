@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { type GameMap, MAX_ROUTE_WAYPOINTS, type Point, type Role, type Token, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
-import { placeToken, tokenSide } from '../canvas/geometry';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { type GameMap, MAX_ROUTE_WAYPOINTS, type Role, type Token } from '../../../shared/protocol';
+import { allowsMapShortcut } from '../canvas/map-keyboard';
 import type { MapStage } from '../canvas/MapStage';
 import { formatRulerLabel, measureRulerPath, type RulerUnit } from '../canvas/ruler';
+import type { RulerPath } from '../canvas/ruler-path';
 import { canTraverseMap, type TopDownMovementSurface } from '../canvas/token-movement';
 import { sendIntent } from '../store/table';
 
 interface Props {
-  stage: MapStage;
+  path: RulerPath;
+  movement: Pick<MapStage, 'prepareRoute'>;
   map: GameMap;
-  token: Token;
+  tokens: Readonly<Record<string, Token>>;
+  playerId: string;
   role: Role;
   surface: TopDownMovementSurface | undefined;
   unit: RulerUnit;
@@ -17,49 +20,61 @@ interface Props {
   onError: (error: string | null) => void;
 }
 
-/** O rascunho pertence só à seleção e à posição inicial desta instância. */
-export function RouteControls({ stage, map, token, role, surface, unit, onClose, onError }: Props) {
-  const [waypoints, setWaypoints] = useState<Point[]>([]);
-  const { position: from, size } = token;
-  const half = tokenSide(size) / 2;
-  // A régua desenha nos centros. O protocolo usa o canto do token.
-  const points = useMemo(() => [from, ...waypoints].map(p => ({
-    x: (p.x + half) / WORLD_UNITS_PER_CELL - 0.5,
-    y: (p.y + half) / WORLD_UNITS_PER_CELL - 0.5,
-  })), [from, waypoints, half]);
-  const blocked = waypoints.findIndex((to, i) =>
-    !canTraverseMap(map, { size, elevation: token.elevation, position: waypoints[i - 1] ?? from }, to, role, 'walk', surface));
+/** A line belongs to the token under its first point, independent of selection. */
+export function RouteControls({ path, movement, map, tokens, playerId, role, surface, unit, onClose, onError }: Props) {
+  const plan = useSyncExternalStore(path.subscribe, path.snapshot);
+  const token = plan && tokens[plan.token.id];
+  const valid = plan && token && token.mapId === map.id && plan.token.mapId === map.id
+    && token.size === plan.token.size && token.position.x === plan.token.position.x
+    && token.position.y === plan.token.position.y && (role === 'gm' || token.ownerIds.includes(playerId));
 
   useEffect(() => {
-    stage.setRulerOptions({ shape: 'line', unit });
-    stage.setRulerMode(true, {
-      points,
-      onWaypoint: world => {
-        const to = placeToken({ x: world.x - half, y: world.y - half }, size, map);
-        setWaypoints(current => {
-          const last = current.at(-1) ?? from;
-          if (current.length >= MAX_ROUTE_WAYPOINTS || (last.x === to.x && last.y === to.y)) return current;
-          return [...current, to];
-        });
-      },
-    });
-    return () => { stage.setRulerMode(false); };
-  }, [stage, points, half, size, map, from, unit]);
+    if (plan && !valid && path.snapshot() === plan) path.clear();
+  }, [path, plan, valid]);
 
-  function confirm() {
+  const waypoints = plan?.waypoints;
+  const tooLong = (waypoints?.length ?? 0) > MAX_ROUTE_WAYPOINTS;
+  const blocked = token && waypoints && !tooLong ? waypoints.findIndex((to, i) =>
+    !canTraverseMap(map, { size: token.size, elevation: token.elevation, position: waypoints[i - 1] ?? token.position },
+      to, role, 'walk', surface)) : -1;
+  const ready = valid && waypoints?.length && !tooLong && blocked < 0;
+  const confirm = useCallback(() => {
+    if (!ready || path.snapshot() !== plan) return;
+    const from = token.position;
+    const finish = movement.prepareRoute(token.id, from, waypoints);
+    path.clear();
     onClose();
-    void sendIntent({ kind: 'token.route', data: { tokenId: token.id, mapId: map.id, from, waypoints } }).then(onError);
-  }
+    void sendIntent({ kind: 'token.route', data: { tokenId: token.id, mapId: map.id, from, waypoints } }).then(error => {
+      finish(error);
+      onError(error);
+    });
+  }, [ready, token, waypoints, path, plan, movement, onClose, map.id, onError]);
 
+  useEffect(() => {
+    if (!ready) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || !allowsMapShortcut(event)) return;
+      if (event.target instanceof Element && event.target.closest('button, a, [role="button"], [role="checkbox"]')) return;
+      event.preventDefault();
+      if (!event.repeat) confirm();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); };
+  }, [ready, confirm]);
+
+  if (!valid || !waypoints) return <span className="ruler-hint">Comece no seu token para mover. Shift adiciona curvas.</span>;
   return (
-    <div className="ruler-popover route-controls" role="group" aria-label="Rota do token">
+    <div className="route-controls" role="group" aria-label="Rota do token">
       <strong>{token.name}</strong>
-      <span className="ruler-hint">Clique no mapa para adicionar pontos. Esc cancela.</span>
-      <output>{formatRulerLabel(measureRulerPath(points), unit)} · {waypoints.length}/{MAX_ROUTE_WAYPOINTS} pontos</output>
+      <output>{formatRulerLabel(measureRulerPath(path.points), unit)} · {waypoints.length}/{MAX_ROUTE_WAYPOINTS} pontos</output>
+      <span className="ruler-hint">Shift adiciona curvas. Esc cancela.</span>
+      {tooLong && <span className="error" role="alert">Use Desfazer para reduzir a rota a {MAX_ROUTE_WAYPOINTS} pontos.</span>}
       {blocked >= 0 && <span className="error" role="alert">Trecho {blocked + 1} bloqueado. Desfaça e escolha outro caminho.</span>}
-      <button type="button" disabled={!waypoints.length} onClick={() => { setWaypoints(waypoints.slice(0, -1)); }}>Desfazer</button>
-      <button type="button" onClick={onClose}>Cancelar</button>
-      <button type="button" className="active" disabled={!waypoints.length || blocked >= 0} onClick={confirm}>Confirmar rota</button>
+      <button type="button" disabled={!waypoints.length} onClick={() => { path.undo(); }}>Desfazer</button>
+      <button type="button" onClick={() => { path.clear(); }}>Cancelar</button>
+      <button type="button" className="active" aria-keyshortcuts="Space" disabled={!ready} onClick={confirm}>
+        Confirmar <kbd aria-hidden="true">Espaço</kbd>
+      </button>
     </div>
   );
 }

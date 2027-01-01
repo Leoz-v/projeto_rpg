@@ -2881,6 +2881,32 @@ button.map-card-preview:hover .map-card-image {
 .token-look-field input[type='range'] { width: 100%; margin: 0; padding: 0; background: transparent; border: none; }
 .token-look-field input[type='color'] { width: 100%; height: 32px; padding: 2px; }
 .token-look-field output { text-align: right; font-variant-numeric: tabular-nums; }
+.token-base-finish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 4px 12px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-block: 8px 4px;
+}
+.token-base-finish select { grid-column: 1; width: 100%; }
+.token-base-sample {
+  grid-area: 1 / 2 / 3 / 3;
+  position: relative;
+  margin: 0 2px 5px;
+  border-radius: 50%;
+  box-shadow: 0 2px #271b17, 0 5px #47382b, 0 7px 5px #0007;
+}
+.token-base-sample.square { border-radius: 12%; }
+.token-base-sample canvas { display: block; width: 100%; height: 50px; border-radius: inherit; }
+.token-base-sample::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border: 2px solid currentColor;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px #dbad6b, inset 0 0 0 1px #dbad6b;
+}
 
 .token-miniature { border-top: 1px solid var(--border); padding-top: 8px; }
 .token-look-buttons { display: flex; flex-wrap: wrap; gap: 6px; }

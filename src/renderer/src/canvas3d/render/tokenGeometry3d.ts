@@ -108,14 +108,18 @@ export function pieceLiesFlat(kind: 'portrait' | 'ready', dead: boolean): boolea
   return dead || kind === 'ready';
 }
 
-/** Altura do pedestal e espessura do retrato em pé (metros), sem exagero nas criaturas enormes. */
+/** Espessura do retrato em pé (metros). */
 export function pieceThickness(sideMeters: number): number {
   return Math.min(0.24, sideMeters * 0.075);
 }
 
+export function plinthHeight(sideMeters: number): number {
+  return Math.min(0.38, sideMeters * 0.12);
+}
+
 /** Até onde a peça sobe acima do chão (metros), para o clique e as etiquetas. */
 export function pieceHeight(sideMeters: number, flat: boolean): number {
-  return flat ? pieceThickness(sideMeters) + sideMeters * 0.06 : sideMeters * 1.15;
+  return flat ? plinthHeight(sideMeters) + sideMeters * 0.06 : sideMeters * 1.15;
 }
 
 function intersectRayAabb(

@@ -17,11 +17,14 @@ import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
 import { artworkSpan, DEFAULT_TOKEN_LOOK, paintTokenArtwork, resolveArtworkKind, SQUARE_CORNER } from '../../canvas/token-frame';
 import type { TokenArtworkKind } from '../../canvas/token-artwork';
+import { defaultBaseAccent } from '../../canvas/token-base-finish';
 import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
 import { TargetPips } from '../../canvas/target-pips';
+import { rulerOrigin } from '../../canvas/ruler-path';
 import { TokenGlide } from '../../canvas/token-glide';
+import { type HandMotion, grabHand, moveHand, handPose, stepPose, stepTiming } from './tokenMotion3d';
 import { fitMarks, MarkTextures, tokenTitle } from '../../canvas/token-marks';
 import {
   coveredScreenLabels, fitTokenNameLabel, resolveTokenNameLabel, splitTokenName,
@@ -41,7 +44,8 @@ import type { CameraViewMode, SceneManager } from './sceneManager';
 import { FxRenderer3d } from './fxRenderer3d';
 import { MiniatureModel, MiniatureSources } from './tokenMiniature';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
-import { cameraTargetToWorld2d, pieceHeight, pieceLiesFlat, pieceThickness, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
+import { cameraTargetToWorld2d, pieceHeight, pieceLiesFlat, pieceThickness, pickToken3d, plinthHeight, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
+import { PlinthMaterials, plinthGeometry } from './tokenPlinth';
 
 /**
  * Renderização e interação de tokens (jogadores e NPCs) no mapa 3D:
@@ -53,8 +57,6 @@ import { cameraTargetToWorld2d, pieceHeight, pieceLiesFlat, pieceThickness, pick
 
 const COLORS = {
   background: 0x16151a,
-  playerToken: '#8f7cf7',
-  otherToken: '#c0504d',
   outline: '#14121c',
   active: 0x5fd38d,
   target: 0xff5a5f,
@@ -86,6 +88,9 @@ interface Token3dEntry {
   token: Token;
   signature: string;
   root: Container3D;
+  piece: Container3D;
+  hand: HandMotion | null;
+  pendingFrom?: Point;
   /** Grupo rotacionado em torno de Y conforme `token.rotation`. */
   facingGroup: Container3D;
   /** Sprite plano no chão (visível no modo `top_down`, idêntico ao 2D). */
@@ -94,10 +99,11 @@ interface Token3dEntry {
   /** Base colorida no chão (visível em `perspective`/`orthographic`). */
   baseMesh: Mesh3D;
   baseMat: FlatMaterial;
-  /** Pedestal sólido, na cor do token. */
+  /** Pedestal com o acabamento escolhido em Aparência. */
   plinth: Mesh3D;
   /** Retrato em pé: gira para ficar de frente para a câmera. */
   stand: Container3D;
+  socket: Mesh3D;
   standBody: Mesh3D;
   standArt: Mesh3D;
   standMat: FlatMaterial;
@@ -260,7 +266,7 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
 }
 
 /** Gera uma textura circular para a base ou o turno. */
-function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, withFacingArrow = false): Texture {
+function createRingTexture(strokeCss: string, lineWidth: number, inlay = false, withFacingArrow = false, square = false): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_SIZE;
   canvas.height = TEX_SIZE;
@@ -269,23 +275,29 @@ function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, 
     const half = TEX_SIZE / 2;
     const r = half - lineWidth;
     ctx.beginPath();
-    ctx.arc(half, half, r, 0, Math.PI * 2);
-    if (fillCss) {
-      ctx.fillStyle = fillCss;
-      ctx.fill();
+    if (square) ctx.roundRect(lineWidth, lineWidth, r * 2, r * 2, 24);
+    else ctx.arc(half, half, r, 0, Math.PI * 2);
+    if (inlay) {
+      ctx.lineWidth = lineWidth + 7;
+      ctx.strokeStyle = '#422617';
+      ctx.stroke();
+      ctx.lineWidth = lineWidth + 4;
+      ctx.strokeStyle = '#dbad6b';
+      ctx.stroke();
     }
     ctx.lineWidth = lineWidth;
     ctx.strokeStyle = strokeCss;
     ctx.stroke();
 
     if (withFacingArrow) {
-      const tipY = half - r - 6;
+      const tipY = half - r - 7;
       ctx.beginPath();
       ctx.moveTo(half, tipY);
-      ctx.lineTo(half - 16, tipY + 24);
-      ctx.lineTo(half + 16, tipY + 24);
+      ctx.lineTo(half - 17, tipY + 29);
+      ctx.lineTo(half, tipY + 23);
+      ctx.lineTo(half + 17, tipY + 29);
       ctx.closePath();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#ffe3a6';
       ctx.fill();
       ctx.lineWidth = 4;
       ctx.strokeStyle = COLORS.outline;
@@ -360,7 +372,9 @@ export class TokenRenderer3d {
   private readonly lightMarkers = new Container();
   private lightEntries: { target: LightHudTarget; badge: Container; x: number; z: number; elevation: number; tokenId: string | null }[] = [];
   private readonly planeGeo: PlaneGeometry;
-  private readonly plinthGeo: CylinderGeometry;
+  private readonly plinthGeo = plinthGeometry(false);
+  private readonly squarePlinthGeo = plinthGeometry(true);
+  private readonly bases = new PlinthMaterials();
   private readonly coinGeo: CylinderGeometry;
   private readonly squareGeo: CubeGeometry;
   private readonly selectionTex: Texture;
@@ -373,7 +387,7 @@ export class TokenRenderer3d {
   private visionMask: [Texture, number, number, boolean, boolean] | null = null;
   private scatterOffsets = new Map<string, Point>();
   /** Deslize até a posição que o Host confirmou (nota 0395). */
-  private readonly glide = new TokenGlide(prefersReducedMistMotion);
+  private readonly glide = new TokenGlide(prefersReducedMistMotion, stepTiming);
   private readonly markTextures = new MarkTextures();
   private readonly miniatures = new MiniatureSources();
   private glideMapId: string | undefined;
@@ -398,10 +412,12 @@ export class TokenRenderer3d {
 
   private drag: {
     primaryId: string;
-    startClient: Point;
+    x: number;
+    y: number;
+    pointer: number;
     started: boolean;
     shiftOnDown: boolean;
-    items: { id: string; originWorldX: number; originWorldZ: number; offsetX: number; offsetZ: number }[];
+    items: { id: string; offsetX: number; offsetZ: number }[];
   } | null = null;
   private downClient: { x: number; y: number; button: number; tokenId: string | null; light?: LightHudTarget | null } | null = null;
   private lastLeftClick: { time: number; tokenId: string } | null = null;
@@ -470,7 +486,11 @@ export class TokenRenderer3d {
     for (const event of events) {
       this.glide.jump(event.tokenId, performance.now());
       const entry = this.entries.get(event.tokenId);
-      if (entry) this.showAt(entry, entry.token.position);
+      if (entry) {
+        entry.hand = null;
+        delete entry.pendingFrom;
+        this.showAt(entry, entry.token.position);
+      }
     }
     // During a vision preview, only what the chosen token sees.
     const shown=events.filter(event=>this.sceneState.effectTokens?.some(token=>token.id===event.tokenId));
@@ -539,7 +559,7 @@ export class TokenRenderer3d {
     this.hudContainer.addChild(this.lightMarkers);
 
     this.planeGeo = new PlaneGeometry({ width: 1, height: 1, flipV: true });
-    this.plinthGeo = new CylinderGeometry({ radiusTop: 0.46, radiusBottom: 0.49, height: 1, radialSegments: 40 });
+    applyVisionMaskToMaterial(this.bases.socket, Texture.WHITE, 1, 1, false, false);
     this.coinGeo = new CylinderGeometry({ radiusTop: 0.478, radiusBottom: 0.478, height: 1, radialSegments: 40 });
     this.squareGeo = new CubeGeometry({ width: 0.95, height: 1, depth: 0.95 });
     this.selectionTex = createMarkerTexture(TOKEN_SELECTION_MARKER);
@@ -548,7 +568,7 @@ export class TokenRenderer3d {
       alphaMode: 'blend',
       doubleSided: true,
     });
-    this.turnRingTex = createRingTexture('#5fd38d', undefined, 16);
+    this.turnRingTex = createRingTexture('#5fd38d', 16);
     this.turnRingMat = new FlatMaterial({
       baseColorTexture: this.turnRingTex,
       alphaMode: 'blend',
@@ -570,7 +590,7 @@ export class TokenRenderer3d {
         for (const entry of this.entries.values()) {
           if (entry.token.image !== null || entry.token.detectionLevel === 'imprecise') continue;
           const look = entry.token.look ?? DEFAULT_TOKEN_LOOK;
-          const fillCss = look.color !== null ? look.color : entry.token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+          const fillCss = look.color ?? defaultBaseAccent(entry.token.ownerIds.length > 0);
           const flags = { hidden: entry.token.hidden, dead: this.sceneState.isDead(entry.token), imprecise: false };
           const { texture: nextTex } = createMedallionTexture(entry.token.name, fillCss, null, look, flags);
           const prevTex = entry.medallionTex;
@@ -581,6 +601,26 @@ export class TokenRenderer3d {
         }
       });
     }
+  }
+
+  rulerTokenAt(clientX: number, clientY: number, world: Point): Token | undefined {
+    const ray = this.sceneMgr.clientPointToRay(clientX, clientY);
+    const tokens = Array.from(this.entries.values(), entry => entry.token);
+    const hit = pickToken3d(ray, tokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets, this.tokenHeight);
+    return rulerOrigin(world, hit ?? undefined, tokens, this.sceneState.canDrag);
+  }
+
+  prepareRoute(id: string, from: Point, points: Point[]) {
+    return this.glide.prepareRoute(id, from, points);
+  }
+
+  movementSurface() {
+    return {
+      grid: this.grid,
+      walkableSurfaces: this.groundSurface?.getWalkableSurfaces() ?? [],
+      blockingObstacles: this.groundSurface?.getBlockingObstacles?.() ?? [],
+      propLightByCollider: new Map<string, string>(),
+    };
   }
 
   /** Habilita ou pausa a seleção e o arrasto de tokens (ex.: durante o uso da régua). */
@@ -684,6 +724,10 @@ export class TokenRenderer3d {
 
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === token.id);
       if (!isDragged) {
+        // An unrelated update may still carry the pre-drag position until the Host replies.
+        if (sameMap && entry.pendingFrom?.x === token.position.x && entry.pendingFrom.y === token.position.y) continue;
+        delete entry.pendingFrom;
+        if (!sameMap || entry.shown?.x !== token.position.x || entry.shown.y !== token.position.y) entry.hand = null;
         this.showAt(entry, sameMap && entry.shown ? this.glide.moveTo(token.id, entry.shown, token.position, now) : token.position);
       } else {
         this.glide.stop(token.id);
@@ -786,6 +830,7 @@ export class TokenRenderer3d {
     isGmOverview: boolean,
   ): void {
     this.visionMask = [texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview];
+    applyVisionMaskToMaterial(this.bases.socket, ...this.visionMask);
     this.fx3d.setVisionMask(texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview);
     for (const entry of this.entries.values()) this.applyEntryVisionMask(entry);
   }
@@ -793,7 +838,7 @@ export class TokenRenderer3d {
   private applyEntryVisionMask(entry: Token3dEntry): void {
     const mask: readonly [Texture, number, number, boolean, boolean] =
       this.visionMask ?? [Texture.WHITE, 1, 1, false, false];
-    for (const material of [entry.topDownMat, entry.baseMat, entry.standMat, entry.bodyMat, ...(entry.mini?.materials ?? [])]) {
+    for (const material of [entry.topDownMat, entry.baseMat, entry.standMat, entry.bodyMat, entry.plinth.material, ...(entry.mini?.materials ?? [])]) {
       applyVisionMaskToMaterial(material, ...mask);
     }
   }
@@ -853,8 +898,7 @@ export class TokenRenderer3d {
     return entry && this.heightOf(entry);
   };
 
-  private tickGlide(): void {
-    const now = performance.now();
+  private tickGlide(now: number): void {
     for (const id of this.glide.ids()) {
       const at = this.glide.at(id, now);
       const entry = this.entries.get(id);
@@ -868,6 +912,8 @@ export class TokenRenderer3d {
     const token = this.sceneState.tokens.find((t) => t.id === tokenId);
     if (!entry || !token) return;
     this.glide.stop(tokenId);
+    delete entry.pendingFrom;
+    entry.hand = null;
     this.showAt(entry, token.position);
     entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
   }
@@ -875,7 +921,8 @@ export class TokenRenderer3d {
   /** Atualiza visibilidade por modo de câmera e projeta rótulos/barras de PV na HUD 2D. */
   tick(): void {
     if (this.destroyed) return;
-    this.tickGlide();
+    const now = performance.now();
+    this.tickGlide(now);
     for (const [id, entry] of this.entries) entry.mini?.tick(this.sceneMgr.app.ticker, this.glide.targetOf(id) !== undefined);
     this.projectLightMarkers();
     if(this.teleportMist.graphics.parent===this.hudContainer&&this.hudContainer.children.at(-1)!==this.teleportMist.graphics)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
@@ -893,31 +940,42 @@ export class TokenRenderer3d {
     const sinAz = Math.sin(az);
     const projectedLabels: { id: string; entry: Token3dEntry; body: Rect; label: Rect; cellScreenPx: number }[] = [];
     for (const entry of this.entries.values()) {
+      const motion = this.glide.motion(entry.token.id, now);
+      const pose = entry.hand ? handPose(entry.sideMeters, entry.hand, now)
+        : motion && !isTopDown ? stepPose(entry.sideMeters, motion) : null;
+      if (!pose) entry.hand = null;
+      const piece = entry.piece;
+      piece.position.set(pose?.x ?? 0, isTopDown ? 0 : pose?.y ?? 0, pose?.z ?? 0);
+      piece.rotation.set(isTopDown ? 0 : pose?.pitch ?? 0, isTopDown ? 0 : pose?.yaw ?? 0, isTopDown ? 0 : pose?.roll ?? 0);
+      const x = entry.worldX + piece.position.x, z = entry.worldZ + piece.position.z;
+      const y = entry.groundY + piece.position.y;
       // Na ortográfica todos olham na mesma direção; na perspectiva, cada um para a câmera.
       const camera = this.sceneMgr.view.camera.position;
-      const from = mode === 'orthographic' ? this.sceneMgr.orbit.target : { x: entry.worldX, z: entry.worldZ };
+      const from = mode === 'orthographic' ? this.sceneMgr.orbit.target : { x, z };
       const dx = camera.x - from.x;
       const dz = camera.z - from.z;
       if (!isTopDown && !entry.flat && !entry.mini) {
         entry.stand.rotation.y = Math.atan2(dx, dz);
+        entry.selection.rotation.y = entry.targetMarker.rotation.y = entry.stand.rotation.y;
         // As marcas ficam no plano do retrato, um pouco à frente para evitar z-fighting.
         const offset = (pieceThickness(entry.sideMeters) / 2 + 0.025) / (Math.hypot(dx, dz) || 1);
         const markerY = entry.stand.position.y;
         entry.selection.position.set(dx * offset, markerY, dz * offset);
         entry.targetMarker.position.set(dx * offset, markerY, dz * offset);
       }
-      const edge = (entry.sideMeters * 0.5) / (Math.hypot(dx, dz) || 1);
-      const topY = isTopDown ? entry.groundY + 0.06 : entry.groundY + this.heightOf(entry) + entry.sideMeters * 0.09;
+      const radius = entry.token.look?.shape === 'square' ? 0.64 : 0.5;
+      const edge = (entry.sideMeters * radius) / (Math.hypot(dx, dz) || 1);
+      const topY = isTopDown ? y + 0.06 : y + this.heightOf(entry) + entry.sideMeters * 0.09;
       const baseScreen = this.sceneMgr.view.worldToScreen({
         // PV e nome na beirada mais próxima da câmera, sem cobrir a arte deitada nem a seta de frente.
-        x: entry.worldX + (isTopDown ? 0 : dx * edge),
-        y: entry.groundY + 0.04,
-        z: entry.worldZ + (isTopDown ? entry.sideMeters * 0.54 : dz * edge),
+        x: x + (isTopDown ? 0 : dx * edge),
+        y: y + 0.04,
+        z: z + (isTopDown ? entry.sideMeters * 0.54 : dz * edge),
       });
       const topScreen = this.sceneMgr.view.worldToScreen({
-        x: entry.worldX,
+        x,
         y: topY,
-        z: entry.worldZ - (isTopDown ? entry.sideMeters * 0.54 : 0),
+        z: z - (isTopDown ? entry.sideMeters * 0.54 : 0),
       });
 
       if (!baseScreen || !topScreen) {
@@ -1028,6 +1086,8 @@ export class TokenRenderer3d {
     this.hudContainer.destroy({ children: true });
     this.planeGeo.destroy(true);
     this.plinthGeo.destroy(true);
+    this.squarePlinthGeo.destroy(true);
+    this.bases.destroy();
     this.coinGeo.destroy(true);
     this.squareGeo.destroy(true);
     this.selectionMat.destroy();
@@ -1062,10 +1122,11 @@ export class TokenRenderer3d {
   private createEntry(token: Token, signature: string, dead: boolean): Token3dEntry {
     const imprecise = token.detectionLevel === 'imprecise';
     const look = (imprecise ? undefined : token.look) ?? DEFAULT_TOKEN_LOOK;
-    const fillCss = imprecise ? '#334155' : look.color !== null ? look.color : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+    const fillCss = imprecise ? '#334155' : look.color ?? defaultBaseAccent(token.ownerIds.length > 0);
     const flags = { hidden: token.hidden, dead: !imprecise && dead, imprecise };
     const { texture: medallionTex } = createMedallionTexture(imprecise ? '?' : token.name, fillCss, null, look, flags);
-    const baseTex = createRingTexture(token.hidden ? '#a799ff' : fillCss, `${fillCss}${token.hidden ? '1c' : '38'}`, 18, !imprecise);
+    const square = look.shape === 'square';
+    const baseTex = createRingTexture(token.hidden ? '#a799ff' : fillCss, 10, !token.hidden, !imprecise, square);
 
     const root = new Container3D({ label: `token_${token.id}` });
     this.tokensRoot.addChild(root);
@@ -1094,11 +1155,10 @@ export class TokenRenderer3d {
 
     facingGroup.addChild(baseMesh, topDownMesh);
 
-    const square = look.shape === 'square';
     const bodyMat = new Material3D({ baseColor: fillCss, roughness: 0.6, metallic: 0.08, extraBits: [visionLighting3dBit] });
     const plinth = new Mesh3D({
-      geometry: square ? this.squareGeo : this.plinthGeo,
-      material: bodyMat,
+      geometry: square ? this.squarePlinthGeo : this.plinthGeo,
+      material: this.bases.get(look.baseFinish),
       castShadow: true,
       receiveShadow: true,
       label: `token_plinth_${token.id}`,
@@ -1106,6 +1166,11 @@ export class TokenRenderer3d {
     facingGroup.addChild(plinth);
 
     const stand = new Container3D({ label: `token_stand_${token.id}` });
+    const socket = new Mesh3D({
+      geometry: this.squarePlinthGeo, material: this.bases.socket, castShadow: false, receiveShadow: true,
+      label: `token_socket_${token.id}`,
+    });
+    socket.visible = !token.hidden;
     const standMat = createTokenArtworkMaterial(medallionTex);
     const standArt = new Mesh3D({
       geometry: this.planeGeo,
@@ -1126,7 +1191,7 @@ export class TokenRenderer3d {
     // Um token oculto é uma imagem translúcida, sem corpo.
     plinth.visible = !token.hidden;
     standBody.visible = !token.hidden;
-    stand.addChild(standBody, standArt);
+    stand.addChild(socket, standBody, standArt);
 
     const selection = new Mesh3D({
       geometry: this.planeGeo,
@@ -1156,7 +1221,9 @@ export class TokenRenderer3d {
     });
     targetMarker.visible = false;
 
-    root.addChild(turnRing, targetMarker, facingGroup, selection, stand);
+    const piece = new Container3D({ label: `token_piece_${token.id}` });
+    root.addChild(turnRing, piece);
+    piece.addChild(targetMarker, facingGroup, selection, stand);
 
     const hud = new Container();
     if (token.hidden) hud.alpha = 0.65;
@@ -1199,6 +1266,8 @@ export class TokenRenderer3d {
       token,
       signature,
       root,
+      piece,
+      hand: null,
       facingGroup,
       topDownMesh,
       topDownMat,
@@ -1206,6 +1275,7 @@ export class TokenRenderer3d {
       baseMat,
       plinth,
       stand,
+      socket,
       standBody,
       standArt,
       standMat,
@@ -1284,7 +1354,7 @@ export class TokenRenderer3d {
 
   /** Altura da peça acima do chão (metros). */
   private heightOf(entry: Token3dEntry): number {
-    return entry.mini ? pieceThickness(entry.sideMeters) + entry.mini.height : pieceHeight(entry.sideMeters, entry.flat);
+    return entry.mini ? plinthHeight(entry.sideMeters) + entry.mini.height : pieceHeight(entry.sideMeters, entry.flat);
   }
 
   private placeEntry(entry: Token3dEntry, worldX: number, groundY: number, worldZ: number, sideMeters: number): void {
@@ -1297,20 +1367,22 @@ export class TokenRenderer3d {
 
     const artSize = sideMeters * 0.94 * entry.artworkSpan;
     entry.topDownMesh.scale.set(artSize, artSize, 1);
-    const thickness = pieceThickness(sideMeters);
+    const thickness = plinthHeight(sideMeters);
+    const depth = pieceThickness(sideMeters);
     const isTopDown = this.sceneMgr.viewMode === 'top_down';
     entry.topDownMesh.position.set(0, isTopDown ? 0.05 : thickness + 0.03, 0);
 
-    entry.baseMesh.scale.set(sideMeters * 0.9, sideMeters * 0.9, 1);
-    entry.baseMesh.position.set(0, thickness + 0.015, 0);
+    entry.baseMesh.scale.set(sideMeters * 0.86, sideMeters * 0.86, 1);
+    entry.baseMesh.position.set(0, thickness + 0.006, 0);
     entry.plinth.scale.set(sideMeters, thickness, sideMeters);
-    entry.plinth.position.set(0, thickness / 2, 0);
 
     // A borda de baixo encaixa um pouco no pedestal.
     entry.stand.position.set(0, thickness * 0.8 + artSize * 0.48, 0);
-    entry.standBody.scale.set(artSize, thickness, artSize);
+    entry.socket.position.set(0, thickness - entry.stand.position.y, 0);
+    entry.socket.scale.set(sideMeters * 0.49, thickness * 0.48, depth * 2.3);
+    entry.standBody.scale.set(artSize, depth, artSize);
     entry.standArt.scale.set(artSize, artSize, 1);
-    entry.standArt.position.set(0, 0, thickness / 2 + 0.008);
+    entry.standArt.position.set(0, 0, depth / 2 + 0.008);
     if (entry.mini && entry.token.miniature) entry.mini.place(entry.token.miniature, sideMeters, thickness, this.sceneState.isDead(entry.token));
 
     entry.selection.scale.set(sideMeters * TOKEN_MARKER_PLANE_SCALE, sideMeters * TOKEN_MARKER_PLANE_SCALE, 1);
@@ -1326,7 +1398,7 @@ export class TokenRenderer3d {
     for (const entry of this.entries.values()) {
       // Com miniatura, as marcas ficam na base, como numa peça deitada.
       const lying = isTopDown || entry.flat || entry.mini !== null;
-      const thickness = pieceThickness(entry.sideMeters);
+      const thickness = plinthHeight(entry.sideMeters);
       entry.topDownMesh.visible = isTopDown || (entry.flat && !entry.mini);
       if (entry.mini) entry.mini.root.visible = !isTopDown;
       entry.topDownMesh.position.set(0, isTopDown ? 0.05 : thickness + 0.03, 0);
@@ -1334,7 +1406,6 @@ export class TokenRenderer3d {
       entry.plinth.visible = !isTopDown && !entry.token.hidden;
       entry.stand.visible = !lying;
       for (const marker of [entry.selection, entry.targetMarker]) {
-        marker.billboardMode = lying ? 'none' : 'cylindrical';
         marker.rotation.set(lying ? -Math.PI / 2 : 0, 0, 0);
       }
       if (lying) {
@@ -1400,7 +1471,7 @@ export class TokenRenderer3d {
     window.addEventListener(
       'pointerdown',
       (e) => {
-        if (e.target !== canvas) return;
+        if (e.target !== canvas || this.drag) return;
 
         if (this.teleportPicker && e.button === 0) {
           // No fallback to the horizontal plane: require an actual ground hit.
@@ -1495,7 +1566,7 @@ export class TokenRenderer3d {
           const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
           const groundHit = pickGroundSurface(this.grid, ray, surfaces);
           const groupIds = !e.shiftKey && alreadySelected ? this.sceneState.selectedIds : [hit.id];
-          const items: { id: string; originWorldX: number; originWorldZ: number; offsetX: number; offsetZ: number }[] = [];
+          const items: { id: string; offsetX: number; offsetZ: number }[] = [];
           // O arrasto parte da posição final, não do meio de um deslize.
           for (const id of [hit.id, ...this.sceneState.selectedIds]) {
             const target = this.glide.targetOf(id);
@@ -1508,13 +1579,13 @@ export class TokenRenderer3d {
             if (entry && this.sceneState.canDrag(entry.token)) {
               const offsetX = groundHit ? entry.worldX - groundHit.worldX : 0;
               const offsetZ = groundHit ? entry.worldZ - groundHit.worldZ : 0;
-              items.push({ id: gid, originWorldX: entry.worldX, originWorldZ: entry.worldZ, offsetX, offsetZ });
+              items.push({ id: gid, offsetX, offsetZ });
             }
           }
           if (items.length > 0) {
             this.drag = {
               primaryId: hit.id,
-              startClient: { x: e.clientX, y: e.clientY },
+              x: e.clientX, y: e.clientY, pointer: e.pointerId,
               started: false,
               shiftOnDown: e.shiftKey,
               items,
@@ -1530,6 +1601,40 @@ export class TokenRenderer3d {
       { capture: true, signal },
     );
 
+    const trackDrag = (e: PointerEvent): void => {
+      if (!this.drag) return;
+      if (!this.drag.started) {
+        if (Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) < DRAG_THRESHOLD_PX) {
+          return;
+        }
+        this.drag.started = true;
+        this.lastLeftClick = null;
+        const now = performance.now();
+        for (const item of this.drag.items) {
+          this.glide.stop(item.id);
+          const entry = this.entries.get(item.id);
+          if (entry && !prefersReducedMistMotion()) entry.hand = grabHand(now);
+        }
+        canvas.style.cursor = 'grabbing';
+      }
+      const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
+      const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
+      const groundHit = pickGroundSurface(this.grid, ray, surfaces);
+      if (!groundHit) return;
+      for (const item of this.drag.items) {
+        const entry = this.entries.get(item.id);
+        if (!entry) continue;
+        const worldX = groundHit.worldX + item.offsetX;
+        const worldZ = groundHit.worldZ + item.offsetZ;
+        const surfaceY = sampleGroundSurfaceY(this.grid, worldX, worldZ, surfaces);
+        const groundY = surfaceY + entry.token.elevation * METERS_PER_FOOT;
+        if (entry.hand?.kind === 'hold' && (worldX !== entry.worldX || worldZ !== entry.worldZ)) {
+          moveHand(entry.hand, entry.sideMeters, worldX - entry.worldX, worldZ - entry.worldZ, performance.now());
+        }
+        this.placeEntry(entry, worldX, groundY, worldZ, entry.sideMeters);
+      }
+    };
+
     window.addEventListener(
       'pointermove',
       (e) => {
@@ -1540,6 +1645,7 @@ export class TokenRenderer3d {
           this.updateHoverTitle(e);
           return;
         }
+        if (this.drag.pointer !== e.pointerId) return;
         e.stopImmediatePropagation();
         e.stopPropagation();
         // Apertar o direito com o esquerdo já apertado não gera `pointerdown` (Pointer Events):
@@ -1548,32 +1654,13 @@ export class TokenRenderer3d {
           this.cancelDrag();
           return;
         }
-        if (!this.drag.started) {
-          if (Math.hypot(e.clientX - this.drag.startClient.x, e.clientY - this.drag.startClient.y) < DRAG_THRESHOLD_PX) {
-            return;
-          }
-          this.drag.started = true;
-          for (const item of this.drag.items) this.glide.stop(item.id);
-          canvas.style.cursor = 'grabbing';
-        }
-        const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
-        const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
-        const groundHit = pickGroundSurface(this.grid, ray, surfaces);
-        if (!groundHit) return;
-        for (const item of this.drag.items) {
-          const entry = this.entries.get(item.id);
-          if (!entry) continue;
-          const worldX = groundHit.worldX + item.offsetX;
-          const worldZ = groundHit.worldZ + item.offsetZ;
-          const surfaceY = sampleGroundSurfaceY(this.grid, worldX, worldZ, surfaces);
-          const groundY = surfaceY + entry.token.elevation * METERS_PER_FOOT;
-          this.placeEntry(entry, worldX, groundY, worldZ, entry.sideMeters);
-        }
+        trackDrag(e);
       },
       { capture: true, signal },
     );
 
     const endDrag = (e: PointerEvent): void => {
+      if (this.drag && this.drag.pointer !== e.pointerId) return;
       const down = this.downClient;
       if (e.button === 2) {
         this.downClient = null;
@@ -1626,6 +1713,7 @@ export class TokenRenderer3d {
         return;
       }
 
+      trackDrag(e);
       this.endDragMode();
 
       if (!activeDrag.started) {
@@ -1640,6 +1728,7 @@ export class TokenRenderer3d {
       const map = this.sceneState.map;
       if (!map) return;
       const snapToGrid = !e.shiftKey;
+      const now = performance.now();
       // Only GM can ignore height & collision when dragging a token; players can never ignore them.
       const canIgnoreCollision = this.sceneState.viewer.role === 'gm';
       const walkableSurfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
@@ -1678,10 +1767,19 @@ export class TokenRenderer3d {
           }
         }
 
+        if (entry.hand?.kind === 'hold') {
+          const held = handPose(entry.sideMeters, entry.hand, now)!;
+          entry.hand = {
+            ...held, kind: 'drop', start: now,
+            x: held.x + entry.worldX - snappedFp.centerX, z: held.z + entry.worldZ - snappedFp.centerZ,
+            y: entry.groundY + held.y - snappedFp.groundY,
+          };
+        }
         this.placeEntry(entry, snappedFp.centerX, snappedFp.groundY, snappedFp.centerZ, snappedFp.sideMeters);
         entry.shown = to;
 
         if (moved) {
+          entry.pendingFrom = entry.token.position;
           this.events.onMove(entry.token.id, to, 'drag');
         }
       }
@@ -1691,7 +1789,8 @@ export class TokenRenderer3d {
     // O sistema interrompeu o ponteiro: volta os tokens sem aplicar o movimento.
     window.addEventListener(
       'pointercancel',
-      () => {
+      (e) => {
+        if (this.drag && this.drag.pointer !== e.pointerId) return;
         this.downClient = null;
         this.cancelDrag();
       },
@@ -1702,7 +1801,11 @@ export class TokenRenderer3d {
       'keydown',
       (e) => {
         if (!allowsMapShortcut(e)) return;
-        if (this.teleportPicker) return;
+        if (this.teleportPicker || !this.interactionEnabled) return;
+        if (this.drag) {
+          if (e.code === 'Escape') this.cancelDrag();
+          return;
+        }
         if (e.code === 'Escape' && this.sceneState.selectedIds.length > 0) {
           this.events.onSelect([]);
           return;

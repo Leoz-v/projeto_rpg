@@ -2,6 +2,7 @@
 
 Parte do [protocolo de rede](../network-protocol.md). Uma linha por versão, da mais nova para a mais antiga, com o número da nota. As versões sem linha não foram registradas aqui.
 
+- **314:** acabamento da base 3D em `token.update` e `TokenLook` (nota 0406).
 - **313:** fichas de campanha, pastas e permissões de leitura e edição (nota 0404).
 - **312:** dados de 1 a 100 lados nas fórmulas do chat, nota 0401
 - **311:** som da voz pela mesa quando não há caminho direto (`VoiceAudio`), nota 0400

@@ -15,6 +15,17 @@ export type Point = z.infer<typeof PointSchema>;
 /** Orientação do token em graus (0..359, sentido horário). */
 export const TokenRotationSchema = z.int().min(0).max(359);
 
+export const TokenBaseFinishSchema = z.enum([
+  'walnut', 'wood', 'leather', 'paper', 'fiber',
+  'metal', 'bronze', 'bronze02', 'bronze03', 'bronze03a', 'bronze03b', 'bronze04',
+  'stone', 'marble', 'brick', 'tile', 'alienrock',
+  'dragon', 'feather', 'lizard', 'skulls', 'tiger', 'leopard', 'cheetah',
+  'ice', 'fire', 'water', 'lava', 'hell', 'fuel', 'portal', 'astral', 'stars', 'cloudy', 'cloudyAlt',
+  'stainedglass', 'glitter', 'speckles', 'radial', 'watercolor',
+]);
+export type TokenBaseFinish = z.infer<typeof TokenBaseFinishSchema>;
+export const DEFAULT_TOKEN_BASE_FINISH = 'walnut';
+
 /**
  * Aparência da imagem no token (nota 0394). `auto` reconhece a arte pronta pela
  * transparência; `ready` a mostra inteira, sem moldura; `portrait` a recorta na
@@ -24,6 +35,7 @@ export const TokenLookSchema = z.strictObject({
   style: z.enum(['auto', 'portrait', 'ready']),
   shape: z.enum(['circle', 'square']),
   frame: z.enum(['classic', 'thin', 'ornate', 'none']),
+  baseFinish: TokenBaseFinishSchema.optional(),
   /** Cor do fundo e da moldura, ou `null` para a cor de jogador ou de NPC. */
   color: z.string().regex(/^#[0-9a-f]{6}$/, 'cor inválida').nullable(),
   zoom: z.int().min(50).max(300),

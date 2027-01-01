@@ -3,7 +3,7 @@ import type { DieGeometry } from './geometry';
 import { faceSlot, type FaceArt } from './face-art';
 import type { NativeDiceMaterial, NativeDiceTexture } from './materials';
 import { mediaImage, type DiceMedia, type DieFinish } from './media';
-import { atlasPatterns, atlasTile, spectrumArt } from './texture-atlas';
+import { atlasPatterns, atlasTile, paintDicePattern, spectrumArt } from './texture-atlas';
 import { animateSurface, type SurfaceClock } from './surface-motion';
 
 type Artwork = {
@@ -84,14 +84,7 @@ export function installSurfaceArt(geometry: DieGeometry, style: Artwork, surface
     load(atlas ? atlasTile(canvas.ownerDocument, 'standard', pattern, 256) : mediaImage('textures/' + path), image => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.save();
-      ctx.globalCompositeOperation = pattern === 'marble' || pattern === 'stars' ? 'screen' : 'overlay';
-      ctx.globalAlpha = 0.78;
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = atlas || pattern === 'bronze' || pattern === 'fire' || pattern === 'stainedglass' ? 0.55 : 0.16;
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      ctx.restore();
+      paintDicePattern(ctx, image, pattern);
       body.needsUpdate = true;
     });
     if (detail && relief) {
