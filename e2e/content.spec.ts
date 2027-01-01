@@ -66,9 +66,7 @@ test('GM creates a species from the SRD, edits it in the native definition sheet
   await sheet.getByRole('button', { name: 'Fechar ficha' }).click();
 
   // O jogador vê a espécie no compêndio e na criação de personagem.
-  await openTool(player, 'Compêndio');
-  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
-  await expect(library.getByRole('button', { name: 'Abrir pacote: Origens publicadas' })).toContainText('1 entrada');
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
   const options = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
   expect(options).toMatchObject({ ok: true, value: { species: expect.arrayContaining([expect.objectContaining({ name: 'Anão da montanha', speed: 40 })]) } });
 });
@@ -366,12 +364,14 @@ test('GM edits a feat description and a real native grant, then publishes the de
   await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Talento de teste']);
-  await openTool(player, 'Compêndio');
-  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
+  await gm.page.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await gm.page.getByRole('dialog', { name: 'Homebrew', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
   await library.getByLabel('Buscar no compêndio').fill('Talento de teste');
-  await library.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Talento de teste', { exact: true }) }).dblclick();
-  const publicSheet = player.page.getByRole('dialog', { name: 'Talento de teste', exact: true });
+  await library.locator('.compendium-sheet-card').filter({ has: gm.page.getByText('Talento de teste', { exact: true }) }).dblclick();
+  const publicSheet = gm.page.getByRole('dialog', { name: 'Talento de teste', exact: true });
   await publicSheet.getByRole('tab', { name: /^Progressão/ }).click();
   const publicGrants = publicSheet.getByRole('region', { name: 'Concessões', exact: true });
   await publicGrants.getByRole('button', { name: 'Aumento de atributo', exact: true }).click();
@@ -396,11 +396,12 @@ test('GM copies an SRD creature, sees the stat block preview and publishes it (n
   await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { ac: 18 } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await confirm(gm, 'Publicar');
-  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Goblin chefe']);
+  await expect.poll(async () => publishedContent((await stateOf(gm)).content).map(r => r.definition.name)).toEqual(['Goblin chefe']);
+  expect(publishedContent((await stateOf(player)).content)).toEqual([]);
 
-  // O jogador encontra a criatura no compêndio da campanha.
+  // O jogador não pode pesquisar o bestiário.
   const found = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchMonsters('Goblin chefe'));
-  expect(found).toMatchObject({ ok: true, value: [expect.objectContaining({ name: 'Goblin chefe' })] });
+  expect(found).toMatchObject({ ok: true, value: [] });
 });
 
 test('GM copies an SRD trap, edits its trigger and the trap panel lists it once published (note 0243)', async ({ table: { gm } }) => {
@@ -578,7 +579,7 @@ test('native weapon editor exposes linked physical fields directly', async ({tab
   await expect.poll(async()=>Object.values((await stateOf(gm)).content??{})[0]?.definition).not.toHaveProperty('versatileDice');
 });
 
-test('GM publishes a native loot definition and players filter by its category and rarity', async ({ table: { gm, player } }) => {
+test('GM publishes a native loot definition and filters by its category and rarity', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
@@ -602,24 +603,26 @@ test('GM publishes a native loot definition and players filter by its category a
   await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { name: 'Jade do Sol', lootType: 'gem', lootSubtype: 'Lapidação antiga', rarity: 'rare', chatDescription: 'Uma joia de jade.' } }]);
-  await openTool(player, 'Compêndio');
-  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
+  await gm.page.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await gm.page.getByRole('dialog', { name: 'Homebrew', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
   await library.getByLabel('Categoria').selectOption('items');
   await library.getByRole('button', { name: 'Filtros', exact: true }).click();
   await library.getByLabel('Tipo de item').selectOption('loot');
   await library.getByLabel('Tipo de saque', { exact: true }).selectOption('gem');
   await library.getByLabel('Raridade').selectOption('rare');
-  const card = library.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Jade do Sol', { exact: true }) });
+  const card = library.locator('.compendium-sheet-card').filter({ has: gm.page.getByText('Jade do Sol', { exact: true }) });
   await expect(card).toContainText('Saque · Gema');
   await card.dblclick();
-  const publicSheet = player.page.getByRole('dialog', { name: 'Jade do Sol', exact: true });
+  const publicSheet = gm.page.getByRole('dialog', { name: 'Jade do Sol', exact: true });
   await expect(publicSheet).toContainText('Lapidação antiga');
   await publicSheet.getByRole('button', { name: 'Compartilhar descrição no chat' }).click();
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'message')).toMatchObject({ text: 'Item: Jade do Sol\n\nRaridade: Raro\n\nUma joia de jade.' });
 });
 
-test('GM publishes a classified consumable and player filters by its declared subtype', async ({ table: { gm, player } }) => {
+test('GM publishes a classified consumable and filters by its declared subtype', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   const win = gm.page.getByRole('dialog', { name: 'Homebrew', exact: true });
@@ -643,21 +646,23 @@ test('GM publishes a classified consumable and player filters by its declared su
   await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedContent((await stateOf(player)).content)).toMatchObject([{ definition: { name: 'Flecha Azul', consumable: true, consumableType: 'ammo', consumableSubtype: 'arrow' } }]);
-  await openTool(player, 'Compêndio');
-  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
+  await gm.page.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await gm.page.getByRole('dialog', { name: 'Homebrew', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
+  const library = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
   await library.getByLabel('Categoria').selectOption('items');
   await library.getByRole('button', { name: 'Filtros', exact: true }).click();
   await library.getByLabel('Tipo de item').selectOption('consumable');
   await library.getByLabel('Tipo de consumível', { exact: true }).selectOption('ammo');
   await library.getByLabel('Subtipo de consumível', { exact: true }).selectOption('arrow');
-  const card = library.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Flecha Azul', { exact: true }) });
+  const card = library.locator('.compendium-sheet-card').filter({ has: gm.page.getByText('Flecha Azul', { exact: true }) });
   await expect(card).toContainText('Consumível · Munição');
   await card.dblclick();
-  await expect(player.page.getByRole('dialog', { name: 'Flecha Azul', exact: true })).toContainText('Flecha');
+  await expect(gm.page.getByRole('dialog', { name: 'Flecha Azul', exact: true })).toContainText('Flecha');
 });
 
-test('native definition edits the actual proficiency category and shows the saved rule to a player', async ({table:{gm,player}}) => {
+test('native definition edits the actual proficiency category and shows the published rule', async ({table:{gm,player}}) => {
   const created=await gm.page.evaluate(async()=> (window as unknown as {vtt:VttApi}).vtt.sendIntent({
     kind:'content.create',data:{content:{kind:'item',definition:{
       id:'homebrew_proficiency_kit',name:'Kit de perícia',kind:'gear',activation:'carried',consumable:false,contents:[],
@@ -686,12 +691,14 @@ test('native definition edits the actual proficiency category and shows the save
   await sheet.getByRole('button',{name:'Publicar',exact:true}).click();
   await confirm(gm,'Publicar');
   await expect.poll(async()=>publishedContent((await stateOf(player)).content)).toMatchObject([{definition:{id:'homebrew_proficiency_kit'}}]);
-  await openTool(player,'Compêndio');
-  const library=player.page.getByRole('region',{name:'Biblioteca do compêndio'});
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
+  await gm.page.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await gm.page.getByRole('dialog', { name: 'Homebrew', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
+  const library=gm.page.getByRole('region',{name:'Biblioteca do compêndio'});
   await library.getByRole('button',{name:'Ver todas as entradas'}).click();
   await library.getByLabel('Buscar no compêndio').fill('Kit de perícia');
-  await library.locator('.compendium-sheet-card').filter({has:player.page.getByText('Kit de perícia',{exact:true})}).dblclick();
-  const publicSheet=player.page.getByRole('dialog',{name:'Kit de perícia',exact:true});
+  await library.locator('.compendium-sheet-card').filter({has:gm.page.getByText('Kit de perícia',{exact:true})}).dblclick();
+  const publicSheet=gm.page.getByRole('dialog',{name:'Kit de perícia',exact:true});
   await expect(publicSheet.locator('strong').filter({hasText:'Treinamento'})).toBeVisible();
   await publicSheet.getByRole('tab',{name:/^Efeitos/}).click();
   await publicSheet.getByRole('button',{name:'Proficiência concedida: Arcanismo',exact:true}).click();

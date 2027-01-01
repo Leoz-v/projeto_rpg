@@ -16,6 +16,8 @@ export function sessionAssets(state: SessionState, includeConcealedArtwork = tru
     ]),
     ...Object.values(state.tokens).flatMap(t => [t.image, t.npcPortrait, t.miniature?.model]),
     ...Object.values(state.characters).map(c => c.portrait),
+    ...Object.values(state.campaignSheets ?? {}).map(sheet => sheet.image),
+    ...Object.values(state.storedNpcs ?? {}).flatMap(t => [t.image, t.npcPortrait, t.miniature?.model, ...inventoryArt(t.npcInventory?.inventory)]),
     ...Object.values(state.content ?? {}).map(record => record.artwork),
     ...Object.values(state.encounters ?? {}).flatMap(e => [e.image, ...(e.combatPlan?.events ?? []).map(event => event.image), ...(e.blueprint?.variants ?? []).flatMap(v => (v.combatPlan?.events ?? []).map(event => event.image))]),
     ...Object.keys(state.mapEffects?.sounds ?? {}),

@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { useState } from 'react';
 import { DiceStyleScopeSchema, SHARED_DIE_FINISHES, SharedDieFinishSchema, type ActorDiceStyles, type Intent, type SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -24,7 +25,7 @@ function ActorStyleEditor({ target, label, styles, busy, publish }: {
 export function ActorDicePanel({ state, playerId, isGm }: { state: SessionState; playerId: string; isGm: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const characters = Object.values(state.characters).filter(c => isGm || c.ownerId === playerId).map(c => ({
+  const characters = Object.values(state.characters).filter(c => isGm || canUseSheet(c, playerId)).map(c => ({
     id: c.id, label: c.name + ' (personagem)', finish: c.diceFinish, styles: c.diceStyles, target: { characterId: c.id },
   }));
   const npcs = Object.values(state.tokens).filter(t => t.mapId === state.activeMapId && t.characterId === null

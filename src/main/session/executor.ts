@@ -65,6 +65,7 @@ import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
 import { dismountToken, mountAftermath, mountToken, setUnderwater } from './mounts';
 import { applyHazard, endHazard } from './hazards';
 import { applyAffliction, careForAffliction, cursesOfGoneSources, endAffliction, possessionSeizes } from './afflictions';
+import { campaignSheetOps, storeNpc } from './campaign-sheets';
 import { createMap, createToken, moveToken, moveTokenRoute, removeToken, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
@@ -141,6 +142,8 @@ export class HostSession extends SessionContext {
       // Sempre presente: os patches do catálogo vão direto a /content/<id> (nota 0232).
       content: restored?.content ?? {},
       ...(restored?.mapEffects === undefined ? {} : { mapEffects: restored.mapEffects }),
+      ...(restored?.campaignSheets === undefined ? {} : { campaignSheets: restored.campaignSheets }),
+      ...(restored?.storedNpcs === undefined ? {} : { storedNpcs: restored.storedNpcs }),
       ...(restored?.rollTables === undefined ? {} : { rollTables: restored.rollTables }),
       ...(restored?.monsterEnvironments === undefined ? {} : { monsterEnvironments: restored.monsterEnvironments }),
       ...(restored?.compendiumPackages === undefined ? {} : { compendiumPackages: restored.compendiumPackages }),
@@ -376,7 +379,13 @@ export class HostSession extends SessionContext {
       case 'token.remove':
         this.requireGm(role);
         // O que a Concentração do monstro mantinha sai com ele (nota 0068).
-        return removeToken(this, playerId, this.token(intent.data.tokenId));
+        return [...storeNpc(this, this.token(intent.data.tokenId)), ...removeToken(this, playerId, this.token(intent.data.tokenId))];
+      case 'sheet.access':
+      case 'sheet.copy':
+      case 'sheet.update':
+      case 'sheet.remove':
+      case 'sheet.place':
+        return campaignSheetOps(this, playerId, role, intent);
       case 'character.create':
         return createCharacter(this, playerId, role, intent.data);
       case 'character.equipment_claim':

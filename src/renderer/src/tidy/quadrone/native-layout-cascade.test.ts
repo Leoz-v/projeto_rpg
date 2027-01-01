@@ -311,7 +311,7 @@ describe('native NPC skills and legendary resources', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     expect(source('./components/NpcStatblockTables.tsx')).toContain('(!isLegendary || sharedLegendary !== 0)');
     expect(npc).toContain('if (resourcePending.current) return');
-    expect(npc).toContain('canSetLair={isGm && !!resourceUses}');
+    expect(npc).toContain('canSetLair={!stored && isGm && !!resourceUses}');
   });
 });
 
@@ -434,7 +434,8 @@ describe('native NPC biography', () => {
   it('keeps catalog notes separate from private synchronized fields and journals', () => {
     const npc = source('./sheets/TidyNpcSheet.tsx');
     const biography = source('./components/NpcBiography.tsx');
-    expect(npc).toContain('const privateAccess = canEdit && token?.characterId === null');
+    expect(npc).toContain('const canEdit = canEditSheet && !stored');
+    expect(npc).toContain('const privateAccess = canEditSheet && token?.characterId === null');
     expect(npc).toContain('const committedBiography = privateAccess');
     expect(npc).toContain('const committedJournal = privateAccess');
     expect(npc).toContain("journalKey + ':biography-draft'");

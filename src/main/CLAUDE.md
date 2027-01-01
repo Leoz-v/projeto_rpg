@@ -58,6 +58,8 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. O main orquestra e faz I/O
 
 ## Personagens
 
+- **Acesso às fichas (0403)** O Host valida dono, editores e leitores e projeta apenas os dados autorizados. A troca atualiza os tokens do personagem. Cada NPC independente guarda a própria identidade ao sair do mapa.
+
 - **Personagens e fichas:** o personagem pertence à campanha (`<campanha>.db` do Host) e é criado **dentro da sessão**, por `Intent` ao Host; o mestre acompanha ao vivo e pode editar as escolhas de qualquer personagem. O estado guarda só as escolhas; cada app calcula a ficha no processo main com o motor (ver `docs/decisions/0029-personagens-na-sessao.md`).
 - **Cópia offline (complemento, adiada; nota 0034):** cada jogador mantém cópia local do personagem (lista de escolhas + inventário).
   - **Lista de escolhas** (construção do personagem): fora da sessão o jogador pode editar (ex.: subir de nível entre sessões); ao reconectar, o Host compara o hash e exibe o *diff* das escolhas para o mestre aprovar ou rejeitar antes de aplicar.

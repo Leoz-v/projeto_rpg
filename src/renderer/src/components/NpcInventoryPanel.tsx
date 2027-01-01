@@ -546,7 +546,7 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
   const pinScope = tabPinScope(view.state.campaign.id, view.info.playerId, 'npc:' + token.id, 'inventory');
   const favoriteIds = new Set(favorites.pins.map(pin => pin.id));
   const preferences = effectiveTabPins(Object.hasOwn(prefMap, pinScope) ? prefMap[pinScope] : undefined, favoriteIds);
-  const canUse = active && controlled && !token.dead && token.hp !== null && !unlocked && !ownerEditing;
+  const canUse = !view.state.storedNpcs?.[token.id] && active && controlled && !token.dead && token.hp !== null && !unlocked && !ownerEditing;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inspectedId = inspection?.instanceId ?? null;
@@ -667,12 +667,12 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
     scrollPermission: token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId),
     targets, busy, activityContext: { inventory, creature, uses: token.uses, catalog },
   });
-  const inspected = active && controlled ? inventory.items.find(entry => entry.instanceId === inspectedId &&
+  const inspected = active ? inventory.items.find(entry => entry.instanceId === inspectedId &&
     (visibleRows.some(row => row.instanceId === entry.instanceId) || visiblePins.some(row => row.entry.instanceId === entry.instanceId))) : undefined;
   useEffect(() => { if (inspectedId !== null && !inspected) setInspectedId(null); }, [inspectedId, inspected, setInspectedId]);
   const sectionEntry = chosenSection ? visibleRows.find(entry => npcInventoryItemKey(entry) === chosenSection) : undefined;
   if (chosenSection && !sectionEntry) setChosenSection(undefined);
-  const inspect = (entry: InventoryEntry) => { if (latest.current.active && latest.current.controlled && revision === latest.current.revision) setInspectedId(entry.instanceId); };
+  const inspect = (entry: InventoryEntry) => { if (latest.current.active && revision === latest.current.revision) setInspectedId(entry.instanceId); };
   const remove = (entry: InventoryEntry) => { confirmThen({ title: 'Remover esta entrada?', action: 'Remover', danger: true }, () => void run({ kind: 'remove', instanceId: entry.instanceId })); };
   const toggle = (entry: InventoryEntry) => { setExpanded(previous => {
     const next = new Set(previous);
@@ -712,13 +712,13 @@ export function NpcInventoryPanel({ token, view, creature, controls: baseControl
       <h3 className="font-label-medium flex1">Inventário da instância</h3>
       {!isGm && editable && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label={ownerEditing ? 'Concluir edição do inventário' : 'Editar inventário'} aria-pressed={ownerEditing} onClick={() => { onOwnerEditingChange(!ownerEditing); }}>
         <i className={ownerEditing ? 'fas fa-lock-open' : 'fas fa-lock'} aria-hidden="true" /></TooltipButton>}
-      {configure && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Adicionar item do compêndio" aria-expanded={showAdd} disabled={busy}
+      {isGm && configure && <TooltipButton type="button" className="button button-secondary button-icon-only" aria-label="Adicionar item do compêndio" aria-expanded={showAdd} disabled={busy}
         onClick={() => { setShowAdd(value => !value); }}><i className="fas fa-plus" aria-hidden="true" /></TooltipButton>}
     </div>
     <p className="hint">Itens persistentes, separados das referências do bloco. Alterações na instância são salvas imediatamente.</p>
     {!editable && <p className="hint">Organize fora de combate e transformação.</p>}
     {error && <p role="alert" className="error">{error}</p>}
-    {configure && showAdd && <div className="tidy5e-embedded-panel"><CatalogPicker run={run} busy={busy} /></div>}
+    {isGm && configure && showAdd && <div className="tidy5e-embedded-panel"><CatalogPicker run={run} busy={busy} /></div>}
     {configurePins && <fieldset className="npc-pin-config flexcol"><legend>Itens fixados</legend>
       {inventory.items.map(entry => {
         const id = npcInventoryItemKey(entry);

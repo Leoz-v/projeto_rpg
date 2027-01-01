@@ -27,7 +27,7 @@ function withCharacterExploredOps(ctx: SessionContext, characterId: string, base
   for (const mapId of mapIds) {
     const map = nextState.maps[mapId];
     if (map) {
-      ops.push(...recordExploredOps(ctx, map, nextTokens, updatedChar ? [updatedChar.ownerId] : undefined, nextState));
+      ops.push(...recordExploredOps(ctx, map, nextTokens, updatedChar ? [updatedChar.ownerId, ...(updatedChar.editorIds ?? [])] : undefined, nextState));
     }
   }
   return ops;
@@ -122,18 +122,18 @@ export function updateBiography(ctx: SessionContext, playerId: string, role: Rol
 }
 
 export function updateNpcPublicBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.public_biography'>): PatchOp[] {
-  const token = ctx.token(data.tokenId);
+  const { root, token } = ctx.npcSheet(data.tokenId);
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
   if (token.characterId !== null || token.monsterId === null) throw violation('Biografia disponível apenas para criaturas independentes');
   if ((token.npcPublicBiography ?? '') !== data.expected) throw violation('Biografia pública alterada por outro editor; revise o texto atual.');
-  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcPublicBiography'), value: data.value }];
+  return [{ op: 'add', path: toPointer(root, token.id, 'npcPublicBiography'), value: data.value }];
 }
 
 export function updateNpcBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.biography'>): PatchOp[] {
-  const token = ctx.token(data.tokenId);
+  const { root, token } = ctx.npcSheet(data.tokenId);
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
   if (token.characterId !== null || token.monsterId === null) throw violation('Biografia disponível apenas para criaturas independentes');
-  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcBiography'), value: applyBiographyEdits(token.npcBiography, data.edits) }];
+  return [{ op: 'add', path: toPointer(root, token.id, 'npcBiography'), value: applyBiographyEdits(token.npcBiography, data.edits) }];
 }
 
 /**
@@ -155,7 +155,8 @@ export function rollScores(ctx: SessionContext, playerId: string, role: Role, ch
 
 /** Remove o personagem; os tokens dele continuam no mapa, sem a ligação. */
 export function removeCharacter(ctx: SessionContext, playerId: string, role: Role, characterId: string): PatchOp[] {
-  ctx.ownCharacter(playerId, role, characterId);
+  const character = ctx.ownCharacter(playerId, role, characterId);
+  if (role !== 'gm' && character.ownerId !== playerId) throw notAllowed('Só o dono ou o mestre pode excluir esta ficha.');
   if (Object.values(ctx.current.bastions ?? {}).some((b) => b.characterId === characterId)) throw violation('Remova o bastião do personagem antes de excluí-lo');
   const unlink = Object.values(ctx.current.tokens)
     .filter((t) => t.characterId === characterId)

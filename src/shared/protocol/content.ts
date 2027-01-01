@@ -44,8 +44,8 @@ export const ContentOriginSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('studio'), namespace: z.string().min(1).max(600), revision: Sha256Schema, title: z.string().min(1).max(500) }),
 ]);
 export type ContentOrigin = z.infer<typeof ContentOriginSchema>;
-export type ContentRecord = ContentPayload & { id: string; status: ContentStatus; revision: number; artwork?: string; origin?: ContentOrigin };
-export type ContentRecordInput = ContentPayloadInput & { id: string; status: ContentStatus; revision: number; artwork?: string; origin?: ContentOrigin };
+export type ContentRecord = ContentPayload & { id: string; status: ContentStatus; revision: number; artwork?: string; origin?: ContentOrigin; npcId?: string };
+export type ContentRecordInput = ContentPayloadInput & { id: string; status: ContentStatus; revision: number; artwork?: string; origin?: ContentOrigin; npcId?: string };
 
 /** Limites medidos no SRD: a maior classe tem ~136 KB e o maior item ~10 KB. */
 export const MAX_CONTENT_ENTRIES = 1000;
@@ -140,19 +140,20 @@ const RecordMetaSchema = z.strictObject({
   revision: z.int().positive().max(MAX_CONTENT_REVISION),
   artwork: Sha256Schema.optional(),
   origin: ContentOriginSchema.optional(),
+  npcId: UuidSchema.optional(),
 });
 
 export const ContentRecordSchema: z.ZodType<ContentRecord, ContentRecordInput> = z
   .unknown()
   .transform((value, ctx): ContentRecord => {
     const source = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
-    const meta = RecordMetaSchema.safeParse({ id: source.id, status: source.status, revision: source.revision, ...(source.artwork === undefined ? {} : { artwork: source.artwork }), ...(source.origin === undefined ? {} : {origin:source.origin}) });
+    const meta = RecordMetaSchema.safeParse({ id: source.id, ...(source.npcId === undefined ? {} : { npcId: source.npcId }), status: source.status, revision: source.revision, ...(source.artwork === undefined ? {} : { artwork: source.artwork }), ...(source.origin === undefined ? {} : {origin:source.origin}) });
     const payload = (meta.success && meta.data.origin ? StoredEditableContentPayloadSchema : StoredContentPayloadSchema).safeParse({ kind: source.kind, definition: source.definition });
     if (meta.success && meta.data.origin && meta.data.status !== 'published') {
       ctx.addIssue({code:'custom',message:'Revisões de catálogo são publicadas',path:['status']});
       return z.NEVER;
     }
-    const extra = Object.keys(source).filter(key => !['id', 'status', 'revision', 'kind', 'definition', 'artwork', 'origin'].includes(key));
+    const extra = Object.keys(source).filter(key => !['id', 'status', 'revision', 'kind', 'definition', 'artwork', 'origin', 'npcId'].includes(key));
     if (!meta.success || !payload.success || extra.length > 0) {
       for (const issue of [...(meta.error?.issues ?? []), ...(payload.error?.issues ?? [])]) {
         ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

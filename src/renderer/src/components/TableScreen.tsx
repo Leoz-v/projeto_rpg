@@ -399,7 +399,7 @@ export function TableScreen({ view }: { view: TableView }) {
           />
         </div>
         <div className="tool-panel" hidden={tool !== 'sheets'}>
-          <Characters view={view} stage={stage} onOpen={sheetWindows.openCharacter} />
+          <Characters onCatalog={() => { setTool('catalog'); }} key={campaignId} onOpenNpc={sheetWindows.openNpc} view={view} stage={stage} onOpen={sheetWindows.openCharacter} />
           <PartyGroups key={`groups:${campaignId}`} view={view} onOpen={sheetWindows.openGroup} />
           <RegisteredVehicles key={`vehicles:${campaignId}`} view={view} onOpen={sheetWindows.openVehicle} />
           <RegisteredFactions key={`factions:${campaignId}`} view={view} onOpen={sheetWindows.openFaction} />
@@ -425,9 +425,9 @@ export function TableScreen({ view }: { view: TableView }) {
             />
           </>
         )}
-        <div className="tool-panel" hidden={tool !== 'catalog'}>
+        {gm && <div className="tool-panel" hidden={tool !== 'catalog'}>
           <CompendiumPanel key={`compendium:${campaignId}`} view={view} active={tool === 'catalog'} />
-        </div>
+        </div>}
       </ToolDrawer>
       {is3dEditorOpen ? (
         <div className="map" aria-hidden="true" />

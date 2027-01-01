@@ -28,11 +28,16 @@ test('native definition artwork is staged, published, downloaded by a player, an
   await sheet.getByRole('button',{name:'Publicar',exact:true}).click();
   await confirm(gm,'Publicar');
   await expect.poll(async()=>Object.values((await stateOf(player)).content??{}).find(entry=>entry.definition.id==='homebrew_artwork_kit')?.artwork).toBe((await record())?.artwork);
-  await openTool(player,'Compêndio');
-  const lib=player.page.getByRole('region',{name:'Biblioteca do compêndio'});
-  await lib.getByRole('button',{name:'Ver todas as entradas'}).click();
-  await lib.getByLabel('Buscar no compêndio').fill('Kit ilustrado');
-  await lib.locator('.compendium-sheet-card').filter({has:player.page.getByText('Kit ilustrado',{exact:true})}).dblclick();
+  const reader = Object.entries((await stateOf(gm)).players).find(([, p]) => p.role === 'player')?.[0];
+  if (!reader) throw new Error('Missing player');
+  await gm.page.evaluate(() => (window as unknown as {vtt:VttApi}).vtt.sendIntent({kind:'sheet.copy',data:{kind:'item',sourceId:'homebrew_artwork_kit'}}));
+  const copy = Object.values((await stateOf(gm)).campaignSheets ?? {})[0];
+  if (!copy) throw new Error('Missing copy');
+  await gm.page.evaluate(({copy, reader}) => (window as unknown as {vtt:VttApi}).vtt.sendIntent({
+    kind:'sheet.access', data:{type:'document',id:copy.id,ownerId:copy.ownerId,readerIds:[reader],editorIds:[],folder:null},
+  }), {copy,reader});
+  await openTool(player, 'Fichas');
+  await player.page.locator('.characters').getByRole('button', { name:'Kit ilustrado', exact:true }).click();
   const publicSheet=player.page.getByRole('dialog',{name:'Kit ilustrado',exact:true});
   const img=publicSheet.locator('.item-image-container img');
   await expect.poll(async()=>img.evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(2);
@@ -41,7 +46,7 @@ test('native definition artwork is staged, published, downloaded by a player, an
   await sheet.getByRole('button',{name:'Salvar',exact:true}).click();
   await confirm(gm,'Salvar','Salvar a arte publicada?');
   await expect.poll(async()=> (await record())?.artwork).toBeUndefined();
-  await expect(img).toHaveCount(0);
+  await expect(img).toBeVisible(); // a cópia conserva a arte original
 });
 
 test('spell portrait is editable in the draft and opens artwork in the published sheet', async ({hostedTable:{gm}}, info) => {

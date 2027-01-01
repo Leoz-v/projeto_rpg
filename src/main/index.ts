@@ -9,6 +9,7 @@ import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION, itemRefName } from 'rules-engine';
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, type ImportedModel, type ImportedSound, IpcChannel, type ItemEditPreview, type IpcResult, MAX_ERROR_REPORT_CHARS, type TableEvent } from '../shared/ipc';
+import { canReadSheet, canReadNpc, canUseSheet, readableEquipment } from '../shared/sheet-access';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { buildRollTableFile, MAX_ROLL_TABLE_FILE_BYTES, MAX_ROLL_TABLES, readRollTableFile, type RollTableFile, RollTableFileError } from '../shared/roll-tables';
@@ -374,6 +375,7 @@ async function openJsonFile(title: string, maxBytes: number): Promise<{ text: st
 
 async function exportHomebrew(table: TableController, contentIds: readonly string[]): Promise<number | null> {
   const records = pickRecords(gmState(table).content, contentIds);
+  if (records.some(record => record.npcId)) throw new TableError('Variantes de NPC pertencem à campanha.');
   if(records.some(record=>record.origin))throw new TableError('Clone as entradas editadas do catálogo antes de exportá-las como homebrew.');
   return await saveJsonFile('Exportar homebrew', 'homebrew', buildHomebrewFile(records, app.getVersion(), new Date())) ? records.length : null;
 }
@@ -550,7 +552,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return null;
   });
   handle(IpcChannel.voiceRoster, () => table.voiceRoster());
-  handle(IpcChannel.effectTargets, () => effectTargets(getCompendium()));
+  handle(IpcChannel.effectTargets, () => { requireCatalog(); return effectTargets(getCompendium()); });
   handle(IpcChannel.save3dMapAsset, (payload) => {
     const json = parse(z.string().min(2).max(MAX_ASSET_BYTES), payload);
     const bytes = Buffer.from(json, 'utf8');
@@ -596,7 +598,19 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.setWindowDisplay, (payload, event) =>
     windowDisplay.update(senderWindow(event), parse(WindowDisplayPatchSchema, payload)));
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
+  function requireCatalog() {
+    if (table.view()?.info.role !== 'gm') throw new TableError('O compêndio está disponível apenas para o mestre.');
+  }
+  function readableMonster(id: string): boolean {
+    const view = table.view();
+    if (!view) return false;
+    const { playerId, role } = view.info;
+    return role === 'gm' || [...Object.values(view.state.tokens), ...Object.values(view.state.storedNpcs ?? {})].some(t => canReadNpc(t, playerId) &&
+      t.detectionLevel !== 'imprecise' && !t.hidden && (t.monsterId === id || t.form?.monsterId === id)) ||
+      Object.values(view.state.characters).some(c => canReadSheet(c, playerId) && c.form?.monsterId === id);
+  }
   handle(IpcChannel.browseCompendium, (payload) => {
+    requireCatalog();
     const page = browseCompendium(
       compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload), studioResolver.entries(table.view()?.state),
       definition => studioResolver.revisionOf(definition),
@@ -614,7 +628,23 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       };
     }) };
   });
-  handle(IpcChannel.searchMonsters, (payload) => decorateMonsters(searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)), lookupArtwork()));
+  handle(IpcChannel.searchMonsters, (payload) => {
+    const view = table.view();
+    if (!view) return [];
+    const { playerId, role } = view.info;
+    // O seletor de metamorfose precisa só de nomes e limites de formas elegíveis.
+    const shapes = role === 'gm' ? [] : view.state.chat.flatMap(entry => {
+      if (entry.kind !== 'spell_cast' || !entry.shape) return [];
+      const caster = entry.characterId ? view.state.characters[entry.characterId] : entry.tokenId ? view.state.tokens[entry.tokenId] : undefined;
+      if (!caster || ('ownerIds' in caster ? !caster.ownerIds.includes(playerId) : !canUseSheet(caster, playerId))) return [];
+      return !entry.concentration || caster.concentration?.spellId === entry.shape.spellId ? [entry.shape] : [];
+    });
+    if (role !== 'gm' && !shapes.length) return [];
+    const privateIds = new Set(Object.values(view.state.content ?? {}).filter(r => r.npcId).map(r => r.definition.id));
+    const creatures = getCompendium().creatures.filter(c => !privateIds.has(c.id));
+    const eligible = role === 'gm' ? creatures : creatures.filter(c => shapes.some(s => s.maxCr === 'target' || c.cr <= s.maxCr));
+    return decorateMonsters(searchMonsters(eligible, parse(z.string().max(100), payload)), lookupArtwork());
+  });
   const requireLobby = () => {
     if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de usar a recuperação.');
   };
@@ -775,16 +805,23 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
   handle(IpcChannel.spellCatalog, (payload) => {
+    requireCatalog();
     const catalog = getCompendium();
     return decorateSpellCatalog(spellCatalog(catalog, parse(z.int().min(0).max(9), payload)), lookupArtwork(), lookupSpellPublication(catalog));
   });
   // Só o SRD: o conteúdo da campanha já está no estado da mesa (nota 0234).
-  handle(IpcChannel.contentTemplates, (payload) => contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)));
+  handle(IpcChannel.contentTemplates, (payload) => { requireCatalog(); return contentTemplates(campaignCompendium(compendium ??= loadSrdCompendium(), undefined, studioResolver.entries(table.view()?.state)), parse(ContentKindSchema, payload)); });
   handle(IpcChannel.contentTemplate, (payload) => {
     const { kind, id } = parse(z.strictObject({ kind: ContentKindSchema, id: z.string().max(100) }), payload);
+    const view = table.view();
+    if (view?.info.role !== 'gm') {
+      const hasItem = view && kind === 'item' && readableEquipment(view.state, view.info.playerId).items.has(id);
+      if (!hasItem) return null;
+    }
     return contentTemplate(getCompendium(), kind, id);
   });
   handle(IpcChannel.previewMonsterBlock, (payload) => {
+    requireCatalog();
     // A definição em edição: inválida ou grande demais vira `null`, como um bloco que não existe.
     const creature = CreatureSchema.safeParse(payload);
     if (!creature.success || contentDefinitionProblem(creature.data, true) !== undefined) return null;
@@ -795,7 +832,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
   handle(IpcChannel.exportRollTables, (payload) => exportRollTables(table, parse(z.array(UuidSchema).min(1).max(MAX_ROLL_TABLES), payload)));
   handle(IpcChannel.importRollTables, () => importRollTables(table));
-  handle(IpcChannel.monsterEnvironments, () => monsterEnvironments(getCompendium().creatures));
+  handle(IpcChannel.monsterEnvironments, () => { requireCatalog(); return monsterEnvironments(getCompendium().creatures); });
   handle(IpcChannel.previewStudioPackage, payload =>
     previewStudioPackage(table, parse(z.union([z.literal('directory'), StudioReviewSchema]).optional(), payload)));
   handle(IpcChannel.cancelStudioPreview, () => { gmContent(table); studioJob?.abort(); studioPending = undefined; return null; });
@@ -858,16 +895,17 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
     const catalog = getCompendium();
+    if (!readableMonster(id)) return null;
     return decorateMonsterArtwork(monsterBlock(catalog, id), lookupArtwork(), lookupSpellPublication(catalog));
   });
   handle(IpcChannel.npcDefenses, (payload) => {
     const id = parse(UuidSchema, payload);
     const view = table.view();
-    const token = view?.state.tokens[id];
-    if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
+    const token = view?.state.tokens[id] ?? view?.state.storedNpcs?.[id];
+    if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !canReadNpc(token, view.info.playerId))) return null;
     const compendium = getCompendium();
     const defenses = decorateNpcDefenses(npcDefenseView(compendium, token, view.state.homebrewRules), lookupArtwork(), lookupSpellPublication(compendium));
-    if (!defenses?.resolved) return defenses;
+    if (!defenses?.resolved || view.state.storedNpcs?.[id]) return defenses;
     // Derive from the already-filtered local snapshot; no hidden state, RNG,
     // mutation or chat entry is available to this preview context.
     const unavailable = (): never => { throw new Error('Operação indisponível em prévia'); };
@@ -888,8 +926,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       return defenses;
     }
   });
-  handle(IpcChannel.traps, () => getCompendium().traps);
-  handle(IpcChannel.hazards, () => getCompendium().hazards);
+  handle(IpcChannel.traps, () => { requireCatalog(); return getCompendium().traps; });
+  handle(IpcChannel.hazards, () => { requireCatalog(); return getCompendium().hazards; });
   handle(IpcChannel.afflictions, () => getCompendium().afflictions);
   handle(IpcChannel.craftPlan, (payload) => {
     const compendium = getCompendium();
@@ -898,7 +936,10 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return 'problem' in plan ? plan : { ...plan, toolNames: plan.requirements.tools.map((id) => item(id)?.name ?? id) };
   });
   handle(IpcChannel.vessels, () => getCompendium().items.flatMap((i) => (i.kind === 'gear' && i.vehicle ? [{ id: i.id, name: i.name, mph: i.vehicle.speedMph }] : [])));
-  handle(IpcChannel.monsterActions, (payload) => monsterActions(getCompendium(), parse(z.string().max(100), payload)));
+  handle(IpcChannel.monsterActions, (payload) => {
+    const id = parse(z.string().max(100), payload);
+    return readableMonster(id) ? monsterActions(getCompendium(), id) : [];
+  });
   handle(IpcChannel.characterHpMaxima, () => {
     const characters = Object.values(table.view()?.state.characters ?? {});
     return Object.fromEntries(characters.flatMap((c) => {
@@ -925,7 +966,24 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       creature: creatureOf,
     });
   });
-  handle(IpcChannel.searchItems, (payload) => decorateItems(searchItems(getCompendium(), parse(z.string().max(100), payload)), lookupArtwork()));
+  handle(IpcChannel.searchItems, (payload) => {
+    const view = table.view();
+    if (!view) return [];
+    const query = parse(z.string().max(100), payload);
+    const catalog = getCompendium();
+    if (view.info.role === 'gm') return decorateItems(searchItems(catalog, query), lookupArtwork());
+    const { items, spells } = readableEquipment(view.state, view.info.playerId);
+    // Fabricação precisa somente dos nomes das magias que a ficha conhece.
+    if (query === 'Spell Scroll') {
+      for (const pc of Object.values(view.state.characters)) {
+        if (!canReadSheet(pc, view.info.playerId)) continue;
+        for (const spell of characterSheet(pc, catalog).sheet?.spellcasting.castable ?? []) spells.add(spell.spellId);
+      }
+      if (spells.size) items.add('spell_scroll');
+    }
+    const available = { ...catalog, items: catalog.items.filter(i => items.has(i.id)), spells: catalog.spells.filter(s => spells.has(s.id)) };
+    return decorateItems(searchItems(available, query), lookupArtwork());
+  });
   handle(IpcChannel.inventoryLabels, (payload) => {
     const ref = z.string().min(1).max(200);
     const entries = parse(z.array(z.strictObject({ itemId: ref, variantId: ref.optional(), baseItemId: ref.optional(), spellId: ref.optional() })).max(500), payload);
@@ -952,7 +1010,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.characterSheet, (payload) => {
     const view = table.view();
     const record = view?.state.characters[parse(UuidSchema, payload)];
-    if (!record) throw new TableError('Personagem não encontrado');
+    if (!record || (view.info.role !== 'gm' && !canReadSheet(record, view.info.playerId))) throw new TableError('Personagem não encontrado');
     const catalog = getCompendium();
     const sheet = characterSheet(record, catalog, undefined, view.state.homebrewRules);
     return decorateCharacterArtwork(view.info.role === 'gm' ? sheet : presentItemIdentification(sheet, record), lookupArtwork(), lookupSpellPublication(catalog));

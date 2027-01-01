@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { useEffect, useState } from 'react';
 import type { SheetDamageReaction } from 'rules-engine/damage-reactions';
 import { damageReactionProblem, interceptionChoices, resistibleTypes } from 'rules-engine/damage-reactions';
@@ -65,7 +66,7 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
   const [weapon, setWeapon] = useState('');
   const characterId = state.tokens[proposal.targetTokenId]?.characterId ?? undefined;
   const character = characterId !== undefined ? state.characters[characterId] : undefined;
-  const controls = character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
+  const controls = character !== undefined && (viewer.role === 'gm' || canUseSheet(character, viewer.playerId));
   const { reactions, melee, spells } = useDamageReactions(controls && !proposal.reaction ? character : undefined);
   if (!character || !controls) return null;
   if (proposal.reaction) return <p className="hint">{proposal.reaction.name} usada neste dano.</p>;

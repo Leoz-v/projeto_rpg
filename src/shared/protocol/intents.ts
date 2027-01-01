@@ -16,7 +16,7 @@ import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominatio
 import { InlineRollRequestSchema } from './inline-rolls';
 import { ContentPayloadSchema, EditableContentPayloadSchema, StoredEditableContentPayloadSchema, ContentKindSchema, HOMEBREW_ID_PREFIX, MAX_CONTENT_ENTRIES, MAX_CONTENT_TOTAL_SIZE } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
-import { EncounterRequestSchema, MAX_TREASURE_ITEMS, TreasureCoinsSchema, TreasureItemSchema, TreasureRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, EncounterCombatEventSchema, EncounterPlanDraftSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { SheetFolderSchema, SheetPlayersSchema, EncounterRequestSchema, MAX_TREASURE_ITEMS, TreasureCoinsSchema, TreasureItemSchema, TreasureRequestSchema, PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, EncounterCombatEventSchema, EncounterPlanDraftSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, JournalOrderSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -376,6 +376,16 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     }),
   }),
   z.strictObject({ kind: z.literal('token.remove'), data: z.strictObject({ tokenId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('sheet.access'), data: z.strictObject({
+    type: z.enum(['character', 'npc', 'document']), id: UuidSchema, ownerId: UuidSchema,
+    editorIds: SheetPlayersSchema, readerIds: SheetPlayersSchema, folder: SheetFolderSchema.nullable(), npcName: NameSchema.optional(),
+  }) }),
+  z.strictObject({ kind: z.literal('sheet.copy'), data: z.strictObject({ kind: z.enum(['creature', 'item', 'spell']), sourceId: IdSchema }) }),
+  z.strictObject({ kind: z.literal('sheet.update'), data: z.strictObject({
+    id: UuidSchema, revision: z.int().positive(), name: NameSchema, notes: z.string().max(10000),
+  }) }),
+  z.strictObject({ kind: z.literal('sheet.remove'), data: z.strictObject({ id: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('sheet.place'), data: z.strictObject({ id: UuidSchema, mapId: UuidSchema, position: PointSchema }) }),
   z.strictObject({ kind: z.literal('character.create'), data: z.strictObject({ name: NameSchema, ownerId: UuidSchema.optional() }) }),
   z.strictObject({
     kind: z.literal('character.update'),

@@ -289,6 +289,38 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('persists access, folders and off-map NPCs on incremental saves', () => {
+    const s = state();
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    const token = s.tokens[TOKEN];
+    const character = s.characters[HERO];
+    if (!token || !character) throw new Error('Missing fixtures');
+    const archived = { ...token, id: randomUUID(), folder: 'Arquivo' };
+    const id = randomUUID();
+    const campaignSheets: SessionState['campaignSheets'] = { [id]: {
+      id, name: 'Corda de Ana', notes: 'Ponte', ownerId: ANA, folder: 'Vila', readerIds: [GM], revision: 2,
+      source: { kind: 'item', definition: {
+        id: 'rope', name: 'Rope', kind: 'gear', weight: 1, activation: 'equipped', effects: [], consumable: false, contents: [],
+      } },
+    } };
+    const next = { ...s, tokens: { ...s.tokens, [TOKEN]: { ...token, folder: 'Vila', readerIds: [ANA] } },
+      characters: { [HERO]: { ...character, ownerId: GM, editorIds: [ANA], readerIds: [], folder: 'Grupo' } },
+      campaignSheets, storedNpcs: { [archived.id]: archived } };
+    db.save(next, [
+      { op: 'replace', path: '/characters/' + HERO, value: next.characters[HERO] },
+      { op: 'replace', path: '/tokens/' + TOKEN, value: next.tokens[TOKEN] },
+      { op: 'add', path: '/storedNpcs', value: next.storedNpcs },
+      { op: 'add', path: '/campaignSheets', value: campaignSheets },
+    ]);
+    const loaded = db.load();
+    expect(loaded.storedNpcs).toEqual(next.storedNpcs);
+    expect(loaded.campaignSheets).toMatchObject(campaignSheets);
+    expect(loaded.tokens[TOKEN]).toMatchObject({ folder: 'Vila', readerIds: [ANA] });
+    expect(loaded.characters[HERO]).toMatchObject({ ownerId: GM, editorIds: [ANA], folder: 'Grupo' });
+    db.close();
+  });
+
   it('keeps the roll tables of the campaign, whole or as a single change', () => {
     const s = state();
     const db = CampaignDb.create(':memory:', s.campaign, 0);

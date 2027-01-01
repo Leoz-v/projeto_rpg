@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { formatLength, formatLengthRange } from '../store/measurements';
 import { type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spaceSquares } from 'rules-engine/space';
@@ -58,7 +59,7 @@ const AMBIENT_OPTIONS: readonly ('auto' | AmbientLight)[] = ['auto', 'bright', '
 
 function controlsToken(token: Token, playerId: string, characters: SessionState['characters']): boolean {
   if (token.ownerIds.includes(playerId)) return true;
-  return token.characterId !== null && characters[token.characterId]?.ownerId === playerId;
+  return token.characterId !== null && canUseSheet(characters[token.characterId], playerId);
 }
 
 function lightRadiusLabel(light: MapLightSource): string {

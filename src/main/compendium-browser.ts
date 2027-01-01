@@ -167,6 +167,10 @@ const campaignIndex = new WeakMap<Compendium, IndexedEntry[]>();
 /** Apenas conteúdo publicado entra no índice da campanha. Rascunhos nunca chegam a esta consulta. */
 export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery,
   packages: readonly ContentPayload[] = [], revisionOf?: (definition: object) => string | undefined): CompendiumPage {
+  // Os blocos exclusivos de uma ficha servem ao motor, nunca ao índice da biblioteca.
+  if (catalog && Object.values(catalog).some(record => record.npcId)) {
+    catalog = Object.fromEntries(Object.entries(catalog).filter(([, record]) => !record.npcId));
+  }
   const campaign = campaignCompendium(srd, catalog, packages);
   const published = new Map(Object.values(catalog??{}).filter(row=>row.status==='published').map(row=>[row.kind+':'+row.definition.id,row]));
   const hasSrdEdits = [...published.values()].some(row=>row.origin?.kind==='srd');

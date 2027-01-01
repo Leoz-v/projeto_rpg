@@ -112,7 +112,7 @@ test('GM previews and imports a Compendium Studio package as private drafts', as
   }
   await expect.poll(async () => Object.values((await stateOf(player)).content ?? {}).map(record => record.status)).toEqual(['published', 'published']);
   for (const draft of drafts) {
-    const result = await player.page.evaluate(async request => {
+    const result = await gm.page.evaluate(async request => {
       const api = (window as unknown as { vtt: VttApi }).vtt;
       return request.kind === 'item' ? api.searchItems(request.name) : api.spellCatalog(0);
     }, { kind: draft.kind, name: draft.definition.name });
@@ -120,7 +120,7 @@ test('GM previews and imports a Compendium Studio package as private drafts', as
       expect.objectContaining({ id: draft.definition.id, name: draft.definition.name }),
     ]) });
   }
-  await openTool(player, 'Compêndio');
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
   await expect(player.page.getByRole('region', { name: 'Compendium Studio', exact: true })).toHaveCount(0);
   expect(await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.previewStudioPackage())).toMatchObject({ ok: false });
 });
@@ -182,13 +182,14 @@ test('active package rules synchronize to connected and newly joined players wit
   expect(Object.values((await stateOf(gm)).content ?? {})).toHaveLength(0);
   expect(Object.values((await stateOf(player)).content ?? {})).toHaveLength(0);
   const gear = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
-  expect(gear).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample gear' })]) });
+  expect(gear).toEqual({ ok: true, value: [] });
   const third = await open('Bruno');
   await joinTable(third, port);
   const spells = await third.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(0));
-  expect(spells).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ name: 'Sample spell' })]) });
-  await openTool(third, 'Compêndio');
-  const browser = third.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  expect(spells.ok).toBe(false);
+  await expect(third.page.locator('#tool-catalog')).toHaveCount(0);
+  await gm.page.getByRole('dialog', { name: 'Importar e pacotes', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
+  const browser = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   await browser.getByRole('region', { name: 'Livros ativos' }).getByRole('button', { name: /fixture/ }).click();
   const book = (await stateOf(third)).compendiumPackages?.[0];
   if (!book) throw new Error('Expected an active book');
@@ -201,6 +202,8 @@ test('active package rules synchronize to connected and newly joined players wit
   await expect(browser.getByText('Nenhuma entrada encontrada.')).toBeVisible();
   await browser.getByLabel('Fonte').selectOption(book.revision);
   await expect(browser.getByText('Sample spell')).toBeVisible();
+  await gm.page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await gm.page.getByRole('button', { name: /Pacotes e livros ativos/ }).click();
   await library.getByRole('button', { name: 'Desativar fixture' }).click();
   await confirm(gm, 'Desativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages ?? []).toEqual([]);
@@ -234,7 +237,7 @@ test('active artwork is visible to players and creature tokens use packaged vari
   await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
-  const result = await player.page.evaluate(async () => {
+  const result = await gm.page.evaluate(async () => {
     const api = (window as unknown as { vtt: VttApi }).vtt;
     const [gear, spells, browser] = await Promise.all([
       api.searchItems('Sample gear'), api.spellCatalog(0),
@@ -427,7 +430,7 @@ test('GM previews and replaces an active package revision without losing rules o
   expect((await stateOf(player)).compendiumPackages).toEqual([first]);
   await confirm(gm, 'Trocar revisão');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.revision).toBe(second.revision);
-  const result = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  const result = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
   expect(result).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({
     name: 'Sample gear', image: 'vtt-asset://e0f73b30848c1f8e98e1438530a49b2890262308666531a76381b6d70b351555',
   })]) });
@@ -478,7 +481,7 @@ test('GM confirms live item reconciliation and both clients retain the same inve
   await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.[0]?.version).toBe('1.0.0');
-  const search = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
+  const search = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.searchItems('Sample gear'));
   if (!search.ok || !search.value[0]) throw new Error('Imported item missing');
   const itemId = search.value[0].id;
   expect(await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'character.create', data: { name: 'Ana migration' } })))
@@ -685,8 +688,8 @@ test('GM activates compiled Studio spells and players receive the native catalog
   await library.getByRole('button', { name: 'Ativar pacote na campanha' }).click();
   await confirm(gm, 'Ativar');
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
-  const catalog = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
-  if (!catalog.ok) throw new Error('Missing player spell catalog');
+  const catalog = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(1));
+  if (!catalog.ok) throw new Error('Missing GM spell catalog');
   expect(catalog.value.map(spell => spell.name)).toEqual(expect.arrayContaining(['Tidal Ring', 'Signal Bolt', 'Measured Spark']));
   const spellId = catalog.value.find(spell => spell.name === 'Tidal Ring')?.id;
   if (!spellId) throw new Error('Missing imported sphere');
@@ -736,8 +739,8 @@ async function installReactions(gm: Person, player: Person, files: Record<string
   await confirm(gm, 'Ativar');
   await gm.page.getByRole('dialog', { name: 'Importar e pacotes', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
   await expect.poll(async () => (await stateOf(player)).compendiumPackages?.length).toBe(1);
-  const catalog = await player.page.evaluate(n => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(n), level);
-  if (!catalog.ok) throw new Error('Missing player spell catalog');
+  const catalog = await gm.page.evaluate(n => (window as unknown as { vtt: VttApi }).vtt.spellCatalog(n), level);
+  if (!catalog.ok) throw new Error('Missing GM spell catalog');
   return catalog.value;
 }
 

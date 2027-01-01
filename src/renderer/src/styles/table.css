@@ -343,6 +343,47 @@
 .actor-button strong { font-size: .97rem; }
 .tool-content .roster { margin: 8px 0; gap: 1px; }
 .tool-content .roster .character-row:hover { background: var(--raised); }
+.sheet-section {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.sheet-section > summary {
+  padding: 10px 2px 4px;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.sheet-section > summary .tag, .sheet-folder > summary .tag { float: right; }
+.sheet-folder { margin: 6px 0 0 4px; padding-left: 6px; border-left: 1px solid var(--border); }
+.sheet-folder > summary { cursor: pointer; padding: 6px 2px; overflow-wrap: anywhere; }
+.sheet-folder > summary .icon { color: var(--muted); vertical-align: middle; }
+.sheet-section .actor-button :is(small, strong) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sheet-filters {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sheet-filters select { flex: 1; min-width: 110px; }
+.sheet-filters button { margin-left: auto; }
+.sheet-section .place-actor { flex: 0 0 auto; }
+.sheet-section .place-actor[aria-expanded="true"] { color: var(--accent); background: var(--raised); }
+.sheet-options .sheet-settings { width: 100%; min-width: 0; padding: 4px; }
+.sheet-settings fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 6px; }
+.sheet-settings .sheet-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+.sheet-settings .sheet-role span { overflow-wrap: anywhere; }
+.sheet-settings textarea { resize: vertical; }
 .tool-content .directory-search { display: flex; gap: 6px; }
 .directory-search button { padding: 0; flex: 0 0 34px; font-size: 1.1rem; }
 .directory-search button[aria-expanded="true"] { color: var(--text); background: var(--raised); }

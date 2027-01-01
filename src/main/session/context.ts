@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../shared/sheet-access';
 import type { StudioArtwork } from '../../shared/protocol/studio-packages';
 import type { ContentKind, ContentPayload } from '../../shared/protocol/content';
 import { spellStateBlock } from '../../shared/spell-state';
@@ -170,6 +171,12 @@ export class SessionContext {
     return map;
   }
 
+  /** Só para edições da ficha. Ações da cena continuam exigindo token(). */
+  npcSheet(id: string): { root: 'tokens' | 'storedNpcs'; token: Token } {
+    const stored = this.current.storedNpcs?.[id];
+    return stored ? { root: 'storedNpcs', token: stored } : { root: 'tokens', token: this.token(id) };
+  }
+
   token(tokenId: string): Token {
     const token = this.current.tokens[tokenId];
     if (!token) throw violation('Token não encontrado');
@@ -230,7 +237,7 @@ export class SessionContext {
   ownCharacter(playerId: string, role: Role, characterId: string): SessionCharacter {
     const character = this.current.characters[characterId];
     if (!character) throw violation('Personagem não encontrado');
-    if (role !== 'gm' && character.ownerId !== playerId) throw notAllowed('Este personagem não é seu');
+    if (role !== 'gm' && !canUseSheet(character, playerId)) throw notAllowed('Este personagem não é seu');
     return character;
   }
 
@@ -261,7 +268,7 @@ export class SessionContext {
   /** O jogador controla o token: dono do token ou do personagem que ele representa. */
   controls(playerId: string, token: Token): boolean {
     if (token.ownerIds.includes(playerId)) return true;
-    return token.characterId !== null && this.current.characters[token.characterId]?.ownerId === playerId;
+    return token.characterId !== null && canUseSheet(this.current.characters[token.characterId], playerId);
   }
 
   /**

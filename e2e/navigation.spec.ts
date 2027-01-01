@@ -34,7 +34,7 @@ test('changing lobby role keeps both drafts and exposes only the active form', a
 
 test('role tools, compact navigation and quick rolls preserve drafts and roll privacy', async ({ table: { gm, player } }) => {
   const navigation = player.page.getByRole('navigation', { name: 'Ferramentas da mesa' });
-  await expect(navigation.getByRole('button')).toHaveText(['Fichas', 'Compêndio', 'Opções', /Sessão.*online/]);
+  await expect(navigation.getByRole('button')).toHaveText(['Fichas', 'Opções', /Sessão.*online/]);
   await gm.page.setViewportSize({ width: 900, height: 640 });
   await gm.page.getByLabel('Novo personagem').fill('Lia');
   await openTool(gm, 'Mapas');
@@ -83,7 +83,7 @@ test('desktop directory places a linked token and restores a minimized character
   await page.getByText('Área livre', { exact: true }).click();
   const directory = page.getByRole('region', { name: 'Personagens' });
   await directory.getByLabel('Novo personagem').fill('Miranda');
-  await directory.getByLabel('Jogador').selectOption({ label: player.name });
+  await directory.getByRole('combobox', { name: 'Jogador' }).selectOption({ label: player.name });
   await directory.getByRole('button', { name: 'Criar personagem' }).click();
   await page.getByRole('button', { name: 'Minimizar janela' }).click();
   const windows = page.getByRole('button', { name: 'Janelas abertas' });

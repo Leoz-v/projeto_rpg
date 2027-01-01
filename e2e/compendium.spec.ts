@@ -5,9 +5,9 @@ import type { Intent } from '../src/shared/protocol';
 import { captureStep, confirm, expect, openTool, test } from './support/app';
 import { stateOf } from './support/map';
 
-test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }) => {
-  await openTool(player, 'Compêndio');
-  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+test('the GM browses the SRD by name, source and category', async ({ hostedTable: { gm } }) => {
+  await openTool(gm, 'Compêndio');
+  const library = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   const results = library.getByRole('list', { name: 'Entradas do compêndio' });
   const search = library.getByLabel('Buscar no compêndio');
   await expect(library.getByRole('button', { name: 'Abrir pacote: Itens publicados' })).toContainText('0 entradas');
@@ -25,18 +25,18 @@ test('the player browses the SRD by name, source and category without editing to
   await search.fill('fireball');
   await library.getByLabel('Categoria').selectOption('spells');
   await library.getByLabel('Fonte').selectOption('srd');
-  const fireball = results.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Fireball', { exact: true }) });
+  const fireball = results.locator('.compendium-sheet-card').filter({ has: gm.page.getByText('Fireball', { exact: true }) });
   await expect(fireball).toContainText('3º círculo');
   await expect(fireball).toContainText('Evocação');
   await expect(fireball).toContainText('Ação');
   await expect(fireball.locator('.compendium-spell-school')).toBeVisible();
   await expect(fireball.getByText('SRD', { exact: true })).toBeVisible();
   await fireball.dblclick();
-  const fireballSheet = player.page.getByRole('dialog', { name: 'Fireball', exact: true });
+  const fireballSheet = gm.page.getByRole('dialog', { name: 'Fireball', exact: true });
   await expect(fireballSheet).toBeVisible();
   await expect(fireballSheet.getByRole('region',{name:'Ataque / Dano',exact:true})).toContainText('8d6 Fogo');
   await fireballSheet.getByRole('button',{name:'Compartilhar descrição no chat',exact:true}).click();
-  await expect.poll(async()=> { const entry=(await stateOf(player)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('Nível: 3º círculo\nEscola: Evocação\nConjuração: Action\nAlcance: 150 feet\nDuração: Instantaneous\nComponentes: V, S, M');
+  await expect.poll(async()=> { const entry=(await stateOf(gm)).chat.findLast(entry=>entry.kind==='message'&&entry.text.startsWith('Magia: Fireball')); return entry?.kind==='message'?entry.text:null; }).toContain('Nível: 3º círculo\nEscola: Evocação\nConjuração: Action\nAlcance: 150 feet\nDuração: Instantaneous\nComponentes: V, S, M');
   expect((await fireballSheet.boundingBox())?.width).toBeLessThanOrEqual(621);
   await captureStep(fireballSheet, 'compendium-spell-dark.png');
   await fireballSheet.getByTitle('Mudar para tema claro').click();
@@ -68,7 +68,7 @@ test('the player browses the SRD by name, source and category without editing to
   const rangeTip = casting.getByText('Alcance', { exact: true }).locator('../..');
   await rangeTip.focus();
   await expect(rangeTip).toBeFocused();
-  await expect(player.page.getByRole('tooltip')).toContainText('Alcance declarado');
+  await expect(gm.page.getByRole('tooltip')).toContainText('Alcance declarado');
   await fireballSheet.getByRole('tab', {name:'Detalhes',exact:true}).click();
   await expect(fireballSheet.getByRole('combobox',{name:'Círculo da magia'})).toBeDisabled();
   await captureStep(fireballSheet, 'spell-details-read-only-light.png');
@@ -85,14 +85,14 @@ test('the player browses the SRD by name, source and category without editing to
   await expect(activity.getByRole('button',{name:/^Usar /})).toHaveCount(0);
   await expect(fireballSheet.getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await expect(fireballSheet.getByRole('button',{name:'Clonar para homebrew',exact:true})).toHaveCount(0);
-  await expect(fireballSheet.getByRole('button',{name:'Ações da definição da magia',exact:true})).toHaveCount(0);
+  await expect(fireballSheet.getByRole('button',{name:'Ações da definição da magia',exact:true})).toBeVisible();
   await fireballSheet.getByRole('tab', { name: /^Efeitos/ }).click();
   await expect(fireballSheet.getByText('Nenhum efeito estruturado nesta magia.')).toBeVisible();
   await fireballSheet.getByRole('button', { name: 'Fechar ficha' }).click();
   await search.fill('shield of faith');
-  const shield = results.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Shield of Faith', { exact: true }) });
+  const shield = results.locator('.compendium-sheet-card').filter({ has: gm.page.getByText('Shield of Faith', { exact: true }) });
   await shield.dblclick();
-  const shieldSheet = player.page.getByRole('dialog', { name: 'Shield of Faith', exact: true });
+  const shieldSheet = gm.page.getByRole('dialog', { name: 'Shield of Faith', exact: true });
   await shieldSheet.getByRole('tab', { name: /^Efeitos/ }).click();
   await shieldSheet.getByRole('button', { name: /^Bônus fixo/ }).click();
   await expect(shieldSheet.locator('[data-tidy-sheet-part="effect-summary"]')).toContainText('CA');
@@ -101,14 +101,14 @@ test('the player browses the SRD by name, source and category without editing to
   await library.getByLabel('Categoria').selectOption('creatures');
   await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
   await search.fill('goblin warrior');
-  const goblin = results.locator('.compendium-sheet-card').filter({ has: player.page.getByText('Goblin Warrior', { exact: true }) });
+  const goblin = results.locator('.compendium-sheet-card').filter({ has: gm.page.getByText('Goblin Warrior', { exact: true }) });
   await expect(goblin).toContainText('CA 15');
   await goblin.click({ button: 'right' });
-  await player.page.getByRole('menu', { name: 'Ações: Goblin Warrior' }).getByRole('menuitem', { name: 'Detalhes' }).click();
-  const goblinSheet = player.page.getByRole('dialog', { name: 'Goblin Warrior' });
+  await gm.page.getByRole('menu', { name: 'Ações: Goblin Warrior' }).getByRole('menuitem', { name: 'Detalhes' }).click();
+  const goblinSheet = gm.page.getByRole('dialog', { name: 'Goblin Warrior' });
   await expect(goblinSheet).toBeVisible();
   await goblinSheet.getByRole('button', { name: 'Fechar ficha' }).click();
-  await expect(player.page.getByRole('button', { name: 'Homebrew', exact: true })).toHaveCount(0);
+  await expect(gm.page.getByRole('button', { name: 'Homebrew', exact: true })).toBeVisible();
 });
 
 
@@ -208,6 +208,13 @@ test('GM drops an item and spell onto an open character sheet in game mode', asy
   await gm.page.mouse.down();
   await gm.page.mouse.move(rect.x + 330, rect.y + rect.height / 2, { steps: 12 });
   await gm.page.mouse.up();
+  await send({ kind: 'sheet.copy', data: { kind: 'spell', sourceId: 'magic_missile' } });
+  const directory = gm.page.getByRole('region', { name: 'Personagens' });
+  await pointerDrag(directory.getByRole('button', { name: 'Magic Missile', exact: true }), sheet);
+  const campaign = gm.page.getByRole('dialog', { name: 'Adicionar da campanha' });
+  await campaign.getByLabel('Atributo de conjuração').selectOption('int');
+  await campaign.getByRole('button', { name: 'Conceder magia' }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.adjustments.some(a => a.effects.some(effect => effect.type === 'grant_spell' && effect.spellId === 'magic_missile'))).toBe(true);
   await openTool(gm, 'Compêndio');
   const library = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   const search = library.getByLabel('Buscar no compêndio');

@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { confirmThen } from '../store/confirm';
 import { CombatSettings, EventForm, EventPortrait } from './DockEvents';
 import { Icon } from './Icon';
@@ -23,7 +24,7 @@ import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 function controls(view: TableView, token: Token | undefined): boolean {
   if (!token) return false;
   if (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) return true;
-  return token.characterId !== null && view.state.characters[token.characterId]?.ownerId === view.info.playerId;
+  return token.characterId !== null && canUseSheet(view.state.characters[token.characterId], view.info.playerId);
 }
 
 function useSend(): { send: (intent: Intent) => void; error: string | null; busy: boolean } {

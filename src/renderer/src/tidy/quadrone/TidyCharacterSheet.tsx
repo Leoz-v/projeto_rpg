@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../../shared/sheet-access';
 import { confirmThen } from '../../store/confirm';
 import { useMeasurements } from '../../store/measurements';
 import { SheetModeToggle } from './components/SheetModeToggle';
@@ -184,7 +185,7 @@ function CharacterSheetInstance({
 }: TidyCharacterSheetProps) {
   const record = view.state.characters[characterId];
   const isGm = view.info.role === 'gm';
-  const canEdit = record !== undefined && (isGm || record.ownerId === view.info.playerId);
+  const canEdit = record !== undefined && (isGm || canUseSheet(record, view.info.playerId));
   const spellMaterialsRule = view.state.homebrewRules?.spellMaterials ?? 'srd';
   const revision = useMemo(() => JSON.stringify([record ?? null, catalogRevision, spellMaterialsRule]), [record, catalogRevision, spellMaterialsRule]);
   useTidyExtensions(api);

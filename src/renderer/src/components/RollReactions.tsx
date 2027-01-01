@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetRollReaction } from 'rules-engine/damage-reactions';
@@ -32,7 +33,7 @@ export interface RollReactor {
 /** Os personagens que quem olha controla e que têm usos à mão (pela ficha calculada no processo main). */
 export function useRollReactors(state: SessionState, viewer: Viewer): RollReactor[] {
   const [found, setFound] = useState<RollReactor[]>([]);
-  const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || c.ownerId === viewer.playerId);
+  const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || canUseSheet(c, viewer.playerId));
   // A ficha muda com as escolhas, os ajustes e o inventário: qualquer um deles pede a ficha de novo.
   const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.resourcesSpent, c.spellSlotsSpent, c.steps, c.baseScores, c.adjustments.map((a) => a.id), c.inventory.items.length]));
   useEffect(() => {

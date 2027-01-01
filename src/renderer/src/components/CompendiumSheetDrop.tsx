@@ -3,19 +3,21 @@ import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'r
 import { ABILITIES, type Ability } from 'rules-engine/schemas';
 import type { CompendiumEntry } from '../../../shared/compendium-browser';
 import type { ItemSummary, SpellCatalogEntry, TableView } from '../../../shared/ipc';
-import { MAX_ADJUSTMENTS, MAX_ITEM_QUANTITY, type Intent } from '../../../shared/protocol';
-import { canOpenFullCharacter, canOpenFullNpc } from './tidy-actor-access';
+import { MAX_ADJUSTMENTS, MAX_ITEM_QUANTITY, type CampaignSheet, type Intent } from '../../../shared/protocol';
+import { canUseSheet } from '../../../shared/sheet-access';
+import { canOpenFullNpc } from './tidy-actor-access';
 import { ABILITY_LABEL } from './sheet-labels';
 
 export type CompendiumRecipient = { kind: 'character' | 'npc' | 'encounter'; id: string };
-type Drop = { entry: CompendiumEntry; recipient: CompendiumRecipient; node: HTMLElement };
+type SheetGrant = Pick<CompendiumEntry, 'name' | 'id' | 'category' | 'spellLevel'> & { sheetId?: string };
+type Drop = { entry: SheetGrant; recipient: CompendiumRecipient; node: HTMLElement };
 type Selection = { item: ItemSummary } | { spell: SpellCatalogEntry };
 
 export function recipientName(view: TableView, recipient: CompendiumRecipient, category: CompendiumEntry['category']): string | undefined {
   if (category !== 'items' && category !== 'spells') return undefined;
   if (recipient.kind === 'character') {
     const character = view.state.characters[recipient.id];
-    if (!character || !canOpenFullCharacter(view, character)) return undefined;
+    if (!character || (view.info.role !== 'gm' && !canUseSheet(character, view.info.playerId))) return undefined;
     if (category === 'spells' && (view.info.role !== 'gm' || character.adjustments.length >= MAX_ADJUSTMENTS)) return undefined;
     return character.name;
   }
@@ -23,8 +25,8 @@ export function recipientName(view: TableView, recipient: CompendiumRecipient, c
     const encounter = view.state.encounters?.[recipient.id];
     return view.info.role === 'gm' && category === 'items' && encounter && encounter.mapId === view.state.activeMapId ? encounter.name : undefined;
   }
-  const token = view.state.tokens[recipient.id];
-  if (!token || category !== 'items' || !canOpenFullNpc(view, token) || token.characterId !== null ||
+  const token = view.state.tokens[recipient.id] ?? view.state.storedNpcs?.[recipient.id];
+  if (!token || category !== 'items' || !canOpenFullNpc(view, token) || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId)) || token.characterId !== null ||
     token.summon !== null || token.form || token.shift || view.state.combat) return undefined;
   return token.name;
 }
@@ -55,6 +57,7 @@ export function CompendiumResultRow({
   onContextMenu,
   onMapDragStart,
   onMapDragEnd,
+  copyAction,
   children,
 }: {
   entry: CompendiumEntry;
@@ -63,6 +66,7 @@ export function CompendiumResultRow({
   onContextMenu: (event: React.MouseEvent, entry: CompendiumEntry) => void;
   onMapDragStart?: (event: React.DragEvent, entry: CompendiumEntry) => void;
   onMapDragEnd?: () => void;
+  copyAction?: ReactNode;
   children: ReactNode;
 }) {
   const sheetDraggable = entry.category === 'items' || entry.category === 'spells';
@@ -111,8 +115,21 @@ export function CompendiumResultRow({
       >
         {children}
       </div>
+      {copyAction}
     </li>
   );
+}
+
+export function CampaignGrantButton({ sheet, children, open }: { sheet: CampaignSheet; children: ReactNode; open: () => void }) {
+  const source = sheet.source;
+  const entry: SheetGrant = {
+    id: source.definition.id, name: sheet.name, sheetId: sheet.id,
+    ...(source.kind === 'spell' ? { category: 'spells', spellLevel: source.definition.level } : { category: 'items' }),
+  };
+  const { setNodeRef, listeners, attributes } = useDraggable({ id: 'campaign:' + sheet.id, data: { entry } });
+  return <button type="button" className="actor-button draggable-to-map" ref={setNodeRef} {...listeners}
+    aria-describedby={attributes['aria-describedby']} aria-label={sheet.name} aria-keyshortcuts="D"
+    title="Arraste para conceder a uma ficha aberta" onClick={open}>{children}</button>;
 }
 
 export function useCompendiumDropTarget(id: string, recipient: CompendiumRecipient | undefined, minimized: boolean) {
@@ -180,10 +197,10 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
       intent = recipient.kind === 'character'
         ? { kind: 'inventory.add', data: { characterId: recipient.id, ...fields } }
         : recipient.kind === 'encounter' ? { kind: 'encounter.loot.add', data: { encounterId: recipient.id, expectedRevision: view.state.encounters?.[recipient.id]?.revision ?? 0, ...fields } }
-        : { kind: 'npc.inventory', data: { tokenId: recipient.id, expectedRevision: view.state.tokens[recipient.id]?.npcInventory?.revision ?? 0,
+        : { kind: 'npc.inventory', data: { tokenId: recipient.id, expectedRevision: (view.state.tokens[recipient.id] ?? view.state.storedNpcs?.[recipient.id])?.npcInventory?.revision ?? 0,
           action: { kind: 'add', ...fields } } };
     } else if (spell && ability && recipient.kind === 'character') {
-      intent = { kind: 'adjustment.add', data: { characterId: recipient.id, name: 'Compêndio: ' + spell.name.slice(0, 87),
+      intent = { kind: 'adjustment.add', data: { characterId: recipient.id, name: entry.sheetId ? entry.name : 'Compêndio: ' + spell.name.slice(0, 87),
         effects: [{ type: 'grant_spell', spellId: spell.id, ability, uses: spell.level === 0 ? 'at_will' : 'slot' }] } };
     } else return;
     pending.current = true; setBusy(true); setError(null);
@@ -196,9 +213,10 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
     finally { pending.current = false; setBusy(false); }
   }
 
-  return <dialog ref={dialog} aria-label="Adicionar do compêndio" onCancel={event => { event.preventDefault(); if (!pending.current) onClose(); }}>
+  return <dialog ref={dialog} aria-label={entry.sheetId ? 'Adicionar da campanha' : 'Adicionar do compêndio'} onCancel={event => { event.preventDefault(); if (!pending.current) onClose(); }}>
     <form className="stack" onSubmit={event => { void submit(event); }}>
       <h3>{entry.name} → {name ?? 'Ficha indisponível'}</h3>
+      {entry.sheetId && <p className="hint">A ficha recebe as regras atuais de {entry.category === 'items' ? item?.name : spell?.name}. As anotações ficam na cópia da campanha.</p>}
       {!valid && <p role="alert">A ficha não está mais disponível para edição.</p>}
       {!selection && !error && <p role="status">Consultando compêndio…</p>}
       {item && <>
@@ -225,7 +243,7 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
 }
 
 export function CompendiumDropProvider({ view, children }: { view: TableView; children: ReactNode }) {
-  const [active, setActive] = useState<CompendiumEntry>();
+  const [active, setActive] = useState<SheetGrant>();
   const [drop, setDrop] = useState<Drop>();
   const [notice, setNotice] = useState<string>();
   const released = useRef<{ x: number; y: number } | null>(null);
@@ -238,7 +256,7 @@ export function CompendiumDropProvider({ view, children }: { view: TableView; ch
   }, []);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { keyboardCodes: { start: ['KeyD'], cancel: ['Escape'], end: ['Space', 'Enter', 'KeyD'] } }));
   const collision: CollisionDetection = ({ active: drag, pointerCoordinates, collisionRect, droppableContainers }) => {
-    const entry = drag.data.current?.entry as CompendiumEntry | undefined;
+    const entry = drag.data.current?.entry as SheetGrant | undefined;
     if (!entry || drop) return [];
     const point = pointerCoordinates ?? { x: collisionRect.left + collisionRect.width / 2, y: collisionRect.top + collisionRect.height / 2 };
     const frame = frameAt(point);
@@ -252,7 +270,7 @@ export function CompendiumDropProvider({ view, children }: { view: TableView; ch
   };
   function finish(event: DragEndEvent) {
     setActive(undefined);
-    const entry = event.active.data.current?.entry as CompendiumEntry | undefined;
+    const entry = event.active.data.current?.entry as SheetGrant | undefined;
     const point = released.current;
     released.current = null;
     // Mouse/touch uses the actual visible window under the release point.
@@ -272,7 +290,7 @@ export function CompendiumDropProvider({ view, children }: { view: TableView; ch
   }
   return <DndContext sensors={sensors} collisionDetection={collision}
     accessibility={{ screenReaderInstructions: { draggable: 'Pressione D para arrastar, use as setas para mover, Enter ou Espaço para soltar e Escape para cancelar. Enter ou Espaço sem arrastar abre os detalhes.' } }}
-    onDragStart={event => { released.current = null; setNotice(undefined); setActive(event.active.data.current?.entry as CompendiumEntry | undefined); }}
+    onDragStart={event => { released.current = null; setNotice(undefined); setActive(event.active.data.current?.entry as SheetGrant | undefined); }}
     onDragCancel={() => { released.current = null; setActive(undefined); }} onDragEnd={finish}>
     {children}
     <DragOverlay dropAnimation={null} zIndex={100000} style={{ pointerEvents: 'none' }}>
@@ -281,6 +299,6 @@ export function CompendiumDropProvider({ view, children }: { view: TableView; ch
     {notice && <div className="compendium-drop-notice" role="status">{notice}
       <button type="button" className="secondary" aria-label="Dispensar mensagem" onClick={() => { setNotice(undefined); }}>×</button>
     </div>}
-    {drop && <DropForm drop={drop} view={view} onClose={() => { setDrop(undefined); }} />}
+    {drop && (!drop.entry.sheetId || (view.info.role === 'gm' && view.state.campaignSheets?.[drop.entry.sheetId])) && <DropForm drop={drop} view={view} onClose={() => { setDrop(undefined); }} />}
   </DndContext>;
 }

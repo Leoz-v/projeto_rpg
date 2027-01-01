@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { type ReactNode, useState } from 'react';
 import type { DamageType } from 'rules-engine/schemas';
 import { spaceSquares } from 'rules-engine/space';
@@ -255,7 +256,7 @@ export function CastSummon({ entry, state, viewer }: { entry: Extract<ChatEntry,
   if (!summon) return null;
   const done = state.chat.some((e) => e.kind === 'summoned' && e.entryOf === entry.id);
   const character = entry.characterId !== undefined ? state.characters[entry.characterId] : undefined;
-  const canUse = character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
+  const canUse = character !== undefined && (viewer.role === 'gm' || canUseSheet(character, viewer.playerId));
   return (
     <div className="spell-parts">
       <p>

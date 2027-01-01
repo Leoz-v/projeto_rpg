@@ -29,7 +29,7 @@ function updateEntry(ctx: SessionContext, current: CharacterJournalEntry, draft:
 
 /** Um patch integral do diário de NPC permite projetar somente as páginas compartilhadas para outros jogadores. */
 export function mutateNpcJournal(ctx: SessionContext, playerId: string, role: Role, intent: NpcJournalMutation): PatchOp[] {
-  const token = ctx.token(intent.data.tokenId);
+  const { root, token } = ctx.npcSheet(intent.data.tokenId);
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
   if (token.characterId !== null || token.monsterId === null) throw violation('Diário disponível apenas para criaturas independentes');
   const journal = [...(token.npcJournal ?? [])];
@@ -40,13 +40,13 @@ export function mutateNpcJournal(ctx: SessionContext, playerId: string, role: Ro
     if (JSON.stringify(currentOrder) !== JSON.stringify(expectedOrder)) throw violation('A ordem do diário mudou; atualize a ficha');
     if (order.length !== journal.length || order.some(id => !currentOrder.includes(id))) throw violation('Ordem de páginas inválida');
     journal.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcJournal'), value: journal }];
+    return [{ op: 'add', path: toPointer(root, token.id, 'npcJournal'), value: journal }];
   } else {
     const { index, current } = currentEntry(journal, intent.data.entryId, intent.data.expectedRevision);
     if (intent.kind === 'npc.journal.remove') journal.splice(index, 1);
     else journal[index] = updateEntry(ctx, current, intent.data.entry);
   }
-  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcJournal'), value: journal }];
+  return [{ op: 'add', path: toPointer(root, token.id, 'npcJournal'), value: journal }];
 }
 
 /** Somente dono/mestre altera; revisão por entrada evita edições e exclusões obsoletas. */

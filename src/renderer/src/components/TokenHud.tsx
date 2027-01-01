@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import type { HudAnchor } from '../canvas/map-hud';
 import { MapHudDialog } from './MapHudDialog';
 import { useId, useState } from 'react';
@@ -52,10 +53,10 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
   const { state, info } = view;
   const isGm = info.role === 'gm';
   const canControl = isGm || token.ownerIds.includes(info.playerId) ||
-    (token.characterId !== null && state.characters[token.characterId]?.ownerId === info.playerId);
+    (token.characterId !== null && canUseSheet(state.characters[token.characterId], info.playerId));
   // Quem invocou também dispensa a criatura (nota 0119).
   const by = token.summon?.by;
-  const summonerOwner = by !== undefined && 'characterId' in by && state.characters[by.characterId]?.ownerId === info.playerId;
+  const summonerOwner = by !== undefined && 'characterId' in by && canUseSheet(state.characters[by.characterId], info.playerId);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [elevationMode, setElevationMode] = useState<'fly' | 'climb'>('fly');

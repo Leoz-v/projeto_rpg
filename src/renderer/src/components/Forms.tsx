@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { availableUses } from 'rules-engine/resources';
@@ -279,7 +280,7 @@ export function CastShape({ entry, state, viewer }: { entry: Extract<ChatEntry, 
   const casterToken = entry.tokenId !== undefined ? state.tokens[entry.tokenId] : undefined;
   const holder = character ?? casterToken;
   if (!holder) return null;
-  const controls = viewer.role === 'gm' || (character ? character.ownerId === viewer.playerId : (casterToken?.ownerIds.includes(viewer.playerId) ?? false));
+  const controls = viewer.role === 'gm' || (character ? canUseSheet(character, viewer.playerId) : (casterToken?.ownerIds.includes(viewer.playerId) ?? false));
   if (!controls) return null;
   if (entry.concentration && holder.concentration?.spellId !== shape.spellId) return null;
   const self = shape.target === 'self';

@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { DamageType, DerivedSheet, SheetFeatureUse } from 'rules-engine';
 import { availableUses } from 'rules-engine/resources';
@@ -417,7 +418,7 @@ export function StrikeFeatureActions({ entry, state, viewer }: { entry: Extract<
   const characterId = entry.weapon?.characterId;
   const character = characterId !== undefined ? state.characters[characterId] : undefined;
   const recent = state.chat.slice(-RECENT_ENTRIES).some((e) => e.id === entry.id);
-  const open = recent && character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
+  const open = recent && character !== undefined && (viewer.role === 'gm' || canUseSheet(character, viewer.playerId));
   const spent = JSON.stringify(character?.resourcesSpent ?? {});
   useEffect(() => {
     let alive = true;

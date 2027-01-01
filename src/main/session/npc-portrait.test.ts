@@ -88,6 +88,27 @@ describe('NPC portrait token update', () => {
     expect(session.state).toBe(before);
   });
 
+  it('uses the portrait for blank tokens and follows changes until the GM sets separate map art', () => {
+    const { session, id, update } = setup();
+    const tokenId = id('A');
+    expect(update(GM.playerId, tokenId, IMAGE_B, null).status).toBe('applied');
+    const setPortrait = (expectedNpcPortrait: string | null, npcPortrait: string) =>
+      session.handle(GM.playerId, { kind: 'token.update', data: { tokenId, expectedNpcPortrait, npcPortrait } });
+    const first = setPortrait(null, IMAGE);
+    if (!first.change) throw new Error('Missing portrait patch');
+    expect(session.state.tokens[tokenId]).toMatchObject({ image: IMAGE, npcPortrait: IMAGE });
+    expect(session.patchFor(first.change, STRANGER.playerId).ops).toContainEqual({ op: 'replace', path: '/tokens/' + tokenId + '/image', value: IMAGE });
+    expect(session.viewFor(STRANGER.playerId).tokens[tokenId]?.npcPortrait).toBeUndefined();
+    expect(setPortrait(IMAGE, IMAGE_B).result.status).toBe('applied');
+    expect(session.state.tokens[tokenId]?.image).toBe(IMAGE_B);
+    expect(update(GM.playerId, tokenId, IMAGE_B, IMAGE).status).toBe('applied');
+    expect(setPortrait(IMAGE_B, IMAGE_B).result.status).toBe('applied');
+    expect(session.state.tokens[tokenId]).toMatchObject({ image: IMAGE, npcPortrait: IMAGE_B });
+    expect(update(GM.playerId, tokenId, IMAGE, null).status).toBe('applied');
+    expect(setPortrait(IMAGE_B, IMAGE_B).result.status).toBe('applied');
+    expect(session.state.tokens[tokenId]?.image).toBe(IMAGE_B);
+  });
+
   it('stores sheet artwork independently and filters portrait patches and asset access', () => {
     const { session, id, update } = setup();
     const npc = id('A');

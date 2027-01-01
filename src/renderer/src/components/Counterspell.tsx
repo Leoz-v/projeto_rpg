@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { type ReactNode, useEffect, useState } from 'react';
 import { counterspellCheckDc } from 'rules-engine/counterspell';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
@@ -65,7 +66,7 @@ export function slotCastersFor(result: Awaited<ReturnType<typeof window.vtt.char
  */
 export function useSlotCasters(state: SessionState, viewer: Viewer, kind: SpellReactionProfile['kind']): SlotCaster[] {
   const [found, setFound] = useState<SlotCaster[]>([]);
-  const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || c.ownerId === viewer.playerId);
+  const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || canUseSheet(c, viewer.playerId));
   const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.spellSlotsSpent, kind === 'counterspell' ? c.resourcesSpent : undefined, c.steps, c.adjustments.map((a) => a.id)]));
   useEffect(() => {
     let alive = true;

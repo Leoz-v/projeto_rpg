@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../shared/sheet-access';
 import type { Condition, CreatureType } from 'rules-engine/schemas';
 import {
   creatureVisionProfile,
@@ -45,7 +46,7 @@ export function isTokenControlledBy(
   playerId: string,
 ): boolean {
   if (token.ownerIds.includes(playerId)) return true;
-  return token.characterId !== null && characters[token.characterId]?.ownerId === playerId;
+  return token.characterId !== null && canUseSheet(characters[token.characterId], playerId);
 }
 
 export function isTokenOwnedByAnyPlayer(

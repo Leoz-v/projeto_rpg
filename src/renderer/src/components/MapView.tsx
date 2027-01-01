@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { useMeasurements } from '../store/measurements';
 import { Icon } from './Icon';
 import { ScenePins } from './ScenePins';
@@ -395,7 +396,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
       if (playerId === info.playerId) continue;
       const player = state.players[playerId];
       if (!player) continue;
-      const ownedChar = allChars.find((c) => c.ownerId === playerId);
+      const ownedChar = allChars.find((c) => canUseSheet(c, playerId));
       const ownedToken = allTokens.find((t) => t.ownerIds.includes(playerId) && t.image !== null);
       const imageSha = targetingSettings.useTokenImage
         ? (ownedToken?.image ?? ownedChar?.portrait ?? null)
@@ -525,8 +526,8 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   const handleDragOver = (e: DragEvent<HTMLElement>): void => {
     if (!isGm || !map || !hasMapDrag(e.dataTransfer)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
     const active = getActiveMapDrag();
+    e.dataTransfer.dropEffect = active?.kind === 'npc' ? 'move' : 'copy';
     const label = active ? mapDragLabel(active) : 'Token';
     if (dropHoverLabel !== label) setDropHoverLabel(label);
   };

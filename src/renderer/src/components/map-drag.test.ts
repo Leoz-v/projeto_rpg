@@ -16,6 +16,13 @@ describe('map-drag payload serialization', () => {
     expect(mapDragLabel(payload)).toBe('Tordek');
   });
 
+  it('keeps the campaign NPC identity separate from a compendium template', () => {
+    const npc: MapDragPayload = { kind: 'npc', tokenId: 'npc-1', label: 'Vigia' };
+    expect(parseMapDragPayload(serializeMapDragPayload(npc))).toEqual(npc);
+    expect(mapDragLabel(npc)).toBe('Vigia');
+    expect(parseMapDragPayload(JSON.stringify({ kind: 'npc', label: 'Vigia' }))).toBeNull();
+  });
+
   it('round-trips a monster payload with optional fields', () => {
     const payload: MapDragPayload = {
       kind: 'monster',

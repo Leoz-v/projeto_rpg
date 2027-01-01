@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { spellCastingDisplay } from '../spell-casting-fields';
 import { DamageBreakdown } from './DamageBreakdown';
 import { useMeasurements } from '../store/measurements';
@@ -849,7 +850,7 @@ function SpellEffect({ entry, state, viewer }: { entry: CastEntry; state: Sessio
   if (!effect) return null;
   const character = entry.characterId !== undefined ? state.characters[entry.characterId] : undefined;
   const casterToken = entry.tokenId !== undefined ? state.tokens[entry.tokenId] : undefined;
-  const canUse = viewer.role === 'gm' || character?.ownerId === viewer.playerId || casterToken?.ownerIds.includes(viewer.playerId) === true;
+  const canUse = viewer.role === 'gm' || canUseSheet(character, viewer.playerId) || casterToken?.ownerIds.includes(viewer.playerId) === true;
   // Partes já usadas (magia instantânea: uma vez cada).
   const used = new Set(state.chat.flatMap((e) => ('spellOf' in e && e.spellOf?.entryId === entry.id ? [e.spellOf.part] : [])));
   const once = entry.duration === 'Instantaneous';
