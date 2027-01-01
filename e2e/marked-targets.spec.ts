@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { CharacterSchema } from 'rules-engine/schemas';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { expect, openTool, type Person, test } from './support/app';
-import { canvas, createMap, stateOf, tokenOf } from './support/map';
+import { captureStep, expect, openTool, type Person, test } from './support/app';
+import { canvas, createMap, createSceneMap, stateOf, tokenOf } from './support/map';
 
 /** O alvo marcado no mapa vale nos ataques e magias da ficha e do monstro (nota 0310). */
 
@@ -90,4 +90,60 @@ test('monster attacks use the token the GM marked, not the first of the list', a
   await expect(attacks.getByRole('combobox', { name: 'Alvo', exact: true }).locator('option:checked')).toHaveText('Segundo');
   await attacks.getByRole('button', { name: 'Scimitar', exact: true }).click();
   await expect.poll(() => lastAttack(gm)).toBe('Terceiro > Segundo');
+});
+
+const mapShot = async (person: Person): Promise<string> => (await person.page.locator('.map-canvas').screenshot()).toString('base64');
+
+/** Quantos pontos do mapa desta pessoa mudaram desde `before`. */
+async function changedPixels(person: Person, before: string): Promise<number> {
+  return person.page.evaluate(async (shots) => {
+    const [a, b] = await Promise.all(shots.map(async (png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const draw = document.createElement('canvas').getContext('2d');
+      if (!draw) throw new Error('Canvas indisponível');
+      draw.canvas.width = image.width;
+      draw.canvas.height = image.height;
+      draw.drawImage(image, 0, 0);
+      return draw.getImageData(0, 0, image.width, image.height).data;
+    }));
+    let changed = 0;
+    for (let i = 0; i < (a?.length ?? 0); i += 4) if ([0, 1, 2].some((c) => Math.abs((a?.[i + c] ?? 0) - (b?.[i + c] ?? 0)) > 40)) changed += 1;
+    return changed;
+  }, [before, await mapShot(person)]);
+}
+
+async function seesOthersMarks(view: '2D' | '3D', gm: Person, player: Person): Promise<void> {
+  await (view === '2D' ? createMap(gm, 'Arena') : createSceneMap(gm, 'Arena', '3D'));
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  const playerId = Object.entries((await stateOf(gm)).players).find(([, p]) => p.role === 'player')?.[0] ?? '';
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Alvo', position: { x: 500, y: 400 }, size: 'medium', monsterId: 'goblin_warrior' } });
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Batedor', position: { x: 300, y: 400 }, size: 'medium', ownerIds: [playerId] } });
+  await expect.poll(() => tokenOf(player, 'Alvo')).toBeDefined();
+  await expect(player.page.locator('.map-loading')).toHaveCount(0);
+  const tokenIds = [(await tokenOf(gm, 'Alvo'))?.id ?? ''];
+
+  for (const [viewer, marker] of [[gm, player], [player, gm]] as const) {
+    // Espera a cena parar: luzes e texturas ainda chegam depois do mapa.
+    let before = await mapShot(viewer);
+    await expect.poll(async () => {
+      const changed = await changedPixels(viewer, before);
+      before = await mapShot(viewer);
+      return changed;
+    }, { intervals: [500] }).toBe(0);
+    await send(marker, { kind: 'token.target', data: { tokenIds } });
+    await expect.poll(() => changedPixels(viewer, before)).toBeGreaterThan(20);
+    await captureStep(viewer.page, `alvo-${view}-${viewer === gm ? 'mestre' : 'jogador'}.png`);
+    await send(marker, { kind: 'token.target', data: { tokenIds: [] } });
+    await expect.poll(() => changedPixels(viewer, before)).toBe(0);
+  }
+}
+
+test('each person sees on the 2D map whom the others marked', async ({ table: { gm, player } }) => {
+  await seesOthersMarks('2D', gm, player);
+});
+
+test('each person sees on the 3D map whom the others marked', async ({ table: { gm, player } }) => {
+  await seesOthersMarks('3D', gm, player);
 });

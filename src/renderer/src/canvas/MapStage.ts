@@ -53,7 +53,6 @@ import {
   worldToGridCell,
 } from './ruler';
 import {
-  computePipOrigin,
   DEFAULT_TARGETING_SETTINGS,
   drawTargetReticle,
   drawTokenMarker,
@@ -65,6 +64,7 @@ import {
 } from './targeting';
 import { DEFAULT_TOKEN_LOOK, type FrameTone, GOLD, placeArtwork, resolveArtworkKind, SQUARE_CORNER, STUD_RADIUS, TOKEN_ACCENTS, TOKEN_FRAMES } from './token-frame';
 import { TOKEN_SELECTION_MARKER } from './token-indicators';
+import { TargetPips } from './target-pips';
 import { TokenGlide } from './token-glide';
 import { fitMarks, MarkTextures, tokenTitle, type TokenMark } from './token-marks';
 import { calculateTokenScatterOffsets } from './token-scatter';
@@ -275,11 +275,10 @@ interface TokenView {
   /** Imagem personalizada de alvo (quando `indicatorStyle === 'custom-image'`). */
   targetCustomSprite: Container;
   /** Indicadores (bolinhas ou retratos) de outros jogadores mirando este token. */
-  targetPips: Container;
+  targetPips: TargetPips;
   /** Assinatura do último desenho do retículo. */
   reticleSig: string;
   /** Assinatura do último desenho dos pips. */
-  pipsSig: string;
   /** Rótulo de elevação (visível quando `elevation !== 0`). */
   elevationLabel: Text;
   /** Fundo da etiqueta de elevação. */
@@ -1217,8 +1216,7 @@ export class MapStage {
       this.updateNameLabel(token.id, view);
       const isTargeted = targetedSet.has(token.id);
       this.updateTokenReticle(view, token, isTargeted, targeting, visualSig);
-      const pips = this.scene.otherTargets?.[token.id] ?? [];
-      this.updateTokenPips(view, token, pips, targeting, visualSig);
+      view.targetPips.update(tokenSide(token.size), this.scene.otherTargets?.[token.id] ?? [], targeting);
       view.body.rotation = (token.rotation * Math.PI) / 180;
       if (token.elevation !== 0) {
         view.elevationLabel.text = token.elevation > 0 ? `↑ ${formatLength(token.elevation)}` : `↓ ${formatLength(Math.abs(token.elevation))}`;
@@ -1354,9 +1352,9 @@ export class MapStage {
     targetRing.visible = false;
     const targetCustomSprite = new Container();
     targetCustomSprite.visible = false;
-    const targetPips = new Container();
+    const targetPips = new TargetPips((sha) => this.texture(sha), this.frames.request);
 
-    container.addChild(turn, detectionOverlay, targetRing, targetCustomSprite, body, selection, targetPips);
+    container.addChild(turn, detectionOverlay, targetRing, targetCustomSprite, body, selection, targetPips.view);
 
     if (!token.image && !imprecise && !dead) {
       // A inicial permanece na vertical quando o jogador gira o token.
@@ -1482,7 +1480,6 @@ export class MapStage {
       targetCustomSprite,
       targetPips,
       reticleSig: '',
-      pipsSig: '',
       elevationLabel,
       elevationPlate,
       nameLabel: label,
@@ -1537,72 +1534,6 @@ export class MapStage {
     }
     view.targetCustomSprite.visible = useCustom && view.targetCustomSprite.children.length > 0;
     view.targetRing.visible = !view.targetCustomSprite.visible;
-  }
-
-  private updateTokenPips(
-    view: TokenView,
-    token: Token,
-    pips: readonly TargetPipEntry[],
-    targeting: TargetingSettings,
-    visualSig: string,
-  ): void {
-    const nextSig = `${visualSig}|${pips.map((p) => `${p.playerId}:${p.color}:${p.imageSha ?? ''}`).join(',')}`;
-    if (view.pipsSig === nextSig) return;
-    view.pipsSig = nextSig;
-    view.targetPips.removeChildren().forEach((child) => {
-      child.destroy({ children: true });
-    });
-    if (pips.length === 0) return;
-
-    const side = tokenSide(token.size);
-    const origin = computePipOrigin(side, side, pips.length, targeting);
-    const r = targeting.pipSize;
-    const step = targeting.pipOffset;
-    const borderW = targeting.borderThickness;
-
-    for (let i = 0; i < pips.length; i++) {
-      const entry = pips[i];
-      if (!entry) continue;
-      const cx = origin.x + r + i * step + targeting.pipOffsetX;
-      const cy = origin.y + r + targeting.pipOffsetY;
-      const pipContainer = new Container();
-
-      if (targeting.portraitPips && entry.imageSha !== null) {
-        const baseCircle = new Graphics().circle(cx, cy, r).fill(entry.color);
-        pipContainer.addChild(baseCircle);
-        const sha = entry.imageSha;
-        void this.texture(sha).then((tex) => {
-          if (!tex || pipContainer.destroyed || view.pipsSig !== nextSig) return;
-          const diameter = r * 2 * targeting.pipImgScale;
-          const sprite = new Sprite(tex);
-          sprite.anchor.set(0.5);
-          sprite.position.set(cx, cy);
-          sprite.width = diameter;
-          sprite.height = diameter;
-          const mask = new Graphics().circle(cx, cy, r).fill(0xffffff);
-          sprite.mask = mask;
-          pipContainer.addChildAt(mask, 1);
-          pipContainer.addChildAt(sprite, 2);
-          this.frames.request();
-        });
-        if (borderW > 0) {
-          const border = new Graphics()
-            .circle(cx, cy, r)
-            .stroke({ width: borderW, color: 0x000000 })
-            .circle(cx, cy, r)
-            .stroke({ width: Math.max(1, borderW / 2), color: entry.color });
-          pipContainer.addChild(border);
-        }
-      } else {
-        const dot = new Graphics()
-          .circle(cx, cy, Math.max(4, r * 0.65))
-          .fill(entry.color)
-          .stroke({ width: Math.max(1, borderW), color: 0x000000 });
-        pipContainer.addChild(dot);
-      }
-
-      view.targetPips.addChild(pipContainer);
-    }
   }
 
   private cancelDrag(): void {
