@@ -17,6 +17,7 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. Fichas, homebrew, editor 3
 - Em Cenas da campanha, o mestre pode pré-visualizar e transferir o grupo para uma cena 2D fora de combate (nota 0257).
 - Em Encontros, o mestre pode instanciar os tokens ocultos e revelar o grupo pelo encontro salvo (nota 0253).
 - **Voz:** o som vai direto entre as telas por WebRTC (`voice/`), sem servidor externo. Enquanto a ligação direta com alguém não está aberta, vai em Opus pela conexão da mesa (`voice-relay.ts`, [nota 0400](../../docs/decisions/0400-voz-pela-mesa.md)). O filtro do microfone roda num AudioWorklet, para não parar com a janela minimizada. Quem pode ouvir quem vem de `VoiceRoster`, nunca da tela ([nota 0398](../../docs/decisions/0398-chat-de-voz.md)).
+- O app fala só em "rede virtual", sem citar programas; as opções e o passo a passo ficam no `README.md`.
 - As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](../../docs/decisions/0219-ferramentas-no-cabecalho.md)).
 - Opções centraliza as preferências e Sobre; Sessão mantém participantes, conexão e operações da campanha (nota 0309).
 - A preferência pessoal de unidades de medida (`ft`/`m`, `lb`/`kg`, `mi`/`km`) fica em **Opções → Unidades de medida** (`store/measurements.ts`) e usa conversões arredondadas apenas na exibição, sem alterar regras nem estado compartilhado ([nota 0383](../../docs/decisions/0383-unidades-de-medida.md)).

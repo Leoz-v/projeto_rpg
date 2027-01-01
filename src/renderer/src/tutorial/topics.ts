@@ -33,7 +33,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     places: ['lobby'],
     steps: [
       { title: 'Hospedar uma mesa', text: 'Dê um nome à campanha, ou escolha uma já criada, informe seu nome e hospede. A campanha fica salva neste computador. Deixe o app aberto durante a sessão: fechar encerra a mesa para todos.', target: '.lobby-content form:not([hidden])', needs: { lobby: 'host' } },
-      { title: 'Senha, porta e limite de jogadores', text: 'A senha é opcional. A porta quase nunca precisa mudar. Para jogar pela internet, todos precisam estar na mesma rede virtual, como Tailscale ou ZeroTier.', target: '.lobby-content form:not([hidden]) .connection-fields', needs: { lobby: 'host' } },
+      { title: 'Senha, porta e limite de jogadores', text: 'A senha é opcional. A porta quase nunca precisa mudar. Para jogar pela internet, todos precisam estar na mesma rede virtual.', target: '.lobby-content form:not([hidden]) .connection-fields', needs: { lobby: 'host' } },
     ],
   },
   {
@@ -224,7 +224,7 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     icon: 'users',
     places: GM,
     steps: [
-      { title: 'Endereço da mesa', text: 'Copie o endereço e envie aos jogadores. Na rede virtual, use o endereço dela: no Tailscale, ele começa com 100.', target: '.addresses', needs: { tool: 'session' }, missing: 'O endereço aparece para quem hospeda a mesa.' },
+      { title: 'Endereço da mesa', text: 'Copie o endereço e envie aos jogadores. Para jogar por uma rede virtual, use o endereço que o programa dela mostra.', target: '.addresses', needs: { tool: 'session' }, missing: 'O endereço aparece para quem hospeda a mesa.' },
       { title: 'Conversar por voz', text: 'Entre na voz para falar com a mesa sem outro programa. O microfone abre quando você fala ou com uma tecla. Aqui também ficam o mudo e o volume de cada pessoa.', target: '.voice-menu' },
       { title: 'Quem está na mesa', text: 'Veja quem está conectado. Neste painel você também pede testes ao grupo.', target: '.players', needs: { tool: 'session' } },
       { title: 'Tudo pronto', text: 'Boa sessão! Se surgir uma dúvida, abra a ajuda e escolha o tópico.', target: '.help-button' },

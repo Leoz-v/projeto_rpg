@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os';
 
 /**
  * Endereços IPv4 desta máquina que um jogador pode usar para entrar (sem o
- * loopback). Na rede virtual, o do Tailscale (100.x) ou do ZeroTier aparece aqui.
+ * loopback). O da rede virtual também aparece aqui.
  */
 export function localAddresses(): string[] {
   const out: string[] = [];

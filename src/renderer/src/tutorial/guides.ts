@@ -271,8 +271,8 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'guide-network', area: 'Campanha', title: 'Jogar pela internet', summary: 'Rede virtual, problemas de conexão e cópias', icon: 'users', places: ['lobby'],
     steps: [
-      { title: 'A rede virtual', text: 'O app liga os computadores direto, sem servidor. Fora da mesma casa, todos instalam o mesmo programa de rede virtual, como Tailscale ou ZeroTier, e entram na mesma rede.', target: '.lobby-content form:not([hidden])', needs: { lobby: 'join' },
-        tips: ['O mestre envia o endereço da rede virtual. No Tailscale, ele começa com 100.'] },
+      { title: 'A rede virtual', text: 'O app liga os computadores direto, sem servidor. Fora da mesma casa, todos instalam o mesmo programa de rede virtual e entram na mesma rede.', target: '.lobby-content form:not([hidden])', needs: { lobby: 'join' },
+        tips: ['O mestre envia o endereço que o programa de rede virtual mostra para o computador dele.'] },
       { title: 'Não conectou?', text: 'Confira, nesta ordem:', target: '.lobby-content form:not([hidden])', needs: { lobby: 'join' },
         tips: ['O mestre está com a mesa aberta.', 'Os dois estão conectados à rede virtual.', 'O endereço e a porta foram copiados inteiros.', 'Todos têm a mesma versão. Se não, aparece "Atualize o app".', 'O firewall do mestre permite o VTT.'] },
       { title: 'Suas campanhas', text: 'Elas ficam no computador de quem mestra. Aqui você continua uma campanha, exclui ou restaura uma cópia de recuperação como campanha nova.', target: '.lobby-content form:not([hidden])', needs: { lobby: 'host' },

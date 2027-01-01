@@ -95,7 +95,7 @@ function HostAddresses({ view }: { view: TableView }) {
       defaultOpen
     >
       {addresses.length === 0 ? (
-        <p className="hint">Nenhuma rede encontrada. Confira se o Tailscale ou o ZeroTier está ligado.</p>
+        <p className="hint">Nenhuma rede encontrada. Confira se o computador está conectado ou se o programa de rede virtual está ligado.</p>
       ) : (
         <ul>
           {addresses.map((a) => (
@@ -110,7 +110,7 @@ function HostAddresses({ view }: { view: TableView }) {
         </ul>
       )}
       {feedback && <p role="status">{feedback}</p>}
-      <p className="hint">Na rede virtual, use o endereço dela (Tailscale começa com 100.).</p>
+      <p className="hint">Para jogar por uma rede virtual, use o endereço que o programa dela mostra.</p>
     </SidebarSection>
   );
 }

@@ -67,9 +67,9 @@ Depois de instalado, o app se atualiza sozinho: ele baixa a versão nova e a ins
 
 Todos instalam o mesmo app. Uma pessoa é o **mestre** e abre a mesa no computador dela; as outras entram como **jogadores**.
 
-**1. Coloquem todos na mesma rede.** Quem está na mesma casa, no mesmo Wi-Fi, pode pular esta parte. À distância, usem um programa de rede virtual, como o [Tailscale](https://tailscale.com/download) ou o [ZeroTier](https://www.zerotier.com/download/). Os dois têm plano grátis e pedem uma conta. Todos instalam, e o mestre convida os amigos para a rede dele.
+**1. Coloquem todos na mesma rede.** Quem está na mesma casa, no mesmo Wi-Fi, pode pular esta parte. À distância, usem um [programa de rede virtual](#programas-de-rede-virtual): todos instalam o mesmo e entram na mesma rede.
 
-**2. O mestre abre a mesa.** Em **Mestre**, dê um nome à campanha e clique em **Hospedar mesa**. Se o Windows perguntar sobre o firewall, permita o acesso. Em **Sessão**, copie o endereço e mande para os amigos. Com o Tailscale, é o que começa com `100.`
+**2. O mestre abre a mesa.** Em **Mestre**, dê um nome à campanha e clique em **Hospedar mesa**. Se o Windows perguntar sobre o firewall, permita o acesso. Em **Sessão**, copie o endereço e mande para os amigos. Se aparecer mais de um, use o da rede virtual.
 
 **3. Os jogadores entram.** Em **Jogador**, colem o endereço, escrevam o nome e cliquem em **Entrar na mesa**.
 
@@ -78,6 +78,26 @@ Todos instalam o mesmo app. Uma pessoa é o **mestre** e abre a mesa no computad
 Na primeira vez, um tutorial mostra onde fica cada coisa. Para revê-lo, use o botão **?** no canto superior direito. Ali também há guias avançados, um para cada ferramenta.
 
 O mestre precisa deixar o app aberto durante a sessão. A campanha fica salva no computador dele.
+
+### Programas de rede virtual
+
+O VTT liga os computadores direto uns aos outros, sem servidor no meio. Na mesma casa, eles já se enxergam. À distância, um programa de rede virtual faz os computadores se enxergarem como se estivessem no mesmo Wi-Fi. Cada um ganha um endereço nessa rede, e é o endereço **do mestre** que os jogadores usam para entrar.
+
+Escolham **um** destes. O Radmin VPN costuma ser o mais simples se todos usam Windows.
+
+| Programa | Funciona em | Precisa de conta? | Uso grátis | Endereço do mestre |
+| --- | --- | --- | --- | --- |
+| [**Radmin VPN**](https://www.radmin-vpn.com/) | Só Windows | Não | Sem versão paga | Começa com `26.` |
+| [**Tailscale**](https://tailscale.com/download) | Windows e Linux | Sim, cada pessoa | Até 6 pessoas, uso pessoal | Começa com `100.` |
+| [**ZeroTier**](https://www.zerotier.com/download/) | Windows e Linux | Só quem cria a rede | Até 10 aparelhos, uso pessoal | O que aparece no programa |
+
+**Radmin VPN:** o mestre cria uma rede, com nome e senha, e passa os dois aos amigos. Cada um escolhe entrar numa rede existente e digita o nome e a senha.
+
+**Tailscale:** o mestre cria uma conta e convida os amigos por link, na página de usuários do site. Cada um aceita o convite, entra com a própria conta no programa e escolhe a rede do mestre.
+
+**ZeroTier:** o mestre cria a rede no site e envia o código dela, de 16 caracteres. Cada um entra na rede com esse código, e o mestre autoriza cada computador no site.
+
+O programa precisa estar ligado em todos os computadores durante a sessão. A senha da rede virtual não é a senha da mesa: esta é opcional e o mestre a escolhe no VTT. Os limites dos planos grátis são de dezembro de 2026 e podem mudar.
 
 ## Perguntas comuns
 
