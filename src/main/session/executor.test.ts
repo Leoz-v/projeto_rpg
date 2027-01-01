@@ -149,6 +149,104 @@ function withMap(session: HostSession): { mapId: string; tokenId: string } {
   return { mapId, tokenId };
 }
 
+describe('campaign sheets', () => {
+  it('transfers a PC, updates both linked tokens and keeps readers out of edits', () => {
+    const session = setup();
+    const { mapId } = withMap(session);
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Lia' } });
+    const id = Object.keys(session.state.characters)[0] ?? '';
+    for (const x of [100, 200]) session.handle(GM.playerId, { kind: 'token.create', data: {
+      name: 'Lia', characterId: id, mapId, position: { x, y: 0 }, size: 'medium', ownerIds: [ANA.playerId],
+    } });
+    const access = (ownerId: string, editorIds: string[], readerIds: string[]): Intent => ({
+      kind: 'sheet.access', data: { type: 'character', id, ownerId, editorIds, readerIds, folder: 'Grupo' },
+    });
+    const rename: Intent = { kind: 'character.update', data: { characterId: id, name: 'Lua' } };
+    const both = access(GM.playerId, [ANA.playerId, BRUNO.playerId], []);
+    expect(rejection(session.handle(ANA.playerId, both))).toBe('not_allowed');
+    expect(rejection(session.handle(GM.playerId, access(GM.playerId, [randomUUID()], [])))).toBe('rule_violation');
+    expect(applied(session.handle(GM.playerId, both))).toBe(true);
+    expect(applied(session.handle(BRUNO.playerId, rename))).toBe(true);
+    expect(rejection(session.handle(ANA.playerId, { kind: 'character.remove', data: { characterId: id } }))).toBe('not_allowed');
+    const before = session.viewFor(ANA.playerId);
+    const change = session.handle(GM.playerId, access(BRUNO.playerId, [], [ANA.playerId])).change;
+    if (!change) throw new Error('Transfer failed');
+    expect(applyPatch(before, session.patchFor(change, ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+    expect(session.viewFor(ANA.playerId).characters[id]?.biography).toEqual({});
+    expect(rejection(session.handle(ANA.playerId, rename))).toBe('not_allowed');
+    const linked = Object.values(session.state.tokens).filter(t => t.characterId === id);
+    expect(linked.map(t => t.ownerIds)).toEqual([[BRUNO.playerId], [BRUNO.playerId]]);
+    for (const token of linked) {
+      expect(rejection(session.handle(ANA.playerId, { kind: 'token.move', data: { tokenId: token.id, to: { x: 400, y: 0 } } }))).toBe('not_allowed');
+    }
+    session.handle(GM.playerId, access(BRUNO.playerId, [], []));
+    expect(session.viewFor(ANA.playerId).characters[id]?.biography).toBeUndefined();
+    expect(session.viewFor(ANA.playerId).characters[id]?.folder).toBeUndefined();
+  });
+
+  it('keeps NPCs distinct, including when stored and placed again', () => {
+    const session = setup();
+    const { mapId } = withMap(session);
+    for (const x of [100, 200]) session.handle(GM.playerId, { kind: 'token.create', data: {
+      name: 'Goblin', monsterId: 'goblin', mapId, position: { x, y: 0 }, size: 'small',
+    } });
+    const [a, b] = Object.values(session.state.tokens).filter(t => t.monsterId === 'goblin');
+    if (!a || !b) throw new Error('Missing NPC');
+    const id = a.id;
+    const prior = session.viewFor(BRUNO.playerId);
+    const change = session.handle(GM.playerId, { kind: 'sheet.access', data: {
+      type: 'npc', id, ownerId: ANA.playerId, readerIds: [BRUNO.playerId], editorIds: [], folder: 'Vila', npcName: 'Juca',
+    } }).change;
+    if (!change) throw new Error('No access change');
+    const after = applyPatch(prior, session.patchFor(change, BRUNO.playerId).ops);
+    expect(after).toEqual(session.viewFor(BRUNO.playerId));
+    expect(after.tokens[id]?.hp?.max).toBe(7);
+    expect(after.tokens[b.id]?.hp).toBeNull();
+    const move: Intent = { kind: 'token.move', data: { tokenId: id, to: { x: 400, y: 0 } } };
+    expect(rejection(session.handle(BRUNO.playerId, move))).toBe('not_allowed');
+    expect(applied(session.handle(ANA.playerId, move))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.remove', data: { tokenId: id } }))).toBe(true);
+    expect(session.viewFor(ANA.playerId).storedNpcs?.[id]?.name).toBe('Juca');
+    expect(session.viewFor(BRUNO.playerId).storedNpcs?.[id]?.name).toBe('Juca');
+    expect(session.viewFor(randomUUID()).storedNpcs).toEqual({});
+    expect(session.state.storedNpcs?.[id]?.name).toBe('Juca');
+    const note: Intent = { kind: 'npc.journal.create', data: { tokenId: id, entry: { title: 'Aliado', content: 'Salvou a vila', visibility: 'private' } } };
+    expect(rejection(session.handle(BRUNO.playerId, note))).toBe('not_allowed');
+    const priorNotes = session.viewFor(BRUNO.playerId);
+    const changed = session.handle(ANA.playerId, note).change;
+    if (!changed) throw new Error('Missing NPC note');
+    expect(applyPatch(priorNotes, session.patchFor(changed, BRUNO.playerId).ops)).toEqual(session.viewFor(BRUNO.playerId));
+    expect(session.state.tokens[id]).toBeUndefined();
+    expect(applied(session.handle(ANA.playerId, move))).toBe(false);
+    expect(applied(session.handle(GM.playerId, { kind: 'sheet.place', data: { id, mapId, position: { x: 500, y: 0 } } }))).toBe(true);
+    expect(session.state.tokens[id]?.npcJournal?.[0]?.title).toBe('Aliado');
+    expect(session.state.tokens[id]).toMatchObject({ name: 'Juca', folder: 'Vila', readerIds: [BRUNO.playerId], ownerIds: [ANA.playerId] });
+    expect(session.state.tokens[b.id]).toEqual(b);
+  });
+
+  it('shares an independent spell snapshot and removes it on revocation', () => {
+    const session = setup();
+    const copy: Intent = { kind: 'sheet.copy', data: { kind: 'spell', sourceId: 'fireball' } };
+    expect(rejection(session.handle(ANA.playerId, copy))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, copy))).toBe(true);
+    const id = Object.keys(session.state.campaignSheets ?? {})[0] ?? '';
+    const access = (readerIds: string[]): Intent => ({ kind: 'sheet.access', data: {
+      type: 'document', id, ownerId: GM.playerId, editorIds: [ANA.playerId], readerIds, folder: null,
+    } });
+    expect(session.viewFor(BRUNO.playerId).campaignSheets).toEqual({});
+    session.handle(GM.playerId, access([BRUNO.playerId]));
+    const update: Intent = { kind: 'sheet.update', data: { id, revision: 1, name: 'Estrela', notes: 'Torre' } };
+    expect(rejection(session.handle(BRUNO.playerId, update))).toBe('not_allowed');
+    expect(applied(session.handle(ANA.playerId, update))).toBe(true);
+    expect(rejection(session.handle(ANA.playerId, update))).toBe('rule_violation');
+    const before = session.viewFor(BRUNO.playerId);
+    expect(before.campaignSheets?.[id]).toMatchObject({ name: 'Estrela', source: { definition: { name: 'Fireball' } } });
+    const change = session.handle(GM.playerId, access([])).change;
+    if (!change) throw new Error('No revocation');
+    expect(applyPatch(before, session.patchFor(change, BRUNO.playerId).ops).campaignSheets).toEqual({});
+  });
+});
+
 describe('HostSession: connections', () => {
   it('starts with the GM connected and registers players', () => {
     const session = setup();

@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../shared/sheet-access';
 import { type Ability, addInspirationDie, applyOwnUse, availableUses, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingAttack, type PendingInspiration, type RecordedDiceTerm, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, targetOf } from './attacks';
@@ -236,7 +237,7 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
   if (!pending) throw violation('Ataque não encontrado (já decidido)');
   const character = ctx.current.characters[pending.characterId];
   if (!character) throw violation('Personagem não encontrado');
-  if (role !== 'gm' && character.ownerId !== playerId && pending.authorId !== playerId) throw notAllowed('Só quem atacou (ou o mestre) decide');
+  if (role !== 'gm' && !canUseSheet(character, playerId) && pending.authorId !== playerId) throw notAllowed('Só quem atacou (ou o mestre) decide');
   requireCombatTargets(ctx, pending.authorId, pending.role, [pending.targetTokenId], { characterId: pending.characterId });
   const ops: PatchOp[] = [{ op: 'remove', path: toPointer('pendingAttacks', pending.id) }];
   let diceTerms = pending.roll.diceTerms;

@@ -938,8 +938,8 @@ export function Map3DView({ showGmLightIcons = true, toggleGmLightIcons, view, m
   const handleDragOver = (e: DragEvent<HTMLElement>): void => {
     if (!isGm || !hasMapDrag(e.dataTransfer)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
     const active = getActiveMapDrag();
+    e.dataTransfer.dropEffect = active?.kind === 'npc' ? 'move' : 'copy';
     const label = active ? mapDragLabel(active) : 'Token';
     if (dropHoverLabel !== label) setDropHoverLabel(label);
   };

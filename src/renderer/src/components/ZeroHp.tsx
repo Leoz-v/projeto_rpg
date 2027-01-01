@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useState } from 'react';
 import type { ChatEntry, PendingZeroHp, Role, SessionState } from '../../../shared/protocol';
@@ -18,7 +19,7 @@ export function PendingZeroHpEntry({ pending, state, viewer }: { pending: Pendin
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const character = state.characters[pending.characterId];
-  const mine = character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
+  const mine = character !== undefined && (viewer.role === 'gm' || canUseSheet(character, viewer.playerId));
   const decide = (featureId?: string): void => {
     setBusy(true);
     void sendIntent({ kind: 'zero_hp.resolve', data: { pendingId: pending.id, ...(featureId !== undefined ? { featureId } : {}) } }).then((refused) => {

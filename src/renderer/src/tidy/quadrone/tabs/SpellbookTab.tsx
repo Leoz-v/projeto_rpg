@@ -338,7 +338,7 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
   const pendingChat = useRef(new Set<string>());
   const pendingRemoval = useRef(new Set<string>());
   const [catalog, setCatalog] = useState<{ sectionKey: string; level: number; title: string; mode: 'browse' | 'grant' } | null>(null);
-  const canBrowse = showSlotHeaders && panelActive && slots.spellbookCatalog !== undefined;
+  const canBrowse = ctx.isGm && showSlotHeaders && panelActive && slots.spellbookCatalog !== undefined;
   const canGrant = canBrowse && controls.canConfigure && ctx.isGm && (slots.canGrantSpell?.(ctx) ?? false);
   const catalogVisible = canBrowse && catalog !== null && !controls.layout.sections.hidden.includes(catalog.sectionKey) && (catalog.mode === 'browse' || canGrant);
   if (catalog !== null && !catalogVisible) setCatalog(null);

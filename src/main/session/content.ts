@@ -197,6 +197,7 @@ export function removeContent(id: string): PatchOp[] {
 /** A entrada na revisão esperada, ou a recusa por conflito. */
 export function expectedContent(ctx: SessionContext, id: string, expectedRevision: number): ContentRecord {
   const current = ctx.current.content?.[id];
+  if (current?.npcId) throw violation('Edite esta variante na ficha do NPC.');
   if (!current || current.revision !== expectedRevision) throw violation('Conteúdo alterado ou removido');
   if (current.revision >= MAX_CONTENT_REVISION) throw violation('Limite de revisões atingido');
   return current;
@@ -215,7 +216,7 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
   switch (intent.kind) {
     case 'monster.edit_variant': {
       const { tokenId, expectedMonsterId, expectedRevision, definition } = intent.data;
-      const token = ctx.token(tokenId);
+      const { root, token } = ctx.npcSheet(tokenId);
       if (token.characterId !== null || token.monsterId === null || token.form || token.shift || token.summon) {
         throw violation('Edite apenas criaturas independentes na forma original');
       }
@@ -228,18 +229,20 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       const compendium = sessionCompendium(ctx);
       if (!resolveCreature(compendium.creatures, compendium.spells, expectedMonsterId)) throw violation('Bloco inexistente');
       if (!definition.name.trim() || definition.name.length > 100) throw violation('Nome deve ter de 1 a 100 caracteres');
-      const id = ctx.deps.newId();
-      const variant = { ...definition, name: definition.name.trim(), id: 'homebrew_' + id.replaceAll('-', '') };
+      const own = source?.npcId === tokenId ? source : undefined;
+      if (own && own.revision >= MAX_CONTENT_REVISION) throw violation('Limite de revisões atingido');
+      const id = own?.id ?? ctx.deps.newId();
+      const variant = { ...definition, name: definition.name.trim(), id: own?.definition.id ?? 'homebrew_' + id.replaceAll('-', '') };
       const payload = { kind: 'creature' as const, definition: variant };
-      const problem = contentDefinitionProblem(variant) ?? contentIdProblem(ctx, 'creature', variant.id) ?? contentReferenceProblem(compendium, payload);
+      const problem = contentDefinitionProblem(variant) ?? contentIdProblem(ctx, 'creature', variant.id, own?.id) ?? contentReferenceProblem(compendium, payload);
       if (problem) throw violation(problem);
       // The published source and other tokens remain untouched. Runtime HP, inventory,
       // conditions, resources, footprint and journal belong to this token, not the block.
       return ctx.inSequence([
-        ...writeContent(ctx, { ...payload, id, status: 'published', revision: 1 }),
-        { op: 'replace', path: toPointer('tokens', tokenId, 'monsterId'), value: variant.id },
-        { op: 'replace', path: toPointer('tokens', tokenId, 'name'), value: variant.name },
-      ], [() => recordExploredOps(ctx, ctx.map(token.mapId), Object.values(ctx.current.tokens))]);
+        ...writeContent(ctx, { ...payload, id, npcId: tokenId, status: 'published', revision: (own?.revision ?? 0) + 1 }),
+        { op: 'replace', path: toPointer(root, tokenId, 'monsterId'), value: variant.id },
+        { op: 'replace', path: toPointer(root, tokenId, 'name'), value: variant.name === ctx.deps.creature(expectedMonsterId)?.name ? token.name : variant.name },
+      ], root === 'storedNpcs' ? [] : [() => recordExploredOps(ctx, ctx.map(token.mapId), Object.values(ctx.current.tokens))]);
     }
     case 'content.enable_package': {
       const pkg = intent.data.package;

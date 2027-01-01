@@ -483,7 +483,11 @@
 
 .compendium-result-row {
   min-width: 0;
+  display: flex;
+  gap: 4px;
 }
+.compendium-result-row > .compendium-sheet-card { flex: 1; min-width: 0; }
+.compendium-result-row .sheet-copy { flex: 0 0 32px; padding: 4px; color: var(--accent); }
 
 .compendium-result-row > .compendium-entry {
   min-width: 0;

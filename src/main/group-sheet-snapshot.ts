@@ -1,3 +1,4 @@
+import { canReadSheet } from '../shared/sheet-access';
 import type { Compendium } from 'rules-engine';
 import type { GroupSheetSnapshot, TableView } from '../shared/ipc';
 import type { PartyGroup } from '../shared/protocol';
@@ -10,7 +11,7 @@ export function groupSheetSnapshot(view: TableView, group: PartyGroup, compendiu
   const members: GroupSheetSnapshot['members'] = [];
   for (const id of group.memberIds) {
     const character = view.state.characters[id];
-    if (!character || (view.info.role !== 'gm' && character.ownerId !== view.info.playerId)) continue;
+    if (!character || (view.info.role !== 'gm' && !canReadSheet(character, view.info.playerId))) continue;
     try {
       const full = characterSheet(character, compendium);
       const snapshot = view.info.role === 'gm' ? full : presentItemIdentification(full, character);

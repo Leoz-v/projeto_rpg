@@ -480,7 +480,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
           {error}
         </p>
       )}
-      {canEdit && <AddItem character={character} onError={setError} isGm={isGm} />}
+      {isGm && canEdit && <AddItem character={character} onError={setError} isGm={isGm} />}
       {canEdit && (
         <div className="row">
           <TrinketButton characterId={id} onError={setError} />

@@ -304,12 +304,12 @@ test('NPC equipment uses one native search and keeps reference edits separate fr
   const ownerInventory = ownerSheet.locator('[data-npc-instance-inventory]');
   await expect(ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' })).toHaveCount(0);
   await ownerInventory.getByRole('button', { name: 'Editar inventário', exact: true }).click();
-  await expect(ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' })).toBeVisible();
+  await expect(ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' })).toHaveCount(0);
   await expect(ownerSheet.getByRole('button', { name: 'Adicionar referência de equipamento' })).toHaveCount(0);
-  await ownerInventory.getByRole('button', { name: 'Adicionar item do compêndio' }).click();
-  await ownerInventory.getByLabel('Buscar item no compêndio').fill('dagger');
-  await ownerInventory.getByRole('button', { name: 'Dagger', exact: true }).click();
-  await ownerInventory.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+  const revision = (await stateOf(gm)).tokens[token.id]?.npcInventory?.revision ?? 0;
+  await gm.page.evaluate(({ tokenId, revision }) => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action: { kind: 'add', itemId: 'dagger', quantity: 1 } },
+  }), { tokenId: token.id, revision });
   await expect.poll(async () => (await stateOf(gm)).tokens[token.id]?.npcInventory?.inventory.items).toEqual(expect.arrayContaining([
     expect.objectContaining({ itemId: 'dagger', quantity: 1 }),
   ]));

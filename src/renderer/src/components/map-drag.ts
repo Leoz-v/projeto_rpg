@@ -15,6 +15,7 @@ import { nextTokenName } from '../../../shared/token-name';
 export const MAP_DRAG_MIME = 'application/x-vtt-map-token';
 
 export type MapDragPayload =
+  | { kind: 'npc'; tokenId: string; label: string }
   | {
       kind: 'character';
       characterId: string;
@@ -53,7 +54,7 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 export function mapDragLabel(payload: MapDragPayload): string {
-  if (payload.kind === 'character') return payload.label;
+  if (payload.kind === 'character' || payload.kind === 'npc') return payload.label;
   if (payload.kind === 'monster') return payload.customName?.trim() || payload.name;
   return payload.name;
 }
@@ -72,6 +73,10 @@ export function parseMapDragPayload(raw: string): MapDragPayload | null {
   }
   if (typeof parsed !== 'object' || parsed === null) return null;
   const obj = parsed as Record<string, unknown>;
+  if (obj['kind'] === 'npc') {
+    if (typeof obj['tokenId'] !== 'string' || typeof obj['label'] !== 'string') return null;
+    return { kind: 'npc', tokenId: obj['tokenId'], label: obj['label'] };
+  }
   if (obj['kind'] === 'character') {
     if (typeof obj['characterId'] !== 'string' || typeof obj['label'] !== 'string') return null;
     return { kind: 'character', characterId: obj['characterId'], label: obj['label'] };
@@ -118,7 +123,7 @@ export function clearActiveMapDrag(): void {
 
 export function startMapDrag(dataTransfer: DataTransfer, payload: MapDragPayload): void {
   activeDrag = payload;
-  dataTransfer.effectAllowed = 'copy';
+  dataTransfer.effectAllowed = payload.kind === 'npc' ? 'move' : 'copy';
   dataTransfer.setData(MAP_DRAG_MIME, serializeMapDragPayload(payload));
   dataTransfer.setData('text/plain', mapDragLabel(payload));
 }
@@ -179,6 +184,16 @@ export async function dropTokenOnMap(
   state: TableView['state'],
   snapToGrid = true,
 ): Promise<string | null> {
+  if (payload.kind === 'npc') {
+    const id = payload.tokenId;
+    const stored = state.storedNpcs?.[id];
+    const npc = stored ?? state.tokens[id];
+    if (!npc?.monsterId || npc.characterId || npc.summon) return 'NPC indisponível.';
+    const position = computeDropPosition(worldCenter, npc.size, map, snapToGrid);
+    if (stored) return sendIntent({ kind: 'sheet.place', data: { id, mapId: map.id, position } });
+    if (npc.mapId !== map.id) return 'Guarde o NPC antes de mudar de mapa.';
+    return sendIntent({ kind: 'token.move', data: { tokenId: id, to: position, mode: 'drag' } });
+  }
   if (payload.kind === 'character') {
     const character = state.characters[payload.characterId];
     if (!character) return null;

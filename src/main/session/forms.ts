@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../shared/sheet-access';
 import { concentrationMatchesCast, concentrationMatchesLink } from '../../shared/protocol';
 import { availableUses, effectiveConditions, shapeProblem, WILD_SHAPE, wildShapeTempHp } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
@@ -136,7 +137,7 @@ function swapBlock(ctx: SessionContext, playerId: string, role: Role, token: Tok
 function casterOf(ctx: SessionContext, entry: CastEntry, shape: CastShape): { link: SpellLink; controlledBy: (playerId: string) => boolean } {
   if (entry.characterId !== undefined) {
     const id = entry.characterId;
-    return { link: { characterId: id, spellId: shape.spellId }, controlledBy: (p) => ctx.current.characters[id]?.ownerId === p };
+    return { link: { characterId: id, spellId: shape.spellId }, controlledBy: (p) => canUseSheet(ctx.current.characters[id], p) };
   }
   if (entry.tokenId !== undefined) {
     const id = entry.tokenId;

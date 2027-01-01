@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { canUseSheet } from '../../../shared/sheet-access';
 import type { SessionState } from '../../../shared/protocol';
 import { playerColorHex, type TargetPipEntry } from '../canvas/targeting';
 
@@ -9,7 +10,7 @@ export function useOtherTargets({ targets, players, tokens, characters }: Sessio
     for (const [playerId, ids] of Object.entries(targets)) {
       const player = players[playerId];
       if (playerId === selfId || !player) continue;
-      const portrait = Object.values(characters).find((c) => c.ownerId === playerId)?.portrait ?? null;
+      const portrait = Object.values(characters).find((c) => canUseSheet(c, playerId))?.portrait ?? null;
       const image = Object.values(tokens).find((t) => t.ownerIds.includes(playerId) && t.image !== null)?.image ?? null;
       const entry: TargetPipEntry = {
         playerId, displayName: player.displayName, color: playerColorHex(playerId),

@@ -610,7 +610,7 @@ export function HomebrewWindow({
     (view.state.compendiumPackages ?? []).map(pkg => pkg.revision).join(','),
   );
 
-  const allRecords = useMemo(() => Object.values(view.state.content ?? {}).filter(record=>!record.origin), [view.state.content]);
+  const allRecords = useMemo(() => Object.values(view.state.content ?? {}).filter(record=>!record.origin && !record.npcId), [view.state.content]);
   const allDrafts = useMemo(() => allRecords.filter(record => record.status === 'draft'), [allRecords]);
   const allPublished = useMemo(() => allRecords.filter(record => record.status === 'published'), [allRecords]);
 
@@ -905,7 +905,7 @@ export function HomebrewWindow({
                                           id: 'publish', label: 'Publicar', icon: 'upload', disabled: sheetBusy || !itemPublishValid || atItemPublishLimit,
                                           onSelect: () => {
                                             confirmThen(
-                                              { title: 'Publicar esta revisão?', detail: 'O item entra no compêndio da campanha e fica visível para os jogadores.', action: 'Publicar' },
+                                              { title: 'Publicar esta revisão?', detail: 'O item entra no compêndio do mestre. Para compartilhar, copie para Fichas e escolha as permissões.', action: 'Publicar' },
                                               () => void runIntent({ kind: 'item_definition.publish', data: { draftId: record.id, expectedRevision: record.revision } }),
                                             );
                                           },
@@ -943,7 +943,7 @@ export function HomebrewWindow({
                                         id: 'publish', label: 'Publicar', icon: 'upload', disabled: sheetBusy,
                                         onSelect: () => {
                                           confirmThen(
-                                            { title: 'Publicar esta entrada?', detail: 'Ela entra no compêndio da campanha e fica visível para os jogadores.', action: 'Publicar' },
+                                            { title: 'Publicar esta entrada?', detail: 'Ela entra no compêndio do mestre. Para compartilhar, copie para Fichas e escolha as permissões.', action: 'Publicar' },
                                             () => void runIntent({ kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } }),
                                           );
                                         },
@@ -1006,7 +1006,7 @@ export function HomebrewWindow({
                                             confirmThen(
                                               {
                                                 title: 'Publicar esta revisão?',
-                                                detail: 'O item entra no compêndio da campanha e fica visível para os jogadores.',
+                                                detail: 'O item entra no compêndio do mestre. Para compartilhar, copie para Fichas e escolha as permissões.',
                                                 action: 'Publicar',
                                               },
                                               () => void runIntent({
@@ -1113,7 +1113,7 @@ export function HomebrewWindow({
                                           confirmThen(
                                             {
                                               title: 'Publicar esta entrada?',
-                                              detail: 'Ela entra no compêndio da campanha e fica visível para os jogadores.',
+                                              detail: 'Ela entra no compêndio do mestre. Para compartilhar, copie para Fichas e escolha as permissões.',
                                               action: 'Publicar',
                                             },
                                             () => void runIntent({

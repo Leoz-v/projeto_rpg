@@ -12,6 +12,7 @@ import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapP
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { MapFogSchema, VisionFeetSchema } from './fog';
+import { ItemSchema, SpellSchema } from 'rules-engine/schemas';
 import { ContentCatalogSchema } from './content';
 import { encounterQuantityBounds } from '../encounter-quantities';
 
@@ -1747,6 +1748,26 @@ export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNA
 export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
 export const JournalOrderSchema = z.array(UuidSchema).max(MAX_JOURNAL_ENTRIES).refine(ids => new Set(ids).size === ids.length);
 
+export const SheetFolderSchema = z.string().trim().min(1).max(60);
+export const SheetPlayersSchema = z.array(UuidSchema).max(256);
+const sheetFields = {
+  folder: SheetFolderSchema.optional(),
+  readerIds: SheetPlayersSchema.optional(),
+};
+const ownedSheetFields = {
+  ...sheetFields, ownerId: UuidSchema, editorIds: SheetPlayersSchema.optional(),
+};
+export const CampaignSheetSchema = z.strictObject({
+  ...ownedSheetFields,
+  id: UuidSchema, name: NameSchema, notes: z.string().max(10000), revision: z.int().positive(),
+  image: Sha256Schema.optional(),
+  source: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('item'), definition: ItemSchema }),
+    z.strictObject({ kind: z.literal('spell'), definition: SpellSchema }),
+  ]),
+});
+export type CampaignSheet = z.infer<typeof CampaignSheetSchema>;
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   diceFinish: SharedDieFinishSchema.optional(),
@@ -1763,6 +1784,7 @@ export const TokenSchema = z.strictObject({
   miniature: TokenMiniatureSchema.optional(),
   /** Retrato da ficha de NPC: ausente herda a imagem do mapa; null limpa somente o retrato. */
   npcPortrait: Sha256Schema.nullable().optional(),
+  ...sheetFields,
   ownerIds: z.array(UuidSchema),
   npcInventory: NpcInventorySchema.optional(),
   npcHitDiceSpent: NpcHitDiceSpentSchema.optional(),
@@ -1874,7 +1896,7 @@ export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
   diceFinish: SharedDieFinishSchema.optional(),
   diceStyles: ActorDiceStylesSchema.optional(),
-  ownerId: UuidSchema,
+  ...ownedSheetFields,
   name: NameSchema,
   baseScores: BaseScoresSchema.nullable(),
   rolledScores: z.array(RolledScoreSchema).length(ABILITY_ROLL_SETS).nullable(),
@@ -2413,6 +2435,8 @@ export const SessionStateSchema = z.strictObject({
   /** Efeitos, vínculos e sons da campanha (nota 0290). Os jogadores recebem só a aparência em uso. */
   mapEffects: MapEffectsSchema.optional(),
   /** Tabelas aleatórias do mestre (nota 0324). Os jogadores não as recebem. */
+  campaignSheets: z.record(UuidSchema, CampaignSheetSchema).optional(),
+  storedNpcs: z.record(UuidSchema, TokenSchema).optional(),
   rollTables: RollTablesSchema.optional(),
   /** Os ambientes que o mestre mudou, por criatura (nota 0327); as outras seguem a sugestão. Os jogadores não recebem. */
   monsterEnvironments: MonsterEnvironmentsSchema.optional(),

@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { isStandaloneSpellGrant } from './character-spell-grants';
 import { adjustmentEnabled, isToggleableAdjustment } from '../../../shared/adjustment-state';
 import type { DerivedSheet } from 'rules-engine';
@@ -121,7 +122,7 @@ export function resolveActiveEffectsToken(view: TableView, selectedIds: readonly
   if (info.role === 'player') {
     for (const token of Object.values(state.tokens)) {
       if (token.mapId !== activeMapId) continue;
-      if (token.characterId !== null && state.characters[token.characterId]?.ownerId === info.playerId) {
+      if (token.characterId !== null && canUseSheet(state.characters[token.characterId], info.playerId)) {
         return token;
       }
     }
@@ -138,7 +139,7 @@ export function resolveActiveEffectsToken(view: TableView, selectedIds: readonly
 export function buildActiveEffects(view: TableView, token: Token): GroupedActiveEffects {
   const character = token.characterId !== null ? view.state.characters[token.characterId] : undefined;
   if (token.characterId !== null && !character) return { temporary: [], passive: [] };
-  return buildEffects(view, token, character, view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) || character?.ownerId === view.info.playerId, true);
+  return buildEffects(view, token, character, view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) || canUseSheet(character, view.info.playerId), true);
 }
 
 /** Character records exist independently of map tokens. Only a unique active
@@ -151,7 +152,7 @@ export function buildCharacterActiveEffects(view: TableView, characterId: string
     token.characterId === characterId && view.state.activeMapId !== null &&
     token.mapId === view.state.activeMapId && combatantIds.has(token.id));
   const token = candidates.length === 1 ? candidates[0] : undefined;
-  const groups = buildEffects(view, token, character, view.info.role === 'gm' || character.ownerId === view.info.playerId);
+  const groups = buildEffects(view, token, character, view.info.role === 'gm' || canUseSheet(character, view.info.playerId));
   return sheet ? { ...groups, passive: [...derivedActorEffects(sheet, character.resourcesSpent), ...groups.passive] } : groups;
 }
 

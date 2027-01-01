@@ -21,6 +21,7 @@ import { publishedContent } from '../../../shared/protocol';
 import { ImportWindow } from './content/CompendiumImportHub';
 import { CompendiumEntrySheet, type SheetTarget } from './content/CompendiumEntrySheet';
 import { HomebrewWindow } from './content/HomebrewHub';
+import { sendIntent } from '../store/table';
 import { CompendiumResultRow } from './CompendiumSheetDrop';
 import { EntryContextMenu, type ContextMenuState } from './EntryContextMenu';
 import { Icon } from './Icon';
@@ -232,6 +233,16 @@ function Library({
   const [itemAttunement, setItemAttunement] = useState(false);
 
   const [classOptions, setClassOptions] = useState<{ id: string; name: string }[]>([]);
+  const [copying, setCopying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  async function copy(entry: CompendiumEntry) {
+    const kind = entry.contentKind;
+    if (kind !== 'creature' && kind !== 'item' && kind !== 'spell') return;
+    setCopying(true);
+    const error = await sendIntent({ kind: 'sheet.copy', data: { kind, sourceId: entry.id } });
+    setNotice(error ?? entry.name + ' adicionado às fichas da campanha.');
+    setCopying(false);
+  }
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
 
   const titles = new Map(books.map(pkg => [pkg.revision, pkg.title + ' · ' + pkg.version]));
@@ -749,6 +760,7 @@ function Library({
         </p>
       )}
 
+      {notice && <p className="hint" role="status">{notice}</p>}
       {directory && data && <PackDirectory counts={data.packCounts} onOpen={browse} />}
 
       {!current && (
@@ -815,6 +827,9 @@ function Library({
                   entry={entry}
                   key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`}
                   canDragToMap={canPlaceCreatures}
+                  copyAction={canPlaceCreatures && ['item', 'spell', 'creature'].includes(entry.contentKind ?? '') &&
+                    <button type="button" className="secondary sheet-copy" title="Copiar para Fichas" disabled={copying}
+                      aria-label={'Copiar ' + entry.name + ' para Fichas'} onClick={() => void copy(entry)}><Icon name="plus" /></button>}
                   onOpenDetail={onOpenSheet}
                   onContextMenu={(event, target) => {
                     setMenu({

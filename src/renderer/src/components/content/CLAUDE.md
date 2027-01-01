@@ -1,6 +1,6 @@
 # Compêndio e homebrew
 
-- O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](../../../../../docs/decisions/0221-compendio-da-mesa.md)).
+- O Compêndio é exclusivo do mestre e reúne consulta ao SRD e ao conteúdo publicado da campanha. O botão + cria uma cópia em Fichas (nota 0404). O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](../../../../../docs/decisions/0221-compendio-da-mesa.md)).
 - O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](../../../../../docs/decisions/0232-catalogo-de-conteudo.md)).
 - A ferramenta de criação valida cada definição pelo schema do motor. Espécies, antecedentes, talentos, classes, subclasses, magias e o editor de regras de itens usam abas e tabelas editáveis da ficha Quadrone, com configuração semântica recursiva, seleção de variantes e tabelas de declarações aninhadas ([decisão 0342](../../../../../docs/decisions/0342-configuracao-declaracoes-quadrone.md)); os demais tipos conservam o formulário gerado (`components/content/`, [decisão 0341](../../../../../docs/decisions/0341-edicao-nativa-definicoes.md), [decisão 0234](../../../../../docs/decisions/0234-editor-de-especies.md)).
 - A consulta apresenta fatos por subtipo, arte e resumos declarativos sem inventar valores de instância ([decisão 0343](../../../../../docs/decisions/0343-apresentacao-fichas-itens.md)).

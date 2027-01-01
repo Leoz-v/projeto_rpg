@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { type ReactNode, useEffect, useState } from 'react';
 import { empoweredDice } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
@@ -36,7 +37,7 @@ export interface AfterRollCaster {
 /** Os personagens que quem olha controla e que conhecem Empowered ou Seeking (pela ficha calculada no processo main), por id. */
 export function useAfterRollCasters(state: SessionState, viewer: Viewer): ReadonlyMap<string, AfterRollCaster> {
   const [found, setFound] = useState<ReadonlyMap<string, AfterRollCaster>>(new Map());
-  const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || c.ownerId === viewer.playerId);
+  const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || canUseSheet(c, viewer.playerId));
   const key = JSON.stringify(mine.map((c) => [c.id, c.resourcesSpent, c.steps, c.baseScores, c.adjustments.map((a) => a.id), c.inventory.items.length]));
   useEffect(() => {
     let alive = true;

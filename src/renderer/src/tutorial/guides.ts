@@ -205,7 +205,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       { title: 'Comece copiando', text: 'Abra Homebrew e, em Criar novo, escolha o tipo. Copiar do SRD e mudar o que precisa é mais fácil que começar em branco: as regras já vêm preenchidas.', target: '.compendium-gm-bar', needs: { tool: 'catalog' } },
       { title: 'Detalhes de magia', text: 'Na ficha de magia, abra Detalhes para escolher as unidades de conjuração, alcance e duração, componentes e classes. Use Texto personalizado para manter ou editar uma expressão especial no idioma de origem. O gatilho textual de reação não cria automação: configure as partes mecânicas em Atividades.', target: '.compendium-gm-bar', needs: { tool: 'catalog' } },
-      { title: 'Rascunho e publicado', text: 'O rascunho é só seu. Publicar põe a entrada no compêndio da campanha, à vista dos jogadores, e não tem volta. Mas você ainda pode editar.', target: '.compendium-gm-bar', needs: { tool: 'catalog' },
+      { title: 'Rascunho e publicado', text: 'O rascunho é só seu. Publicar libera as regras na campanha. Para mostrar uma ficha, copie a entrada para Fichas e selecione quem terá acesso.', target: '.compendium-gm-bar', needs: { tool: 'catalog' },
         tips: ['Ao editar algo publicado, as fichas que o usam se recalculam.', 'Quando uma entrada depende de outra, como uma classe e suas magias, use Publicar em lote.'] },
       { title: 'Levar para outra mesa', text: 'Abra Importar. Em Exportar JSON, marque as entradas e salve o arquivo; na outra campanha, use Importar JSON. Tudo chega como rascunho, para você revisar.', target: '.compendium-gm-bar', needs: { tool: 'catalog' } },
     ],

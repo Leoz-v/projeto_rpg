@@ -1,3 +1,4 @@
+import { canReadNpc, canUseSheet } from '../../../shared/sheet-access';
 import { removableSpellGrant } from './character-spell-grants';
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo, useState } from 'react';
@@ -356,7 +357,7 @@ export function TidyCharacterSheetHost({
       characterSettings: ({ ctx, kind }: { ctx: TidyCharacterContext; kind: CharacterSettingsMode }) => {
         if (!ctx.canEdit || ctx.character.id !== characterId) return null;
         const character = view.state.characters[characterId];
-        if (!character || (view.info.role !== 'gm' && character.ownerId !== view.info.playerId)) return null;
+        if (!character || (view.info.role !== 'gm' && !canUseSheet(character, view.info.playerId))) return null;
         return <>
           <BuildPanel key={kind} record={character} view={ctx.sheetView as unknown as CharacterSheetView} sheet={ctx.sheet as unknown as DerivedSheet}
             progressionScope={{campaignId:view.state.campaign.id,playerId:view.info.playerId}} settingsMode={kind}
@@ -442,13 +443,15 @@ export function TidyNpcSheetHost({
   floating?: boolean;
   onClose: () => void;
 }) {
+  const stored = !!view.state.storedNpcs?.[token.id];
   const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
+  const readable = control || canReadNpc(token, view.info.playerId);
   // An inventory revision invalidates the resolved mechanical block. Keep only
   // the selected instance/tab outside that transient loading subtree, never stale mechanics.
   const [inspection, setInspection] = useState<{ tokenId: string; instanceId: string; tab: string } | null>(null);
-  if (inspection && (!control || inspection.tokenId !== token.id || token.form || token.shift || token.summon !== null ||
+  if (inspection && (!readable || inspection.tokenId !== token.id || token.form || token.shift || token.summon !== null ||
     !token.npcInventory?.inventory.items.some(item => item.instanceId === inspection.instanceId))) setInspection(null);
-  const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null, view.state);
+  const { resolved, ...defenses } = useNpcDefenseView(token, readable && token.characterId === null, view.state);
   const isGm = view.info.role === 'gm';
   // The owner's explicit edit mode is UI state, not part of the mechanical block.
   // Adding/removing inventory invalidates that block; keep the mode for the same
@@ -459,7 +462,7 @@ export function TidyNpcSheetHost({
   const [ownerEdit, setOwnerEdit] = useState<string | null>(null);
   if (ownerEdit !== null && (!ownerEditAllowed || ownerEdit !== ownerEditKey)) setOwnerEdit(null);
   const portraitEdit = createNpcPortraitActions(token, view.info.role, () => window.vtt.importAsset(), sendIntent);
-  const formEnabled = control && token.characterId === null && token.monsterId !== null;
+  const formEnabled = !stored && control && token.characterId === null && token.monsterId !== null;
   const shiftBlock = useTokenShiftBlock(token, formEnabled);
   const { found, swaps } = tokenShiftOptions(token, shiftBlock, isGm);
   const formControls = formEnabled && (token.form || found || swaps.length > 0) ? {
@@ -468,13 +471,13 @@ export function TidyNpcSheetHost({
       <TokenShiftControls token={token} block={shiftBlock} isGm={isGm} pending={pending} execute={execute} onError={() => { /* Shared sheet guard reports errors. */ }} />
     </>,
   } : undefined;
-  const onNpcRoll = control && token.characterId === null && resolved ? (
+  const onNpcRoll = !stored && control && token.characterId === null && resolved ? (
     request: { target: NpcRollTarget; mode: 'normal' | 'advantage' | 'disadvantage'; visibility: 'public' | 'gm' },
   ) => sendIntent({ kind: 'roll.npc_d20', data: {
     tokenId: token.id, target: request.target, visibility: request.visibility,
     ...(request.mode === 'advantage' ? { advantage: true } : request.mode === 'disadvantage' ? { disadvantage: true } : {}),
   } }) : undefined;
-  const combatEnabled = control && token.characterId === null && !!resolved && token.mapId === view.state.activeMapId;
+  const combatEnabled = !stored && control && token.characterId === null && !!resolved && token.mapId === view.state.activeMapId;
   const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
   const block = resolved?.block;
   const sourceRevision = Object.values(view.state.content ?? {}).find(record => record.kind === 'creature' && record.status === 'published' && record.definition.id === token.monsterId)?.revision ?? null;
@@ -523,11 +526,10 @@ export function TidyNpcSheetHost({
       resolvedBlockKey={resolved?.key}
       formLabel={resolved?.formLabel}
       blockStatus={defenses.effectiveDefensesStatus}
-      {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
+      {...(resolved ? { block: resolved.block } : (readable && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       definitionEdit={definitionEdit}
       portraitEdit={portraitEdit}
-      loadSpellCatalog={loadNpcSpellCatalog}
-      loadToolCatalog={loadNpcToolCatalog}
+      {...(isGm ? { loadSpellCatalog: loadNpcSpellCatalog, loadToolCatalog: loadNpcToolCatalog } : {})}
       renderSpellTargets={combatEnabled ? request => <NpcSpellTargetOptions tokenId={token.id} {...request} /> : undefined}
       createSpellScroll={control && token.characterId === null && token.monsterId !== null && !token.summon && !token.form && !token.shift ? entry => {
         const level = entry.presentation?.level;
@@ -537,15 +539,17 @@ export function TidyNpcSheetHost({
       } : undefined}
       token={toTidyNpcToken(token)}
       conditionTokens={view.state.tokens}
-      npcBiography={control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined}
-      canControlToken={view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)}
-      inventoryPanel={token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature}
+      npcBiography={readable && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined}
+      stored={stored}
+      canControlToken={control}
+      canReadNotes={readable}
+      inventoryPanel={token.characterId === null && token.monsterId !== null && token.summon === null && readable ? options => <NpcInventoryPanel key={token.id} token={token} view={view} creature={block?.creature}
         inspection={inspection?.tokenId === token.id ? inspection : null}
         ownerEditing={ownerEditAllowed && ownerEdit === ownerEditKey}
         onOwnerEditingChange={editing => { setOwnerEdit(editing && ownerEditAllowed ? ownerEditKey : null); }}
         onInspect={id => { setInspection(id === null ? null : { tokenId: token.id, instanceId: id, tab: 'description' }); }}
         onInspectTab={tab => { setInspection(current => current?.tokenId === token.id ? { ...current, tab } : current); }} {...options} /> : null}
-      actorEffectsPanel={token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
+      actorEffectsPanel={!stored && token.characterId === null ? ({ draft, change, disabled, unlocked, active, theme }) => {
         const groups = buildActiveEffects(view, token);
         const declared = !draft && block ? npcDeclaredEffects(block.creature).map(entry => entry.row) : [];
         return <>

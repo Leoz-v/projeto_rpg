@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../shared/sheet-access';
 import { concentrationMatchesCast, concentrationMatchesLink } from '../../shared/protocol';
 import { applyHitPointChange, availableCharges, chargedItem, checkSummonPicks, isConsumed, itemMagicProblems, itemSummon, parseSpellBlockId, spellBlockId, summonView, usedItemName } from 'rules-engine';
 import { type ChatEntry, type Combat, type IntentData, type PatchOp, type Role, type SessionCharacter, type SummonOffer, type Token, type TokenSummon, toPointer } from '../../shared/protocol';
@@ -216,7 +217,7 @@ function characterSummoner(ctx: SessionContext, character: SessionCharacter): Su
   return {
     by: { characterId: character.id },
     name: character.name,
-    ownerIds: [character.ownerId],
+    ownerIds: [character.ownerId, ...(character.editorIds ?? [])],
     token: (mapId) => Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === mapId),
     character,
   };
@@ -322,7 +323,7 @@ export function dismissSummon(ctx: SessionContext, playerId: string, role: Role,
   const token = ctx.token(data.tokenId);
   if (!token.summon) throw violation(`${token.name} não é uma criatura invocada`);
   const by = token.summon.by;
-  const summoner = 'characterId' in by ? ctx.current.characters[by.characterId]?.ownerId === playerId : ctx.current.tokens[by.tokenId]?.ownerIds.includes(playerId) === true;
+  const summoner = 'characterId' in by ? canUseSheet(ctx.current.characters[by.characterId], playerId) : ctx.current.tokens[by.tokenId]?.ownerIds.includes(playerId) === true;
   if (role !== 'gm' && !ctx.controls(playerId, token) && !summoner) throw notAllowed('Só o mestre ou quem controla a criatura a dispensa');
   return ended(ctx, playerId, token, 'dismissed');
 }

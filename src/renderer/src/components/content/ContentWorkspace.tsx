@@ -40,7 +40,7 @@ export function useContentRefs(content: TableView['state']['content'], active: b
   return useMemo(() => {
     const campaign = (kind: RefKind): ContentRef[] => [...new Map([
       ...srd[kind],
-      ...Object.values(content ?? {}).filter(record => record.kind === kind)
+      ...Object.values(content ?? {}).filter(record => record.kind === kind && !record.npcId)
         .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' })),
     ].map(entry => [entry.id,entry])).values()];
     return { classes: campaign('class'), spells: campaign('spell'), feats: campaign('feat'), creatures: campaign('creature'), items: campaign('item'), species: campaign('species') };
@@ -158,7 +158,7 @@ export function ContentSheet({ view, record, editor, refs, onClose, initialTab =
       <button type="button" className={native ? "button button-secondary" : "secondary"} disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
       {!published && <button type="button" className={native ? "button button-secondary" : "secondary"} disabled={busy || dirty || !result.ok}
         title={dirty ? 'Salve antes de publicar' : undefined}
-        onClick={() => { confirmThen({ title: 'Publicar esta entrada?', detail: 'Ela entra no compêndio da campanha e fica visível para os jogadores.', action: 'Publicar' }, () => void run({ kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } })); }}>Publicar</button>}
+        onClick={() => { confirmThen({ title: 'Publicar esta entrada?', detail: 'Ela entra no compêndio do mestre. Para compartilhar, copie para Fichas e escolha as permissões.', action: 'Publicar' }, () => void run({ kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } })); }}>Publicar</button>}
       {!published && <button type="button" className={native ? "button button-secondary danger" : "secondary danger"} disabled={busy}
         onClick={() => { confirmThen({ title: 'Excluir este rascunho?', action: 'Excluir', danger: true }, () => void run({ kind: 'content.remove', data: { id: record.id, expectedRevision: record.revision } }, onClose)); }}>Excluir</button>}
     </div>

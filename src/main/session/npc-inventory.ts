@@ -36,15 +36,20 @@ export function inventoryValue(previous: Token['npcInventory'], revision: number
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
 export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.inventory'>): PatchOp[] {
-  const token = ctx.token(data.tokenId);
+  const { root, token } = ctx.npcSheet(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   if (token.characterId !== null || token.monsterId === null || token.summon !== null) throw violation('Inventário disponível para NPCs independentes não invocados');
   if (token.form || token.shift) throw violation('Inventário indisponível durante transformação');
   const current = token.npcInventory;
   if ((current?.revision ?? 0) !== data.expectedRevision) throw violation('Inventário alterado; revise a versão atual');
   const action = data.action;
+  if (root === 'storedNpcs' && !['add', 'remove', 'update', 'currency', 'container.open', 'container.close',
+    'container.move', 'container.transfer', 'container.coins', 'armor.select', 'passive.approve', 'save.approve',
+    'defense.approve', 'scroll.approve', 'weapon.proficiency'].includes(action.kind)) {
+    throw violation('Coloque o NPC no mapa para usar ou transferir itens.');
+  }
   let inventory = structuredClone(current?.inventory ?? empty());
-  const patch = (next: Inventory, ids = current?.defensiveItemIds ?? []): PatchOp => ({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(next), ids) });
+  const patch = (next: Inventory, ids = current?.defensiveItemIds ?? []): PatchOp => ({ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(next), ids) });
   if (action.kind === 'activity.uses' || action.kind === 'activity.use') {
     const entry = inventory.items.find(row => row.instanceId === action.instanceId);
     const item = entry && ctx.deps.item(entry.itemId);
@@ -293,7 +298,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     if (permission) permissions.push(permission);
     const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
     if (permissions.length) value.scrollPermissions = permissions; else delete value.scrollPermissions;
-    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+    return [{ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'armor.select') {
     ctx.requireGm(role);
@@ -314,7 +319,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       const { armorId, shieldId, armorTrained, shieldTrained } = action.loadout;
       value.armorLoadout = { armorId, shieldId, ...(armorId !== null && armorTrained !== undefined ? { armorTrained } : {}), ...(shieldId !== null && shieldTrained !== undefined ? { shieldTrained } : {}) };
     }
-    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+    return [{ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'weapon.proficiency') {
     ctx.requireGm(role);
@@ -323,7 +328,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     if (!entry || !item || !npcWeaponDefinition(entry, item, id => ctx.deps.item(id)) || ctx.deps.itemProblems(entry).length) throw violation('Arma não suportada');
     const ids = (current?.weaponProficientIds ?? []).filter(id => id !== action.instanceId);
     if (action.proficient) ids.push(action.instanceId);
-    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, inventory, current?.defensiveItemIds ?? [], ids) }];
+    return [{ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, inventory, current?.defensiveItemIds ?? [], ids) }];
   }
   if (action.kind === 'passive.approve') {
     ctx.requireGm(role);
@@ -337,7 +342,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
     if (ids.length) value.passiveItemIds = ids;
     else delete value.passiveItemIds;
-    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+    return [{ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'save.approve') {
     ctx.requireGm(role);
@@ -350,7 +355,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
     if (ids.length) value.saveItemIds = ids;
     else delete value.saveItemIds;
-    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+    return [{ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'defense.approve') {
     ctx.requireGm(role);
@@ -433,7 +438,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
             if (value.armorLoadout.armorId === entry.instanceId) { value.armorLoadout.armorId = null; delete value.armorLoadout.armorTrained; }
             if (value.armorLoadout.shieldId === entry.instanceId) { value.armorLoadout.shieldId = null; delete value.armorLoadout.shieldTrained; }
           }
-          return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+          return [{ op: 'add', path: toPointer(root, token.id, 'npcInventory'), value }];
         }
       }
       break;

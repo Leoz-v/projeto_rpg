@@ -89,6 +89,8 @@ export interface TidyNpcSheetProps {
   blockStatus?: 'loading' | 'unavailable';
   isGm?: boolean;
   canControlToken?: boolean;
+  canReadNotes?: boolean;
+  stored?: boolean;
   inCombat?: boolean;
   tokenInCombat?: boolean;
   /** Host-owned persistent inventory; statblock gear remains a separate reference. */
@@ -159,6 +161,8 @@ function NpcSheetInstance({
   blockStatus,
   isGm = false,
   canControlToken = isGm,
+  canReadNotes = false,
+  stored = false,
   inCombat = false,
   tokenInCombat = false,
   inventoryPanel,
@@ -228,7 +232,7 @@ function NpcSheetInstance({
     definitionPending.current = true;
     setDefinitionBusy(true);
     try {
-      if (!(await confirmAction({ title: 'Salvar variante da criatura?', detail: 'Uma nova definição será publicada no compêndio da campanha e usada somente por este token. O bloco original, os outros tokens e os PV atuais permanecem iguais.', action: 'Salvar variante' }))) return;
+      if (!(await confirmAction({ title: 'Salvar variante da criatura?', detail: 'As alterações ficam apenas nesta ficha da campanha. O original do compêndio, os outros NPCs e os PV atuais permanecem iguais.', action: 'Salvar variante' }))) return;
       if (!currentDraft()) { setErrorBanner('O bloco ou a disponibilidade da edição mudou. Revise o estado atual.'); return; }
       const problem = await definitionEdit.save(validation.data);
       setErrorBanner(problem);
@@ -329,7 +333,8 @@ function NpcSheetInstance({
   const { max: hpMax, current: hpCurrent, temp: hpTemp, tempMax: hpTempMax, baseMax: hpBaseMax } = resolveNpcHitPoints(token?.hp, creature?.hp.average ?? 0);
   const hpPct = hpMax > 0 ? Math.max(0, Math.min(100, Math.round((hpCurrent / hpMax) * 100))) : 0;
 
-  const canEdit = canControlToken && tokenId !== undefined;
+  const canEditSheet = canControlToken && tokenId !== undefined;
+  const canEdit = canEditSheet && !stored;
   const canEditHp = canEdit && token?.hp != null;
   const npcDeath = token?.npcDeathSaves;
   const canConfigureDeath = isGm && canEditHp && !!token?.monsterId && token.characterId === null && !token.summon && !token.form && !token.shift && !token.dead && hpCurrent > 0 && !inCombat;
@@ -348,9 +353,9 @@ function NpcSheetInstance({
   const hitDicePool = token?.characterId === null && !token.summon && !token.form && !token.shift && creature ? npcHitDice(creature.hp.formula, hitDiceSpent) : undefined;
   const canRestNpc = isGm && resetHpAvailable && !unlocked && !inCombat && !token?.dead && hpCurrent > 0;
   useEffect(() => { if (!canRestNpc) setShortRestOpen(false); }, [canRestNpc]);
-  const privateAccess = canEdit && token?.characterId === null && token.monsterId !== null;
-  const committedBiography = privateAccess ? npcBiography ?? token?.npcBiography : undefined;
-  const committedJournal = privateAccess ? token?.npcJournal : undefined;
+  const privateAccess = canEditSheet && token?.characterId === null && token.monsterId !== null;
+  const committedBiography = privateAccess || canReadNotes ? npcBiography ?? token?.npcBiography : undefined;
+  const committedJournal = privateAccess || canReadNotes ? token?.npcJournal : undefined;
   const biographyEditor = useBiographyEditor(journalKey + ':biography-draft', tokenId ?? '', committedBiography,
     normalizeBiography(undefined), privateAccess, api.adapter, 'npc');
   const publicBiography = token?.npcPublicBiography ?? '';
@@ -967,7 +972,7 @@ function NpcSheetInstance({
                     previews={previews} onInspect={key => setDetailTarget({ kind: 'skill', skill: key })}
                     onRollWithMode={contextualRoll ? (key, mode) => requestRoll({ kind: 'skill', skill: key }, SKILL_LABEL[key], 0, mode) : undefined} />}
                   <NpcLegendaries creature={creature} uses={resourceUses}
-                    canEdit={canEdit && !!resourceUses} canSetLair={isGm && !!resourceUses}
+                    canEdit={canEdit && !!resourceUses} canSetLair={!stored && isGm && !!resourceUses}
                     pending={resourceBusy} onChange={changeResource} onLair={setLair}
                     draft={draft ? { value: draft, change: changeDefinition, visible: sidebarExpanded, disabled: draftDisabled } : undefined} />
                   {loyaltyEligible && (unlocked || loyalty !== undefined) && <NpcLoyaltyTracker value={loyalty} pending={resourceBusy} onChange={changeLoyalty} />}
@@ -986,7 +991,7 @@ function NpcSheetInstance({
                   <div {...tabPanelAttributes('statblock', tabSelection.isTabActive('statblock'), 'tidy-tab statblock')}>
                     {draft && definitionEdit ? definitionEdit.renderAdvanced(draft, changeDefinition, draftDisabled, theme, statblockControls, featureEditRequest) : <NpcStatblockContents key={resolvedBlockKey ?? creature.id} creature={creature} spells={spells} sheetId={sheetId} controls={statblockControls} canOrganizeReference={canEdit} api={api}
                       onEditFeature={isGm && definitionEdit?.available && !unlocked ? beginFeatureEdit : undefined}
-                      onShareFeature={canEdit && !unlocked ? feature => { if (canUseCurrentPlay()) runAction(api.adapter.dispatch({ kind: 'chat.message', data: { text: itemDescriptionChatMessage('Característica: ' + feature.name, creature.name, feature.description) } })); } : undefined} resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={isGm && !!resourceUses} onLair={setLair}
+                      onShareFeature={canEdit && !unlocked ? feature => { if (canUseCurrentPlay()) runAction(api.adapter.dispatch({ kind: 'chat.message', data: { text: itemDescriptionChatMessage('Característica: ' + feature.name, creature.name, feature.description) } })); } : undefined} resources={resources} onCast={castSpell} spellActions={spellActions} canSetLair={!stored && isGm && !!resourceUses} onLair={setLair}
                       combatActions={canEdit && resourceUses ? combatActions : undefined} execute={runResourceAction} /> }
                   </div>
                 </TidyPersistentTab>

@@ -2,8 +2,15 @@
 
 Parte do [protocolo de rede](../network-protocol.md), seção 3. As regras gerais (coordenadas, ids e recusas) estão lá.
 
+Nas ações de personagem, quem tem permissão de edição pode agir como o dono. A exclusão do personagem continua restrita ao dono e ao mestre. O mestre administra propriedade e permissões.
+
 | `kind` | Fase ou versão | `data` | Quem pode |
 | --- | --- | --- | --- |
+| `sheet.access` | 313 | `{ type, id, ownerId, editorIds, readerIds, folder, npcName? }` para character, npc ou document | mestre |
+| `sheet.copy` | 313 | `{ kind, sourceId }` cria item, spell ou creature da campanha | mestre |
+| `sheet.update` | 313 | `{ id, name, notes, revision }` edita uma cópia de item ou magia | dono, editor e mestre |
+| `sheet.remove` | 313 | `{ id }` exclui documento ou NPC guardado | mestre |
+| `sheet.place` | 313 | `{ id, mapId, position }` recoloca NPC guardado | mestre |
 | `character.create` | 3   | `{ name: string (1..100), ownerId?: string }` | todos; `ownerId` de outra pessoa só o mestre |
 | `character.equipment_claim` | 294 | `{ characterId, key, expected: EquipmentGrant, choices: EquipmentChoiceLock[] }` | mestre |
 | `character.update` | 3   | `{ characterId: string, name?: string, baseScores?: BaseScores, steps?: BuildStep[], portrait?: string \| null }` (ao menos um campo além do id) | dono e mestre |
@@ -142,3 +149,9 @@ Inspiração acumulada (132): `bankedInspiration` é opcional, `{enabled, gmOnly
 ## Concessões de equipamento (0353)
 
 `character.equipment_claim` (mestre, fora de combate/transformação) recebe `characterId, key, expected, choices`. O Host resolve a ficha completa, confere os itens/moedas e escolhas observadas, e entrega o lote ao inventário junto ao registro persistente em `equipmentClaims`. Uma chave já entregue ou escolha incompatível não pode ser repetida.
+
+## Fichas de campanha (313)
+
+Dono e editores podem usar a ficha. Leitores consultam a ficha sem controlar o token. O mestre sempre pode administrar. Personagens e documentos guardam ownerId, editorIds e readerIds. Nos NPCs o primeiro ownerIds é o dono (lista vazia indica mestre), seguido pelos editores. Tokens vinculados acompanham o controle do personagem. A pasta opcional é um nome de até 60 caracteres. Acesso não revela tokens ocultos ou imprecisos. Lealdade continua privada do mestre.
+
+O Host filtra campaignSheets por destinatário, com cópias identificadas por UUID, definição de item ou magia, nome, notas e revisão. Guardar um NPC em storedNpcs ao remover o token preserva a identidade e o estado individual fora do mapa, com consulta para quem tem acesso e controle de colocação pelo mestre. NPCs ocultos continuam privados. A colocação volta a usar essa identidade.

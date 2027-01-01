@@ -683,9 +683,10 @@ describe('chat window (note 0047)', () => {
       const image = Buffer.from([137,80,78,71,13,10,26,10,2]);
       const imageHash = sha256Hex(image);
       const playerId = randomUUID();
-      const { url, session } = await host({assets:store}, {readAsset: hash => store.read(hash)?.bytes});
+      const { url, session, server } = await host({assets:store}, {readAsset: hash => store.read(hash)?.bytes});
       const player = await join(url, 'Ana', {playerId});
-      const other = await join(url, 'Bia');
+      const readerId = randomUUID();
+      const other = await join(url, 'Bia', { playerId: readerId });
       expect(await player.send({kind:'character.create',data:{name:'Ana'}})).toMatchObject({status:'applied'});
       const characterId = Object.keys(session.state.characters)[0] ?? '';
       expect(await player.send({kind:'inventory.add',data:{characterId,itemId:'rope'}})).toMatchObject({status:'applied'});
@@ -694,6 +695,10 @@ describe('chat window (note 0047)', () => {
       await expect(player.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:null,appearance:{artwork:hiddenHash}}})).resolves.toMatchObject({status:'rejected',code:'not_allowed'});
       await player.uploadAsset(imageHash,'image/png',image);
       await expect(player.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:null,appearance:{artwork:imageHash}}})).resolves.toMatchObject({status:'applied'});
+      await expect(other.requestAsset(imageHash)).rejects.toThrow();
+      server.dispatch(GM.playerId, { kind: 'sheet.access', data: {
+        type: 'character', id: characterId, ownerId: playerId, editorIds: [], readerIds: [readerId], folder: null,
+      } });
       await until(other, state => state.characters[characterId]?.inventory.items[0]?.appearance?.artwork === imageHash);
       await expect(other.requestAsset(imageHash)).resolves.toEqual({bytes:image,mime:'image/png'});
       await expect(other.send({kind:'inventory.appearance',data:{holder,instanceId,expectedAppearance:{artwork:imageHash},appearance:{name:'Invasão'}}})).resolves.toMatchObject({status:'rejected',code:'not_allowed'});

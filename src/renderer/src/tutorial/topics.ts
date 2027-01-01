@@ -63,12 +63,12 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
   },
   {
     id: 'sheets',
-    title: 'Fichas de personagem',
-    summary: 'Criar, abrir e evoluir personagens',
+    title: 'Personagens',
+    summary: 'Personagens, NPCs, itens e magias',
     icon: 'address-book',
     places: TABLE,
     steps: [
-      { title: 'Personagens', text: 'Digite um nome para criar um personagem. Depois, clique nele para abrir a ficha.', target: '.characters', needs: { tool: 'sheets' } },
+      { title: 'Personagens', text: 'Crie seu personagem pelo botão + ou digite o nome no formulário. Use a busca e as pastas para encontrar fichas. O mestre pode compartilhar uma ficha para leitura ou para jogar e editar.', target: '.characters', needs: { tool: 'sheets' } },
       { title: 'Montar a ficha', text: 'Na ficha, ative o Modo Edição para escolher espécie, antecedente e classe, e para subir de nível. Os valores são calculados a partir dessas escolhas: você não precisa somar bônus à mão.', target: '#tool-sheets', needs: { tool: 'sheets' } },
       { title: 'Usar a ficha', text: 'Fora da edição, clique em uma perícia, salvaguarda ou ataque para rolar. O resultado sai no chat com os bônus já somados.', target: '#tool-sheets', needs: { tool: 'sheets' } },
     ],
@@ -192,9 +192,9 @@ export const TUTORIAL_TOPICS: readonly TutorialTopic[] = [
     title: 'Compêndio',
     summary: 'Consultar magias, itens, monstros e regras',
     icon: 'book-open',
-    places: TABLE,
+    places: GM,
     steps: [
-      { title: 'Biblioteca', text: 'Consulte magias, itens, monstros e o resto do conteúdo do jogo. Busque pelo nome ou abra um pacote.', target: '.compendium-library', needs: { tool: 'catalog' } },
+      { title: 'Biblioteca', text: 'Consulte magias, itens, monstros e o resto do conteúdo do jogo. Use + ao lado de um item, magia ou criatura para criar uma cópia em Fichas. Lá, use a engrenagem para organizar em pastas e definir quem pode ler ou editar.', target: '.compendium-library', needs: { tool: 'catalog' } },
     ],
   },
   {

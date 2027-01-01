@@ -1,3 +1,6 @@
+import { canReadNpc, canReadSheet, canUseSheet } from '../../shared/sheet-access';
+import { NO_SPELL_SLOTS_SPENT } from 'rules-engine';
+import { EMPTY_INVENTORY } from './context';
 import { playerMapEffects } from './map-effects';
 import {
   DEFAULT_VISION_PROFILE,
@@ -518,8 +521,8 @@ export function redactEntry(
 }
 
 /** O jogador vê os PV deste token (mestre, dono do token; tokens de personagem não têm PV próprios). */
-export function seesTokenHp(token: Pick<Token, 'ownerIds'>, viewer: Viewer): boolean {
-  return viewer.role === 'gm' || token.ownerIds.includes(viewer.playerId);
+export function seesTokenHp(token: Pick<Token, 'ownerIds' | 'readerIds'>, viewer: Viewer): boolean {
+  return viewer.role === 'gm' || canReadNpc(token, viewer.playerId);
 }
 
 /** O jogador vê o valor da iniciativa deste token: personagens, e os tokens em que vê os PV. Token que saiu do mapa: não. */
@@ -590,6 +593,8 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
   }
   if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
     token = { ...token };
+    delete token.folder;
+    delete token.readerIds;
     delete token.npcHitDiceSpent;
     delete token.npcPortrait;
     if (token.npcJournal !== undefined) token.npcJournal = token.npcJournal.filter(entry => entry.visibility === 'shared');
@@ -666,7 +671,7 @@ function visibleLights(
     // O jogador conhece as próprias magias, inclusive quando seu personagem não tem token.
     const character = characters[characterId];
     if (!character) return false;
-    if (character.ownerId === viewer.playerId) return true;
+    if (canUseSheet(character, viewer.playerId)) return true;
     // Um token visível em outro mapa não identifica o conjurador neste mapa.
     preciseCharacters ??= new Set(Object.values(tokens).flatMap((token) =>
       token.mapId === map.id && token.characterId && isPrecise(token.id) ? [token.characterId] : [],
@@ -994,9 +999,15 @@ function detectionSignature(det: TargetDetectionResult): string {
 
 /** O estado que esse cliente pode ver. */
 function redactCharacterNotes(character: SessionCharacter, viewer: Viewer): SessionCharacter {
-  if (viewer.role === 'gm' || character.ownerId === viewer.playerId) return character;
-  const publicCharacter = { ...character };
-  delete publicCharacter.biography;
+  if (viewer.role === 'gm' || canReadSheet(character, viewer.playerId)) return character;
+  // Preserve a identidade e os indicadores de combate públicos, sem a construção e o inventário.
+  const publicCharacter: SessionCharacter = {
+    id: character.id, ownerId: character.ownerId, name: character.name, portrait: character.portrait,
+    baseScores: null, rolledScores: null, steps: [], adjustments: [], inventory: EMPTY_INVENTORY,
+    hp: { damage: 0, temp: 0 }, conditions: character.conditions, deathSaves: character.deathSaves,
+    concentration: character.concentration, form: character.form, crafting: [], hitDiceSpent: {},
+    spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, heroicInspiration: false, inspiration: null, marks: {},
+  };
   if (character.journal !== undefined) publicCharacter.journal = character.journal.filter((entry) => entry.visibility === 'shared');
   return publicCharacter;
 }
@@ -1047,7 +1058,7 @@ function journalOps(
 export function visibleFactions(state: SessionState, viewer: Viewer): NonNullable<SessionState['factions']> {
   const factions = state.factions ?? {};
   if (viewer.role === 'gm') return factions;
-  const owns = (characterId: string) => state.characters[characterId]?.ownerId === viewer.playerId;
+  const owns = (characterId: string) => canUseSheet(state.characters[characterId], viewer.playerId);
   const visible = Object.values(factions).filter((faction) => {
     const visibility = faction.visibility ?? 'public';
     return visibility === 'public' || (visibility === 'members' && faction.members.some((member) => owns(member.characterId)));
@@ -1061,26 +1072,53 @@ export function visibleFactions(state: SessionState, viewer: Viewer): NonNullabl
 }
 
 /** Só as entradas publicadas do catálogo de conteúdo; rascunhos são do mestre (nota 0232). */
-function publishedCatalog(catalog: SessionState['content']): SessionState['content'] {
+function knownCreatures(state: SessionState, viewer: Viewer, precise: (id: string) => boolean): Set<string> {
+  const known = new Set<string>();
+  for (const token of Object.values(state.storedNpcs ?? {})) {
+    if (token.monsterId && !token.hidden && canReadNpc(token, viewer.playerId)) known.add(token.monsterId);
+  }
+  for (const token of Object.values(state.tokens)) {
+    if (!canReadNpc(token, viewer.playerId) || !precise(token.id)) continue;
+    if (token.monsterId) known.add(token.monsterId);
+    if (token.form) known.add(token.form.monsterId);
+  }
+  for (const character of Object.values(state.characters)) {
+    if (character.form && canReadSheet(character, viewer.playerId)) known.add(character.form.monsterId);
+  }
+  return known;
+}
+
+function publishedCatalog(catalog: SessionState['content'], known: Set<string>): SessionState['content'] {
   if (!catalog) return undefined;
   // Um catálogo vazio, e não ausente: os patches seguintes chegam a /content/<id>.
-  return Object.fromEntries(Object.entries(catalog).filter(([, record]) => record.status === 'published'));
+  return Object.fromEntries(Object.entries(catalog).filter(([, record]) => record.status === 'published' && (record.kind !== 'creature' || known.has(record.definition.id))));
 }
 
 /** Um patch do catálogo, para um jogador: rascunhos somem e uma publicação chega como entrada nova. */
-function contentOps(op: PatchOp, state: SessionState, prevState: SessionState | undefined): PatchOp[] {
+function contentOps(op: PatchOp, state: SessionState, prevState: SessionState | undefined, known: () => Set<string>): PatchOp[] {
   const [, root, id, ...rest] = op.path.split('/');
   if (root !== 'content') return [];
   if (id === undefined) {
     if (op.op === 'remove') return [op];
-    return [{ op: 'add', path: '/content', value: publishedCatalog(state.content) ?? {} }];
+    return [{ op: 'add', path: '/content', value: publishedCatalog(state.content, known()) ?? {} }];
   }
   const now = state.content?.[id];
   const before = prevState?.content?.[id];
+  // As criaturas também entram e saem por mudança de acesso ou detecção.
+  if (now?.kind === 'creature' || before?.kind === 'creature') return [];
   const visibleNow = now?.status === 'published';
   if (rest.length > 0) return visibleNow && before?.status === 'published' ? [op] : visibleNow ? [{ op: 'add', path: `/content/${id}`, value: now }] : [];
   if (visibleNow) return [{ op: 'add', path: `/content/${id}`, value: now }];
   return before?.status === 'published' ? [{ op: 'remove', path: `/content/${id}` }] : [];
+}
+
+function visibleStoredNpc(npc: Token | undefined, viewer: Viewer): Token | undefined {
+  if (!npc || npc.hidden || !canReadNpc(npc, viewer.playerId)) return undefined;
+  return redactToken(npc, viewer);
+}
+
+function visibleSheets(state: SessionState, viewer: Viewer) {
+  return Object.fromEntries(Object.entries(state.campaignSheets ?? {}).filter(([, sheet]) => canReadSheet(sheet, viewer.playerId)));
 }
 
 function ownSheetPreferences(state: SessionState, playerId: string): NonNullable<SessionState['sheetPreferences']> {
@@ -1110,7 +1148,7 @@ export function projectChatPage(state: SessionState, viewer: Viewer, chat: ChatE
       precise.set(id, visible);
     }
     return visible;
-  }, id => state.characters[id]?.ownerId === viewer.playerId, id => state.chat.findLast(source => source.id === id)));
+  }, id => canUseSheet(state.characters[id], viewer.playerId), id => state.chat.findLast(source => source.id === id)));
 }
 
 export function viewOf(
@@ -1142,15 +1180,20 @@ export function viewOf(
   const publicState = { ...state };
   const prompt = rollPrompt(state, viewer.playerId);
   if (prompt) publicState.rollRequest = prompt; else delete publicState.rollRequest;
-  const content = publishedCatalog(state.content);
+  const content = publishedCatalog(state.content, knownCreatures(state, viewer, id => detections.get(id)?.level === DETECTION_LEVELS.PRECISE));
   if (content) publicState.content = content; else delete publicState.content;
+  if (state.storedNpcs) publicState.storedNpcs = Object.fromEntries(Object.entries(state.storedNpcs).flatMap(([id, npc]) => {
+    const visible = visibleStoredNpc(npc, viewer);
+    return visible ? [[id, visible]] : [];
+  }));
+  if (state.campaignSheets) publicState.campaignSheets = visibleSheets(state, viewer);
   delete publicState.rollTables;
   delete publicState.monsterEnvironments;
   return {
     ...publicState,
     ...(tray ? { pendingTrayRolls: tray } : {}),
     chat: chat.map((e) => redactEntry(e, viewer, state.tokens, id => detections.get(id)?.level === DETECTION_LEVELS.PRECISE,
-      id => state.characters[id]?.ownerId === viewer.playerId, id => state.chat.findLast(source => source.id === id))),
+      id => canUseSheet(state.characters[id], viewer.playerId), id => state.chat.findLast(source => source.id === id))),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state, (tokenId) => detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE)])),
     tokens: visibleTokens,
     characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
@@ -1221,7 +1264,7 @@ function combatQueuesFor(
       pendingAttacks[id] = attack;
     } else if (
       detected === DETECTION_LEVELS.IMPRECISE &&
-      (attack.authorId === viewer.playerId || state.characters[attack.characterId]?.ownerId === viewer.playerId)
+      (attack.authorId === viewer.playerId || canUseSheet(state.characters[attack.characterId], viewer.playerId))
     ) {
       // O jogador ainda decide a inspiração contra o sinal impreciso que já vê no mapa.
       pendingAttacks[id] = { ...attack, targetName: UNKNOWN_ACTOR, roll: { ...attack.roll, notes: [] } };
@@ -1242,7 +1285,7 @@ function combatQueuesFor(
     if (!precise(save.targetTokenId)) continue;
     const privateSource = !seesRoll(save.entryId) || (save.impose !== undefined && !precise(save.impose.actorTokenId)) ||
       (save.item?.until !== undefined && !precise(save.item.until.tokenId));
-    if (privateSource && state.characters[pending.characterId]?.ownerId !== viewer.playerId) continue;
+    if (privateSource && !canUseSheet(state.characters[pending.characterId], viewer.playerId)) continue;
     // A decisão usa só o UUID pendente. As consequências completas ficam no Host.
     const label = privateSource ? 'Salvaguarda' : pending.label;
     pendingInspirations[id] = {
@@ -1352,6 +1395,7 @@ export function opsFor(
   const replacesTokens = projectedOps.some(op => op.path === '/tokens' && op.op !== 'remove');
   let projectedTokenCollection = false;
   const projectedJournals = new Set<string>();
+  const knownAfter = () => knownCreatures(state, viewer, id => getDetAfter(id).level === DETECTION_LEVELS.PRECISE);
   const filtered = projectedOps.flatMap((op): PatchOp[] => {
     if (op.path === '/rollRequest' || op.path.startsWith('/rollRequest/')) {
       const before = prevState && rollPrompt(prevState, viewer.playerId);
@@ -1365,8 +1409,30 @@ export function opsFor(
     if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
     if (op.path === '/mapEffects') return [];
     if (op.path === '/monsterEnvironments' || op.path.startsWith('/monsterEnvironments/')) return [];
+    if (op.path === '/storedNpcs') {
+      const visible = Object.entries(state.storedNpcs ?? {}).flatMap(([id, npc]) => {
+        const projected = visibleStoredNpc(npc, viewer);
+        return projected ? [[id, projected]] : [];
+      });
+      return [{ op: 'add', path: '/storedNpcs', value: Object.fromEntries(visible) }];
+    }
+    if (op.path.startsWith('/storedNpcs/')) {
+      const id = op.path.split('/')[2] ?? '';
+      const next = visibleStoredNpc(state.storedNpcs?.[id], viewer);
+      if (next) return [{ op: 'add', path: toPointer('storedNpcs', id), value: next }];
+      return visibleStoredNpc(prevState?.storedNpcs?.[id], viewer) ? [{ op: 'remove', path: toPointer('storedNpcs', id) }] : [];
+    }
+    if (op.path === '/campaignSheets') {
+      return [{ op: 'add', path: '/campaignSheets', value: visibleSheets(state, viewer) }];
+    }
+    if (op.path.startsWith('/campaignSheets/')) {
+      const id = op.path.split('/')[2] ?? '';
+      const next = state.campaignSheets?.[id];
+      if (next && canReadSheet(next, viewer.playerId)) return [{ op: 'add', path: toPointer('campaignSheets', id), value: next }];
+      return canReadSheet(prevState?.campaignSheets?.[id], viewer.playerId) ? [{ op: 'remove', path: toPointer('campaignSheets', id) }] : [];
+    }
     if (op.path === '/rollTables' || op.path.startsWith('/rollTables/')) return [];
-    if (op.path === '/content' || op.path.startsWith('/content/')) return contentOps(op, state, prevState);
+    if (op.path === '/content' || op.path.startsWith('/content/')) return contentOps(op, state, prevState, knownAfter);
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
       return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];
@@ -1379,11 +1445,11 @@ export function opsFor(
         return character ? [{ ...op, value: redactCharacterNotes(character, viewer) }] : [];
       }
       if (field === 'biography' || field?.startsWith('biography/')) {
-        return character?.ownerId === viewer.playerId ? [op] : [];
+        return canReadSheet(character, viewer.playerId) ? [op] : [];
       }
       if (field === 'journal' || field?.startsWith('journal/')) {
         if (!character) return [];
-        if (character.ownerId === viewer.playerId) return [op];
+        if (canReadSheet(character, viewer.playerId)) return [op];
         if (projectedJournals.has(character.id)) return [];
         projectedJournals.add(character.id);
         const after = redactCharacterNotes(character, viewer).journal;
@@ -1392,6 +1458,8 @@ export function opsFor(
         // Sem estado anterior, mantém o fallback de lista pública.
         return journalOps(character.id, before, after);
       }
+      if (field && !canReadSheet(character, viewer.playerId) &&
+        !/^(name|portrait|conditions|deathSaves|concentration|form)(?:\/|$)/.test(field)) return [];
     }
     // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.
     if (prevState && (op.path === '/combat' || op.path === '/targets' || op.path.startsWith('/targets/'))) return [];
@@ -1401,7 +1469,7 @@ export function opsFor(
     if (op.op === 'add' && op.path.startsWith('/chat/')) {
       const entry = ChatEntrySchema.safeParse(op.value);
       return [entry.success ? { ...op, value: redactEntry(entry.data, viewer, state.tokens, id => getDetAfter(id).level === DETECTION_LEVELS.PRECISE,
-        id => state.characters[id]?.ownerId === viewer.playerId, id => state.chat.findLast(source => source.id === id)) } : op];
+        id => canUseSheet(state.characters[id], viewer.playerId), id => state.chat.findLast(source => source.id === id)) } : op];
     }
     if (op.path === '/combat' && op.op !== 'remove') {
       const combat = CombatSchema.nullable().safeParse(op.value);
@@ -1506,6 +1574,24 @@ export function opsFor(
     return [op];
   });
 
+  if (!ops.some(op => op.path === '/content') && (prevState?.tokens !== state.tokens ||
+    prevState.characters !== state.characters || prevState.content !== state.content || prevState.maps !== state.maps ||
+    prevState.storedNpcs !== state.storedNpcs)) {
+    const ids = new Set([...Object.keys(prevState?.content ?? {}), ...Object.keys(state.content ?? {})]);
+    let before: Set<string> | undefined;
+    let after: Set<string> | undefined;
+    for (const id of ids) {
+      const old = prevState?.content?.[id];
+      const next = state.content?.[id];
+      if (old?.kind !== 'creature' && next?.kind !== 'creature') continue;
+      before ??= prevState ? knownCreatures(prevState, viewer, key => getDetBefore(key).level === DETECTION_LEVELS.PRECISE) : new Set();
+      after ??= knownAfter();
+      const had = old?.status === 'published' && before.has(old.definition.id);
+      const has = next?.status === 'published' && after.has(next.definition.id);
+      if (has && (!had || next !== old)) filtered.push({ op: 'add', path: toPointer('content', id), value: next });
+      if (!has && had) filtered.push({ op: 'remove', path: toPointer('content', id) });
+    }
+  }
   if (ops.some((op) => op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/'))) {
     const after = ownSheetPreferences(state, viewer.playerId);
     if (!prevState || JSON.stringify(ownSheetPreferences(prevState, viewer.playerId)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/sheetPreferences', value: after });
@@ -1576,7 +1662,7 @@ export function opsFor(
     }
   }
   if (chatVisibilityChanged || ops.some(op => /^\/characters(?:\/[^/]+(?:\/ownerId)?|)$/.test(op.path)
-    && Object.values(prevState.characters).some(character => character.ownerId !== state.characters[character.id]?.ownerId))) {
+    && Object.values(prevState.characters).some(character => canUseSheet(character, viewer.playerId) !== canUseSheet(state.characters[character.id], viewer.playerId)))) {
     if (prevState.chat.length > CHAT_WINDOW) onChatViewChanged?.();
     // Replace only older entries still in the current network window. The path uses an absolute chat index.
     // Paginated history is fetched again so transitions don't send the full log or replay animations.
@@ -1584,7 +1670,7 @@ export function opsFor(
     const end = Math.min(prevState.chat.length, state.chat.length);
     const project = (entry: ChatEntry, s: SessionState, detect: (id: string) => TargetDetectionResult): ChatEntry =>
       redactEntry(entry, viewer, s.tokens, id => detect(id).level === DETECTION_LEVELS.PRECISE,
-        id => s.characters[id]?.ownerId === viewer.playerId, id => s.chat.findLast(source => source.id === id));
+        id => canUseSheet(s.characters[id], viewer.playerId), id => s.chat.findLast(source => source.id === id));
     for (let index = start; index < end; index += 1) {
       const before = prevState.chat[index];
       const after = state.chat[index];

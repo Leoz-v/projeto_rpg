@@ -157,7 +157,7 @@ function windowLabel(view: TableView, spec: TidyWindowSpec): string | undefined 
   switch (spec.kind) {
     case 'character': return state.characters[spec.characterId]?.name;
     case 'npc': {
-      const token = state.tokens[spec.tokenId];
+      const token = state.tokens[spec.tokenId] ?? state.storedNpcs?.[spec.tokenId];
       return token && canInspectToken(view, token) ? token.name : undefined;
     }
     case 'creature-reference': return view.info.role === 'gm' ? spec.name : undefined;
@@ -430,7 +430,7 @@ export function TidyWindowLayer({
           );
         }
 
-        const token = view.state.tokens[win.spec.tokenId];
+        const token = view.state.tokens[win.spec.tokenId] ?? view.state.storedNpcs?.[win.spec.tokenId];
         if (!token || !canInspectToken(view, token)) return null;
         if (!canOpenFullNpc(view, token)) {
           return frame(token.name, <TidyActorLimitedSheet floating actor={limitedToken(token)} onClose={close} />);

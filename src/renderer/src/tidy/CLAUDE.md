@@ -11,6 +11,8 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 
 ## Fichas de NPC
 
+- A leitura autorizada apresenta o bloco, as anotações e o inventário, sem controles de jogo. A busca no compêndio fica reservada ao mestre (nota 0404).
+
 - **Edição do bloco de NPC:** a ficha React usa o bloqueio de edição da Quadrone; o mestre salva uma variante publicada da campanha vinculada apenas ao token selecionado, fora de combate, sem alterar a definição original nem o estado de combate da instância (nota 0274). Biografias públicas são separadas das privadas e seguem a identificação precisa do NPC (nota 0281). Diário paginado usa o editor React compartilhado, com revisões, ordem e visibilidade por página (nota 0282). Salvaguardas e perícias preservam totais publicados; treinamento e atributos de perícias são declarados no bloco (notas 0279 e 0286). Ferramentas usam treinamento declarado ou inventário da instância e testes autorizados pelo Host (nota 0287).
 - **Grimório de NPC:** usa a mesma apresentação de catálogo e tabelas React da ficha de personagem, com usos, CD, bônus, círculo e ações do bloco; sem espaços ou preparação fictícios (nota 0275).
 - **Cabeçalho de NPC:** proficiência e XP do bloco; CA, deslocamentos e sentidos efetivos do token pelo Host; descanso, retrato independente da ficha (modo Token usa a imagem do mapa, nota 0280) e PV individuais (máximo efetivo com ajuste temporário separado, nota 0283) e Dados de Vida do bloco no descanso curto (nota 0284) e concentração autorizados pelo Host; salvaguardas contra a morte e lealdade manual opcional (privada ao mestre) por token para PdMs importantes (nota 0276).

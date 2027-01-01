@@ -15,7 +15,7 @@ const tools = {
 
 export type TableTool = keyof typeof tools;
 const gmTools: TableTool[] = ['sheets', 'maps', 'tokens', 'encounters', 'journey', 'catalog', 'options', 'session'];
-const playerTools: TableTool[] = ['sheets', 'catalog', 'options', 'session'];
+const playerTools: TableTool[] = ['sheets', 'options', 'session'];
 
 interface ToolProps {
   tool: TableTool | null;

@@ -1,20 +1,23 @@
+import { canReadSheet, canReadNpc } from '../../../shared/sheet-access';
 import type { TableView } from '../../../shared/ipc';
 import type { SessionCharacter, Token } from '../../../shared/protocol';
 import type { TidyActorLimitedData } from '../tidy';
 
-/** A ficha completa exige propriedade do personagem (ou papel de mestre). */
+/** A ficha completa exige leitura do personagem (ou papel de mestre). */
 export function canOpenFullCharacter(view: TableView, character: SessionCharacter): boolean {
-  return view.info.role === 'gm' || character.ownerId === view.info.playerId;
+  return view.info.role === 'gm' || canReadSheet(character, view.info.playerId);
 }
 
 /** Não abrir fichas a partir de uma detecção imprecisa ou de um token fora da visão. */
 export function canInspectToken(view: TableView, token: Token): boolean {
-  return view.info.role === 'gm' || (!token.hidden && token.detectionLevel !== 'imprecise' && token.mapId === view.state.activeMapId);
+  if (view.info.role === 'gm') return true;
+  if (token.hidden || token.detectionLevel === 'imprecise') return false;
+  return token.mapId === view.state.activeMapId || (!!token.monsterId && canReadNpc(token, view.info.playerId));
 }
 
 export function canOpenFullNpc(view: TableView, token: Token): boolean {
   return canInspectToken(view, token) && token.monsterId !== null &&
-    (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId));
+    (view.info.role === 'gm' || canReadNpc(token, view.info.playerId));
 }
 
 /** Somente dados públicos já presentes no estado filtrado; sem consulta ao compêndio. */

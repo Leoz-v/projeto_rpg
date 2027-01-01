@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../shared/sheet-access';
 import { spaceSquares } from 'rules-engine';
 import {
   extractPropLightsFrom3dMapDocument,
@@ -46,7 +47,7 @@ function canManageLight(ctx: SessionContext, light: MapLightSource, playerId: st
   if (light.spell) {
     if ('characterId' in light.spell) {
       const ch = ctx.current.characters[light.spell.characterId];
-      if (ch && ch.ownerId === playerId) return true;
+      if (ch && canUseSheet(ch, playerId)) return true;
     } else {
       const token = ctx.current.tokens[light.spell.tokenId];
       if (token && ctx.controls(playerId, token)) return true;

@@ -4,13 +4,14 @@ import { BackgroundSchema, CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import {
-  ContentPayloadSchema, EditableContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
+  applyPatch, ContentPayloadSchema, EditableContentPayloadSchema, ContentRecordSchema, IntentSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
   type ContentPayload, type SessionCharacter, type SessionState, SessionStateSchema,
 } from '../../shared/protocol';
 import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
 import { makeToken } from '../../shared/protocol/test-fixtures';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
+import { browseCompendium } from '../compendium-browser';
 import { npcDefenseView, presentMonsterBlock } from '../compendium';
 import { npcRollPreviews } from './npc-rolls';
 import { contentReferenceProblem } from './content';
@@ -542,9 +543,44 @@ describe('NPC sheet creature variants', () => {
     expect(session.state.tokens[first.id]).toEqual({ ...first, name: 'Chefe', monsterId: variant.definition.id });
     expect(session.state.tokens[second.id]).toEqual(second);
     expect(source.ac).not.toBe(19);
+    expect(variant.npcId).toBe(first.id);
+    const page = browseCompendium(compendium, session.state.content, { query: 'Chefe', category: 'all', source: 'all', page: 0 });
+    expect(page.entries.some(e => e.id === variant.definition.id)).toBe(false);
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
     expect(applied(session.handle(GM.playerId, intent))).toBe(false);
     expect(records()).toHaveLength(1);
+  });
+
+  it('keeps local naming and edits off the map, then removes the private block with its sheet', () => {
+    const { session, records, first, second, source, intent } = setup();
+    expect(applied(session.handle(GM.playerId, { kind: 'token.remove', data: { tokenId: first.id } }))).toBe(true);
+    const change = session.handle(GM.playerId, { ...intent, data: { ...intent.data, definition: { ...source, ac: 17 } } });
+    expect(applied(change)).toBe(true);
+    expect(session.state.storedNpcs?.[first.id]).toMatchObject({ name: first.name, monsterId: records()[0]?.definition.id });
+    expect(session.state.tokens[first.id]).toBeUndefined();
+    expect(session.state.tokens[second.id]).toEqual(second);
+    const before = session.viewFor(ANA.playerId);
+    expect(publishedContent(before.content)).toHaveLength(1);
+    const removed = session.handle(GM.playerId, { kind: 'sheet.remove', data: { id: first.id } });
+    if (!removed.change) throw new Error('Sheet not removed');
+    expect(records()).toHaveLength(0);
+    expect(applyPatch(before, session.patchFor(removed.change, ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+  });
+
+  it('projects a private campaign variant only while the player can read that NPC', () => {
+    const { session, first, intent } = setup();
+    session.handle(GM.playerId, intent);
+    let view = session.viewFor(ANA.playerId);
+    expect(publishedContent(view.content)).toHaveLength(1);
+    for (const readerIds of [[], [ANA.playerId], []]) {
+      const outcome = session.handle(GM.playerId, { kind: 'sheet.access', data: {
+        id: first.id, type: 'npc', ownerId: GM.playerId, readerIds, editorIds: [], folder: null,
+      } });
+      if (!outcome.change) throw new Error('Access update failed');
+      view = applyPatch(view, session.patchFor(outcome.change, ANA.playerId).ops);
+      expect(view).toEqual(session.viewFor(ANA.playerId));
+      expect(publishedContent(view.content)).toHaveLength(readerIds.length);
+    }
   });
 
   it('publishes explicit saving throw proficiency without inferring legacy totals', () => {
@@ -687,7 +723,9 @@ describe('NPC sheet creature variants', () => {
       tokenId: first.id, expectedMonsterId: record.definition.id, expectedRevision: 1,
       definition: { ...record.definition, ac: 20 },
     } };
-    expect(applied(session.handle(GM.playerId, { kind: 'content.update', data: { id: record.id, expectedRevision: 1, content: { kind: 'creature', definition: { ...record.definition, ac: 17 } } } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.update', data: { id: record.id, expectedRevision: 1, content: { kind: 'creature', definition: { ...record.definition, ac: 17 } } } }))).toBe(false);
+    expect(applied(session.handle(GM.playerId, next))).toBe(true);
+    expect(records()[0]?.revision).toBe(2);
     expect(applied(session.handle(GM.playerId, next))).toBe(false);
     expect(records()).toHaveLength(1);
   });

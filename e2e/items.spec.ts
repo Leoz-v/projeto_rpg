@@ -48,7 +48,7 @@ async function createBard(gm: Person): Promise<string> {
 }
 
 async function openInventory(player: Person, name: string) {
-  await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name }).click();
+  await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name, exact: true }).click();
   await player.page.getByRole('tab', { name: 'Inventário' }).click();
   return player.page.locator('.tidy-tab[data-tab="inventory"]');
 }
@@ -673,10 +673,10 @@ test('Stunning Strike: the Monk punches from the sheet and uses it on the hit, f
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.resourcesSpent['focus_points']).toBe(1);
 });
 
-test('a spell scroll: the player picks the spell when adding it and reads it', async ({ table: { gm, player } }) => {
+test('a spell scroll: the GM grants the item and the player reads it', async ({ table: { gm, player } }) => {
   await createCharacter(player, 'elf-wizard-7', 'Lia');
-  const inventory = await openInventory(player, 'Lia');
-  await player.page.getByRole('button', { name: 'Alternar para Modo Edição', exact: true }).click();
+  const inventory = await openInventory(gm, 'Lia');
+  await gm.page.getByRole('button', { name: 'Alternar para Modo Edição', exact: true }).click();
   const drawer = inventory.getByRole('button', { name: 'Adicionar item do compêndio', exact: true });
   await drawer.click();
   await inventory.getByRole('searchbox', { name: 'Adicionar item do compêndio', exact: true }).fill('spell scroll');
@@ -687,7 +687,8 @@ test('a spell scroll: the player picks the spell when adding it and reads it', a
   await drawer.click();
   await expect(drawer).toHaveAttribute('aria-expanded', 'false');
 
-  const scroll = tidyRow(inventory, 'Spell Scroll (Level 3): Fireball');
+  const playerInventory = await openInventory(player, 'Lia');
+  const scroll = tidyRow(playerInventory, 'Spell Scroll (Level 3): Fireball');
   await scroll.getByRole('button', { name: 'ler', exact: true }).click();
   await expect(scroll).toHaveCount(0);
   await expect(chat(gm)).toContainText('Fireball');
@@ -780,12 +781,7 @@ test('Cutting Words: the Bard cuts the damage of an enemy roll from the chat, be
 });
 
 test('GM creates, edits and publishes a homebrew item through the Tidy sheet', async ({ table: { gm, player } }) => {
-  await openTool(player, 'Compêndio');
-  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
-  const publishedPack = library.getByRole('button', { name: 'Abrir pacote: Itens publicados' });
-  await expect(publishedPack).toContainText('0 entradas');
-  await publishedPack.click();
-  await expect(library.getByText('Nenhum item foi publicado nesta campanha.')).toBeVisible();
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
   await expect(player.page.getByRole('button', { name: 'Homebrew', exact: true })).toHaveCount(0);
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
@@ -799,7 +795,6 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   const catalog = homebrewWin.getByRole('region', { name: 'Itens', exact: true });
   await expect(catalog.getByText('Corda de teste', { exact: true })).toBeVisible();
   await expect(player.page.getByRole('dialog', { name: 'Homebrew', exact: true })).toHaveCount(0);
-  await expect(library.getByText('Nenhum item foi publicado nesta campanha.')).toBeVisible();
   await catalog.getByRole('button', { name: 'Editar ficha: Corda de teste' }).click();
   const sheet = gm.page.getByRole('dialog', { name: 'Corda de teste', exact: true });
   await expect(sheet.getByLabel('Nome do item')).toBeVisible();
@@ -812,12 +807,8 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await catalog.getByRole('button', { name: 'Publicar: Corda revisada' }).click();
   await confirm(gm, 'Publicar');
   await expect.poll(async () => publishedItem0(await stateOf(player))?.definition.name).toBe('Corda revisada');
-  await expect(library.getByText('Corda revisada', { exact: true })).toBeVisible();
-  await library.getByRole('button', { name: 'Pacotes', exact: true }).click();
-  await expect(publishedPack).toContainText('1 entrada');
-  await publishedPack.click();
   const result = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda revisada'));
-  expect(result).toMatchObject({ ok: true, value: [{ name: 'Corda revisada' }] });
+  expect(result).toEqual({ ok: true, value: [] });
   await catalog.getByRole('button', { name: 'Ver ficha: Corda revisada' }).click();
   await expect(gm.page.getByRole('dialog', { name: 'Corda revisada', exact: true }).getByTitle('Alternar para Modo Edição')).toHaveCount(0);
   await gm.page.getByRole('dialog', { name: 'Corda revisada', exact: true }).getByRole('button', { name: 'Fechar ficha' }).click();
@@ -831,10 +822,8 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await expect.poll(async () => publishedItem0(await stateOf(player))).toMatchObject({ revision: 3, definition: { name: 'Corda final' } });
   await expect(revised.getByRole('button', { name: 'Salvar', exact:true })).toBeDisabled();
   await revised.getByRole('button', { name: 'Fechar ficha' }).click();
-  await expect(library.getByText('Corda final', { exact: true })).toBeVisible();
-  await expect(library.getByText('Corda revisada', { exact: true })).toHaveCount(0);
   const updated = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda final'));
-  expect(updated).toMatchObject({ ok: true, value: [{ name: 'Corda final' }] });
+  expect(updated).toEqual({ ok: true, value: [] });
   await catalog.getByRole('button', { name: 'Copiar para rascunho: Corda final' }).click();
   await confirm(gm, 'Copiar');
   await expect.poll(async () => itemDrafts0(await stateOf(gm))).toMatchObject({ revision: 1, definition: { name: 'Corda final' } });

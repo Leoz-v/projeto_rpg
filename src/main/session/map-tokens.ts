@@ -162,8 +162,11 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
 }
 
 export function updateToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.update'>): PatchOp[] {
-  const token = ctx.token(data.tokenId);
+  const { root, token } = ctx.npcSheet(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+  if (root === 'storedNpcs' && (data.rotation !== undefined || data.elevation !== undefined || data.look !== undefined || data.miniature !== undefined)) {
+    throw violation('Coloque o NPC no mapa para ajustar o token.');
+  }
   const ops: PatchOp[] = [];
   if (data.image !== undefined || data.npcPortrait !== undefined) {
     if (role !== 'gm' || token.characterId !== null || token.monsterId === null || token.form || token.shift || token.summon) {
@@ -178,9 +181,13 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
       const bytes = ctx.deps.readAsset?.(image);
       if (!bytes || !sniffImageMime(bytes)) throw violation('Imagem inválida no Host');
     }
-    if (data.image !== undefined && data.image !== token.image) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'image'), value: data.image });
+    // Um token sem arte acompanha o retrato até ganhar uma imagem própria.
+    // Em fichas antigas, npcPortrait ausente pode significar arte exclusiva do mapa.
+    const followsPortrait = token.image === null || token.image === token.npcPortrait;
+    const mapImage = data.image !== undefined ? data.image : followsPortrait ? data.npcPortrait : undefined;
+    if (mapImage !== undefined && mapImage !== token.image) ops.push({ op: 'replace', path: toPointer(root, token.id, 'image'), value: mapImage });
     if (data.npcPortrait !== undefined && data.npcPortrait !== token.npcPortrait) {
-      ops.push({ op: token.npcPortrait === undefined ? 'add' : 'replace', path: toPointer('tokens', token.id, 'npcPortrait'), value: data.npcPortrait });
+      ops.push({ op: token.npcPortrait === undefined ? 'add' : 'replace', path: toPointer(root, token.id, 'npcPortrait'), value: data.npcPortrait });
     }
   }
   if (data.look !== undefined) {
@@ -440,10 +447,19 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
   ctx.requireInside(map, data.position, data.size);
   if (data.monsterId !== undefined && !ctx.deps.monsterExists(data.monsterId)) throw violation('Monstro não encontrado no compêndio');
   ctx.requireAsset(data.image);
-  const ownerIds = [...new Set(data.ownerIds ?? [])];
+  let ownerIds = [...new Set(data.ownerIds ?? [])];
   if (ownerIds.some((id) => ctx.current.players[id] === undefined)) throw violation('Dono do token não está na mesa');
   const linkedCharacter = data.characterId !== undefined ? ctx.current.characters[data.characterId] : undefined;
   if (data.characterId !== undefined && linkedCharacter === undefined) throw violation('Personagem não encontrado');
+  if (linkedCharacter && linkedCharacter.editorIds !== undefined) {
+    ownerIds = [linkedCharacter.ownerId, ...linkedCharacter.editorIds];
+  }
+  const token = buildToken(ctx, data, ownerIds, hidden, summon);
+  return { token, ops: placeTokenOps(ctx, token) };
+}
+
+export function buildToken(ctx: SessionContext, data: IntentData<'token.create'>, ownerIds: string[], hidden: boolean, summon: TokenSummon | null): Token {
+  const linkedCharacter = data.characterId ? ctx.current.characters[data.characterId] : undefined;
   // PV próprios só para tokens que não são personagem: os informados, ou a média do monstro.
   const hpMax = data.characterId !== undefined ? undefined : (data.hpMax ?? (data.monsterId !== undefined ? ctx.deps.monsterHpMax(data.monsterId) : undefined));
   const id = ctx.deps.newId();
@@ -497,11 +513,18 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     underwater: false,
     resized: null,
   };
+  return token;
+}
+
+export function placeTokenOps(ctx: SessionContext, token: Token): PatchOp[] {
+  const { ownerIds } = token;
+  const map = ctx.map(token.mapId);
+  ctx.requireInside(map, token.position, token.size);
   const ops: PatchOp[] = [{ op: 'add', path: toPointer('tokens', token.id), value: token }];
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;
   const targetOwners = charOwner !== undefined && !ownerIds.includes(charOwner) ? [...ownerIds, charOwner] : ownerIds;
   ops.push(...recordExploredOps(ctx, map, [...Object.values(ctx.current.tokens), token], targetOwners.length > 0 ? targetOwners : [token.id]));
-  return { token, ops };
+  return ops;
 }
 
 /**

@@ -55,7 +55,7 @@ export function InventoryTab({ ctx }: { ctx: TidyCharacterContext }) {
           <TooltipButton type="button" className={`button button-secondary button-toggle${filter === 'equipped' ? ' active' : ''}`} aria-label="Equipados" title="Equipados" data-filter-text="Equipados" data-filter-abbr="Equip." aria-pressed={filter === 'equipped'} onClick={() => setFilter(value => value === 'equipped' ? 'all' : 'equipped')}>Equipados</TooltipButton>
           <TooltipButton type="button" className={`button button-secondary button-toggle${filter === 'attuned' ? ' active' : ''}`} aria-label="Sintonizados" title="Sintonizados" data-filter-text="Sintonizados" data-filter-abbr="Sint." aria-pressed={filter === 'attuned'} onClick={() => setFilter(value => value === 'attuned' ? 'all' : 'attuned')}>Sintonizados</TooltipButton>
         </div>
-        {controls.canConfigure && <TooltipButton type="button" className="button button-icon-only button-secondary" aria-label="Adicionar item do compêndio" aria-expanded={showAddDrawer} onClick={toggleDrawer}><i className="fas fa-book-atlas" /></TooltipButton>}
+        {controls.canConfigure && <TooltipButton type="button" className="button button-icon-only button-secondary" aria-label={ctx.isGm ? 'Adicionar item do compêndio' : 'Gerenciar inventário'} aria-expanded={showAddDrawer} onClick={toggleDrawer}><i className="fas fa-book-atlas" /></TooltipButton>}
       </ItemsActionBar>
 
       <div className="tab-content">
@@ -79,7 +79,7 @@ export function InventoryTab({ ctx }: { ctx: TidyCharacterContext }) {
             ...sections.map(section => ({key:section.key, content:<InventoryTables ctx={ctx} controls={controls} sections={[section]} onInspect={inspector.inspect} />})),
             ...(containers.length ? [{key:'containers:root',content:<InlineContainerTables ctx={ctx} controls={controls} nodes={containers} />}] : []),
           ]).map(section => <Fragment key={section.key}>{section.content}</Fragment>)}
-          {!sectionKeys.length && <div className="empty-state-container">{sheet.inventory.length === 0 && !sheet.containers?.length ? (controls.canConfigure ? 'O inventário está vazio. Use Adicionar item para buscar no compêndio.' : 'O inventário está vazio.') : 'Nenhum item corresponde à busca.'}</div>}
+          {!sectionKeys.length && <div className="empty-state-container">{sheet.inventory.length === 0 && !sheet.containers?.length ? (ctx.isGm && controls.canConfigure ? 'O inventário está vazio. Use Adicionar item para buscar no compêndio.' : 'O inventário está vazio.') : 'Nenhum item corresponde à busca.'}</div>}
         </div>
         {inspector.sheet}
         <ActorInventoryFooter ctx={ctx} variant="inline" draft={currencyDraft} setDraft={setCurrencyDraft} />

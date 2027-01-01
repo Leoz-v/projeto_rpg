@@ -7,6 +7,8 @@ Complementa o [`CLAUDE.md`](../../CLAUDE.md) da raiz. Fichas, homebrew, editor 3
 
 ## Interface
 
+- **Fichas da campanha (0404)** A engrenagem administra pasta, dono e compartilhamento de personagens, NPCs, itens e magias. Somente o mestre abre o Compêndio e copia entradas para Fichas.
+
 - Uso do carrossel de turnos: [`carrossel-de-combate.md`](../../docs/carrossel-de-combate.md).
 - A capa do lobby usa componentes locais do React Bits em `src/renderer/src/components/react-bits/`. O registro em `components.json` usa as variantes TypeScript com CSS. O brilho e as brasas respeitam a preferência de movimento reduzido (nota 0382).
 - A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por papel e atividade independente. O React mantém os rascunhos e o perfil local guarda a largura dos painéis ([decisão 0216](../../docs/decisions/0216-interface-da-mesa.md)). A ordem dos turnos ocupa uma faixa sob o mapa, independente do chat ([decisão 0217](../../docs/decisions/0217-combate-independente-do-chat.md)). No chat, o React formata o texto compartilhado e distingue os autores e os resultados resolvidos pelo Host ([decisão 0218](../../docs/decisions/0218-apresentacao-do-chat.md)). Consulte o [guia de navegação e estilos](../../design/DESIGN.md).

@@ -1,3 +1,4 @@
+import { canUseSheet } from '../../../shared/sheet-access';
 import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetSelfInspiration } from 'rules-engine';
@@ -17,7 +18,7 @@ interface Viewer {
   role: Role;
 }
 
-const controls = (character: SessionCharacter | undefined, viewer: Viewer): boolean => character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
+const controls = (character: SessionCharacter | undefined, viewer: Viewer): boolean => character !== undefined && (viewer.role === 'gm' || canUseSheet(character, viewer.playerId));
 
 /** A rolagem que falhou, para saber o que ainda a muda: o 1 natural só se salva mudando o d20 (nota 0087). */
 interface Failed {

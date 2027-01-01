@@ -128,6 +128,6 @@ test('the GM previews effects in 3D view with depth obstacle and keeps playback 
 });
 
 test('players do not get the effect studio', async ({ table: { player } }) => {
-  await openTool(player, 'Compêndio');
+  await expect(player.page.locator('#tool-catalog, .compendium-panel')).toHaveCount(0);
   await expect(player.page.getByRole('button', { name: 'Estúdio de efeitos' })).toHaveCount(0);
 });
