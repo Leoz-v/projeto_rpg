@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import type { VttApi } from '../src/shared/ipc';
-import { expect, openTool, test } from './support/app';
+import { captureStep, expect, openTool, test } from './support/app';
 import { canvas, createMap, placeMonster, stateOf } from './support/map';
 
 test('GM shares campaign copies and revokes read access without exposing the library', async ({ table: { gm, player } }) => {
@@ -25,19 +25,29 @@ test('GM shares campaign copies and revokes read access without exposing the lib
   const reader = player.page.locator('.characters');
   const folder = reader.locator('.sheet-folder > summary').filter({ hasText: 'Torre' });
   await expect(directory.getByText('Goblin Warrior', { exact: true })).toBeVisible();
+  await expect(directory.getByRole('button', { name: 'Do compêndio' })).toHaveCount(0);
+  await expect(directory.getByLabel('Filtrar por pasta')).toHaveCount(0);
+  await captureStep(directory, 'campaign-directory.png');
   await expect(reader.getByText('Fireball')).toHaveCount(0);
   await expect(folder).toHaveCount(0);
   await directory.getByRole('button', { name: 'Organizar e compartilhar Fireball' }).click();
   await directory.getByLabel('Pasta', { exact: true }).fill('Torre');
   await directory.locator('.sheet-role select').selectOption('read');
   await directory.getByRole('button', { name: 'Salvar' }).click();
-  await folder.click();
+  await folder.focus();
+  await folder.press('Enter');
   await expect(reader.getByRole('button', { name: 'Fireball', exact: true })).toBeHidden();
   await folder.click();
   await reader.getByRole('button', { name: 'Fireball', exact: true }).click();
   const preview = player.page.getByRole('dialog', { name: 'Fireball', exact: true });
   await expect(preview).toBeVisible();
   await directory.getByRole('button', { name: 'Organizar e compartilhar Fireball' }).click();
+  await expect(directory.getByLabel('Pasta', { exact: true })).toBeFocused();
+  await captureStep(gm.page.locator('.tool-drawer'), 'campaign-access.png');
+  await gm.page.keyboard.press('Escape');
+  const settings = directory.getByRole('button', { name: 'Organizar e compartilhar Fireball' });
+  await expect(settings).toBeFocused();
+  await settings.press('Enter');
   await directory.locator('.sheet-role select').selectOption('none');
   await directory.getByRole('button', { name: 'Salvar' }).click();
   await expect(preview).toHaveCount(0);

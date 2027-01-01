@@ -356,23 +356,28 @@
 .sheet-section > summary .tag, .sheet-folder > summary .tag { float: right; }
 .sheet-folder { margin: 6px 0 0 4px; padding-left: 6px; border-left: 1px solid var(--border); }
 .sheet-folder > summary { cursor: pointer; padding: 6px 2px; overflow-wrap: anywhere; }
-.sheet-folder > summary .icon { color: var(--muted); vertical-align: middle; }
+.sheet-folder > summary .line-icon { color: var(--muted); vertical-align: middle; }
 .sheet-section .actor-button :is(small, strong) {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.sheet-filters {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.sheet-filters select { flex: 1; min-width: 110px; }
-.sheet-filters button { margin-left: auto; }
-.sheet-section .place-actor { flex: 0 0 auto; }
+.sheet-folder-filter { width: 100%; min-width: 0; margin-top: 6px; }
+.characters .directory-search input { flex: 1; min-width: 0; }
+.sheet-section .place-actor { flex: 0 0 32px; min-height: 34px; }
 .sheet-section .place-actor[aria-expanded="true"] { color: var(--accent); background: var(--raised); }
+.sheet-section .character-row:focus-within { background: var(--raised); }
+.sheet-section .actor-button:focus-visible, .sheet-section .place-actor:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sheet-settings :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+.sheet-settings .row { gap: 6px; }
+.sheet-settings .row button { padding: 7px; font-size: .92rem; }
+.sheet-settings .sheet-actions .danger { margin-left: auto; }
+.sheet-settings { scroll-margin-block: 8px; }
+.sheet-settings > label { display: grid; gap: 4px; }
+.sheet-settings > label > :is(input, textarea, select) { width: 100%; }
 .sheet-options .sheet-settings { width: 100%; min-width: 0; padding: 4px; }
 .sheet-settings fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 6px; }
 .sheet-settings .sheet-role {

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableView } from '../../../shared/ipc';
 import type { CampaignSheet, IntentData, SessionCharacter, Token } from '../../../shared/protocol';
@@ -20,9 +20,22 @@ export function entryOwner(entry: DirectoryEntry, view: TableView) {
     : entry.sheet.ownerId;
 }
 
+function useSheetForm() {
+  const ref = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const form = ref.current;
+    if (!form) return;
+    const field = form.querySelector<HTMLElement>('input, textarea');
+    field?.focus({ preventScroll: true });
+    form.scrollIntoView({ block: 'nearest' });
+  }, []);
+  return ref;
+}
+
 export function SheetSettings({ view, entry, folders, close }: {
   view: TableView; entry: DirectoryEntry; folders: string[]; close: () => void;
 }) {
+  const form = useSheetForm();
   const listId = useId();
   const { sheet, type } = entry;
   const [name, setName] = useState(sheet.name);
@@ -63,35 +76,36 @@ export function SheetSettings({ view, entry, folders, close }: {
     const message = await sendIntent({ kind: 'sheet.remove', data: { id: sheet.id } });
     if (message) setError(message); else close();
   }
-  return <form className="stack sheet-settings" onSubmit={event => { event.preventDefault(); void save(); }}>
+  return <form ref={form} className="stack sheet-settings" onSubmit={event => { event.preventDefault(); void save(); }}>
     {type === 'npc' && <label>Nome do NPC<input value={name} maxLength={100} onChange={e => { setName(e.target.value); }} /></label>}
     {unusedPortrait && <button type="button" className="secondary" disabled={busy} onClick={() => void applyPortrait()}>
       Usar retrato no token
     </button>}
-    <label>Pasta<input list={listId} maxLength={60} placeholder="Sem pasta · digite para criar" value={folder} onChange={e => { setFolder(e.target.value); }} /></label>
+    <label>Pasta<input list={listId} maxLength={60} placeholder="Digite para criar uma pasta" value={folder} onChange={e => { setFolder(e.target.value); }} /></label>
     <datalist id={listId}>{folders.map(f => <option key={f} value={f} />)}</datalist>
     <label>Dono da ficha<select value={owner} onChange={e => { setOwner(e.target.value); }}>
-      {players.map(([id, p]) => <option key={id} value={id}>{p.displayName}{p.role === 'gm' ? ' (mestre)' : ''}</option>)}
+      {players.map(([id, p]) => <option key={id} value={id}>{p.displayName}{p.role === 'gm' && p.displayName.toLocaleLowerCase('pt-BR') !== 'mestre' ? ' (mestre)' : ''}</option>)}
     </select></label>
     {members.length > 0 && <fieldset><legend>Compartilhar com</legend>
       {members.map(([id, p]) => <label className="sheet-role" key={id}><span>{p.displayName}</span>
-        <select value={roles[id]} onChange={e => { setRoles({ ...roles, [id]: e.target.value }); }}>
+        <select value={roles[id] ?? 'none'} onChange={e => { setRoles({ ...roles, [id]: e.target.value }); }}>
           <option value="none">Sem acesso</option><option value="read">Só leitura</option><option value="edit">Usar e editar</option>
         </select>
       </label>)}
     </fieldset>}
     {error && <p role="alert" className="error">{error}</p>}
-    <div className="row">
+    <div className="row sheet-actions">
       <button type="submit" disabled={busy || !name.trim()}>Salvar</button>
       <button className="secondary" type="button" onClick={close}>Cancelar</button>
       {(type === 'document' || (type === 'npc' && entry.stored)) &&
-        <button type="button" className="secondary danger" onClick={() => void remove()}>Excluir</button>}
+        <button type="button" className="secondary danger" disabled={busy} onClick={() => void remove()}>Excluir</button>}
     </div>
   </form>;
 }
 
 export function DocumentDetails({ sheet, view, close }: { sheet: CampaignSheet; view: TableView; close: () => void }) {
   const [name, setName] = useState(sheet.name);
+  const form = useSheetForm();
   const [notes, setNotes] = useState(sheet.notes);
   const [revision] = useState(sheet.revision);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +117,7 @@ export function DocumentDetails({ sheet, view, close }: { sheet: CampaignSheet; 
     setBusy(false);
     if (message) setError(message); else close();
   }
-  return <form className="stack sheet-settings" onSubmit={e => { e.preventDefault(); void save(); }}>
+  return <form ref={form} className="stack sheet-settings" onSubmit={e => { e.preventDefault(); void save(); }}>
     {editable && <label>Nome na campanha<input value={name} onChange={e => { setName(e.target.value); }} maxLength={100} /></label>}
     <label>Anotações da campanha<textarea rows={5} readOnly={!editable} value={editable ? notes : sheet.notes}
       maxLength={10000} onChange={e => { setNotes(e.target.value); }} /></label>
