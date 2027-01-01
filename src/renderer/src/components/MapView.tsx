@@ -17,7 +17,7 @@ import { isTokenDead, tokenHealth } from '../canvas/health';
 import { LoadingNotice } from './LoadingNotice';
 import { type BackgroundStatus, MapStage, type MapStageHandle, type RenderedMapBackground } from '../canvas/MapStage';
 import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
-import { playerColorHex, type TargetingSettings, type TargetPipEntry } from '../canvas/targeting';
+import type { TargetingSettings } from '../canvas/targeting';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
 import { cancelAreaPlacement, completeTeleportDraft, getAreaPlacement, startAreaPlacement, useAreaPlacement, type AreaPlacementRequest } from '../store/area-placement';
@@ -36,6 +36,7 @@ import { useMapEffects } from '../store/map-effects';
 import { MapEffectsMenu } from './MapEffectsMenu';
 import { recordFx, useCombatFx } from './use-combat-fx';
 import { useEffectTokens } from './use-effect-tokens';
+import { useOtherTargets } from './use-other-targets';
 import { useTeleportMist } from './use-teleport-mist';
 import { RouteControls } from './RouteControls';
 import { RulerOptionsBar } from './RulerControls';
@@ -67,6 +68,8 @@ interface Props {
   onTargetToken: (tokenId: string, shiftKey: boolean) => void;
   onTargetTemplate: (tokenIds: string[], shiftKey: boolean) => void;
   onClearTargets: () => void;
+  /** Por que o Host recusou a última marcação de alvo. */
+  targetRefused: string | null;
   onOpenSheet: (tokenId: string) => void;
   /** O palco pronto (2D ou 3D; `null` ao sair), para o painel do mestre saber o centro da tela. */
   onStage: (stage: MapStageHandle | null) => void;
@@ -154,13 +157,15 @@ interface Map2DProps {
   onTargetToken: (tokenId: string, shiftKey: boolean) => void;
   onTargetTemplate: (tokenIds: string[], shiftKey: boolean) => void;
   onClearTargets: () => void;
+  /** Por que o Host recusou a última marcação de alvo. */
+  targetRefused: string | null;
   onOpenSheet: (tokenId: string) => void;
   onStage: (stage: MapStageHandle | null) => void;
   onViewerModeChange: (mode: MapViewerMode) => void;
   onEdit3dMap?: ((map: GameMap) => void) | undefined;
 }
 
-function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
+function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, targetRefused, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
   const [background, setBackground] = useState<BackgroundStatus>('ready');
@@ -363,7 +368,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   const renderError =
     scene3dHash !== null && renderResult?.key === scene3dHash && 'error' in renderResult ? renderResult.error : null;
   const rendering3d = scene3dHash !== null && renderResult?.key !== scene3dHash;
-  const visibleError = error ?? renderError;
+  const visibleError = error ?? renderError ?? targetRefused;
 
   // Gabaritos de área no mapa (nota 0099): a geometria do motor, a partir do ponto e de quem conjura.
   const footprint = (tokenId: string | undefined) => {
@@ -387,32 +392,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
       }).filter((x): x is { shape: (typeof templateShapes)[number]; targetTokenIds: string[] } => x !== null),
     [mapTemplates, templateShapes],
   );
-  const otherTargets = useMemo(() => {
-    const byToken: Record<string, TargetPipEntry[]> = {};
-    const allTokens = Object.values(state.tokens);
-    const allChars = Object.values(state.characters);
-    for (const [playerId, ids] of Object.entries(state.targets)) {
-      if (playerId === info.playerId) continue;
-      const player = state.players[playerId];
-      if (!player) continue;
-      const ownedChar = allChars.find((c) => c.ownerId === playerId);
-      const ownedToken = allTokens.find((t) => t.ownerIds.includes(playerId) && t.image !== null);
-      const imageSha = targetingSettings.useTokenImage
-        ? (ownedToken?.image ?? ownedChar?.portrait ?? null)
-        : (ownedChar?.portrait ?? ownedToken?.image ?? null);
-      const entry: TargetPipEntry = {
-        playerId,
-        displayName: player.displayName,
-        color: playerColorHex(playerId),
-        imageSha,
-      };
-      for (const tokenId of ids) {
-        const list = byToken[tokenId] ?? (byToken[tokenId] = []);
-        list.push(entry);
-      }
-    }
-    return byToken;
-  }, [state.targets, state.players, state.tokens, state.characters, info.playerId, targetingSettings.useTokenImage]);
+  const otherTargets = useOtherTargets(state, info.playerId, targetingSettings.useTokenImage);
   useEffect(() => {
     if (teleportPlacement && map?.id !== teleportPlacement.mapId) {
       cancelAreaPlacement();
@@ -697,7 +677,7 @@ function Map2DView({ showGmLightIcons, toggleGmLightIcons, view, maxima, visionP
   );
 }
 
-export function MapView({ view, viewerMode, onViewerModeChange, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onEdit3dMap }: Props) {
+export function MapView({ view, viewerMode, onViewerModeChange, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, targetRefused, onOpenSheet, onStage, onEdit3dMap }: Props) {
   const { state, info } = view;
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const [showGmLightIcons, setShowGmLightIcons] = useState(true);
@@ -724,6 +704,7 @@ export function MapView({ view, viewerMode, onViewerModeChange, highlightId, sel
         onToggleTarget={onToggleTarget}
         onTargetToken={onTargetToken}
         onClearTargets={onClearTargets}
+        targetRefused={targetRefused}
         onOpenSheet={onOpenSheet}
         onStage={onStage}
         isGm={info.role === 'gm'}
@@ -749,6 +730,7 @@ export function MapView({ view, viewerMode, onViewerModeChange, highlightId, sel
       onTargetToken={onTargetToken}
       onTargetTemplate={onTargetTemplate}
       onClearTargets={onClearTargets}
+      targetRefused={targetRefused}
       onOpenSheet={onOpenSheet}
       onStage={onStage}
       onViewerModeChange={onViewerModeChange}
