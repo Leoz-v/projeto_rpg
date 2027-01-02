@@ -156,7 +156,7 @@ describe('NPC portrait token update', () => {
 });
 
 describe('token look', () => {
-  const look: TokenLook = { style: 'portrait', shape: 'square', frame: 'thin', color: '#336699', zoom: 150, offsetX: 10, offsetY: -20 };
+  const look: TokenLook = { style: 'portrait', shape: 'square', frame: 'thin', color: '#336699', zoom: 150, offsetX: 10, offsetY: -20, baseFinish: 'ice' };
 
   it('is changed by the GM or the owner, cleared with null, and seen by the table', () => {
     const { session, id } = setup();
@@ -186,6 +186,9 @@ describe('token look', () => {
     const parse = (patch: object) => IntentSchema.safeParse({ kind: 'token.update', data: { tokenId: randomUUID(), look: { ...look, ...patch } } }).success;
     expect(parse({})).toBe(true);
     expect(parse({ zoom: 10 })).toBe(false);
+    expect(parse({ baseFinish: undefined })).toBe(true);
+    expect(parse({ baseFinish: 'bronze' })).toBe(true);
+    expect(parse({ baseFinish: '../wood.png' })).toBe(false);
     expect(parse({ offsetX: 101 })).toBe(false);
     expect(parse({ color: 'red' })).toBe(false);
   });

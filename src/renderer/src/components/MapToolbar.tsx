@@ -43,7 +43,7 @@ export function MapToolbar({ tools, isGm, showRuler = true, targetCount, onClear
         if (!event.repeat) toggle('ruler');
       } else if (event.key === 'Escape') {
         onEscape?.();
-        if (active === 'ruler' || active === 'route' || active === 'pins') toggle(active);
+        if (active === 'ruler' || active === 'pins') toggle(active);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -80,13 +80,8 @@ export function MapToolbar({ tools, isGm, showRuler = true, targetCount, onClear
         </button>
       )}
       {showRuler && (
-        <button type="button" {...button('ruler')} aria-label="Régua" aria-keyshortcuts="R" title="Medir distância ou área de impacto (R)">
+        <button type="button" {...button('ruler')} aria-label="Régua" aria-keyshortcuts="R" title="Medir distância, planejar movimento ou medir uma área (R)">
           <Icon name="ruler" />
-        </button>
-      )}
-      {!camera && (
-        <button type="button" {...button('route')} aria-label="Planejar rota" title="Planejar rota do token selecionado">
-          <Icon name="map-pin" />
         </button>
       )}
       <button type="button" {...button('pins')} aria-label="Marcadores da cena" title="Marcadores da cena">

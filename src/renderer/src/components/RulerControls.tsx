@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { RulerOptions } from '../canvas/ruler';
 
 /**
@@ -8,10 +9,11 @@ import type { RulerOptions } from '../canvas/ruler';
 
 interface Props {
   options: RulerOptions;
+  children: ReactNode;
   onChange: (next: RulerOptions) => void;
 }
 
-export function RulerOptionsBar({ options, onChange }: Props) {
+export function RulerOptionsBar({ options, onChange, children }: Props) {
   return (
     <div className="ruler-popover" role="group" aria-label="Opções da régua">
       <div className="map3d-hud-group" role="group" aria-label="Modo da régua">
@@ -62,7 +64,7 @@ export function RulerOptionsBar({ options, onChange }: Props) {
           m
         </button>
       </div>
-      <span className="ruler-hint">{options.shape === 'line' ? 'Shift: curva' : 'Centro → borda'}</span>
+      {options.shape === 'line' ? children : <span className="ruler-hint">Centro → borda</span>}
     </div>
   );
 }

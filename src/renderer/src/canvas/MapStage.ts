@@ -4,7 +4,7 @@ import { formatLength } from '../store/measurements';
 import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
-import { spaceSquares, type Footprint, type GridCell } from 'rules-engine/space';
+import { spaceSquares, type Footprint } from 'rules-engine/space';
 import { snapTeleportCorner, teleportDestinationProblem, teleportMapSight } from '../../../shared/teleportation';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
@@ -50,8 +50,8 @@ import {
   measureRulerPath,
   measureRulerRadius,
   type RulerOptions,
-  worldToGridCell,
 } from './ruler';
+import { rulerOrigin, RulerPath } from './ruler-path';
 import {
   DEFAULT_TARGETING_SETTINGS,
   drawTargetReticle,
@@ -127,7 +127,6 @@ export interface Scene {
   wallTool?: WallTool;
   keyboardMovementBlocked?: boolean;
   onMapPing?: (point: Point) => void;
-  selectingRouteToken?: boolean;
   /** Perfis de visão por token vindos da ficha/monstro (IPC). */
   visionProfiles?: Readonly<Record<string, VisionProfile>>;
   /** Personagens da sessão, para associar dono e condições à visão. */
@@ -505,10 +504,8 @@ export class MapStage {
   private lastLeftClick: { time: number; tokenId: string } | undefined;
   private lastRightClick: { time: number; tokenId: string } | undefined;
   private rulerMode = false;
-  private onWaypoint: ((world: Point) => void) | undefined;
+  readonly rulerPath = new RulerPath(() => { this.renderRuler(); });
   private rulerOptions: RulerOptions = { ...DEFAULT_RULER_OPTIONS };
-  private rulerDragging = false;
-  private rulerPoints: GridCell[] = [];
   private fogBrush: { mapId: string; mode: FogMode; cells: Map<string, FogCell> } | undefined;
   private fogRect: { mapId: string; mode: FogMode; from: FogCell; to: FogCell } | undefined;
   private wallDraft:
@@ -866,16 +863,14 @@ export class MapStage {
     }
   }
 
+  prepareRoute(id: string, from: Point, points: Point[]) {
+    return this.glide.prepareRoute(id, from, points);
+  }
+
   /** Ativa ou desativa a ferramenta local de régua (sem `Intent`). */
-  setRulerMode(active: boolean, route?: { points: GridCell[]; onWaypoint: (world: Point) => void }): void {
+  setRulerMode(active: boolean): void {
     if (this.destroyed) return;
     this.rulerMode = active;
-    this.onWaypoint = route?.onWaypoint;
-    if (route) {
-      this.rulerDragging = false;
-      this.rulerPoints = route.points;
-      this.renderRuler();
-    }
     if (active) {
       this.cancelDrag();
       this.pan = undefined;
@@ -894,18 +889,25 @@ export class MapStage {
     this.rulerOptions = { ...options };
     if (shapeChanged) {
       this.clearRuler();
-    } else if (this.rulerPoints.length >= 2) {
+    } else if (this.rulerPath.points.length >= 2) {
       this.renderRuler();
     }
   }
 
   /** Limpa a medição atual da régua. */
   clearRuler(): void {
-    this.frames.request();
-    this.rulerDragging = false;
-    this.rulerPoints = [];
-    this.rulerLayer.clear();
-    this.rulerHud.visible = false;
+    this.rulerPath.clear();
+  }
+
+  private startRuler(e: FederatedPointerEvent, hitId?: string): void {
+    const map = this.scene.map;
+    if (!map) return;
+    this.events.onCloseHud();
+    this.app.canvas.focus({ preventScroll: true });
+    const world = screenToWorld(this.camera, e.global);
+    const tokens = this.scene.tokens.filter(t => this.views.has(t.id) && t.mapId === map.id);
+    const origin = rulerOrigin(world, tokens.find(t => t.id === hitId), tokens, this.scene.canDrag);
+    this.rulerPath.begin(world, map, this.rulerOptions.shape, e.shiftKey, origin);
   }
 
   private visualPosition(token: Token): Point {
@@ -962,20 +964,20 @@ export class MapStage {
   private renderRuler(): void {
     this.frames.request();
     this.rulerLayer.clear();
-    const firstCell = this.rulerPoints[0];
-    const lastCell = this.rulerPoints[this.rulerPoints.length - 1];
-    if (this.rulerPoints.length < 2 || !firstCell || !lastCell) {
+    const firstCell = this.rulerPath.points[0];
+    const lastCell = this.rulerPath.points[this.rulerPath.points.length - 1];
+    if (this.rulerPath.points.length < 2 || !firstCell || !lastCell) {
       this.rulerHud.visible = false;
       return;
     }
 
-    const centers = this.rulerPoints.map(gridCellCenterWorld);
+    const centers = this.rulerPath.points.map(gridCellCenterWorld);
     const first = gridCellCenterWorld(firstCell);
     const last = gridCellCenterWorld(lastCell);
     const measurement =
       this.rulerOptions.shape === 'radius'
         ? measureRulerRadius(firstCell, lastCell)
-        : measureRulerPath(this.rulerPoints);
+        : measureRulerPath(this.rulerPath.points);
 
     if (this.rulerOptions.shape === 'radius') {
       const radiusWorld =
@@ -1048,8 +1050,8 @@ export class MapStage {
   }
 
   private positionRulerHud(): void {
-    const prevCell = this.rulerPoints[this.rulerPoints.length - 2];
-    const currCell = this.rulerPoints[this.rulerPoints.length - 1];
+    const prevCell = this.rulerPath.points[this.rulerPath.points.length - 2];
+    const currCell = this.rulerPath.points[this.rulerPath.points.length - 1];
     if (!prevCell || !currCell || !this.rulerHud.visible) return;
     const prev = gridCellCenterWorld(prevCell);
     const curr = gridCellCenterWorld(currCell);
@@ -1240,7 +1242,7 @@ export class MapStage {
         // Quem está sendo arrastado fica onde o ponteiro está, até soltar.
         const target = this.visualPosition(token);
         const shown = view.container.position;
-        const pos = sameMap ? this.glide.moveTo(token.id, { x: shown.x, y: shown.y }, target, now) : target;
+        const pos = sameMap ? this.glide.moveTo(token.id, { x: shown.x, y: shown.y }, target, now, token.position) : target;
         this.showAt(view, pos, target);
       }
     }
@@ -1553,7 +1555,7 @@ export class MapStage {
   private pointerCancel(): void {
     this.pan = undefined;
     this.rightAction = undefined;
-    this.rulerDragging = false;
+    if (this.rulerPath.dragging) this.clearRuler();
     this.fogBrush = undefined;
     this.fogRect = undefined;
     this.wallDraft = undefined;
@@ -1570,8 +1572,12 @@ export class MapStage {
       this.pan = { from: { x: e.global.x, y: e.global.y }, camera: this.camera };
       return;
     }
-    // Em modo régua ou com ferramenta de névoa/paredes ativa, botão esquerdo vai para a ferramenta do palco.
-    if (e.button === 0 && (this.rulerMode || this.areaPlacement !== undefined || (this.scene.viewer.role === 'gm' && (this.scene.fogTool !== 'none' || this.activeWallTool() !== 'none')))) {
+    if (e.button === 0 && this.rulerMode) {
+      e.stopPropagation();
+      this.startRuler(e, id);
+      return;
+    }
+    if (e.button === 0 && (this.areaPlacement !== undefined || (this.scene.viewer.role === 'gm' && (this.scene.fogTool !== 'none' || this.activeWallTool() !== 'none')))) {
       return;
     }
 
@@ -1596,11 +1602,6 @@ export class MapStage {
     const container = this.views.get(id)?.container;
     if (!token || !container) return;
     this.settle([id, ...this.scene.selectedIds]);
-    if (this.scene.selectingRouteToken) {
-      if (this.scene.canDrag(token)) this.events.onSelect([id]);
-      return;
-    }
-
     const targeting = this.scene.targeting ?? DEFAULT_TARGETING_SETTINGS;
     if (
       shouldTargetOnLeftClick({
@@ -1758,22 +1759,7 @@ export class MapStage {
       return;
     }
     if (this.rulerMode) {
-      if (map) {
-        this.events.onCloseHud();
-        const world = screenToWorld(this.camera, e.global);
-        if (this.onWaypoint) {
-          this.onWaypoint(world);
-          return;
-        }
-        const cell = worldToGridCell(world, map);
-        if (this.rulerOptions.shape === 'line' && e.shiftKey && this.rulerPoints.length >= 2) {
-          this.rulerPoints = [...this.rulerPoints, cell];
-        } else {
-          this.rulerPoints = [cell, cell];
-        }
-        this.rulerDragging = true;
-        this.renderRuler();
-      }
+      this.startRuler(e);
       return;
     }
 
@@ -1816,8 +1802,8 @@ export class MapStage {
   private pointerMove(e: FederatedPointerEvent): void {
     // Apertar o direito com o esquerdo já apertado não gera `pointerdown` (Pointer Events):
     // chega como `pointermove` com o botão em `buttons`. Cancela a operação em andamento.
-    if ((e.buttons & 2) !== 0 && (this.drag || this.rulerDragging || this.fogBrush || this.fogRect || this.wallDraft)) {
-      if (this.rulerDragging) this.clearRuler();
+    if ((e.buttons & 2) !== 0 && (this.drag || this.rulerPath.dragging || this.fogBrush || this.fogRect || this.wallDraft)) {
+      if (this.rulerPath.dragging) this.clearRuler();
       this.pointerCancel();
       return;
     }
@@ -1865,13 +1851,8 @@ export class MapStage {
       }
       return;
     }
-    if (this.rulerDragging && this.rulerPoints.length >= 2 && this.scene.map) {
-      const cell = worldToGridCell(screenToWorld(this.camera, e.global), this.scene.map);
-      const last = this.rulerPoints[this.rulerPoints.length - 1];
-      if (!last || cell.x !== last.x || cell.y !== last.y) {
-        this.rulerPoints = [...this.rulerPoints.slice(0, -1), cell];
-        this.renderRuler();
-      }
+    if (this.rulerPath.dragging && this.scene.map) {
+      this.rulerPath.move(screenToWorld(this.camera, e.global), this.scene.map);
       return;
     }
     if (this.drag) {
@@ -1969,7 +1950,7 @@ export class MapStage {
 
     if (e.button !== 0) return;
 
-    this.rulerDragging = false;
+    this.rulerPath.dragging = false;
     if (this.wallDraft) {
       const draft = this.wallDraft;
       this.wallDraft = undefined;

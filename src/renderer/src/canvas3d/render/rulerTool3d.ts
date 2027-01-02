@@ -1,3 +1,5 @@
+import { type Point, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
+import { pickGroundSurface, sampleGroundSurfaceY, type GroundSurfaceSampler } from './groundSurface3d';
 import {
   DEFAULT_RULER_OPTIONS,
   formatRulerLabel,
@@ -6,10 +8,11 @@ import {
   type RulerOptions,
 } from '../../canvas/ruler';
 import { heightUnitsToFeet, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
-import { pickTerrain, type TerrainPickHit } from '../terrain/raycast';
+import { RulerPath } from '../../canvas/ruler-path';
+import type { TokenRenderer3d } from './tokenRenderer3d';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { SceneManager } from './sceneManager';
-import type { TerrainRenderer } from './terrainRenderer';
+import { RulerOverlay } from './rulerOverlay';
 
 /**
  * Ferramenta local de régua para a visualização 3D da mesa (`Map3DView`).
@@ -27,34 +30,23 @@ interface RulerEndpoint3d {
   z: number;
 }
 
-function endpointFromHit(grid: TerrainGrid, hit: TerrainPickHit): RulerEndpoint3d {
-  const tx = hit.tileX;
-  const tz = hit.tileZ;
-  const hUnits = grid.sampleHeightAtTileCoord(tx + 0.5, tz + 0.5);
-  return {
-    tx,
-    tz,
-    hUnits,
-    x: (tx + 0.5) * TILE_SIZE_METERS,
-    y: hUnits * METERS_PER_HEIGHT_UNIT,
-    z: (tz + 0.5) * TILE_SIZE_METERS,
-  };
-}
-
 export class RulerTool3d {
   private readonly eventAbort = new AbortController();
+  private readonly overlay: RulerOverlay;
+  readonly rulerPath = new RulerPath(points => { this.drawPath(points); });
   private active = false;
   private options: RulerOptions = { ...DEFAULT_RULER_OPTIONS };
-  private dragging = false;
   private points: RulerEndpoint3d[] = [];
   private label = '';
   private destroyed = false;
 
   constructor(
     private readonly sceneMgr: SceneManager,
-    private readonly surfaceRenderer: TerrainRenderer,
     private readonly grid: TerrainGrid,
+    private readonly tokens: Pick<TokenRenderer3d, 'rulerTokenAt'>,
+    private readonly ground?: GroundSurfaceSampler,
   ) {
+    this.overlay = new RulerOverlay(grid, sceneMgr.overlayRoot);
     this.attachListeners();
   }
 
@@ -66,7 +58,17 @@ export class RulerTool3d {
     if (!active) this.clear();
   }
 
-  setOptions(options: RulerOptions): void {
+  private drawPath(points: Point[]): void {
+    const surfaces = this.ground?.getWalkableSurfaces() ?? [];
+    this.points = points.map(({ x: tx, y: tz }) => {
+      const x = (tx + 0.5) * TILE_SIZE_METERS, z = (tz + 0.5) * TILE_SIZE_METERS;
+      const y = sampleGroundSurfaceY(this.grid, x, z, surfaces);
+      return { tx, tz, x, y, z, hUnits: y / METERS_PER_HEIGHT_UNIT };
+    });
+    this.render();
+  }
+
+  setRulerOptions(options: RulerOptions): void {
     if (this.destroyed) return;
     const shapeChanged = this.options.shape !== options.shape;
     this.options = { ...options };
@@ -78,11 +80,7 @@ export class RulerTool3d {
   }
 
   clear(): void {
-    this.dragging = false;
-    this.points = [];
-    this.label = '';
-    this.surfaceRenderer.setRulerPath(null);
-    this.sceneMgr.setRulerLabel(null, '');
+    this.rulerPath.clear();
   }
 
   /** Mantém o rótulo 2D alinhado ao ponto médio 3D enquanto a câmera orbita ou faz zoom. */
@@ -103,11 +101,14 @@ export class RulerTool3d {
     this.destroyed = true;
     this.eventAbort.abort();
     this.clear();
+    this.overlay.destroy();
   }
 
   private render(): void {
     if (this.points.length < 2) {
-      this.clear();
+      this.label = '';
+      this.overlay.setRulerPath(null);
+      this.sceneMgr.setRulerLabel(null, '');
       return;
     }
 
@@ -123,14 +124,14 @@ export class RulerTool3d {
       );
       const radiusMeters =
         measurement.squares > 0 ? measurement.squares * TILE_SIZE_METERS : TILE_SIZE_METERS * 0.5;
-      this.surfaceRenderer.setRulerRadius(first, last, radiusMeters);
+      this.overlay.setRulerRadius(first, last, radiusMeters);
       this.label = formatRulerLabel(measurement, this.options.unit);
     } else {
       const measurement = measureRulerPath(
         this.points.map((p) => ({ x: p.tx, y: p.tz })),
         elevDeltaFeet,
       );
-      this.surfaceRenderer.setRulerPath(this.points);
+      this.overlay.setRulerPath(this.points);
       this.label = formatRulerLabel(measurement, this.options.unit);
     }
 
@@ -139,50 +140,38 @@ export class RulerTool3d {
 
   private attachListeners(): void {
     const canvas = this.sceneMgr.app.canvas;
+    // Pointer capture prevents the browser from moving focus off the last toolbar button.
+    if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = -1;
     const { signal } = this.eventAbort;
 
-    canvas.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (!this.active || e.button !== 0) return;
-        const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
-        const hit = pickTerrain(this.grid, ray);
-        if (!hit) return;
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        const pt = endpointFromHit(this.grid, hit);
-        if (this.options.shape === 'line' && e.shiftKey && this.points.length >= 2) {
-          this.points = [...this.points, pt];
-        } else {
-          this.points = [pt, pt];
-        }
-        this.dragging = true;
-        this.render();
-      },
-      { capture: true, signal },
-    );
-
-    canvas.addEventListener(
-      'pointermove',
-      (e) => {
-        if (!this.active || !this.dragging || this.points.length < 2) return;
-        e.stopImmediatePropagation();
-        const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
-        const hit = pickTerrain(this.grid, ray);
-        if (!hit) return;
-        const last = this.points[this.points.length - 1]!;
-        if (hit.tileX === last.tx && hit.tileZ === last.tz) return;
-        this.points = [...this.points.slice(0, -1), endpointFromHit(this.grid, hit)];
-        this.render();
-      },
-      { capture: true, signal },
-    );
-
-    const endDrag = (): void => {
-      this.dragging = false;
+    const map = { width: this.grid.width, height: this.grid.length };
+    const pick = (e: PointerEvent): Point | null => {
+      const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
+      const hit = pickGroundSurface(this.grid, ray, this.ground?.getWalkableSurfaces() ?? []);
+      const units = WORLD_UNITS_PER_CELL / TILE_SIZE_METERS;
+      return hit && { x: hit.worldX * units, y: hit.worldZ * units };
     };
 
+    canvas.addEventListener('pointerdown', e => {
+      if (!this.active || e.button !== 0) return;
+      const world = pick(e);
+      if (!world) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      canvas.focus({ preventScroll: true });
+      const origin = this.tokens.rulerTokenAt(e.clientX, e.clientY, world);
+      this.rulerPath.begin(world, map, this.options.shape, e.shiftKey, origin);
+    }, { capture: true, signal });
+
+    canvas.addEventListener('pointermove', e => {
+      if (!this.active || !this.rulerPath.dragging) return;
+      e.stopImmediatePropagation();
+      const world = pick(e);
+      if (world) this.rulerPath.move(world, map);
+    }, { capture: true, signal });
+
+    const endDrag = (): void => { this.rulerPath.dragging = false; };
     window.addEventListener('pointerup', endDrag, { signal });
-    window.addEventListener('pointercancel', endDrag, { signal });
+    window.addEventListener('pointercancel', () => { if (this.rulerPath.dragging) this.clear(); }, { signal });
   }
 }

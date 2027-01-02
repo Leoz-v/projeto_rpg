@@ -1,5 +1,6 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
-import type { Token, TokenLook } from '../../../shared/protocol';
+import { DEFAULT_TOKEN_BASE_FINISH, TokenBaseFinishSchema, type Token, type TokenBaseFinish, type TokenLook } from '../../../shared/protocol';
+import { BASE_FINISHES, createBaseSurface, defaultBaseAccent } from '../canvas/token-base-finish';
 import { DEFAULT_TOKEN_LOOK, paintTokenArtwork, resolveArtworkKind, TOKEN_ACCENTS } from '../canvas/token-frame';
 
 const STYLES: Record<TokenLook['style'], string> = { auto: 'Automático', portrait: 'Retrato com moldura', ready: 'Arte pronta, inteira' };
@@ -13,7 +14,49 @@ const PREVIEW_TOKEN = 0.7;
 const css = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 const clampOffset = (value: number): number => Math.max(-100, Math.min(100, Math.round(value)));
 const sameLook = (a: TokenLook, b: TokenLook): boolean =>
+  (a.baseFinish ?? DEFAULT_TOKEN_BASE_FINISH) === (b.baseFinish ?? DEFAULT_TOKEN_BASE_FINISH) &&
   (Object.keys(DEFAULT_TOKEN_LOOK) as (keyof TokenLook)[]).every((key) => a[key] === b[key]);
+
+const finishGroups = new Map<string, TokenBaseFinish[]>();
+for (const id of TokenBaseFinishSchema.options) {
+  const [group] = BASE_FINISHES[id];
+  const options = finishGroups.get(group) ?? [];
+  options.push(id);
+  finishGroups.set(group, options);
+}
+
+function BaseFinishField({ look, accent, onChange }: { look: TokenLook; accent: string; onChange: (id: TokenBaseFinish) => void }) {
+  const id = look.baseFinish ?? DEFAULT_TOKEN_BASE_FINISH;
+  const preview = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = preview.current?.getContext('2d');
+    if (!ctx) return;
+    const { canvas, ready } = createBaseSurface(id);
+    let active = true;
+    const draw = () => {
+      if (active) ctx.drawImage(canvas, 0, 0);
+    };
+    draw();
+    void ready.then(draw);
+    return () => { active = false; };
+  }, [id]);
+
+  return (
+    <label className="token-base-finish">
+      <span>Base 3D</span>
+      <select value={id} onChange={e => { onChange(e.target.value as TokenBaseFinish); }}>
+        {[...finishGroups].map(([group, ids]) => (
+          <optgroup key={group} label={group}>
+            {ids.map(key => <option key={key} value={key}>{BASE_FINISHES[key][1]}</option>)}
+          </optgroup>
+        ))}
+      </select>
+      <span className={`token-base-sample ${look.shape}`} style={{ color: look.color ?? accent }} aria-hidden="true">
+        <canvas ref={preview} width={256} height={256} />
+      </span>
+    </label>
+  );
+}
 
 interface Props {
   token: Token;
@@ -120,6 +163,7 @@ export function TokenLookEditor({ token, busy, onSave }: Props) {
           <Slider label="Vertical" value={draft.offsetY} min={-100} max={100} onChange={(offsetY) => { change({ offsetY }); }} />
         </>
       )}
+      <BaseFinishField look={draft} accent={defaultBaseAccent(token.ownerIds.length > 0)} onChange={baseFinish => { change({ baseFinish }); }} />
       <div className="token-look-buttons">
         <button type="button" className="secondary small" disabled={busy || sameLook(draft, DEFAULT_TOKEN_LOOK)} onClick={() => { setDraft(DEFAULT_TOKEN_LOOK); }}>
           Voltar ao padrão
